@@ -4,6 +4,8 @@ Moniqi maintains the Windows practice console and the CN practice plugin. The na
 
 ## Windows player download
 
+For a local source build, run `Tools/build-practice-console.ps1`, then open `启动模拟器.cmd`. The root aliases `启动机制工作台.cmd` and `启动龙诗模拟器.cmd` launch the same Windows executable in `Builds/PracticeConsole/`.
+
 The player distribution is `Moniqi-Practice-Windows.zip` under Releases. Extract the complete archive and open `MoniqiConsole.exe`. Select the game executable under 安装与设置. The console checks the selected game against the publisher's per-build manifest, checks the practice plugin, framework and selected appearance components, and offers 一键检查并更新. The dedicated practice login uses the installed profile. The control badge 练习控制已连接 requires a reply from the in-game plugin.
 
 The 0.8.2.0 diagnostic baseline could identify a practice startup failure on the November 25 CN build. It has no verified arena entry on that build. Check the release notes for the client version and field status of each download.

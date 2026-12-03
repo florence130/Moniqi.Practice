@@ -7,3 +7,6 @@ Sources/Combat/*.json -text
 Sources/Encounters/** -text
 Tools/JobEngineBuild/vendor/seedrandom/** -text
 *.gz binary
+
+# Windows command processor reads multibyte batch files with CRLF.
+*.cmd text eol=crlf
