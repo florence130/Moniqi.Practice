@@ -1,0 +1,71 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AnoMech.Core.Combat;
+
+public static class CombatSmnPetSettlement
+{
+    public const string Level90="cn-2026.10.06-smn-pet90-v1";
+    public const string Level100="cn-2026.10.06-smn-pet100-v1";
+    public const string Revision="cn-smn-pet-caster-reference-v1";
+    private static readonly Dictionary<string,(uint Action,int Level,int Potency)> actions=new()
+    {
+        ["WYRMWAVE"]=(7428,90,150),["SCARLET_FLAME"]=(16519,90,150),["LUXWAVE"]=(36993,100,160),
+        ["AKH_MORN"]=(7449,90,1300),["REVELATION"]=(16518,90,1300),["EXODUS"]=(36999,100,1500),
+        ["INFERNO"]=(25852,90,750),["EARTHEN_FURY"]=(25853,90,750),["AERIAL_BLAST"]=(25854,90,750),
+    };
+
+    public static void ValidateProfile(string id,string numericId,CombatNumericProfile p,uint job)
+    {
+        if(job!=27||id!=(p.Level==90?Level90:p.Level==100?Level100:"")||p.TraitMultiplier!=1.3m||p.TenacityApplies)
+            throw new InvalidOperationException("SMN pets require an independent matching level contract and caster owner.");
+        CombatHitSettlement.ValidateProfile(numericId,p);
+    }
+
+    public static void ValidateAction(CombatPetInput input,string key,uint action,uint job)
+    {
+        if(job!=27||input.Kind!="summoner"||input.ActionId!=action||!actions.TryGetValue(key,out var rule)||rule.Action!=action)
+            throw new InvalidOperationException("SMN pet component differs from its source action and owner.");
+    }
+
+    public static CombatHitResult Damage(string id,CombatNumericProfile p,CombatAttributeSnapshot attributes,
+        CombatHitInput input,CombatHitRolls rolls,CombatMedicineProfile? medicine=null,int primaryPercent=100)
+    {
+        ValidateProfile(id,input.Profile,p,attributes.JobId);
+        CombatHitSettlement.ValidateAttributes(input.Attributes,p);
+        var rule=actions.Values.SingleOrDefault(a=>a.Action==input.Pet?.ActionId);
+        var primal=rule.Action is 25852 or 25853 or 25854;
+        var auto=rule.Action is 7428 or 16519 or 36993;
+        var potency=primal&&p.Level==100?800:rule.Potency;
+        if(rule.Action==0||rule.Level>p.Level||input.Pet?.Kind!="summoner"||input.Component!="pet"||!input.PetModifier||
+            input.AutoAttack!=null||input.Periodic!=null||input.IndependentHitsRequired||input.AdditivePotency!=0||
+            input.BasePotency!=potency||input.EffectivePotency!=potency||input.ForceCritical||input.ForceDirect||
+            (auto?input.Falloff!=1:input.Falloff is not (1 or .5m))||
+            !input.CanCritical||!input.CanDirect||input.Factors.Any(f=>f.Source=="PET")||
+            input.Attributes!=attributes.HitAttributes||p!=(attributes.Numeric with{Source=p.Source})||
+            primaryPercent!=100||attributes.Medicine!=null||input.TinctureRequiresAttributeProfile||
+            medicine!=null&&(id!=Level90||attributes.Profile!=CombatAttributeProfile.Dsr90||medicine.AttributeBaseline!=attributes)||
+            attributes.FoodBonuses.GetValueOrDefault(4u)!=0)
+            throw new InvalidOperationException("Unsupported SMN pet potency, attribute frame or unresolved medicine/weakness inheritance.");
+        medicine?.Validate(p,input.Attributes);
+        var job=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==27);
+        var race=CombatAttributeRules.Embedded.Tribes.Single(t=>t.TribeId==attributes.TribeId).MainBonuses[4];
+        var ownerBase=p.BaseMain*job.MainModifiers[4]/100+race;
+        var gear=attributes.BaseAndGear[4]-ownerBase;
+        if(gear<0)throw new InvalidOperationException("SMN pet gear contribution cannot be negative.");
+        var inherited=checked(p.BaseMain+gear);
+        // Public pet scaling specifies inherited main stat, not a player-relative
+        // damage scalar. Caster floors are a versioned reference, not retail certification.
+        var scaled=checked((int)decimal.Floor(inherited*.88m));
+        var scaling=new CombatPetScaling(scaled,0,p.MainStat,ownerBase,p.BaseMain,gear,attributes.PartyBonuses.GetValueOrDefault(4u));
+        var result=CombatHitSettlement.Calculate(p,DirectFormula.CasterDamage,input,rolls,null,100,1,false,pet:scaling);
+        var steps=new Dictionary<string,decimal>(result.Steps)
+        {
+            ["petMainStatBeforeScalar"]=inherited,["petMainStatScalar"]=.88m,
+            ["smnCasterReference"]=1,
+        };
+        return result with{Steps=steps};
+    }
+}

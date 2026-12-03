@@ -1,0 +1,117 @@
+{
+  "Profile": "cn-2026.10.06-healer-barriers-v2",
+  "Revision": 2,
+  "GameVersion": "2026.10.06.0000.0000",
+  "Source": "Sources/Combat/cn-all-jobs-linked-actions-v2.json; conditional ActionTransient macros evaluated by job and level; cn-sge-holos-statuses-20261026.json; original source HOLOS/HOLOSAKOS callbacks",
+  "Rules": [
+    {
+      "Job": 28,
+      "Action": 185,
+      "MinimumLevel": 30,
+      "Status": 297,
+      "CriticalStatus": 1918,
+      "Ratio": 125,
+      "EnhancedLevel": 85,
+      "EnhancedRatio": 180,
+      "Duration": 30,
+      "EmergencyTactics": true
+    },
+    {
+      "Job": 28,
+      "Action": 186,
+      "MinimumLevel": 35,
+      "Status": 297,
+      "CriticalStatus": 0,
+      "Ratio": 115,
+      "EnhancedLevel": 85,
+      "EnhancedRatio": 160,
+      "Duration": 30,
+      "EmergencyTactics": true
+    },
+    {
+      "Job": 28,
+      "Action": 37013,
+      "MinimumLevel": 96,
+      "Status": 297,
+      "CriticalStatus": 0,
+      "Ratio": 180,
+      "EnhancedLevel": 96,
+      "EnhancedRatio": 180,
+      "Duration": 30,
+      "EmergencyTactics": true
+    },
+    {
+      "Job": 28,
+      "Action": 37015,
+      "MinimumLevel": 100,
+      "Status": 297,
+      "CriticalStatus": 1918,
+      "Ratio": 180,
+      "EnhancedLevel": 100,
+      "EnhancedRatio": 180,
+      "Duration": 30,
+      "EmergencyTactics": true
+    },
+    {
+      "Job": 28,
+      "Action": 37016,
+      "MinimumLevel": 100,
+      "Status": 297,
+      "CriticalStatus": 0,
+      "Ratio": 180,
+      "EnhancedLevel": 100,
+      "EnhancedRatio": 180,
+      "Duration": 30,
+      "EmergencyTactics": true
+    },
+    {
+      "Job": 40,
+      "Action": 24291,
+      "MinimumLevel": 30,
+      "Status": 2607,
+      "CriticalStatus": 2608,
+      "Ratio": 125,
+      "EnhancedLevel": 85,
+      "EnhancedRatio": 180,
+      "Duration": 30,
+      "EmergencyTactics": false
+    },
+    {
+      "Job": 40,
+      "Action": 24292,
+      "MinimumLevel": 30,
+      "Status": 2609,
+      "CriticalStatus": 0,
+      "Ratio": 230,
+      "EnhancedLevel": 85,
+      "EnhancedRatio": 320,
+      "Duration": 30,
+      "EmergencyTactics": false
+    },
+    {
+      "Job": 40,
+      "Action": 37034,
+      "MinimumLevel": 96,
+      "Status": 2609,
+      "CriticalStatus": 0,
+      "Ratio": 360,
+      "EnhancedLevel": 96,
+      "EnhancedRatio": 360,
+      "Duration": 30,
+      "EmergencyTactics": false
+    },
+    {
+      "Job": 40,
+      "Action": 24310,
+      "MinimumLevel": 76,
+      "Status": 3365,
+      "CriticalStatus": 0,
+      "Ratio": 100,
+      "EnhancedLevel": 76,
+      "EnhancedRatio": 100,
+      "Duration": 30,
+      "EmergencyTactics": false,
+      "Resource": "HOLOSAKOS"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "Profile": "cn-2026.10.06-dsr-rescue90-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "AllyBaseId": 13117,
+  "MaximumHealth": 103800,
+  "ShockwaveTargetNominal": 6500,
+  "PureOfHeartTargetNominal": 64000,
+  "Source": "Three retained DSR original-ally FFLogs streams; target-side reference with +/-5% variance, not pre-defense base damage. Native damage calibration remains open.",
+  "ReceivedHealing": [
+    { "StatusId": 2977, "Percent": 80, "Modifier": "DsrRecoveryDown20" },
+    { "StatusId": 2978, "Percent": 0, "Modifier": "DsrRecoveryDown100" }
+  ]
+}

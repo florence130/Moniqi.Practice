@@ -1,0 +1,26 @@
+using System;
+
+namespace AnoMech.Core.Native.Interfaces;
+
+// Scenario music in the Content BGM scene.
+public interface IBgm : IDisposable
+{
+    // Idempotent for the track already playing.
+    void Play(ushort bgmId, float secondsIn = 0f);
+    void Sync(float secondsIn);
+
+    // Turns the track down to nothing over `seconds`, then leaves the scene silent.
+    void FadeOut(float seconds);
+
+    // Hands the scene back so the territory's own BGM resumes.
+    void Reset();
+
+    void Tick(float deltaSeconds);
+
+    // The fight was held `seconds` behind real time (a stalled frame): hold the track back with it.
+    void Hold(float seconds) { }
+
+    // A spoken line, sound/voice/vo_line/{voiceLineId}_{language}.scd, on the voice bus.
+    void PlayVoice(uint voiceLineId);
+    void LogPosition(string label);
+}

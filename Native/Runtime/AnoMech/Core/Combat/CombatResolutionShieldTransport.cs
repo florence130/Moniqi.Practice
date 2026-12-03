@@ -1,0 +1,392 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Core.UserActions;
+namespace AnoMech.Core.Combat;
+
+public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
+{
+    private sealed record ExactShield(CombatActorToken Source,CombatActorToken Target,Guid OriginalBarrierExecution,CombatShieldKey Key,SimStatus Status,long StatusRevision,double Expiry, bool SelectedDsrShake = false, bool DsrCriticalAdlo = false, bool SelectedDsrSeraphicVeil = false);
+    internal bool EdenPartyBarriers { get; init; }
+    internal bool NumericalDragonsongBarriers { get; init; }
+    private readonly CombatShieldLedger exactShields=new();
+    private readonly Dictionary<CombatActorToken,List<ExactShield>> shieldOwners=new();
+    private long shieldGeneration=long.MinValue;
+    private static CombatShieldActor ShieldActor(CombatActorToken token)=>new(token.WorldId,token.Generation,token.InstanceId,token.EntityId);
+    private bool IsShieldStatus(ushort id)=>EdenPartyBarriers && id is (1362 or 3830 or 1218 or 3903) || id is 1898 or 297 or 1918 or 2607 or 2608 or 2609 || CombatHealerBarrierRules.LoadEmbedded().ContainsStatus(id)||CombatHealerBarrierRules.LoadPet().ContainsStatus(id)||CombatLayeredBarrierRules.Embedded.IsShield(id)||CombatPercentBarrierRules.Embedded.ContainsStatus(id)||Mitigation.ByStatusId.TryGetValue(id,out var m)&&m.IsShield;
+    private bool ShieldReady(out string reason)
+    {
+        reason="Owned Framework world required.";if(!Ready)return false;
+        if(shieldGeneration!=generation()) { ClearExactShields();shieldGeneration=generation();exactShields.Reset(worldId,shieldGeneration); }
+        exactShields.Expire(world.Events.Elapsed);
+        foreach(var pair in shieldOwners.ToArray())
+        {
+            foreach(var tracked in pair.Value.ToArray())
+            {
+                if(!TryRead(tracked.Target,out _,out _))
+                {exactShields.Dispel(tracked.Key);pair.Value.Remove(tracked);continue;}
+                var target=Get(tracked.Target).Actor;
+                if(!TryRead(tracked.Source,out _,out _)||!tracked.Status.IsActive||tracked.Expiry<=world.Events.Elapsed)
+                {
+                    exactShields.Dispel(tracked.Key);
+                    if (tracked.Status.IsActive)
+                    {
+                        if (EdenPartyBarriers && tracked.Key.StatusId == 3903 && tracked.Expiry <= world.Events.Elapsed)
+                            tracked.Status.End(Game.StatusLossReason.Expired);
+                        else tracked.Status.Despawn();
+                    }
+                    pair.Value.Remove(tracked);target.RefreshExactShieldDisplay(this);
+                }
+            }
+            if(pair.Value.Count==0)shieldOwners.Remove(pair.Key);
+        }
+        reason="";return true;
+    }
+    private bool Census(CombatActorToken token,IReadOnlyList<ExactShield>? tracked,out string reason,bool ownedCorpse=false)
+    {
+        reason="Unregistered or mismatched native/logical shield.";
+        if(!TryRead(token,out var state,out _)||state==null||state.MaxHealth==0||!state.Alive&&!(ownedCorpse&&state is{Health:0,PartyMember:true,Hostile:false,LocalPlayer:false}&&Get(token).Actor is SimPartyNpc{Dead:true}))return false;
+        var b=Get(token);
+        var logical=b.Actor.ActiveStatuses.Where(s=>IsShieldStatus(s.StatusId)).ToArray();
+        var expected=tracked??[];
+        if(logical.Length!=expected.Count||expected.Any(s=>!logical.Any(l=>ReferenceEquals(l,s.Status))||s.Status.Revision!=s.StatusRevision||
+            !ReferenceEquals(b.Actor.FindStatus((ushort)s.Key.StatusId,Get(s.Source).Actor.GameObjectId),s.Status)))return false;
+        if(b.Proxy is ICombatStatusReadback readback)
+        {
+            var native=readback.ReadCombatStatuses();if(native==null)return false;
+            var shields=native.Where(s=>IsShieldStatus(s.StatusId)).ToArray();
+            if(shields.Length!=expected.Count||expected.Any(s=>shields.Count(n=>n.StatusId==s.Key.StatusId&&n.SourceEntityId==s.Source.EntityId)!=1))return false;
+        }
+        var amount=exactShields.Snapshot(ShieldActor(token)).Aggregate(0UL,(sum,s)=>sum+s.RemainingHp);
+        if(amount>uint.MaxValue||b.Proxy is not ICombatShieldReadback hud||hud.ReadCombatShieldPercent() is not{} percent||
+            percent!=SimCharacter.ExactShieldDisplayPercent((uint)amount,state.MaxHealth))return false;
+        reason="";return true;
+    }
+    public bool RegisterExactShield(CombatActorToken source,CombatActorToken target,ushort status,uint absoluteHp,float duration,string evidence,out string reason)
+    {
+        reason="Only explicit positive exact HP owned NPC shield1457 with finite duration is supported.";
+        if(!ShieldReady(out var readyReason)){reason=readyReason;return false;}
+        if(status!=1457||absoluteHp==0||!float.IsFinite(duration)||duration<=0||string.IsNullOrWhiteSpace(evidence)||
+            !TryRead(source,out var from,out _)||from is not{Alive:true}||!TryRead(target,out var to,out _)||to is not{Alive:true}||
+            Get(target).Actor is not SimPartyNpc||shieldOwners.ContainsKey(target)||!Census(target,null,out reason))return false;
+        var key=new CombatShieldKey(ShieldActor(target),source.InstanceId,status);
+        if(!exactShields.Register(key,absoluteHp,world.Events.Elapsed,world.Events.Elapsed+duration,CombatShieldReplacement.RejectExisting,evidence))return false;
+        var actor=Get(target).Actor;
+        var added=actor.AddStatus(status,duration,1,overrideStacks:true,sourceObject:Get(source).Actor.GameObjectId);
+        if(added==null){exactShields.Dispel(key);reason="Native logical status attachment rejected.";return false;}
+        var tracked=new ExactShield(source,target,Guid.NewGuid(),key,added,added.Revision,world.Events.Elapsed+duration);shieldOwners.Add(target,[tracked]);
+        actor.SetExactShieldDisplay(this,()=>exactShields.Snapshot(key.Target).Aggregate(0u,(sum,s)=>checked(sum+s.RemainingHp)));
+        actor.RefreshExactShieldDisplay(this);
+        if(!Census(target,[tracked],out reason)){reason="Shield registered but native census/readback uncertain; no retry or consumption allowed.";BlockShield(tracked);return false;}
+        reason="Exact HP source-owned shield registered; no percentage-to-HP inference.";return true;
+    }
+    private void BlockShield(ExactShield tracked)
+    {
+        var keys=exactShields.Snapshot(tracked.Key.Target).Select(s=>s.Key).ToArray();
+        var preview=exactShields.Preview(tracked.Key.Target,0,world.Events.Elapsed,new(true,keys,"Registered ledger keys only; native outcome uncertain"),keys,"single owned shield",out _);
+        if(preview!=null)exactShields.MarkUncertain(Guid.NewGuid(),preview);
+    }
+    public bool TryPrepareShield(CombatActorToken target,uint expectedShield,uint beforeShieldDamage,out CombatOwnedShieldPlan? plan,out string reason)
+        =>TryPrepareShield(target,expectedShield,beforeShieldDamage,null,"",out plan,out reason);
+    public bool TryPrepareShield(CombatActorToken target,uint expectedShield,uint beforeShieldDamage,IReadOnlyList<uint>? statusOrder,string orderEvidence,
+        out CombatOwnedShieldPlan? plan,out string reason)
+    {
+        plan=null;if(!ShieldReady(out reason))return false;
+        shieldOwners.TryGetValue(target,out var tracked);
+        if(!Census(target,tracked,out reason)||!TryRead(target,out var actor,out _))return false;
+        var rows=exactShields.Snapshot(ShieldActor(target));var sum=rows.Aggregate(0UL,(n,s)=>n+s.RemainingHp);
+        if(sum!=expectedShield){reason="Expected exact shield differs from registered absolute amount.";return false;}
+        var keys=rows.Select(s=>s.Key).ToArray();
+        var damage=actor!.PracticeProtected?0:beforeShieldDamage;
+        var order=keys;
+        if(statusOrder!=null)
+        {
+            if(string.IsNullOrWhiteSpace(orderEvidence)||statusOrder.Count!=keys.Length||statusOrder.Distinct().Count()!=keys.Length||
+                !keys.Select(k=>k.StatusId).ToHashSet().SetEquals(statusOrder))
+            {reason="An explicit complete shield status order and evidence are required.";return false;}
+            order=statusOrder.Select(id=>keys.Single(k=>k.StatusId==id)).ToArray();
+        }
+        else if (EdenPartyBarriers && keys.Any(k => k.StatusId is 3903 or 1178 or 488 or 2597 or 3830 or 1917 or 2697) &&
+            CombatEdenBarrierOrder.Find(keys.Select(k => k.StatusId).ToArray()) is { } observed)
+        {
+            order = keys.OrderBy(k => Array.IndexOf(observed.Statuses, k.StatusId)).ToArray();
+            orderEvidence = $"6MaK1w4hXbt3cZvQ/6 +{observed.Time:F3}: same-hit recipient shield order";
+        }
+        else if (EdenPartyBarriers && keys.Length > 1 && keys.All(key => key.StatusId is 1218 or 297) &&
+            keys.Select(key => key.StatusId).Distinct().Count() == keys.Length)
+        {
+            order = keys.OrderBy(key => key.StatusId == 1218 ? 0 : 1).ToArray();
+            orderEvidence = "6MaK1w4hXbt3cZvQ/6 +41.723 s: Divine Benison 35083 then Galvanize 24868";
+        }
+        else if (EdenPartyBarriers && keys.Length > 1 && keys.All(key => key.StatusId is 2597 or 1362 or 297) &&
+            keys.Select(key => key.StatusId).Distinct().Count() == keys.Length)
+        {
+            order = keys.OrderBy(key => key.StatusId switch { 2597 => 0, 1362 => 1, _ => 2 }).ToArray();
+            orderEvidence = "6MaK1w4hXbt3cZvQ/6 +15.770 s: Crest of Time Borrowed, Divine Veil, Galvanize";
+        }
+        else if (EdenPartyBarriers && keys.Length == 3 && keys.Select(k => k.StatusId).ToHashSet().SetEquals([1362u, 1918u, 297u]) &&
+            tracked != null && tracked.Where(s => s.Key.StatusId is 1918 or 297).Select(s => (s.Source, s.OriginalBarrierExecution)).Distinct().Count() == 1)
+        {
+            order = keys.OrderBy(key => key.StatusId switch { 1362 => 0, 1918 => 1, _ => 2 }).ToArray();
+            orderEvidence = "6MaK1w4hXbt3cZvQ/6 +642.640 s, 40239 on SCH: Divine Veil 22997, Catalyze 66434, Galvanize 0";
+        }
+        else if (EdenPartyBarriers && tracked is [var edenFirst, var edenSecond] &&
+            edenFirst.Source == edenSecond.Source && edenFirst.OriginalBarrierExecution == edenSecond.OriginalBarrierExecution &&
+            (edenFirst.Key.StatusId, edenSecond.Key.StatusId) is (297, 1918) or (1918, 297))
+        {
+            order = keys.OrderBy(key => key.StatusId == 1918 ? 0 : 1).ToArray();
+            orderEvidence = "6MaK1w4hXbt3cZvQ/6 +4.642 s: 40116 spent 54018 Catalyze then 4690 Galvanize on PLD";
+        }
+        else if (tracked is [{ DsrCriticalAdlo: true } left, { DsrCriticalAdlo: true } right] &&
+            left.Source == right.Source && left.OriginalBarrierExecution == right.OriginalBarrierExecution &&
+            (left.Key.StatusId, right.Key.StatusId) is (297, 1918) or (1918, 297))
+        {
+            order = keys.OrderBy(key => CombatHealerBarrierRules.DsrPetShieldPriority(key.StatusId)).ToArray();
+            orderEvidence = "AC7c3KW9BjwT8mLN-6, target 3 at 1972008: Catalyze absorbed 8352 before Galvanize";
+        }
+        else if(dsrPetStackTargets.Contains(target)&&keys.Length>1&&keys.Select(k=>k.StatusId).Distinct().Count()==keys.Length&&
+            keys.All(k=>CombatHealerBarrierRules.DsrPetShieldPriority(k.StatusId)>=0))
+        {order=keys.OrderBy(k=>CombatHealerBarrierRules.DsrPetShieldPriority(k.StatusId)).ToArray();orderEvidence=CombatHealerBarrierRules.DsrPetStacking90+": Seraphic Veil, Catalyze, Galvanize";}
+        else if (dsrPetStackTargets.Contains(target) && tracked is [{ Key.StatusId: 1917 }, { SelectedDsrShake: true, Key.StatusId: 1457 }])
+        {
+            order = keys.OrderBy(key => key.StatusId == 1917 ? 0 : 1).ToArray();
+            orderEvidence = "cXFZCvJL3j8KYM4n-33, target 2942 at 55210390: pre-existing Seraphic Veil absorbed 5436, Shake It Off absorbed zero";
+        }
+        else if (tracked is [var first, var second, var cover] &&
+            first.OriginalBarrierExecution == second.OriginalBarrierExecution && first.Source == second.Source &&
+            (first.Key.StatusId, second.Key.StatusId) is (297, 1918) or (1918, 297) &&
+            (cover is { SelectedDsrShake: true, Key.StatusId: 1457 } ||
+             cover.Key.StatusId == CombatDsrHealerSupportRules.BenisonStatus &&
+             rows.Any(row => row.Key == cover.Key && row.Evidence == CombatDsrHealerSupportRules.Profile90)))
+        {
+            order = [cover.Key, keys.Single(key => key.StatusId == 1918), keys.Single(key => key.StatusId == 297)];
+            orderEvidence = cover.SelectedDsrShake
+                ? "JTYXp1dVZB3xGaKA-17, target 84: Shake It Off after critical Adloquium"
+                : "AC7c3KW9BjwT8mLN-6, target 3 at 1972008: Benison 12216, Catalyze 8352, Galvanize 0";
+        }
+        else if (tracked is { Count: 2 } && tracked.Any(shield => shield.SelectedDsrShake && shield.Key.StatusId == 1457) &&
+            tracked.Any(shield => shield.Key.StatusId == 168 && shield.Source == target))
+        {
+            order = keys.OrderBy(key => key.StatusId == 168 ? 0 : 1).ToArray();
+            orderEvidence = "87nM6pJgxZDXyYzK-22, target 482 at 44156170: Manaward absorbed 18710 and Shake It Off absorbed zero";
+        }
+        else if (keys.Length == 2 && tracked != null && tracked.Any(shield => shield.SelectedDsrShake && shield.Key.StatusId == 1457) &&
+            keys.Any(key => key.StatusId == 297))
+        {
+            order = keys.OrderBy(key => key.StatusId == 1457 ? 0 : 1).ToArray();
+            orderEvidence = CombatShieldDefinitions.DsrShakeProfile + ": Shake It Off before Galvanize";
+        }
+        else if (rows.Count == 2 && rows.Any(row => row.Key.StatusId == CombatDsrHealerSupportRules.BenisonStatus &&
+                row.Evidence == CombatDsrHealerSupportRules.Profile90) && keys.Any(key => key.StatusId == 297))
+        {
+            // TH9 fight 10, target 91: the bleed used 3,411 Benison and zero Galvanize. The next hit used both.
+            order = keys.OrderBy(key => key.StatusId == CombatDsrHealerSupportRules.BenisonStatus ? 0 : 1).ToArray();
+            orderEvidence = "TH9p6FDMGnZ3Q87h-10 events 27034-27035, 27240-27241: Divine Benison before Galvanize";
+        }
+        else if(keys.Length>1&&damage>0&&damage<sum)
+        {reason="Partial multi-barrier absorption requires an explicitly reviewed order.";return false;}
+        else orderEvidence="Single barrier or zero/full absorption; per-status result is independent of ordering";
+        var preview=exactShields.Preview(ShieldActor(target),damage,world.Events.Elapsed,
+            new(true,keys,"Fresh native HUD and source-aware logical/native shield census"),order,orderEvidence,out reason);
+        if(preview==null)return false;plan=new(target,(uint)sum,preview);return true;
+    }
+    public bool ShieldPlanCurrent(CombatOwnedShieldPlan plan,out string reason)
+    {
+        if(!ShieldReady(out reason)||!exactShields.IsCurrent(plan.Preview)) { reason="Shield quote is no longer current.";return false; }
+        shieldOwners.TryGetValue(plan.Target,out var tracked);return Census(plan.Target,tracked,out reason);
+    }
+    public bool ConsumeShield(Guid executionId,CombatOwnedShieldPlan plan,out string reason)
+    {
+        if(!ShieldPlanCurrent(plan,out reason))return false;
+        CombatConfirmedShieldBreak[] depleted = shieldOwners.TryGetValue(plan.Target, out var owners) ? owners.Where(owner =>
+            plan.Preview.Entries.Any(entry => entry.Key == owner.Key && entry.Before > 0 && entry.After == 0 && entry.Absorbed > 0))
+            .Select(owner => new CombatConfirmedShieldBreak(Guid.NewGuid(), executionId, owner.OriginalBarrierExecution, owner.Source, owner.Target, owner.Key.StatusId,
+                plan.Preview.Entries.Single(entry => entry.Key == owner.Key).Absorbed,world.Events.Elapsed)).ToArray() : [];
+        var result=exactShields.Consume(executionId,plan.Preview);reason=result.Reason;if(result.State!="consumed")return false;
+        try
+        {
+            var actor=Get(plan.Target).Actor;
+            if(shieldOwners.TryGetValue(plan.Target,out var tracked))
+            {
+                var remaining=exactShields.Snapshot(ShieldActor(plan.Target)).Select(s=>s.Key).ToHashSet();
+                foreach(var shield in tracked.Where(s=>!remaining.Contains(s.Key)).ToArray())
+                {shield.Status.Despawn();tracked.Remove(shield);}
+                if(tracked.Count==0)shieldOwners.Remove(plan.Target);
+            }
+            actor.RefreshExactShieldDisplay(this);
+            shieldOwners.TryGetValue(plan.Target,out tracked);
+            if(Census(plan.Target,tracked,out reason))
+            {
+                if(depleted.Length>0)pendingShieldBreaks.TryAdd((executionId,plan.Target),new(plan,depleted));
+                return true;
+            }
+        }
+        catch(Exception e){reason=e.Message;}
+        exactShields.MarkUncertain(executionId,plan.Preview);return false;
+    }
+    public void MarkShieldUncertain(Guid executionId,CombatOwnedShieldPlan plan)
+    {
+        pendingShieldBreaks.Remove((executionId,plan.Target));
+        exactShields.MarkUncertain(executionId,plan.Preview);
+    }
+    internal bool HasConfirmedShield(CombatActorToken source, CombatActorToken target, ushort statusId, float minimumRemaining)
+    {
+        if (!float.IsFinite(minimumRemaining) || minimumRemaining < 0 || !ShieldReady(out _) ||
+            !TryRead(source, out _, out _) || !shieldOwners.TryGetValue(target, out var tracked) ||
+            !Census(target, tracked, out _)) return false;
+        var rows = exactShields.Snapshot(ShieldActor(target));
+        var keys = rows.Select(e => e.Key).ToArray();
+        if (exactShields.Preview(ShieldActor(target), 0, world.Events.Elapsed,
+            new(true, keys, "Current owned logical/native/HUD census"), keys,
+            "Read-only zero-damage readiness", out _) == null) return false;
+        return tracked.Any(s => s.Source == source && s.Key.StatusId == statusId &&
+            s.Expiry - world.Events.Elapsed > minimumRemaining && s.Status.RemainingTime > minimumRemaining &&
+            rows.Any(e => e.Key == s.Key && e.RemainingHp > 0));
+    }
+
+    internal bool DeployOpeningGalvanize(CombatActorToken scholar, float radius) => DeployOpeningGalvanize(scholar, scholar, radius, true);
+
+    internal bool DeployOpeningGalvanize(CombatActorToken scholar, CombatActorToken shielded, float radius, bool stackFairy = false)
+    {
+        if (!float.IsFinite(radius) || radius <= 0 || !ShieldReady(out _) || !TryRead(scholar, out _, out _) ||
+            Get(scholar).Proxy.ClassJob != 28 || !HasConfirmedShield(scholar, shielded, 297, 0) ||
+            !HasConfirmedShield(scholar, shielded, 1918, 0)) return false;
+        var donor = shieldOwners[shielded].Single(s => s.Source == scholar && s.Key.StatusId == 297);
+        var amount = exactShields.Snapshot(donor.Key.Target).Single(s => s.Key == donor.Key).RemainingHp;
+        var recipients = new List<CombatActorToken>();
+        foreach (var member in world.Party.AllMembers())
+        {
+            if (!TryBind(member, out var to) || to == null || member.Dead ||
+                System.Numerics.Vector3.Distance(Get(shielded).Proxy.Position, Get(to).Proxy.Position) > radius + member.HitboxRadius) return false;
+            if (to == shielded) continue;
+            if (shieldOwners.ContainsKey(to) || !Census(to, null, out _)) return false;
+            recipients.Add(to);
+        }
+        if (recipients.Distinct().Count() != 7) return false;
+        var deployed = RegisterPartyShield(scholar, recipients, 297, amount, donor.Expiry, donor.OriginalBarrierExecution,
+            "Confirmed Deployment Tactics from opening Adloquium");
+        if (stackFairy && deployed) dsrPetStackTargets.Add(scholar);
+        return deployed;
+    }
+
+    internal bool DeployEdenGalvanize(CombatActorToken scholar, CombatActorToken shielded, float radius)
+    {
+        if (!EdenPartyBarriers || !float.IsFinite(radius) || radius <= 0 || !ShieldReady(out _) ||
+            !TryRead(scholar, out var source, out _) || source is not { Alive: true, PartyMember: true } ||
+            Get(scholar).Proxy.ClassJob != 28 || !HasConfirmedShield(scholar, shielded, 297, 0)) return false;
+        var donor = shieldOwners[shielded].Single(s => s.Source == scholar && s.Key.StatusId == 297);
+        var amount = exactShields.Snapshot(donor.Key.Target).Single(s => s.Key == donor.Key).RemainingHp;
+        foreach (var member in world.Party.ActiveMembers())
+        {
+            if (member.Dead || Vector3.Distance(Get(shielded).Actor.Position, member.Position) > radius + member.HitboxRadius) continue;
+            if (!TryBind(member, out var to) || to == null) return false;
+            if (to == shielded) continue;
+            var tracked = shieldOwners.GetValueOrDefault(to);
+            if (!Census(to, tracked, out _)) return false;
+            var existing = tracked?.SingleOrDefault(s => s.Key.StatusId == 297);
+            if (existing != null && (existing.Source != scholar ||
+                exactShields.Snapshot(existing.Key.Target).Single(s => s.Key == existing.Key).RemainingHp >= amount)) continue;
+            if (!RegisterPartyShield(scholar, [to], 297, amount, donor.Expiry, donor.OriginalBarrierExecution,
+                    "Eden Deployment Tactics from the original Galvanize", replaceGalvanize: existing != null)) return false;
+        }
+        return true;
+    }
+
+    internal bool DeployEdenVeil(CombatActorToken paladin, float radius, Guid execution)
+    {
+        if (!EdenPartyBarriers || execution == Guid.Empty || !ShieldReady(out _) ||
+            !TryRead(paladin, out var owner, out _) || owner is not { Alive: true } || Get(paladin).Proxy.ClassJob != 19) return false;
+        var recipients = new List<CombatActorToken>();
+        foreach (var actor in world.Party.ActiveMembers())
+        {
+            if (System.Numerics.Vector3.Distance(Get(paladin).Actor.Position, actor.Position) > radius + actor.HitboxRadius) continue;
+            if (!TryBind(actor, out var to) || to == null) return false;
+            shieldOwners.TryGetValue(to, out var present);
+            if (!Census(to, present, out var reason) || present?.Any(s => s.Key.StatusId == 1362) == true)
+            { DiagnosticLog.Warn($"[EdenVeil] recipient={to.EntityId:X} {reason}"); return false; }
+            recipients.Add(to);
+        }
+        return recipients.Count > 0 && RegisterPartyShield(paladin, recipients, 1362, owner.MaxHealth / 10,
+            world.Events.Elapsed + 30, execution, "Eden 100 Divine Veil, ten percent of caster maximum HP");
+    }
+
+    internal bool RegisterEdenPotencyShield(CombatActorToken source, CombatActorToken target, uint action, uint amount)
+    {
+        if (!EdenPartyBarriers || amount == 0 || !ShieldReady(out _) || !TryRead(source, out var caster, out _) ||
+            caster is not { Alive: true } || !TryRead(target, out var recipient, out _) || recipient is not { Alive: true, PartyMember: true }) return false;
+        ushort status = (action, Get(source).Proxy.ClassJob) switch { (36920, 19) when source == target => 3830, (7432, 24) => 1218, _ => 0 };
+        if (status == 0 || !Census(target, shieldOwners.GetValueOrDefault(target), out _)) return false;
+        return RegisterPartyShield(source, [target], status, amount, world.Events.Elapsed + 15, Guid.NewGuid(), "Eden 100 source potency shield");
+    }
+
+    private bool RegisterPartyShield(CombatActorToken source, IReadOnlyList<CombatActorToken> recipients, ushort statusId,
+        uint amount, double expiry, Guid execution, string evidence, bool replaceGalvanize = false)
+    {
+        var replacement = replaceGalvanize ? CombatShieldReplacement.ReplaceSameKey : CombatShieldReplacement.RejectExisting;
+        var grants = recipients.Select(to => new CombatShieldRegistration(new(ShieldActor(to), source.InstanceId, statusId),
+            amount, expiry, replacement, evidence)).ToArray();
+        if (!exactShields.RegisterBatch(grants, world.Events.Elapsed)) return false;
+        try
+        {
+            foreach (var (to, grant) in recipients.Zip(grants))
+            {
+                var actor = Get(to).Actor;
+                var status = actor.AddStatus(statusId, (float)(expiry - world.Events.Elapsed), 1, true, Get(source).Actor.GameObjectId);
+                if (status == null || status.Slot < 0 || status.Hidden)
+                { status?.Despawn(); throw new InvalidOperationException("Recipient has no visible shield slot."); }
+                if (!shieldOwners.TryGetValue(to, out var tracked)) shieldOwners.Add(to, tracked = []);
+                if (replaceGalvanize) tracked.RemoveAll(s => s.Key == grant.Key);
+                tracked.Add(new(source, to, execution, grant.Key, status, status.Revision, expiry));
+                actor.SetExactShieldDisplay(this, () => ExactShieldHp(to));
+                actor.RefreshExactShieldDisplay(this);
+                if (!Census(to, tracked, out var reason)) throw new InvalidOperationException(reason);
+            }
+        }
+        catch (Exception error)
+        {
+            foreach (var (to, grant) in recipients.Zip(grants))
+            {
+                exactShields.Dispel(grant.Key);
+                if (!shieldOwners.TryGetValue(to, out var tracked)) continue;
+                foreach (var entry in tracked.Where(s => s.Key == grant.Key).ToArray()) { entry.Status.Despawn(); tracked.Remove(entry); }
+                Get(to).Actor.RefreshExactShieldDisplay(this);
+                if (tracked.Count == 0) { shieldOwners.Remove(to); Get(to).Actor.ClearExactShieldDisplay(this); }
+            }
+            DiagnosticLog.Warn("[PartyShield] " + error.Message);
+            return false;
+        }
+        return true;
+    }
+
+    public object[] CaptureExactShields()
+    {
+        if(!ShieldReady(out _))return [];
+        return shieldOwners.Values.SelectMany(s=>s).Where(s=>TryRead(s.Target,out _,out _)&&TryRead(s.Source,out _,out _)).Select(s=>(object)new{SourceEntityId=s.Source.EntityId,TargetEntityId=s.Target.EntityId,s.OriginalBarrierExecution,StatusId=s.Key.StatusId,
+            RemainingHp=exactShields.Snapshot(s.Key.Target).Where(e=>e.Key==s.Key).Sum(e=>(long)e.RemainingHp),s.Expiry,NativeHud=(Get(s.Target).Proxy as ICombatShieldReadback)?.ReadCombatShieldPercent()}).ToArray();
+    }
+    public void ClearExactShields()
+    {
+        foreach(var pair in shieldOwners)
+            if(TryRead(pair.Key,out _,out _))
+            {
+                foreach(var s in pair.Value){exactShields.Dispel(s.Key);s.Status.Despawn();}
+                var actor=Get(pair.Key).Actor;actor.RefreshExactShieldDisplay(this);actor.ClearExactShieldDisplay(this);
+            }
+        shieldOwners.Clear();dsrPetStackTargets.Clear();
+        pendingShieldBreaks.Clear();confirmedShieldBreaks.Clear();confirmedShieldReceipts.Clear();ClearLayeredBarrierPlans();
+        incomingDamageReceipts.Clear();
+        nativeBarrierPlans.Clear();nativeBarrierResults.Clear();
+        percentBarrierPlans.Clear();percentBarrierResults.Clear();
+        conversionPlans.Clear();conversionResults.Clear();
+        if(worldId!=Guid.Empty&&generation()>=0)
+        {
+            healerBarrierEffects??=new(CombatHealerBarrierRules.LoadEmbedded(),exactShields);
+            healerBarrierEffects.Reset(worldId,generation());
+            petHealerBarrierEffects??=new(CombatHealerBarrierRules.LoadPet(),exactShields);petHealerBarrierEffects.Reset(worldId,generation());
+            comboBarrierEffects??=new(CombatHealerBarrierRules.LoadCombo(),exactShields);comboBarrierEffects.Reset(worldId,generation());
+        }
+    }
+}

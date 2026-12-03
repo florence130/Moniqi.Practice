@@ -1,0 +1,63 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
+using AnoMech.Core.SimObjects;
+
+namespace AnoMech.Control;
+
+public sealed partial class ClientCombatRuntime
+{
+    private readonly Dictionary<CombatJobModelBridge, double> incomingModelWorldTimes = [];
+    private bool processingEncounterDamage;
+
+    private void ObserveEncounterDamage(IReadOnlyList<EnemyDamageConfirmation> confirmations)
+    {
+        if (!DragonsongFight || incomingFeedbackFailure != null || incomingFeedbackTransport is not { Ready: true } current ||
+            !ReferenceEquals(current, transport)) return;
+        if (processingEncounterDamage)
+        {
+            incomingFeedbackFailure = "Encounter damage feedback re-entered before its original confirmation batch finished.";
+            return;
+        }
+        processingEncounterDamage = true;
+        try
+        {
+            // Confirm every recipient before a triggered party heal can change another recipient's HP.
+            foreach (var confirmation in confirmations) current.ConfirmEncounterDamage(confirmation);
+            TickSelectedIncomingFeedback();
+            TickIncomingFeedback();
+        }
+        catch (Exception error) { incomingFeedbackFailure = error.Message; }
+        finally { processingEncounterDamage = false; }
+    }
+
+    private void AdvanceEncounterIncomingOwner(CombatJobModelBridge model, double worldTime)
+    {
+        if (!DragonsongFight || !double.IsFinite(worldTime) || worldTime > game.World.Events.Elapsed)
+            throw new InvalidOperationException("Encounter feedback requires its original current world event time.");
+        if (ReferenceEquals(model, playerModel) && playerModelClock != null)
+        {
+            playerModelClock.AdvanceTo(worldTime, AdvancePlayerModel);
+            return;
+        }
+        var previous = incomingModelWorldTimes.TryGetValue(model, out var retained) ? retained : previousModelTime;
+        var elapsed = worldTime - previous;
+        if (elapsed < 0 || elapsed > 30)
+            throw new InvalidOperationException("Encounter feedback cannot rewind or invent elapsed source time.");
+        incomingModelWorldTimes[model] = worldTime;
+        dragonsongCombat?.CancelUnavailable(game.World);
+        if (elapsed > 0) model.Advance(elapsed, !AnoMech.Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World));
+        foreach (var (actor, candidate) in liveJobModels)
+            if (ReferenceEquals(candidate, model)) { SynchronizeNpcModelMana(actor, model); break; }
+    }
+
+    private static void SynchronizeNpcModelMana(SimPartyNpc actor, CombatJobModelBridge model)
+    {
+        if (actor.Dead || actor.Proxy is not { } proxy) return;
+        var mana = checked((uint)model.Resource("MANA"));
+        if (proxy.Mana < mana) actor.RestoreMana(mana - proxy.Mana);
+        else if (proxy.Mana > mana) actor.TrySpendMana(proxy.Mana - mana);
+    }
+}

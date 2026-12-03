@@ -1,0 +1,46 @@
+{
+  "Profile": "cn-2026.10.06-source-ground-fields-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Installed CN ground actions/statuses/traits; original source callbacks and recurring scheduler",
+  "Rules": [
+    {
+      "Job": "WHM",
+      "Resource": "ASYLUM",
+      "PlacementKey": "ASYLUM",
+      "PlacementAction": 3569,
+      "PopKey": "",
+      "PopInputAction": 0,
+      "TriggerKey": "",
+      "HealingAction": 3569,
+      "MinimumLevel": 52,
+      "PlacementRange": 30,
+      "HealingRadius": 15,
+      "Kind": "periodic",
+      "PeriodicResource": "ASYLUM",
+      "RecipientResource": null,
+      "RecipientStatus": 1912,
+      "StatusMinimumLevel": 78,
+      "ReceivedHealingModifier": "Asylum"
+    },
+    {
+      "Job": "SCH",
+      "Resource": "SACRED_SOIL_ZONE",
+      "PlacementKey": "SACRED_SOIL",
+      "PlacementAction": 188,
+      "PopKey": "",
+      "PopInputAction": 0,
+      "TriggerKey": "",
+      "HealingAction": 188,
+      "MinimumLevel": 50,
+      "PlacementRange": 30,
+      "HealingRadius": 15,
+      "Kind": "periodic",
+      "PeriodicResource": "SACRED_SOIL_MIT",
+      "RecipientResource": "SACRED_SOIL_MIT",
+      "RecipientStatus": 299,
+      "StatusMinimumLevel": 50,
+      "ReceivedHealingModifier": null
+    }
+  ]
+}

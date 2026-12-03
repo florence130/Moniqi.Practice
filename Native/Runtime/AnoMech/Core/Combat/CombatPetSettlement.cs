@@ -1,0 +1,82 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AnoMech.Core.Combat;
+
+public sealed record CombatPetScaling(int MainStat,int MedicineBonus,int OwnerMainStat,int OwnerBaseMainStat,
+    int PetBaseMainStat,int GearMainStat,int PartyBonus);
+
+public static class CombatPetSettlement
+{
+    public const string Level90="cn-2026.10.06-pet90-v1";
+    public const string Level100="cn-2026.10.06-pet100-v1";
+    public const string Revision="cn-queen-shadow-damage-reference-v1";
+    private static readonly Dictionary<string,(uint Job,uint Action)> actions=new()
+    {
+        ["ARM_PUNCH"]=(31,16504),["PILE_BUNKER"]=(31,16503),["CROWNED_COLLIDER"]=(31,25787),
+        ["ABYSSAL_DRAIN_PET"]=(32,17904),["SHADOWBRINGER_PET"]=(32,25881),["EDGE_OF_SHADOW_PET"]=(32,17908),
+        ["BLOODSPILLER_PET"]=(32,17909),["CARVE_AND_SPIT_PET"]=(32,17915),["DISESTEEM_PET"]=(32,36933),
+    };
+
+    public static void ValidateProfile(string id,string numericId,CombatNumericProfile p,uint job)
+    {
+        if(id is CombatSmnPetSettlement.Level90 or CombatSmnPetSettlement.Level100)
+        {CombatSmnPetSettlement.ValidateProfile(id,numericId,p,job);return;}
+        if(id!=(p.Level==90?Level90:p.Level==100?Level100:"")||job is not(31 or 32))
+            throw new InvalidOperationException("Pet settlement requires a matching independent level/version and reviewed job.");
+        CombatHitSettlement.ValidateProfile(numericId,p);
+    }
+
+    public static void ValidateAction(CombatPetInput input,string key,uint action,uint job)
+    {
+        if(input.Kind=="summoner"){CombatSmnPetSettlement.ValidateAction(input,key,action,job);return;}
+        if(!actions.TryGetValue(key,out var rule)||rule!=(job,action)||input.ActionId!=action||
+            input.Kind!=(job==31?"automaton-queen":"living-shadow"))
+            throw new InvalidOperationException("Pet numerical input differs from its source action and owner.");
+    }
+
+    public static CombatHitResult Damage(string id,CombatNumericProfile p,CombatAttributeSnapshot attributes,
+        CombatHitInput input,CombatHitRolls rolls,CombatMedicineProfile? medicine=null,int primaryPercent=100)
+    {
+        if(id is CombatSmnPetSettlement.Level90 or CombatSmnPetSettlement.Level100)
+            return CombatSmnPetSettlement.Damage(id,p,attributes,input,rolls,medicine,primaryPercent);
+        ValidateProfile(id,input.Profile,p,attributes.JobId);
+        CombatHitSettlement.ValidateAttributes(input.Attributes,p);
+        if(primaryPercent!=100||attributes.Medicine!=null||input.Attributes!=attributes.HitAttributes||
+            p!=(attributes.Numeric with{Source=p.Source}))
+            throw new InvalidOperationException("Pet inheritance requires its original unpenalized attribute snapshot.");
+        var job=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==attributes.JobId);
+        var tribe=CombatAttributeRules.Embedded.Tribes.Single(t=>t.TribeId==attributes.TribeId);
+        var stat=job.PrimaryStat;
+        if(input.Component!="pet"||input.Pet is not{} pet||!input.PetModifier||input.AutoAttack!=null||input.Periodic!=null||
+            input.AdditivePotency!=0||input.EffectivePotency!=input.BasePotency||attributes.FoodBonuses.GetValueOrDefault(stat)!=0||
+            !actions.Values.Contains((job.JobId,pet.ActionId))||pet.Kind!=(job.JobId==31?"automaton-queen":"living-shadow")||
+            input.Factors.Any(f=>f.Source=="PET"||f.Source=="DARKSIDE")||input.ForceCritical||input.ForceDirect||
+            !input.CanCritical||!input.CanDirect)
+            throw new InvalidOperationException("Unsupported pet component, source factor or attribute inheritance.");
+        var minimum=pet.ActionId switch{16504=>120m,16503=>340m,25787=>390m,_=>0};
+        if(job.JobId==31)
+        {
+            var battery=(input.BasePotency/minimum-1)*50;
+            if(battery is <0 or >50||Math.Abs(battery-decimal.Round(battery))>.0000001m)
+                throw new InvalidOperationException("Queen potency differs from an original integer battery snapshot.");
+        }
+        else if(input.BasePotency!=(pet.ActionId==25881?570:pet.ActionId==36933?620:420)||
+            pet.ActionId==36933&&p.Level!=100||pet.ActionId==17915&&p.Level!=90)
+            throw new InvalidOperationException("Living Shadow potency differs from the selected level/action contract.");
+        medicine?.Validate(p,input.Attributes);
+        var bonus=0;
+        if(input.TinctureRequiresAttributeProfile)
+        {
+            if(medicine==null)throw new InvalidOperationException("Pet tincture requires its original attribute frame.");
+            bonus=medicine.BoostedNumeric.MainStat-p.MainStat;
+        }
+        var ownerBase=p.BaseMain*job.MainModifiers[stat]/100+tribe.MainBonuses[stat];
+        var petBase=p.BaseMain+(job.JobId==32?2:0);
+        var gear=attributes.BaseAndGear[stat]-ownerBase;
+        var scaling=new CombatPetScaling(checked(petBase+gear+bonus),bonus,p.MainStat,ownerBase,petBase,gear,attributes.PartyBonuses.GetValueOrDefault(stat));
+        return CombatHitSettlement.Calculate(p,DirectFormula.PhysicalDamage,input,rolls,null,100,1,false,pet:scaling);
+    }
+}

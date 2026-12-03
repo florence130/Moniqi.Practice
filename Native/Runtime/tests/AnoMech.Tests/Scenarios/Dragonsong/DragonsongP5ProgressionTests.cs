@@ -1,0 +1,487 @@
+using System.Numerics;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
+using AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
+using AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
+using AnoMech.Scenarios.Dragonsong.P6Dragons;
+using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
+
+namespace AnoMech.Tests;
+
+public sealed class DragonsongP5ProgressionTests
+{
+    private sealed class Fixture : IDisposable
+    {
+        internal readonly FakeGame Fake = FakeGame.Install();
+        internal readonly Game Game = new() { GodMode = true };
+        internal readonly DragonsongRun Run;
+        internal readonly List<string> Failures = [];
+
+        internal Fixture(bool numbers = true, bool ai = false, bool opening = false)
+        {
+            Run = opening
+                ? new([new DragonsongP5WrathOfTheHeavensScenario(), new DragonsongP5DeathOfTheHeavensScenario(), new DragonsongP6WyrmsbreathScenario()])
+                : new([new DragonsongP5DeathOfTheHeavensScenario(), new DragonsongP6WyrmsbreathScenario()]);
+            Fake.BattleCharas.Player.Mana = Fake.BattleCharas.Player.MaxMana = 10000;
+            DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
+            DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = numbers });
+            DalamudServices.Install(nameof(Plugin.Game), Game);
+            Fake.Timeline.Clock = () => Game.Events.Elapsed;
+            Game.ZoneIn(Run.Phase.Zone, SessionMode.Local);
+            Game.StartScenario(new(Run, new LocalPartyProvider(), ai ? 0 : null, 0, 2026));
+            Game.World.Failed += (reason, _) => Failures.Add(reason);
+            Frame();
+        }
+
+        internal void Frame() => Fake.Frame(.05f, Game.Tick);
+        internal void Until(float time)
+        {
+            for (var i = 0; i < 10000 && Game.Events.Elapsed + .001f < time && !Game.Paused; i++) Frame();
+        }
+        internal SimEnemy Boss => Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.KingThordanP5);
+        internal SimEnemy[] Meteors => Game.World.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.MeteorCircle).ToArray();
+        internal DragonsongProgression Gate => DragonsongFight.Of(Game.World)!.Progression!;
+        internal void LowerTo(SimEnemy actor, uint hp, SimCharacter? source) => actor.ApplyDamage(actor.Health - hp, 7, source: source);
+        internal void KillMeteors(float at = 55)
+        {
+            Until(at);
+            foreach (var meteor in Meteors) LowerTo(meteor, 0, Game.Player);
+            Until(at + .25f);
+        }
+        internal int Releases(uint action) => Fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == action);
+        public void Dispose() => Game.Dispose();
+    }
+
+    [TestCase(true, 0)] [TestCase(false, 10000)]
+    public void MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry(bool opening, int expected)
+    {
+        using var f = new Fixture(opening: opening);
+        Assert.That(f.Game.World.Party.LimitBreak.CurrentUnits, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void MeteorDescentTracksEachOfTheEightOriginalLives()
+    {
+        using var f = new Fixture();
+        SimEventObject[] Visible() => f.Game.World.Children.OfType<SimEventObject>()
+            .Where(o => o.IsActive && o.SpawnConfig.EObjId == DragonsongGroundEffects.MeteorVisual).ToArray();
+        f.Until(44.6f);
+        Assert.That(Visible(), Is.Empty);
+        f.Until(45.1f);
+        var original = f.Meteors;
+        var visuals = Visible();
+        Assert.That(original, Has.Length.EqualTo(8));
+        var actors = f.Fake.Timeline.Rows.Where(r => r["kind"] == "eobj_spawn" && r["id"] == DragonsongGroundEffects.MeteorVisual.ToString())
+            .Select(r => r["actor"]).ToArray();
+        var descents = f.Fake.Timeline.Rows.Where(r => r["kind"] == "ac" && r["id"] == "0x19D" && r["p"] == SimTimeline.Params(1, 2) && actors.Contains(r["actor"]))
+            .Select(r => r["actor"]);
+        Assert.That(actors.Distinct().Count(), Is.EqualTo(8));
+        Assert.That(descents, Is.EquivalentTo(actors));
+        var matched = original.Select(target => visuals.Single(o => Vector3.Distance(o.Position, target.Position) < .001f)).ToArray();
+        Assert.That(matched, Is.EquivalentTo(visuals));
+        foreach (var prop in matched)
+        {
+            Assert.That(prop.SpawnConfig.TimelineState, Is.EqualTo(1));
+            Assert.That(prop.SpawnConfig.TargetableStatus, Is.EqualTo(1));
+        }
+        foreach (var target in original.Take(3)) f.LowerTo(target, 0, f.Game.Player);
+        f.Frame();
+        Assert.That(Visible(), Is.EquivalentTo(matched.Skip(3)));
+        f.Until(59.4f);
+        Assert.That(Visible(), Has.Length.EqualTo(5));
+        f.Game.GodMode = false;
+        f.Until(61f);
+        Assert.That(f.Releases(ActionId.MeteorImpact), Is.GreaterThan(0));
+        Assert.That(f.Gate.Failed, Is.True);
+        Assert.That(Visible(), Is.Empty);
+    }
+
+    [TestCase(61f)]
+    [TestCase(86f)]
+    public void BelowThreePercentSurrendersCancelsTheCastAndAnchorsTheJoin(float at)
+    {
+        using var f = new Fixture();
+        f.KillMeteors();
+        f.Until(at);
+        var boss = f.Boss;
+        Assert.That(boss.HealthFloor, Is.EqualTo(1));
+        if (at > 85) Assert.That(boss.Casting.ActionId, Is.EqualTo(ActionId.AethericBurstP5));
+        var above = (uint)(((ulong)boss.MaxHealth * 3 + 99) / 100);
+        f.LowerTo(boss, above, f.Game.Player);
+        f.Frame();
+        Assert.That(f.Gate.Surrendered, Is.False);
+        f.LowerTo(boss, above - 1, f.Game.Player);
+        f.Frame();
+        f.Frame();
+        var surrenderedAt = f.Gate.SurrenderedAt;
+        Assert.That(f.Gate.Surrendered, Is.True);
+        Assert.That(f.Gate.Defeated, Is.False);
+        Assert.That(boss.IsAlive(), Is.True);
+        Assert.That(boss.Targetable, Is.True);
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.EqualTo(1));
+        f.LowerTo(boss, 1, f.Game.Player);
+        f.Until(surrenderedAt + 6.8f);
+        Assert.That(boss.Targetable, Is.True);
+        Assert.That(boss.Health, Is.EqualTo(1));
+        f.Until(surrenderedAt + 7.2f);
+        Assert.That(boss.Targetable, Is.False);
+        f.Until(surrenderedAt + 14.7f);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.ThordanReturns));
+        f.Until(surrenderedAt + 15.1f);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Dragons));
+        Assert.That(f.Releases(ActionId.AethericBurstP5), Is.Zero);
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.EqualTo(1));
+        Assert.That(f.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void FullHealthDoesNotSurrenderAtTheOldTimeAndActualEnrageLatchesFailure()
+    {
+        using var f = new Fixture();
+        f.KillMeteors();
+        f.Until(88);
+        Assert.That(f.Boss.Health, Is.EqualTo(f.Boss.MaxHealth));
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.Zero);
+        Assert.That(f.Gate.Surrendered, Is.False);
+        f.Game.GodMode = false;
+        f.Until(93);
+        Assert.That(f.Releases(ActionId.AethericBurstP5), Is.GreaterThan(0));
+        Assert.That(f.Failures.Any(x => x.Contains("Aetheric Burst")), Is.True);
+        Assert.That(f.Gate.Failed, Is.True);
+        f.LowerTo(f.Boss, 1, f.Game.Player);
+        f.Frame();
+        Assert.That(f.Gate.Surrendered, Is.False);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.ThordanReturns));
+    }
+
+    [TestCase("environment")]
+    [TestCase("helper")]
+    [TestCase("old-context")]
+    [TestCase("clone")]
+    [TestCase("new-life")]
+    public void UnattributedOrForeignDamageCannotAuthorizeSurrender(string kind)
+    {
+        using var f = new Fixture();
+        f.Until(2);
+        var target = f.Boss;
+        SimCharacter? source = f.Game.Player;
+        if (kind == "environment") source = null;
+        if (kind == "helper") source = f.Game.World.SpawnEnemy(new(BNpcBaseId.Helper));
+        if (kind == "clone") target = f.Game.World.SpawnEnemy(new(BNpcBaseId.KingThordanP5, Level: 90, Targetable: true))!;
+        if (kind == "new-life")
+        {
+            target.Defeat();
+            target.ClearRunState();
+        }
+        f.LowerTo(target, 1, source);
+        if (kind == "old-context") f.Game.World.SetDamageContext("superseded P5 damage");
+        f.Frame();
+        f.Frame();
+        Assert.That(f.Gate.Surrendered, Is.False);
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.Zero);
+    }
+
+    [TestCase(47f)]
+    [TestCase(58f)]
+    public void LastActualMeteorKillReturnsThordanAndOffsetsTheFinale(float at)
+    {
+        using var f = new Fixture();
+        f.Until(45);
+        var fight = DragonsongFight.Of(f.Game.World)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        Assert.That(fight.ThordanBurnRemaining(f.Game.World), Is.Null);
+        var meteors = f.Meteors;
+        Assert.That(meteors, Has.Length.EqualTo(8));
+        Assert.That(meteors.All(m => m.HealthFloor == 0 && m.Health == m.MaxHealth), Is.True);
+        foreach (var meteor in meteors.Take(7)) f.LowerTo(meteor, 0, f.Game.Player);
+        f.Until(at);
+        Assert.That(f.Boss.Targetable, Is.False);
+        Assert.That(meteors[7].IsAlive(), Is.True);
+        f.LowerTo(meteors[7], 0, f.Game.Player);
+        f.Until(at + .25f);
+        Assert.That(f.Boss.Targetable, Is.True);
+        Assert.That(f.Boss.Position, Is.EqualTo(Vector3.Zero));
+        f.Until(at + 3);
+        Assert.That(f.Boss.Casting.ActionId, Is.EqualTo(ActionId.AncientQuaga));
+        var cast = AnoMech.Core.Native.Interfaces.Natives.Data.Action(ActionId.AethericBurstP5)!;
+        var expectedEnd = at + 85.62f - DragonsongP5DeathOfTheHeavensState.ReturnAt + cast.CastSeconds;
+        Assert.That(fight.ThordanEnrageReleaseAt, Is.EqualTo(expectedEnd).Within(.15f));
+        f.Until(at + 25);
+        Assert.That(fight.OutputDowntimeIn(f.Game.World, f.Game.Player!),
+            Is.EqualTo(expectedEnd - f.Game.Events.Elapsed).Within(.15f));
+        f.Until(at + 31);
+        Assert.That(f.Boss.Casting.ActionId, Is.EqualTo(ActionId.AethericBurstP5));
+        Assert.That(f.Releases(ActionId.MeteorImpact), Is.Zero);
+    }
+
+    [Test]
+    public void ARemainingMeteorDoesNotDisappearAndItsActualImpactFails()
+    {
+        using var f = new Fixture();
+        f.Until(45);
+        var meteors = f.Meteors;
+        foreach (var meteor in meteors.Take(7)) f.LowerTo(meteor, 0, f.Game.Player);
+        f.Until(56.5f);
+        Assert.That(meteors[7].IsAlive(), Is.True);
+        Assert.That(meteors[7].Health, Is.EqualTo(meteors[7].MaxHealth));
+        Assert.That(f.Boss.Targetable, Is.False);
+        f.Game.GodMode = false;
+        f.Until(61);
+        Assert.That(f.Releases(ActionId.MeteorImpact), Is.GreaterThan(0));
+        Assert.That(f.Failures.Any(x => x.Contains("Meteor Impact")), Is.True);
+        Assert.That(f.Gate.Failed, Is.True);
+        Assert.That(f.Boss.Targetable, Is.False);
+    }
+
+    [TestCase("script")]
+    [TestCase("environment")]
+    [TestCase("old-context")]
+    [TestCase("clone")]
+    [TestCase("new-life")]
+    public void AllEightOriginalMeteorLivesNeedAttributableKills(string kind)
+    {
+        using var f = new Fixture();
+        f.Until(45);
+        var meteors = f.Meteors;
+        foreach (var meteor in meteors.Take(7)) f.LowerTo(meteor, 0, f.Game.Player);
+        f.Frame();
+        var last = meteors[7];
+        if (kind == "script") last.Defeat();
+        else if (kind == "environment") f.LowerTo(last, 0, null);
+        else if (kind == "clone")
+        {
+            var clone = f.Game.World.SpawnEnemy(new(BNpcBaseId.MeteorCircle, Level: 90, Targetable: true))!;
+            clone.HealthFloor = 0;
+            f.LowerTo(clone, 0, f.Game.Player);
+        }
+        else
+        {
+            if (kind == "new-life") { last.Defeat(); last.ClearRunState(); }
+            f.LowerTo(last, 0, f.Game.Player);
+            if (kind == "old-context") f.Game.World.SetDamageContext("superseded meteor damage");
+        }
+        f.Until(57);
+        Assert.That(f.Boss.Targetable, Is.False);
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.Zero);
+    }
+
+    [Test]
+    public void MeteorMovementAndTargetingReconsiderTheLivingNearbyTarget()
+    {
+        using var f = new Fixture(ai: true);
+        f.Until(47);
+        var npc = f.Game.World.Party.AllMembers().OfType<SimPartyNpc>().First(m => m.Role == PartyRole.MeleeDpsA);
+        var target = DragonsongPartyCombat.Target(f.Game.World, npc)!;
+        Assert.That(target.BNpcBaseId, Is.EqualTo(BNpcBaseId.MeteorCircle));
+        Assert.That(Vector3.Distance(npc.Position, target.Position), Is.LessThan(5));
+        f.LowerTo(target, 0, f.Game.Player);
+        f.Until(48);
+        var next = DragonsongPartyCombat.Target(f.Game.World, npc)!;
+        Assert.That(next, Is.Not.SameAs(target));
+        Assert.That(next.IsAlive(), Is.True);
+        Assert.That(npc.MoveDestination, Is.Not.Null);
+    }
+
+    [Test]
+    public void RangedMeteorTargetAccountsForWhoCanAlreadyStrikeIt()
+    {
+        using var f = new Fixture(ai: true);
+        f.Until(46);
+        var world = f.Game.World;
+        var meteors = f.Meteors;
+        var near = meteors[0];
+        var far = meteors.MaxBy(m => Vector3.DistanceSquared(near.Position, m.Position))!;
+        var mage = world.Party.Get(PartyRole.RegenHealer)!;
+        mage.SetPosition(Vector3.Zero);
+        var melee = world.Party.ActiveMembers().Where(DragonsongPartyCombat.MeleeOrTank).ToArray();
+        Assert.That(melee.Length, Is.GreaterThan(0));
+        foreach (var member in melee) member.SetPosition(near.Position);
+        f.LowerTo(far, far.Health * 3 / 4, f.Game.Player);
+        var strategy = new DragonsongP5DeathOfTheHeavensAi();
+        Assert.That(strategy.Target(world, mage, [near, far], false), Is.SameAs(far));
+        Assert.That(strategy.Target(world, melee[0], [near, far], true), Is.SameAs(near));
+        foreach (var member in melee) member.SetPosition(far.Position);
+        Assert.That(strategy.Target(world, mage, [near, far], false), Is.SameAs(near));
+
+        foreach (var member in melee) member.SetPosition(near.Position);
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        if (world.Party.Get(PartyRole.PhysRangedDps) is SimPartyNpc bard) bard.AiEnabled = false;
+        strategy.BeginMeteorWindow(world, 2.5f);
+        Assert.That(strategy.Target(world, mage, [near, far], false), Is.SameAs(near));
+        Assert.That(strategy.Target(world, melee[0], [near, far], true), Is.SameAs(near));
+    }
+
+    [Test]
+    public void BardFinishesItsOwnMeteorFlankWhileCastersCoverTheOtherSide()
+    {
+        using var f = new Fixture(ai: true);
+        f.Until(46);
+        var world = f.Game.World;
+        var near = f.Meteors[0];
+        var far = f.Meteors.MaxBy(m => Vector3.DistanceSquared(near.Position, m.Position))!;
+        var bard = world.Party.Get(PartyRole.PhysRangedDps)!;
+        var healer = world.Party.Get(PartyRole.RegenHealer)!;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var strategy = new DragonsongP5DeathOfTheHeavensAi();
+        strategy.BeginMeteorWindow(world, 2.5f);
+        bard.SetPosition(near.Position);
+        healer.SetPosition(Vector3.Zero);
+        f.LowerTo(near, near.Health / 3, f.Game.Player);
+        Assert.That(strategy.Target(world, bard, [near, far], false), Is.SameAs(near));
+        Assert.That(strategy.Target(world, healer, [near, far], false), Is.SameAs(far));
+    }
+
+    [Test]
+    public void MeteorOpeningReservesXenoglossyUntilTheThreeTargetLaneIsKnown()
+    {
+        using var f = new Fixture(ai: true);
+        f.Until(46);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        world.Party.LimitBreak.Set(2);
+        var targets = f.Meteors;
+        var mage = world.Party.Get(PartyRole.CasterDps)!;
+        foreach (var meteor in targets.Skip(1)) meteor.SetTargetable(false);
+        var strategy = new DragonsongP5DeathOfTheHeavensAi();
+        strategy.BeginMeteorWindow(world, 14.8f);
+        Assert.That(strategy.Target(world, mage, targets.Take(1), false), Is.Null);
+        foreach (var meteor in targets.Skip(1)) meteor.SetTargetable(true);
+        strategy.Meteors(world, .26f);
+        var covered = targets.Where(m => strategy.Target(world, mage, [m], false) == null).ToArray();
+        Assert.That(covered, Has.Length.EqualTo(3));
+        Assert.That(targets.Except(covered), Does.Contain(strategy.Target(world, mage, targets, false)));
+    }
+
+    [Test]
+    public void MeteorCoveredByBardWaitsForUncoveredTargetsToAppear()
+    {
+        using var f = new Fixture(ai: true);
+        f.Until(46);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var bard = (SimPartyNpc)world.Party.Get(PartyRole.PhysRangedDps)!;
+        var caster = world.Party.Get(PartyRole.CasterDps)!;
+        world.Party.LimitBreak.Set(2);
+        var strategy = new DragonsongP5DeathOfTheHeavensAi();
+        strategy.BeginMeteorWindow(world, 14.8f);
+        var covered = f.Meteors.Where(m => strategy.Target(world, caster, [m], false) == null).ToArray();
+        Assert.That(covered.Length, Is.GreaterThanOrEqualTo(3));
+        var uncovered = f.Meteors.Except(covered).First();
+        Assert.That(strategy.Target(world, caster, covered.Append(uncovered), false), Is.SameAs(uncovered));
+        bard.AiEnabled = false;
+        Assert.That(strategy.Target(world, caster, covered, false), Is.Not.Null);
+    }
+
+    [Test]
+    public void MeteorMovementAndTargetingUsesTheActualAssizeRadius()
+    {
+        using var f = new Fixture(ai: true);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(49);
+        var whiteMage = world.Party.Get(PartyRole.RegenHealer)!;
+        var all = f.Meteors;
+        Assert.That(all, Has.Length.EqualTo(8));
+        Assert.That(whiteMage.Position.Length(), Is.LessThan(1f), "Assize must reach the ring from the actual formation");
+        var assize = new AnoMech.Core.Combat.CombatJobActionMetadata(3571, 0, 5, CanTargetSelf: true, CastType: 2, EffectRange: 15);
+        var recipients = AnoMech.Control.ClientCombatRuntime.SelectEncounterAreaTargets(world, whiteMage, all[0], assize, 0);
+        Assert.That(recipients, Is.EquivalentTo(all));
+        whiteMage.SetPosition(all[0].Position);
+        var nearby = all.Where(e => Vector3.Distance(e.Position, whiteMage.Position) <= 15 + e.HitboxRadius).ToArray();
+        Assert.That(nearby.Length, Is.InRange(1, 7));
+        Assert.That(AnoMech.Control.ClientCombatRuntime.SelectEncounterAreaTargets(world, whiteMage, all[0], assize, 0), Is.EquivalentTo(nearby));
+        fight.MeteorStrategy = null;
+        var unavailable = nearby[0];
+        unavailable.SetTargetable(false);
+        Assert.That(AnoMech.Control.ClientCombatRuntime.SelectEncounterAreaTargets(world, whiteMage, all[0], assize, 0),
+            Is.EquivalentTo(nearby.Except([unavailable])), "An ordinary Assize can still hit each targetable meteor in reach.");
+        whiteMage.SetPosition(new Vector3(50, 0, 0));
+        Assert.That(AnoMech.Control.ClientCombatRuntime.SelectEncounterAreaTargets(world, whiteMage, all[0], assize, 0), Is.Empty);
+    }
+
+    [Test]
+    public void JoinKeepsPartyResourcesAndIndependentEvents()
+    {
+        using var f = new Fixture();
+        var player = f.Game.Player!;
+        player.AddStatus(1211, 100);
+        Assert.That(player.TrySpendMana(1234), Is.True);
+        var mana = player.Proxy!.Mana;
+        var ran = false;
+        f.Game.Events.Add(8, () => ran = true);
+        f.LowerTo(f.Boss, 1, player);
+        f.Until(16);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Dragons));
+        Assert.That(f.Game.Player, Is.SameAs(player));
+        Assert.That(player.Proxy!.Mana, Is.EqualTo(mana));
+        Assert.That(player.HasStatus(1211), Is.True);
+        Assert.That(ran, Is.True);
+    }
+
+    [Test]
+    public void ResetDuringSurrenderCancelsTheJoin()
+    {
+        using var f = new Fixture();
+        f.LowerTo(f.Boss, 1, f.Game.Player);
+        f.Frame();
+        f.Frame();
+        f.Game.Reset();
+        for (var i = 0; i < 400; i++) f.Frame();
+        Assert.That(f.Game.Events.IsEmpty, Is.True);
+        Assert.That(f.Game.World.Children.OfType<SimEnemy>(), Is.Empty);
+    }
+
+    [Test]
+    public void WrathAndDeathShareTheOriginalBossAndSurrenderGate()
+    {
+        using var f = new Fixture(opening: true);
+        f.Until(10);
+        var boss = f.Boss;
+        var gate = f.Gate;
+        f.LowerTo(boss, boss.MaxHealth / 2, f.Game.Player);
+        var hp = boss.Health;
+        for (var i = 0; i < 2400 && f.Run.BlockIndex == 0; i++) f.Frame();
+        f.Frame();
+        Assert.That(f.Run.BlockIndex, Is.EqualTo(1));
+        Assert.That(f.Boss, Is.SameAs(boss));
+        Assert.That(f.Boss.Health, Is.EqualTo(hp));
+        Assert.That(f.Gate, Is.SameAs(gate));
+        f.LowerTo(boss, 1, f.Game.Player);
+        f.Frame();
+        f.Until(f.Game.Events.Elapsed + 15.2f);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Dragons));
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ARevivedEarlierMeteorCannotReuseItsOldKill()
+    {
+        using var f = new Fixture();
+        f.Until(45);
+        var meteors = f.Meteors;
+        foreach (var meteor in meteors.Take(7)) f.LowerTo(meteor, 0, f.Game.Player);
+        f.Frame();
+        meteors[0].ClearRunState();
+        f.LowerTo(meteors[0], 0, f.Game.Player);
+        f.LowerTo(meteors[7], 0, f.Game.Player);
+        f.Until(57);
+        Assert.That(f.Boss.Targetable, Is.False);
+    }
+
+    [Test]
+    public void NonNumericalDrillRetainsTheOriginalTimedFinale()
+    {
+        using var f = new Fixture(numbers: false);
+        f.Until(104);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Dragons));
+        Assert.That(f.Releases(ActionId.ThordanDefeated), Is.EqualTo(1));
+        Assert.That(f.Releases(ActionId.AethericBurstP5), Is.Zero);
+    }
+}

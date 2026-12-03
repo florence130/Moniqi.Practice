@@ -1,0 +1,9 @@
+{
+  "Profile": "cn-2026.10.06-source-absolute-healing-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "cn-benediction-action-20261026.json; original WHM.ts application callback",
+  "Rules": [
+    { "Job": "WHM", "ActionKey": "BENEDICTION", "ActionId": 140, "MinimumLevel": 50, "Mode": "restore-current-maximum" }
+  ]
+}

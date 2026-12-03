@@ -1,0 +1,37 @@
+{
+  "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+  "license": "BSD-3-Clause",
+  "files": [
+    {
+      "file": "KageBLM.cs",
+      "upstream": "BossMod.Autorotation/Standard/kage/BLM.cs",
+      "sha256": "91ea54f907f396d326c305ed35ebfae096b611d97c8802d53b09e3582dd45e07",
+      "url": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod.Autorotation/Standard/kage/BLM.cs"
+    },
+    {
+      "file": "KageShared.cs",
+      "upstream": "BossMod.Autorotation/Standard/kage/KageShared.cs",
+      "sha256": "e56aed2c42ff2761113194a7b1464ca96ea8406fefd2c658fcab156baeca9b8b",
+      "url": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod.Autorotation/Standard/kage/KageShared.cs"
+    },
+    {
+      "file": "ActionQueue.cs",
+      "upstream": "BossMod/ActionQueue/ActionQueue.cs",
+      "sha256": "30bb4463c2b06647615ab606ec681bd6d02a46afb1730eece4bff5a97d131d84",
+      "url": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/ActionQueue/ActionQueue.cs"
+    },
+    {
+      "file": "BLMDefinitions.cs",
+      "upstream": "BossMod/ActionQueue/Casters/BLM.cs",
+      "sha256": "a2f413451eeb25b4253be391473bf0941b11b5afe7722377351b4b9e6120968c",
+      "url": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/ActionQueue/Casters/BLM.cs"
+    },
+    {
+      "file": "LICENSE",
+      "upstream": "LICENSE",
+      "sha256": "cb9df1ad2c50662e8cec471dff7eeaf956429089620e5066e6713962702267a1",
+      "url": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/LICENSE"
+    }
+  ],
+  "extraction": "Generated/BLMEnums.cs contains the three verbatim enum bodies; Definitions registration uses simulator metadata instead."
+}

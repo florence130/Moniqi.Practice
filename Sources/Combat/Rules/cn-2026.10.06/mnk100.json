@@ -1,0 +1,16 @@
+{
+  "Profile": "cn-2026.10.06-owned-mnk100-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "JobId": 20,
+  "Level": 100,
+  "BaseMain": 440,
+  "BaseSub": 420,
+  "LevelDiv": 2780,
+  "WeaponJobModifier": 110,
+  "AttackPowerCoefficient": 237,
+  "EarthProfile": "cn-2026.10.06-mnk-earth-native100-v1",
+  "FireReadyDuration": 20,
+  "NeutralReadinessStatuses": [3841, 3842, 3843],
+  "Evidence": "mnk100-numeric-evidence-20261027.json; installed CN actions/traits; BossMod-MNK-pinned.cs FiresRumination3843"
+}

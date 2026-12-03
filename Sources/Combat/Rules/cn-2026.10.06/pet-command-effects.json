@@ -1,0 +1,179 @@
+{
+  "Profile": "cn-2026.10.06-source-pet-command-effects-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "Sources/Combat/cn-fairy-command-context-20261027.json; pinned SCH.queuePetAction and original recurring event callbacks",
+  "Rules": [
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "WHISPERING_DAWN",
+      "InputActionId": 16537,
+      "EffectKey": "WHISPERING_DAWN",
+      "EffectActionId": 803,
+      "MinimumLevel": 20,
+      "PetResource": "MONIQI_PERSISTENT_EOS",
+      "PetRow": 6,
+      "PartyArea": true,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "",
+      "ContractProfile": "cn-2026.10.06-source-pet-command-effects-v1",
+      "EffectKind": "hot",
+      "InputTarget": "self",
+      "Statuses": [
+        {
+          "Resource": "WHISPERING_DAWN",
+          "StatusId": 315,
+          "MaximumDuration": 21,
+          "ConflictingStatuses": [],
+          "MagicReductionPercent": 0,
+          "HealingMagicModifier": null
+        }
+      ]
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "FEY_ILLUMINATION",
+      "InputActionId": 16538,
+      "EffectKey": "FEY_ILLUMINATION",
+      "EffectActionId": 805,
+      "MinimumLevel": 40,
+      "PetResource": "MONIQI_PERSISTENT_EOS",
+      "PetRow": 6,
+      "PartyArea": true,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "",
+      "ContractProfile": "cn-2026.10.06-source-pet-command-effects-v1",
+      "EffectKind": "buff",
+      "InputTarget": "self",
+      "Statuses": [
+        {
+          "Resource": "FEY_ILLUMINATION",
+          "StatusId": 317,
+          "MaximumDuration": 20,
+          "ConflictingStatuses": [
+            317,
+            1875
+          ],
+          "MagicReductionPercent": 5,
+          "HealingMagicModifier": "FeyIllum"
+        }
+      ]
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "WHISPERING_DAWN",
+      "InputActionId": 16537,
+      "EffectKey": "ANGELS_WHISPER",
+      "EffectActionId": 16550,
+      "MinimumLevel": 20,
+      "PetResource": "SERAPH_SUMMON_TIMER",
+      "PetRow": 15,
+      "PartyArea": true,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "",
+      "ContractProfile": "cn-2026.10.06-source-pet-command-effects-v1",
+      "EffectKind": "hot",
+      "InputTarget": "self",
+      "Statuses": [
+        {
+          "Resource": "ANGELS_WHISPER",
+          "StatusId": 1874,
+          "MaximumDuration": 21,
+          "ConflictingStatuses": [],
+          "MagicReductionPercent": 0,
+          "HealingMagicModifier": null
+        }
+      ]
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "FEY_ILLUMINATION",
+      "InputActionId": 16538,
+      "EffectKey": "FEY_ILLUMINATION",
+      "EffectActionId": 16551,
+      "MinimumLevel": 40,
+      "PetResource": "SERAPH_SUMMON_TIMER",
+      "PetRow": 15,
+      "PartyArea": true,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "",
+      "ContractProfile": "cn-2026.10.06-source-pet-command-effects-v1",
+      "EffectKind": "buff",
+      "InputTarget": "self",
+      "Statuses": [
+        {
+          "Resource": "SERAPHIC_ILLUMINATION",
+          "StatusId": 1875,
+          "MaximumDuration": 20,
+          "ConflictingStatuses": [
+            317,
+            1875
+          ],
+          "MagicReductionPercent": 5,
+          "HealingMagicModifier": "FeyIllum"
+        }
+      ]
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "FEY_BLESSING",
+      "InputActionId": 16543,
+      "EffectKey": "FEY_BLESSING",
+      "EffectActionId": 16544,
+      "MinimumLevel": 76,
+      "PetResource": "MONIQI_PERSISTENT_EOS",
+      "PetRow": 6,
+      "PartyArea": true,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "",
+      "ContractProfile": "cn-2026.10.06-source-pet-command-effects-v1",
+      "EffectKind": "heal",
+      "InputTarget": "self",
+      "Statuses": []
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "AETHERPACT",
+      "InputActionId": 7437,
+      "EffectKey": "AETHERPACT",
+      "EffectActionId": 7438,
+      "MinimumLevel": 70,
+      "PetResource": "MONIQI_PERSISTENT_EOS",
+      "PetRow": 6,
+      "PartyArea": false,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "",
+      "ContractProfile": "cn-2026.10.06-source-pet-command-effects-v1",
+      "EffectKind": "channel",
+      "InputTarget": "selected",
+      "ContinuousRange": 30,
+      "ChannelResource": "FEY_UNION",
+      "CancelActionId": 7869,
+      "Statuses": [
+        {
+          "Resource": "FEY_UNION",
+          "StatusId": 1223,
+          "MaximumDuration": 0,
+          "ConflictingStatuses": [],
+          "MagicReductionPercent": 0,
+          "HealingMagicModifier": null
+        },
+        {
+          "Resource": "FEY_UNION",
+          "StatusId": 1222,
+          "MaximumDuration": 0,
+          "ConflictingStatuses": [],
+          "MagicReductionPercent": 0,
+          "HealingMagicModifier": null,
+          "Placement": "pet"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "Profile": "cn-2026.10.06-source-maxhp-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Installed CN40/25867/36935 descriptions plus original resource timers; rational product with final floor is an explicit uncalibrated source reference, not a retail overlap-rounding claim",
+  "StackPolicy": "distinct-status-product-final-floor-reference",
+  "SameStatusPolicy": "latest-confirmed-source-replaces-reference",
+  "ExpiryHealthPolicy": "clamp-to-new-maximum",
+  "Rules": [
+    {
+      "Job": "WAR",
+      "ActionKey": "THRILL_OF_BATTLE",
+      "ActionId": 40,
+      "Resource": "THRILL_OF_BATTLE",
+      "StatusId": 87,
+      "MinimumLevel": 30,
+      "Percent": 20,
+      "SelfOnly": true,
+      "ReceivedHealingModifier": "ThrillOfBattle",
+      "ReceivedHealingMinimumLevel": 78,
+      "ReceivedHealingPercent": 20
+    },
+    {
+      "Job": "SCH",
+      "ActionKey": "PROTRACTION",
+      "ActionId": 25867,
+      "Resource": "PROTRACTION",
+      "StatusId": 2710,
+      "MinimumLevel": 86,
+      "Percent": 10,
+      "SelfOnly": false,
+      "ReceivedHealingModifier": "Protraction",
+      "ReceivedHealingMinimumLevel": 86,
+      "ReceivedHealingPercent": 10
+    },
+    {
+      "Job": "GNB",
+      "ActionKey": "GREAT_NEBULA",
+      "ActionId": 36935,
+      "Resource": "GREAT_NEBULA",
+      "StatusId": 3838,
+      "MinimumLevel": 92,
+      "Percent": 20,
+      "SelfOnly": true,
+      "ReceivedHealingModifier": null,
+      "ReceivedHealingMinimumLevel": 92,
+      "ReceivedHealingPercent": 0
+    }
+  ]
+}

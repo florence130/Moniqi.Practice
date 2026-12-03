@@ -1,0 +1,179 @@
+{
+  "duty": 539,
+  "territory": 777,
+  "levelSync": 70,
+  "itemLevelSync": 375,
+  "itemLevelPhysicalDamage": 90,
+  "itemLevelMagicalDamage": 90,
+  "source": "Installed CN ItemLevel and Item sheets. Reference equipment examples for each job.",
+  "weapons": [
+    {
+      "job": "PLD",
+      "item": 21493,
+      "name": "钻石剑",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2240
+    },
+    {
+      "job": "MNK",
+      "item": 21494,
+      "name": "钻石拳套",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2560
+    },
+    {
+      "job": "WAR",
+      "item": 21495,
+      "name": "钻石大斧",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 3360
+    },
+    {
+      "job": "DRG",
+      "item": 21496,
+      "name": "钻石战戟",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2800
+    },
+    {
+      "job": "BRD",
+      "item": 21497,
+      "name": "钻石长弓",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 3040
+    },
+    {
+      "job": "NIN",
+      "item": 21498,
+      "name": "钻石小刀",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2560
+    },
+    {
+      "job": "DRK",
+      "item": 21499,
+      "name": "钻石巨剑",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2960
+    },
+    {
+      "job": "MCH",
+      "item": 21500,
+      "name": "钻石火枪",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2640
+    },
+    {
+      "job": "WHM",
+      "item": 21501,
+      "name": "钻石幻杖",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 3440
+    },
+    {
+      "job": "BLM",
+      "item": 21502,
+      "name": "钻石咒杖",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 3280
+    },
+    {
+      "job": "SMN",
+      "item": 21503,
+      "name": "钻石魔导书",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 3120
+    },
+    {
+      "job": "SCH",
+      "item": 21504,
+      "name": "钻石魔导典",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 3120
+    },
+    {
+      "job": "AST",
+      "item": 21505,
+      "name": "钻石六分仪",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 3200
+    },
+    {
+      "job": "SAM",
+      "item": 21506,
+      "name": "钻石刀",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2640
+    },
+    {
+      "job": "RDM",
+      "item": 21507,
+      "name": "钻石细剑",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 3440
+    },
+    {
+      "job": "GNB",
+      "item": 52606,
+      "name": "钻石刺刀",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2800
+    },
+    {
+      "job": "DNC",
+      "item": 52607,
+      "name": "钻石圆月轮",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 3120
+    },
+    {
+      "job": "RPR",
+      "item": 52608,
+      "name": "钻石战镰",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 3200
+    },
+    {
+      "job": "SGE",
+      "item": 52609,
+      "name": "钻石飞翼",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 2800
+    },
+    {
+      "job": "VPR",
+      "item": 52610,
+      "name": "钻石双军刀",
+      "physicalDamage": 90,
+      "magicDamage": 45,
+      "autoAttackDelayMs": 2640
+    },
+    {
+      "job": "PCT",
+      "item": 52611,
+      "name": "钻石扇形笔",
+      "physicalDamage": 90,
+      "magicDamage": 90,
+      "autoAttackDelayMs": 2960
+    }
+  ]
+}

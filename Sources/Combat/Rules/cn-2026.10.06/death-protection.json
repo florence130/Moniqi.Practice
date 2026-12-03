@@ -1,0 +1,20 @@
+{
+  "Profile": "cn-2026.10.06-source-living-dead-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Job": "DRK",
+  "ActionKey": "LIVING_DEAD",
+  "ActionId": 3638,
+  "MinimumLevel": 50,
+  "LivingResource": "LIVING_DEAD",
+  "WalkingResource": "WALKING_DEAD",
+  "RebirthResource": "UNDEAD_REBIRTH",
+  "LivingStatus": 810,
+  "WalkingStatus": 811,
+  "RebirthStatus": 3255,
+  "RecoveryPotency": 1500,
+  "HealingCredit": "confirmed-nominal-reference",
+  "Threshold": "walking-entry-maximum-reference",
+  "RecoveryMultiplicity": "once-per-successful-input-reference",
+  "Source": "Installed CN action3638/status810,811,3255 and official DRK guide. Original resources retain their timers. Nominal/overheal credit, entry-MaxHP threshold and AoE multiplicity remain uncalibrated reference policies, not retail observations."
+}

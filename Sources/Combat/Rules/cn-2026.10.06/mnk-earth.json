@@ -1,0 +1,21 @@
+{
+  "Profile": "cn-2026.10.06-mnk-earth-native90-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-all-jobs-linked-actions-v2.json; cn-job-bridge-data-v1.json; BossMod11867936fd87cfe38728deeb4f987a3a249584c4 MNK.cs",
+  "RiddleAction": 7394,
+  "RiddleStatus": 1179,
+  "RiddleDuration": 10,
+  "ReductionPercent": 20,
+  "ResolveStatus": 1180,
+  "ResolveDuration": 15,
+  "ResolvePotency": 100,
+  "RuminationStatus": 3841,
+  "RuminationDuration": 30,
+  "ReplyAction": 36944,
+  "ReplyRadius": 5,
+  "ReplyPotency": 300,
+  "EnhancedReplyPotency": 500,
+  "MinimumLevel": 64,
+  "MaximumNativeLevel": 90
+}

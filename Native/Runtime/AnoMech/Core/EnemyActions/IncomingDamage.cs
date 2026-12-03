@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
+using AnoMech.Core.UserActions;
+
+namespace AnoMech.Core.EnemyActions;
+
+// A duty's numbers, set on SimWorld.Numbers for its phase. A hit the table knows takes real HP: its
+// unmitigated amount, varied, through the target's mitigation and shields. A hit it does not know
+// stays a pass/fail check that shows a fixed number. An enemy it knows spawns with its max HP.
+public interface IDutyNumbers
+{
+    bool ConfirmsIncomingDamage => false;
+    bool TracksLethalDamageForLimitBreak => false;
+    uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) => null;
+    bool ResolvesProtectionAtImpact(uint actionId) => false;
+    // Null when the action has no number.
+    IncomingHit? Hit(EnemyAction action, SimCharacter caster);
+
+    // Null for an enemy without one: it keeps its spawn config's HP.
+    uint? MaxHealth(uint bnpcBaseId) => null;
+
+    // `target` has just taken an enemy hit and lived (a heal that waits on its holder's HP).
+    void Damaged(SimCharacter target) { }
+
+    // What `target`'s hits are multiplied by before its mitigation: 1 keeps the logged amounts.
+    float HpScale(SimCharacter target) => 1f;
+    float? PartyDamageReduction(ushort status) => null;
+
+    // HP the enemy keeps whatever it is dealt; 0, it dies when emptied. A duty whose phases end on
+    // their own clock rather than on the boss's HP holds its bosses at 1.
+    uint HealthFloor(uint bnpcBaseId) => 0;
+
+    // The human player's own action, as the scenario gets it (a Provoke moves enmity).
+    void OnPlayerAction(PlayerAction action, SimWorld world) { }
+
+    // An enemy action starting, `resolvesIn` seconds before it resolves (a duty's party presses its
+    // cooldowns on it).
+    void ActionStarted(EnemyAction action, SimCharacter caster, float resolvesIn, SimWorld world) { }
+
+    // The debuffs on the enemy side that count against `caster`'s hit: its own, and any the duty
+    // keeps for the enemies it fights (a boss's Reprisal against its helpers' hits).
+    IEnumerable<ushort> EnemyDebuffs(SimCharacter caster) => caster.ActiveStatusSnapshot.Select(s => s.StatusId);
+}
+
+// What one target takes from one hit before mitigation, and the HP a retail party member in its
+// place lost to it after the party's mitigation and shields; the logs give both per target. The
+// logged unmitigated amount keeps the target's defence, so a tank's is its own. TankDirect: the
+// tank's amount is a hit aimed at the tank (an auto-attack, a buster, a tether, the front of a dive),
+// which the logged tanks took through their own cooldowns, not the party's. RetailThrough: what the
+// percentage mitigation on a retail member and on the enemy let through of it (1 where unknown),
+// already in the HP lost.
+public readonly record struct IncomingHit(uint Tank, uint Other, uint TankLost, uint OtherLost, bool TankDirect = false, float RetailThrough = 1f)
+{
+    public uint For(SimCharacter target) => DamageCheck.IsTank(target) ? Tank : Other;
+    public uint LostFor(SimCharacter target) => DamageCheck.IsTank(target) ? TankLost : OtherLost;
+}
+
+public static class IncomingDamage
+{
+    // Retail's damage variance, both ways.
+    public const float Variance = 0.05f;
+
+    // Hallowed Ground and Superbolide take nothing; Holmgang and Living Dead (then Walking Dead)
+    // keep the holder at 1 HP or more.
+    private static readonly ushort[] Invulnerable = [82, 1836];
+    private static readonly ushort[] Undying = [409, 810, 811];
+
+    internal static bool GivesHpFloor(ushort statusId) => Undying.Contains(statusId);
+
+    // HP the hit takes from `target`, varied. `enemyDebuffs`: the statuses on the enemy side that
+    // count against it (IDutyNumbers.EnemyDebuffs).
+    // - A tank-direct hit on a tank: the tank's unmitigated amount through its own statuses and the
+    //   enemy's debuffs (Reprisal, Addle, Feint), then its shields.
+    // - Any other hit, on a bot or the human player alike: what a retail member in its place lost,
+    //   scaled by the percentage mitigation up now (on the target and the enemy) against what the
+    //   retail party had up (RetailThrough), then less the target's shields. A raidwide taken with
+    //   the retail plan up is the logged hit; one taken bare is that much bigger. The logged HP lost
+    //   already has the retail party's shields in it; the shields the bots put up are the tanks'
+    //   only, so counting them on top is a small overlap on tank hits.
+    // Shields counted are spent (Mitigation.SpendShields: a shield is used up by the hit it is
+    // counted against). Invulnerabilities hold whatever the path. `botDriven` is no longer read: a
+    // bot and the player take the same hit.
+    public static uint Taken(SimCharacter target, IncomingHit hit, DamageKind kind, Rng rng, bool botDriven, IEnumerable<ushort>? enemyDebuffs = null,
+        float scale = 1f, bool includeShields = true, IDutyNumbers? numbers = null, IReadOnlyCollection<ushort>? snapshot = null,
+        bool deferHpFloor = false)
+    {
+        return Taken(target, hit, kind, rng, out _, enemyDebuffs, scale, includeShields, numbers, snapshot, deferHpFloor);
+    }
+
+    internal static uint Taken(SimCharacter target, IncomingHit hit, DamageKind kind, Rng rng,
+        out uint beforePartyDefense, IEnumerable<ushort>? enemyDebuffs = null, float scale = 1f,
+        bool includeShields = true, IDutyNumbers? numbers = null, IReadOnlyCollection<ushort>? snapshot = null,
+        bool deferHpFloor = false)
+    {
+        beforePartyDefense = 0;
+        var variance = (1f + (rng.NextSingle() * 2f - 1f) * Variance) * scale;
+        var statuses = target.ActiveStatusSnapshot.Select(s => s.StatusId).ToList();
+        if (statuses.Any(id => Invulnerable.Contains(id))) return 0;
+        if (numbers?.TracksLethalDamageForLimitBreak == true && !statuses.Any(GivesHpFloor))
+        {
+            var baseDamage = hit.TankDirect && DamageCheck.IsTank(target) ? hit.Tank * variance :
+                hit.LostFor(target) * variance / MathF.Max(.05f, hit.RetailThrough);
+            beforePartyDefense = (uint)MathF.Round(MathF.Max(0, Through(target, enemyDebuffs ?? [], baseDamage, kind, false, numbers)));
+        }
+        var all = snapshot ?? statuses.Concat(enemyDebuffs ?? []).ToArray();
+        float taken;
+        if (hit.TankDirect && DamageCheck.IsTank(target))
+            taken = Through(target, all, hit.Tank * variance, kind, includeShields, numbers);
+        else
+            taken = Through(target, all, hit.LostFor(target) * variance / MathF.Max(0.05f, hit.RetailThrough), kind, includeShields, numbers);
+        var amount = (uint)MathF.Round(MathF.Max(0f, taken));
+        if (!deferHpFloor && statuses.Any(GivesHpFloor)) amount = Math.Min(amount, target.Health > 1 ? target.Health - 1 : 0);
+        return amount;
+    }
+
+    // `amount` through the percentage reductions in `statuses`, then whatever the target's shields
+    // hold. Undying statuses are left to the caller.
+    private static float Through(SimCharacter target, System.Collections.Generic.IEnumerable<ushort> statuses, float amount, DamageKind kind, bool includeShields, IDutyNumbers? numbers)
+    {
+        var shield = 0f;
+        foreach (var id in statuses.Distinct())
+        {
+            if (Undying.Contains(id)) continue;
+            var selectedReduction = numbers?.PartyDamageReduction(id);
+            if (!Mitigation.ByStatusId.TryGetValue(id, out var m) && selectedReduction == null) continue;
+            amount *= (1f - (selectedReduction ?? m.Damage)) * (1f - kind switch { DamageKind.Magic => m.Magic, DamageKind.Physical => m.Physical, _ => 0f });
+            if (includeShields && target.FindStatus(id) != null) shield += (m.ShieldHp + m.ShieldPotency * Mitigation.ShieldHpPerPotency) * target.MaxHealth;
+        }
+        if (shield > 0f) Mitigation.SpendShields(target);
+        return amount - shield;
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "Profile": "cn-2026.10.06-source-mantra-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Installed CN Action 65/Status 102 and pinned xivintheshell MNK source",
+  "Rule": {
+    "ActionId": 65,
+    "StatusId": 102,
+    "MinimumLevel": 42,
+    "DurationSeconds": 15,
+    "ApplicationDelay": 1.5,
+    "Radius": 30,
+    "ReceivedHealingPercent": 10
+  }
+}

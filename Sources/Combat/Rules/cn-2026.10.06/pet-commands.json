@@ -1,0 +1,22 @@
+{
+  "Profile": "cn-2026.10.06-source-pet-commands-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "Sources/Combat/cn-sch-pet-actions-20261026.json; original SCH.queuePetAction/makePetPotency; standalone original initial+queued reports retained",
+  "Rules": [
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "CONSOLATION",
+      "InputActionId": 16546,
+      "EffectKey": "CONSOLATION",
+      "EffectActionId": 16547,
+      "MinimumLevel": 80,
+      "PetResource": "SERAPH_SUMMON_TIMER",
+      "PetRow": 15,
+      "PartyArea": true,
+      "InitialPolicy": "ack-only",
+      "BarrierProfile": "cn-2026.10.06-pet-healer-barriers-v1"
+    }
+  ]
+}

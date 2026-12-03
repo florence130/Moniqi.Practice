@@ -1,0 +1,21 @@
+{
+  "Profile": "cn-2026.10.06-mnk-hit-recovery-context-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Job": 20,
+  "OriginatingStatus": 84,
+  "MinimumLevel": 70,
+  "MaximumLevel": 90,
+  "Basis": "confirmed-parent-amount-no-second-modifier",
+  "Evidence": "cn-job-bridge-data-v1.json status descriptions; pinned MNK resource/form/action callbacks",
+  "Statuses": [
+    {"StatusId":107,"Resource":"OPO_OPO_FORM","Effect":"action-availability","Description":"摆出魔猿身形"},
+    {"StatusId":108,"Resource":"RAPTOR_FORM","Effect":"action-availability","Description":"摆出盗龙身形"},
+    {"StatusId":109,"Resource":"COEURL_FORM","Effect":"action-availability","Description":"摆出猛豹身形"},
+    {"StatusId":110,"Resource":"PERFECT_BALANCE","Effect":"action-availability","Description":"能够打出三种身形的所有招式"},
+    {"StatusId":1181,"Resource":"RIDDLE_OF_FIRE","Effect":"outgoing-damage","Description":"攻击所造成的伤害提高"},
+    {"StatusId":1182,"Resource":"MEDITATIVE_BROTHERHOOD","Effect":"outgoing-resource-gain","Description":"自身或队友发动战技与魔法攻击命中时，一定几率给为自身附加此状态的武僧提升斗气"},
+    {"StatusId":2513,"Resource":"FORMLESS_FIST","Effect":"action-availability","Description":"能够打出三种身形的所有招式，并触发对应的追加效果"},
+    {"StatusId":2687,"Resource":"RIDDLE_OF_WIND","Effect":"auto-attack-interval","Description":"自动攻击间隔缩短"}
+  ]
+}

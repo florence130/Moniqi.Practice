@@ -1,0 +1,17 @@
+{
+  "Profile": "cn-2026.10.06-owned-melee-arms-length-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Jobs": ["MNK", "DRG", "NIN", "SAM", "RPR", "VPR"],
+  "ActionId": 7548,
+  "StatusId": 1209,
+  "MinimumLevel": 70,
+  "MaximumLevel": 100,
+  "UnlockLevel": 32,
+  "Duration": 6,
+  "SourceDuration": 6.5,
+  "ApplicationDelay": 0.62,
+  "Cooldown": 120,
+  "SlowPercent": 20,
+  "SlowDuration": 15
+}

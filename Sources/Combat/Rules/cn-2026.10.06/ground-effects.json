@@ -1,0 +1,11 @@
+{
+  "Profile": "cn-2026.10.06-source-ground-effects-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Sources/Combat/cn-whm-bell-actions-20261026.json; pinned WHM source callbacks and pet normalization",
+  "Rules": [
+    { "Job": "WHM", "Resource": "LITURGY_OF_THE_BELL", "PlacementKey": "LITURGY_OF_THE_BELL", "PlacementAction": 25862,
+      "PopKey": "LITURGY_POP", "PopInputAction": 28509, "TriggerKey": "LITURGY_TRIGGER", "HealingAction": 25863,
+      "MinimumLevel": 90, "PlacementRange": 30, "HealingRadius": 20 }
+  ]
+}

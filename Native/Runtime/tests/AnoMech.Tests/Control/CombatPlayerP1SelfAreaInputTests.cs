@@ -1,0 +1,240 @@
+using System.Numerics;
+using AnoMech.Control;
+using AnoMech.Core.Combat;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
+using FFXIVClientStructs.FFXIV.Client.Game;
+
+namespace AnoMech.Tests;
+
+public sealed partial class DragonsongSourcePlannedActionsTests
+{
+    private CombatJobModelBridge PrepareP1AreaPlayer(string job, int level = 90, bool selectedDsr90 = false)
+    {
+        StartP1Source(job);
+        var player = game.Player!;
+        var id = CombatJobCatalog.Jobs.Single(j => j.Key == job).JobId;
+        fake.BattleCharas.Player.ClassJob = (byte)id;
+        fake.BattleCharas.Player.Level = (byte)level;
+        player.SetPosition(Vector3.Zero);
+        Assert.That(owned.TryBind(player, out var token), Is.True);
+        Assert.That(NpcCombatPresets.TryGet(id, out var preset), Is.True);
+        var data = CombatJobNativeData.LoadEmbedded();
+        var metadata = typeof(ClientCombatRuntime).GetMethod("ModelActionMetadata", Private)!;
+        var model = new CombatJobModelBridge(engine.Dispatch, owned,
+            action => (CombatJobActionMetadata?)metadata.Invoke(runtime, [action]), _ => { },
+            "p1-local-self-area", job, token!, preset!.Profile with { Level = level }, preset.Action.Formula,
+            new { procMode = "Never" }, data, localPlayer: true, selectedDsrCaster: selectedDsr90);
+        model.SetFriendlyParty(game.World.Party.AllMembers().Select(member => { owned.TryBind(member, out var bound); return bound!; }).ToArray());
+        typeof(ClientCombatRuntime).GetField("owner", Private)!.SetValue(runtime, game.LastRun);
+        typeof(ClientCombatRuntime).GetField("playerModel", Private)!.SetValue(runtime, model);
+        typeof(ClientCombatRuntime).GetField("playerModelActor", Private)!.SetValue(runtime, player);
+        typeof(ClientCombatRuntime).GetField("playerModelJob", Private)!.SetValue(runtime, id);
+        runtime.RegisterPlayerActions(model.Actions(), selectedDsr90);
+        Assert.That(runtime.OwnsJobState, Is.True);
+        return model;
+    }
+
+    [Test]
+    public void NinjaMudraAdjustedRequestsPreserveTheAcceptedIdAndReachSuiton()
+    {
+        var model = PrepareP1AreaPlayer("NIN", selectedDsr90: true);
+        try
+        {
+            var player = game.Player!;
+            ushort sequence = 100;
+            foreach (var (actionId, target) in new[] { (2259u, player.GameObjectId.Id), (18806u, player.GameObjectId.Id),
+                         (18807u, player.GameObjectId.Id), (2271u, boss.GameObjectId.Id) })
+            {
+                var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, target, SourceSequence: ++sequence);
+                Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True, $"ownership {actionId}");
+                Assert.That(typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime), Is.Null);
+                var retained = P1AreaPlayerInputs()[sequence];
+                Assert.That(retained.Action, Is.EqualTo(actionId));
+                Assert.That(model.CompleteInput(retained.Sequence), Is.True);
+                if (actionId is 18806 or 18807)
+                    Assert.That(fake.BattleCharas.ActionEffects.Any(hit => hit.Effect.ActionId == actionId &&
+                        hit.Effect.SourceSequence == sequence), Is.True, $"confirmation {actionId}");
+                model.Advance(.75);
+                Assert.That(model.Faulted, Is.False, model.Failure);
+            }
+            Assert.That(model.Resource("MUDRA_TRACKER"), Is.Zero);
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+
+    [Test]
+    public void CommittedPlayerArrowAcceptsAWeaveBeforeImpactOnlyForTheMatchingRequest()
+    {
+        var model = PrepareP1AreaPlayer("BRD", selectedDsr90: true);
+        try
+        {
+            boss.SetPosition(new Vector3(8, 0, 0));
+            var target = boss.GameObjectId.Id;
+            const uint arrow = 25783; // Ladonsbite has a sheet-defined range available to the headless client.
+            const ushort sequence = 400;
+            var request = typeof(ClientCombatRuntime).GetField("lastPlayerAiRequest", Private)!;
+            var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, arrow, target, SourceSequence: sequence);
+            request.SetValue(runtime, (arrow, target, sequence));
+            Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True);
+            var failure = typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!;
+            var context = typeof(ClientCombatRuntime).GetField("playerInputFailureContext", Private)!;
+            Assert.That(failure.GetValue(runtime), Is.Null, $"{context.GetValue(runtime)} {model.Failure}");
+            Assert.That(model.Faulted, Is.False, model.Failure);
+            Assert.That(runtime.PendingPlayerBattleInput(false, false, 0, false, false, sequence, 399), Is.Not.Null);
+            var before = boss.Health;
+            Assert.That(runtime.CompletePlayerModelInput(input, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            Assert.That(boss.Health, Is.EqualTo(before));
+            Assert.That(runtime.PendingPlayerBattleInput(false, false, 0, false, false, sequence, 399), Is.Null);
+            Assert.That(runtime.PendingPlayerBattleInput(true, false, 0, false, false, sequence, 399), Is.Not.Null);
+            Assert.That(runtime.PendingPlayerBattleInput(false, true, 0, false, false, sequence, 399), Is.Not.Null);
+            Assert.That(runtime.PendingPlayerBattleInput(false, false, .4f, false, false, sequence, 399), Is.Not.Null);
+            Assert.That(runtime.PendingPlayerBattleInput(false, false, 0, true, false, sequence, 399), Is.Not.Null);
+            Assert.That(runtime.PendingPlayerBattleInput(false, false, 0, false, true, sequence, 399), Is.Not.Null);
+            Assert.That(runtime.IsCommittedPlayerRequest(401), Is.False);
+            request.SetValue(runtime, (arrow, game.Player!.GameObjectId.Id, sequence));
+            Assert.That(runtime.IsCommittedPlayerRequest(sequence), Is.False);
+            request.SetValue(runtime, (110u, target, sequence));
+            Assert.That(runtime.IsCommittedPlayerRequest(sequence), Is.False);
+            request.SetValue(runtime, (arrow, target, sequence));
+            model.Advance(2, false);
+            Assert.That(boss.Health, Is.LessThan(before));
+            P6Fight.EnterPhase("P2", [], []);
+            Assert.That(runtime.IsCommittedPlayerRequest(sequence), Is.False);
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+
+    [Test]
+    public void P1PictomancerCanRetryADeclinedHostileRequestOnAFreshSequence()
+    {
+        var model = PrepareP1AreaPlayer("PCT", selectedDsr90: true);
+        try
+        {
+            model.BossModWindow = new(Phase: "P1");
+            boss.SetPosition(new Vector3(50, 0, 0));
+            var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 34650, boss.GameObjectId.Id, SourceSequence: 400);
+            var health = boss.Health;
+            Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True);
+            Assert.That(runtime.CompletePlayerModelInput(input, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+            boss.SetPosition(Vector3.Zero);
+            Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True);
+            Assert.That(P1AreaPlayerInputs(), Is.Empty);
+            Assert.That(boss.Health, Is.EqualTo(health));
+            var retry = input with { SourceSequence = 401 };
+            Assert.That(runtime.BeginPlayerModelInput(retry, true, () => { }), Is.True);
+            Assert.That(P1AreaPlayerInputs().ContainsKey(401), Is.True);
+            model.Advance(2);
+            Assert.That(runtime.CompletePlayerModelInput(retry, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            model.Advance(2);
+            Assert.That(boss.Health, Is.LessThan(health));
+            Assert.That(model.Faulted, Is.False, model.Failure);
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+
+    [Test]
+    public void P1CometSplashFollowsTheMovingKnightsClientPosition()
+    {
+        StartP1Source("PCT");
+        var second = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerGrinnaux, Level: 90, Targetable: true))!;
+        fake.Frame(.01f, game.Tick);
+        boss.SetPosition(new Vector3(2, 0, 0));
+        second.SetPosition(boss.Position);
+        var comet = CombatJobNativeData.LoadEmbedded().Action(34663)!;
+        var actor = fake.BattleCharas.Find(second.EntityId)!;
+        actor.Position = boss.Proxy!.Position + new Vector3(comet.EffectRange + second.HitboxRadius + .1f, 0, 0);
+        Assert.That(ClientCombatRuntime.SelectEncounterAreaTargets(game.World, source, boss, comet, 0, liveHostileCircle: true), Is.EqualTo(new[] { boss }));
+        actor.Position = boss.Proxy.Position;
+        Assert.That(ClientCombatRuntime.SelectEncounterAreaTargets(game.World, source, boss, comet, 0, liveHostileCircle: true), Is.EqualTo(new[] { boss, second }));
+        boss.SetTargetable(false);
+        Assert.That(ClientCombatRuntime.SelectEncounterAreaTargets(game.World, source, boss, comet, 0, liveHostileCircle: true), Is.Empty);
+    }
+
+    private void DisposeP1AreaPlayer(CombatJobModelBridge model)
+    {
+        typeof(ClientCombatRuntime).GetField("playerModel", Private)!.SetValue(runtime, null);
+        model.Dispose();
+    }
+
+    private Dictionary<ushort, (uint Action, ulong Target, string Sequence, SimCharacter Recipient, float? StrengthSlot, int PhaseGeneration)> P1AreaPlayerInputs()
+        => (Dictionary<ushort, (uint, ulong, string, SimCharacter, float?, int)>)typeof(ClientCombatRuntime)
+            .GetField("playerSourceInputs", Private)!.GetValue(runtime)!;
+
+    [TestCase("PLD", 23u, false)] [TestCase("PLD", 23u, true)]
+    [TestCase("WHM", 3571u, false)] [TestCase("WHM", 3571u, true)]
+    public void P1AcceptedNativeSelfAreaInputKeepsSelfIdentityAndDamagesOnlyActualEnemyMembers(string job, uint actionId, bool outside)
+    {
+        var model = PrepareP1AreaPlayer(job);
+        try
+        {
+            var player = game.Player!;
+            boss.SetPosition(new Vector3(2, 0, 0));
+            var second = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerGrinnaux, Level: 90, Targetable: true))!;
+            fake.Frame(.01f, game.Tick);
+            second.SetPosition(new Vector3(outside ? 50 : -2, 0, 0));
+            var before = new[] { boss.Health, second.Health };
+            var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, player.GameObjectId.Id, SourceSequence: 400);
+            var synced = 0;
+            Assert.That(runtime.OwnsAction(input), Is.True);
+            Assert.That(runtime.BeginPlayerModelInput(input, true, () => synced++), Is.True);
+            Assert.That(typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime), Is.Null);
+            Assert.That(synced, Is.EqualTo(1));
+            var retained = P1AreaPlayerInputs().Single();
+            Assert.That(retained.Key, Is.EqualTo(400));
+            Assert.That(retained.Value.Target, Is.EqualTo(player.GameObjectId.Id));
+            Assert.That(retained.Value.Recipient, Is.SameAs(player));
+            Assert.That(retained.Value.Action, Is.EqualTo(actionId));
+            Assert.That(model.Actions(actionId).Single(a => a.ActionId == actionId).Ready, Is.False, "The original ability cooldown was spent.");
+            Assert.That(new[] { boss.Health, second.Health }, Is.EqualTo(before), "Accepted source input is not native effect confirmation.");
+            Assert.That(model.CompleteInput(retained.Value.Sequence), Is.True);
+            model.Advance(2, false);
+            Assert.That(model.Faulted, Is.False, model.Failure);
+            Assert.That(boss.Health, Is.LessThan(before[0]));
+            Assert.That(second.Health, outside ? Is.EqualTo(before[1]) : Is.LessThan(before[1]));
+            var enemyIds = fake.BattleCharas.ActionEffects
+                .Where(effect => effect.Source == player.EntityId && effect.Effect.ActionId == actionId && effect.Effect.SourceSequence == 400)
+                .SelectMany(effect => effect.Effect.Targets ?? [])
+                .Where(target => target.Id == boss.GameObjectId || target.Id == second.GameObjectId).Select(target => target.Id).Distinct().ToArray();
+            Assert.That(enemyIds, Is.EquivalentTo(outside ? new[] { boss.GameObjectId } : new[] { boss.GameObjectId, second.GameObjectId }));
+            var after = new[] { boss.Health, second.Health };
+            Assert.That(runtime.BeginPlayerModelInput(input, true, () => synced++), Is.True);
+            Assert.That(synced, Is.EqualTo(1), "Duplicate original request cannot replay input or synchronisation.");
+            Assert.That(P1AreaPlayerInputs(), Has.Count.EqualTo(1));
+            Assert.That(new[] { boss.Health, second.Health }, Is.EqualTo(after));
+            TestContext.Out.WriteLine($"{job} native-self request {input.SourceSequence}, input target {input.TargetId}, enemy effect members {string.Join(',', enemyIds)}. Final unsafe gauge/recast projection replaced by one callback; no UI input was executed.");
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+
+    [TestCase("PLD", 23u, "unselected")] [TestCase("WHM", 3571u, "unselected")]
+    [TestCase("PLD", 23u, "other-phase")] [TestCase("WHM", 3571u, "other-phase")]
+    [TestCase("PLD", 23u, "unowned")] [TestCase("WHM", 3571u, "unowned")]
+    [TestCase("PLD", 23u, "wrong-self")] [TestCase("WHM", 3571u, "wrong-self")]
+    [TestCase("PLD", 23u, "level70")] [TestCase("WHM", 3571u, "level70")]
+    [TestCase("PLD", 23u, "level80")] [TestCase("WHM", 3571u, "level80")]
+    [TestCase("PLD", 23u, "level100")] [TestCase("WHM", 3571u, "level100")]
+    public void P1NativeSelfAreaInputCannotWidenAnotherPhaseLevelOrRecipient(string job, uint actionId, string reason)
+    {
+        var level = reason.StartsWith("level", StringComparison.Ordinal) ? int.Parse(reason[5..]) : 90;
+        var model = PrepareP1AreaPlayer(job, level);
+        try
+        {
+            if (reason == "other-phase") P6Fight.EnterPhase("P2", [], []);
+            if (reason == "unowned") P6Fight.SourceOwnsActions = false;
+            var target = reason == "wrong-self" ? recipient : game.Player!;
+            var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, target.GameObjectId.Id, SourceSequence: 401);
+            var before = model.Snapshot.GetRawText();
+            var syncs = 0;
+            Assert.That(runtime.BeginPlayerModelInput(input, reason != "unselected", () => syncs++), Is.True, "Owned request remains owned even when its settlement is rejected.");
+            Assert.That(typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime), Is.EqualTo("The native request has no owned recipient."));
+            Assert.That(P1AreaPlayerInputs(), Is.Empty);
+            Assert.That(syncs, Is.Zero);
+            Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
+            Assert.That(model.Faulted, Is.False);
+            Assert.That(fake.BattleCharas.ActionEffects.Any(effect => effect.Source == game.Player!.EntityId && effect.Effect.ActionId == actionId), Is.False);
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+}

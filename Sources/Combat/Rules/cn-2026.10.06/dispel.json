@@ -1,0 +1,21 @@
+{
+  "Profile": "cn-2026.10.06-source-dispel-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Installed CN Action7568 and Status.CanDispel; official healer Esuna description removes one detrimental effect; no priority order established",
+  "Rules": [
+    {
+      "Jobs": [
+        "WHM",
+        "SCH",
+        "AST",
+        "SGE"
+      ],
+      "ActionKey": "ESUNA",
+      "ActionId": 7568,
+      "MinimumLevel": 10,
+      "MaximumRemovals": 1,
+      "MultipleCandidates": "unsupported"
+    }
+  ]
+}

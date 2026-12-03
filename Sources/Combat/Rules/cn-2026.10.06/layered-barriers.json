@@ -1,0 +1,13 @@
+{
+  "Profile": "cn-2026.10.06-source-layered-barriers-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Builds/HaimaAudit20261026/cn-haima-actions.json; cn-haima-statuses.json; original SGE callbacks",
+  "ShieldSnapshot": "initial-source-seeded-critical-reference",
+  "Rules": [
+    { "Job": "SGE", "JobId": 40, "ActionKey": "HAIMA", "ActionId": 24305, "MinimumLevel": 70,
+      "Resource": "HAIMA", "Counter": "HAIMATINON", "Status": 2612, "CounterStatus": 2642, "BarrierPotency": 300, "PartyArea": false },
+    { "Job": "SGE", "JobId": 40, "ActionKey": "PANHAIMA", "ActionId": 24311, "MinimumLevel": 80,
+      "Resource": "PANHAIMA", "Counter": "PANHAIMATINON", "Status": 2613, "CounterStatus": 2643, "BarrierPotency": 200, "PartyArea": true }
+  ]
+}

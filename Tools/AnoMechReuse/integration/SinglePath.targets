@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AnoMech'">
+    <AssemblyName>Moniqi.Practice</AssemblyName>
+    <Version>0.8.2</Version>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,23 @@
+{
+  "Profile": "cn-2026.10.06-source-hallowed-ground-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Job": "PLD",
+  "ActionKey": "HALLOWED_GROUND",
+  "ActionId": 30,
+  "MinimumLevel": 50,
+  "LivingResource": "HALLOWED_GROUND",
+  "WalkingResource": "HALLOWED_GROUND",
+  "RebirthResource": "HALLOWED_GROUND",
+  "LivingStatus": 82,
+  "WalkingStatus": 0,
+  "RebirthStatus": 0,
+  "RecoveryPotency": 0,
+  "HealingCredit": "none",
+  "Threshold": "none",
+  "RecoveryMultiplicity": "none",
+  "Source": "Installed CN Action30/Status82 and official PLD guide. Original source owns timer/CD/application. Eligible reviewed incoming attacks are prevented before exact-shield consumption. Generic native Type7 immunity indication is supported; exact retail Hallowed-specific flags and pixels remain uncalibrated.",
+  "Mode": "immune",
+  "AllowHostileBinding": false,
+  "BoundStatus": 0
+}

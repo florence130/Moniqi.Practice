@@ -1,0 +1,712 @@
+{
+  "Repository": "https://github.com/xivintheshell/xivintheshell",
+  "Commit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "License": "MIT",
+  "CnGameVersion": "2026.10.06.0000.0000",
+  "CnSourceSha256": "b29004d89fb7dff25c9f2528fba4c1ce097afc377094cb9520464ebed4fbaa91",
+  "SourceFiles": [
+    {
+      "path": "src/Game/Jobs/WHM.ts",
+      "sha256": "95c4ef5af8d49a348f975ae672c44145badde069a0ae10241213dc1483fd0f37"
+    },
+    {
+      "path": "src/Game/Data/Jobs/WHM.ts",
+      "sha256": "2e6b054dd8f55c5b52198ca0a8f0d741900f9a776e2cd2f58a8936234db252ef"
+    },
+    {
+      "path": "src/Game/Jobs/SCH.ts",
+      "sha256": "0648fe0baa374cbe58ebe625cfa4d2fbccd398e8f8f221625a61e9750453b605"
+    },
+    {
+      "path": "src/Game/Data/Jobs/SCH.ts",
+      "sha256": "433732375cc3e0ffcc884aa02eb3a1ddf9e6f33695582edb96c65b19e234c977"
+    },
+    {
+      "path": "src/Game/Jobs/AST.ts",
+      "sha256": "3933c0db34591cac8e4edbc6ea7a8d2578f6d9c5a550f78945d70b0e248b3c65"
+    },
+    {
+      "path": "src/Game/Data/Jobs/AST.ts",
+      "sha256": "8b9e4c7a9b8ab6989f4cf6e2814774495f1e27a6ea5d96e5a6af62f764e21bac"
+    },
+    {
+      "path": "src/Game/Jobs/SGE.ts",
+      "sha256": "2cf1de743db1a819dd0b926a18cdea73eae7d0e6cedc6ec5ed05108ea9cfe4b6"
+    },
+    {
+      "path": "src/Game/Data/Jobs/SGE.ts",
+      "sha256": "086c106a73dd456c19032039b8d6adaa3e2be31716366c95a6988bc04e70b51e"
+    }
+  ],
+  "Rules": [
+    {
+      "JobId": 28,
+      "ActionId": 185,
+      "RequiredLevel": 30,
+      "BaselineCost": 900,
+      "ExternalBaselineCost": 900,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 644
+    },
+    {
+      "JobId": 24,
+      "ActionId": 120,
+      "RequiredLevel": 2,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 506
+    },
+    {
+      "JobId": 24,
+      "ActionId": 124,
+      "RequiredLevel": 10,
+      "BaselineCost": 900,
+      "ExternalBaselineCost": 900,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 540
+    },
+    {
+      "JobId": 24,
+      "ActionId": 125,
+      "RequiredLevel": 12,
+      "BaselineCost": 2400,
+      "ExternalBaselineCost": 2400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 604
+    },
+    {
+      "JobId": 24,
+      "ActionId": 131,
+      "RequiredLevel": 40,
+      "BaselineCost": 1500,
+      "ExternalBaselineCost": 1500,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 529
+    },
+    {
+      "JobId": 24,
+      "ActionId": 132,
+      "RequiredLevel": 46,
+      "BaselineCost": 200,
+      "ExternalBaselineCost": 200,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 375
+    },
+    {
+      "JobId": 24,
+      "ActionId": 133,
+      "RequiredLevel": 50,
+      "BaselineCost": 1000,
+      "ExternalBaselineCost": 1000,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 551
+    },
+    {
+      "JobId": 24,
+      "ActionId": 135,
+      "RequiredLevel": 30,
+      "BaselineCost": 1000,
+      "ExternalBaselineCost": 1000,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "freecure",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 517
+    },
+    {
+      "JobId": 24,
+      "ActionId": 137,
+      "RequiredLevel": 35,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 484
+    },
+    {
+      "JobId": 24,
+      "ActionId": 139,
+      "RequiredLevel": 45,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 418
+    },
+    {
+      "JobId": 24,
+      "ActionId": 7431,
+      "RequiredLevel": 64,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 335
+    },
+    {
+      "JobId": 24,
+      "ActionId": 16532,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 395
+    },
+    {
+      "JobId": 24,
+      "ActionId": 16533,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 346
+    },
+    {
+      "JobId": 24,
+      "ActionId": 25859,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 361
+    },
+    {
+      "JobId": 24,
+      "ActionId": 25860,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/WHM.ts",
+      "SourceLine": 430
+    },
+    {
+      "JobId": 28,
+      "ActionId": 173,
+      "RequiredLevel": 12,
+      "BaselineCost": 2400,
+      "ExternalBaselineCost": 2400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 704
+    },
+    {
+      "JobId": 28,
+      "ActionId": 190,
+      "RequiredLevel": 4,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 300,
+      "CnCostOverridesExternal": true,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 694
+    },
+    {
+      "JobId": 28,
+      "ActionId": 7435,
+      "RequiredLevel": 64,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 470
+    },
+    {
+      "JobId": 28,
+      "ActionId": 16539,
+      "RequiredLevel": 46,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 564
+    },
+    {
+      "JobId": 28,
+      "ActionId": 16540,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 300,
+      "CnCostOverridesExternal": true,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 532
+    },
+    {
+      "JobId": 28,
+      "ActionId": 16541,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 481
+    },
+    {
+      "JobId": 28,
+      "ActionId": 17865,
+      "RequiredLevel": 26,
+      "BaselineCost": 300,
+      "ExternalBaselineCost": 300,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 510
+    },
+    {
+      "JobId": 28,
+      "ActionId": 17870,
+      "RequiredLevel": 38,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 554
+    },
+    {
+      "JobId": 28,
+      "ActionId": 25865,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 496
+    },
+    {
+      "JobId": 28,
+      "ActionId": 25866,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SCH.ts",
+      "SourceLine": 576
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3594,
+      "RequiredLevel": 2,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 477
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3595,
+      "RequiredLevel": 34,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 451
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3600,
+      "RequiredLevel": 10,
+      "BaselineCost": 700,
+      "ExternalBaselineCost": 700,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 562
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3601,
+      "RequiredLevel": 40,
+      "BaselineCost": 800,
+      "ExternalBaselineCost": 800,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 497
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3603,
+      "RequiredLevel": 12,
+      "BaselineCost": 2400,
+      "ExternalBaselineCost": 2400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 578
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3608,
+      "RequiredLevel": 46,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 352
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3610,
+      "RequiredLevel": 26,
+      "BaselineCost": 700,
+      "ExternalBaselineCost": 700,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 487
+    },
+    {
+      "JobId": 33,
+      "ActionId": 3615,
+      "RequiredLevel": 45,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 394
+    },
+    {
+      "JobId": 33,
+      "ActionId": 7442,
+      "RequiredLevel": 64,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 312
+    },
+    {
+      "JobId": 33,
+      "ActionId": 16554,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 373
+    },
+    {
+      "JobId": 33,
+      "ActionId": 16555,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 323
+    },
+    {
+      "JobId": 33,
+      "ActionId": 25871,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 338
+    },
+    {
+      "JobId": 33,
+      "ActionId": 25872,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 406
+    },
+    {
+      "JobId": 33,
+      "ActionId": 25874,
+      "RequiredLevel": 90,
+      "BaselineCost": 600,
+      "ExternalBaselineCost": 600,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/AST.ts",
+      "SourceLine": 421
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24283,
+      "RequiredLevel": 1,
+      "BaselineCost": 300,
+      "ExternalBaselineCost": 300,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 503
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24284,
+      "RequiredLevel": 2,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 754
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24286,
+      "RequiredLevel": 10,
+      "BaselineCost": 700,
+      "ExternalBaselineCost": 700,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 791
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24287,
+      "RequiredLevel": 12,
+      "BaselineCost": 2400,
+      "ExternalBaselineCost": 2400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 1085
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24289,
+      "RequiredLevel": 26,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 651
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24297,
+      "RequiredLevel": 46,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 705
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24306,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 519
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24307,
+      "RequiredLevel": 72,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 667
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24312,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 541
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24313,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 684
+    },
+    {
+      "JobId": 40,
+      "ActionId": 24315,
+      "RequiredLevel": 82,
+      "BaselineCost": 400,
+      "ExternalBaselineCost": 400,
+      "CnCostOverridesExternal": false,
+      "CostModifier": "none",
+      "SourcePath": "src/Game/Jobs/SGE.ts",
+      "SourceLine": 716
+    }
+  ],
+  "Excluded": [
+    {
+      "job": "WHM",
+      "key": "AFFLATUS_MISERY",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "WHM",
+      "key": "AFFLATUS_SOLACE",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "WHM",
+      "key": "AFFLATUS_RAPTURE",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "WHM",
+      "key": "MEDICA_III",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "WHM",
+      "key": "GLARE_IV",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "SCH",
+      "key": "ADLOQUIUM",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SCH",
+      "key": "SUCCOR",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SCH",
+      "key": "CONCITATION",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SCH",
+      "key": "MANIFESTATION",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "SCH",
+      "key": "ACCESSION",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "AST",
+      "key": "HELIOS_CONJUNCTION",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIA",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_DOSIS",
+      "actionId": 2614,
+      "reason": "Installed CN Action metadata does not match the external cost/level"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_DOSIS_II",
+      "actionId": 2615,
+      "reason": "Installed CN Action metadata does not match the external cost/level"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_DOSIS_III",
+      "actionId": 2616,
+      "reason": "Installed CN Action metadata does not match the external cost/level"
+    },
+    {
+      "job": "SGE",
+      "key": "TOXIKON",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SGE",
+      "key": "TOXIKON_II",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_DYSKRASIA",
+      "reason": "No literal cost; special/dynamic behavior needs a separate adapter"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_DIAGNOSIS",
+      "actionId": 2607,
+      "reason": "Installed CN Action metadata does not match the external cost/level"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_PROGNOSIS",
+      "actionId": 2609,
+      "reason": "Installed CN Action metadata does not match the external cost/level"
+    },
+    {
+      "job": "SGE",
+      "key": "EUKRASIAN_PROGNOSIS_II",
+      "reason": "Outside paid level90 spell scope"
+    },
+    {
+      "job": "SGE",
+      "key": "PNEUMA",
+      "actionId": 2623,
+      "reason": "Installed CN Action metadata does not match the external cost/level"
+    }
+  ],
+  "Scope": "External baseline MP rules cross-checked against installed CN Action metadata; this does not admit unsupported damage/heal/AoE effects or other resource/status modifiers."
+}

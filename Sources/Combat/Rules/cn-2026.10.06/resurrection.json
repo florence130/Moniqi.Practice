@@ -1,0 +1,65 @@
+{
+  "Profile": "cn-2026.10.06-owned-npc-resurrection-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "Installed CN actions and statuses; original source cast/cost/application; official4.0 Weakness100s/attributes; authored Balance Transcendent5s; explicit uncalibrated NPC immediate acceptance20%HP/MP reference, no player offer",
+  "Acceptance": "owned-npc-immediate-reference",
+  "HealthPercent": 20,
+  "ManaPercent": 20,
+  "WeaknessStatus": 43,
+  "BrinkStatus": 44,
+  "WeaknessSeconds": 100,
+  "WeaknessReductionPercent": 25,
+  "BrinkReductionPercent": 50,
+  "TranscendentStatus": 418,
+  "TranscendentSeconds": 5,
+  "Escalation": "penalty-present-at-death-reference",
+  "Rules": [
+    {
+      "Jobs": [
+        "WHM"
+      ],
+      "ActionKey": "RAISE",
+      "ActionId": 125,
+      "MinimumLevel": 12,
+      "DeadTargetBehaviour": 1
+    },
+    {
+      "Jobs": [
+        "SCH",
+        "SMN"
+      ],
+      "ActionKey": "RESURRECTION",
+      "ActionId": 173,
+      "MinimumLevel": 12,
+      "DeadTargetBehaviour": 1
+    },
+    {
+      "Jobs": [
+        "AST"
+      ],
+      "ActionKey": "ASCEND",
+      "ActionId": 3603,
+      "MinimumLevel": 12,
+      "DeadTargetBehaviour": 1
+    },
+    {
+      "Jobs": [
+        "SGE"
+      ],
+      "ActionKey": "EGEIRO",
+      "ActionId": 24287,
+      "MinimumLevel": 12,
+      "DeadTargetBehaviour": 1
+    },
+    {
+      "Jobs": [
+        "RDM"
+      ],
+      "ActionKey": "VERRAISE",
+      "ActionId": 7523,
+      "MinimumLevel": 64,
+      "DeadTargetBehaviour": 1
+    }
+  ]
+}

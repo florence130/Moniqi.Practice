@@ -1,0 +1,21 @@
+{
+  "Profile": "cn-2026.10.06-pet-healer-barriers-v1",
+  "Revision": 1,
+  "GameVersion": "2026.10.06.0000.0000",
+  "Source": "Sources/Combat/cn-sch-pet-actions-20261026.json (16546/16547); cn-sch-pet-statuses-20261026.json (1917)",
+  "Rules": [
+    {
+      "Job": 28,
+      "Action": 16547,
+      "MinimumLevel": 80,
+      "Status": 1917,
+      "CriticalStatus": 0,
+      "Ratio": 100,
+      "EnhancedLevel": 80,
+      "EnhancedRatio": 100,
+      "Duration": 30,
+      "EmergencyTactics": false,
+      "Resource": "SERAPHIC_VEIL"
+    }
+  ]
+}

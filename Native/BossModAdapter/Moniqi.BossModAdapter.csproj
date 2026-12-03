@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Upstream/KageBLM.cs" />
+    <Compile Include="Upstream/KageShared.cs" />
+    <Compile Include="Upstream/ActionQueue.cs" />
+    <Compile Include="Generated/BLMEnums.cs" />
+    <Compile Include="Compatibility/**/*.cs" />
+    <Compile Include="Blm90Session.cs" />
+    <None Include="Upstream/LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Upstream/provenance.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PinnedInput Include="Upstream/KageBLM.cs" ExpectedHash="91EA54F907F396D326C305ED35EBFAE096B611D97C8802D53B09E3582DD45E07" />
+    <PinnedInput Include="Upstream/KageShared.cs" ExpectedHash="E56AED2C42FF2761113194A7B1464CA96EA8406FEFD2C658FCAB156BAECA9B8B" />
+    <PinnedInput Include="Upstream/ActionQueue.cs" ExpectedHash="30BB4463C2B06647615AB606EC681BD6D02A46AFB1730EECE4BFF5A97D131D84" />
+    <PinnedInput Include="Upstream/BLMDefinitions.cs" ExpectedHash="A2F413451EEB25B4253BE391473BF0941B11B5AFE7722377351B4B9E6120968C" />
+    <PinnedInput Include="Upstream/LICENSE" ExpectedHash="CB9DF1AD2C50662E8CEC471DFF7EEAF956429089620E5066E6713962702267A1" />
+    <PinnedInput Include="Generated/BLMEnums.cs" ExpectedHash="A14616DC3DCD983477A6522111119A7303FC8E29AE299865AC8C359536A1B1EB" />
+  </ItemGroup>
+  <Target Name="VerifyPinnedBossModInputs" BeforeTargets="CoreCompile">
+    <GetFileHash Files="@(PinnedInput)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="PinnedHash" />
+    </GetFileHash>
+    <Error Condition="'%(PinnedHash.FileHash)' != '%(PinnedHash.ExpectedHash)'"
+           Text="Pinned BossMod input changed: %(PinnedHash.Identity)." />
+  </Target>
+</Project>

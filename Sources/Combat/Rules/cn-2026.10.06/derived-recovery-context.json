@@ -1,0 +1,17 @@
+{
+  "Profile": "cn-2026.10.06-derived-recovery-context-v1",
+  "PreviousProfile": "neutral-only",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Channel": "ConfirmedPhysicalHit",
+  "Basis": "confirmed-parent-amount",
+  "Scaling": "already-accounted-in-parent-no-second-modifier",
+  "Evidence": "cn-derived-recovery-statuses-20261026.json; pinned Game/Buffs.ts buffInfos",
+  "Statuses": [
+    {"StatusId":786,"SourceBuffs":["Battle Litany"],"Effects":["outgoing-critical-rate"],"Description":"暴击发动率提高"},
+    {"StatusId":141,"SourceBuffs":["Battle Voice"],"Effects":["outgoing-direct-hit-rate"],"Description":"直击发动率提高"},
+    {"StatusId":1185,"SourceBuffs":["Brotherhood"],"Effects":["outgoing-damage"],"Description":"攻击所造成的伤害提高"},
+    {"StatusId":2218,"SourceBuffs":["Army's Paeon"],"Effects":["outgoing-direct-hit-rate"],"Description":"直击发动率提高"},
+    {"StatusId":2964,"SourceBuffs":["Radiant Finale (1)","Radiant Finale (2)","Radiant Finale (3)"],"Effects":["outgoing-damage"],"Description":"攻击所造成的伤害提高"}
+  ]
+}

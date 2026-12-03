@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+
+  <PropertyGroup>
+    <Authors>Anomek</Authors>
+    <Version>0.5.1.0</Version>
+    <Description>Simulate ultimate raid mechanics solo client-side</Description>
+    <RootNamespace>AnoMech</RootNamespace>
+    <PackageProjectUrl>https://github.com/anomek/AnoMech</PackageProjectUrl>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Cn/cn-client-build.json" LogicalName="Moniqi.CnClientBuild.json" />
+    <EmbeddedResource Include="../../../Sources/Encounters/Fru/party-100-v1.json" LogicalName="Moniqi.Fru.Party100.v1.json" />
+    <EmbeddedResource Include="../../../Sources/Encounters/Fru/party-inputs-100-v1.json.gz" LogicalName="Moniqi.Fru.Inputs100.v1.gz" />
+    <EmbeddedResource Include="../../../Sources/Combat/all-jobs-npc605-profiles-v4.json" LogicalName="Moniqi.Combat.Preset605Equipment.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/attributes.json" LogicalName="Moniqi.Combat.Attributes.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/bunshin-timing.json" LogicalName="Moniqi.Combat.Bunshin.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/max-health.json" LogicalName="Moniqi.Combat.MaxHealth.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/mantra.json" LogicalName="Moniqi.Combat.Mantra.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/dsr-rescue.json" LogicalName="Moniqi.Combat.DsrRescue.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/mnk-earth.json" LogicalName="Moniqi.Combat.MnkEarth.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/mnk-feint.json" LogicalName="Moniqi.Combat.MnkFeint.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/melee-arms-length.json" LogicalName="Moniqi.Combat.MeleeArmsLength.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/dispel.json" LogicalName="Moniqi.Combat.Dispel.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/dispel-statuses.json" LogicalName="Moniqi.Combat.DispelStatuses.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../JobEngine/Moniqi.JobEngine.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../BossModAdapter/Moniqi.BossModAdapter.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../AnoMech.Relay/AnoMech.Relay.csproj" />
+    <Compile Include="../../../Assets/Scripts/Control/Protocol/ControlContract.cs" Link="Control/Protocol/ControlContract.cs" />
+    <Compile Include="../../WorkbenchPlugin/Transport/LocalPipeSecurity.cs" Link="Control/LocalPipeSecurity.cs" />
+    <Using Include="System" />
+    <Using Include="System.IO" />
+    <InternalsVisibleTo Include="AnoMech.Tests" />
+    <AdditionalFiles Include="BannedSymbols.txt" />
+    <EmbeddedResource Include="../../../Sources/Combat/cn-action-catalog.json" LogicalName="Moniqi.Combat.Actions.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/shell-healer-mana.json" LogicalName="Moniqi.Combat.HealerMana.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/healer-barriers.json" LogicalName="Moniqi.Combat.HealerBarriers.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/healer-barriers-v2.json" LogicalName="Moniqi.Combat.HealerBarriersV2.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/derived-recovery-context.json" LogicalName="Moniqi.Combat.DerivedRecoveryContext.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/mnk-hit-recovery-context.json" LogicalName="Moniqi.Combat.MnkHitRecoveryContext.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/party-mitigation.json" LogicalName="Moniqi.Combat.PartyMitigation.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/pet-command-effects.json" LogicalName="Moniqi.Combat.PetCommandEffects.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/pet-commands.json" LogicalName="Moniqi.Combat.PetCommands.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/pet-healer-barriers.json" LogicalName="Moniqi.Combat.PetHealerBarriers.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/persistent-pets.json" LogicalName="Moniqi.Combat.PersistentPets.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/timed-summons.json" LogicalName="Moniqi.Combat.TimedSummons.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/percent-barriers.json" LogicalName="Moniqi.Combat.PercentBarriers.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/ground-effects.json" LogicalName="Moniqi.Combat.GroundEffects.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/conditional-healing.json" LogicalName="Moniqi.Combat.ConditionalHealing.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/absolute-healing.json" LogicalName="Moniqi.Combat.AbsoluteHealing.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/layered-barriers.json" LogicalName="Moniqi.Combat.LayeredBarriers.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/combo-barriers.json" LogicalName="Moniqi.Combat.ComboBarriers.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/job-native-bridge.json" LogicalName="Moniqi.Combat.JobNativeBridge.json" />
+    <EmbeddedResource Include="../LICENSE.XIVInTheShell.md" LogicalName="Moniqi.Licenses.XIVInTheShell.txt" />
+  </ItemGroup>
+
+  <Target Name="EmbedAllJobEngine" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">
+    <MSBuild Projects="../../BossModAdapter/Moniqi.BossModAdapter.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="BossModAdapterAssembly" />
+    </MSBuild>
+    <MSBuild Projects="../../JobEngine/Moniqi.JobEngine.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="JobEngineAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <EmbeddedResource Include="@(JobEngineAssembly)" LogicalName="Moniqi.JobEngine.Payload.Moniqi.JobEngine.dll" />
+      <EmbeddedResource Include="@(BossModAdapterAssembly)" LogicalName="Moniqi.BossMod.Payload.Moniqi.BossModAdapter.dll" />
+      <EmbeddedResource Include="../../BossModAdapter/Upstream/LICENSE" LogicalName="Moniqi.BossMod.License.txt" />
+      <EmbeddedResource Include="../../BossModAdapter/Upstream/provenance.json" LogicalName="Moniqi.BossMod.Provenance.json" />
+      <EmbeddedResource Include="@(JobEngineAssembly->'%(RootDir)%(Directory)Jint.dll')" LogicalName="Moniqi.JobEngine.Payload.Jint.dll" />
+      <EmbeddedResource Include="@(JobEngineAssembly->'%(RootDir)%(Directory)Acornima.dll')" LogicalName="Moniqi.JobEngine.Payload.Acornima.dll" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../../Sources/Encounters/Uwu/stat-frames-70-v1.json" LogicalName="Moniqi.Uwu.StatFrames70.json" />
+    <EmbeddedResource Include="../../../Sources/Encounters/Uwu/weapon-reference-375-v1.json" LogicalName="Moniqi.Uwu.Weapons375.json" />
+  </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Encounters/Uwu/party-70-v1.json" LogicalName="Moniqi.Uwu.Party70.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/ground-fields.json" LogicalName="Moniqi.Combat.GroundFields.json" /></ItemGroup>
+<ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/death-protection.json" LogicalName="Moniqi.Combat.DeathProtection.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/holmgang.json" LogicalName="Moniqi.Combat.Holmgang.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/hallowed-ground.json" LogicalName="Moniqi.Combat.HallowedGround.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/resurrection.json" LogicalName="Moniqi.Combat.Resurrection.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/mnk100.json" LogicalName="Moniqi.Combat.Mnk100.json" /></ItemGroup>
+</Project>

@@ -1,0 +1,17 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Profiles": { "90": "cn-2026.10.06-bunshin90-v1", "100": "cn-2026.10.06-bunshin100-v1" },
+  "Scope": "Independent source-engine reference. Level90 CN DSR parser timestamps inform the schedule; native snapshot, rendering and level100 timing are not certified. Unobserved area skills remain unsupported in this opt-in path.",
+  "CalculationDelaySeconds": 0.089,
+  "NinkiOnConfirmedHit": 5,
+  "Evidence": "Builds/AllJobCombat20261031v/research/bunshin-clocks/summary.json",
+  "Actions": [
+    { "Key": "SPINNING_EDGE", "ParentAction": 2240, "PetAction": 17413, "Potency": 160, "ApplicationDelaySeconds": 0.401, "Samples": 111 },
+    { "Key": "GUST_SLASH", "ParentAction": 2242, "PetAction": 17414, "Potency": 160, "ApplicationDelaySeconds": 0.401, "Samples": 82 },
+    { "Key": "AEOLIAN_EDGE", "ParentAction": 2255, "PetAction": 17415, "Potency": 160, "ApplicationDelaySeconds": 0.535, "Samples": 61 },
+    { "Key": "ARMOR_CRUSH", "ParentAction": 3563, "PetAction": 17417, "Potency": 160, "ApplicationDelaySeconds": 0.625, "Samples": 35 },
+    { "Key": "THROWING_DAGGER", "ParentAction": 2247, "PetAction": 17418, "Potency": 160, "ApplicationDelaySeconds": 0.627, "Samples": 10 },
+    { "Key": "FORKED_RAIJU", "ParentAction": 25777, "PetAction": 25878, "Potency": 160, "ApplicationDelaySeconds": 0.6255, "Samples": 8 },
+    { "Key": "FLEETING_RAIJU", "ParentAction": 25778, "PetAction": 25879, "Potency": 160, "ApplicationDelaySeconds": 0.758, "Samples": 137 }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "Profile": "cn-2026.10.06-source-conditional-healing-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Source": "cn-all-jobs-linked-actions-v2.json; xivanalysis f532855e635bdfb4211cec8128d582dadfdc6a75 src/data/STATUSES/root/SCH.ts; installed status2717; cn-tank-conditional-healing-20261026.json",
+  "Rules": [
+    { "Job": "SCH", "ActionKey": "EXCOGITATION", "ActionId": 7434, "Resource": "EXCOGITATION", "StatusId": 1220,
+      "HealthNumerator": 1, "HealthDenominator": 2, "HealthInclusive": false, "AddedHealingPotency": null },
+    { "Job": "AST", "ActionKey": "EXALTATION", "ActionId": 25873, "Resource": "EXALTATION", "StatusId": 2717,
+      "HealthNumerator": 0, "HealthDenominator": 1, "HealthInclusive": false, "AddedHealingPotency": 500 },
+    { "Job": "GNB", "ActionKey": "HEART_OF_CORUNDUM", "ActionId": 25758, "Resource": "CATHARSIS_OF_CORUNDUM", "StatusId": 2685,
+      "HealthNumerator": 1, "HealthDenominator": 2, "HealthInclusive": false, "AddedHealingPotency": 900, "MinLevel": 82,
+      "Companions": [{ "Resource": "HEART_OF_CORUNDUM", "StatusId": 2683 }, { "Resource": "CLARITY_OF_CORUNDUM", "StatusId": 2684, "MaximumNativeDuration": 4 }] },
+    { "Job": "DRK", "ActionKey": "SHADOWED_VIGIL", "ActionId": 36927, "Resource": "VIGILANT", "StatusId": 3902,
+      "HealthNumerator": 1, "HealthDenominator": 2, "HealthInclusive": false, "AddedHealingPotency": 1200, "MinLevel": 92, "SelfOnly": true,
+      "Companions": [{ "Resource": "SHADOWED_VIGIL", "StatusId": 3835 }] }
+  ]
+}

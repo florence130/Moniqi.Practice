@@ -1,0 +1,94 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Runtime.InteropServices;
+using FILETIME = System.Runtime.InteropServices.ComTypes.FILETIME;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
+
+namespace Moniqi.Desktop
+{
+    internal static class GameConnection
+    {
+        // ProcessInfo in the .NET diagnostic IPC protocol returns the PID followed by the runtime cookie.
+        static readonly byte[] Header = Encoding.ASCII.GetBytes("DOTNET_IPC_V1\0");
+        [StructLayout(LayoutKind.Sequential)]
+        struct FileInfoByHandle
+        {
+            public uint Attributes;
+            public FILETIME Created, Accessed, Written;
+            public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
+        }
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool GetFileInformationByHandle(SafeFileHandle file, out FileInfoByHandle info);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint pid);
+
+        static FileInfoByHandle Identity(string path)
+        {
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (!GetFileInformationByHandle(file.SafeFileHandle, out var info)) throw new Win32Exception();
+                return info;
+            }
+        }
+        static bool IsUnavailable(Exception e) => e is IOException || e is UnauthorizedAccessException || e is Win32Exception ||
+            e is OperationCanceledException || e is InvalidOperationException || e is TimeoutException || e is ArgumentException || e is NotSupportedException;
+
+        internal static async Task<int> Check(string selectedGame)
+        {
+            var processes = Process.GetProcessesByName("ffxiv_dx11");
+            try
+            {
+                Process match = null;
+                var selected = string.IsNullOrWhiteSpace(selectedGame) ? (FileInfoByHandle?)null : Identity(selectedGame);
+                foreach (var process in processes)
+                {
+                    if (selected.HasValue)
+                    {
+                        FileInfoByHandle actual;
+                        try { actual = Identity(process.MainModule.FileName); }
+                        catch (Exception ex) when (IsUnavailable(ex)) { continue; }
+                        var wanted = selected.Value;
+                        if (wanted.Volume != actual.Volume || wanted.IndexHigh != actual.IndexHigh || wanted.IndexLow != actual.IndexLow) continue;
+                    }
+                    if (match != null) return 0;
+                    match = process;
+                }
+                if (match == null) return 0;
+                using (var timeout = new CancellationTokenSource(1200))
+                using (var pipe = new NamedPipeClientStream(".", "dotnet-diagnostic-" + match.Id, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification))
+                using (timeout.Token.Register(pipe.Dispose))
+                {
+                    await pipe.ConnectAsync(800, timeout.Token).ConfigureAwait(false);
+                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var owner) || owner != match.Id) return 0;
+                    var request = new byte[20];
+                    Array.Copy(Header, request, Header.Length);
+                    request[14] = 20; // packet size
+                    request[16] = 4;  // Process command set, GetProcessInfo (0)
+                    await pipe.WriteAsync(request, 0, request.Length, timeout.Token).ConfigureAwait(false);
+                    var reply = new byte[44];
+                    int used = 0;
+                    while (used < reply.Length)
+                    {
+                        int count = await pipe.ReadAsync(reply, used, reply.Length - used, timeout.Token).ConfigureAwait(false);
+                        if (count == 0) return 0;
+                        used += count;
+                    }
+                    if (Header.SequenceEqual(reply.Take(Header.Length)) && BitConverter.ToUInt16(reply, 14) >= used &&
+                        reply[16] == 0xff && reply[17] == 0 && BitConverter.ToInt64(reply, 20) == match.Id &&
+                        reply.Skip(28).Any(b => b != 0) && !match.HasExited) return match.Id;
+                    return 0;
+                }
+            }
+            catch (Exception ex) when (IsUnavailable(ex)) { return 0; }
+            finally { foreach (var process in processes) process.Dispose(); }
+        }
+    }
+}

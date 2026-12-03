@@ -1,0 +1,81 @@
+using AnoMech.Core.Combat;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Fru;
+using AnoMech.Scenarios.Fru.Encounter;
+
+namespace AnoMech.Tests;
+
+public sealed class FruDivineCaressTests
+{
+    [Test]
+    public void EarlyBreakNeedsConfirmationAndDispelDoesNotGrantAnAura()
+    {
+        var fake = FakeGame.Install();
+        fake.BattleCharas.Player.ClassJob = 35;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        game.StartScenario(new FruEncounterScenario().CreateRun(1079));
+        fake.Frame(.04f, game.Tick);
+        var transport = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true) { EdenPartyBarriers = true };
+        var healer = game.World.Party.Get(PartyRole.RegenHealer)!;
+        var target = game.World.Party.Get(PartyRole.ShieldHealer)!;
+        var other = game.World.Party.Get(PartyRole.MeleeDpsA)!;
+        Assert.That(transport.TryBind(healer, out var source), Is.True);
+        Assert.That(transport.TryBind(target, out var member), Is.True);
+        List<SimCharacter> healed = [];
+        Assert.That(transport.BeginEdenCaress(source!, 90, 30, 10000, (actor, _) => healed.Add(actor)), Is.False);
+        Assert.That(transport.BeginEdenCaress(source!, 100, 30, 10000, (actor, _) => healed.Add(actor)), Is.True);
+        Assert.That(transport.TryPrepareShield(member!, 10000, 4000, out var partial, out var reason), Is.True, reason);
+        var first = Guid.NewGuid();
+        Assert.That(transport.ConsumeShield(first, partial!, out reason), Is.True, reason);
+        transport.ConfirmShieldConsumption(first, partial!);
+        Assert.That(healed, Is.Empty);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(6000));
+        Assert.That(transport.TryPrepareShield(member!, 6000, 7000, out var rest, out reason), Is.True, reason);
+        var second = Guid.NewGuid();
+        Assert.That(transport.ConsumeShield(second, rest!, out reason), Is.True, reason);
+        Assert.That(healed, Is.Empty);
+        transport.ConfirmShieldConsumption(second, rest!);
+        transport.ConfirmShieldConsumption(second, rest!);
+        Assert.That(healed, Is.EqualTo(new[] { target }));
+        other.RemoveStatus(3903, healer.GameObjectId);
+        for (int i = 0; i < 265; i++) fake.Frame(.04f, game.Tick);
+        Assert.That(healed.Count(a => a == target), Is.EqualTo(1));
+        Assert.That(healed, Does.Not.Contain(other));
+        Assert.That(healed, Does.Contain(healer), "An intact shield expires individually");
+        transport.ClearExactShields();
+    }
+
+    [Test]
+    public void FixedPartySurvivesTheFirstBleedWithAnActualShieldAndFollowup()
+    {
+        using var party = FruOfflineParty.Start(1079);
+        System.Text.Json.JsonElement[] Members() => party.Capture().World.GetProperty("party").EnumerateArray().Select(row => row.GetProperty("actor")).ToArray();
+        bool Has(System.Text.Json.JsonElement actor, int id) => actor.GetProperty("statuses").EnumerateArray().Any(s => s.GetProperty("StatusId").GetInt32() == id);
+        party.Advance(2500 - party.Frame); // 100s on the world clock, before the hit.
+        Assert.That(Members().All(m => Has(m, 3903) && m.GetProperty("ConfirmedShieldHp").GetUInt32() > 0), Is.True);
+        // Passage applies at 100.56 on this seed, after the 100.0 checkpoint.
+        party.Advance(2525 - party.Frame);
+        Assert.That(Members().Count(m => Has(m, 1176)), Is.EqualTo(7));
+        party.Advance(2610 - party.Frame);
+        Assert.That(Members().Count(m => Has(m, 3904)), Is.GreaterThanOrEqualTo(5));
+        var scholar = Plugin.Game.World.Party.Get(PartyRole.ShieldHealer)!;
+        List<CombatResolutionResult> received = [];
+        Plugin.Game.EdenParty!.ObserveSettlement = hit =>
+        {
+            if (hit.ActionId == 37011 && hit.TargetEntityId == scholar.EntityId) received.Add(hit);
+        };
+        party.Advance(2990 - party.Frame); // All five bleed ticks have landed.
+        Assert.That(received.Count, Is.EqualTo(5));
+        Assert.That(received.All(hit => hit.NominalAmount > 8000), Is.True);
+        Assert.That(received.Sum(hit => (long)hit.AppliedDelta), Is.GreaterThan(20000));
+        Assert.That(Members().All(m => !m.GetProperty("Dead").GetBoolean()), Is.True);
+        party.Advance(3040 - party.Frame);
+        Assert.That(received.Count, Is.EqualTo(5), "The source timer must not add a second set of late ticks.");
+    }
+}

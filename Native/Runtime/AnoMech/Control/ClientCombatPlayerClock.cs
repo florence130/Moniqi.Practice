@@ -1,0 +1,60 @@
+#nullable enable
+using System;
+using System.Linq;
+using AnoMech.Core.Combat;
+using AnoMech.Core.SimObjects;
+
+namespace AnoMech.Control;
+
+public sealed partial class ClientCombatRuntime
+{
+    private CombatPlayerModelClock? playerModelClock;
+
+    private void AdvanceSelectedPlayerClock(double now)
+    {
+        if (playerModelClock == null || playerModel is not { Faulted: false } || playerModelFailure != null) return;
+        try
+        {
+            TickSelectedIncomingFeedback();
+            playerModelClock.AdvanceTo(now, AdvancePlayerModel);
+        }
+        catch (Exception error) { playerModelFailure = error.Message; }
+    }
+
+    private double ModelSourceEventTime(CombatJobModelBridge model, double worldTime)
+    {
+        var sourceTime = model.Snapshot.GetProperty("time").GetDouble();
+        return ReferenceEquals(model, playerModel) && playerModelClock != null
+            ? playerModelClock.SourceEventTime(worldTime, sourceTime)
+            : sourceTime + (worldTime - (incomingModelWorldTimes.TryGetValue(model, out var advanced) ? advanced : previousModelTime));
+    }
+
+    private void AdvanceBatchedPlayerModel(double now, double fallbackElapsed, Action<double> advance)
+    {
+        if (playerModel == null) return;
+        var elapsed = incomingModelWorldTimes.TryGetValue(playerModel, out var advanced) ? now - advanced : fallbackElapsed;
+        if (!double.IsFinite(elapsed) || elapsed < 0 || elapsed > 30)
+            throw new InvalidOperationException("Player source time changed after incoming confirmation.");
+        // Damage feedback may have advanced this source between batches. Reserve only the
+        // remainder before callbacks, then retire the ledger just as the NPC batch does.
+        incomingModelWorldTimes[playerModel] = now;
+        try { if (elapsed > 0) advance(elapsed); }
+        finally { incomingModelWorldTimes.Remove(playerModel); }
+    }
+
+    private void AdvancePlayerModel(double seconds)
+    {
+        if (playerModel is not { Faulted: false } || playerModelActor is not { } actor || playerModelFailure != null) return;
+        if (playerModel.Snapshot.GetProperty("level").GetInt32() == 100 &&
+            Core.Native.Implementations.PracticeJobOverride.Current?.ConfirmedMnk100 == null)
+            throw new InvalidOperationException("Actual MNK100 context changed; stop source progression before native projection.");
+        if (Core.Native.Implementations.PracticeJobOverride.Current is { OwnsActualDsr: true, ConfirmedActualDsr: null })
+            throw new InvalidOperationException("Actual DSR attributes changed; stop source progression before native projection.");
+        var target = game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => !e.Dead && e.Targetable &&
+            (ulong)e.GameObjectId == Plugin.TargetManager.Target?.GameObjectId);
+        playerModel.SetAutoTarget(target != null && transport!.TryBind(target, out var token) ? token : null);
+        playerModel.Advance(seconds, !actor.Dead && Core.Native.Interfaces.Natives.PlayerInput.IsAutoAttacking &&
+            !(PlayerAiEnabled && Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World)));
+        if (!actor.Dead) SynchronizePlayerModel();
+    }
+}

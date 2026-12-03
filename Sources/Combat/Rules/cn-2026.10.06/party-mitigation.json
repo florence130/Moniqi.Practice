@@ -1,0 +1,44 @@
+{
+  "Profile": "cn-2026.10.06-party-mitigation-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "Sources/Combat/cn-party-mitigation-actions-20261026.json; Sources/Combat/cn-party-mitigation-statuses-20261026.json",
+  "Rules": [
+    {
+      "Job": "BRD",
+      "JobId": 23,
+      "ActionId": 7405,
+      "Resource": "TROUBADOUR",
+      "StatusId": 1934,
+      "UnlockLevel": 62,
+      "EnhancedLevel": 98,
+      "ReductionPercent": 10,
+      "EnhancedReductionPercent": 15,
+      "ConflictGroup": "physical-ranged-party-defense"
+    },
+    {
+      "Job": "MCH",
+      "JobId": 31,
+      "ActionId": 16889,
+      "Resource": "TACTICIAN",
+      "StatusId": 1951,
+      "UnlockLevel": 56,
+      "EnhancedLevel": 98,
+      "ReductionPercent": 10,
+      "EnhancedReductionPercent": 15,
+      "ConflictGroup": "physical-ranged-party-defense"
+    },
+    {
+      "Job": "DNC",
+      "JobId": 38,
+      "ActionId": 16012,
+      "Resource": "SHIELD_SAMBA",
+      "StatusId": 1826,
+      "UnlockLevel": 56,
+      "EnhancedLevel": 98,
+      "ReductionPercent": 10,
+      "EnhancedReductionPercent": 15,
+      "ConflictGroup": "physical-ranged-party-defense"
+    }
+  ]
+}

@@ -1,0 +1,382 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
+using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
+
+namespace AnoMech.Scenarios.Dragonsong.P1Knights;
+
+// CN party-finder Mogu (莫古力) P1. UNVERIFIED against the Mogu guide video: the slash, Shining
+// Blade and Heavensflame spots are the common solution with the geometry checked in the comments;
+// they follow the guide once its frames are reviewed.
+public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsState>
+{
+    public string Name => "国服 · 莫古力";
+    public string Group => "CN";
+
+    // Stand this far from Ser Grinnaux toward the landing spot, so Faith Unmoving's 16y push picks
+    // the direction exactly and lands at 17y.
+    private const float KnockbackLean = 1f;
+    internal const float PlayerKnockbackLean = 2f;
+    internal const float PlayerKnockbackTolerance = .3f;
+    internal const float TearKnockbackTolerance = .08f;
+    private const float SlashRadius = 8f;
+    private const float SlashStackRadius = 6f;
+
+    private static readonly Vector3 Adelphel = new(-5, 0, 0);
+    private static readonly Vector3 Grinnaux = new(5, 0, 0);
+
+    // Heavensflame (Mogu board P1 08m07s): cross tank 12, healer 6; square tank 1:30, DPS 7:30;
+    // triangle healer 10:30, DPS 4:30; the two circle DPS 9 and 3, first come first served (here the
+    // lower slot takes 9). Partners land 34y apart, past the 32y chain break.
+    private static readonly Dictionary<PlaystationShape, (float Support, float Dps)> PlaystationBearings = new()
+    {
+        [PlaystationShape.Cross] = (0f, 180f),
+        [PlaystationShape.Square] = (45f, 225f),
+        [PlaystationShape.Triangle] = (315f, 135f),
+        [PlaystationShape.Circle] = (270f, 90f),
+    };
+
+    private DragonsongP1KnightsState state = null!;
+
+    internal static void Prepare(SimWorld world)
+    {
+        foreach (var (role, member) in world.Party.FilledSlots())
+            if (Uptime(world.Party.SwapJobSeat(role), Selected(world)) is { } position) member.MovePreciselyTo(position, 6.5f);
+    }
+
+    internal static bool PreparationReady(SimWorld world)
+        => world.Party.AllMembers().Count() == 8 && world.Party.FilledSlots().All(slot =>
+            Uptime(world.Party.SwapJobSeat(slot.role), Selected(world)) is { } position && slot.member.IsAlive() && slot.member.MoveDestination == null &&
+            Vector3.DistanceSquared(slot.member.Position, position) <= .01f);
+
+    public void Run(DragonsongP1KnightsState stateParam, SimWorld world)
+    {
+        state = stateParam;
+        var ai = new AiManager(world);
+        void DeadlineMove(float time,Func<IAiMove> positions,float deadline,float jitter=.3f,bool precise=false,float? originalArrival=null,float? meleeDeadline=null,float playerTolerance=.05f)
+        {
+            var meleeUptime = time >= 38f;
+            ai.Move(time,()=>Selected(world)?WithoutMelee(world, positions(),meleeUptime):ByRole(_=>null),jitter,arrivalTime:deadline-.6f,precise:precise);
+            if (meleeUptime) ScheduleMeleeDeadline(world, time, positions, meleeDeadline??deadline, playerTolerance);
+            ai.Move(time,()=>Selected(world)?ByRole(_=>null):positions(),jitter,arrivalTime:originalArrival??deadline-2f,precise:precise);
+        }
+
+        ai.Move(0f, () => ByRole(role=>Uptime(world.Party.SwapJobSeat(role),Selected(world))));
+        SimEnemy? Knight(uint baseId) => world.Children.OfType<SimEnemy>().FirstOrDefault(e => e.IsAlive() && e.BNpcBaseId == baseId);
+        SimEnemy? sword = null, axe = null;
+        world.Events.Add(.5f, () =>
+        {
+            if (!Selected(world)) return;
+            foreach (var role in new[] { PartyRole.MainTank, PartyRole.OffTank })
+                if (world.Party.Get(role) is SimPartyNpc tank && Uptime(role, true) is { } destination)
+                    tank.MovePreciselyTo(destination);
+            sword = Knight(BNpcBaseId.SerAdelphel);
+            axe = Knight(BNpcBaseId.SerGrinnaux);
+            sword?.Follow(world.Party.Get(PartyRole.MainTank));
+            axe?.Follow(world.Party.Get(PartyRole.OffTank));
+        });
+        world.Events.Add(4f, () => { sword?.Follow(null); axe?.Follow(null); });
+        Vector3 AxePosition() => axe?.Position ?? Grinnaux;
+
+
+        // Empty Dimension: everyone within 6y of Ser Grinnaux. The assigned tank steps into the Shield
+        // Bash beam between the party and Ser Adelphel, then walks it out to where its 8y charge
+        // and the 90° Bladedance cones miss the party, still inside the donut.
+        Vector3 StackSide()
+        {
+            var axis = AxePosition() - (sword?.Position ?? Adelphel);
+            var side = new Vector3(-axis.Z, 0, axis.X);
+            if (side.LengthSquared() < .001f) return Vector3.UnitZ;
+            return Vector3.Normalize(side.Z < 0 ? -side : side);
+        }
+        DeadlineMove(16f, () =>
+        {
+            var center = AxePosition();
+            var party = center + (Selected(world) ? StackSide() * 4.5f : new Vector3(1, 0, 3));
+            return ByRole(role => role switch
+            {
+                var tank when tank == DragonsongFight.P1BashTank(world) => ((sword?.Position ?? Adelphel) + party) / 2,
+                _ => party,
+            });
+        }, deadline: 19f);
+        ai.Move(20.5f, () => Single(DragonsongFight.P1BashTank(world), AxePosition() - (Selected(world) ? StackSide() : Vector3.UnitZ) * 5f), jitter: 0f, arrivalTime: 22.6f);
+
+        // Hyperdimensional Slash (Mogu frames P1 03m52s, 04m52s): the first four marked fan out north
+        // toward the outer floor flowers while the rest stack south of Ser Grinnaux; the second four fan
+        // south and the first four stack north. 40-50° apart, neighbouring lasers miss each other's
+        // targets by 5.8y; the cone (±60° around the stack) misses every fan spot; the eight tears keep
+        // 16y apart on the walls and 10.8y from the diagonal knockback landings at 17y.
+        // UNVERIFIED: which marked player takes which spoke (the guide fixes none).
+        DeadlineMove(38.6f, () => ByRole(role => SlashSpot(role, state.FirstSlashMarked, [290f, 340f, 20f, 70f], 180f)), deadline: 44.2f);
+        DeadlineMove(45.0f, () => ByRole(role => SlashSpot(role, state.SecondSlashMarked, [110f, 160f, 200f, 250f], 0f)), deadline: 51.4f);
+
+        DeadlineMove(52.4f, () => ByRole(role => Bearing(role == DragonsongFight.P1ExecutionTank(world) ? state.SafeDiagonal + 180f : state.SafeDiagonal,
+            Selected(world) && IsSteeredPlayer(world, role) ? PlayerKnockbackLean : KnockbackLean)),
+            jitter: 0f, deadline: 57.8f, precise: true, originalArrival: 57.2f, playerTolerance: TearKnockbackTolerance);
+        ScheduleConfirmedResistanceRoute(world, ai, stateParam);
+        // Native knockback can displace the player while precise navigation is still trying
+        // to settle on the 2y lean. Drop that old order as soon as the landing is observable.
+        foreach (var from in new[] { 59.9f, 85.8f })
+            for (var at = from; at < from + 3.1f; at += .1f)
+                world.Events.Add(at, () =>
+                {
+                    if (Selected(world) && world.Party.Player is { } player && world.Party.IsBotDriven(player) &&
+                        player.MoveDestination is { } oldLean && oldLean.LengthSquared() <= 2.5f * 2.5f &&
+                        player.Position.LengthSquared() >= 9f * 9f) player.StopMoving();
+                });
+
+        for (var at = 68.8f; at < 70.8f; at += .1f)
+            world.Events.Add(at, () =>
+            {
+                if (stateParam.ExecutionReleased) MaintainMeleeRange(world);
+            });
+        ai.Move(70f, () => Selected(world)
+            ? WithoutMelee(world, ByRole(role => Center(role, true, world.Party.SwapJobSeat(role))), stateParam.ExecutionReleased)
+            : ByRole(_ => null));
+        ai.Move(71f, () => Selected(world)?ByRole(_=>null):ByRole(role=>Center(role)));
+
+        // Heavensflame: each shape leans toward its own bearing and is pushed 17y out; neighbors
+        // land 13y apart (> the 10y circles).
+        // Native input can cross a tiny arrival radius repeatedly. A wider lean preserves the
+        // knockback angle while allowing the player to finish walking before the push.
+        DeadlineMove(81.2f, () => ByRole(role => Bearing(PlaystationBearing(role),
+            Selected(world) && IsSteeredPlayer(world, role)
+                ? PlayerKnockbackLean : KnockbackLean)), jitter: 0f, deadline: 85.8f, precise: true,
+            meleeDeadline: 85f, playerTolerance: PlayerKnockbackTolerance);
+        bool InterruptTank(PartyRole role) => role is PartyRole.MainTank or PartyRole.OffTank &&
+            (world.Party.Get(role) is SimPartyNpc || IsSteeredPlayer(world, role));
+        ai.Move(89f, () => ByRole(role => Selected(world) && InterruptTank(role) && sword is { Targetable: true } && sword.IsAlive()
+            ? MeleeContact(Center(role, true, world.Party.SwapJobSeat(role))!.Value, sword.Position, 2f) : Center(role, Selected(world), world.Party.SwapJobSeat(role))));
+        for (var at = 90.2f; at < 94f; at += .15f)
+            world.Events.Add(at, () =>
+            {
+                if (!Selected(world) || sword is not { IsCasting: true } || sword.Casting.ActionId != ActionId.HoliestHallowing) return;
+                foreach (var tank in world.Party.AllMembers().OfType<SimPartyNpc>().Where(t => InterruptTank(t.Role) && t.AiEnabled && t.IsAlive()))
+                {
+                    var contact = MeleeContact(Center(tank.Role, true)!.Value, sword.Position, 2f);
+                    if (Vector3.DistanceSquared(tank.Position, contact) > .04f) tank.MovePreciselyTo(contact, AiManager.RunSpeed);
+                }
+            });
+        ai.Move(94f, () => ByRole(role => Selected(world) && InterruptTank(role) ? Center(role, true, world.Party.SwapJobSeat(role)) : null), jitter: 0f);
+
+        // Empty Dimension: in; Full Dimension: out.
+        ai.Move(98.6f, () => ByRole(role => Selected(world) && IsLocalMelee(world, role) && world.Party.Get(role) is { } player
+            ? LocalDimensionSpot(player.Position, role, state.FullDimension) : null), jitter: 0f, precise: true);
+        DeadlineMove(98.6f, () => ByRole(role => Selected(world) && IsLocalMelee(world, role) ? null :
+            Bearing((int)role * 45f, state.FullDimension ? 10f : 2f)), deadline: 103f);
+        ai.Move(104f, () => ByRole(role=>Center(role,Selected(world),world.Party.SwapJobSeat(role))));
+        foreach (var (from, until) in new[] { (0.2f,16f), (29f,38.6f), (70.8f,81.2f), (89.2f,98.6f), (104.2f,134f) })
+            for (var at = from; at < until; at += .1f)
+                world.Events.Add(at, () => MaintainMeleeRange(world));
+    }
+
+    internal static Vector3 LocalDimensionSpot(Vector3 position, PartyRole role, bool full)
+    {
+        var horizontal = new Vector3(position.X, 0, position.Z);
+        var direction = horizontal.LengthSquared() > .01f ? Vector3.Normalize(horizontal) : Bearing((int)role * 45f, 1f);
+        return direction * (full ? 10f : 2f);
+    }
+
+    private static bool IsSteeredPlayer(SimWorld world, PartyRole role) =>
+        world.Party.Get(role) is SimPlayer player && world.Party.IsBotDriven(player);
+
+    private static bool IsLocalMelee(SimWorld world, PartyRole role) =>
+        world.Party.SwapJobSeat(role) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB && world.Party.Get(role) is SimPlayer;
+
+    private static IAiMove WithoutMelee(SimWorld world, IAiMove positions, bool exclude)
+        => AiMove.Create(Enumerable.Range(0,8).Select(i => exclude && world.Party.SwapJobSeat((PartyRole)i) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB
+            ? null : positions[i]).ToArray()).NaturalOrder();
+
+    internal static Vector3 MeleeContact(Vector3 position, Vector3 target, float range)
+    {
+        var delta = new Vector3(position.X-target.X,0,position.Z-target.Z);
+        var distance = delta.Length();
+        return distance <= range ? position : target + delta / distance * range;
+    }
+
+    internal static bool CanKeepMeleeUntil(Vector3 position, Vector3 contact, Vector3 mechanic, float remaining)
+        => float.IsFinite(remaining) && remaining >= .85f +
+            (Vector3.Distance(position,contact) + Vector3.Distance(contact,mechanic)) / 6f;
+
+    private static Vector3? CurrentMeleeContact(SimWorld world, SimCharacter member)
+    {
+        var target = DragonsongPartyCombat.Target(world,member);
+        return target is {Targetable:true} && target.IsAlive()
+            ? MeleeContact(member.Position,target.Position,MathF.Max(.5f,3f+member.HitboxRadius+target.HitboxRadius-.5f)) : null;
+    }
+
+    private static void MaintainMeleeRange(SimWorld world)
+    {
+        if (!Selected(world)) return;
+        foreach (var role in new[] {PartyRole.MeleeDpsA,PartyRole.MeleeDpsB})
+            if (world.Party.GetByJobSeat(role) is {} member && member.IsAlive() && member.PlannedDepartureAt == null &&
+                CurrentMeleeContact(world,member) is {} contact)
+            {
+                if (Vector3.DistanceSquared(member.Position,contact) > .01f) member.MovePreciselyTo(contact,6.5f);
+                else if (member.MoveDestination != null) member.StopMoving();
+            }
+    }
+
+    private static void ScheduleMeleeDeadline(SimWorld world,float from,Func<IAiMove> positions,float deadline,float playerTolerance)
+    {
+        var epoch=world.Events.Elapsed;
+        var committed = new HashSet<SimCharacter>();
+        for (var at=from;at<=deadline;at+=.1f)
+            world.Events.Add(at, () =>
+            {
+                if (!Selected(world)) return;
+                var targets=positions();
+                foreach (var jobSeat in new[] {PartyRole.MeleeDpsA,PartyRole.MeleeDpsB})
+                {
+                    var role = world.Party.SwapJobSeat(jobSeat);
+                    if (world.Party.Get(role) is not {} member || !member.IsAlive() || committed.Contains(member) ||
+                        targets[(int)role] is not {} point) continue;
+                    var destination=new Vector3(point.X,0,point.Y);
+                    var remaining=deadline-(world.Events.Elapsed-epoch);
+                    if (CurrentMeleeContact(world,member) is {} contact && CanKeepMeleeUntil(member.Position,contact,destination,remaining))
+                    {
+                        member.PlannedDepartureAt=world.Events.Elapsed+MathF.Max(0,remaining-.85f-Vector3.Distance(contact,destination)/6f);
+                        if(Vector3.DistanceSquared(member.Position,contact)>.01f)member.MovePreciselyTo(contact,6.5f);
+                        else if(member.MoveDestination != null)member.StopMoving();
+                    }
+                    else
+                    {
+                        member.PlannedDepartureAt=null;
+                        member.MovePreciselyTo(destination,6.5f,member is SimPlayer ? playerTolerance : .05f);
+                        committed.Add(member);
+                    }
+                }
+            });
+    }
+
+    private static void ScheduleConfirmedResistanceRoute(SimWorld world, AiManager ai, DragonsongP1KnightsState state)
+    {
+        var participants = new Dictionary<PartyRole, ActionActorSnapshot>();
+        DragonsongFight? selected = null;
+        DamageEventContext? context = null;
+        var phaseGeneration = -1;
+        var waiting = Bearing(state.AdelphelBearing + 180f, 5f);
+        var party = Bearing(state.AdelphelBearing + 180f, 12.4f) + Bearing(state.FirstChargeBearing, 8.7f);
+        var execution = Bearing(state.AdelphelBearing + 180f, 5.5f) + Bearing(state.FirstChargeBearing, 11f);
+
+        bool CurrentSelection() => selected is { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true } &&
+            ReferenceEquals(DragonsongFight.Of(world), selected) && selected.PhaseGeneration == phaseGeneration && world.DamageContext == context;
+        bool CurrentParticipant(PartyRole role) => CurrentSelection() && participants.TryGetValue(role, out var actor) &&
+            actor.IsCurrent && ReferenceEquals(world.Party.Get(role), actor.Actor);
+
+        world.Events.Add(52.4f, () =>
+        {
+            if (DragonsongFight.Of(world) is { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true } fight)
+                fight.BindP1HolyTwoGround(world, waiting);
+        });
+
+        var healingAtFaith = new HashSet<PartyRole>();
+        foreach (var admissionTime in new[] { 58.4f, 58.8f, 59.2f, 59.6f, 60f })
+            world.Events.Add(admissionTime, () =>
+            {
+                if (DragonsongFight.Of(world) is not { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true } fight) return;
+                selected = fight;
+                phaseGeneration = fight.PhaseGeneration;
+                context = world.DamageContext;
+                foreach (var (role, member) in world.Party.FilledSlots())
+                {
+                    if (!member.HasConfirmedKnockbackImmunity || new Vector2(member.Position.X, member.Position.Z).Length() > 8f) continue;
+                    if (participants.ContainsKey(role))
+                    {
+                        if (!healingAtFaith.Contains(role) || !CurrentParticipant(role)) continue;
+                    }
+                    else if (ActionActorSnapshot.Capture(member) is { } actor) participants.Add(role, actor);
+                    else continue;
+                    if (member is SimPartyNpc && role is (PartyRole.RegenHealer or PartyRole.ShieldHealer) &&
+                        member.Casting is { IsCasting: true, ActionId: 124 or 133 or 186 })
+                    {
+                        healingAtFaith.Add(role);
+                        continue;
+                    }
+                    healingAtFaith.Remove(role);
+                    if (!IsLocalMelee(world, role)) member.MovePreciselyTo(waiting, AiManager.RunSpeed);
+                }
+            });
+
+        world.Events.Add(61.1f, () =>
+        {
+            foreach (var role in participants.Keys.ToArray())
+            {
+                if (CurrentParticipant(role))
+                {
+                    var member = participants[role].Actor;
+                    if (healingAtFaith.Contains(role) && member.HasConfirmedKnockbackImmunity && member.Position.Length() <= 3f)
+                    {
+                        member.MovePreciselyTo(waiting, AiManager.RunSpeed);
+                        continue;
+                    }
+                    if (IsLocalMelee(world, role) || Vector3.Distance(member.Position, waiting) <= .75f) continue;
+                }
+                participants.Remove(role);
+            }
+        });
+
+        // Inspect the player's landing after knockback travel finishes. A displaced player keeps the normal knockback route.
+        ai.Move(62.3f, () => ByRole(role =>
+        {
+            if (!CurrentParticipant(role) || !IsLocalMelee(world, role)) return null;
+            var player = participants[role].Actor;
+            if (new Vector2(player.Position.X, player.Position.Z).Length() <= PlayerKnockbackLean + .75f) return waiting;
+            participants.Remove(role);
+            return null;
+        }), jitter: 0f, precise: true);
+        ai.Move(63.8f, () => ByRole(role => CurrentParticipant(role) ? party : null), jitter: 0f, precise: true);
+        // The last charge snapshots at 66.30. Allow the steered tank enough travel to clear
+        // the actual five-yalm buster before its 68.84 snapshot; the party holds its flare dodge.
+        void SplitTank(float at, bool steered) => ai.Move(at, () => ByRole(role =>
+            role == DragonsongFight.P1ExecutionTank(world) && CurrentParticipant(role) && IsSteeredPlayer(world, role) == steered
+                ? execution : null), jitter: 0f, precise: true);
+        SplitTank(66.65f, true);
+        SplitTank(67.3f, false);
+    }
+
+    // Tanks in front of their knight, the rest behind both.
+    private static bool Selected(SimWorld world)=>DragonsongFight.Of(world) is {Phase:"P1",SourceOwnsActions:true,SourceOwnsP1Support:true};
+
+    private static Vector3? Uptime(PartyRole role,bool selected=false) => role switch
+    {
+        PartyRole.MainTank when selected => new Vector3(4.5f, 0, -2.5f),
+        PartyRole.OffTank when selected => new Vector3(-4.5f, 0, -2.5f),
+        PartyRole.MainTank => Adelphel + new Vector3(0, 0, -3),
+        PartyRole.OffTank => Grinnaux + new Vector3(0, 0, -3),
+        PartyRole.MeleeDpsA => new Vector3(-3, 0, 2.5f),
+        PartyRole.MeleeDpsB => new Vector3(3, 0, 2.5f),
+        PartyRole.RegenHealer => new Vector3(-2, 0, 6),
+        PartyRole.ShieldHealer => selected?new Vector3(0,0,2.5f):new Vector3(2, 0, 6),
+        PartyRole.PhysRangedDps => new Vector3(-5, 0, 7),
+        _ => new Vector3(5, 0, 7),
+    };
+
+    private static Vector3 SlashSpot(PartyRole role, IReadOnlyList<PartyRole> marked, float[] bearings, float stackBearing)
+    {
+        var index = marked.ToList().IndexOf(role);
+        return index >= 0 ? Bearing(bearings[index], SlashRadius) : Bearing(stackBearing, SlashStackRadius);
+    }
+
+    private float PlaystationBearing(PartyRole role)
+    {
+        var shape = state.Playstation[role];
+        var partner = state.Playstation.First(p => p.Key != role && p.Value == shape).Key;
+        // Cross pairs tank (first) with healer; square tank with DPS; triangle healer with DPS.
+        var (first, second) = PlaystationBearings[shape];
+        return role < partner ? first : second;
+    }
+
+    private static Vector3? Center(PartyRole role,bool selected=false,PartyRole? jobSeat=null) => Bearing((int)role * 45f,
+        selected&&(jobSeat ?? role) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB?1.25f:3f);
+
+    private static IAiMove ByRole(Func<PartyRole, Vector3?> at)
+        => AiMove.Create(Enum.GetValues<PartyRole>().Select(role => at(role) is { } p ? new Vector2(p.X, p.Z) : (Vector2?)null).ToArray()).NaturalOrder();
+
+    private static IAiMove Single(PartyRole role, Vector3 at) => AiMove.Single(role, new Vector2(at.X, at.Z));
+}

@@ -1,0 +1,92 @@
+{
+  "Profile": "cn-2026.10.06-source-timed-summons-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "PetScale646dbb284be77e2f2763573e83a9f43414adc285 PetEnums; installed cn-timed-pet-models-20261026.json",
+  "Rules": [
+    {
+      "Job": "SMN",
+      "JobId": 27,
+      "Resource": "ACTIVE_DEMI",
+      "Value": 2,
+      "PetRow": 10,
+      "ModelCharaId": 1930,
+      "BNpcBaseId": 6982,
+      "NameId": 6566,
+      "FollowTarget": false,
+      "Helpers": [
+        {
+          "Key": "WYRMWAVE",
+          "ActionId": 7428
+        },
+        {
+          "Key": "AKH_MORN",
+          "ActionId": 7449
+        }
+      ]
+    },
+    {
+      "Job": "SMN",
+      "JobId": 27,
+      "Resource": "ACTIVE_DEMI",
+      "Value": 3,
+      "PetRow": 14,
+      "ModelCharaId": 2620,
+      "BNpcBaseId": 10488,
+      "NameId": 8228,
+      "FollowTarget": false,
+      "Helpers": [
+        {
+          "Key": "SCARLET_FLAME",
+          "ActionId": 16519
+        },
+        {
+          "Key": "REVELATION",
+          "ActionId": 16518
+        }
+      ]
+    },
+    {
+      "Job": "MCH",
+      "JobId": 31,
+      "Resource": "QUEEN",
+      "Value": 0,
+      "PetRow": 18,
+      "ModelCharaId": 2618,
+      "BNpcBaseId": 10490,
+      "NameId": 8230,
+      "FollowTarget": true,
+      "Helpers": [
+        {
+          "Key": "ARM_PUNCH",
+          "ActionId": 16504
+        },
+        {
+          "Key": "PILE_BUNKER",
+          "ActionId": 16503
+        },
+        {
+          "Key": "CROWNED_COLLIDER",
+          "ActionId": 25787
+        }
+      ]
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "Resource": "SERAPH_SUMMON_TIMER",
+      "Value": 1,
+      "PetRow": 15,
+      "ModelCharaId": 2619,
+      "BNpcBaseId": 10487,
+      "NameId": 8227,
+      "FollowTarget": false,
+      "Helpers": [
+        {
+          "Key": "CONSOLATION",
+          "ActionId": 16547
+        }
+      ]
+    }
+  ]
+}

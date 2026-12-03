@@ -1,0 +1,213 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Moniqi.Control.Protocol;
+
+namespace AnoMech.Control;
+
+public interface IRuntimeControlAdapter
+{
+    long Revision { get; }
+    RuntimeSnapshot Capture();
+    void Tick();
+    void Begin(ControlCommand command, Action<ControlOutcome> completed);
+}
+
+internal static class ControlJson
+{
+    public static readonly JsonSerializerOptions Options = new()
+    { IncludeFields = true, MaxDepth = 32, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    public static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Options), Options)!;
+}
+
+public sealed class ControlRuntime : IDisposable
+{
+    private sealed class Entry(string id, ControlCommand command, string fingerprint, long generation)
+    {
+        public readonly string Id = id;
+        public readonly ControlCommand Command = command;
+        public readonly string Fingerprint = fingerprint;
+        public CommandReceipt Receipt = new() { commandId = id, action = command.action, status = "queued", generation = generation };
+    }
+    private readonly object gate = new();
+    private readonly IRuntimeControlAdapter adapter;
+    private readonly Func<bool> onFramework;
+    private readonly TimeSpan snapshotInterval;
+    private readonly Func<TimeSpan> clock;
+    private TimeSpan? nextSnapshot;
+    public long SnapshotsCaptured { get; private set; }
+    public double LastSnapshotMilliseconds { get; private set; }
+    private readonly Dictionary<string, Entry> receipts = new(StringComparer.Ordinal);
+    private readonly Queue<Entry> queue = new();
+    private readonly Queue<(Entry Entry, ControlOutcome Outcome)> completions = new();
+    private readonly string runtimeId = Guid.NewGuid().ToString("D");
+    private RuntimeSnapshot published = new() { state = "unavailable", blockReason = "Waiting for the Framework snapshot." };
+    private Entry? active;
+    private long generation = 1;
+    private long adapterRevision;
+    private bool disposed;
+    public const int MaximumReceipts = 4096;
+    public const int MaximumQueue = 64;
+
+    public ControlRuntime(IRuntimeControlAdapter adapter, Func<bool> onFramework, TimeSpan snapshotInterval = default, Func<TimeSpan>? clock = null)
+    {
+        if (snapshotInterval < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(snapshotInterval));
+        this.adapter = adapter; this.onFramework = onFramework; this.snapshotInterval = snapshotInterval;
+        this.clock = clock ?? (() => Stopwatch.GetElapsedTime(0));
+        published.runtimeId = runtimeId; published.generation = generation;
+    }
+
+    private RuntimeSnapshot CaptureSnapshot()
+    {
+        var started = Stopwatch.GetTimestamp();
+        var snapshot = ControlJson.Copy(adapter.Capture());
+        LastSnapshotMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        SnapshotsCaptured++;
+        return snapshot;
+    }
+
+    public ControlConnection OpenConnection() => new(this);
+
+    public void Tick()
+    {
+        if (!onFramework()) throw new InvalidOperationException("Control execution requires the Framework thread.");
+        lock (gate) if (disposed) return;
+        RuntimeSnapshot observed;
+        try
+        {
+            adapter.Tick();
+            var now = clock();
+            lock (gate)
+                if (nextSnapshot is { } due && now < due && adapter.Revision == adapterRevision &&
+                    active == null && queue.Count == 0 && completions.Count == 0) return;
+            observed = CaptureSnapshot();
+            nextSnapshot = now + snapshotInterval;
+        }
+        catch (Exception error)
+        {
+            lock (gate)
+            {
+                if (active != null) { active.Receipt = Receipt(active, "failed", "Runtime observation failed: " + error.Message); active = null; }
+                published = new RuntimeSnapshot { runtimeId = runtimeId, generation = ++generation, state = "unavailable", blockReason = error.Message };
+            }
+            return;
+        }
+        Entry? next = null;
+        lock (gate)
+        {
+            if (adapter.Revision != adapterRevision) { adapterRevision = adapter.Revision; generation++; }
+            while (completions.TryDequeue(out var result))
+            {
+                if (active != result.Entry || active.Receipt.status != "executing") continue;
+                if (result.Outcome.Succeeded && ChangesGeneration(active.Command.action)) generation++;
+                active.Receipt = Receipt(active, result.Outcome.Succeeded ? "completed" : "failed", result.Outcome.Message);
+                active = null;
+            }
+            while (active == null && queue.TryDequeue(out var entry))
+            {
+                if (entry.Command.runtimeId != runtimeId || entry.Command.expectedGeneration != generation)
+                { entry.Receipt = Receipt(entry, "rejected", "The runtime generation changed before execution."); continue; }
+                if (!observed.capabilities.Contains("command." + entry.Command.action, StringComparer.Ordinal))
+                { entry.Receipt = Receipt(entry, "rejected", "The runtime capability changed before execution."); continue; }
+                if (entry.Command.action == "setNpc" && (entry.Command.npc == null || !observed.capabilities.Contains("npc." + entry.Command.npc.operation, StringComparer.Ordinal)))
+                { entry.Receipt = Receipt(entry, "rejected", "The NPC capability changed before execution."); continue; }
+                active = next = entry;
+                entry.Receipt = Receipt(entry, "executing", "Executing on the Framework thread.");
+                break;
+            }
+        }
+        if (next != null)
+        {
+            var submitted = next;
+            try { adapter.Begin(ControlJson.Copy(submitted.Command), result => { lock (gate) if (!disposed) completions.Enqueue((submitted, result)); }); }
+            catch (Exception error) { lock (gate) completions.Enqueue((submitted, new(false, error.Message))); }
+        }
+        var snapshot = next == null ? observed : CaptureSnapshot();
+        lock (gate)
+        {
+            snapshot.runtimeId = runtimeId;
+            snapshot.generation = generation;
+            snapshot.busy |= active != null || queue.Count > 0;
+            published = snapshot;
+        }
+    }
+
+    private static bool ChangesGeneration(string action) => action is "enter" or "start" or "restart" or "jump" or "leave";
+    private CommandReceipt Receipt(Entry entry, string status, string message) => new()
+    { commandId = entry.Id, action = entry.Command.action, status = status, message = message, generation = generation };
+
+    internal ControlResponse Process(ControlConnection connection, ControlRequest request)
+    {
+        lock (gate)
+        {
+            ControlResponse Reply(bool ok, string code, string message, CommandReceipt? receipt = null) => new()
+            { requestId = request?.requestId ?? "", session = connection.Handshaken ? connection.Session : "", ok = ok, code = code, message = message,
+                snapshot = ControlJson.Copy(published), receipt = receipt == null ? null! : ControlJson.Copy(receipt) };
+            if (disposed) return Reply(false, "closed", "The control host is stopped.");
+            if (request == null || request.protocol != ControlContract.Version || !Guid.TryParse(request.requestId, out var requestGuid))
+                return Reply(false, "request", "Protocol and a GUID requestId are required.");
+            if (!connection.Handshaken)
+            {
+                if (request.operation != "hello" || !string.IsNullOrEmpty(request.session)) return Reply(false, "handshake", "A new hello is required.");
+                connection.Handshaken = true;
+                return Reply(true, "hello", "Connected to the client runtime.");
+            }
+            if (request.session != connection.Session) return Reply(false, "session", "The connection session does not match.");
+            if (request.operation == "status") return Reply(true, "status", "Framework snapshot.");
+            if (request.operation == "receipt")
+            {
+                if (!Guid.TryParse(request.queryCommandId, out var query)) return Reply(false, "receipt", "A GUID queryCommandId is required.");
+                return receipts.TryGetValue(query.ToString("D"), out var found)
+                    ? Reply(true, "receipt", "Stored command state.", found.Receipt)
+                    : Reply(false, "unknown", "No command with this id is known in this runtime.");
+            }
+            if (request.operation != "command" || request.command == null) return Reply(false, "operation", "Unsupported operation.");
+            var id = requestGuid.ToString("D");
+            ControlCommand command;
+            string fingerprint;
+            try { command = ControlJson.Copy(request.command); fingerprint = JsonSerializer.Serialize(command, ControlJson.Options); }
+            catch (Exception) { return Reply(false, "command", "The command contains invalid values."); }
+            if (receipts.TryGetValue(id, out var prior))
+                return prior.Fingerprint == fingerprint ? Reply(true, "receipt", "Command already known; it was not submitted again.", prior.Receipt)
+                    : Reply(false, "conflict", "A command id cannot be reused with different content.", prior.Receipt);
+            if (receipts.Count >= MaximumReceipts) return Reply(false, "capacity", "Receipt capacity reached; command was not queued.");
+            var entry = new Entry(id, command, fingerprint, generation);
+            receipts.Add(id, entry);
+            string? rejection = null;
+            if (command.runtimeId != runtimeId || command.expectedGeneration != generation) rejection = "The runtime id or generation is stale.";
+            else if (!published.capabilities.Contains("command." + command.action, StringComparer.Ordinal)) rejection = "The command is not supported by this runtime.";
+            else if (command.action == "setNpc" && (command.npc == null || !published.capabilities.Contains("npc." + command.npc.operation, StringComparer.Ordinal))) rejection = "The NPC operation is not supported by this runtime.";
+            else if (queue.Count >= MaximumQueue) rejection = "The Framework command queue is full.";
+            else if (string.IsNullOrWhiteSpace(command.action) || command.action.Length > 64 || command.dutyId?.Length > 128 || command.phaseId?.Length > 128) rejection = "Invalid command fields.";
+            if (rejection != null)
+            { entry.Receipt = Receipt(entry, "rejected", rejection); return Reply(false, "rejected", rejection, entry.Receipt); }
+            queue.Enqueue(entry);
+            return Reply(true, "queued", "Command queued; query its receipt for completion.", entry.Receipt);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            foreach (var entry in receipts.Values.Where(e => e.Receipt.status is "queued" or "executing"))
+                entry.Receipt = Receipt(entry, "failed", "The plugin control host stopped before completion was confirmed.");
+            queue.Clear(); completions.Clear(); active = null;
+        }
+    }
+}
+
+public sealed class ControlConnection
+{
+    private readonly ControlRuntime runtime;
+    internal readonly string Session = Guid.NewGuid().ToString("D");
+    internal bool Handshaken;
+    internal ControlConnection(ControlRuntime runtime) => this.runtime = runtime;
+    public ControlResponse Process(ControlRequest request) => runtime.Process(this, request);
+}

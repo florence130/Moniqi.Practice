@@ -1,0 +1,23 @@
+{
+  "Profile": "cn-2026.10.06-source-holmgang-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Job": "WAR",
+  "ActionKey": "HOLMGANG",
+  "ActionId": 43,
+  "MinimumLevel": 42,
+  "LivingResource": "HOLMGANG",
+  "WalkingResource": "HOLMGANG",
+  "RebirthResource": "HOLMGANG",
+  "LivingStatus": 409,
+  "WalkingStatus": 0,
+  "RebirthStatus": 0,
+  "RecoveryPotency": 0,
+  "HealingCredit": "none",
+  "Threshold": "none",
+  "RecoveryMultiplicity": "none",
+  "Source": "Installed CN Action43/Status409 and official WAR guide; original source resource/CD/applicationDelay. Hostile-target death cancellation is versioned authored first-hand reference, not explicitly documented by official tooltip. Enemy bind88 requires separate immunity/application evidence and is not forced onto unknown targets.",
+  "Mode": "floor",
+  "AllowHostileBinding": true,
+  "BoundStatus": 88
+}

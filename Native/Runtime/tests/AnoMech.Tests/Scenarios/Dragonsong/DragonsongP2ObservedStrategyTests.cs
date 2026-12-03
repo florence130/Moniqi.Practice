@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
+using AnoMech.Scenarios.Dragonsong;
+using AnoMech.Scenarios.Dragonsong.P2SanctityMeteors;
+using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
+
+namespace AnoMech.Tests;
+
+public sealed class DragonsongP2ObservedStrategyTests
+{
+    private sealed class EmptyP2 : IScenario
+    {
+        public string Name => "Observed P2 meteor strategy fixture";
+        public IPhase Phase => DragonsongZone.Thordan;
+        public bool SupportsSolo => true;
+        public IReadOnlyList<IScenarioAi> AiStrats => [];
+        public void Run(SimWorld world, int? selectedAi) { }
+    }
+
+    private FakeGame fake = null!;
+    private Game game = null!;
+    private DragonsongP2SanctityMeteorsMoguAi ai = null!;
+    private DragonsongP2SanctityMeteorsState hidden = null!;
+    private SimCharacter Bot => game.World.Party.Get(PartyRole.OffTank)!;
+
+    [SetUp]
+    public void Start()
+    {
+        fake = FakeGame.Install();
+        game = new Game { GodMode = true };
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var scenario = new EmptyP2();
+        game.ZoneIn(scenario.Phase.Zone, SessionMode.Local);
+        game.StartScenario(new(scenario, new LocalPartyProvider { RoleOverride = PartyRole.MainTank }, null, 0, 2026));
+        fake.Frame(.01f, game.Tick);
+        game.Events.Clear();
+        game.Events.Add(200, () => { });
+        foreach (var member in game.World.Party.AllMembers()) member.SetPosition(Vector3.Zero);
+        hidden = new(new Rng(17));
+        ai = new();
+        ai.Run(hidden, game.World);
+        DebugBotControl.Enabled = true;
+    }
+
+    [TearDown]
+    public void Stop()
+    {
+        ai.End();
+        DebugBotControl.Enabled = false;
+        game.Dispose();
+    }
+
+    private void Step(float seconds)
+    {
+        for (var remaining = seconds; remaining > .0001f;)
+        {
+            var dt = MathF.Min(remaining, 1f / 60);
+            fake.Frame(dt, game.Tick);
+            ai.Tick(hidden, game.World, dt);
+            remaining -= dt;
+        }
+    }
+
+    private void Mark(bool hiddenStatus = false)
+    {
+        foreach (var role in new[] { PartyRole.MainTank, PartyRole.OffTank })
+            game.World.Party.Get(role)!.AddStatus(StatusId.Prey, 100, hidden: hiddenStatus);
+    }
+
+    private SimEnemy Helper(Vector3 at)
+    {
+        var actor = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper, Level: 90,
+            Placement: new Placement(at, 0)))!;
+        fake.Frame(0, game.World.Tick);
+        return actor;
+    }
+
+    private SimEnemy[] Towers(float[] outer, float[] inner)
+    {
+        var towers = outer.Select(a => Bearing(a, 18)).Concat(inner.Select(a => Bearing(a, 6)))
+            .Select(Helper).ToArray();
+        foreach (var tower in towers)
+            tower.Cast(new EnemyAction(ActionId.ConvictionMeteorAoe) { Cast = new() { CastSecondsOverride = 12 } });
+        Step(.05f);
+        return towers;
+    }
+
+    private void Resolved(EnemyAction action, SimEnemy source)
+        => ai.Observe(new ActionResolved(action, source, new Placement(source.Position, source.Rotation), [], [], [], 0, Guid.NewGuid()));
+
+    [Test]
+    public void HiddenRollsAndHistoricalTimestampsNeverMoveAnUnmarkedParty()
+    {
+        Step(30);
+        Assert.That(Bot.Position, Is.EqualTo(Vector3.Zero));
+        hidden = new(new Rng(9001));
+        Step(3);
+        Assert.That(Bot.Position, Is.EqualTo(Vector3.Zero));
+    }
+
+    [Test]
+    public void HiddenPreyStatusesCannotSelectThePartyAssignment()
+    {
+        Mark(true);
+        Step(3);
+        Assert.That(Bot.Position, Is.EqualTo(Vector3.Zero));
+    }
+
+    [Test]
+    public void RemovingAnUnresolvedPreyAssignmentRetiresItsMovement()
+    {
+        Mark();
+        Step(.1f);
+        Assert.That(Bot.MoveDestination, Is.Not.Null);
+        Bot.RemoveStatus(StatusId.Prey);
+        Step(.05f);
+        var stopped = Bot.Position;
+        Step(2);
+        Assert.That(Vector3.Distance(Bot.Position, stopped), Is.LessThan(.01f));
+    }
+
+    [Test]
+    public void TheHistoricalKnockbackTimeCannotGrantUnobservedResistance()
+    {
+        Mark();
+        Step(24);
+        Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.False);
+    }
+
+    [TestCase(0f)][TestCase(30f)]
+    public void SimplifiedBotResistanceRequiresTheActualBarAndNeverGrantsAHumanImmunity(float delay)
+    {
+        DebugBotControl.Enabled = false;
+        Mark();
+        Step(delay);
+        var knight = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerGrinnaux, Level: 90))!;
+        fake.Frame(0, game.World.Tick);
+        knight.Cast(new EnemyAction(ActionId.FaithUnmoving) { Cast = new() { CastSecondsOverride = 4 } });
+        Step(1);
+        Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.False);
+        Step(1.2f);
+        Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.True);
+        Assert.That(game.World.Party.Player!.HasConfirmedKnockbackImmunity, Is.False);
+        knight.CancelCast(CastCancelReason.Interrupted);
+        Step(.05f);
+        Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.False);
+    }
+
+    [TestCase(0f)][TestCase(35f)]
+    public void VisiblePreyAtAnyTimeDeterminesTheStormPairs(float delay)
+    {
+        Step(delay);
+        Mark();
+        Step(3);
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(180, 11.5f)), Is.LessThan(.1f));
+        Assert.That(Vector3.Distance(game.World.Party.Get(PartyRole.MainTank)!.Position, Bearing(0, 11.5f)), Is.LessThan(.1f));
+    }
+
+    [TestCase(false)][TestCase(true)]
+    public void BothObservedTowerPopulationsAreSoakedFromActualBarsAfterTheStorm(bool threeInner)
+    {
+        Mark();
+        Step(3);
+        var towers = threeInner ? Towers([0, 90, 180, 240, 270], [45, 135, 315])
+            : Towers([30, 90, 180, 270, 300, 330], [135, 315]);
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(180, 11.5f)), Is.LessThan(.1f));
+        Resolved(DragonsongActions.HiemalStormAoe, towers[0]);
+        Step(4);
+        foreach (var tower in towers)
+            Assert.That(game.World.Party.AllMembers().Count(m => Vector3.Distance(m.Position, tower.Position) <= 3), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void LosingATowerBarRetiresThePendingTowerMovement()
+    {
+        Mark();
+        Step(3);
+        var towers = Towers([0, 90, 180, 240, 270], [45, 135, 315]);
+        Resolved(DragonsongActions.HiemalStormAoe, towers[0]);
+        Step(.1f);
+        Assert.That(Bot.MoveDestination, Is.Not.Null);
+        towers[0].CancelCast(CastCancelReason.Interrupted);
+        Step(.05f);
+        var stopped = Bot.Position;
+        Step(1);
+        Assert.That(Vector3.Distance(Bot.Position, stopped), Is.LessThan(.01f));
+    }
+
+    [TestCase(30f, 150f)][TestCase(0f, 150f)][TestCase(0f, 180f)]
+    [TestCase(330f, 180f)][TestCase(330f, 210f)]
+    public void EveryGuideRunwayDropsSevenSeparatedCometsUsingObservedRelease(float north, float south)
+    {
+        Mark();
+        Step(3);
+        var towers = Towers([north, south, 90, 270, 300], [45, 135, 225]);
+        Resolved(DragonsongActions.HiemalStormAoe, towers[0]);
+        Step(4);
+        Resolved(DragonsongActions.ConvictionMeteorAoe, towers[0]);
+        var landed = new List<Vector3>();
+        for (var drop = 0; drop < 7; drop++)
+        {
+            Step(1.42f);
+            foreach (var role in new[] { PartyRole.MainTank, PartyRole.OffTank })
+            {
+                var at = game.World.Party.Get(role)!.Position;
+                Assert.That(landed.All(p => Vector3.Distance(p, at) > 5), Is.True, $"Linked comet in drop {drop} at {at}");
+                landed.Add(at);
+                var comet = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.HolyComet, Level: 90, Placement: new Placement(at, 0)))!;
+                fake.Frame(0, game.World.Tick);
+                var released = new ActionReleased(DragonsongActions.HolyCometAoe, comet, Guid.NewGuid(), 1, game.Events.Elapsed);
+                ai.Observe(released);
+                ai.Observe(released);
+            }
+        }
+        Assert.That(landed, Has.Count.EqualTo(14));
+    }
+
+    [TestCase("end")][TestCase("context")][TestCase("disabled")][TestCase("human")]
+    public void RetiringControlStopsOnlyTheOutstandingStrategyMovement(string reason)
+    {
+        Mark();
+        Step(.1f);
+        var member = reason == "human" ? game.World.Party.Player! : Bot;
+        Assert.That(member.MoveDestination, Is.Not.Null);
+        if (reason == "end") ai.End();
+        else if (reason == "context") game.World.SetDamageContext("next block");
+        else if (reason == "disabled") ((SimPartyNpc)member).AiEnabled = false;
+        else DebugBotControl.Enabled = false;
+        Step(.05f);
+        var stopped = member.Position;
+        Step(2);
+        Assert.That(Vector3.Distance(member.Position, stopped), Is.LessThan(.01f));
+    }
+}

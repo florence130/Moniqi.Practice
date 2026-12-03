@@ -1,0 +1,60 @@
+{
+  "Profile": "cn-2026.10.06-source-persistent-pets-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "installed-summon-context-v3; PetScale646dbb284be77e2f2763573e83a9f43414adc285; MP matches official job guides",
+  "ApplicationPolicy": "source-cast-confirm/no-additional-application-delay-reference",
+  "Rules": [
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "InputKey": "SUMMON_EOS",
+      "InputActionId": 17215,
+      "MinimumLevel": 4,
+      "Cast": 1.5,
+      "Recast": 2.5,
+      "Mana": 200,
+      "Resource": "MONIQI_PERSISTENT_EOS",
+      "PetRow": 6,
+      "ModelCharaId": 407,
+      "BNpcBaseId": 1008,
+      "NameId": 1398,
+      "SuppressedResources": [
+        "DISSIPATION",
+        "SERAPH_SUMMON_TIMER"
+      ],
+      "SuppressedCooldown": null,
+      "ReviewedTemporaryActions": [
+        {
+          "Key": "SUMMON_SERAPH",
+          "ActionId": 16545,
+          "MinimumLevel": 80
+        }
+      ],
+      "InputBlockedResources": [
+        "DISSIPATION"
+      ]
+    },
+    {
+      "Job": "SMN",
+      "JobId": 27,
+      "InputKey": "SUMMON_CARBUNCLE",
+      "InputActionId": 25798,
+      "MinimumLevel": 2,
+      "Cast": 1.5,
+      "Recast": 2.5,
+      "Mana": 400,
+      "Resource": "MONIQI_PERSISTENT_CARBUNCLE",
+      "PetRow": 23,
+      "ModelCharaId": 411,
+      "BNpcBaseId": 13498,
+      "NameId": 10261,
+      "SuppressedResources": [
+        "ACTIVE_DEMI"
+      ],
+      "SuppressedCooldown": "cd_SUMMON_LOCKOUT",
+      "ReviewedTemporaryActions": [],
+      "InputBlockedResources": []
+    }
+  ]
+}

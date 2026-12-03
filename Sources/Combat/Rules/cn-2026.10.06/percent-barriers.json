@@ -1,0 +1,17 @@
+{
+  "Profile": "cn-2026.10.06-percent-barriers-v2",
+  "GameVersion": "2026.10.06.0000.0000",
+  "Source": "Sources/Combat/cn-percent-shield-actions-20261026.json; Sources/Combat/PERCENT-BARRIER-MAPPING-20261026.md; Sources/Combat/RPR-CREST-SOURCE-20261026.md; Sources/Combat/cn-all-jobs-linked-actions-v2.json; Sources/Combat/cn-smn-traits-20261026.json; Sources/Combat/cn-smn-radiant-aegis-status-20261026.json; Sources/Combat/DNC-IMPROVISED-FINISH-20261027.md; Sources/Combat/cn-dynamic-aura-effects-20261027.json; Official DNC job guide https://na.finalfantasyxiv.com/jobguide/dancer/ (retrieved 2026-10-27); installed CN Action 25789 and Status 2696/2697; BossMod 11867936fd87cfe38728deeb4f987a3a249584c4 SMN SID.RadiantAegis2702",
+  "Rules": [
+    { "Job": 38, "JobKey": "DNC", "Action": 25789, "Resource": "IMPROVISED_FINISH", "StackResource": "RISING_RHYTHM", "Status": 2697, "MinimumLevel": 80, "Percent": 5, "StackPercentages": [5, 6, 7, 8, 10], "MaximumDuration": 30, "PartyTarget": true, "PartyRadius": 8 },
+    { "Job": 32, "JobKey": "DRK", "Action": 7393, "Resource": "BLACKEST_NIGHT", "Status": 1178, "MinimumLevel": 70, "Percent": 25, "MaximumDuration": 7, "PartyTarget": true },
+    { "Job": 30, "JobKey": "NIN", "Action": 2241, "Resource": "SHADE_SHIFT", "Status": 488, "MinimumLevel": 2, "Percent": 20, "MaximumDuration": 20, "PartyTarget": false },
+    { "Job": 25, "JobKey": "BLM", "Action": 157, "Resource": "MANAWARD", "Status": 168, "MinimumLevel": 30, "Percent": 30, "MaximumDuration": 20, "PartyTarget": false },
+    { "Job": 42, "JobKey": "PCT", "Action": 34685, "Resource": "TEMPERA_COAT", "Status": 3686, "MinimumLevel": 10, "Percent": 20, "MaximumDuration": 10, "PartyTarget": false },
+    { "Job": 42, "JobKey": "PCT", "Action": 34686, "Resource": "TEMPERA_GRASSA", "Status": 3687, "MinimumLevel": 88, "Percent": 10, "MaximumDuration": 10, "PartyTarget": true,
+      "Conversion": { "ConsumedStatus": 3686, "Radius": 30 }, "BreakCallback": "TEMPERA_GRASSA_POP", "SelfBreakOnly": true },
+    { "Job": 39, "JobKey": "RPR", "Action": 24404, "Resource": "CREST_OF_TIME_BORROWED", "Status": 2597, "MinimumLevel": 84, "Percent": 10, "MaximumDuration": 5, "PartyTarget": false,
+      "BreakHealing": { "Trait": "ENHANCED_ARCANE_CREST", "TraitId": 385, "MinimumLevel": 84, "Resource": "CREST_OF_TIME_RETURNED", "Status": 2598, "Skill": "ARCANE_CREST", "Potency": 50, "Duration": 15, "Radius": 15, "SpeedStat": "sks" } },
+    { "Job": 27, "JobKey": "SMN", "Action": 25799, "Resource": "RADIANT_AEGIS", "Status": 2702, "MinimumLevel": 2, "Percent": 20, "MaximumDuration": 30, "PartyTarget": false }
+  ]
+}

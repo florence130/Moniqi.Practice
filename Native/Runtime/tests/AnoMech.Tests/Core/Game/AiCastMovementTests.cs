@@ -1,0 +1,298 @@
+using System.Numerics;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
+using FFXIVClientStructs.FFXIV.Client.Game;
+
+namespace AnoMech.Tests;
+
+public sealed class AiCastMovementTests
+{
+    private FakeGame fake = null!;
+    private Game game = null!;
+    private SimPartyNpc caster = null!;
+
+    [SetUp]
+    public void Start()
+    {
+        fake = FakeGame.Install();
+        game = new();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var probe = new DragonsongPlannedActionsTests.Probe(DragonsongZone.Thordan);
+        game.ZoneIn(probe.Phase.Zone, SessionMode.Local);
+        fake.Frame(.05f, game.Tick);
+        game.StartScenario(new(probe, new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }, null, 0, 7));
+        for (var i = 0; i < 10; i++) fake.Frame(.05f, game.Tick);
+        caster = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(m => m.ClassJob == 25);
+        caster.SetPosition(Vector3.Zero);
+    }
+
+    [TearDown] public void Stop() => game.Dispose();
+
+    private void Step(float duration, float frame)
+    {
+        for (var left = duration; left > .00001f; left -= frame)
+            fake.Frame(Math.Min(left, frame), game.Tick);
+    }
+
+    [TestCase(.02f)] [TestCase(.1f)]
+    public void BoundedCastPauseRetainsDestinationAndResumesForSlidecast(float frame)
+    {
+        caster.MovePreciselyTo(new Vector3(13, 0, 0), 6.5f);
+        caster.CastMoveDeadline = game.Events.Elapsed + 4;
+        caster.CastMoveSpeed = 6.5f;
+        Assert.That(caster.TryPauseNavigationForCast(game.Events.Elapsed, 1.5f), Is.True);
+        Step(.8f, frame);
+        Assert.That(caster.Position, Is.EqualTo(Vector3.Zero));
+        Assert.That(caster.MoveDestination, Is.Not.Null);
+        Step(.6f, frame);
+        Assert.That(caster.Position.X, Is.GreaterThan(1));
+        Step(2.5f, frame);
+        Assert.That(Vector3.Distance(caster.Position, new Vector3(13, 0, 0)), Is.LessThan(.06f));
+    }
+
+    [Test]
+    public void CastPauseRefusesToMissMechanicDeadlineAndDoesNotFreezeForcedMovement()
+    {
+        caster.MovePreciselyTo(new Vector3(13, 0, 0), 6.5f);
+        caster.CastMoveDeadline = game.Events.Elapsed + 2.5f;
+        caster.CastMoveSpeed = 6.5f;
+        Assert.That(caster.TryPauseNavigationForCast(game.Events.Elapsed, 1.5f), Is.False);
+        caster.CastMoveDeadline = game.Events.Elapsed + 4;
+        Assert.That(caster.TryPauseNavigationForCast(game.Events.Elapsed, 1.5f), Is.True);
+        caster.Push(0, 6, 1);
+        Step(.4f, .02f);
+        Assert.That(caster.Position.Length(), Is.GreaterThan(1));
+        Assert.That(caster.TryPauseNavigationForCast(game.Events.Elapsed, 1.5f), Is.False);
+    }
+
+    [Test]
+    public void ImmediateForecastIgnoresASpotAlreadyInsideArrivalToleranceIncludingJitter()
+    {
+        var ai = new AiManager(game.World);
+        ai.Move(1, () => AiMove.Single(caster.Role, new Vector2(.1f, 0)), jitter: .2f);
+        ai.Move(3, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)), jitter: .2f);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(3).Within(.001));
+        Assert.That(caster.Position, Is.EqualTo(Vector3.Zero));
+    }
+
+    [Test]
+    public void ImmediateForecastUsesTheCurrentClockAndOnlyTheMovingSeat()
+    {
+        var ai = new AiManager(game.World);
+        ai.Move(2, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)), jitter: 0, precise: true);
+        ai.Move(5, () => AiMove.Single(caster.Role, new Vector2(0, 0)), jitter: 0, precise: true);
+        var other = game.World.Party.AllMembers().OfType<SimPartyNpc>().First(m => m != caster);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(2).Within(.001));
+        Assert.That(ai.NextImmediateMoveIn(other), Is.EqualTo(float.MaxValue));
+        Step(1, .02f);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(1).Within(.01));
+        Assert.That(caster.Position, Is.EqualTo(Vector3.Zero), "Forecast must not start movement early.");
+        Step(1.2f, .02f);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(2.8f).Within(.02));
+        Assert.That(caster.Position.X, Is.GreaterThan(.5f));
+    }
+
+    [Test]
+    public void ImmediateForecastDoesNotMistakeAnArrivalReservationForDeparture()
+    {
+        var immediate = false;
+        var ai = new AiManager(game.World);
+        ai.Move(2, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)),
+            jitter: 0, arrivalTime: 6, useArrivalTime: _ => !immediate);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(float.MaxValue));
+        immediate = true;
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(2).Within(.001));
+        immediate = false;
+        Step(2.2f, .02f);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(float.MaxValue));
+        Assert.That(caster.PlannedDepartureAt, Is.Not.Null);
+        Assert.That(caster.Position, Is.EqualTo(Vector3.Zero));
+    }
+
+    [Test]
+    public void ScheduledForecastIncludesDepartureAfterTheArrivalReservationHasExecuted()
+    {
+        var ai=new AiManager(game.World);
+        ai.Move(2,()=>AiMove.Single(caster.Role,new Vector2(6.5f,0)),jitter:0,arrivalTime:6);
+        Assert.That(ai.NextScheduledMoveIn(caster),Is.EqualTo(2).Within(.001));
+        Step(2.2f,.02f);
+        Assert.That(caster.PlannedDepartureAt,Is.Not.Null);
+        Assert.That(ai.NextScheduledMoveIn(caster),Is.EqualTo(caster.PlannedDepartureAt!.Value-game.World.Events.Elapsed).Within(.001));
+        Assert.That(ai.NextScheduledMoveIn(caster),Is.LessThan(3));
+        Assert.That(caster.Position,Is.EqualTo(Vector3.Zero));
+        Step(3,.02f);
+        Assert.That(caster.PlannedDepartureAt,Is.Null);
+        Assert.That(ai.NextScheduledMoveIn(caster),Is.EqualTo(float.MaxValue));
+    }
+
+    [TestCase(true)] [TestCase(false)]
+    public void ArrivalContractIsSelectedAtExecutionAndLeavesUnownedMovementImmediate(bool selected)
+    {
+        var owns = false;
+        var began = game.Events.Elapsed;
+        new AiManager(game.World).Move(.2f, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)),
+            jitter: 0, arrivalTime: 3, precise: true, useArrivalTime: _ => owns);
+        owns = selected; // Source ownership is established after scenario setup, before this move executes.
+        Step(.4f, .02f);
+        if (selected)
+        {
+            Assert.That(caster.Position, Is.EqualTo(Vector3.Zero));
+            Assert.That(caster.PlannedDepartureAt, Is.EqualTo(began + 1.75f).Within(.04f));
+        }
+        else
+        {
+            Assert.That(caster.Position.X, Is.GreaterThan(.5f));
+            Assert.That(caster.PlannedDepartureAt, Is.Null);
+        }
+        Step(2.6f, .02f);
+        Assert.That(Vector3.Distance(caster.Position, new Vector3(6.5f, 0, 0)), Is.LessThan(.06f));
+    }
+
+    [Test]
+    public void ArrivalDeadlineCanPreserveTheCasterScheduleWhileMeleeKeepsAttacking()
+    {
+        var melee = game.World.Party.AllMembers().OfType<SimPartyNpc>().First(m => m.ClassJob == 19);
+        melee.SetPosition(Vector3.Zero);
+        new AiManager(game.World).Move(0, () => AiMove.Create(Enum.GetValues<PartyRole>()
+            .Select(role => role == caster.Role || role == melee.Role ? (Vector2?)new Vector2(6.5f, 0) : null).ToArray()).NaturalOrder(),
+            jitter: 0, arrivalTime: 3, precise: true, useArrivalTime: member => member == melee);
+        Step(.4f, .02f);
+        Assert.That(caster.Position.X, Is.GreaterThan(1));
+        Assert.That(caster.PlannedDepartureAt, Is.Null);
+        Assert.That(melee.Position, Is.EqualTo(Vector3.Zero));
+        Assert.That(melee.PlannedDepartureAt, Is.Not.Null);
+        Step(2.6f, .02f);
+        Assert.That(Vector3.Distance(caster.Position, new Vector3(6.5f, 0, 0)), Is.LessThan(.06f));
+        Assert.That(Vector3.Distance(melee.Position, new Vector3(6.5f, 0, 0)), Is.LessThan(.06f));
+    }
+
+    [TestCase(.02f)] [TestCase(.1f)]
+    public void CastAtLatestDepartureCannotDelayMechanicArrival(float frame)
+    {
+        new AiManager(game.World).Move(0, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)),
+            jitter: 0, arrivalTime: 2, precise: true);
+        game.Events.Add(.65f, () => caster.Casting.NativeCast(3577, ActionType.Action, 0, 1.2f, false));
+        Step(2, frame);
+        Assert.That(Vector3.Distance(caster.Position, new Vector3(6.5f, 0, 0)), Is.LessThan(.06f),
+            "A cast may be cancelled, but its completion cannot postpone a mechanic's arrival deadline.");
+    }
+
+    [Test]
+    public void ImmediateMoveBeginsInsideSlidecastWithoutWaitingForTheBarToEnd()
+    {
+        caster.Casting.NativeCast(3577, ActionType.Action, 0, .4f, false);
+        new AiManager(game.World).Move(0, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)),
+            jitter: 0, precise: true);
+        Step(.1f, .02f);
+        Assert.That(caster.Position.X, Is.GreaterThan(.3f));
+        Assert.That(caster.Casting.IsCasting, Is.True, "Movement scheduling does not acknowledge or clear the native cast.");
+    }
+
+    [TestCase(4f, true)]
+    [TestCase(1.2f, false)]
+    public void SelectedBlackMageUsesSlidecastOnlyWithTimeToReachThePosition(float deadline, bool wait)
+    {
+        game.World.Numbers = new DragonsongFight("P5", [], []) { SourceOwnsActions = true, SourceOwnsP1Support = true };
+        caster.Casting.NativeCast(3577, ActionType.Action, 0, 1.5f, false);
+        new AiManager(game.World).Move(0, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)),
+            jitter: 0, precise: true, casterArrivalTime: deadline);
+        Step(.6f, .02f);
+        Assert.That(caster.Position.X < .01f, Is.EqualTo(wait));
+        Step(.65f, .02f);
+        Assert.That(caster.Position.X, Is.GreaterThan(.5f));
+        Assert.That(caster.Casting.IsCasting, Is.True);
+        Step(1.5f, .02f);
+        Assert.That(caster.Position.X, Is.EqualTo(6.5f).Within(.06f));
+    }
+
+    [TestCase("P5", 4f, true, true)]
+    [TestCase("P5", 1f, true, false)]
+    [TestCase("P5", 4f, false, false)]
+    [TestCase("P6", 4f, true, false)]
+    public void CastingSamuraiUsesTheP5FormationDeadline(string phase, float deadline, bool casting, bool canWait)
+    {
+        var roster = new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }.Roster(22).ToArray();
+        roster[(int)PartyRole.MeleeDpsB] = new BotSlot(AllJobPartyPresets.All.First(p => p.Member.ClassJob == 34).Member);
+        game.World.SeatParty(roster);
+        Step(.05f, .05f);
+        var samurai = (SimPartyNpc)game.World.Party.Get(PartyRole.MeleeDpsB)!;
+        samurai.SetPosition(Vector3.Zero);
+        game.World.Numbers = new DragonsongFight(phase, [], []) { SourceOwnsActions = true, SourceOwnsP1Support = true };
+        if (casting) samurai.Casting.NativeCast(7489, ActionType.Action, 0, 1.3f, false);
+        new AiManager(game.World).Move(0, () => AiMove.Single(samurai.Role, new Vector2(3.9f, 0)),
+            jitter: 0, precise: true, casterArrivalTime: deadline);
+        Step(.65f, .02f);
+        Assert.That(samurai.Position.X < .01f, Is.EqualTo(canWait));
+        Step(.42f, .02f);
+        Assert.That(samurai.Position.X, Is.GreaterThan(.5f));
+        Step(.6f, .02f);
+        Assert.That(samurai.Position.X, Is.EqualTo(3.9f).Within(.06f));
+    }
+
+    [Test]
+    public void SprintExpiresDuringTravelAndCannotBeRenewedByAnotherOrderOrPhase()
+    {
+        var fight = new DragonsongFight("P5", [], []) { SourceOwnsActions = true, SourceOwnsP1Support = true };
+        game.World.Numbers = fight;
+        float Sprint() => AiManager.TravelSpeed(game.World, caster, 12, true);
+        Assert.That(Sprint(), Is.EqualTo(AiManager.SprintSpeed));
+        Step(9, .05f);
+        Assert.That(Sprint(), Is.EqualTo(AiManager.SprintSpeed));
+        Assert.That(caster.FindStatus(50)!.RemainingTime, Is.LessThan(1.1f));
+        caster.MoveTo(new Vector3(100, 0, 0), AiManager.SprintSpeed);
+        Step(1.1f, .02f);
+        var atExpiry = caster.Position.X;
+        Step(.5f, .02f);
+        Assert.That(caster.Position.X - atExpiry, Is.EqualTo(3.25f).Within(.05f));
+        fight.EnterPhase("P6", [], []);
+        Assert.That(Sprint(), Is.EqualTo(AiManager.RunSpeed));
+        Step(49, .1f);
+        Assert.That(Sprint(), Is.EqualTo(AiManager.RunSpeed));
+        Step(.55f, .05f);
+        Assert.That(Sprint(), Is.EqualTo(AiManager.SprintSpeed));
+        caster.ClearRunState();
+        Assert.That(caster.LimitSprintSpeed, Is.False);
+        Assert.That(caster.HasStatus(50), Is.False);
+    }
+
+    [TestCase("P6", true, true, .576f)]
+    [TestCase("P6", true, false, 4.081f)]
+    [TestCase("P6", false, true, 4.081f)]
+    [TestCase("P5", true, true, 4.081f)]
+    public void P6SteeredDeadlineUsesNativeTravelTimeOnlyForTheOwnedLocalSeat(string phase, bool selected, bool driven, float expected)
+    {
+        var previous = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = driven;
+            game.World.Numbers = new DragonsongFight(phase, [], []) { SourceOwnsActions = true, SourceOwnsP6Healing = selected };
+            var player = game.World.Party.Player!;
+            player.SetPosition(Vector3.Zero);
+            var began = game.Events.Elapsed;
+            new AiManager(game.World).Move(0, () => AiMove.Single(game.World.Party.PlayerRole, new Vector2(23.2f, 0)),
+                jitter: 0, arrivalTime: 7.9f);
+            Step(.1f, .02f);
+            Assert.That(player.PlannedDepartureAt - began, Is.EqualTo(expected).Within(.04f));
+        }
+        finally { DebugBotControl.Enabled = previous; }
+    }
+
+    [Test]
+    public void ScheduledDepartureRemainsVisibleUntilTheMoveStarts()
+    {
+        var began = game.Events.Elapsed;
+        new AiManager(game.World).Move(0, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)),
+            jitter: 0, arrivalTime: 3, precise: true);
+        Step(.2f, .02f);
+        Assert.That(caster.PlannedDepartureAt, Is.EqualTo(began + 1.75f).Within(.03f));
+        Assert.That(caster.Position, Is.EqualTo(Vector3.Zero));
+        Step(2.8f, .02f);
+        Assert.That(caster.PlannedDepartureAt, Is.Null);
+        Assert.That(Vector3.Distance(caster.Position, new Vector3(6.5f, 0, 0)), Is.LessThan(.06f));
+    }
+}
