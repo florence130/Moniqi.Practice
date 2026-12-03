@@ -190,10 +190,7 @@ namespace Moniqi.Desktop
         internal async Task InstallPlugin(string url, IProgress<string> progress)
         {
             var destination = Path.Combine(profile,"installedPlugins","Moniqi.Practice",release.version);
-            var installed = ReadInstalledRelease(profile);
-            bool manifestChanged = installed?.version == release.version &&
-                !string.Equals(installed.files["Moniqi.Practice.json"], release.files["Moniqi.Practice.json"], StringComparison.OrdinalIgnoreCase);
-            if (!manifestChanged && release.files.All(p => InstalledFileMatches(destination,p.Key,p.Value))) return;
+            if (PracticeFilesReady(destination, ReadInstalledRelease(profile))) return;
             progress.Report("正在校验练习插件…");
             var zip = Path.Combine(bundle,"Moniqi.Practice.zip");
             if (!Matches(zip, release.pluginHash))
@@ -218,6 +215,13 @@ namespace Moniqi.Desktop
                 WriteInstallIdentity(temp,"Moniqi.Practice",release.pluginUrl??"",Directory.Exists(destination) ? destination : PreviousPracticeFolder());
             });
         }
+        private bool PracticeFilesReady(string directory, ReleaseInfo installed)
+        {
+            return installed?.version == release.version && installed.gameVersion == release.gameVersion &&
+                string.Equals(installed.files["Moniqi.Practice.json"], release.files["Moniqi.Practice.json"], StringComparison.OrdinalIgnoreCase) &&
+                release.files.All(p => InstalledFileMatches(directory, p.Key, p.Value));
+        }
+
         private string PreviousPracticeFolder()
         {
             var previous = ReadInstalledRelease(profile);

@@ -10,10 +10,12 @@ internal static class CnBuildBinding
     internal static void Validate(string executableName, string executableHash, string gameVersion, string ffcsHash, string ffcsVersion)
     {
         if (!string.Equals(executableName, "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(executableHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
-            gameVersion != CnClientRelease.Current.GameVersion || !string.Equals(ffcsHash, CnClientRelease.Current.FfcsSha256, StringComparison.OrdinalIgnoreCase) ||
-            ffcsVersion != CnClientRelease.Current.FfcsVersion)
-            throw new InvalidOperationException("AnoMech CN candidate requires the pinned game executable, game version and FFXIVClientStructs build. No native initialization was authorized.");
+            gameVersion != CnClientRelease.Current.GameVersion ||
+            !string.Equals(executableHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"国服游戏客户端与 Moniqi 验证的 {CnClientRelease.Current.GameVersion} 游戏文件不匹配。当前版本为 {gameVersion}。");
+        if (ffcsVersion != CnClientRelease.Current.FfcsVersion ||
+            !string.Equals(ffcsHash, CnClientRelease.Current.FfcsSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("当前卫月的 FFXIVClientStructs.dll 与 Moniqi 验证的文件不匹配。");
     }
 
     internal static void VerifyCurrentProcess()
@@ -32,7 +34,7 @@ internal static class CnBuildBinding
     internal static void ValidateDalamudHash(string hash)
     {
         if (!string.Equals(hash, CnClientRelease.Current.DalamudSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The CN service binding requires the pinned Dalamud assembly.");
+            throw new InvalidOperationException("当前卫月的 Dalamud.dll 与 Moniqi 验证的文件不匹配。");
     }
 
     private static void VerifyDalamud(string path)

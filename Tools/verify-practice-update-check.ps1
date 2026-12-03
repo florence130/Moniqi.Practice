@@ -9,6 +9,8 @@ $instance = [Reflection.BindingFlags]'Instance, NonPublic'
 $releaseType = $assembly.GetType('Moniqi.Desktop.ReleaseInfo', $true)
 $installerType = $assembly.GetType('Moniqi.Desktop.EnvironmentInstaller', $true)
 $embedded = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
+# Exercise the local fixture feed, including when the shipped console embeds a remote URL.
+$embedded.updateBaseUrl = ''
 $method = $installerType.GetMethod('CheckAvailable', $instance)
 $checks = New-Object 'Collections.Generic.List[string]'
 function Assert([bool]$condition, [string]$label) { if (!$condition) { throw $label }; $checks.Add($label) }
@@ -54,5 +56,46 @@ $published.gameHash = 'F' * 64; Offer
 Assert ((Inspect $false).Contains('文件与版本')) 'Wrong game image is identified'
 [IO.File]::WriteAllText($ver, '2099.01.01.0000.0000')
 Assert ((Inspect $false).Contains('没有适配游戏')) 'Unknown game build is reported'
+# Seed the isolated profile from the actual plugin archive. All later checks use the same
+# updater and the customized manifest that the launcher will see after installation.
+$published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
+[IO.File]::WriteAllText($ver, $embedded.gameVersion)
+$published.gameHash = (Get-FileHash -LiteralPath $game).Hash
+$published.revision++
+Offer
+$package = Join-Path $bundle 'Moniqi.Practice.zip'
+Copy-Item -LiteralPath (Join-Path $releaseDir 'Moniqi.Practice.zip') -Destination $package
+$fromBundle = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobject.BaseObject, $downloadDir.psobject.BaseObject, $bundle.psobject.BaseObject, $embedded.psobject.BaseObject))
+$installPlugin = $installerType.GetMethod('InstallPlugin', $instance)
+$installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+$installerType.GetMethod('SaveInstalledRelease', $static).Invoke($null, @($profileDir.psobject.BaseObject, $embedded.psobject.BaseObject))
+$pluginFolder = Join-Path $profileDir ('installedPlugins/Moniqi.Practice/' + $embedded.version)
+$manifest = Join-Path $pluginFolder 'Moniqi.Practice.json'
+$binary = Join-Path $pluginFolder 'Moniqi.Practice.dll'
+function FileState([string]$path) { (Get-FileHash -LiteralPath $path).Hash + '/' + (Get-Item -LiteralPath $path).LastWriteTimeUtc.Ticks }
+$binaryBefore = FileState $binary
+$manifestBefore = FileState $manifest
+$workingId = (Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).WorkingPluginId
+$label = 'Moniqi.Practice ' + $embedded.version
+Assert (!(Inspect $false).Contains($label)) 'Feed revision alone keeps the installed plugin current'
+$published.appearance.Penumbra.version = '9.1.0.0'; Offer
+$pending = Inspect $true
+Assert ($pending.Contains('Penumbra 9.1.0.0') -and !$pending.Contains($label)) 'Appearance dependency update leaves the installed practice plugin current'
+$originalMetadata = $published.files.'Moniqi.Practice.json'
+$published.files.'Moniqi.Practice.json' = 'F' * 64; Offer
+Assert ((Inspect $false).Contains($label)) 'Changed publisher plugin manifest requires an update at the same assembly version'
+$published.files.'Moniqi.Practice.json' = $originalMetadata; Offer
+$offer = $releaseType.GetMethod('Parse', $static).Invoke($null, @([IO.File]::ReadAllText($entry)))
+$offer.pluginUrl = ''
+$emptyBundle = Join-Path $work 'empty-package-directory'
+$reuse = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobject.BaseObject, $downloadDir.psobject.BaseObject, $emptyBundle.psobject.BaseObject, $offer.psobject.BaseObject))
+$installPlugin.Invoke($reuse, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+Assert ((FileState $binary) -eq $binaryBefore -and (FileState $manifest) -eq $manifestBefore) 'An unchanged plugin installs without a package and preserves the original files'
+$notice = Join-Path $pluginFolder 'NOTICE.txt'
+[IO.File]::WriteAllText($notice, 'Corrupt fixture copy')
+Assert ((Inspect $false).Contains($label)) 'A damaged installed file requires repair'
+$installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+Assert ((Get-FileHash -LiteralPath $notice).Hash -eq $published.files.'NOTICE.txt' -and !(Inspect $false).Contains($label)) 'Repair from the verified package restores the file and clears the update'
+Assert ((Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).WorkingPluginId -eq $workingId) 'Repair preserves the launcher plugin identity'
 [ordered]@{desktop=(Get-FileHash $desktop).Hash; checks=$checks; count=$checks.Count} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'results.json') -Encoding UTF8
 Write-Output "$($checks.Count) automatic-version checks passed."

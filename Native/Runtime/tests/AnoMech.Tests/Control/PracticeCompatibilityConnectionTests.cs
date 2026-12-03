@@ -1,0 +1,80 @@
+using System;
+using System.Buffers.Binary;
+using System.IO.Pipes;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using AnoMech.Control;
+using Moniqi.Control.Protocol;
+using NUnit.Framework;
+
+namespace AnoMech.Tests;
+
+public sealed class PracticeCompatibilityConnectionTests
+{
+    [Test]
+    public async Task DiagnosticPluginAnswersAcrossReconnectsWithoutSchedulingPractice()
+    {
+        const string reason = "国服心跳配置尚未通过 Moniqi 兼容检查。";
+        using var runtime = new ControlRuntime(reason);
+        var name = "moniqi-compat-test-" + Guid.NewGuid().ToString("N");
+        using var server = new ControlPipeServer(runtime, name);
+        await server.Ready.WaitAsync(TimeSpan.FromSeconds(5));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string? previousSession = null;
+        string? runtimeId = null;
+        var commandId = Guid.NewGuid().ToString("D");
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(timeout.Token);
+            var hello = await Exchange(pipe, Request("hello"), timeout.Token);
+            Assert.That(hello.ok, Is.True);
+            Assert.That(hello.session, Is.Not.Empty.And.Not.EqualTo(previousSession));
+            if (previousSession != null)
+            {
+                var stale = await Exchange(pipe, Request("status", previousSession), timeout.Token);
+                Assert.That(stale.code, Is.EqualTo("session"));
+                Assert.That(hello.snapshot.runtimeId, Is.EqualTo(runtimeId));
+            }
+            previousSession = hello.session;
+            runtimeId = hello.snapshot.runtimeId;
+            var status = await Exchange(pipe, Request("status", hello.session), timeout.Token);
+            Assert.That(status.ok, Is.True);
+            Assert.That(status.snapshot.state, Is.EqualTo("compatibility"));
+            Assert.That(status.snapshot.blockReason, Is.EqualTo(reason));
+            Assert.That(status.snapshot.pluginVersion, Is.EqualTo(typeof(ControlRuntime).Assembly.GetName().Version!.ToString()));
+            Assert.That(status.snapshot.capabilities, Is.Empty);
+            var enter = Request("command", hello.session);
+            enter.requestId = commandId;
+            enter.command = new ControlCommand { action = "enter", runtimeId = runtimeId, expectedGeneration = status.snapshot.generation };
+            var rejected = await Exchange(pipe, enter, timeout.Token);
+            Assert.That(rejected.ok, Is.False);
+            Assert.That(rejected.message, Is.EqualTo(reason));
+            Assert.That(rejected.receipt, Is.Null);
+            runtime.Tick();
+            var receipt = Request("receipt", hello.session);
+            receipt.queryCommandId = commandId;
+            Assert.That((await Exchange(pipe, receipt, timeout.Token)).code, Is.EqualTo("unknown"));
+        }
+        Assert.That(runtime.SnapshotsCaptured, Is.Zero);
+    }
+
+    private static ControlRequest Request(string operation, string session = "") => new()
+    { requestId = Guid.NewGuid().ToString("D"), operation = operation, session = session };
+
+    private static async Task<ControlResponse> Exchange(NamedPipeClientStream pipe, ControlRequest request, CancellationToken token)
+    {
+        var payload = JsonSerializer.SerializeToUtf8Bytes(request, ControlJson.Options);
+        var header = new byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
+        await pipe.WriteAsync(header, token);
+        await pipe.WriteAsync(payload, token);
+        await pipe.ReadExactlyAsync(header, token);
+        var length = BinaryPrimitives.ReadInt32LittleEndian(header);
+        Assert.That(length, Is.InRange(1, ControlContract.MaxFrameBytes));
+        var response = new byte[length];
+        await pipe.ReadExactlyAsync(response, token);
+        return JsonSerializer.Deserialize<ControlResponse>(response, ControlJson.Options)!;
+    }
+}

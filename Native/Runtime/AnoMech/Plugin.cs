@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using AnoMech.Cn;
@@ -50,6 +51,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string LegacyCommandName = "/anomech";
     private const string CommandAlias = "/ano";
     private bool commandsRegistered;
+    private readonly bool compatibilityOnly;
 
     internal static Configuration Config { get; private set; } = null!;
     internal static Game Game { get; private set; } = null!;
@@ -62,7 +64,7 @@ public sealed class Plugin : IDalamudPlugin
     // Plugin-lifetime singletons, static like the PluginServices above so sim code reaches them
     // without a Plugin reference.
     internal static LogManager LogManager { get; private set; } = null!;
-    private ClientBridgeWindow BridgeWindow { get; init; }
+    private ClientBridgeWindow BridgeWindow { get; init; } = null!;
     private FailureBanner? FailureBanner { get; init; }
 #if DEBUG
     private DamageDebugWindow DamageDebugWindow { get; init; }
@@ -80,8 +82,22 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        CnBuildBinding.VerifyCurrentProcess();
-        ZoneControl.VerifyClientCompatibility();
+        var stage = "游戏或卫月版本";
+        try
+        {
+            CnBuildBinding.VerifyCurrentProcess();
+            stage = "国服心跳配置";
+            ZoneControl.VerifyClientCompatibility();
+        }
+        catch (Exception error) when (error is InvalidOperationException or IOException or InvalidDataException or System.Collections.Generic.KeyNotFoundException)
+        {
+            compatibilityOnly = true;
+            Log.Warning($"[Moniqi] Practice unavailable during {stage}: {error.Message}");
+            runtimeControl = new ControlRuntime($"{stage}尚未通过 Moniqi 兼容检查。{CnClientRelease.DescribeCompatibilityFailure(error.Message)}");
+            try { controlPipe = new ControlPipeServer(runtimeControl); }
+            catch { runtimeControl.Dispose(); throw; }
+            return;
+        }
         // First, so every subsequent construction step's own logging is captured from the start.
         DiagnosticLog.Initialize();
         try
@@ -180,6 +196,12 @@ public sealed class Plugin : IDalamudPlugin
     // instance, where anything past the throwing step was never assigned.
     public void Dispose()
     {
+        if (compatibilityOnly)
+        {
+            try { controlPipe?.Dispose(); }
+            finally { runtimeControl?.Dispose(); }
+            return;
+        }
         try
         {
             DisposeSubsystems();
@@ -534,11 +556,12 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    public void ToggleConfigUi() => BridgeWindow.Toggle();
-    public void ToggleMainUi() => BridgeWindow.Toggle();
+    public void ToggleConfigUi() => BridgeWindow?.Toggle();
+    public void ToggleMainUi() => BridgeWindow?.Toggle();
 
     public void OpenSettings()
     {
+        if (BridgeWindow == null) return;
         BridgeWindow.IsOpen = true;
         BridgeWindow.BringToFront();
     }

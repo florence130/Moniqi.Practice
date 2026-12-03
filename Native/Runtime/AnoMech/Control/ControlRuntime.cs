@@ -34,10 +34,10 @@ public sealed class ControlRuntime : IDisposable
         public CommandReceipt Receipt = new() { commandId = id, action = command.action, status = "queued", generation = generation };
     }
     private readonly object gate = new();
-    private readonly IRuntimeControlAdapter adapter;
-    private readonly Func<bool> onFramework;
+    private readonly IRuntimeControlAdapter? adapter;
+    private readonly Func<bool>? onFramework;
     private readonly TimeSpan snapshotInterval;
-    private readonly Func<TimeSpan> clock;
+    private readonly Func<TimeSpan> clock = () => Stopwatch.GetElapsedTime(0);
     private TimeSpan? nextSnapshot;
     public long SnapshotsCaptured { get; private set; }
     public double LastSnapshotMilliseconds { get; private set; }
@@ -56,12 +56,22 @@ public sealed class ControlRuntime : IDisposable
     public ControlRuntime(IRuntimeControlAdapter adapter, Func<bool> onFramework, TimeSpan snapshotInterval = default, Func<TimeSpan>? clock = null)
     {
         if (snapshotInterval < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(snapshotInterval));
-        this.adapter = adapter; this.onFramework = onFramework; this.snapshotInterval = snapshotInterval;
-        this.clock = clock ?? (() => Stopwatch.GetElapsedTime(0));
+        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter)); this.onFramework = onFramework; this.snapshotInterval = snapshotInterval;
+        if (clock != null) this.clock = clock;
         published.runtimeId = runtimeId; published.generation = generation;
     }
 
-    private RuntimeSnapshot CaptureSnapshot()
+    internal ControlRuntime(string compatibilityReason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(compatibilityReason);
+        published = new RuntimeSnapshot
+        {
+            runtimeId = runtimeId, generation = generation, state = "compatibility",
+            pluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString(), blockReason = compatibilityReason,
+        };
+    }
+
+    private RuntimeSnapshot CaptureSnapshot(IRuntimeControlAdapter adapter)
     {
         var started = Stopwatch.GetTimestamp();
         var snapshot = ControlJson.Copy(adapter.Capture());
@@ -74,7 +84,8 @@ public sealed class ControlRuntime : IDisposable
 
     public void Tick()
     {
-        if (!onFramework()) throw new InvalidOperationException("Control execution requires the Framework thread.");
+        if (adapter == null) return;
+        if (onFramework?.Invoke() != true) throw new InvalidOperationException("Control execution requires the Framework thread.");
         lock (gate) if (disposed) return;
         RuntimeSnapshot observed;
         try
@@ -84,7 +95,7 @@ public sealed class ControlRuntime : IDisposable
             lock (gate)
                 if (nextSnapshot is { } due && now < due && adapter.Revision == adapterRevision &&
                     active == null && queue.Count == 0 && completions.Count == 0) return;
-            observed = CaptureSnapshot();
+            observed = CaptureSnapshot(adapter);
             nextSnapshot = now + snapshotInterval;
         }
         catch (Exception error)
@@ -126,7 +137,7 @@ public sealed class ControlRuntime : IDisposable
             try { adapter.Begin(ControlJson.Copy(submitted.Command), result => { lock (gate) if (!disposed) completions.Enqueue((submitted, result)); }); }
             catch (Exception error) { lock (gate) completions.Enqueue((submitted, new(false, error.Message))); }
         }
-        var snapshot = next == null ? observed : CaptureSnapshot();
+        var snapshot = next == null ? observed : CaptureSnapshot(adapter);
         lock (gate)
         {
             snapshot.runtimeId = runtimeId;
@@ -166,6 +177,7 @@ public sealed class ControlRuntime : IDisposable
                     : Reply(false, "unknown", "No command with this id is known in this runtime.");
             }
             if (request.operation != "command" || request.command == null) return Reply(false, "operation", "Unsupported operation.");
+            if (adapter == null) return Reply(false, "unavailable", published.blockReason);
             var id = requestGuid.ToString("D");
             ControlCommand command;
             string fingerprint;

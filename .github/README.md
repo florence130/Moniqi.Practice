@@ -8,7 +8,13 @@ The player distribution is `Moniqi-Practice-Windows.zip` under Releases. Extract
 
 The 0.8.2.0 diagnostic baseline could identify a practice startup failure on the November 25 CN build. It has no verified arena entry on that build. Check the release notes for the client version and field status of each download.
 
-The 0.8.3.0 source candidate targets CN framework 15.0.4.2. The native build records the executable identity of the verified heartbeat profile independently of the target game version. A different executable requires compatibility verification. If this profile is missing, the desktop reports that practice is unavailable. The November 25 candidate has passed isolated installation and still needs a verified profile and in-game entry and return.
+The 0.8.4.0 source candidate targets CN build `2026.11.25.0000.0000` and framework `15.0.4.2`. Once Dalamud loads the plugin, a failed game, framework or heartbeat check leaves the console connected for diagnostics. The badge reads 插件已连接 · 练习待适配 and the status names the failed check. Practice actions become available after compatibility checks and runtime initialization succeed. The new client still needs heartbeat qualification and an in-game entry and return.
+
+## Checking a client update
+
+Run `Tools/check-practice-compatibility.ps1 -GameExecutable <full-path-to-ffxiv_dx11.exe> -FrameworkDirectory <framework-directory>` in PowerShell. It reads the installed game, the selected framework and Moniqi's checked-in compatibility data. Each row shows the expected and observed values. A matching executable can reuse the existing heartbeat verification when only the date label changes. A changed executable requires verification against the new build. The report can be run before compiling the simulator. It does not launch the game.
+
+The desktop checks the installed components individually. A new feed revision or a change to an appearance dependency can reuse the installed practice plugin if its published files match. A changed plugin manifest or damaged file triggers a verified package update that preserves the launcher's plugin identity. The package builder checks the framework before compiling native code.
 
 ## Building a version
 

@@ -156,7 +156,8 @@ namespace Moniqi.Desktop
         internal void Render(ControlClientView view)
         {
             current=view.Snapshot;
-            Connection.Content=view.State=="connected"?"●  练习控制已连接":connectedGamePid!=0?"●  游戏已连接 · 只读":view.State=="connecting"?"◌  正在连接":"○  等待游戏连接";
+            bool compatibilityOnly = view.State == "connected" && current?.state == "compatibility";
+            Connection.Content=compatibilityOnly?"●  插件已连接 · 练习待适配":view.State=="connected"?"●  练习控制已连接":connectedGamePid!=0?"●  游戏已连接 · 只读":view.State=="connecting"?"◌  正在连接":"○  等待游戏连接";
             Options(Duty,(current?.duties??new DutyInfo[0]).Where(x=>x.available).Select(x=>new Option(x.id,x.name)),current?.dutyId);UpdatePhases();
             var jobs=current?.practiceJob?.supportedJobs??new PracticeJobOption[0];
             Options(Job,jobs.Where(j=>j.available).Select(j=>new Option(j.jobId+"/"+j.level,j.name)),current?.practiceJob?.effectiveJob+"/"+current?.practiceJob?.effectiveLevel);
@@ -186,6 +187,7 @@ namespace Moniqi.Desktop
             LookState.Text=current==null?"显示名用于练习名牌、小队列表与伤害统计。":!view.Can("setPresentation")&&ready&&string.IsNullOrEmpty(current.outfitStatus)?"此插件版本未提供角色外观设置。":string.Join(" · ",new[]{current.playerAlias,current.outfitStatus}.Where(s=>!string.IsNullOrEmpty(s)));
             var receipt=view.Receipts?.LastOrDefault();
             if(receipt!=null && noticeId!=receipt.commandId+receipt.status){noticeId=receipt.commandId+receipt.status;Notice.Text=receipt.status=="completed"?"操作已完成。":receipt.status=="failed"||receipt.status=="rejected"||receipt.status=="unknown"?receipt.message:"正在等待游戏确认…";}
+            else if(compatibilityOnly)Notice.Text="已连接 Moniqi.Practice " + current.pluginVersion + "。";
             else if(current==null && practiceLoadFailure!=null)Notice.Text=practiceLoadFailure;
             else if(receipt==null)Notice.Text=current==null?(connectedGamePid!=0?"已收到游戏进程的只读应答。副本控制等待练习插件，可在「安装与设置」检查更新。":"等待练习插件连接。"):"当前主控 · "+(JobName(current.practiceJob?.effectiveJob??0))+"    位置 · "+(current.playerRoleOverride>=0&&current.playerRoleOverride<8?Seats[current.playerRoleOverride]:"自动");
             if(page==1)DrawMeter(MeterSummary,Rows,false);

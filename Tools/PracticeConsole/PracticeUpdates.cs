@@ -177,7 +177,7 @@ namespace Moniqi.Desktop
             var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected);
             var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
             var installed = ReadInstalledRelease(profile);
-            if (installed?.revision != selected.revision || !selected.files.All(p => verifier.InstalledFileMatches(plugin, p.Key, p.Value)))
+            if (!verifier.PracticeFilesReady(plugin, installed))
                 updates.Add("Moniqi.Practice " + selected.version);
             if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
             if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
@@ -188,6 +188,10 @@ namespace Moniqi.Desktop
                     if (currentVersion == null || currentVersion < Version.Parse(dependency.Value.version))
                         updates.Add(dependency.Key + " " + dependency.Value.version);
                 }
+            // Publishing can also activate a framework that is already present on disk.
+            if (updates.Count == 0 && installed != null && (installed.gameVersion != selected.gameVersion ||
+                installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase)))
+                updates.Add("练习启动配置");
             return (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
                 : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查并更新」安装。") + selected.PracticeAvailability;
         }

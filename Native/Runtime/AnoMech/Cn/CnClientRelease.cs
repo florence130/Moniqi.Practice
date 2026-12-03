@@ -32,6 +32,15 @@ internal sealed class CnClientRelease
             throw new InvalidDataException($"Moniqi has no verified keepalive profile for CN client {GameVersion}.");
     }
 
+    internal static string DescribeCompatibilityFailure(string reason)
+    {
+        if (reason.StartsWith("Moniqi has no verified keepalive profile for CN client ", StringComparison.Ordinal))
+            return "Moniqi 尚未验证此国服客户端的心跳配置，练习暂不可用。";
+        if (reason == "The CN keepalive opcode did not match the pinned packet contract.")
+            return "国服客户端的心跳消息编号与练习插件保存的版本不符。";
+        return reason;
+    }
+
     private static CnClientRelease Read()
     {
         using var stream = typeof(CnClientRelease).Assembly.GetManifestResourceStream("Moniqi.CnClientBuild.json")
