@@ -9,6 +9,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Native/Runtime/AnoMech/Cn/CnClientRelease.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Native/Interfaces/IZoneControl.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Native/Implementations/UnavailablePracticeZone.cs" />
+    <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Core/Native/Implementations/UnavailablePracticeZoneTests.cs" />
     <EmbeddedResource Include="../../Native/Runtime/AnoMech/Cn/cn-client-build.json" LogicalName="Moniqi.CnClientBuild.json" />
     <Compile Include="../../Native/Runtime/AnoMech/Core/Native/Implementations/Interop/CnFrozenKeepalive.cs" />
     <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Core/Native/Implementations/Interop/CnFrozenKeepaliveTests.cs" />

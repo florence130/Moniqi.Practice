@@ -14,7 +14,14 @@ internal sealed class FakeZoneControl(FakeCharacter player, SimTimeline timeline
     public int ArenaViewInitializations { get; private set; }
     public Vector3? ArenaViewCenter { get; private set; }
 
-    public bool IsActive { get; private set; }
+    private uint? loadedTerritory;
+    public bool IsActive => loadedTerritory.HasValue;
+    public bool DelayLoad { get; set; }
+    public bool DirectorReady { get; set; } = true;
+    public bool MapEffectsReady { get; set; } = true;
+    public bool IsReadyForEntry(uint territoryId, bool needsMapEffects) =>
+        IsReady(territoryId) && DirectorReady && (!needsMapEffects || MapEffectsReady);
+    public bool IsReady(uint territoryId) => !DelayLoad && loadedTerritory == territoryId;
 
     public bool IsInInn() => !IsActive;
 
@@ -31,7 +38,7 @@ internal sealed class FakeZoneControl(FakeCharacter player, SimTimeline timeline
         innPosition = player.Position;
         innRotation = player.Rotation;
         player.Position = playerSpawn;
-        IsActive = true;
+        loadedTerritory = territoryId;
         cameraInitialized = false;
         return true;
     }
@@ -53,7 +60,7 @@ internal sealed class FakeZoneControl(FakeCharacter player, SimTimeline timeline
         if (!IsActive) return;
         player.Position = innPosition;
         player.Rotation = innRotation;
-        IsActive = false;
+        loadedTerritory = null;
     }
 
     public void ApplyWeather(byte weatherId) => timeline.Add("weather", id: weatherId.ToString(), name: "Weather", detail: "apply");

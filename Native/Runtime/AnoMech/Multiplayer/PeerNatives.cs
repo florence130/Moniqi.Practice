@@ -211,6 +211,8 @@ internal sealed class PeerNatives
         public string? StartBlockedReason(out string? settling) => Real.StartBlockedReason(out settling);
         public void EndSpeedBuffs() => Real.EndSpeedBuffs();
         public bool IsActive => Real.IsActive;
+        public bool IsReady(uint territoryId) => Real.IsReady(territoryId);
+        public bool IsReadyForEntry(uint territoryId, bool needsMapEffects) => Real.IsReadyForEntry(territoryId, needsMapEffects);
         public void TickGuard() => Real.TickGuard();
         public bool Enter(uint territoryId, Vector3 playerSpawn, bool dutySync = true) => Real.Enter(territoryId, playerSpawn, dutySync);
         public void InitializeArenaView(Vector3 worldCenter) => Real.InitializeArenaView(worldCenter);

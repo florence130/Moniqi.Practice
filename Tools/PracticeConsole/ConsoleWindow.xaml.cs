@@ -20,13 +20,8 @@ namespace Moniqi.Desktop
     {
         [STAThread] public static void Main(string[] args)
         {
-            if(args.Length==1 && args[0]==EnvironmentInstaller.LoginArgument)
-            {
-                try { EnvironmentInstaller.StartPracticeLogin(); }
-                catch(Exception ex) { MessageBox.Show(ex.GetBaseException().Message,"国服副本练习"); }
-                return;
-            }
-            new Application().Run(new ConsoleWindow());
+            var launchPractice = args.Length == 1 && args[0] == EnvironmentInstaller.LoginArgument;
+            new Application().Run(new ConsoleWindow(launchPractice));
         }
     }
     public sealed class Preferences
@@ -66,7 +61,7 @@ namespace Moniqi.Desktop
         private static readonly string[] Seats={"MT","ST","H1","H2","D1","D2","D3","D4"};
         private static readonly string[] Jobs={"骑士","武僧","战士","龙骑士","吟游诗人","白魔法师","黑魔法师","","召唤师","学者","","忍者","机工士","暗黑骑士","占星术士","武士","赤魔法师","","绝枪战士","舞者","钐镰客","贤者","蝰蛇剑士","绘灵法师"};
         private static string JobName(int id) => id>=19 && id<=42 ? Jobs[id-19] : "队员";
-        public ConsoleWindow()
+        public ConsoleWindow(bool launchPractice = false)
         {
             InitializeComponent();
             try { settings = json.Deserialize<Preferences>(File.ReadAllText(settingsPath)) ?? new Preferences(); } catch { settings = new Preferences(); }
@@ -74,7 +69,14 @@ namespace Moniqi.Desktop
             Alias.Text=settings.alias; GamePath.Text=settings.game; PluginUrl.Text=settings.url; UpdateSource.Text=settings.updateSource;
             if(string.IsNullOrEmpty(GamePath.Text))try {using(var process=Process.GetProcessesByName("ffxiv_dx11").FirstOrDefault())GamePath.Text=process?.MainModule?.FileName??"";}catch(System.ComponentModel.Win32Exception){}
             initialized=true; Theme.SelectedIndex=Math.Max(0,Math.Min(2,settings.theme)); SelectPage(0);
-            timer.Tick+=(s,e)=>Refresh(); Loaded+=async (s,e)=>{client.Connect();timer.Start();Refresh();await CheckUpdatesOnOpen();};
+            timer.Tick += (s, e) => Refresh();
+            Loaded += async (s, e) => {
+                client.Connect();
+                timer.Start();
+                Refresh();
+                if (launchPractice) await OpenPracticeLogin();
+                else await CheckUpdatesOnOpen();
+            };
             Closing+=(s,e)=>{if(installing){e.Cancel=true;InstallStatus.Text="安装进行中，完成后即可关闭。";SelectPage(2);}};
             Closed+=(s,e)=>{timer.Stop();client.Dispose();overlay?.Close();Save();};
         }
@@ -156,7 +158,8 @@ namespace Moniqi.Desktop
         {
             current=view.Snapshot;
             bool compatibilityOnly = view.State == "connected" && current?.state == "compatibility";
-            Connection.Content=compatibilityOnly?"●  插件已连接 · 练习待适配":view.State=="connected"?"●  练习控制已连接":connectedGamePid!=0?"●  游戏已连接 · 只读":view.State=="connecting"?"◌  正在连接":"○  等待游戏连接";
+            bool starting = view.State == "connected" && current?.state == "starting";
+            Connection.Content=starting?"●  插件已连接 · 正在初始化练习":compatibilityOnly?"●  插件已连接 · 练习待适配":view.State=="connected"?"●  练习控制已连接":connectedGamePid!=0?"●  游戏已连接 · 只读":view.State=="connecting"?"◌  正在连接":"○  等待游戏连接";
             Options(Duty,(current?.duties??new DutyInfo[0]).Where(x=>x.available).Select(x=>new Option(x.id,x.name)),current?.dutyId);UpdatePhases();
             var jobs=current?.practiceJob?.supportedJobs??new PracticeJobOption[0];
             Options(Job,jobs.Where(j=>j.available).Select(j=>new Option(j.jobId+"/"+j.level,j.name)),current?.practiceJob?.effectiveJob+"/"+current?.practiceJob?.effectiveLevel);
@@ -186,7 +189,7 @@ namespace Moniqi.Desktop
             LookState.Text=current==null?"显示名用于练习名牌、小队列表与伤害统计。":!view.Can("setPresentation")&&ready&&string.IsNullOrEmpty(current.outfitStatus)?"此插件版本未提供角色外观设置。":string.Join(" · ",new[]{current.playerAlias,current.outfitStatus}.Where(s=>!string.IsNullOrEmpty(s)));
             var receipt=view.Receipts?.LastOrDefault();
             if(receipt!=null && noticeId!=receipt.commandId+receipt.status){noticeId=receipt.commandId+receipt.status;Notice.Text=receipt.status=="completed"?"操作已完成。":receipt.status=="failed"||receipt.status=="rejected"||receipt.status=="unknown"?receipt.message:"正在等待游戏确认…";}
-            else if(compatibilityOnly)Notice.Text="已连接 Moniqi.Practice " + current.pluginVersion + "。";
+            else if(compatibilityOnly || starting)Notice.Text="已连接 Moniqi.Practice " + current.pluginVersion + "。";
             else if(current==null && practiceLoadFailure!=null)Notice.Text=practiceLoadFailure;
             else if(receipt==null)Notice.Text=current==null?(connectedGamePid!=0?"已收到游戏进程的只读应答。副本控制等待练习插件，可在「安装与设置」检查更新。":"等待练习插件连接。"):"当前主控 · "+(JobName(current.practiceJob?.effectiveJob??0))+"    位置 · "+(current.playerRoleOverride>=0&&current.playerRoleOverride<8?Seats[current.playerRoleOverride]:"自动");
             if(page==1)DrawMeter(MeterSummary,Rows,false);
@@ -244,10 +247,40 @@ namespace Moniqi.Desktop
             }
             catch(Exception ex){InstallStatus.Text=ex.GetBaseException().Message;}
         }
-        private void PracticeLogin(object sender,RoutedEventArgs e)
+        private async void PracticeLogin(object sender, RoutedEventArgs e) => await OpenPracticeLogin();
+
+        private async Task OpenPracticeLogin()
         {
-            try { EnvironmentInstaller.StartPracticeLogin(); }
-            catch(Exception ex) { InstallStatus.Text=ex.GetBaseException().Message; }
+            if (installing) return;
+            manualUpdateStarted = true;
+            installing = true;
+            Install.IsEnabled = false;
+            var game = GamePath.Text.Trim();
+            var source = UpdateSource.Text.Trim();
+            var zipOverride = PluginUrl.Text.Trim();
+            SelectPage(2);
+            InstallStatus.Text = "登录前正在检查游戏和练习组件…";
+            var progress = new Progress<string>(text => InstallStatus.Text = text);
+            try
+            {
+                var start = await Task.Run(() => {
+                    var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile,
+                        Path.Combine(EnvironmentInstaller.DataPath, "downloads"), AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
+                    return installer.PreparePracticeLogin(game, source, zipOverride, progress);
+                });
+                using (Process.Start(start)) { }
+                InstallStatus.Text = "练习组件已就绪。请在国服启动器中登录。";
+                SelectPage(0);
+            }
+            catch (Exception ex)
+            {
+                InstallStatus.Text = "练习登录未启动 · " + ex.Message;
+            }
+            finally
+            {
+                installing = false;
+                Install.IsEnabled = true;
+            }
         }
         private void OpenLauncher(object sender,RoutedEventArgs e)
         {try{Clipboard.SetText("https://ottercorp.github.io/");InstallStatus.Text="已复制国服启动器官网地址。";}catch(System.Runtime.InteropServices.ExternalException){InstallStatus.Text="国服启动器官网 https://ottercorp.github.io/";}}

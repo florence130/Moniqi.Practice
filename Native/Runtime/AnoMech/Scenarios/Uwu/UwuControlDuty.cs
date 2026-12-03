@@ -33,7 +33,7 @@ internal sealed class UwuControlDuty(Game game) : IControlDuty
 
     public void Enter(Action<ControlOutcome> completed)
     {
-        if (OwnsCurrentSession) { completed(new(true, "已进入究极神兵绝境战")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "已进入究极神兵绝境战")); return; }
         game.ZoneIn(UwuZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "已进入究极神兵绝境战")));
     }
 

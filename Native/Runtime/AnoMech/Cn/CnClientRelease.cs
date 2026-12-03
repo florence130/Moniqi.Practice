@@ -22,14 +22,18 @@ internal sealed class CnClientRelease
         [DataMember(IsRequired = true)] public string GameVersion { get; private set; } = string.Empty;
         [DataMember(IsRequired = true)] public string ExecutableSha256 { get; private set; } = string.Empty;
         [DataMember(IsRequired = true)] public ushort Opcode { get; private set; }
+        [DataMember] public string PacketContract { get; private set; } = string.Empty;
     }
 
     [DataMember(IsRequired = true)] public KeepaliveProfile KeepaliveReference { get; private set; } = null!;
 
-    internal void RequireKeepaliveProfile()
+    internal string? LegacyZoneUnavailableReason(string runningExecutableSha256)
     {
-        if (KeepaliveReference == null || KeepaliveReference.Opcode == 0 || !string.Equals(KeepaliveReference.ExecutableSha256, ExecutableSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Moniqi has no verified keepalive profile for CN client {GameVersion}.");
+        if (KeepaliveReference == null || KeepaliveReference.Opcode == 0 || KeepaliveReference.PacketContract != "cn-zoneup-48-v1")
+            return $"Moniqi 缺少客户端 {GameVersion} 的练习场心跳配置。";
+        if (!string.Equals(KeepaliveReference.ExecutableSha256, runningExecutableSha256, StringComparison.OrdinalIgnoreCase))
+            return $"当前客户端无法使用 Moniqi 的旧版场地服务（参考版本 {KeepaliveReference.GameVersion}）。";
+        return null;
     }
 
     internal static string DescribeCompatibilityFailure(string reason)

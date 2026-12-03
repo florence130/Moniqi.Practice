@@ -140,8 +140,13 @@ namespace Moniqi.Desktop
                 return ReleaseInfo.ParseOffer(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             }
         }
-        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash, string updateSource)
+        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
+            string updateSource, bool forPracticeLogin = false)
         {
+            bool MatchesClient(ReleaseInfo candidate) => forPracticeLogin
+                ? AcceptsPracticeLogin(candidate, version, imageHash)
+                : candidate != null && candidate.AcceptsGame(version, imageHash);
+
             var installed = ReadInstalledRelease(profile);
             var selected = release.gameVersion == version ? release : null;
             if (installed?.gameVersion == version && (selected == null || installed.revision > selected.revision)) selected = installed;
@@ -165,7 +170,8 @@ namespace Moniqi.Desktop
             if (offered != null)
             {
                 if (offered.gameVersion != version) throw new InvalidDataException("发布清单的游戏版本不匹配。");
-                if (selected == null || offered.revision >= selected.revision)
+                if ((selected == null && !forPracticeLogin) || (MatchesClient(offered) &&
+                    (!MatchesClient(selected) || offered.revision >= selected.revision)))
                 {
                     if (selected?.revision == offered.revision && !string.Equals(selected.pluginHash, offered.pluginHash,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("同一发布编号对应了不同的插件包。");
                     selected = offered;
@@ -176,19 +182,87 @@ namespace Moniqi.Desktop
                 }
             }
             // Keep the newest usable revision, including when only the client's date label changed.
-            if (selected == null || selected.AcceptsGame(version, imageHash))
+            foreach (var localRelease in new[] { installed, release })
             {
-                foreach (var localRelease in new[] { installed, release })
-                {
-                    if (localRelease == null || !localRelease.AcceptsGame(version, imageHash) ||
-                        (selected != null && selected.revision >= localRelease.revision)) continue;
-                    selected = localRelease;
-                    packageDir = bundle;
-                    packageUrl = null;
-                }
+                if (!MatchesClient(localRelease) || (MatchesClient(selected) && selected.revision >= localRelease.revision)) continue;
+                selected = localRelease;
+                packageDir = bundle;
+                packageUrl = null;
             }
             return (selected, packageDir, packageUrl);
         }
+
+        internal string PracticeGamePath(string configuredGame)
+        {
+            var launcherConfig = Path.Combine(profile, "launcherConfigV3.json");
+            if (File.Exists(launcherConfig))
+            {
+                var config = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(launcherConfig));
+                if (config != null && config.TryGetValue("GamePath", out var value) &&
+                    value is string root && !string.IsNullOrWhiteSpace(root))
+                {
+                    var game = Path.Combine(root, "game", "ffxiv_dx11.exe");
+                    if (!File.Exists(game))
+                        throw new IOException("练习启动器配置的游戏目录中找不到客户端。请恢复该游戏目录，或在启动器中更新游戏位置。");
+                    return game;
+                }
+            }
+            return configuredGame;
+        }
+
+        private bool PracticeLoginFilesReady(ReleaseInfo selected)
+        {
+            var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
+            var verifier = new EnvironmentInstaller(profile, cache, bundle, selected);
+            return verifier.PracticeFilesReady(plugin, selected) &&
+                LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected);
+        }
+
+        private static bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
+            selected != null && selected.AcceptsGame(version, imageHash) &&
+            string.Equals(selected.keepaliveReferenceHash, imageHash, StringComparison.OrdinalIgnoreCase);
+
+        internal async Task<System.Diagnostics.ProcessStartInfo> PreparePracticeLogin(string configuredGame, string updateSource,
+            string zipOverride, IProgress<string> progress)
+        {
+            var game = PracticeGamePath(configuredGame);
+            var version = ReadGameVersion(game);
+            var imageHash = Hash(game);
+            var installed = ReadInstalledRelease(profile);
+            if (AcceptsPracticeLogin(installed, version, imageHash) && PracticeLoginFilesReady(installed))
+                return LoginStartInfo(profile, installed);
+
+            progress.Report("正在查找游戏 " + version + " 的练习适配包…");
+            (ReleaseInfo selected, string packageDir, string packageUrl) offer;
+            try
+            {
+                offer = await ResolveRelease(version, imageHash, updateSource, forPracticeLogin: true).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
+            {
+                if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), release.pluginHash))
+                    throw new IOException("暂时无法连接练习更新服务。请稍后重试，或用常用启动器登录正式游戏。", ex);
+                offer = (release, bundle, null);
+            }
+            var (selected, packageDir, packageUrl) = offer;
+            if (!AcceptsPracticeLogin(selected, version, imageHash))
+                throw new IOException("游戏 " + version + " 的客户端文件尚无匹配的练习适配包。请用常用启动器登录正式游戏，或稍后重试练习入口。");
+
+            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), selected.pluginHash))
+                packageDir = bundle;
+            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
+            await installer.Install(game, packageUrl ?? zipOverride, false, progress).ConfigureAwait(false);
+
+            game = PracticeGamePath(configuredGame);
+            if (!AcceptsPracticeLogin(selected, ReadGameVersion(game), Hash(game)))
+                throw new IOException("检查期间游戏文件发生变化。请在游戏更新完成后重新打开练习入口。");
+            var prepared = ReadInstalledRelease(profile);
+            if (prepared == null || prepared.revision != selected.revision || !string.Equals(prepared.pluginHash, selected.pluginHash, StringComparison.OrdinalIgnoreCase) ||
+                !PracticeLoginFilesReady(prepared))
+                throw new IOException("练习组件尚未就绪。请在控制台中重新检查并更新。");
+            return LoginStartInfo(profile, prepared);
+        }
+
 
         internal async Task<string> CheckAvailable(string game, string updateSource, bool looks)
         {

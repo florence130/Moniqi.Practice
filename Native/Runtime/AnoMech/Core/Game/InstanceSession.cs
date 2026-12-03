@@ -51,22 +51,37 @@ public sealed class InstanceSession
         if (refusal is not null) return null;
         
         var init = zone.DutyInitData;
-        if (!Natives.Zone.IsActive) // defensive check, should always be true
+        if (!Natives.Zone.IsActive)
         {
-            AddRsData(init); // need to be done before Enter
+            AddRsData(init);
             if (!Natives.Zone.Enter(zone.TerritoryId, init.EntranceBarrier.Position, zone.AppliesDutySync))
             {
                 refusal = "the zone was not entered (see the log)";
                 return null;
             }
         }
-        world.Map.Enter(zone.TerritoryId);
-        var session = new InstanceSession(world, zone, init.EntranceBarrier.Position - zone.Origin, mode);
-        // Before any action mutates it, so Exit can restore it.
+        else if (!Natives.Zone.IsReady(zone.TerritoryId))
+        {
+            refusal = "a different or unfinished native zone is already active";
+            return null;
+        }
+        return new InstanceSession(world, zone, init.EntranceBarrier.Position - zone.Origin, mode);
+    }
+
+    internal bool IsInitialized { get; private set; }
+    private bool actionsStarted;
+
+    internal bool TryFinishEntry()
+    {
+        if (!Natives.Zone.IsReadyForEntry(Zone.TerritoryId, Zone.DutyInitData.MapEffectSnapshot.Count > 0)
+            || !Natives.BattleCharas.LocalPlayer.Exists) return false;
+        actionsStarted = true;
         Natives.UserActions.OnSessionStart();
-        world.ScenarioOrigin = zone.Origin;
-        session.OpenEntranceBarrier(init.EntranceBarrier);
-        return session;
+        world.Map.Enter(Zone.TerritoryId);
+        world.ScenarioOrigin = Zone.Origin;
+        OpenEntranceBarrier(Zone.DutyInitData.EntranceBarrier);
+        IsInitialized = true;
+        return true;
     }
 
     private static void AddRsData(DutyInitData data)
@@ -146,18 +161,35 @@ public sealed class InstanceSession
     // Back to the inn.
     public void Exit()
     {
-        world.DespawnParty();
-        Dispose();
-        Natives.Zone.Revert();
-        world.Map.Unload();
-        world.ScenarioOrigin = default;
+        try
+        {
+            if (IsInitialized) world.DespawnParty();
+        }
+        finally
+        {
+            try { Dispose(); }
+            finally
+            {
+                try { Natives.Zone.Revert(); }
+                finally
+                {
+                    world.Map.Unload();
+                    world.ScenarioOrigin = default;
+                }
+            }
+        }
     }
 
     // Plugin unload: the native zone's own dispose stops the game while a stay is up.
     public void Dispose()
     {
-        SettleFall();
-        Natives.UserActions.OnSessionEnd();
+        if (IsInitialized) SettleFall();
+        IsInitialized = false;
+        if (actionsStarted)
+        {
+            actionsStarted = false;
+            Natives.UserActions.OnSessionEnd();
+        }
         entranceBarrier?.Despawn();
         entranceBarrier = null;
         entranceBarrierOpenIn = -1f;

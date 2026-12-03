@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using AnoMech.Cn;
@@ -50,8 +49,11 @@ public sealed class Plugin : IDalamudPlugin
     private const string CommandName = "/moniqi";
     private const string LegacyCommandName = "/anomech";
     private const string CommandAlias = "/ano";
-    private bool commandsRegistered;
-    private readonly bool compatibilityOnly;
+    private readonly System.Collections.Generic.List<string> registeredCommands = new();
+    private readonly object lifetime = new();
+    private bool disposed;
+    private bool practiceStarted;
+    private string? practiceUnavailable = "正在初始化练习功能。";
 
     internal static Configuration Config { get; private set; } = null!;
     internal static Game Game { get; private set; } = null!;
@@ -65,9 +67,9 @@ public sealed class Plugin : IDalamudPlugin
     // without a Plugin reference.
     internal static LogManager LogManager { get; private set; } = null!;
     private ClientBridgeWindow BridgeWindow { get; init; } = null!;
-    private FailureBanner? FailureBanner { get; init; }
+    private FailureBanner? FailureBanner { get; set; }
 #if DEBUG
-    private DamageDebugWindow DamageDebugWindow { get; init; }
+    private DamageDebugWindow? DamageDebugWindow { get; set; }
 #endif
 
     [PluginService] internal static INamePlateGui NamePlates { get; private set; } = null!;
@@ -82,177 +84,167 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        var stage = "游戏或卫月版本";
-        try
-        {
-            CnBuildBinding.VerifyCurrentProcess();
-            stage = "国服心跳配置";
-            ZoneControl.VerifyClientCompatibility();
-        }
-        catch (Exception error) when (error is InvalidOperationException or IOException or InvalidDataException or System.Collections.Generic.KeyNotFoundException)
-        {
-            compatibilityOnly = true;
-            Log.Warning($"[Moniqi] Practice unavailable during {stage}: {error.Message}");
-            runtimeControl = new ControlRuntime(CnClientRelease.DescribeCompatibilityFailure(error.Message));
-            try { controlPipe = new ControlPipeServer(runtimeControl); }
-            catch { runtimeControl.Dispose(); throw; }
-            return;
-        }
-        // First, so every subsequent construction step's own logging is captured from the start.
-        DiagnosticLog.Initialize();
         try
         {
             Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-            AnoMech.Core.SimObjects.DebugBotControl.Enabled = Config.BotControlsPlayer;
-
-            LogManager = new LogManager();
-            if (Config.EnableEventLogging) LogManager.Open();
-
-            GameNatives.Install();
-            Game = new Game();
-            Presentation = new PracticePresentation(Game);
-            Practice = new PracticeLoop(Game);
-            Multiplayer = new MultiplayerManager();
-            Runs = new RunController(Game, Multiplayer);
-            using (var process = Process.GetCurrentProcess())
-                localControl = new ExternalControl(PluginInterface.GetPluginConfigDirectory(), process.Id,
-                    process.StartTime.ToUniversalTime().Ticks, record => DiagnosticLog.Info(JsonSerializer.Serialize(record)));
-            if (Config.EnableUserActions) Natives.UserActions.Enable();
-            BridgeWindow = new ClientBridgeWindow(() => runtimeControl);
+            runtimeControl = new ControlRuntime(() => Framework.IsInFrameworkUpdateThread, TimeSpan.FromMilliseconds(100));
+            controlPipe = new ControlPipeServer(runtimeControl);
+            BridgeWindow = new ClientBridgeWindow(() => practiceUnavailable);
             windowSystem.AddWindow(BridgeWindow);
-            FailureBanner = new FailureBanner();
-            windowSystem.AddWindow(FailureBanner);
-#if DEBUG
-            DamageDebugWindow = new DamageDebugWindow(this);
-            windowSystem.AddWindow(DamageDebugWindow);
-#endif
-
-            if (Config.OpenSimMenuOnInn && ZoneControl.IsInInn())
-                BridgeWindow.IsOpen = true;
-
-            CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
-            {
-                HelpMessage = "Open Moniqi client connector. Use the Unity console for practice controls. Subcommands: leave, numbers on|off"
-            });
-            CommandManager.AddHandler(CommandAlias, new CommandInfo(OnCommand)
-            {
-                HelpMessage = "Alias for /moniqi"
-            });
-            CommandManager.AddHandler(LegacyCommandName, new CommandInfo(OnCommand) { HelpMessage = "Alias for /moniqi" });
-            commandsRegistered = true;
-
+            if (!RegisterCommand(CommandName, "打开 Moniqi 客户端连接窗口。"))
+                throw new InvalidOperationException("/moniqi 已被占用。");
+            RegisterCommand(CommandAlias, "Alias for /moniqi");
+            RegisterCommand(LegacyCommandName, "Alias for /moniqi");
             PluginInterface.UiBuilder.Draw += windowSystem.Draw;
-            Framework.Update += OnFrameworkUpdate;
-
             PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
-            ClientState.TerritoryChanged += OnTerritoryChanged;
-            ClientState.Logout += OnLogout;
-            DutyState.DutyStarted += OnDutyStarted;
-            DutyState.DutyWiped += OnDutyWiped;
-            DutyState.DutyCompleted += OnDutyCompleted;
-
-            // Initialize Pointers
-            EventObjectManagerPointers.Initialize();
-            GameMainPointers.Initialize();
-            ModelContainerPointers.Initialize();
-            PacketDispatcherPointers.Initialize();
-            ResolvedStringPointers.Initialize();
-
-            var controlledDuties = new DutyRegistry();
-            combatRuntime = new ClientCombatRuntime(Game);
-            calibrationControl = new CombatCalibrationControl(PluginInterface.GetPluginConfigDirectory());
-            controlledDuties.Register(new AnoMech.Scenarios.Dragonsong.DragonsongControlDuty(Game));
-            controlledDuties.Register(new AnoMech.Scenarios.Fru.FruControlDuty(Game));
-            controlledDuties.Register(new AnoMech.Scenarios.Uwu.UwuControlDuty(Game));
-            controlledDuties.Register(new AnoMech.Scenarios.Training.TrainingControlDuty(Game));
-            runtimeControl = new ControlRuntime(new GameRuntimeControlAdapter(Game, controlledDuties,
-                calibrationControl, combatRuntime), () => Framework.IsInFrameworkUpdateThread, TimeSpan.FromMilliseconds(100));
-            controlPipe = new ControlPipeServer(runtimeControl);
-
-            Log.Information($"===A cool log message from {PluginInterface.Manifest.Name}===");
-            // The diagnostic log's own header is written before any hook exists, so it alone
-            // doesn't prove a load succeeded.
-            DiagnosticLog.Info("[Plugin] constructed OK -- all hooks and pointers initialized.");
+            Framework.Update += InitializePractice;
         }
-        catch (Exception)
+        catch
         {
-            // Dalamud never disposes an instance whose constructor threw; the log writer's open
-            // handle would then block every later load from rotating the active log.
-            Log.Warning("[Plugin] Load failed during construction -- tearing down partial state.");
-            try
-            {
-                Dispose();
-            }
-            catch (Exception teardown)
-            {
-                Log.Warning($"[Plugin] Partial teardown after failed load threw: {teardown.Message}");
-            }
+            Dispose();
             throw;
         }
     }
 
-    // Null-tolerant throughout: the constructor's failure path calls this on a half-built
-    // instance, where anything past the throwing step was never assigned.
-    public void Dispose()
+    private bool RegisterCommand(string command, string help)
     {
-        if (compatibilityOnly)
-        {
-            try { controlPipe?.Dispose(); }
-            finally { runtimeControl?.Dispose(); }
-            return;
-        }
-        try
-        {
-            DisposeSubsystems();
-        }
-        finally
-        {
-            // Dalamud disposes this plugin's hooks once Dispose returns or throws, so a run must be
-            // stopped or lifted by then even when a step above threw. A no-op after a clean Game.Dispose.
-            ZoneControl.Current?.Dispose();
-        }
-
-        // Last, so it captures every other subsystem's teardown logging before the DLL unloads.
-        DiagnosticLog.Shutdown();
+        if (!CommandManager.AddHandler(command, new CommandInfo(OnCommand) { HelpMessage = help })) return false;
+        registeredCommands.Add(command);
+        return true;
     }
 
-    private void DisposeSubsystems()
+    private void InitializePractice(IFramework framework)
     {
-        Presentation?.Dispose();
-        Presentation = null;
-        controlPipe?.Dispose();
-        runtimeControl?.Dispose();
-        calibrationControl?.Dispose();
-        combatRuntime?.Dispose();
-        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
+        lock (lifetime)
+        {
+            Framework.Update -= InitializePractice;
+            if (disposed) return;
+            try
+            {
+                practiceStarted = true;
+                StartPracticeRuntime();
+                practiceUnavailable = (Natives.Zone as UnavailablePracticeZone)?.Reason;
+            }
+            catch (Exception error)
+            {
+                practiceUnavailable = CnClientRelease.DescribeCompatibilityFailure(error.Message);
+                Log.Warning($"[Moniqi] Practice initialization failed: {error}");
+                try { StopPracticeRuntime(); }
+                finally { runtimeControl!.ReportCompatibilityFailure(practiceUnavailable); }
+            }
+        }
+    }
+
+    private void StartPracticeRuntime()
+    {
+        DiagnosticLog.Initialize();
+        AnoMech.Core.SimObjects.DebugBotControl.Enabled = Config.BotControlsPlayer;
+
+        LogManager = new LogManager();
+        if (Config.EnableEventLogging) LogManager.Open();
+
+        GameNatives.Install();
+        Game = new Game();
+        Presentation = new PracticePresentation(Game);
+        Practice = new PracticeLoop(Game);
+        Multiplayer = new MultiplayerManager();
+        Runs = new RunController(Game, Multiplayer);
+        using (var process = Process.GetCurrentProcess())
+            localControl = new ExternalControl(PluginInterface.GetPluginConfigDirectory(), process.Id,
+                process.StartTime.ToUniversalTime().Ticks, record => DiagnosticLog.Info(JsonSerializer.Serialize(record)));
+        if (Config.EnableUserActions) Natives.UserActions.Enable();
+        FailureBanner = new FailureBanner();
+        windowSystem.AddWindow(FailureBanner);
+#if DEBUG
+        DamageDebugWindow = new DamageDebugWindow(this);
+        windowSystem.AddWindow(DamageDebugWindow);
+#endif
+
+        if (Config.OpenSimMenuOnInn && ZoneControl.IsInInn())
+            BridgeWindow.IsOpen = true;
+
+        ClientState.TerritoryChanged += OnTerritoryChanged;
+        ClientState.Logout += OnLogout;
+        DutyState.DutyStarted += OnDutyStarted;
+        DutyState.DutyWiped += OnDutyWiped;
+        DutyState.DutyCompleted += OnDutyCompleted;
+
+        // Initialize Pointers
+        EventObjectManagerPointers.Initialize();
+        GameMainPointers.Initialize();
+        ModelContainerPointers.Initialize();
+        PacketDispatcherPointers.Initialize();
+        ResolvedStringPointers.Initialize();
+
+        var controlledDuties = new DutyRegistry();
+        combatRuntime = new ClientCombatRuntime(Game);
+        calibrationControl = new CombatCalibrationControl(PluginInterface.GetPluginConfigDirectory());
+        controlledDuties.Register(new AnoMech.Scenarios.Dragonsong.DragonsongControlDuty(Game));
+        controlledDuties.Register(new AnoMech.Scenarios.Fru.FruControlDuty(Game));
+        controlledDuties.Register(new AnoMech.Scenarios.Uwu.UwuControlDuty(Game));
+        controlledDuties.Register(new AnoMech.Scenarios.Training.TrainingControlDuty(Game));
+        DiagnosticLog.Info("[Plugin] constructed OK -- all hooks and pointers initialized.");
+        Framework.Update += OnFrameworkUpdate;
+        runtimeControl!.Attach(new GameRuntimeControlAdapter(Game, controlledDuties, calibrationControl, combatRuntime));
+    }
+
+    public void Dispose()
+    {
+        lock (lifetime)
+        {
+            if (disposed) return;
+            disposed = true;
+            Framework.Update -= InitializePractice;
+            PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
+            PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
+            PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
+            foreach (var command in registeredCommands) CommandManager.RemoveHandler(command);
+            try { StopPracticeRuntime(); }
+            finally
+            {
+                windowSystem.RemoveAllWindows();
+                BridgeWindow?.Dispose();
+                try { controlPipe?.Dispose(); }
+                finally { runtimeControl?.Dispose(); }
+            }
+        }
+    }
+
+    private void StopPracticeRuntime()
+    {
+        if (!practiceStarted) return;
+        practiceStarted = false;
         Framework.Update -= OnFrameworkUpdate;
-        PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
-        PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         ClientState.TerritoryChanged -= OnTerritoryChanged;
         ClientState.Logout -= OnLogout;
         DutyState.DutyStarted -= OnDutyStarted;
         DutyState.DutyWiped -= OnDutyWiped;
         DutyState.DutyCompleted -= OnDutyCompleted;
-
-        windowSystem.RemoveAllWindows();
-
-        TimelineDebug.Shutdown();
-        Multiplayer?.Dispose();
-        Game?.Dispose();
-        Natives.Dispose();
-        LogManager?.Dispose();
-        BridgeWindow?.Dispose();
-        FailureBanner?.Dispose();
-#if DEBUG
-        DamageDebugWindow?.Dispose();
-#endif
-
-        if (commandsRegistered)
+        try
         {
-            CommandManager.RemoveHandler(CommandName);
-            CommandManager.RemoveHandler(CommandAlias);
-            CommandManager.RemoveHandler(LegacyCommandName);
+            if (FailureBanner != null) windowSystem.RemoveWindow(FailureBanner);
+#if DEBUG
+            if (DamageDebugWindow != null) windowSystem.RemoveWindow(DamageDebugWindow);
+#endif
+            Presentation?.Dispose();
+            Presentation = null;
+            calibrationControl?.Dispose();
+            combatRuntime?.Dispose();
+            TimelineDebug.Shutdown();
+            Multiplayer?.Dispose();
+            Game?.Dispose();
+            Natives.Dispose();
+            LogManager?.Dispose();
+            FailureBanner?.Dispose();
+#if DEBUG
+            DamageDebugWindow?.Dispose();
+#endif
+        }
+        finally
+        {
+            try { ZoneControl.Current?.Dispose(); }
+            finally { DiagnosticLog.Shutdown(); }
         }
     }
 
@@ -396,7 +388,8 @@ public sealed class Plugin : IDalamudPlugin
                     localControl.Complete(accepted, true, JsonSerializer.Serialize(new
                     {
                         Build = typeof(Plugin).Assembly.GetName().Version!.ToString(), GameVersion = CnClientRelease.Current.GameVersion,
-                        Status = Game.Zone == null && !NativePetRetirementState.Capture().Clear ? "Stopping" : Game.Status.ToString(), Zone = Game.Zone?.Name,
+                        Status = Game.Zone != null && !Game.ZoneReady ? "Entering" :
+                            Game.Zone == null && !NativePetRetirementState.Capture().Clear ? "Stopping" : Game.Status.ToString(), Zone = Game.Zone?.Name,
                         Scenario = Game.ActiveScenario?.Name, Game.Paused,
                         Dsr = Game.ActiveScenario is AnoMech.Scenarios.Dsr.DsrScenario activeDsr ? new
                         {
@@ -471,7 +464,7 @@ public sealed class Plugin : IDalamudPlugin
                         IsContained = ZoneControl.Current?.IsContained ?? false,
                         KeepaliveReady = ZoneControl.Current?.KeepaliveReady ?? false,
                         KeepaliveRevoked = ZoneControl.Current?.KeepaliveRevoked ?? false,
-                        StartBlockedReason = ZoneControl.StartBlockedReason(out _),
+                        StartBlockedReason = Natives.Zone.StartBlockedReason(out _),
                     }));
                     break;
                 case PracticeControlAction.Enter:
@@ -538,10 +531,12 @@ public sealed class Plugin : IDalamudPlugin
 
     private void ExecuteCommand(string command, string args)
     {
+        if (disposed) return;
         switch (args.Trim())
         {
             case "leave":
-                Runs.Leave();
+                if (practiceUnavailable is { } reason) ChatGui.Print($"[Moniqi] {reason}");
+                else Runs.Leave();
                 break;
             // Dragonsong's FFLogs numbers and the bots' fight (Sources/DSR-SIM-PLAN.md); read at the
             // next phase start.

@@ -34,8 +34,8 @@ public sealed class ControlRuntime : IDisposable
         public CommandReceipt Receipt = new() { commandId = id, action = command.action, status = "queued", generation = generation };
     }
     private readonly object gate = new();
-    private readonly IRuntimeControlAdapter? adapter;
-    private readonly Func<bool>? onFramework;
+    private IRuntimeControlAdapter? adapter;
+    private readonly Func<bool> onFramework;
     private readonly TimeSpan snapshotInterval;
     private readonly Func<TimeSpan> clock = () => Stopwatch.GetElapsedTime(0);
     private TimeSpan? nextSnapshot;
@@ -45,7 +45,11 @@ public sealed class ControlRuntime : IDisposable
     private readonly Queue<Entry> queue = new();
     private readonly Queue<(Entry Entry, ControlOutcome Outcome)> completions = new();
     private readonly string runtimeId = Guid.NewGuid().ToString("D");
-    private RuntimeSnapshot published = new() { state = "unavailable", blockReason = "Waiting for the Framework snapshot." };
+    private RuntimeSnapshot published = new()
+    {
+        state = "starting", blockReason = "正在初始化练习功能。",
+        pluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString(),
+    };
     private Entry? active;
     private long generation = 1;
     private long adapterRevision;
@@ -54,21 +58,45 @@ public sealed class ControlRuntime : IDisposable
     public const int MaximumQueue = 64;
 
     public ControlRuntime(IRuntimeControlAdapter adapter, Func<bool> onFramework, TimeSpan snapshotInterval = default, Func<TimeSpan>? clock = null)
+        : this(onFramework, snapshotInterval, clock) => Attach(adapter);
+
+    internal ControlRuntime(Func<bool> onFramework, TimeSpan snapshotInterval = default, Func<TimeSpan>? clock = null)
     {
         if (snapshotInterval < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(snapshotInterval));
-        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter)); this.onFramework = onFramework; this.snapshotInterval = snapshotInterval;
+        this.onFramework = onFramework ?? throw new ArgumentNullException(nameof(onFramework));
+        this.snapshotInterval = snapshotInterval;
         if (clock != null) this.clock = clock;
-        published.runtimeId = runtimeId; published.generation = generation;
+        published.runtimeId = runtimeId;
+        published.generation = generation;
     }
 
-    internal ControlRuntime(string compatibilityReason)
+    internal void Attach(IRuntimeControlAdapter readyAdapter)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(compatibilityReason);
-        published = new RuntimeSnapshot
+        ArgumentNullException.ThrowIfNull(readyAdapter);
+        lock (gate)
         {
-            runtimeId = runtimeId, generation = generation, state = "compatibility",
-            pluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString(), blockReason = compatibilityReason,
-        };
+            RequireStarting();
+            adapter = readyAdapter;
+        }
+    }
+
+    internal void ReportCompatibilityFailure(string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        lock (gate)
+        {
+            RequireStarting();
+            published.state = "compatibility";
+            published.blockReason = reason;
+            published.generation = ++generation;
+        }
+    }
+
+    private void RequireStarting()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (adapter != null || published.state != "starting")
+            throw new InvalidOperationException("Practice initialization has already finished.");
     }
 
     private RuntimeSnapshot CaptureSnapshot(IRuntimeControlAdapter adapter)
@@ -84,9 +112,13 @@ public sealed class ControlRuntime : IDisposable
 
     public void Tick()
     {
-        if (adapter == null) return;
-        if (onFramework?.Invoke() != true) throw new InvalidOperationException("Control execution requires the Framework thread.");
-        lock (gate) if (disposed) return;
+        IRuntimeControlAdapter adapter;
+        lock (gate)
+        {
+            if (disposed || this.adapter == null) return;
+            adapter = this.adapter;
+        }
+        if (!onFramework()) throw new InvalidOperationException("Control execution requires the Framework thread.");
         RuntimeSnapshot observed;
         try
         {
@@ -110,7 +142,8 @@ public sealed class ControlRuntime : IDisposable
         Entry? next = null;
         lock (gate)
         {
-            if (adapter.Revision != adapterRevision) { adapterRevision = adapter.Revision; generation++; }
+            if (disposed) return;
+            if (published.state == "starting" || adapter.Revision != adapterRevision) { adapterRevision = adapter.Revision; generation++; }
             while (completions.TryDequeue(out var result))
             {
                 if (active != result.Entry || active.Receipt.status != "executing") continue;
@@ -177,7 +210,7 @@ public sealed class ControlRuntime : IDisposable
                     : Reply(false, "unknown", "No command with this id is known in this runtime.");
             }
             if (request.operation != "command" || request.command == null) return Reply(false, "operation", "Unsupported operation.");
-            if (adapter == null) return Reply(false, "unavailable", published.blockReason);
+            if (adapter == null || published.state == "starting") return Reply(false, "unavailable", published.blockReason);
             var id = requestGuid.ToString("D");
             ControlCommand command;
             string fingerprint;

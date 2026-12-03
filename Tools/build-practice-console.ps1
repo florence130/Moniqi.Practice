@@ -1,4 +1,4 @@
-﻿param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice')
+param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 function Write-Package([string[]]$Files, [string]$Destination) {
@@ -23,8 +23,12 @@ $release=Join-Path $BuildRoot 'PracticeConsole'
 if (!$FrameworkDirectory) { $FrameworkDirectory=Join-Path $PSScriptRoot 'NativeHostCN/Dalamud' }
 $clientBuild=Get-Content -Raw -LiteralPath (Join-Path $root 'Native/Runtime/AnoMech/Cn/cn-client-build.json') | ConvertFrom-Json
 $reference = $clientBuild.KeepaliveReference
-if (!$reference -or $reference.ExecutableSha256 -notmatch '^[a-fA-F0-9]{64}$' -or !$reference.GameVersion -or ([int]$reference.Opcode -lt 1 -or [int]$reference.Opcode -gt 65535)) { throw 'Invalid CN keepalive reference in client build data.' }
-if ($reference.ExecutableSha256 -ne $clientBuild.ExecutableSha256) { Write-Warning "Diagnostic build: the verified keepalive profile is for $($reference.GameVersion). Practice entry is unavailable on $($clientBuild.GameVersion)." }
+if (!$reference -or $reference.PacketContract -ne 'cn-zoneup-48-v1' -or $reference.ExecutableSha256 -notmatch '^[a-fA-F0-9]{64}$' -or !$reference.GameVersion -or ([int]$reference.Opcode -lt 1 -or [int]$reference.Opcode -gt 65535)) { throw 'Invalid CN keepalive reference in client build data.' }
+if ($reference.ExecutableSha256 -ne $clientBuild.ExecutableSha256) {
+    $reason = "The practice profile is for $($reference.GameVersion). The target is $($clientBuild.GameVersion) and its executable fingerprint differs."
+    if (!$DiagnosticBuild) { throw "Cannot package a playable release. $reason" }
+    Write-Warning "Diagnostic build only. $reason"
+}
 $metaText=[IO.File]::ReadAllText((Join-Path $FrameworkDirectory 'version.json'))
 $meta=$metaText | ConvertFrom-Json
 $frameworkGameVersion = if ($clientBuild.FrameworkGameVersion) { $clientBuild.FrameworkGameVersion } else { $clientBuild.GameVersion }

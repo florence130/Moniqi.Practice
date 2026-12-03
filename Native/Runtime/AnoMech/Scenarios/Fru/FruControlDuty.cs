@@ -88,7 +88,7 @@ public sealed class FruControlDuty : IControlDuty
 
     public void Enter(Action<ControlOutcome> completed)
     {
-        if (OwnsCurrentSession) { completed(new(true, "Already in Futures Rewritten")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in Futures Rewritten")); return; }
         game.ZoneIn(FruZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered Futures Rewritten")));
     }
 

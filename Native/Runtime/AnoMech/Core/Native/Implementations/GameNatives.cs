@@ -8,6 +8,7 @@ internal static class GameNatives
 {
     public static void Install()
     {
+        Natives.Zone = ZoneControl.CreateForCurrentClient();
         Natives.Data = new GameData();
         Natives.BattleCharas = new BattleCharas();
         Natives.EventObjects = new EventObjects();
@@ -15,7 +16,6 @@ internal static class GameNatives
         Natives.UserActions = new UserActions.UserActions(Natives.PlayerInput);
         Natives.TimelinePreload = new ActionTimelinePreload();
         Natives.MapEffects = new MapEffects();
-        Natives.Zone = new ZoneControl();
         Natives.Layout = new LayoutFunctions();
         Natives.Director = new InstanceContentDirector();
         Natives.Rsv = new RsvFunctions();

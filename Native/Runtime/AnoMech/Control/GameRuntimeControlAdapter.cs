@@ -28,6 +28,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     private ControlOutcome? result;
     private PracticeJobPreparationCommand? practiceJobCommand;
     private DateTime deadline;
+    private long operationId;
     private object? zoneIdentity, runIdentity, scenarioIdentity;
     private string phaseIdentity = "";
     private bool endedIdentity;
@@ -79,7 +80,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     {
         if (completed != null) throw new InvalidOperationException("Another runtime operation is still executing.");
         completed = callback; readiness = ready; result = null; deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        try { submit(outcome => result = outcome); }
+        var operation = ++operationId;
+        try { submit(outcome => { if (operation == operationId && completed != null) result = outcome; }); }
         catch
         {
             completed = null; readiness = null; result = null;
@@ -99,7 +101,12 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         {
             case "enter":
                 RequireAvailable(duty, command.phaseId, false);
-                if (duty!.OwnsCurrentSession != true) combat?.CaptureBeforeEntry();
+                if (!duty!.OwnsCurrentSession)
+                {
+                    if (Natives.Zone.StartBlockedReason(out var settling) is { } blocked && settling == null)
+                        throw new InvalidOperationException(blocked);
+                    combat?.CaptureBeforeEntry();
+                }
                 Await(callback, () => duty!.OwnsCurrentSession && WorldReady(), done => duty!.Enter(done));
                 break;
             case "start": case "jump": case "restart":
@@ -287,13 +294,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         if (phaseRequired && !info.phases.Any(p => p.id == phaseId && p.available)) throw new InvalidOperationException("The requested phase preset is unavailable.");
     }
 
-    private unsafe bool WorldReady()
-    {
-        if (game.Zone == null || ZoneControl.Current?.IsContained != true || !game.World.Map.IsInInstance) return false;
-        var main = GameMain.Instance();
-        return main != null && main->CurrentTerritoryTypeId == game.Zone.TerritoryId
-            && main->TransitionTerritoryTypeId == game.Zone.TerritoryId && main->TerritoryLoadState == 2 && main->TerritoryTransitionState == 2;
-    }
+    private bool WorldReady() => game.ZoneReady;
 
     private SimCharacter[] Actors() => game.World.Party.AllMembers().Concat(game.World.Children.OfType<SimCharacter>())
         .Where(a => a.Proxy is { Exists: true }).Distinct().Take(128).ToArray();
@@ -366,9 +367,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         var active = duties.Active;
         var catalog = duties.Describe();
         var retirements = NativePetRetirementState.Capture();
-        var entryBlock = retirements.BlockReason ?? (game.Zone == null ? ZoneControl.StartBlockedReason(out _) ?? "" : "");
-        if (game.Zone == null && entryBlock.Length == 0 && ZoneControl.Current is { KeepaliveReady: false })
-            entryBlock = "等待旅馆内正常在线心跳后再进入本地练习。";
+        var zone = Natives.Zone;
+        var entryBlock = retirements.BlockReason ?? (game.Zone == null ? zone.StartBlockedReason(out _) ?? "" : "");
         var capabilities = new List<string> { "command.leave", "command.setInvincible", "command.setSpeed" };
         if (WorldReady() && game.Mode == SessionMode.Local && Plugin.Presentation != null) capabilities.Add("command.setPresentation");
         if (combat?.PlayerAiEnabled == true || completed == null && WorldReady() && combat?.CanEnablePlayerAi == true)
@@ -401,7 +401,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         if (CanValidatePracticeAdloquium) capabilities.Add("command.validatePracticeAdlo");
         if (completed == null && game.Zone == null && combat != null) capabilities.Add("command.validateAllJobs");
         if (catalog.Any(d => d.available) && entryBlock.Length == 0) capabilities.Add("command.enter");
-        if (catalog.Any(d => d.available && d.phases.Any(p => p.available)))
+        if (zone is not UnavailablePracticeZone && catalog.Any(d => d.available && d.phases.Any(p => p.available)))
             capabilities.AddRange(["command.start", "command.restart", "command.jump"]);
         if (WorldReady() && Actors().Any(a => a is SimNpc)) capabilities.AddRange(["command.setNpc", "npc.move", "npc.rotate"]);
         if (WorldReady() && Actors().Any(a => a is SimPartyNpc)) capabilities.Add("npc.ai");
@@ -416,7 +416,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         return new RuntimeSnapshot
         {
             pluginVersion = typeof(Plugin).Assembly.GetName().Version!.ToString(), loggedIn = Plugin.ClientState.IsLoggedIn, busy = completed != null,
-            state = game.Zone == null ? (ZoneControl.Current?.IsContained == true || !retirements.Clear ? "stopping" : "offline") : !WorldReady() ? "entering" : game.ActiveScenario != null ? game.Paused ? "paused" : "running" : "ready",
+            state = zone is UnavailablePracticeZone ? "compatibility" : game.Zone == null ? (ZoneControl.Current?.IsContained == true || !retirements.Clear ? "stopping" : "offline") : !WorldReady() ? "entering" : game.ActiveScenario != null ? game.Paused ? "paused" : "running" : "ready",
             blockReason = entryBlock,
             dutyId = active?.Describe().id ?? "", phaseId = active?.CurrentPhaseId ?? "", elapsed = game.ActiveScenario == null ? 0 : game.LastRun?.ElapsedSeconds ?? 0,
             damageMeter = game.World.SimEvents.Meter.Capture(game.World.Events.Elapsed),

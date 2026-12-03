@@ -16,7 +16,7 @@ internal static class CnBuildBinding
             throw new InvalidOperationException("当前卫月的 FFXIVClientStructs.dll 与 Moniqi 验证的文件不匹配。");
     }
 
-    internal static void VerifyCurrentProcess()
+    internal static string VerifyCurrentProcess()
     {
         VerifyDalamud(typeof(Dalamud.Plugin.Services.IClientState).Assembly.Location);
         using var process = Process.GetCurrentProcess();
@@ -24,8 +24,9 @@ internal static class CnBuildBinding
         var ffcs = typeof(FFXIVClientStructs.FFXIV.Client.Game.Character.Character).Assembly;
         using var executableStream = File.OpenRead(executable);
         using var ffcsStream = File.OpenRead(ffcs.Location);
-        Validate(Path.GetFileName(executable), Convert.ToHexString(SHA256.HashData(executableStream)),
-            Convert.ToHexString(SHA256.HashData(ffcsStream)));
+        var executableHash = Convert.ToHexString(SHA256.HashData(executableStream));
+        Validate(Path.GetFileName(executable), executableHash, Convert.ToHexString(SHA256.HashData(ffcsStream)));
+        return executableHash;
     }
 
     internal static void ValidateDalamudHash(string hash)

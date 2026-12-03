@@ -125,14 +125,10 @@ namespace Moniqi.Desktop
                 } 
         }
         static string FrameworkFolder(string profile, ReleaseInfo selected) => Path.Combine(profile,"moniqi-framework",selected.frameworkVersion);
-        static ProcessStartInfo LoginStartInfo(string profile)
+        static ProcessStartInfo LoginStartInfo(string profile, ReleaseInfo selected)
         {
-            var launcher=PinnedLauncher(profile);
-            var selected=ReadInstalledRelease(profile) ?? ReleaseInfo.Read();
-            selected.Validate();
-            var framework=FrameworkFolder(profile, selected);
-            if(!LauncherReady(launcher) || !FrameworkReady(framework, selected))
-                throw new IOException("练习登录组件尚未就绪，请在控制台点击「一键检查并更新」。");
+            var launcher = PinnedLauncher(profile);
+            var framework = FrameworkFolder(profile, selected);
             DalamudRepository.Configure(profile, selected.version, selected.Repository, true);
             var runner=Path.Combine(framework,"Dalamud.Injector.exe");
             var start=new ProcessStartInfo(launcher) {
@@ -143,7 +139,7 @@ namespace Moniqi.Desktop
             start.EnvironmentVariables["XL_NOAUTOUPDATE"]="true";
             return start;
         }
-        internal static void StartPracticeLogin() { using(Process.Start(LoginStartInfo(DefaultProfile))) {} }
+
         internal static bool MakeShortcut(string profile,string shortcutPath,bool replaceOnlyPractice=false)
         {
             var shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
@@ -164,7 +160,7 @@ namespace Moniqi.Desktop
                 shortcut.TargetPath=desktop;
                 shortcut.WorkingDirectory=Path.GetDirectoryName(desktop);
                 shortcut.Arguments=LoginArgument;
-                shortcut.Description="使用独立的国服练习配置和匹配版本的卫月登录。";
+                shortcut.Description="登录前检查游戏和练习组件，必要时安装已适配版本。";
                 shortcut.Save();
                 return true;
             }

@@ -16,7 +16,7 @@ public sealed class PracticeCompatibilityConnectionTests
     public async Task DiagnosticPluginAnswersAcrossReconnectsWithoutSchedulingPractice()
     {
         const string reason = "国服心跳配置尚未通过 Moniqi 兼容检查。";
-        using var runtime = new ControlRuntime(reason);
+        using var runtime = new ControlRuntime(() => true);
         var name = "moniqi-compat-test-" + Guid.NewGuid().ToString("N");
         using var server = new ControlPipeServer(runtime, name);
         await server.Ready.WaitAsync(TimeSpan.FromSeconds(5));
@@ -36,6 +36,11 @@ public sealed class PracticeCompatibilityConnectionTests
                 var stale = await Exchange(pipe, Request("status", previousSession), timeout.Token);
                 Assert.That(stale.code, Is.EqualTo("session"));
                 Assert.That(hello.snapshot.runtimeId, Is.EqualTo(runtimeId));
+            }
+            else
+            {
+                Assert.That(hello.snapshot.state, Is.EqualTo("starting"));
+                runtime.ReportCompatibilityFailure(reason);
             }
             previousSession = hello.session;
             runtimeId = hello.snapshot.runtimeId;
@@ -58,6 +63,56 @@ public sealed class PracticeCompatibilityConnectionTests
             Assert.That((await Exchange(pipe, receipt, timeout.Token)).code, Is.EqualTo("unknown"));
         }
         Assert.That(runtime.SnapshotsCaptured, Is.Zero);
+    }
+
+    private sealed class PracticeAdapter : IRuntimeControlAdapter
+    {
+        public long Revision => 0;
+        public int Starts { get; private set; }
+        public RuntimeSnapshot Capture() => new() { state = "ready", capabilities = ["command.start"] };
+        public void Tick() { }
+        public void Begin(ControlCommand command, Action<ControlOutcome> completed)
+        {
+            Starts++;
+            completed(new(true, "started"));
+        }
+    }
+
+    [Test]
+    public async Task ConnectedConsoleCanStartPracticeAfterTheFirstSnapshotOnTheSamePipe()
+    {
+        using var runtime = new ControlRuntime(() => true);
+        var name = "moniqi-startup-test-" + Guid.NewGuid().ToString("N");
+        using var server = new ControlPipeServer(runtime, name);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await server.Ready.WaitAsync(timeout.Token);
+        using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await pipe.ConnectAsync(timeout.Token);
+        var hello = await Exchange(pipe, Request("hello"), timeout.Token);
+        Task<ControlResponse> Start(long generation)
+        {
+            var request = Request("command", hello.session);
+            request.command = new() { action = "start", runtimeId = hello.snapshot.runtimeId, expectedGeneration = generation };
+            return Exchange(pipe, request, timeout.Token);
+        }
+
+        Assert.That(hello.snapshot.state, Is.EqualTo("starting"));
+        Assert.That((await Start(hello.snapshot.generation)).receipt, Is.Null);
+        var adapter = new PracticeAdapter();
+        runtime.Attach(adapter);
+        Assert.That((await Start(hello.snapshot.generation)).code, Is.EqualTo("unavailable"));
+        runtime.Tick();
+        var ready = await Exchange(pipe, Request("status", hello.session), timeout.Token);
+        Assert.That(ready.session, Is.EqualTo(hello.session));
+        Assert.That(ready.snapshot.runtimeId, Is.EqualTo(hello.snapshot.runtimeId));
+        Assert.That(ready.snapshot.state, Is.EqualTo("ready"));
+        Assert.That((await Start(hello.snapshot.generation)).code, Is.EqualTo("rejected"));
+        Assert.That((await Start(ready.snapshot.generation)).code, Is.EqualTo("queued"));
+        runtime.Tick();
+        Assert.That(adapter.Starts, Is.EqualTo(1));
+        runtime.Dispose();
+        Assert.That((await Exchange(pipe, Request("status", hello.session), timeout.Token)).code, Is.EqualTo("closed"));
+        Assert.Throws<ObjectDisposedException>(() => runtime.Attach(adapter));
     }
 
     private static ControlRequest Request(string operation, string session = "") => new()

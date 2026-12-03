@@ -24,7 +24,7 @@ public sealed class DsrControlDuty(Game game, Func<bool>? entryReady = null, Fun
     public void Enter(Action<ControlOutcome> completed)
     {
         if (!entryReady()) { Refuse(completed); return; }
-        if (OwnsCurrentSession) { completed(new(true, "Already in DSR")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in DSR")); return; }
         game.ZoneIn(DsrZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered DSR")));
     }
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
