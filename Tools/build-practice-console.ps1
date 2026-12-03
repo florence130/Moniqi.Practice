@@ -1,4 +1,4 @@
-﻿param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory)
+﻿param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if (!$BuildRoot) { $BuildRoot=Join-Path $root 'Builds' }
@@ -6,7 +6,7 @@ $qa=Join-Path $BuildRoot 'PracticeConsoleQA'
 $release=Join-Path $BuildRoot 'PracticeConsole'
 New-Item -ItemType Directory -Force $qa,$release | Out-Null
 if (!$PluginDirectory) {
-    & (Join-Path $PSScriptRoot 'AnoMechReuse/integration/Build-SinglePathCandidate.ps1') -ValidationRoot (Join-Path $qa 'native')
+    & (Join-Path $PSScriptRoot 'AnoMechReuse/integration/Build-SinglePathCandidate.ps1') -ValidationRoot (Join-Path $qa 'native') -DalamudPath $FrameworkDirectory
     $PluginDirectory=Join-Path $qa 'native/single-path-candidate'
 }
 if ($PluginUrl -and ([uri]$PluginUrl).Scheme -ne 'https') { throw 'PluginUrl must be HTTPS.' }
@@ -22,7 +22,12 @@ $clientBuild=Get-Content -Raw -LiteralPath (Join-Path $root 'Native/Runtime/AnoM
 if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -ne $clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
 $manifest.Name = 'Moniqi 副本练习室'
 $manifest.Author = 'Moniqi（基于 Anomek 的 AnoMech）'
-$manifest.PSObject.Properties.Remove('RepoUrl')
+if ($GitHubRepository) {
+    if ($GitHubRepository -notmatch '\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\z' -or $GitHubRepository.Split('/')[1] -in '.','..') { throw 'Use a GitHub owner/repository name.' }
+    $manifest.RepoUrl = "https://github.com/$GitHubRepository"
+    if (!$UpdateBaseUrl) { $UpdateBaseUrl = "https://raw.githubusercontent.com/$GitHubRepository/updates" }
+    if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi.Practice.zip" }
+} else { $manifest.PSObject.Properties.Remove('RepoUrl') }
 $manifest.Description = '使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。'
 $manifest.Punchline = '本地副本练习与小队伤害统计'
 $manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $stage.FullName 'Moniqi.Practice.json')
@@ -37,7 +42,8 @@ if ($meta.SupportedGameVer -ne $frameworkGameVersion -or $meta.downloadUrl -notm
 $archiveHash=$Matches[1].ToUpperInvariant()
 if ((Get-FileHash (Join-Path $FrameworkDirectory 'Dalamud.dll')).Hash -ne $clientBuild.DalamudSha256 -or (Get-FileHash (Join-Path $FrameworkDirectory 'FFXIVClientStructs.dll')).Hash -ne $clientBuild.FfcsSha256) { throw 'Framework DLLs differ from the client contract.' }
 $pluginHash=(Get-FileHash $payload).Hash
-[ordered]@{revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
+$appearance = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/appearance-packages.json') | ConvertFrom-Json
+[ordered]@{appearance=$appearance;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}

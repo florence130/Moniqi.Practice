@@ -13,6 +13,18 @@ namespace Moniqi.Desktop
 {
     internal sealed partial class ReleaseInfo
     {
+        public sealed class AppearancePackage
+        {
+            public string version { get; set; }
+            public string sha256 { get; set; }
+        }
+        public Dictionary<string, AppearancePackage> appearance { get; set; }
+        internal Dictionary<string, AppearancePackage> AppearanceComponents() => appearance ?? LegacyAppearance;
+        private static readonly Dictionary<string, AppearancePackage> LegacyAppearance = new Dictionary<string, AppearancePackage>
+        {
+            { "Penumbra", new AppearancePackage { version = "1.7.2.4", sha256 = "C1C9061213BF14D18DC9C22DA03ECFC64364F7443951ACA3067FFDFE8109CBCC" } },
+            { "Glamourer", new AppearancePackage { version = "1.7.1.6", sha256 = "6B32A97DDD46CD189C2E10D9ABACBC00C8E622A0BBCA4A3B2E6A222D209ED3C7" } }
+        };
         public long revision { get; set; }
         public string gameVersion { get; set; }
         public string gameHash { get; set; }
@@ -48,6 +60,10 @@ namespace Moniqi.Desktop
                 !files.Values.Concat(new[]{pluginHash,gameHash,frameworkArchive,frameworkHashList,frameworkDll,structsDll}).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
                 string.IsNullOrWhiteSpace(frameworkMetadata) || !FrameworkMatches(frameworkMetadata))
                 throw new InvalidDataException("发布清单不完整，或其中的组件版本不一致。");
+            if (appearance != null && (appearance.Count != LegacyAppearance.Count || appearance.Any(p =>
+                !LegacyAppearance.ContainsKey(p.Key) || p.Value == null || !Version.TryParse(p.Value.version, out var v) ||
+                v.Revision < 0 || p.Value.version != v.ToString() || !Regex.IsMatch(p.Value.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))))
+                throw new InvalidDataException("职业装依赖的版本或校验值无效。");
             if (!string.IsNullOrWhiteSpace(pluginUrl)) Https(pluginUrl);
             if (!string.IsNullOrWhiteSpace(updateBaseUrl)) Https(updateBaseUrl);
         }
@@ -107,9 +123,8 @@ namespace Moniqi.Desktop
                 return ReleaseInfo.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             }
         }
-        internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress)
+        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string updateSource)
         {
-            var version = ReadGameVersion(game);
             var installed = ReadInstalledRelease(profile);
             var selected = release.gameVersion == version ? release : null;
             if (installed?.gameVersion == version && (selected == null || installed.revision > selected.revision)) selected = installed;
@@ -119,7 +134,6 @@ namespace Moniqi.Desktop
             var local = Path.GetFullPath(Path.Combine(bundle, "..", "practice-updates"));
             ReleaseInfo offered;
             Uri feed = null;
-            progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
             if (string.IsNullOrWhiteSpace(source))
             {
                 var path = Path.Combine(local, version + ".json");
@@ -140,9 +154,44 @@ namespace Moniqi.Desktop
                     selected = offered;
                     var relative = "packages/" + offered.pluginHash.ToLowerInvariant() + "/";
                     if (feed == null) packageDir = Path.Combine(local, relative.Replace('/',Path.DirectorySeparatorChar));
-                    else packageUrl = new Uri(feed, relative + "Moniqi.Practice.zip").AbsoluteUri;
+                    else packageUrl = string.IsNullOrWhiteSpace(offered.pluginUrl)
+                        ? new Uri(feed, relative + "Moniqi.Practice.zip").AbsoluteUri : offered.pluginUrl;
                 }
             }
+            return (selected, packageDir, packageUrl);
+        }
+
+        internal async Task<string> CheckAvailable(string game, string updateSource, bool looks)
+        {
+            var version = ReadGameVersion(game);
+            var offer = await ResolveRelease(version, updateSource).ConfigureAwait(false);
+            var selected = offer.selected;
+            if (selected == null) return "当前更新源没有适配游戏 " + version + " 的练习包。";
+            if (!Matches(game, selected.gameHash)) return "游戏文件与版本 " + version + " 的发布清单不匹配。";
+            var updates = new List<string>();
+            var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected);
+            var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
+            var installed = ReadInstalledRelease(profile);
+            if (installed?.revision != selected.revision || !selected.files.All(p => verifier.InstalledFileMatches(plugin, p.Key, p.Value)))
+                updates.Add("Moniqi.Practice " + selected.version);
+            if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
+            if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
+            if (looks)
+                foreach (var dependency in selected.AppearanceComponents())
+                {
+                    var currentVersion = InstalledDependency(dependency.Key, out _);
+                    if (currentVersion == null || currentVersion < Version.Parse(dependency.Value.version))
+                        updates.Add(dependency.Key + " " + dependency.Value.version);
+                }
+            return updates.Count == 0 ? "游戏 " + version + " 的练习组件已是适配版本。"
+                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查并更新」安装。";
+        }
+
+        internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress)
+        {
+            var version = ReadGameVersion(game);
+            progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
+            var (selected, packageDir, packageUrl) = await ResolveRelease(version, updateSource).ConfigureAwait(false);
             if (selected == null)
             {
                 if (looks)

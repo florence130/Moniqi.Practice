@@ -74,7 +74,7 @@ namespace Moniqi.Desktop
             Alias.Text=settings.alias; GamePath.Text=settings.game; PluginUrl.Text=settings.url; UpdateSource.Text=settings.updateSource;
             if(string.IsNullOrEmpty(GamePath.Text))try {using(var process=Process.GetProcessesByName("ffxiv_dx11").FirstOrDefault())GamePath.Text=process?.MainModule?.FileName??"";}catch(System.ComponentModel.Win32Exception){}
             initialized=true; Theme.SelectedIndex=Math.Max(0,Math.Min(2,settings.theme)); SelectPage(0);
-            timer.Tick+=(s,e)=>Refresh(); Loaded+=(s,e)=>{client.Connect();timer.Start();Refresh();};
+            timer.Tick+=(s,e)=>Refresh(); Loaded+=async (s,e)=>{client.Connect();timer.Start();Refresh();await CheckUpdatesOnOpen();};
             Closing+=(s,e)=>{if(installing){e.Cancel=true;InstallStatus.Text="安装进行中，完成后即可关闭。";SelectPage(2);}};
             Closed+=(s,e)=>{timer.Stop();client.Dispose();overlay?.Close();Save();};
         }
@@ -250,9 +250,30 @@ namespace Moniqi.Desktop
         }
         private void OpenLauncher(object sender,RoutedEventArgs e)
         {try{Clipboard.SetText("https://ottercorp.github.io/");InstallStatus.Text="已复制国服启动器官网地址。";}catch(System.Runtime.InteropServices.ExternalException){InstallStatus.Text="国服启动器官网 https://ottercorp.github.io/";}}
+        private async Task CheckUpdatesOnOpen()
+        {
+            var path = GamePath.Text.Trim();
+            if (!File.Exists(path)) return;
+            var source = UpdateSource.Text.Trim();
+            bool looks = InstallLooks.IsChecked == true;
+            InstallStatus.Text = "正在检查适配当前游戏的组件…";
+            string message;
+            try
+            {
+                message = await Task.Run(() => {
+                    var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile,
+                        Path.Combine(EnvironmentInstaller.DataPath, "downloads"), AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
+                    return installer.CheckAvailable(path, source, looks);
+                });
+            }
+            catch (Exception ex) { message = "自动检查未完成 · " + ex.GetBaseException().Message; }
+            if (IsLoaded && !manualUpdateStarted && path == GamePath.Text.Trim() && source == UpdateSource.Text.Trim() && looks == (InstallLooks.IsChecked == true))
+                InstallStatus.Text = message;
+        }
+        private bool manualUpdateStarted;
         private async void InstallClicked(object sender,RoutedEventArgs e)
         {
-            if(installing)return;installing=true;Install.IsEnabled=false;Save();var path=GamePath.Text.Trim();var url=PluginUrl.Text.Trim();var looks=InstallLooks.IsChecked==true;var source=UpdateSource.Text;
+            if(installing)return;manualUpdateStarted=true;installing=true;Install.IsEnabled=false;Save();var path=GamePath.Text.Trim();var url=PluginUrl.Text.Trim();var looks=InstallLooks.IsChecked==true;var source=UpdateSource.Text;
             var progress=new Progress<string>(text=>InstallStatus.Text=text);
             try
             {
@@ -269,7 +290,7 @@ namespace Moniqi.Desktop
                 settings.launcher=launcher;Save();
                 var desktop=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"国服副本练习.lnk");
                 if(!EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.DefaultProfile,desktop,true)){InstallStatus.Text="组件已就位。请点击「打开练习登录」或另存练习入口。";return;}
-                InstallStatus.Text="练习环境已就绪。下次从桌面「国服副本练习」登录时会使用此版本。";
+                InstallStatus.Text="练习组件已安装。使用桌面「国服副本练习」登录后，控制台会显示实际连接状态。";
             }
             catch(Exception ex){InstallStatus.Text="更新未完成 · "+ex.GetBaseException().Message;}
             finally{installing=false;Install.IsEnabled=true;}

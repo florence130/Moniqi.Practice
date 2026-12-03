@@ -81,8 +81,8 @@ namespace Moniqi.Desktop
         }
         private async Task InstallAppearance(IProgress<string> progress)
         {
-            await InstallDependency("Penumbra","1.7.2.4","C1C9061213BF14D18DC9C22DA03ECFC64364F7443951ACA3067FFDFE8109CBCC",progress);
-            await InstallDependency("Glamourer","1.7.1.6","6B32A97DDD46CD189C2E10D9ABACBC00C8E622A0BBCA4A3B2E6A222D209ED3C7",progress);
+            foreach (var dependency in release.AppearanceComponents())
+                await InstallDependency(dependency.Key, dependency.Value.version, dependency.Value.sha256, progress).ConfigureAwait(false);
         }
         private static string Child(string root,string name)
         {
@@ -227,12 +227,11 @@ namespace Moniqi.Desktop
                 .Where(dir => Version.TryParse(Path.GetFileName(dir),out _) && File.Exists(Path.Combine(dir,"Moniqi.Practice.json")))
                 .OrderByDescending(dir => Version.Parse(Path.GetFileName(dir))).FirstOrDefault();
         }
-        private async Task InstallDependency(string name,string version,string hash,IProgress<string> progress)
+        private Version InstalledDependency(string name, out string previousDirectory)
         {
             var root=Path.Combine(profile,"installedPlugins",name);
-            var requested = Version.Parse(version);
             Version previousVersion = null;
-            string previousDirectory = null;
+            previousDirectory = null;
             foreach (var path in Directory.Exists(root) ? Directory.GetDirectories(root) : Array.Empty<string>())
             {
                 if (!Version.TryParse(Path.GetFileName(path), out var found)) continue;
@@ -241,13 +240,19 @@ namespace Moniqi.Desktop
                 var local = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(info));
                 if (!Equals(local["InternalName"], name) || Convert.ToInt32(local["DalamudApiLevel"]) != 15 ||
                     !Equals(local["AssemblyVersion"], found.ToString())) continue;
-                if (found >= requested) return;
                 if (previousVersion == null || found > previousVersion)
                 {
                     previousVersion = found;
                     previousDirectory = path;
                 }
             }
+            return previousVersion;
+        }
+        private async Task InstallDependency(string name,string version,string hash,IProgress<string> progress)
+        {
+            var installed = InstalledDependency(name, out var previousDirectory);
+            if (installed != null && installed >= Version.Parse(version)) return;
+            var root=Path.Combine(profile,"installedPlugins",name);
             progress.Report("正在安装职业装支持 · "+name);
             string zip=await Fetch("https://dalamud_cn_3rd.otters.cloud/plugins/"+name+"/"+version,hash,progress);
             Stage(Path.Combine(root,version),temp=> {

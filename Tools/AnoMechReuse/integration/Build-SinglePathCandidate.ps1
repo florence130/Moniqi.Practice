@@ -4,6 +4,7 @@ $integrationRoot = $PSScriptRoot
 $workspaceRoot = (Resolve-Path (Join-Path $integrationRoot '../../..')).Path
 $sourceRoot = Join-Path $workspaceRoot 'Native/Runtime'
 $sdk = if ($Dotnet) { [IO.Path]::GetFullPath($Dotnet) } else { Join-Path $workspaceRoot 'Tools/vendor/dotnet-sdk10/dotnet.exe' }
+if (!$Dotnet -and !(Test-Path -LiteralPath $sdk)) { $sdk = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source }
 $referenceRoot = if ($DalamudPath) { [IO.Path]::GetFullPath($DalamudPath) } else { Join-Path $workspaceRoot 'Tools/NativeHostCN/Dalamud' }
 $references = $referenceRoot + '/'
 $candidateRoot = if ($ValidationRoot) { [IO.Path]::GetFullPath($ValidationRoot) } else { Join-Path $workspaceRoot 'Builds/NativeRuntimeCandidate' }
@@ -42,7 +43,7 @@ AnoMech by Anomek; https://github.com/anomek/AnoMech
 Upstream commit: 5d5dce2309efafae0338099e17f0fd5007eddf04
 License: AGPL-3.0-or-later (see LICENSE.AnoMech.md).
 This local CN fork adds exact build binding, local Framework control, CN transport and lifecycle adaptations, and assembly/manifest identity. Modified source is maintained in Native/Runtime; the original pinned archive and attribution are retained under Tools/AnoMechReuse/integration.
-Native runtime compatibility is not established. This package has not been deployed.
+See the Moniqi release notes for the client build and verified in-game status.
 Dependencies: NAudio.Core 2.2.1 and NAudio.WinMM 2.2.1 (MIT); NVorbis 0.10.5 (MIT).
 '@ | Set-Content -Encoding utf8 (Join-Path $package 'NOTICE.txt')
 Write-Output "Built isolated candidate: $package"
