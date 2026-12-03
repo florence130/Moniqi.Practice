@@ -28,6 +28,9 @@ namespace Moniqi.Desktop
         public long revision { get; set; }
         public string gameVersion { get; set; }
         public string gameHash { get; set; }
+        public string keepaliveReferenceHash { get; set; }
+        internal string PracticeAvailability => keepaliveReferenceHash != null && !string.Equals(keepaliveReferenceHash, gameHash, StringComparison.OrdinalIgnoreCase)
+            ? " 当前客户端缺少经验证的 Moniqi 心跳配置，练习暂不可用。" : "";
         public string frameworkGameVersion { get; set; }
         public string frameworkVersion { get; set; }
         public string frameworkArchive { get; set; }
@@ -60,6 +63,8 @@ namespace Moniqi.Desktop
                 !files.Values.Concat(new[]{pluginHash,gameHash,frameworkArchive,frameworkHashList,frameworkDll,structsDll}).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
                 string.IsNullOrWhiteSpace(frameworkMetadata) || !FrameworkMatches(frameworkMetadata))
                 throw new InvalidDataException("发布清单不完整，或其中的组件版本不一致。");
+            if (keepaliveReferenceHash != null && !Regex.IsMatch(keepaliveReferenceHash, @"\A[0-9a-fA-F]{64}\z"))
+                throw new InvalidDataException("心跳配置的游戏校验值无效。");
             if (appearance != null && (appearance.Count != LegacyAppearance.Count || appearance.Any(p =>
                 !LegacyAppearance.ContainsKey(p.Key) || p.Value == null || !Version.TryParse(p.Value.version, out var v) ||
                 v.Revision < 0 || p.Value.version != v.ToString() || !Regex.IsMatch(p.Value.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))))
@@ -86,7 +91,7 @@ namespace Moniqi.Desktop
             if (!ReleaseInfo.IsGameVersion(version)) throw new InvalidDataException("无法读取游戏版本号。");
             return version;
         }
-        static ReleaseInfo ReadInstalledRelease(string root)
+        internal static ReleaseInfo ReadInstalledRelease(string root)
         {
             var path = Path.Combine(root, "moniqi-release.json");
             return File.Exists(path) ? ReleaseInfo.Parse(File.ReadAllText(path)) : null;
@@ -183,8 +188,8 @@ namespace Moniqi.Desktop
                     if (currentVersion == null || currentVersion < Version.Parse(dependency.Value.version))
                         updates.Add(dependency.Key + " " + dependency.Value.version);
                 }
-            return updates.Count == 0 ? "游戏 " + version + " 的练习组件已是适配版本。"
-                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查并更新」安装。";
+            return (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
+                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查并更新」安装。") + selected.PracticeAvailability;
         }
 
         internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress)

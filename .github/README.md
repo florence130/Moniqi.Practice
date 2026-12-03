@@ -8,6 +8,8 @@ The player distribution is `Moniqi-Practice-Windows.zip` under Releases. Extract
 
 The 0.8.2.0 diagnostic baseline could identify a practice startup failure on the November 25 CN build. It has no verified arena entry on that build. Check the release notes for the client version and field status of each download.
 
+The 0.8.3.0 source candidate targets CN framework 15.0.4.2. The native build records the executable identity of the verified heartbeat profile independently of the target game version. A different executable requires compatibility verification. If this profile is missing, the desktop reports that practice is unavailable. The November 25 candidate has passed isolated installation and still needs a verified profile and in-game entry and return.
+
 ## Building a version
 
 Use PowerShell on Windows with Git, the .NET 10 SDK, and the CN framework files matching `Native/Runtime/AnoMech/Cn/cn-client-build.json`. Pass the local framework directory to `Tools/build-practice-console.ps1`. The builder verifies framework file hashes and generates the plugin package, the portable Windows distribution, and a release manifest for the specified game build.

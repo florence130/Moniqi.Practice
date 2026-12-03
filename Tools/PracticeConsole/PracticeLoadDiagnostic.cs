@@ -60,6 +60,8 @@ namespace Moniqi.Desktop
                     if (reason.Length == 0) continue;
                     detail = reason == "The CN keepalive opcode did not match the pinned packet contract."
                         ? "国服客户端的心跳消息编号与练习插件保存的版本不符。"
+                        : reason.StartsWith("Moniqi has no verified keepalive profile for CN client ", StringComparison.Ordinal)
+                            ? "Moniqi 尚未验证此国服客户端的心跳配置，练习暂不可用。"
                         : reason.Length <= 160 ? reason : reason.Substring(0, 160) + "…";
                     detailTime = failure;
                 }

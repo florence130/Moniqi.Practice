@@ -28,6 +28,17 @@ function Inspect([bool]$looks) { $method.Invoke($probe, @($game.psobject.BaseObj
 $published.revision++; $published.gameHash = (Get-FileHash -LiteralPath $game).Hash; Offer
 $full = Inspect $true
 Assert ($full.Contains('Moniqi.Practice '+$embedded.version) -and $full.Contains('卫月 '+$embedded.frameworkVersion) -and $full.Contains('Penumbra '+$published.appearance.Penumbra.version) -and $full.Contains('Glamourer '+$published.appearance.Glamourer.version)) 'Reports each selected component and the release versions'
+Assert ($full.Contains('练习暂不可用')) 'A diagnostic package identifies the missing client qualification before installation'
+$referenceHash = $published.keepaliveReferenceHash
+$published.keepaliveReferenceHash = $published.gameHash; Offer
+Assert (!(Inspect $false).Contains('练习暂不可用')) 'A matching executable identity accepts the same heartbeat reference'
+$published.keepaliveReferenceHash = 'bad'; Offer
+$rejected = $false
+try { Inspect $false | Out-Null } catch { $rejected = $_.Exception.GetBaseException().Message.Contains('心跳配置') }
+Assert $rejected 'Malformed compatibility metadata is rejected'
+$published.PSObject.Properties.Remove('keepaliveReferenceHash'); Offer
+Assert (!(Inspect $false).Contains('练习暂不可用')) 'Older release manifests remain readable without a qualification stamp'
+$published | Add-Member -NotePropertyName keepaliveReferenceHash -NotePropertyValue $referenceHash; Offer
 $basic = Inspect $false
 Assert (!$basic.Contains('Penumbra') -and !$basic.Contains('Glamourer')) 'Optional appearance packages follow the checkbox'
 Assert (!(Test-Path $profileDir) -and !(Test-Path $downloadDir)) 'Inspecting does not create the profile or cache'

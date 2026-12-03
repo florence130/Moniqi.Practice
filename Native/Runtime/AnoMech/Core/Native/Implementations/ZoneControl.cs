@@ -100,6 +100,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     // A rejected client must leave the plugin before any simulator subsystem starts.
     internal static ushort VerifyClientCompatibility()
     {
+        AnoMech.Cn.CnClientRelease.Current.RequireKeepaliveProfile();
         // Heartbeat (ZoneUp) opcode — auto-detected by signature (from Hyperborea Memory.cs)
         var heartbeatOpcode = (ushort)Marshal.ReadInt32(
             Plugin.SigScanner.ScanText("C7 44 24 ?? ?? ?? ?? ?? 48 F7 F1") + 0x4);

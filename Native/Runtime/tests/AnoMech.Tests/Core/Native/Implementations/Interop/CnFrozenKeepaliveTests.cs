@@ -16,6 +16,25 @@ public class CnFrozenKeepaliveTests
     private const long Epoch = 7;
     private static readonly nint Sender = (nint)0x123400;
 
+    [TestCase(true, 1, true)]
+    [TestCase(false, 1, false)]
+    [TestCase(true, 0, false)]
+    public void CompatibilityFollowsTheVerifiedImage(bool sameImage, int opcode, bool accepted)
+    {
+        var image = new string('1', 64);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = image,
+            FfcsSha256 = image, FfcsVersion = "1.0", DalamudSha256 = image,
+            KeepaliveReference = new { GameVersion = "2026.11.03.0000.0000", ExecutableSha256 = sameImage ? image : new string('2', 64), Opcode = opcode },
+        });
+        using var stream = new System.IO.MemoryStream(json);
+        var reader = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(AnoMech.Cn.CnClientRelease));
+        var release = (AnoMech.Cn.CnClientRelease)reader.ReadObject(stream)!;
+        if (accepted) Assert.DoesNotThrow(release.RequireKeepaliveProfile);
+        else Assert.Throws<System.IO.InvalidDataException>(release.RequireKeepaliveProfile);
+    }
+
     [SetUp]
     public void CreatePolicy()
     {

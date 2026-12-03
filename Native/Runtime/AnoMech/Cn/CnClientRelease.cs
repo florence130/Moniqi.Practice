@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
@@ -14,6 +15,22 @@ internal sealed class CnClientRelease
     [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
+
+    [DataContract]
+    internal sealed class KeepaliveProfile
+    {
+        [DataMember(IsRequired = true)] public string GameVersion { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string ExecutableSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public ushort Opcode { get; private set; }
+    }
+
+    [DataMember(IsRequired = true)] public KeepaliveProfile KeepaliveReference { get; private set; } = null!;
+
+    internal void RequireKeepaliveProfile()
+    {
+        if (KeepaliveReference == null || KeepaliveReference.Opcode == 0 || !string.Equals(KeepaliveReference.ExecutableSha256, ExecutableSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Moniqi has no verified keepalive profile for CN client {GameVersion}.");
+    }
 
     private static CnClientRelease Read()
     {

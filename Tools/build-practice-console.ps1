@@ -20,6 +20,9 @@ if($manifest.InternalName -ne 'Moniqi.Practice' -or $manifest.DalamudApiLevel -n
 if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $stage.FullName 'Moniqi.Practice.dll')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Practice assembly version differs from the manifest.' }
 $clientBuild=Get-Content -Raw -LiteralPath (Join-Path $root 'Native/Runtime/AnoMech/Cn/cn-client-build.json') | ConvertFrom-Json
 if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -ne $clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
+$reference = $clientBuild.KeepaliveReference
+if (!$reference -or $reference.ExecutableSha256 -notmatch '^[a-fA-F0-9]{64}$' -or !$reference.GameVersion -or ([int]$reference.Opcode -lt 1 -or [int]$reference.Opcode -gt 65535)) { throw 'Invalid CN keepalive reference in client build data.' }
+if ($reference.ExecutableSha256 -ne $clientBuild.ExecutableSha256) { Write-Warning "Diagnostic build: the verified keepalive profile is for $($reference.GameVersion). Practice entry is unavailable on $($clientBuild.GameVersion)." }
 $manifest.Name = 'Moniqi 副本练习室'
 $manifest.Author = 'Moniqi（基于 Anomek 的 AnoMech）'
 if ($GitHubRepository) {
@@ -43,7 +46,7 @@ $archiveHash=$Matches[1].ToUpperInvariant()
 if ((Get-FileHash (Join-Path $FrameworkDirectory 'Dalamud.dll')).Hash -ne $clientBuild.DalamudSha256 -or (Get-FileHash (Join-Path $FrameworkDirectory 'FFXIVClientStructs.dll')).Hash -ne $clientBuild.FfcsSha256) { throw 'Framework DLLs differ from the client contract.' }
 $pluginHash=(Get-FileHash $payload).Hash
 $appearance = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/appearance-packages.json') | ConvertFrom-Json
-[ordered]@{appearance=$appearance;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
+[ordered]@{keepaliveReferenceHash=$reference.ExecutableSha256;appearance=$appearance;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}

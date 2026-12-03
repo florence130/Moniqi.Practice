@@ -9,7 +9,7 @@ internal sealed class CnFrozenKeepalive
 {
     internal static class Constants
     {
-        public const uint Opcode = 0x368; // client 2026.11.03 (was 0x89 on 2026.10.06); read from the ZoneUp signature
+        public static uint Opcode => AnoMech.Cn.CnClientRelease.Current.KeepaliveReference.Opcode;
         public const int DescriptorBytes = 64;
         public const int BodyOffset = 32;
         public const int BodyBytes = 32;

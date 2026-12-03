@@ -286,11 +286,12 @@ namespace Moniqi.Desktop
                     InstallStatus.Text = "当前更新源没有适配游戏 " + version + " 的练习包。" + (looks ? "职业装组件已检查。" : "");
                     return;
                 }
+                var availability = EnvironmentInstaller.ReadInstalledRelease(EnvironmentInstaller.DefaultProfile)?.PracticeAvailability;
                 var launcher=installer.LauncherPath;
                 settings.launcher=launcher;Save();
                 var desktop=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"国服副本练习.lnk");
-                if(!EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.DefaultProfile,desktop,true)){InstallStatus.Text="组件已就位。请点击「打开练习登录」或另存练习入口。";return;}
-                InstallStatus.Text="练习组件已安装。使用桌面「国服副本练习」登录后，控制台会显示实际连接状态。";
+                if(!EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.DefaultProfile,desktop,true)){InstallStatus.Text="组件已就位。请点击「打开练习登录」或另存练习入口。" + availability;return;}
+                InstallStatus.Text = "练习组件已安装。" + (string.IsNullOrEmpty(availability) ? "使用桌面「国服副本练习」登录后，控制台会显示实际连接状态。" : availability.TrimStart());
             }
             catch(Exception ex){InstallStatus.Text="更新未完成 · "+ex.GetBaseException().Message;}
             finally{installing=false;Install.IsEnabled=true;}

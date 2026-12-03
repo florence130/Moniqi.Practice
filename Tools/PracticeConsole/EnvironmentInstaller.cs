@@ -30,7 +30,8 @@ namespace Moniqi.Desktop
                 {
                     var release = Parse(text.ReadToEnd());
                     var contract = CnClientRelease.Current;
-                    if (release.gameVersion != contract.GameVersion || !string.Equals(release.gameHash, contract.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
+                    if (!string.Equals(release.keepaliveReferenceHash, contract.KeepaliveReference.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
+                        release.gameVersion != contract.GameVersion || !string.Equals(release.gameHash, contract.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(release.structsDll, contract.FfcsSha256, StringComparison.OrdinalIgnoreCase) || !string.Equals(release.frameworkDll, contract.DalamudSha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("随包发布清单与游戏适配信息不一致。");
                     return release;
