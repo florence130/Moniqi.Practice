@@ -80,6 +80,17 @@ namespace Moniqi.Desktop
             if (!string.IsNullOrWhiteSpace(pluginUrl)) Https(pluginUrl);
             if (!string.IsNullOrWhiteSpace(updateBaseUrl)) Https(updateBaseUrl);
         }
+        private sealed class FeedEntry
+        {
+            public ReleaseInfo currentConsoleRelease { get; set; }
+        }
+        internal static ReleaseInfo ParseOffer(string text)
+        {
+            var current = new JavaScriptSerializer { MaxJsonLength = 65536 }.Deserialize<FeedEntry>(text)?.currentConsoleRelease;
+            if (current == null) return Parse(text);
+            current.Validate();
+            return current;
+        }
         internal static ReleaseInfo Parse(string text)
         {
             var release = new JavaScriptSerializer { MaxJsonLength = 65536 }.Deserialize<ReleaseInfo>(text);
@@ -126,7 +137,7 @@ namespace Moniqi.Desktop
             {
                 if (response.StatusCode == HttpStatusCode.NotFound) return null;
                 response.EnsureSuccessStatusCode();
-                return ReleaseInfo.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                return ReleaseInfo.ParseOffer(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             }
         }
         private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash, string updateSource)
@@ -143,7 +154,7 @@ namespace Moniqi.Desktop
             if (string.IsNullOrWhiteSpace(source))
             {
                 var path = Path.Combine(local, version + ".json");
-                offered = File.Exists(path) ? ReleaseInfo.Parse(File.ReadAllText(path)) : null;
+                offered = File.Exists(path) ? ReleaseInfo.ParseOffer(File.ReadAllText(path)) : null;
             }
             else
             {

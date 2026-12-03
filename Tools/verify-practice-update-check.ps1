@@ -24,6 +24,14 @@ $game = Join-Path $work 'ffxiv_dx11.exe'; [IO.File]::WriteAllText($game, 'Versio
 $ver = Join-Path $work 'ffxivgame.ver'; [IO.File]::WriteAllText($ver, $embedded.gameVersion)
 $fileName = $embedded.gameVersion + '.json'
 $published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($published.currentConsoleRelease) {
+    $feedText = [IO.File]::ReadAllText((Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName))
+    $parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
+    $legacyZip = Join-Path $BuildRoot 'Moniqi.Practice-legacy-console.zip'
+    Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -gt $published.revision) 'The new console selects the same cross-date package as the Windows distribution'
+    Assert ($published.pluginHash -eq (Get-FileHash $legacyZip).Hash -and $published.pluginGameVersion -eq $embedded.gameVersion -and $published.files.'Moniqi.Practice.dll' -eq $parsed.files['Moniqi.Practice.dll']) 'The legacy download has its own digest, exact game date and the identical plugin DLL'
+    $published = $published.currentConsoleRelease
+}
 $entry = Join-Path $feed $fileName
 function Offer { $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $entry -Encoding UTF8 }
 function Inspect([bool]$looks) { $method.Invoke($probe, @($game.psobject.BaseObject, '', $looks)).GetAwaiter().GetResult() }
@@ -59,6 +67,7 @@ Assert ((Inspect $false).Contains('没有适配游戏')) 'Unknown game build is 
 # Seed the isolated profile from the actual plugin archive. All later checks use the same
 # updater and the customized manifest that the launcher will see after installation.
 $published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($published.currentConsoleRelease) { $published = $published.currentConsoleRelease }
 [IO.File]::WriteAllText($ver, $embedded.gameVersion)
 $published.gameHash = (Get-FileHash -LiteralPath $game).Hash
 $published.revision++

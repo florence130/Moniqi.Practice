@@ -52,7 +52,9 @@ $identity = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'AnoMechReu
 foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')) {
     $manifest | Add-Member -Force -NotePropertyName $field -NotePropertyValue $identity.$field
 }
-$manifest.PSObject.Properties.Remove('IconUrl')
+foreach ($field in @('IconUrl','WorkingPluginId','InstalledFromUrl','Disabled','Testing','ScheduledForDeletion')) {
+    $manifest.PSObject.Properties.Remove($field)
+}
 if ($GitHubRepository) {
     if ($GitHubRepository -notmatch '\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\z' -or $GitHubRepository.Split('/')[1] -in '.','..') { throw 'Use a GitHub owner/repository name.' }
     $manifest.RepoUrl = "https://github.com/$GitHubRepository"
@@ -92,5 +94,31 @@ if ($repoIndex) {
 }
 $entry=Join-Path $feed ($clientBuild.GameVersion+'.json')
 $tempEntry=$entry+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
-Copy-Item -LiteralPath $descriptor -Destination $tempEntry
+# 0.8.2.0 reads the root descriptor and expects the exact game date in its ZIP.
+# The Windows bundle and the Dalamud index use the original cross-date package.
+if ($repoIndex -and $manifest.ApplicableVersion -eq 'any') {
+    $legacyDir = New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'legacy-console')
+    $legacyManifest = $manifest.PSObject.Copy()
+    $legacyManifest.ApplicableVersion = $clientBuild.GameVersion
+    $legacyManifestPath = Join-Path $legacyDir.FullName 'Moniqi.Practice.json'
+    $legacyManifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $legacyManifestPath
+    $legacyZip = Join-Path $BuildRoot 'Moniqi.Practice-legacy-console.zip'
+    $legacyFiles = foreach ($name in $files) {
+        if ($name -eq 'Moniqi.Practice.json') { $legacyManifestPath } else { Join-Path $stage.FullName $name }
+    }
+    Write-Package -Files $legacyFiles -Destination $legacyZip
+    $modern = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
+    $legacy = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
+    $legacy.pluginHash = (Get-FileHash -LiteralPath $legacyZip).Hash
+    $legacy.pluginGameVersion = $clientBuild.GameVersion
+    $legacy.pluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi.Practice-legacy-console.zip"
+    $legacy.files.'Moniqi.Practice.json' = (Get-FileHash -LiteralPath $legacyManifestPath).Hash
+    $legacy.revision = $modern.revision - 1
+    $legacy | Add-Member -NotePropertyName currentConsoleRelease -NotePropertyValue $modern
+    $legacy | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
+    $legacyPackage = New-Item -ItemType Directory -Path (Join-Path $feed ('packages/' + $legacy.pluginHash.ToLowerInvariant())) -Force
+    Copy-Item -LiteralPath $legacyZip -Destination (Join-Path $legacyPackage.FullName 'Moniqi.Practice.zip')
+} else {
+    Copy-Item -LiteralPath $descriptor -Destination $tempEntry
+}
 if ([IO.File]::Exists($entry)) { [IO.File]::Replace($tempEntry,$entry,$tempEntry+'.previous'); [IO.File]::Delete($tempEntry+'.previous') } else { [IO.File]::Move($tempEntry,$entry) }
