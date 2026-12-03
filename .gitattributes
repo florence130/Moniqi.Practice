@@ -1,0 +1,9 @@
+# Several build contracts and embedded resources verify exact bytes across platforms.
+Native/BossModAdapter/Upstream/** -text
+Native/BossModAdapter/Generated/** -text
+Native/JobEngine/Generated/** -text
+Sources/Combat/**/*.json -text
+Sources/Combat/*.json -text
+Sources/Encounters/** -text
+Tools/JobEngineBuild/vendor/seedrandom/** -text
+*.gz binary
