@@ -76,6 +76,25 @@ function FileState([string]$path) { (Get-FileHash -LiteralPath $path).Hash + '/'
 $binaryBefore = FileState $binary
 $manifestBefore = FileState $manifest
 $workingId = (Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).WorkingPluginId
+$repo = $embedded.pluginRepository
+if (!$repo) { $repo = 'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json' }
+$config = Join-Path $profileDir 'dalamudConfig.json'
+$metadata = Get-Content -Raw -LiteralPath $manifest -Encoding UTF8 | ConvertFrom-Json
+Assert ($metadata.InstalledFromUrl -eq $repo) 'Install records the Dalamud repository independently from the ZIP URL'
+$metadata.InstalledFromUrl = 'https://example.org/previous/Moniqi.Practice.zip'
+$metadata | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifest -Encoding UTF8
+[IO.File]::WriteAllText($config, '{"ThirdRepoList":{"$type":"saved-type","$values":[{"Url":"https://example.org/keep","IsEnabled":false}]},"PreviousSetting":null,"Counter":9223372036854775806}')
+Assert ((Inspect $false).Contains('卫月的 Moniqi 插件仓库')) 'Check detects a missing repository in an existing profile'
+$installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+$migrated = Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+$rawConfig = [IO.File]::ReadAllText($config)
+$settings = $rawConfig | ConvertFrom-Json
+Assert (($migrated.InstalledFromUrl -eq $repo) -and ($migrated.WorkingPluginId -eq $workingId) -and ((FileState $binary) -eq $binaryBefore)) 'Repair migrates the local manifest while preserving plugin identity and bytes'
+Assert (($settings.ThirdRepoList.'$type' -eq 'saved-type') -and ($settings.ThirdRepoList.'$values'.Count -eq 2) -and ($settings.ThirdRepoList.'$values'[0].IsEnabled -eq $false) -and ($settings.ThirdRepoList.'$values'[1].Url -eq $repo) -and $settings.ThirdRepoList.'$values'[1].IsEnabled -and ($null -eq $settings.PreviousSetting) -and $rawConfig.Contains('9223372036854775806')) 'Repair preserves typed lists, other repositories, JSON null and large integers'
+$configState = FileState $config
+$manifestBefore = FileState $manifest
+$installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+Assert (((FileState $config) -eq $configState) -and ((FileState $manifest) -eq $manifestBefore) -and !(Inspect $false).Contains('卫月的 Moniqi 插件仓库')) 'Repeat repair leaves configuration unchanged and clears the pending update'
 $label = 'Moniqi.Practice ' + $embedded.version
 Assert (!(Inspect $false).Contains($label)) 'Feed revision alone keeps the installed plugin current'
 $published.appearance.Penumbra.version = '9.1.0.0'; Offer

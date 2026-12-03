@@ -133,6 +133,7 @@ namespace Moniqi.Desktop
             var framework=FrameworkFolder(profile, selected);
             if(!LauncherReady(launcher) || !FrameworkReady(framework, selected))
                 throw new IOException("练习登录组件尚未就绪，请在控制台点击「一键检查并更新」。");
+            DalamudRepository.Configure(profile, selected.version, selected.Repository, true);
             var runner=Path.Combine(framework,"Dalamud.Injector.exe");
             var start=new ProcessStartInfo(launcher) {
                 UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(launcher),
@@ -191,7 +192,11 @@ namespace Moniqi.Desktop
         internal async Task InstallPlugin(string url, IProgress<string> progress)
         {
             var destination = Path.Combine(profile,"installedPlugins","Moniqi.Practice",release.version);
-            if (PracticeFilesReady(destination, ReadInstalledRelease(profile))) return;
+            if (PracticeFilesReady(destination, ReadInstalledRelease(profile)))
+            {
+                DalamudRepository.Configure(profile, release.version, release.Repository, true);
+                return;
+            }
             progress.Report("正在校验练习插件…");
             var zip = Path.Combine(bundle,"Moniqi.Practice.zip");
             if (!Matches(zip, release.pluginHash))
@@ -213,8 +218,9 @@ namespace Moniqi.Desktop
                 if (!release.files.All(p => Matches(Child(temp,p.Key),p.Value))) throw new InvalidDataException("插件完整性校验失败。");
                 var metadata = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(temp,"Moniqi.Practice.json")));
                 if (!Equals(metadata["ApplicableVersion"],release.ManifestGameVersion) || !Equals(metadata["AssemblyVersion"],release.version)) throw new InvalidDataException("练习插件包版本与更新清单不匹配。");
-                WriteInstallIdentity(temp,"Moniqi.Practice",release.pluginUrl??"",Directory.Exists(destination) ? destination : PreviousPracticeFolder());
+                WriteInstallIdentity(temp,"Moniqi.Practice",release.Repository,Directory.Exists(destination) ? destination : PreviousPracticeFolder());
             });
+            DalamudRepository.Configure(profile, release.version, release.Repository, true);
         }
         private bool PracticeFilesReady(string directory, ReleaseInfo installed)
         {

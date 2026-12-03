@@ -4,6 +4,8 @@ Moniqi maintains the Windows practice console and the CN practice plugin. The na
 
 ## Windows player download
 
+The [Moniqi Dalamud plugin repository](https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json) lists the public plugin release. The Windows console registers this index for the dedicated practice login and records it as the plugin source. One-click repair also updates existing installations that stored the ZIP download URL as their source.
+
 For a local source build, run `Tools/build-practice-console.ps1`, then open `启动模拟器.cmd`. The root aliases `启动机制工作台.cmd` and `启动龙诗模拟器.cmd` launch the same Windows executable in `Builds/PracticeConsole/`.
 
 The player distribution is `Moniqi-Practice-Windows.zip` under Releases. Extract the complete archive and open `MoniqiConsole.exe`. Select the game executable under 安装与设置. The console checks the selected game against the publisher's per-build manifest, checks the practice plugin, framework and selected appearance components, and offers 一键检查并更新. The dedicated practice login uses the installed profile. The control badge 练习控制已连接 requires a reply from the in-game plugin.

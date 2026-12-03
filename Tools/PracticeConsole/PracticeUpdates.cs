@@ -44,6 +44,8 @@ namespace Moniqi.Desktop
         public string structsDll { get; set; }
         public string frameworkMetadata { get; set; }
         public string updateBaseUrl { get; set; }
+        public string pluginRepository { get; set; }
+        internal string Repository => string.IsNullOrWhiteSpace(pluginRepository) ? DalamudRepository.PublisherIndex : pluginRepository;
         static readonly string[] PackageFiles = { "Moniqi.Practice.dll", "Moniqi.Practice.json", "Moniqi.Practice.deps.json", "AnoMech.Relay.dll", "NAudio.Core.dll", "NAudio.WinMM.dll", "NVorbis.dll", "LICENSE.AnoMech.md", "NOTICE.txt" };
         internal static bool IsGameVersion(string value) => Regex.IsMatch(value ?? "", @"\A[0-9]{4}(\.[0-9]{2}){2}(\.[0-9]{4}){2}\z");
         internal static Uri Https(string text)
@@ -74,6 +76,7 @@ namespace Moniqi.Desktop
                 !LegacyAppearance.ContainsKey(p.Key) || p.Value == null || !Version.TryParse(p.Value.version, out var v) ||
                 v.Revision < 0 || p.Value.version != v.ToString() || !Regex.IsMatch(p.Value.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))))
                 throw new InvalidDataException("职业装依赖的版本或校验值无效。");
+            Https(Repository);
             if (!string.IsNullOrWhiteSpace(pluginUrl)) Https(pluginUrl);
             if (!string.IsNullOrWhiteSpace(updateBaseUrl)) Https(updateBaseUrl);
         }
@@ -190,6 +193,8 @@ namespace Moniqi.Desktop
             var installed = ReadInstalledRelease(profile);
             if (!verifier.PracticeFilesReady(plugin, installed))
                 updates.Add("Moniqi.Practice " + selected.version);
+            else if (!DalamudRepository.Configure(profile, selected.version, selected.Repository, false))
+                updates.Add("卫月的 Moniqi 插件仓库");
             if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
             if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
             if (looks)
