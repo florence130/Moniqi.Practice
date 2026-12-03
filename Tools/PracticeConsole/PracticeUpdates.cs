@@ -28,9 +28,14 @@ namespace Moniqi.Desktop
         public long revision { get; set; }
         public string gameVersion { get; set; }
         public string gameHash { get; set; }
+        public string pluginGameVersion { get; set; }
+        internal string ManifestGameVersion => pluginGameVersion ?? gameVersion;
+        internal bool AcceptsGame(string label, string imageHash) =>
+            (gameVersion == label || ManifestGameVersion == "any") &&
+            string.Equals(gameHash, imageHash, StringComparison.OrdinalIgnoreCase);
         public string keepaliveReferenceHash { get; set; }
         internal string PracticeAvailability => keepaliveReferenceHash != null && !string.Equals(keepaliveReferenceHash, gameHash, StringComparison.OrdinalIgnoreCase)
-            ? " 当前客户端缺少经验证的 Moniqi 心跳配置，练习暂不可用。" : "";
+            ? " Moniqi 尚未适配此客户端，练习暂不可用。" : "";
         public string frameworkGameVersion { get; set; }
         public string frameworkVersion { get; set; }
         public string frameworkArchive { get; set; }
@@ -57,7 +62,7 @@ namespace Moniqi.Desktop
         }
         internal void Validate()
         {
-            if (revision <= 0 || !IsGameVersion(gameVersion) || !IsGameVersion(frameworkGameVersion ?? gameVersion) || !Version.TryParse(version, out var numeric) || version != numeric.ToString() ||
+            if (revision <= 0 || !IsGameVersion(gameVersion) || (ManifestGameVersion != "any" && ManifestGameVersion != gameVersion) || !IsGameVersion(frameworkGameVersion ?? gameVersion) || !Version.TryParse(version, out var numeric) || version != numeric.ToString() ||
                 !Regex.IsMatch(frameworkVersion ?? "", @"\A[0-9]+(\.[0-9]+){3}(-[0-9]+-g[0-9a-fA-F]{7,40})?\z") ||
                 files == null || files.Count != PackageFiles.Length || !PackageFiles.All(files.ContainsKey) ||
                 !files.Values.Concat(new[]{pluginHash,gameHash,frameworkArchive,frameworkHashList,frameworkDll,structsDll}).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
@@ -110,13 +115,6 @@ namespace Moniqi.Desktop
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
-        internal static string GameVersionMismatch(string path, string root)
-        {
-            if (!File.Exists(path)) return null;
-            var game = ReadGameVersion(path);
-            var selected = ReadInstalledRelease(root) ?? ReleaseInfo.Read();
-            return selected.gameVersion == game ? null : "游戏版本 " + game + "，当前练习包适配 " + selected.gameVersion + "。请在「安装与设置」检查更新。";
-        }
         static async Task<ReleaseInfo> RemoteRelease(Uri address)
         {
             using (var handler = new HttpClientHandler { AllowAutoRedirect = false })
@@ -128,7 +126,7 @@ namespace Moniqi.Desktop
                 return ReleaseInfo.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             }
         }
-        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string updateSource)
+        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash, string updateSource)
         {
             var installed = ReadInstalledRelease(profile);
             var selected = release.gameVersion == version ? release : null;
@@ -163,16 +161,29 @@ namespace Moniqi.Desktop
                         ? new Uri(feed, relative + "Moniqi.Practice.zip").AbsoluteUri : offered.pluginUrl;
                 }
             }
+            // Keep the newest usable revision, including when only the client's date label changed.
+            if (selected == null || selected.AcceptsGame(version, imageHash))
+            {
+                foreach (var localRelease in new[] { installed, release })
+                {
+                    if (localRelease == null || !localRelease.AcceptsGame(version, imageHash) ||
+                        (selected != null && selected.revision >= localRelease.revision)) continue;
+                    selected = localRelease;
+                    packageDir = bundle;
+                    packageUrl = null;
+                }
+            }
             return (selected, packageDir, packageUrl);
         }
 
         internal async Task<string> CheckAvailable(string game, string updateSource, bool looks)
         {
             var version = ReadGameVersion(game);
-            var offer = await ResolveRelease(version, updateSource).ConfigureAwait(false);
+            var imageHash = Hash(game);
+            var offer = await ResolveRelease(version, imageHash, updateSource).ConfigureAwait(false);
             var selected = offer.selected;
             if (selected == null) return "当前更新源没有适配游戏 " + version + " 的练习包。";
-            if (!Matches(game, selected.gameHash)) return "游戏文件与版本 " + version + " 的发布清单不匹配。";
+            if (!selected.AcceptsGame(version, imageHash)) return "游戏文件与版本 " + version + " 的发布清单不匹配。";
             var updates = new List<string>();
             var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected);
             var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
@@ -200,7 +211,7 @@ namespace Moniqi.Desktop
         {
             var version = ReadGameVersion(game);
             progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
-            var (selected, packageDir, packageUrl) = await ResolveRelease(version, updateSource).ConfigureAwait(false);
+            var (selected, packageDir, packageUrl) = await ResolveRelease(version, Hash(game), updateSource).ConfigureAwait(false);
             if (selected == null)
             {
                 if (looks)

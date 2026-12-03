@@ -20,7 +20,6 @@ $package = Join-Path $candidateRoot 'single-path-candidate'
 New-Item -ItemType Directory -Force $package | Out-Null
 $files = @('Moniqi.Practice.dll', 'Moniqi.Practice.deps.json', 'AnoMech.Relay.dll', 'NAudio.Core.dll', 'NAudio.WinMM.dll', 'NVorbis.dll')
 foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package }
-$clientBuild = Get-Content -Raw -LiteralPath (Join-Path $sourceRoot 'AnoMech/Cn/cn-client-build.json') | ConvertFrom-Json
 $pluginManifest = Get-Content -Raw (Join-Path $sourceRoot 'AnoMech/AnoMech.json') | ConvertFrom-Json
 $pluginManifest.Name = 'Moniqi Practice — AnoMech CN candidate'
 $pluginManifest.Description = 'AnoMech CN adaptation candidate. Native runtime compatibility has not been verified. ' + $pluginManifest.Description
@@ -28,7 +27,7 @@ $pluginManifest.Punchline = 'CN adaptation candidate; not yet verified in game.'
 $pluginManifest | Add-Member -NotePropertyMembers @{
     InternalName = 'Moniqi.Practice'
     AssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $package 'Moniqi.Practice.dll')).Version.ToString()
-    ApplicableVersion = $clientBuild.GameVersion
+    ApplicableVersion = 'any'
     DalamudApiLevel = 15
     LoadRequiredState = 0
     LoadSync = $false

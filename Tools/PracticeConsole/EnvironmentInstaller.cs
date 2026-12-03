@@ -55,13 +55,14 @@ namespace Moniqi.Desktop
         static bool Matches(string file, string hash) => File.Exists(file) && string.Equals(Hash(file), hash, StringComparison.OrdinalIgnoreCase);
         internal async Task Install(string game, string url, bool looks, IProgress<string> progress)
         {
-            if (!string.Equals(ReadGameVersion(game), release.gameVersion, StringComparison.Ordinal) || !Matches(game, release.gameHash))
+            var version = ReadGameVersion(game);
+            if (!release.AcceptsGame(version, Hash(game)))
                 throw new IOException("所选游戏与此练习发布包的客户端版本或文件不匹配。");
             Directory.CreateDirectory(cache);
             using (var gate = new FileStream(Path.Combine(cache,"installation.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
             {
                 var previous = ReadInstalledRelease(profile);
-                if (previous != null && previous.gameVersion == release.gameVersion && (previous.revision > release.revision || (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
+                if (previous != null && (previous.gameVersion == release.gameVersion || previous.AcceptsGame(version, release.gameHash)) && (previous.revision > release.revision || (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
                     throw new IOException("已有更新的练习版本，请重新检查更新。");
                 progress.Report("正在检查卫月版本…");
                 var framework = FrameworkFolder(profile, release);
@@ -211,13 +212,13 @@ namespace Moniqi.Desktop
                 }
                 if (!release.files.All(p => Matches(Child(temp,p.Key),p.Value))) throw new InvalidDataException("插件完整性校验失败。");
                 var metadata = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(temp,"Moniqi.Practice.json")));
-                if (!Equals(metadata["ApplicableVersion"],release.gameVersion) || !Equals(metadata["AssemblyVersion"],release.version)) throw new InvalidDataException("练习插件包版本与更新清单不匹配。");
+                if (!Equals(metadata["ApplicableVersion"],release.ManifestGameVersion) || !Equals(metadata["AssemblyVersion"],release.version)) throw new InvalidDataException("练习插件包版本与更新清单不匹配。");
                 WriteInstallIdentity(temp,"Moniqi.Practice",release.pluginUrl??"",Directory.Exists(destination) ? destination : PreviousPracticeFolder());
             });
         }
         private bool PracticeFilesReady(string directory, ReleaseInfo installed)
         {
-            return installed?.version == release.version && installed.gameVersion == release.gameVersion &&
+            return installed?.version == release.version && installed.ManifestGameVersion == release.ManifestGameVersion &&
                 string.Equals(installed.files["Moniqi.Practice.json"], release.files["Moniqi.Practice.json"], StringComparison.OrdinalIgnoreCase) &&
                 release.files.All(p => InstalledFileMatches(directory, p.Key, p.Value));
         }
@@ -308,7 +309,7 @@ namespace Moniqi.Desktop
             {
                 var manifest=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(file));
                 return manifest != null && Equals(manifest["InternalName"],"Moniqi.Practice") && Equals(manifest["AssemblyVersion"],release.version) &&
-                    Equals(manifest["ApplicableVersion"],release.gameVersion) && Equals(manifest["DalamudApiLevel"],15) &&
+                    Equals(manifest["ApplicableVersion"],release.ManifestGameVersion) && Equals(manifest["DalamudApiLevel"],15) &&
                     manifest.TryGetValue("WorkingPluginId",out var existing) && Guid.TryParse(existing as string,out var id) && id != Guid.Empty;
             }
             catch(ArgumentException){return false;} catch(InvalidOperationException){return false;} catch(KeyNotFoundException){return false;}

@@ -97,5 +97,27 @@ Assert ((Inspect $false).Contains($label)) 'A damaged installed file requires re
 $installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
 Assert ((Get-FileHash -LiteralPath $notice).Hash -eq $published.files.'NOTICE.txt' -and !(Inspect $false).Contains($label)) 'Repair from the verified package restores the file and clears the update'
 Assert ((Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).WorkingPluginId -eq $workingId) 'Repair preserves the launcher plugin identity'
+# The release feed has no entry for the second label. Only the identical image may reuse this package.
+[IO.File]::WriteAllText($ver, '2099.01.01.0000.0000')
+$record = Join-Path $profileDir 'moniqi-release.json'
+$published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $record -Encoding UTF8
+$alias = Inspect $false
+Assert (!$alias.Contains('没有适配游戏') -and !$alias.Contains($label) -and $alias.Contains('练习暂不可用')) 'Date-only change reuses an installed cross-date plugin and preserves practice availability'
+[IO.File]::AppendAllText($game, 'Changed executable')
+Assert ((Inspect $false).Contains('没有适配游戏')) 'A different executable cannot inherit the previous release through a new date'
+[IO.File]::WriteAllText($game, 'Version check fixture. This file is never executed.')
+$published.PSObject.Properties.Remove('pluginGameVersion')
+$published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $record -Encoding UTF8
+Assert ((Inspect $false).Contains('没有适配游戏')) 'A legacy package with an exact-date manifest cannot be reused for another date'
+$published | Add-Member -NotePropertyName pluginGameVersion -NotePropertyValue 'any'
+$published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $record -Encoding UTF8
+$published.gameVersion = '2099.01.01.0000.0000'
+$published.revision--
+$published.appearance.Penumbra.version = '8.0.0.0'
+$published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ($published.gameVersion + '.json')) -Encoding UTF8
+Assert ((Inspect $true).Contains('Penumbra 9.1.0.0')) 'An older matching feed for a new date cannot roll back a newer usable installed release'
+$published.gameHash = 'E' * 64
+$published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ($published.gameVersion + '.json')) -Encoding UTF8
+Assert ((Inspect $false).Contains('文件与版本')) 'A conflicting exact-date feed is reported instead of silently selecting an old release'
 [ordered]@{desktop=(Get-FileHash $desktop).Hash; checks=$checks; count=$checks.Count} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'results.json') -Encoding UTF8
 Write-Output "$($checks.Count) automatic-version checks passed."

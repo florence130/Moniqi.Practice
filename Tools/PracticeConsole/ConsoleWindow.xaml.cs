@@ -56,7 +56,7 @@ namespace Moniqi.Desktop
         private StackPanel overlayRows;
         private int page;
         private DateTime nextConnect;
-        private string gameMismatch, practiceLoadFailure;
+        private string gameConnectionError, practiceLoadFailure;
         private int connectedGamePid;
         private bool checkingGame;
         private RuntimeSnapshot current;
@@ -140,15 +140,14 @@ namespace Moniqi.Desktop
             try
             {
                 var pid = await Task.Run(() => GameConnection.Check(path));
-                var mismatch = await Task.Run(() => EnvironmentInstaller.GameVersionMismatch(path, EnvironmentInstaller.DefaultProfile));
                 practiceLoadFailure = await Task.Run(() => PracticeLoadDiagnostic.Read(EnvironmentInstaller.DefaultProfile));
-                if (path == GamePath.Text.Trim()) { connectedGamePid = pid; gameMismatch = mismatch; }
-                else { connectedGamePid = 0; gameMismatch = null; nextConnect = DateTime.MinValue; }
+                if (path == GamePath.Text.Trim()) { connectedGamePid = pid; gameConnectionError = null; }
+                else { connectedGamePid = 0; gameConnectionError = null; nextConnect = DateTime.MinValue; }
             }
             catch (Exception ex)
             {
                 connectedGamePid = 0;
-                gameMismatch = ex.GetBaseException().Message;
+                gameConnectionError = ex.GetBaseException().Message;
             }
             finally { checkingGame = false; }
             if (IsLoaded) Render(client.View);
@@ -183,7 +182,7 @@ namespace Moniqi.Desktop
                 appearanceRuntime=current.runtimeId;
             }
             if(current==null)appearanceRuntime=null;
-            var state=current?.state;RunState.Text=current==null?(gameMismatch??"连接后显示可选副本与阶段。首次使用请打开「安装与设置」。"):!string.IsNullOrWhiteSpace(current.blockReason)?current.blockReason:state=="offline"?"已连接，选择副本后进入场地。":state=="ready"?"场地已就绪，可以切换职业或开始练习。":state=="running"?string.Join(" · ",new[]{"练习中",Time(current.elapsed),current.playerAiEnabled?current.playerAiStatus:null}.Where(s=>!string.IsNullOrWhiteSpace(s))):state=="paused"?"本次练习已暂停。":"正在切换场地…";
+            var state=current?.state;RunState.Text=current==null?(gameConnectionError??"连接后显示可选副本与阶段。首次使用请打开「安装与设置」。"):!string.IsNullOrWhiteSpace(current.blockReason)?current.blockReason:state=="offline"?"已连接，选择副本后进入场地。":state=="ready"?"场地已就绪，可以切换职业或开始练习。":state=="running"?string.Join(" · ",new[]{"练习中",Time(current.elapsed),current.playerAiEnabled?current.playerAiStatus:null}.Where(s=>!string.IsNullOrWhiteSpace(s))):state=="paused"?"本次练习已暂停。":"正在切换场地…";
             LookState.Text=current==null?"显示名用于练习名牌、小队列表与伤害统计。":!view.Can("setPresentation")&&ready&&string.IsNullOrEmpty(current.outfitStatus)?"此插件版本未提供角色外观设置。":string.Join(" · ",new[]{current.playerAlias,current.outfitStatus}.Where(s=>!string.IsNullOrEmpty(s)));
             var receipt=view.Receipts?.LastOrDefault();
             if(receipt!=null && noticeId!=receipt.commandId+receipt.status){noticeId=receipt.commandId+receipt.status;Notice.Text=receipt.status=="completed"?"操作已完成。":receipt.status=="failed"||receipt.status=="rejected"||receipt.status=="unknown"?receipt.message:"正在等待游戏确认…";}

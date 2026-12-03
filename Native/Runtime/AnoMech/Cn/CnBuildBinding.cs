@@ -7,14 +7,12 @@ namespace AnoMech.Cn;
 
 internal static class CnBuildBinding
 {
-    internal static void Validate(string executableName, string executableHash, string gameVersion, string ffcsHash, string ffcsVersion)
+    internal static void Validate(string executableName, string executableHash, string ffcsHash)
     {
         if (!string.Equals(executableName, "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase) ||
-            gameVersion != CnClientRelease.Current.GameVersion ||
             !string.Equals(executableHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"国服游戏客户端与 Moniqi 验证的 {CnClientRelease.Current.GameVersion} 游戏文件不匹配。当前版本为 {gameVersion}。");
-        if (ffcsVersion != CnClientRelease.Current.FfcsVersion ||
-            !string.Equals(ffcsHash, CnClientRelease.Current.FfcsSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"国服游戏客户端与 Moniqi 验证的 {CnClientRelease.Current.GameVersion} 游戏文件不匹配。");
+        if (!string.Equals(ffcsHash, CnClientRelease.Current.FfcsSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("当前卫月的 FFXIVClientStructs.dll 与 Moniqi 验证的文件不匹配。");
     }
 
@@ -27,8 +25,7 @@ internal static class CnBuildBinding
         using var executableStream = File.OpenRead(executable);
         using var ffcsStream = File.OpenRead(ffcs.Location);
         Validate(Path.GetFileName(executable), Convert.ToHexString(SHA256.HashData(executableStream)),
-            File.ReadAllText(Path.Combine(Path.GetDirectoryName(executable)!, "ffxivgame.ver")).Trim(),
-            Convert.ToHexString(SHA256.HashData(ffcsStream)), ffcs.GetName().Version?.ToString() ?? "");
+            Convert.ToHexString(SHA256.HashData(ffcsStream)));
     }
 
     internal static void ValidateDalamudHash(string hash)

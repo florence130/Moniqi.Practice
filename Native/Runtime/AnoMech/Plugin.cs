@@ -93,7 +93,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             compatibilityOnly = true;
             Log.Warning($"[Moniqi] Practice unavailable during {stage}: {error.Message}");
-            runtimeControl = new ControlRuntime($"{stage}尚未通过 Moniqi 兼容检查。{CnClientRelease.DescribeCompatibilityFailure(error.Message)}");
+            runtimeControl = new ControlRuntime(CnClientRelease.DescribeCompatibilityFailure(error.Message));
             try { controlPipe = new ControlPipeServer(runtimeControl); }
             catch { runtimeControl.Dispose(); throw; }
             return;

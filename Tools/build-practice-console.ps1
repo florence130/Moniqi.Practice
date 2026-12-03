@@ -47,7 +47,7 @@ foreach($name in $files){Copy-Item -LiteralPath (Join-Path $PluginDirectory $nam
 $manifest=Get-Content -Raw -Encoding utf8 (Join-Path $stage.FullName 'Moniqi.Practice.json')|ConvertFrom-Json
 if($manifest.InternalName -ne 'Moniqi.Practice' -or $manifest.DalamudApiLevel -ne 15){throw 'Unexpected plugin identity.'}
 if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'Moniqi.Practice.dll')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Practice assembly version differs from the manifest.' }
-if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -ne $clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
+if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -notin 'any',$clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
 $manifest.Name = 'Moniqi 副本练习室'
 $manifest.Author = 'Moniqi（基于 Anomek 的 AnoMech）'
 if ($GitHubRepository) {
@@ -65,7 +65,7 @@ $hashes=[ordered]@{};foreach($name in $files){$hashes[$name]=(Get-FileHash (Join
 $descriptor=Join-Path $stage.FullName 'release.json'
 $pluginHash=(Get-FileHash $payload).Hash
 $appearance = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/appearance-packages.json') | ConvertFrom-Json
-[ordered]@{keepaliveReferenceHash=$reference.ExecutableSha256;appearance=$appearance;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
+[ordered]@{pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;appearance=$appearance;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}
