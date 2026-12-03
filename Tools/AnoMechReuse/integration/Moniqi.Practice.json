@@ -1,0 +1,14 @@
+{
+  "InternalName": "Moniqi.Practice",
+  "Name": "Moniqi 副本练习室",
+  "Author": "Moniqi",
+  "RepoUrl": "https://github.com/florence130/Moniqi.Practice",
+  "MinimumDalamudVersion": "15.0.3.5",
+  "Punchline": "本地副本练习与小队伤害统计",
+  "Description": "使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。",
+  "Tags": [
+    "ultimate",
+    "practice",
+    "simulator"
+  ]
+}

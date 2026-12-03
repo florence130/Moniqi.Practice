@@ -20,12 +20,8 @@ $package = Join-Path $candidateRoot 'single-path-candidate'
 New-Item -ItemType Directory -Force $package | Out-Null
 $files = @('Moniqi.Practice.dll', 'Moniqi.Practice.deps.json', 'AnoMech.Relay.dll', 'NAudio.Core.dll', 'NAudio.WinMM.dll', 'NVorbis.dll')
 foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package }
-$pluginManifest = Get-Content -Raw (Join-Path $sourceRoot 'AnoMech/AnoMech.json') | ConvertFrom-Json
-$pluginManifest.Name = 'Moniqi Practice — AnoMech CN candidate'
-$pluginManifest.Description = 'AnoMech CN adaptation candidate. Native runtime compatibility has not been verified. ' + $pluginManifest.Description
-$pluginManifest.Punchline = 'CN adaptation candidate; not yet verified in game.'
+$pluginManifest = Get-Content -Raw -Encoding utf8 (Join-Path $integrationRoot 'Moniqi.Practice.json') | ConvertFrom-Json
 $pluginManifest | Add-Member -NotePropertyMembers @{
-    InternalName = 'Moniqi.Practice'
     AssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $package 'Moniqi.Practice.dll')).Version.ToString()
     ApplicableVersion = 'any'
     DalamudApiLevel = 15

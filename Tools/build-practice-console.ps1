@@ -1,4 +1,4 @@
-﻿param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository)
+﻿param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 function Write-Package([string[]]$Files, [string]$Destination) {
@@ -48,17 +48,18 @@ $manifest=Get-Content -Raw -Encoding utf8 (Join-Path $stage.FullName 'Moniqi.Pra
 if($manifest.InternalName -ne 'Moniqi.Practice' -or $manifest.DalamudApiLevel -ne 15){throw 'Unexpected plugin identity.'}
 if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'Moniqi.Practice.dll')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Practice assembly version differs from the manifest.' }
 if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -notin 'any',$clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
-$manifest.Name = 'Moniqi 副本练习室'
-$manifest.Author = 'Moniqi（基于 Anomek 的 AnoMech）'
+$identity = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'AnoMechReuse/integration/Moniqi.Practice.json') | ConvertFrom-Json
+foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')) {
+    $manifest | Add-Member -Force -NotePropertyName $field -NotePropertyValue $identity.$field
+}
+$manifest.PSObject.Properties.Remove('IconUrl')
 if ($GitHubRepository) {
     if ($GitHubRepository -notmatch '\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\z' -or $GitHubRepository.Split('/')[1] -in '.','..') { throw 'Use a GitHub owner/repository name.' }
     $manifest.RepoUrl = "https://github.com/$GitHubRepository"
     $repoIndex = "https://raw.githubusercontent.com/$GitHubRepository/updates/dalamud-repo.json"
     if (!$UpdateBaseUrl) { $UpdateBaseUrl = "https://raw.githubusercontent.com/$GitHubRepository/updates" }
     if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi.Practice.zip" }
-} else { $manifest.PSObject.Properties.Remove('RepoUrl') }
-$manifest.Description = '使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。'
-$manifest.Punchline = '本地副本练习与小队伤害统计'
+}
 $manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $stage.FullName 'Moniqi.Practice.json')
 $payload=Join-Path $release 'Moniqi.Practice.zip'
 Write-Package -Files @(Get-ChildItem $stage.FullName -File | ForEach-Object FullName) -Destination $payload
