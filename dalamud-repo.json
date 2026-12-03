@@ -1,33 +1,26 @@
 [
   {
-    "Author": "Moniqi（基于 Anomek 的 AnoMech）",
-    "Name": "Moniqi 副本练习室",
+    "InternalName": "Moniqi.Practice",
     "MinimumDalamudVersion": "15.0.3.5",
-    "Punchline": "本地副本练习与小队伤害统计",
-    "Description": "使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。 此公开版本用于连接诊断，国服 11 月 25 日客户端的练习进场仍待适配。",
+    "AssemblyVersion": "0.8.6.0",
+    "CanUnloadAsync": false,
+    "ApplicableVersion": "any",
+    "LoadSync": false,
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "AcceptsFeedback": false,
+    "LoadPriority": 0,
+    "Name": "Moniqi 副本练习室",
+    "Author": "Moniqi",
     "RepoUrl": "https://github.com/florence130/Moniqi.Practice",
-    "IconUrl": "https://raw.githubusercontent.com/anomek/AnoMech/master/images/icon.png",
+    "Description": "使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。",
+    "Punchline": "本地副本练习与小队伤害统计",
     "Tags": [
-      "top",
-      "umad",
-      "dmu",
-      "kefka",
-      "omega",
-      "protocol",
       "ultimate",
       "practice",
       "simulator"
     ],
-    "CanUnloadAsync": false,
-    "LoadRequiredState": 0,
-    "InternalName": "Moniqi.Practice",
-    "AssemblyVersion": "0.8.2.0",
-    "ApplicableVersion": "2026.11.25.0000.0000",
-    "DalamudApiLevel": 15,
-    "LoadPriority": 0,
-    "AcceptsFeedback": false,
-    "LoadSync": false,
-    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.2.0/Moniqi.Practice.zip",
-    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.2.0/Moniqi.Practice.zip"
+    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.6.0/Moniqi.Practice.zip",
+    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.6.0/Moniqi.Practice.zip"
   }
 ]
