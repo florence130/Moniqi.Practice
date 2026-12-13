@@ -125,6 +125,18 @@ namespace Moniqi.Desktop
             ReadInstalledBuild();
             var version = typeof(ConsoleWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
             Title = "塔塔露帮手 · " + version;
+            if (VersionBadgeText != null)
+            {
+                string releaseVer = "0.8.7";
+                try
+                {
+                    var rawVer = ReleaseInfo.Read()?.version;
+                    if (!string.IsNullOrWhiteSpace(rawVer) && Version.TryParse(rawVer, out var parsedVer))
+                        releaseVer = parsedVer.ToString(3);
+                }
+                catch { }
+                VersionBadgeText.Text = "v" + releaseVer + " · 绝境战练习台";
+            }
             try { settings = json.Deserialize<Preferences>(File.ReadAllText(settingsPath)) ?? new Preferences(); }
             catch { settings = new Preferences(); }
 
@@ -288,16 +300,23 @@ namespace Moniqi.Desktop
             page = index;
             var panels = new FrameworkElement[] { Practice, MeterPage, SetupPage, RoomsPage };
             var tabs = new[] { PracticeTab, MeterTab, SetupTab, RoomsTab };
-            var activeBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2AEAC374"));
-            var gold = TryFindResource("Gold") as Brush ?? Brushes.Gold;
             for (int i = 0; i < panels.Length; i++)
             {
                 bool active = i == index;
                 panels[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
                 tabs[i].Content = BuildNavContent(PageIcons[i], PageTitles[i], active);
-                tabs[i].Background = active ? activeBg : Brushes.Transparent;
-                tabs[i].BorderBrush = active ? gold : Brushes.Transparent;
-                tabs[i].Foreground = active ? Brushes.White : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D5CDC0"));
+                if (active)
+                {
+                    tabs[i].SetResourceReference(BackgroundProperty, "AccentSoft");
+                    tabs[i].SetResourceReference(BorderBrushProperty, "Accent");
+                    tabs[i].SetResourceReference(ForegroundProperty, "Ink");
+                }
+                else
+                {
+                    tabs[i].Background = Brushes.Transparent;
+                    tabs[i].BorderBrush = Brushes.Transparent;
+                    tabs[i].SetResourceReference(ForegroundProperty, "InkSecondary");
+                }
             }
             TitleText.Text = PageTitles[index];
             TitleIcon.Source = new BitmapImage(new Uri(PageIcons[index]));
@@ -307,20 +326,68 @@ namespace Moniqi.Desktop
             }
         }
 
+        private void MinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        private void MaximizeRestoreWindow(object sender, RoutedEventArgs e) =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void CloseWindow(object sender, RoutedEventArgs e) => Close();
+
+        private void WindowStateChanged(object sender, EventArgs e)
+        {
+            if (RootBorder == null || MaxRestorePath == null) return;
+            bool max = WindowState == WindowState.Maximized;
+            RootBorder.Padding = max ? new Thickness(7) : new Thickness(0);
+            RootBorder.BorderThickness = max ? new Thickness(0) : new Thickness(1);
+            MaxRestorePath.Data = Geometry.Parse(max
+                ? "M 2.5,0.5 H 9.5 V 7.5 H 7.5 M 0.5,2.5 H 7.5 V 9.5 H 0.5 Z"
+                : "M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z");
+        }
+
         private void ApplyThemePalette(int themeIndex)
         {
             var palettes = new[]
             {
-                // 0: 暖金
-                new[] { "#100E0C", "#181512", "#0B0908", "#231E19", "#382E23", "#F7F1E7", "#B2A28D", "#D5A853", "#15100A", "#ECC474" },
-                // 1: 黑金
-                new[] { "#0D121B", "#141C29", "#090D15", "#1C2637", "#2A384F", "#EEF2F8", "#9AA9BE", "#C9A35B", "#101622", "#DFBC74" },
-                // 2: 深蓝
-                new[] { "#0A1530", "#10214B", "#071026", "#182E63", "#385596", "#F3F6FD", "#B2C4E8", "#E6BE6A", "#0B1633", "#F2CE7E" },
-                // 3: 浅色
-                new[] { "#F3EFE6", "#FFFFFF", "#1B1612", "#EAE3D5", "#D1C6B2", "#1F1B16", "#62584B", "#9A6F21", "#FFFFFF", "#8B6217" }
+                // 0: 暗金 (Obsidian Slate & Champagne Gold)
+                new[]
+                {
+                    "#0F1218", "#171B24", "#242B3A", "#12161E", "#141821", "#1B202C", "#212736", "#151923",
+                    "#252C3D", "#2D3549", "#2A3244", "#3D4861", "#F3F5F9", "#D5DCE8", "#8E99AE",
+                    "#D6AB58", "#E6BF72", "#EACF92", "#24D6AB58", "#14171F", "#E8C478",
+                    "#1FE05D68", "#59E05D68", "#F28B94", "#343D52", "#448E99AE"
+                },
+                // 1: 星夜 (Astral Midnight & Crystal Blue)
+                new[]
+                {
+                    "#0C111C", "#131B2B", "#202D45", "#0F1624", "#111827", "#182235", "#1E2A40", "#121A2A",
+                    "#23304A", "#2B3B5A", "#273652", "#3A5078", "#F0F5FD", "#D2E0F5", "#889EC0",
+                    "#4C9AFF", "#6EB0FF", "#8CC2FF", "#244C9AFF", "#09111E", "#75B6FF",
+                    "#1FE05D68", "#59E05D68", "#F48FB1", "#30415F", "#44889EC0"
+                },
+                // 2: 墨玉 (Graphite & Celadon Jade)
+                new[]
+                {
+                    "#0E1314", "#151D1F", "#222F33", "#111719", "#131A1C", "#1A2326", "#202B2F", "#141C1E",
+                    "#253237", "#2D3D43", "#29373C", "#3B4F56", "#EFF6F5", "#D1E2E0", "#89A1A4",
+                    "#3DB89A", "#57CCAF", "#7EE0C7", "#243DB89A", "#081713", "#62D4B7",
+                    "#1FE05D68", "#59E05D68", "#F28B94", "#314247", "#4489A1A4"
+                },
+                // 3: 浅色 (Porcelain Ivory & Royal Bronze)
+                new[]
+                {
+                    "#EAECEF", "#FFFFFF", "#D8DCE5", "#F0F2F6", "#F5F6F9", "#FFFFFF", "#F7F8FB", "#F3F5F8",
+                    "#EBEEF3", "#E1E5ED", "#DCE0E9", "#BFC6D6", "#181D27", "#343D4F", "#667085",
+                    "#B88022", "#CA9232", "#A47019", "#1EB88022", "#FFFFFF", "#9C6A14",
+                    "#16D93848", "#52D93848", "#C92A3A", "#C7CEDB", "#55667085"
+                }
             };
-            var keys = new[] { "Canvas", "Card", "Rail", "Soft", "Line", "Ink", "Muted", "Accent", "OnAccent", "Gold" };
+            var keys = new[]
+            {
+                "RailBg", "RailCard", "RailLine", "HeaderBg", "Canvas", "Card", "CardAlt", "InputBg",
+                "Soft", "HoverBg", "Line", "LineStrong", "Ink", "InkSecondary", "Muted",
+                "Accent", "AccentHi", "AccentBorder", "AccentSoft", "OnAccent", "Gold",
+                "DangerSoft", "DangerLine", "DangerInk", "SwitchOff", "ScrollThumb"
+            };
             var colors = palettes[Math.Max(0, Math.Min(palettes.Length - 1, themeIndex))];
             for (int i = 0; i < keys.Length; i++)
                 Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
@@ -330,9 +397,13 @@ namespace Moniqi.Desktop
         {
             if (!initialized) return;
             ApplyThemePalette(Theme.SelectedIndex);
+            foreach (var b in new[] { Autoplay, CasterMobileCast, God, Teaching, Briefing, RoomBriefing })
+                if (b != null) b.DataContext = null;
             formationKey = null;
+            displayedRun = null;
             SelectPage(page);
             if (IsLoaded) Render(client.View);
+            Save();
         }
 
         private void WindowSizeChanged(object sender, SizeChangedEventArgs e)
@@ -386,26 +457,31 @@ namespace Moniqi.Desktop
 
             if (key == "dragonsong")
             {
+                if (DutyBannerCategory != null) DutyBannerCategory.Text = "ULTIMATE RAID · 绝龙诗 DSR";
                 DutyBannerTitle.Text = "幻想龙诗绝境战";
-                DutySyncBadge.Text = "Lv.90 · i605 同步";
+                DutySyncBadge.Text = "Lv.90 · i605 满嵌食物同步";
             }
             else if (key == "fru")
             {
+                if (DutyBannerCategory != null) DutyBannerCategory.Text = "ULTIMATE RAID · 绝伊甸 FRU";
                 DutyBannerTitle.Text = "光暗未来绝境战 (绝伊甸)";
-                DutySyncBadge.Text = "Lv.100 · i735 同步";
+                DutySyncBadge.Text = "Lv.100 · i735 满嵌食物 · 4级宝药";
             }
             else if (key == "uwu")
             {
+                if (DutyBannerCategory != null) DutyBannerCategory.Text = "ULTIMATE RAID · 绝神兵 UWU";
                 DutyBannerTitle.Text = "究极神兵绝境战";
-                DutySyncBadge.Text = "Lv.70 · i375 同步";
+                DutySyncBadge.Text = "Lv.70 · i375 满嵌食物同步";
             }
             else if (key == "training")
             {
+                if (DutyBannerCategory != null) DutyBannerCategory.Text = "TRAINING GROUND · 木人演练";
                 DutyBannerTitle.Text = "木人练习场";
-                DutySyncBadge.Text = "1 / 3 / 5 目标木人";
+                DutySyncBadge.Text = "1 / 3 / 5 目标木人 · 循环与数值校验";
             }
             else
             {
+                if (DutyBannerCategory != null) DutyBannerCategory.Text = "TATARU'S RAID HELPER";
                 DutyBannerTitle.Text = "塔塔露帮手";
                 DutySyncBadge.Text = "进入旅馆房间后即可开始练习";
             }
@@ -810,8 +886,8 @@ namespace Moniqi.Desktop
             StyleIconToggle(Teaching, view.Can("setTeaching"), current?.teachingEnabled == true, "ic_guide.png", "场地指引");
             var canBrief = view.Can("setBriefing");
             var briefEnabled = current?.briefingEnabled == true;
-            StyleIconToggle(Briefing, canBrief, briefEnabled, "ic_guide.png", "机制简述");
-            StyleIconToggle(RoomBriefing, canBrief, briefEnabled, "ic_guide.png", "机制简述");
+            StyleIconToggle(Briefing, canBrief, briefEnabled, "ic_guide.png", "机制简述", "仅已编写机制简述的场景会在聊天栏打印提示");
+            StyleIconToggle(RoomBriefing, canBrief, briefEnabled, "ic_guide.png", "个人机制简述", "仅对本人生效 · 已编写简述的场景在聊天栏提示");
 
             bool canSpeed = view.Can("setSpeed");
             SpeedSlider.IsEnabled = canSpeed;
@@ -849,12 +925,13 @@ namespace Moniqi.Desktop
             finally { syncingOptions = false; }
         }
 
-        private void StyleIconToggle(Button button, bool canUse, bool active, string iconFile, string title)
+        private void StyleIconToggle(Button button, bool canUse, bool active, string iconFile, string title, string subtitle = null)
         {
             if (button == null) return;
             button.IsEnabled = canUse;
-            button.SetResourceReference(BorderBrushProperty, active ? "Gold" : "Line");
-            string sig = iconFile + "|" + title + "|" + active;
+            button.SetResourceReference(BackgroundProperty, active ? "AccentSoft" : "CardAlt");
+            button.SetResourceReference(BorderBrushProperty, active ? "Accent" : "Line");
+            string sig = iconFile + "|" + title + "|" + subtitle + "|" + active;
             if (Equals(button.DataContext, sig)) return;
             button.DataContext = sig;
 
@@ -865,44 +942,58 @@ namespace Moniqi.Desktop
 
             var icon = new Image
             {
-                Width = 20,
-                Height = 20,
-                Margin = new Thickness(0, 0, 8, 0),
+                Width = 19,
+                Height = 19,
+                Margin = new Thickness(0, 0, 9, 0),
+                Opacity = active ? 1.0 : 0.82,
                 VerticalAlignment = VerticalAlignment.Center,
                 Source = new BitmapImage(new Uri("pack://application:,,,/MoniqiConsole;component/UiIcons/" + iconFile))
             };
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
             grid.Children.Add(icon);
 
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var label = new TextBlock
             {
                 Text = title,
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            Grid.SetColumn(label, 1);
-            grid.Children.Add(label);
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
+            textStack.Children.Add(label);
+            if (!string.IsNullOrEmpty(subtitle))
+            {
+                var sub = new TextBlock
+                {
+                    Text = subtitle,
+                    FontSize = 11,
+                    Margin = new Thickness(0, 1, 0, 0),
+                    TextWrapping = TextWrapping.NoWrap,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                sub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+                textStack.Children.Add(sub);
+            }
+            Grid.SetColumn(textStack, 1);
+            grid.Children.Add(textStack);
 
             var pill = new Border
             {
-                Width = 32,
-                Height = 17,
-                CornerRadius = new CornerRadius(8.5),
-                Margin = new Thickness(6, 0, 0, 0),
+                Width = 34,
+                Height = 18,
+                CornerRadius = new CornerRadius(9),
+                Margin = new Thickness(8, 0, 0, 0),
                 Padding = new Thickness(2),
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = active
-                    ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D5A853"))
-                    : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3A3F4B"))
+                VerticalAlignment = VerticalAlignment.Center
             };
+            pill.SetResourceReference(Border.BackgroundProperty, active ? "Accent" : "SwitchOff");
             pill.Child = new Border
             {
-                Width = 13,
-                Height = 13,
-                CornerRadius = new CornerRadius(6.5),
+                Width = 14,
+                Height = 14,
+                CornerRadius = new CornerRadius(7),
                 HorizontalAlignment = active ? HorizontalAlignment.Right : HorizontalAlignment.Left,
                 Background = Brushes.White
             };
@@ -916,6 +1007,22 @@ namespace Moniqi.Desktop
         {
             if (SpeedValueText == null) return;
             SpeedValueText.Text = val.ToString("0.00", CultureInfo.InvariantCulture) + "x";
+            var presets = new[]
+            {
+                new KeyValuePair<Button, double>(SpeedPreset05, 0.5),
+                new KeyValuePair<Button, double>(SpeedPreset075, 0.75),
+                new KeyValuePair<Button, double>(SpeedPreset10, 1.0),
+                new KeyValuePair<Button, double>(SpeedPreset15, 1.5),
+                new KeyValuePair<Button, double>(SpeedPreset20, 2.0)
+            };
+            foreach (var p in presets)
+            {
+                if (p.Key == null) continue;
+                bool match = Math.Abs(val - p.Value) < 0.015;
+                p.Key.SetResourceReference(BackgroundProperty, match ? "AccentSoft" : "CardAlt");
+                p.Key.SetResourceReference(BorderBrushProperty, match ? "Accent" : "Line");
+                p.Key.SetResourceReference(ForegroundProperty, match ? "Gold" : "Ink");
+            }
         }
 
         private void SubmitSpeed(double speed)
@@ -1141,14 +1248,14 @@ namespace Moniqi.Desktop
             else RailJobIcon.Visibility = Visibility.Collapsed;
 
             var job = JobName(effJob);
-            var level = current.practiceJob?.effectiveLevel > 0 ? " Lv." + current.practiceJob.effectiveLevel : "";
+            var level = current.practiceJob?.effectiveLevel > 0 ? "Lv." + current.practiceJob.effectiveLevel : "";
             var seat = current.playerRoleOverride >= 0 && current.playerRoleOverride < 8 ? Seats[current.playerRoleOverride] : "自动";
-            RailSummary.Text = job + level + " · " + seat;
-
             var playerActor = (current.actors ?? new ActorSnapshot[0]).FirstOrDefault(a => a != null && a.kind == "player");
+            var modeLabel = current.playerAiEnabled ? "AI托管" : "手动";
+            RailSummary.Text = job + " · " + seat + " · " + modeLabel;
             RailSubSummary.Text = playerActor?.maxHp > 0
-                ? $"HP {playerActor.hp:N0} · {(current.playerAiEnabled ? "AI 托管" : "手动")}"
-                : current.state == "offline" ? "旅馆就绪" : "练习场地";
+                ? (string.IsNullOrEmpty(level) ? "" : level + " · ") + $"HP {playerActor.hp:N0}"
+                : (string.IsNullOrEmpty(level) ? "" : level + " · ") + (current.state == "offline" ? "旅馆就绪" : "练习场地");
 
             var dutyObj = current.duties?.FirstOrDefault(d => d.id == current.dutyId);
             var dutyTitle = dutyObj != null ? CleanDutyLabel(dutyObj) : null;

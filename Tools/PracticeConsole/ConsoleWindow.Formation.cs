@@ -59,17 +59,17 @@ namespace Moniqi.Desktop
                         var seat = seats[i];
                         var card = new Border
                         {
-                            CornerRadius = new CornerRadius(6),
-                            Padding = new Thickness(8, 6, 8, 7),
+                            CornerRadius = new CornerRadius(8),
+                            Padding = new Thickness(10, 7, 10, 8),
                             Margin = new Thickness(0, 0, i % 2 == 0 ? 8 : 0, 8),
                             BorderThickness = new Thickness(1)
                         };
-                        card.SetResourceReference(Border.BackgroundProperty, "Soft");
-                        card.SetResourceReference(Border.BorderBrushProperty, seat.player ? "Gold" : "Line");
+                        card.SetResourceReference(Border.BackgroundProperty, seat.player ? "AccentSoft" : "CardAlt");
+                        card.SetResourceReference(Border.BorderBrushProperty, seat.player ? "Accent" : "Line");
 
                         var panel = new StackPanel();
-                        var roleColor = i < 2 ? "#6EA0F2" : i < 4 ? "#68CA92" : "#E07878";
-                        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                        var roleColor = i < 2 ? "#5B9BF3" : i < 4 ? "#4CC38A" : "#E56E6E";
+                        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
 
                         var leftHeader = new StackPanel { Orientation = Orientation.Horizontal };
                         var roleImg = new Image
@@ -230,13 +230,13 @@ namespace Moniqi.Desktop
             {
                 var rowBorder = new Border
                 {
-                    CornerRadius = new CornerRadius(5),
-                    Padding = new Thickness(8, 5, 8, 5),
-                    Margin = new Thickness(0, 0, 0, 5),
+                    CornerRadius = new CornerRadius(7),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Margin = new Thickness(0, 0, 0, 6),
                     BorderThickness = new Thickness(1)
                 };
-                rowBorder.SetResourceReference(Border.BackgroundProperty, "Soft");
-                rowBorder.SetResourceReference(Border.BorderBrushProperty, actor.kind == "player" ? "Gold" : "Line");
+                rowBorder.SetResourceReference(Border.BackgroundProperty, actor.kind == "player" ? "AccentSoft" : "CardAlt");
+                rowBorder.SetResourceReference(Border.BorderBrushProperty, actor.kind == "player" ? "Accent" : "Line");
 
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
@@ -292,19 +292,19 @@ namespace Moniqi.Desktop
                 };
                 var hpBar = new ProgressBar
                 {
+                    Style = (Style)FindResource("FlatMeterBar"),
                     Minimum = 0,
                     Maximum = maxHp,
                     Value = curHp,
-                    Height = 4,
-                    Margin = new Thickness(0, 2, 0, 0),
-                    BorderThickness = new Thickness(0),
+                    Height = 4.5,
+                    Margin = new Thickness(0, 3, 0, 0),
                     Foreground = !actor.alive
                         ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7A3333"))
                         : curHp / maxHp < 0.35
                             ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E69D45"))
-                            : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#54C185"))
+                            : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4CC38A"))
                 };
-                hpBar.SetResourceReference(BackgroundProperty, "Card");
+                hpBar.SetResourceReference(BackgroundProperty, "InputBg");
                 hpStack.Children.Add(hpLabel);
                 hpStack.Children.Add(hpBar);
                 Grid.SetColumn(hpStack, 2);
@@ -375,14 +375,20 @@ namespace Moniqi.Desktop
             Refresh();
         }
 
+        private sealed class PartnerChoice
+        {
+            public int Id { get; set; }
+            public string Name { get; set; }
+            public override string ToString() => Name ?? "";
+        }
+
         private void UpdatePartner(int? preferred = null)
         {
             var selected = preferred ?? (int?)FormationPartner.SelectedValue ?? -1;
             var jobs = formationJobs.Select(b => (int)b.SelectedValue).ToArray();
-            var options = new[] { new { Id = -1, Name = "自动选择" }, new { Id = -2, Name = "主控玩家" } }
-                .Concat(jobs.Select((job, i) => new { Id = i, Name = Seats[i] + " · " + JobName(job) })
+            var options = new[] { new PartnerChoice { Id = -1, Name = "自动选择" }, new PartnerChoice { Id = -2, Name = "主控玩家" } }
+                .Concat(jobs.Select((job, i) => new PartnerChoice { Id = i, Name = Seats[i] + " · " + JobName(job) })
                     .Where(o => o.Id == formationPlayer || jobs[o.Id] != 38)).ToArray();
-            FormationPartner.DisplayMemberPath = "Name";
             FormationPartner.SelectedValuePath = "Id";
             FormationPartner.ItemsSource = options;
             FormationPartner.SelectedValue = options.Any(o => o.Id == selected) ? selected : -1;

@@ -18,47 +18,126 @@ namespace Moniqi.Desktop
 
         private void AddRunSeat(int seat, LastRunRow row, long max, long total, string dps)
         {
-            var color = new SolidColorBrush(seat < 2 ? Color.FromRgb(80, 139, 226) :
-                seat < 4 ? Color.FromRgb(55, 173, 117) : Color.FromRgb(216, 96, 96));
-            var card = new StackPanel { Margin = new Thickness(0, 4, 0, 6) };
+            var roleHex = seat < 2 ? "#5B9BF3" : seat < 4 ? "#4CC38A" : "#E56E6E";
+            var color = new SolidColorBrush((Color)ColorConverter.ConvertFromString(roleHex));
+            var outer = new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(13, 10, 13, 10),
+                Margin = new Thickness(0, 0, 0, 8),
+                BorderThickness = new Thickness(1)
+            };
+            outer.SetResourceReference(Border.BackgroundProperty, row?.player == true ? "AccentSoft" : "CardAlt");
+            outer.SetResourceReference(Border.BorderBrushProperty, row?.player == true ? "Accent" : "Line");
+
+            var card = new StackPanel();
             var line = new DockPanel();
             var share = total > 0 && row != null ? (row.damage / (double)total).ToString("P1") : "—";
-            var stats = new TextBlock { Text = row == null ? "暂无数据" : $"贡献 {share}    总伤 {row.damage:N0}    DPS {dps}",
-                FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            var stats = new TextBlock
+            {
+                Text = row == null ? "暂无数据" : $"占比 {share}   ·   总伤 {row.damage:N0}   ·   DPS {dps}",
+                FontFamily = new FontFamily("Consolas, Microsoft YaHei UI"),
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.NoWrap
+            };
             DockPanel.SetDock(stats, Dock.Right);
             line.Children.Add(stats);
-            var badge = new Border { Background = color, CornerRadius = new CornerRadius(4), Width = 34,
-                Margin = new Thickness(0, 0, 7, 0), Child = new TextBlock { Text = Seats[seat], Foreground = Brushes.White,
-                    FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-            line.Children.Add(badge);
-            line.Children.Add(new TextBlock { Text = row == null ? "—" : JobName(row.job) + (row.player ? " · 本人" : ""),
-                TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = row?.player == true ? FontWeights.Bold : FontWeights.Normal });
+
+            var leftInfo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var badge = new Border
+            {
+                Background = color,
+                CornerRadius = new CornerRadius(5),
+                Width = 34,
+                Height = 20,
+                Margin = new Thickness(0, 0, 8, 0),
+                Child = new TextBlock
+                {
+                    Text = Seats[seat],
+                    Foreground = Brushes.White,
+                    FontSize = 11.5,
+                    FontWeight = FontWeights.Bold,
+                    TextAlignment = TextAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.NoWrap
+                }
+            };
+            leftInfo.Children.Add(badge);
+            if (row != null && row.job >= 19 && row.job <= 42)
+            {
+                var jobImg = new Image
+                {
+                    Width = 19,
+                    Height = 19,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/MoniqiConsole;component/JobIcons/" + row.job + ".png"))
+                };
+                RenderOptions.SetBitmapScalingMode(jobImg, BitmapScalingMode.HighQuality);
+                leftInfo.Children.Add(jobImg);
+            }
+            leftInfo.Children.Add(new TextBlock
+            {
+                Text = row == null ? "—" : JobName(row.job) + (row.player ? " · 本人" : ""),
+                FontSize = 13.5,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
+                FontWeight = row?.player == true ? FontWeights.Bold : FontWeights.SemiBold
+            });
+            line.Children.Add(leftInfo);
             card.Children.Add(line);
+
             var ratio = max > 0 && row != null ? Math.Max(0, row.damage / (double)max) : 0;
-            var bar = new Grid { Height = 8, Margin = new Thickness(0, 5, 0, 2) };
-            bar.SetResourceReference(Panel.BackgroundProperty, "Soft");
+            var barTrack = new Border { Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 7, 0, 6), ClipToBounds = true };
+            barTrack.SetResourceReference(Border.BackgroundProperty, "InputBg");
+            var bar = new Grid();
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ratio, GridUnitType.Star) });
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - ratio, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0001, 1 - ratio), GridUnitType.Star) });
             if (ratio > 0) bar.Children.Add(new Border { Background = color, CornerRadius = new CornerRadius(3) });
-            card.Children.Add(bar);
+            barTrack.Child = bar;
+            card.Children.Add(barTrack);
+
             var events = recentLogs.Where(entry => entry.role == seat).ToArray();
-            var logs = new DockPanel { Margin = new Thickness(0, 3, 0, 2) };
-            var open = new Button { Content = $"{Seats[seat]} 个人记录 ({events.Length}) ›",
-                Style = (Style)FindResource("PrimaryButton"), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(6, 0, 0, 0) };
+            var logs = new DockPanel { Margin = new Thickness(0, 1, 0, 2) };
+            var open = new Button
+            {
+                Content = $"事件记录 ({events.Length}) ›",
+                Style = (Style)FindResource("PillButton"),
+                Padding = new Thickness(10, 3.5, 10, 3.5),
+                Margin = new Thickness(8, 0, 0, 0)
+            };
             open.Click += (_, __) => OpenSeatLogs(seat);
             DockPanel.SetDock(open, Dock.Right);
             logs.Children.Add(open);
-            var rating = new TextBlock { Text = LogRating(row) + (memoryOnly ? " · 仅本次窗口" : ""), FontWeight = FontWeights.Bold, FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
-                ToolTip = (memoryOnly ? "历史文件不可读写，本次新增结算仅在内存中保留。\n" : "") + "非官方 FFLogs。同副本、起止阶段、职业、本人标记、结局，时长 ±5%。最多保留 256 局。\n历史同组重复职业局不计。百分位 = (较低 DPS 局数 + 同分局数的一半) / 可比局数 × 100。" };
+
+            var rating = new TextBlock
+            {
+                Text = LogRating(row) + (memoryOnly ? " · 仅本次窗口" : ""),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                ToolTip = (memoryOnly ? "历史文件不可读写，本次新增结算仅在内存中保留。\n" : "") + "非官方 FFLogs。同副本、起止阶段、职业、本人标记、结局，时长 ±5%。最多保留 256 局。"
+            };
             rating.SetResourceReference(TextBlock.ForegroundProperty, "Gold");
             logs.Children.Add(rating);
             card.Children.Add(logs);
+
             var preview = events.Length > 0 ? "最近 · " + LogDescription(events[0]) : EmptyLogMessage(Seats[seat]);
-            card.Children.Add(new TextBlock { Text = preview, ToolTip = preview, TextTrimming = TextTrimming.CharacterEllipsis });
+            var previewBlock = new TextBlock { Text = preview, ToolTip = preview, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+            previewBlock.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            card.Children.Add(previewBlock);
+
             if (!string.IsNullOrWhiteSpace(row?.advice))
-                card.Children.Add(new TextBlock { Text = "改进 · " + row.advice, Style = (Style)FindResource("Caption") });
-            Rows.Children.Add(card);
+            {
+                var adviceBlock = new TextBlock { Text = "建议 · " + row.advice, FontSize = 12, Margin = new Thickness(0, 3, 0, 0) };
+                adviceBlock.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
+                card.Children.Add(adviceBlock);
+            }
+
+            outer.Child = card;
+            Rows.Children.Add(outer);
         }
 
         private string EmptyLogMessage(string source) => recentLogs.Length == 0 ? "本局未收到事件明细" :
@@ -91,7 +170,7 @@ namespace Moniqi.Desktop
             if (show && !wasOpen) seatScrollOffset = PageScroll.VerticalOffset;
             RunLogPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             RunSeatPanel.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-            LogToggle.Content = show ? "返回八席统计" : "Logs · 战斗记录";
+            LogToggle.Content = show ? "‹ 返回八席统计" : "战斗记录 ›";
             if (show) RenderLogPage();
             if (MeterPage.IsVisible && show != wasOpen)
                 PageScroll.ScrollToVerticalOffset(show ? 0 : seatScrollOffset);

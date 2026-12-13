@@ -25,31 +25,36 @@ Remediates all clean-machine zero-setup deployment, network fallback, self-updat
   - Added `CandidateDownloadUrls` (`fastly.jsdelivr.net` for `raw.githubusercontent.com`, `ghfast.top`, `gh-proxy.com`) and automatic fallback from GitHub Release URLs to `updates`-branch `packages/<sha256>/Moniqi.Practice.zip` and `packages/<sha256>/Moniqi-Practice-Windows.zip` while enforcing HTTPS and 64-hex SHA-256 verification on all downloaded packages.
   - Extended `build-practice-console.ps1` and `ReleaseInfo` with backwards-compatible `consoleHash`, `consoleZipHash`, and `consoleZipUrl`; `CheckAndUpdate` now extracts verified `Moniqi-Practice-Windows.zip` updates in place via `.old.bak` atomic rename, cleans `.old.bak` files on startup, and relaunches the updated console.
 
-Console revision `639327778405075957` supersedes `639327718349949424` (legacy carrier revision `639327778405075956`), plugin version `0.8.7.0`, plugin build ID `26158c08-9055-4631-ad57-6dab58587a47`, frozen archive `F:\MoniqiBuilds\ZeroSetupRelease20261214-v0870`. Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `C:\Users\17408\AppData\Local\Moniqi\Console\PracticeClient`.
+- **Frameless `WindowChrome` Frontend & 4-Theme Semantic Palette Overhaul (`ConsoleWindow.xaml`, `ConsoleWindow.xaml.cs`, `ConsoleWindow.Formation.cs`, `ConsoleWindow.RunLogs.cs`)**:
+  - Replaced default Win32 window chrome and unstyled Aero controls with a hardware-accelerated `WindowChrome` unified top bar, custom vector `CheckBox`, flat chevron `Expander`, slim floating `ScrollBar`, and flat rounded `ProgressBar` templates.
+  - Replaced the previous muddy brown/navy palettes and hardcoded dark-sidebar colors with a 26-token semantic theme engine powering 4 cohesive high-contrast themes: `暗金` (Obsidian Slate & Champagne Gold), `星夜` (Astral Midnight & Crystal Blue), `墨玉` (Graphite & Celadon Jade), and `浅色` (Porcelain Ivory & Royal Bronze with matching light sidebar).
+  - Refined primary/secondary/danger action hierarchy (`进入场地` / `▶ 开始练习` primary grid vs `切阶段`/`重开`/`返回准备` + `退出`), balanced 5-item toggle cards with active `AccentSoft` tint, active speed-preset pill highlighting, `PartnerChoice` dance-partner display, and clean 8-seat run-meter cards.
+
+Console revision `639327821541253196` supersedes `639327778405075957` (legacy carrier revision `639327821541253195`), plugin version `0.8.7.0`, plugin build ID `26158c08-9055-4631-ad57-6dab58587a47`, frozen archive `F:\MoniqiBuilds\ConsoleUiRedesign20261214-v0870` (native plugin binary unchanged from `ZeroSetupRelease20261214-v0870`). Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `C:\Users\17408\AppData\Local\Moniqi\Console\PracticeClient`.
 
 ### Frozen serial verification (`789` passed, `0` failed, `0` skipped)
 
-All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `ZeroSetupRelease20261214-v0870` binaries, followed by a post-test manifest and binary audit confirming zero drift (`source-manifest.json` `2,844` entries; handoff edit follows that check):
+All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `v0.8.7.0` binaries (`ConsoleUiRedesign20261214-v0870` + identical `Moniqi.Practice.dll` `547E6D47...`), followed by a post-test manifest and binary audit confirming zero drift (`source-manifest.json` `2,844` entries; handoff edit follows that check):
 
-- `update-check` (`38 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` (29 automatic-version checks + 9 clean-machine C-drive cache, `launcherConfigV3.json` seeding, GitHub mirror fallback, and console self-update checks) · `6B2070D0E0755A53403837C447949993D02F4A8F66C0E45D16F46595B9F257B0`
-- `act-overlays` (`31 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `09C7089DFD6CC7F04EC7661B1899AE38083AD9A3B8D2BCBA611540F5636713E6`
+- `update-check` (`38 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` · `ABAB86BB5E34354D88751160383B0E162A27F1B64E0F620E30B67B0C33B4089D`
+- `act-overlays` (`31 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `DFC30B49FBDF537888592D43CB2FD7B326E9CFAC1DFF8AC000D8189456F01F26`
 - `client` (`68 passed, 0 failed, 0 skipped`) `ControlClientTests.exe` (unfiltered) · `52AF1C91FC4343B2B6F74CD0CCE1C6ABB3C2961773BE832E2A8FB4428EB79E73`
-- `bridge` (`120 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`) · `604E6B1AC6059EFA2E0984F36229ED0A1D6CA46811E15BBC31AA2A9AA94F78AF`
+- `bridge` (`120 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`) · `7278EA94BF997FE1AD2D6EB2695EA868C08BA46BA1A5031929F74F217D3FC817`
 - `encounter-core` (`532 passed, 0 failed, 0 skipped`) `Tools/encounter-validation/test-encounter-core.ps1` (`filter.txt` `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`, `regression.json` `4418966D31EB57743A81C217B7B5FC6701E808A123F0414C28E0DC37BFC49300`) · `95EE3AA73D1FD9034069EDB8286BE3A2FA42E4AF98AEFD2B6ABAA388AF443516`
 
-### Frozen SHA-256 inventory (`F:\MoniqiBuilds\ZeroSetupRelease20261214-v0870`)
+### Frozen SHA-256 inventory (`F:\MoniqiBuilds\ConsoleUiRedesign20261214-v0870`)
 
 | Frozen artifact | SHA-256 |
 | --- | --- |
-| `source-manifest.json` (`2,844` entries) | `A2DA7BDCEF5E03FA80C318D4182BD48EF6BF13244CF7AAF8E7E11B4960EE4C81` |
-| `frozen-binaries.json` | `FF2B852756FC04DF7CB15514FF445BA89665D0CA2E28ACDF1BB349C05A3A94AC` |
+| `source-manifest.json` (`2,844` entries) | `DCFD3A791E8E2828152D163DB02E2E18E909D7BE12E5142AFF9B61C0DE4F99A1` |
+| `frozen-binaries.json` | `580EF85B28206BAA738F3B9395FC23540412AEA408B0F820F65643D807C54FA8` |
 | `Moniqi.Practice.dll` (`0.8.7.0`) | `547E6D4718532B2D8EE664989A7B66E3D3367F9E18820272EEDC6B30B9E31960` |
 | `AnoMech.Relay.dll` | `7454700DDEB3391538E3519C5A58339794D5F80A8349BF915813826F57BF1527` |
-| `dist/PracticeConsole/Moniqi.Practice.zip` | `6FC6F877B27CCF1174CA1A8EDDE00A38CB075AA30D53E4F9EF013BC4D3855B9D` |
-| `dist/Moniqi.Practice-legacy-console.zip` | `84DD12E45250F7CAC8B3F37F29FF793BFDBA0A395DBDEE4444CC8C7B3F1A886A` |
-| `dist/PracticeConsole/MoniqiConsole.exe` | `F118120A3A0E7E040E84BFBA8D15FEFA67B409B5AA8482ACF8B9F15818E6776B` |
-| `dist/Moniqi-Practice-Windows.zip` | `393319EA5C7BEC4A66FC6F1D5C94CEC6F481AD6E4B760172FAE2327D5824D370` |
-| `dist/practice-updates/2026.11.25.0000.0000.json` | `0C4AC447E4FB61F374AEE4E148D167CAF35E61817A9C127F40F69C139BE5D274` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `F54F30137B025AFC69F36872430E3D3896B7B9B9979B87A486500C4F8B0F37D7` |
+| `dist/Moniqi.Practice-legacy-console.zip` | `1EE9B49432860D15BE8B54A2EC66A1BED624CC50CC7687DDA45760BB0E91D56F` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `786BDDD16A84BB0A5B53A93DE47A39702B79592CBAAFB278AF15A547E29A6BDA` |
+| `dist/Moniqi-Practice-Windows.zip` | `76282018D0C6B0D4066B4B4AEB8843E98AA4E21EE2D01066BBE0D586945FB17D` |
+| `dist/practice-updates/2026.11.25.0000.0000.json` | `90270359454FEA692FDE1AAAF2A6AC3CC60CD515FC62511459C96391F614B88B` |
 | `test-hosts/anomech-tests/AnoMech.Tests.dll` | `6902BCDB46AC1870A4467D00EABA7EDD6A04FC6B2F95F9243FEF512A83426A81` |
 | `test-hosts/bridge-tests/ControlBridgeTests.dll` | `27B07FEE4291E2E851C0A6E067EFB1FFD23A2A953DF874B433AE1E21D7A3FC73` |
 | `test-hosts/client-tests/ControlClientTests.exe` | `8E51FCE87232BC4157F18039AE30D9312A26AD97D12628550411E9D05C71F198` |
