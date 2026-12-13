@@ -54,11 +54,24 @@ public sealed class DragonsongP5ProgressionTests
         public void Dispose() => Game.Dispose();
     }
 
-    [TestCase(true, 0)] [TestCase(false, 10000)]
+    [TestCase(true, 1920)] [TestCase(false, 12460)]
     public void MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry(bool opening, int expected)
     {
         using var f = new Fixture(opening: opening);
         Assert.That(f.Game.World.Party.LimitBreak.CurrentUnits, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ContinuousP5KeepsTheGaugeEarnedInRescue()
+    {
+        using var f = new Fixture();
+        var tracker = new DragonsongLimitBreak(f.Game.World);
+        tracker.Enter(DragonsongZone.Rescue);
+        var gauge = f.Game.World.Party.LimitBreak;
+        gauge.Set(.5f);
+        tracker.Enter(DragonsongZone.ThordanReturns);
+        tracker.Enter(DragonsongZone.ThordanReturns, atMeteors: true);
+        Assert.That(gauge.CurrentUnits, Is.EqualTo(5000));
     }
 
     [Test]

@@ -1,0 +1,13 @@
+# Exact owned shield ledger
+
+`CombatShieldLedger` is pure bookkeeping of explicitly registered absolute HP amounts. It is not a shield formula, a percentage mitigation model, a game stacking rule or native packet encoding. The existing `Mitigation.ShieldFraction` display estimate is not evidence for an exact amount and is not imported.
+
+Identity consists of world GUID, run generation, target instance/entity, source instance and status ID. Register requires positive absolute HP, finite future expiry, an explicit replacement policy and provenance. `RejectExisting` refuses an existing same key. `ReplaceSameKey` replaces only that exact source/target/status. Registering a different source is a separate entry; the caller must establish that coexistence is valid before registering it. No retail overlap/stronger-shield rule is inferred.
+
+Preview requires an explicitly complete census of every observed native/logical shield. The census must exactly equal registered keys; unknown, omitted, duplicated or foreign shields reject the preview. Consumption order is separately supplied and sourced by the caller. An empty complete census is distinguishable from an unknown context. Expiry is exclusive (`expiresAt <= now` removes the entry), an explicit ledger contract rather than calibrated server timing.
+
+A preview freezes per-target revision and exact allocations. Other targets may consume without invalidating it, supporting an external all-target preflight followed by per-target consumption. Each `(execution ID, target)` is consumed at most once. Reuse with a different preview conflicts. Refresh, dispel, expiry and reset invalidate prior previews. Reset also invalidates previews if a caller repeats the same world/generation values.
+
+`MarkUncertain` works both before and after consumption. It retains the uncertain execution and blocks subsequent previews and registrations for that actor; a new execution ID cannot retry the old amount. Only explicit run reset clears this blocked state. The implementation does not invent reconciliation values. The host must expire the ledger at its current clock, verify all target previews before emission, perform owned HP/native status updates, and mark uncertainty after partial execution. Ledger consumption itself does not authorize any native call.
+
+Tests use synthetic exact amounts to validate identity, independent-source allocations, per-actor revisions, immutable previews, unknown-shield rejection, explicit replacement, expiry/dispel/reset, retention capacity and uncertain outcome blocking. They do not validate any FFXIV shield potency, stacking order, remaining-HP encoding, or client HUD behavior.

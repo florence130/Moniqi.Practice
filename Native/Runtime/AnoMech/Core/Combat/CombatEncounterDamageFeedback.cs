@@ -8,6 +8,7 @@ namespace AnoMech.Core.Combat;
 public sealed partial class OwnedWorldCombatTransport
 {
     internal const string EncounterHealthDamageBasis = "existing-duty-post-mitigation-health-v1";
+    internal const string PeriodicHealthDamageBasis = "confirmed-status-tick-health-v1";
     internal System.Func<ActionActorSnapshot?>? EncounterFriendlyDamageRecipient { get; set; }
 
     internal bool ConfirmEncounterDamage(EnemyDamageConfirmation confirmation)
@@ -30,7 +31,7 @@ public sealed partial class OwnedWorldCombatTransport
         };
         ConfirmIncomingDamageCore(confirmation.ExecutionId, source!, target!, confirmation.ActionId,
             confirmation.GlobalSequence, confirmation.TargetIndex, confirmation.HealthBefore, confirmation.HealthAfter,
-            confirmation.NominalHealthDamage, 0, confirmation.Protected, kind, false, EncounterHealthDamageBasis, permittedAlly);
+            confirmation.NominalHealthDamage, 0, confirmation.Protected, kind, false, confirmation.PeriodicApplication.HasValue ? PeriodicHealthDamageBasis : EncounterHealthDamageBasis, permittedAlly);
         return true;
     }
 }

@@ -3,19 +3,43 @@ using System;
 
 namespace AnoMech.Core.Combat;
 
+internal sealed class CombatInputDecisionClock
+{
+    private float nextDecision;
+
+    internal bool Due(float now)
+    {
+        if (now + 1e-4f < nextDecision) return false;
+        nextDecision = now + CombatAutomaticInput.DecisionInterval;
+        return true;
+    }
+
+    // When the client can already name the end of its GCD, check again on that frame.
+    // The usual action admission still decides whether the button can be pressed.
+    internal void ObserveRecovery(float now, double? remaining)
+    {
+        if (remaining is > 0 and < CombatAutomaticInput.DecisionInterval)
+            nextDecision = Math.Min(nextDecision, now + (float)remaining.Value);
+    }
+}
+
 public sealed class CombatAutomaticInput
 {
     internal static bool ControlsReady(bool casting, bool queued, float animationLock, bool timedCast, bool groundTargeting)
         => !casting && !queued && float.IsFinite(animationLock) && animationLock <= 0 && !timedCast && !groundTargeting;
 
-    private float nextDecision;
+    internal const float DecisionInterval = .1f;
+    internal const double ModelBatchSeconds = .1;
+    internal const float PendingInputRetry = 1f / 30;
+    private readonly CombatInputDecisionClock clock = new();
     public string? Failure { get; private set; }
     public int Accepted { get; private set; }
 
+    public void ObserveRecovery(float now, double? remaining) => clock.ObserveRecovery(now, remaining);
+
     public void Tick(float now, bool ready, Func<(bool Accepted, ushort Before, ushort After)?> submit)
     {
-        if (!ready || Failure != null || now < nextDecision) return;
-        nextDecision = now + .1f;
+        if (!ready || Failure != null || !clock.Due(now)) return;
         try
         {
             if (submit() is not { } input) return;

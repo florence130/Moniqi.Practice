@@ -7,6 +7,7 @@
   "esbuild": "0.25.12",
   "seedrandom": "3.0.5",
   "localFixes": [
+    "BLM-umbral-ice-paradox-restores-mana",
     "BRD-wide-volley-uses-current-action-id",
     "DNC-dynamic-aura-source-refresh",
     "DNC-original-aura-node-identity",
@@ -24,6 +25,9 @@
     "PCT-star-prism-restores-party-hp",
     "RPR-register-versioned-shield-healing",
     "RPR-shield-healing-source-scheduler",
+    "RPR-unveiled-gallows-requires-enhanced-gallows",
+    "RPR-unveiled-gibbet-requires-enhanced-gibbet",
+    "SAM-non-namikiri-weaponskill-clears-kaeshi-ogi",
     "SCH-biolysis-cost-400",
     "SCH-concitation-downgrades-to-succor",
     "SCH-dissipation-stops-fey-union",
@@ -94,11 +98,11 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/numeric-timing.ts",
-      "sha256": "dc697a35cf784b1dbd62d1bedb8c2c00edea12a7dc5e17bf25ef45e8a2b1fa28"
+      "sha256": "c0774f0b35d952f07fc9da38c9705f803f9e1a41aeab89454e488d739baa0ebd"
     },
     {
       "path": "Tools/JobEngineBuild/headless/dsr-blm-ley-lines.ts",
-      "sha256": "202bd1315137a6071b5ca3a524c206c71b87980d798c2955200e72eab0b952a5"
+      "sha256": "25985d98f0aa4dc9f3534fd2200258e5b478ed569a1a05bddc47893af70398cd"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/XIVMath.ts",
@@ -270,7 +274,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/numeric-inputs.ts",
-      "sha256": "dc0fb7d3c274e5aff65a2156a8cc50130bda41f1c780f4935e291024ec1cfaed"
+      "sha256": "6f66c5e29eae93877f5edde8f30a1ee4f14ad6db731c63d07a8d8494b1503652"
     },
     {
       "path": "Tools/JobEngineBuild/headless/dsr-whm-support.ts",
@@ -486,7 +490,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/mnk-earth.ts",
-      "sha256": "d27679ba6538fae9d0c37f1db722a8885fbfe259f39c7369c2d94d67465b40ce"
+      "sha256": "472fe30f5e12d9e1e1c7c490fa57274627657a184d3c3a92e142dbd31aba7685"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/mnk-brotherhood-lifecycle.json",
@@ -522,7 +526,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/smn-auto-application.ts",
-      "sha256": "643cf3a3320728acf3d5de9dffda9a3f8cec4609fae907ccb3d853bfd2ba24dd"
+      "sha256": "946ecf3f9fad161185b59bb3f1377a5e5e4d57a4579db8a44d10da2627fe6f28"
     },
     {
       "path": "Tools/JobEngineBuild/headless/controller.ts",
@@ -534,7 +538,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/native-grants.ts",
-      "sha256": "8d3a4417777e7109e1bef410d4828f6d8134066eb4aad5e5cb7b4ceb02af64b4"
+      "sha256": "fe3254c2b025457ccbde8c2c506245a98773b67ffd04a480e764c389e377a4c9"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/persistent-pets.json",
@@ -686,7 +690,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/reactions.ts",
-      "sha256": "729e4c64cf034b37f61aba7f9d9a9b259b99234737279aa2becb41bc3a803955"
+      "sha256": "6491f5027df9e076a54a4e6be098731da3cae3ffefcb86de7eee549f972b9a3c"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/mnk-status-windows.json",
@@ -706,7 +710,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/role-resistance.ts",
-      "sha256": "e55ad30b80e46e77e057aae56200264e70a2294603fa7ca8a8de37ab50a21fe4"
+      "sha256": "998bc9473809071678ff155e314466cf4ef5ff8ca10550ef882fe130d66dda74"
     },
     {
       "path": "Sources/Combat/cn-sge-traits-20261026.json",
@@ -750,12 +754,12 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/entry.ts",
-      "sha256": "a6cb290b71b8ef3e8ec431430b93d061ba9f4dd607787cf5342737da06f8222a"
+      "sha256": "834ccf5cb63453f4ac35416135ea9a369d188ffeb5128d7d69f3ac66c40e957a"
     },
     {
       "path": "Tools/JobEngineBuild/source-fixes.cjs",
-      "sha256": "60a2c58a576ddba9fe42ec4ce6dffad9744ee71d72a60ab5b530dab84a9c4e32"
+      "sha256": "ee8174b1f3be01a75d67f99643fe1c9db67d861bdcea4dbd14679c475452898d"
     }
   ],
-  "bundleSha256": "96ecb5f9e8508d65a5d165e2085036a8f268da46e45f1f1ddf4a0747018a7398"
+  "bundleSha256": "fb13e8a05288326b290faa9dd19965322d02880026b434e70846a29da657cb93"
 }

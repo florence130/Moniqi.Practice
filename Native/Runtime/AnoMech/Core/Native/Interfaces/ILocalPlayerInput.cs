@@ -13,6 +13,7 @@ public interface ILocalPlayerInput : IDisposable
     bool MovementInputActive { get; }
     bool IsJumping { get; }
     bool IsAutoAttacking { get; }
+    ulong AutoAttackTargetId => 0;
 
     // True once per action used since the last poll.
     bool PollActionUsed();

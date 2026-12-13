@@ -116,7 +116,7 @@ public sealed class CombatConditionalHealingTests
                     e.GetProperty("args")[0].GetProperty("conditionalEffect").ValueKind == System.Text.Json.JsonValueKind.Object))
             {
                 nested = true;
-                model.SetPositional(true, false);
+                model.SetFriendlyParty(model.Resource("PARTY_SIZE") == 1 ? [source, recipient] : [source]);
             }
             return result;
         }

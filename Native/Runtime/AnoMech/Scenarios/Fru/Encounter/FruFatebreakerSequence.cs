@@ -45,14 +45,21 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     private readonly Rng rng;
     private readonly List<SimTether> tethers = [];
     private readonly List<SimEnemy> images = [];
+    private readonly List<SimStatus> fallMarks = [];
     private readonly HashSet<SimCharacter> boundTargets = [];
     private static readonly float[] BleedTickPhase = [.44f, .35f, .44f, .53f, 1.13f, .48f, 1.0f, .44f];
+    private const float ReturnAfterUtopianSky = 80.9f;
+    private readonly float returnsAt;
+    internal double? TimeUntilReturn => !disposed && !boss.Targetable && returnsAt > world.Events.Elapsed ? returnsAt - world.Events.Elapsed : null;
+    private int boundStacksResolved;
     private bool disposed;
     internal FruDamageReceipts Receipts { get; }
+    internal SimEnemy Original => boss;
 
     internal FruFatebreakerSequence(SimWorld world, SimEnemy boss, FruEncounterRules rules, Func<SimCharacter?> currentAggro, bool moveParty = false)
     {
         this.world = world;
+        returnsAt = world.Events.Elapsed + ReturnAfterUtopianSky;
         this.boss = boss;
         this.rules = rules;
         Receipts = new(world, rules);
@@ -61,20 +68,24 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         opening = new(world, boss, currentAggro, movement);
         actors = new(world);
         rng = world.Stream("eden.fatebreaker");
+        // ContentDirectorBattleTalk 34, rows 0 to 2. The cue times are provisional.
+        actors.At(0f, () => BattleTalk(0));
         actors.At(7.98f, () => opening.Cyclonic(boss, false, rng.NextBool()));
         actors.At(19.96f, opening.PowderMark);
         actors.At(21.45f, () => movement?.RegroupAfterCyclonic(world.Events.Elapsed + 7.59f));
         actors.At(29.04f, Recenter);
+        actors.At(31f, () => BattleTalk(1));
         actors.At(31.58f, () => opening.UtopianSky(rng.NextBool()));
         actors.At(49.34f, () => opening.Cyclonic(Image(Vector3.Zero), true, rng.NextBool()));
         actors.At(57.35f, TurnOfTheHeavens);
-        actors.At(80.9f, () =>
+        actors.At(ReturnAfterUtopianSky, () =>
         {
             RemoveImages();
+            boss.PlayActionTimeline(ActionTimelineId.WarpEnd);
             boss.SetTargetable(true);
-            movement?.RegroupAfterBound(world.Events.Elapsed + 3.6f);
         });
         actors.At(81.94f, () => boss.Cast(Glory));
+        actors.At(91f, () => movement?.LineUpForFall());
         actors.At(93.47f, FallOfFaith);
         actors.At(117.35f, () =>
         {
@@ -88,11 +99,26 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         actors.At(135.98f, Explosions);
         actors.At(151.62f, () =>
         {
+            BattleTalk(2);
             boss.Cast(Enrage);
             movement?.CloseOnCastingBoss(boss);
         });
         foreach (float time in new[] { .808f, 3.837f, 6.866f, 27.349f, 30.376f, 81.85f, 89.90f, 92.93f, 116.24f, 124.30f, 133.26f, 146.50f, 149.52f })
             actors.At(time, () => { if (currentAggro() is { } tank) boss.Cast(Auto, tank); });
+    }
+
+    // Stop before Cyclonic, Concitation, Fall of Faith and the tower assignments.
+    // The Bound stacks must both have snapshotted before leaving their lanes.
+    internal static bool CanRecoverMelee(float elapsed, int boundStacks) =>
+        elapsed is >= .22f and < 7.98f or >= 21.45f and < 31.58f or >= 117.35f and < 125.86f or >= 151.62f ||
+        elapsed is >= ReturnAfterUtopianSky and < 91f && boundStacks >= 2;
+
+    internal void TrackTank(float elapsed, SimCharacter? target)
+    {
+        if (!disposed && CanRecoverMelee(elapsed, boundStacksResolved)) movement?.RecoverMelee(boss);
+        if (target != null && boss.Targetable && !boss.IsCasting &&
+            (elapsed < 7.98f || elapsed is >= 24f and < 29.04f or >= 121.4f and < 125.86f))
+            boss.Face(target);
     }
 
     private void Recenter()
@@ -163,6 +189,8 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     private void BoundOfFaith(int safeSide)
     {
         var marked = rng.Shuffle(world.Party.ActiveMembers()).Take(2).ToArray();
+        world.Teaching.Explain(0, 13f, "束缚之囚", "两人被连线，其余人分组分摊。", role => marked.Contains(world.Party.Get(role))
+            ? "你被连线，去本组标点等待分摊。" : "你无线，去分组标点帮助分摊。");
         actors.At(1.95f, () => movement?.Bound(marked, safeSide, 6, 5.4f));
         actors.At(6.15f, () => movement?.Bound(marked, safeSide, 2, 5.4f));
         for (int i = 0; i < marked.Length; i++)
@@ -182,26 +210,42 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         }
     }
 
+    private void BattleTalk(uint line) => world.Map.DirectorUpdate(0x80000027U, line, 2, 9707, boss.EntityId);
+
     private void FallOfFaith()
     {
         var marked = rng.Shuffle(world.Party.ActiveMembers()).Take(4).ToArray();
         var fireColors = marked.Select(_ => rng.NextBool()).ToArray();
+        int[] imageOctants = [7, 0, 1]; // NW, N, NE after Fatebreaker.
         float[] reveal = [0, 3.11f, 5.61f, 8.15f];
         for (int i = 0; i < marked.Length; i++)
         {
             int index = i;
             var target = marked[i];
+            if (ActionActorSnapshot.Capture(target) is not { } recipient) continue;
             actors.At(reveal[i], () =>
             {
-                var caster = index == 0 ? boss : Image(FruMirrorLayout.Position(index * 2 - 1));
+                if (!recipient.IsCurrent) return;
+                var caster = index == 0 ? boss : Image(FruMirrorLayout.Position(imageOctants[index - 1]));
                 bool fire = fireColors[index];
                 caster.Cast(fire ? 40137u : 40140u);
-                tethers.Add(world.Tether(caster, target, fire ? (ushort)249 : (ushort)287, 9.65f));
-                actors.At(9.65f, () => { if (target.IsAlive()) caster.Cast(Fetters, target); });
-                actors.At(11.71f, () => { if (target.IsAlive()) caster.Cast(fire ? 40138u : 40141u, target); });
-                actors.At(13.06f, () => ResolveFallOfFaith(target, fire));
+                // The original and its three images release their fetters on separate cast clocks.
+                float bindAt = index == 0 ? 9.68f : 9.59f;
+                tethers.Add(world.Tether(caster, target, fire ? (ushort)249 : (ushort)287, bindAt));
+                if (target.GrantFrom(1051, bindAt, 0, default) is { } prey) fallMarks.Add(prey);
+                actors.At(bindAt - .09f, () =>
+                {
+                    if (!recipient.IsCurrent) return;
+                    var helper = actors.Helper(target.Placement(), 9708);
+                    helper.Cast(40172, target);
+                    actors.At(1f, helper.Despawn);
+                });
+                actors.At(bindAt, () => { if (recipient.IsCurrent) caster.Cast(Fetters, target); });
+                actors.At(bindAt + 2.05f, () => { if (recipient.IsCurrent) caster.Cast(fire ? 40138u : 40141u, target); });
+                actors.At(13.06f, () => { if (recipient.IsCurrent) ResolveFallOfFaith(target, fire); });
+                if (index < 2) movement?.Move(role => FruPositioning.FallBait(index), role => world.Party.Get(role) == target);
                 if (index == 3) movement?.Fall(marked, 0, fireColors[0]);
-                if (index < 3) actors.At(13.5f, () => movement?.Fall(marked, index + 1, fireColors[index + 1]));
+                if (index + 1 < marked.Length) actors.At(13.9f, () => movement?.Fall(marked, index + 1, fireColors[index + 1]));
             });
         }
     }
@@ -226,20 +270,31 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     private void Explosions()
     {
         int side = rng.NextBool() ? 1 : -1;
-        var counts = rng.Shuffle(rng.Next(3) switch { 0 => new[] { 2, 2, 2 }, 1 => new[] { 1, 2, 3 }, _ => new[] { 1, 1, 4 } });
+        var counts = rng.Shuffle(rng.Next(3) switch { 0 => new[] { 2, 2, 2 }, 1 => new[] { 1, 2, 3 }, _ => new[] { 1, 1, 4 } }).ToArray();
         bool fire = rng.NextBool();
         var assigned = new Vector3[8];
         assigned[0] = new(-side * 12, 0, -7.5f);
         assigned[1] = new(-side * 12, 0, 7.5f);
-        int slot = 2;
+        var fixedSeats = new[] { PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.CasterDps };
+        var flexSeats = new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps };
+        var towers = new Vector3[3];
         for (int i = 0; i < 3; i++)
         {
             var location = new Vector3(side * (i == 1 ? 16 : 13.11f), 0, (i - 1) * 9.18f);
             var helper = actors.Helper(new(location, 0), 9707);
-            for (int person = 0; person < counts[i]; ++person) assigned[slot++] = location;
+            towers[i] = location;
+            assigned[(int)fixedSeats[i]] = location;
             CastTower(actors, helper, counts[i], fire);
         }
+        for (int i = 0; i < 3; ++i)
+            assigned[(int)flexSeats[i]] = towers[counts[i] == 1 ? Array.FindIndex(counts, count => count > 2) : i];
         boss.SetRotation(MathF.PI);
+        world.Teaching.Explain(0, 11.8f, "爆印 · 人数塔", "双坦在对面引导，其余人按塔人数补位。", role =>
+        {
+            if (role.IsTank()) return "你引导坦克攻击，在塔对侧等待判定。";
+            int tower = Array.IndexOf(towers, assigned[(int)role]);
+            return $"你去{(tower == 0 ? "北" : tower == 1 ? "中" : "南")}塔，共需 {counts[tower]} 人。先躲剑，再踩塔。";
+        });
         // Both first sword lanes are 5y wide on each side. Stay at the inner safe edge
         // until the first snapshot, then take the knockback or move out for lightning.
         float start = world.Events.Elapsed;
@@ -260,6 +315,9 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     public void OnActionResolved(ActionResolved e)
     {
         if (disposed) return;
+        // Both groups have snapshotted before they leave their lanes to meet the returning boss.
+        if (e.Action.ActionId == 40167 && ++boundStacksResolved == 2)
+            movement?.RegroupAfterBound(world.Events.Elapsed + 4f);
         if (e.Action.ActionId is 40130 or 40162)
         {
             var origin = e.Origin;
@@ -268,7 +326,14 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
             {
                 float sign = Vector3.Dot(target.Position - origin.Position, side) >= 0 ? 1f : -1f;
                 float heading = origin.Rotation + sign * MathF.PI / 2;
-                actors.At(e.ReleaseDelay, () => { if (target.IsAlive()) target.Push(heading, 15f, .5f); });
+                actors.At(e.ReleaseDelay, () =>
+                {
+                    if (!target.IsAlive()) return;
+                    // Blastburn carries the group from its approach point to its assigned stack.
+                    if (!target.PracticeProtected && target.MoveDestination != null && world.Party.IsBotDriven(target))
+                        target.StopMoving();
+                    target.Push(heading, 15f, .5f);
+                });
             }
         }
     }
@@ -318,35 +383,23 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
             .Concat(numbers?.EnemyDebuffs(boss) ?? []).Distinct().ToArray();
         // Periodic damage follows the recipient's three-second clock, independent of cast time.
         float first = (BleedTickPhase[(int)seat.Role] - world.Events.Elapsed % 3 + 3) % 3;
-        for (int tick = 0; tick < 5; ++tick) actors.At(first + 3 * tick, () =>
+        for (int tick = 0; tick < 5; ++tick)
         {
-            if (context != world.DamageContext || !source.IsCurrent || !target.IsCurrent || !status.IsActive || status.Revision != revision) return;
-            if (member.PracticeProtected) return;
-            bool exact = world.PrepareEnemyDamageAbsorption != null;
-            uint damage = IncomingDamage.Taken(member, hit, DamageKind.Magic, random, world.Party.IsBotDriven(member),
-                includeShields: !exact, numbers: numbers, snapshot: mitigation);
-            if (!exact || damage == 0)
+            int ordinal = tick;
+            actors.At(first + 3 * tick, () =>
             {
-                member.ApplyDamage(damage, 40170, "Burnished Glory bleed", boss);
-                return;
-            }
-            var absorption = world.PrepareEnemyDamageAbsorption!(member, damage);
-            var execution = Guid.NewGuid();
-            if (absorption == null || !absorption.IsCurrent() || !absorption.Commit(execution))
-            {
-                world.Fail("Burnished Glory could not confirm the recipient's shield layers.", freeze: true);
-                return;
-            }
-            var before = member.Health;
-            var taken = member.ApplyDamage(absorption.HealthDamage, 40170, "Burnished Glory bleed", boss, execution);
-            if (taken == Math.Min(before, absorption.HealthDamage) && member.Health == before - taken)
-                absorption.Confirm(execution);
-            else
-            {
-                absorption.Uncertain(execution);
-                world.Fail("Burnished Glory could not confirm the recipient's health change.", freeze: true);
-            }
-        });
+                if (context != world.DamageContext || !source.IsCurrent || !target.IsCurrent || !status.IsActive || status.Revision != revision || member.PracticeProtected) return;
+                bool exact = world.PrepareEnemyDamageAbsorption != null;
+                uint damage = IncomingDamage.Taken(member, hit, DamageKind.Magic, random, world.Party.IsBotDriven(member),
+                    includeShields: !exact, numbers: numbers, snapshot: mitigation);
+                if (!exact)
+                    member.ApplyDamage(damage, 40170, "持续伤害", boss);
+                else if (status.DamageOrigin is { } origin)
+                    origin.ApplyTick(world, status, ordinal, damage, DamageKind.Magic, "持续伤害");
+                else
+                    world.Fail("Burnished Glory lost its confirmed status application.", freeze: true);
+            });
+        }
     }
 
     public void OnStatusAdded(StatusAdded e)
@@ -374,6 +427,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         disposed = true;
         boss.CancelCast(CastCancelReason.Cancelled);
         foreach (var tether in tethers) tether.Despawn();
+        foreach (var prey in fallMarks) prey.Despawn();
         opening.Dispose();
         actors.Dispose();
     }

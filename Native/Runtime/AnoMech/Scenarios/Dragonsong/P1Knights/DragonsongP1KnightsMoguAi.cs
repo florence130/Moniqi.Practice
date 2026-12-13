@@ -43,15 +43,17 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
 
     private DragonsongP1KnightsState state = null!;
 
+    // Preparation can run before the first combat tick publishes ownership. Use the same
+    // numerical opening positions for movement and arrival throughout that interval.
     internal static void Prepare(SimWorld world)
     {
         foreach (var (role, member) in world.Party.FilledSlots())
-            if (Uptime(world.Party.SwapJobSeat(role), Selected(world)) is { } position) member.MovePreciselyTo(position, 6.5f);
+            if (Uptime(world.Party.SwapJobSeat(role), selected: true) is { } position) member.MovePreciselyTo(position, 6.5f);
     }
 
     internal static bool PreparationReady(SimWorld world)
         => world.Party.AllMembers().Count() == 8 && world.Party.FilledSlots().All(slot =>
-            Uptime(world.Party.SwapJobSeat(slot.role), Selected(world)) is { } position && slot.member.IsAlive() && slot.member.MoveDestination == null &&
+            Uptime(world.Party.SwapJobSeat(slot.role), selected: true) is { } position && slot.member.IsAlive() && slot.member.MoveDestination == null &&
             Vector3.DistanceSquared(slot.member.Position, position) <= .01f);
 
     public void Run(DragonsongP1KnightsState stateParam, SimWorld world)
@@ -112,8 +114,19 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
         // targets by 5.8y; the cone (±60° around the stack) misses every fan spot; the eight tears keep
         // 16y apart on the walls and 10.8y from the diagonal knockback landings at 17y.
         // UNVERIFIED: which marked player takes which spoke (the guide fixes none).
-        DeadlineMove(38.6f, () => ByRole(role => SlashSpot(role, state.FirstSlashMarked, [290f, 340f, 20f, 70f], 180f)), deadline: 44.2f);
-        DeadlineMove(45.0f, () => ByRole(role => SlashSpot(role, state.SecondSlashMarked, [110f, 160f, 200f, 250f], 0f)), deadline: 51.4f);
+        void SlashWave(bool first, float showAt, float moveAt, float deadline, float hitAt)
+        {
+            var marked = first ? state.FirstSlashMarked : state.SecondSlashMarked;
+            float[] bearings = first ? [290f, 340f, 20f, 70f] : [110f, 160f, 200f, 250f];
+            Vector3 Spot(PartyRole role) => SlashSpot(role, marked, bearings, first ? 180f : 0f);
+            world.Teaching.Explain(showAt, hitAt - showAt, first ? "多维空间斩 · 第一轮" : "多维空间斩 · 第二轮",
+                "所有位置都可能先放直线或先分摊，两轮交换。", role => marked.Contains(role)
+                    ? $"你有点名，{(first ? "北" : "南")}侧向外放直线。"
+                    : $"{(first ? "南" : "北")}侧集合，四人分摊扇形。", role => Spot(role));
+            DeadlineMove(moveAt, () => ByRole(role => Spot(role)), deadline);
+        }
+        SlashWave(true, 38.4f, 38.6f, 44.2f, 44.87f);
+        SlashWave(false, 45.6f, 45.0f, 51.4f, 51.95f);
 
         DeadlineMove(52.4f, () => ByRole(role => Bearing(role == DragonsongFight.P1ExecutionTank(world) ? state.SafeDiagonal + 180f : state.SafeDiagonal,
             Selected(world) && IsSteeredPlayer(world, role) ? PlayerKnockbackLean : KnockbackLean)),
@@ -144,6 +157,18 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
         // land 13y apart (> the 10y circles).
         // Native input can cross a tiny arrival radius repeatedly. A wider lean preserves the
         // knockback angle while allowing the player to finish walking before the push.
+        var shapes = world.Party.PlayerRole switch
+        {
+            PartyRole.MainTank or PartyRole.OffTank => "十字或方块",
+            PartyRole.RegenHealer or PartyRole.ShieldHealer => "十字或三角",
+            _ => "方块、三角或圆圈"
+        };
+        world.Teaching.Explain(81f, 5f, "苍穹刻印 · 图形击退", shapes, role =>
+        {
+            var symbol = state.Playstation[role] switch { PlaystationShape.Cross => "十字", PlaystationShape.Square => "方块",
+                PlaystationShape.Triangle => "三角", _ => "圆圈" };
+            return $"{symbol}，从场中向{KnockbackDirections[(int)PlaystationBearing(role) / 45]}偏移，击退拉线。";
+        }, role => Bearing(PlaystationBearing(role), Selected(world) && IsSteeredPlayer(world, role) ? PlayerKnockbackLean : KnockbackLean));
         DeadlineMove(81.2f, () => ByRole(role => Bearing(PlaystationBearing(role),
             Selected(world) && IsSteeredPlayer(world, role)
                 ? PlayerKnockbackLean : KnockbackLean)), jitter: 0f, deadline: 85.8f, precise: true,
@@ -362,6 +387,8 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
         var index = marked.ToList().IndexOf(role);
         return index >= 0 ? Bearing(bearings[index], SlashRadius) : Bearing(stackBearing, SlashStackRadius);
     }
+
+    private static readonly string[] KnockbackDirections = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
 
     private float PlaystationBearing(PartyRole role)
     {

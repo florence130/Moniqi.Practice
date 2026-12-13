@@ -19,6 +19,8 @@ public sealed partial class MultiplayerManager
     {
         switch (move)
         {
+            case ForcedMove.Attract attract:
+                return new AttractMessage(role, attract.To.X, attract.To.Y, attract.To.Z, attract.Speed);
             case ForcedMove.Knockback kb:
                 return new KnockbackMessage(role, kb.From.X, kb.From.Y, kb.From.Z, kb.Row.Id);
             case ForcedMove.Push push:
@@ -107,7 +109,14 @@ public sealed partial class MultiplayerManager
         var sentAt = PingClockMs();
         pingsSentMs.Enqueue(sentAt);
         while (pingsSentMs.Count > KeptPings) pingsSentMs.Dequeue();
-        _ = Send(new PingMessage(sentAt, streamSent, streamReceived, HostRunClock()));
+        RoomMeter? meter = null;
+        if (Session.Started && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun)
+        {
+            var sample = Plugin.Game.World.SimEvents.Meter.Capture(Plugin.Game.Events.Elapsed);
+            meter = new(Session.PullId, sample.phase, sample.seconds, sample.finished,
+                sample.rows.Select(row => new RoomMeterRow(row.role, row.job, row.damage)).ToList());
+        }
+        _ = Send(new PingMessage(sentAt, streamSent, streamReceived, HostRunClock(), meter));
 
         peerStatuses.Clear();
         foreach (var peerId in Session.ClaimedBy.Values.Distinct())

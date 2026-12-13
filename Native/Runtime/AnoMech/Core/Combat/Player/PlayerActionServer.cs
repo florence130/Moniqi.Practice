@@ -69,16 +69,27 @@ public sealed class PlayerActionServer
     {
         if (Plugin.Game is not { } game) return;
         var accepted = generation;
-        var target = game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => (ulong)e.GameObjectId == action.TargetId);
-        PlayerTargeting.Pose? pose = game.Player is { } player && target != null ? PlayerTargeting.PoseOf(player, target) : null;
-        game.World.Events.AddUnowned(ResponseDelay, () => { if (accepted == generation) Respond(action, pose); });
+        var eden = game.EdenParty != null && game.ActiveScenario is Scenarios.Fru.Encounter.FruEncounterScenario encounter &&
+            game.Player?.Proxy is { Exists: true } actor && Scenarios.Fru.Encounter.FruDragoonPlayer.Supports(actor.ClassJob, actor.Level)
+            ? encounter : null;
+        var context = game.World.DamageContext;
+        bool edenFeint = eden != null && action.ActionId == 7549;
+        var caster = edenFeint && game.Player != null ? Game.ActionActorSnapshot.Capture(game.Player) : null;
+        var aimed = edenFeint && game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => (ulong)e.GameObjectId == action.TargetId) is { } target
+            ? Game.ActionActorSnapshot.Capture(target) : null;
+        game.World.Events.AddUnowned(ResponseDelay, () => { if (accepted == generation) Respond(action, eden, context, caster, aimed); });
     }
 
-    private void Respond(PlayerAction action, PlayerTargeting.Pose? requestPose)
+    private void Respond(PlayerAction action,
+        Scenarios.Fru.Encounter.FruEncounterScenario? eden, Game.DamageEventContext context,
+        Game.ActionActorSnapshot? caster, Game.ActionActorSnapshot? aimed)
     {
         var game = Plugin.Game;
         if (game?.Player is not { Dead: false, Proxy: { Exists: true } proxy } player || KitFor(CurrentJob) is not { } kit) return;
         var world = game.World;
+        if (eden != null && (!ReferenceEquals(game.ActiveScenario, eden) || world.DamageContext != context || eden.PartyPreparation)) return;
+        bool Admitted(SimEnemy enemy) => eden == null || ReferenceEquals(game.ActiveScenario, eden) &&
+            eden.CanApplyPartyDamage(world, player, enemy, action.ActionId, context);
         if (state == null || !ReferenceEquals(state.Player, player) || !ReferenceEquals(state.World, world))
             state = new KitState(world, player) { Generation = generation };
         state.Level = Plugin.ObjectTable.LocalPlayer?.Level ?? 0;
@@ -86,31 +97,39 @@ public sealed class PlayerActionServer
         if (!Plugin.DataManager.GetExcelSheet<LAction>().TryGetRow(action.ActionId, out var row)) return;
 
         var continuation = def.ComboFrom.Contains(comboAction) && comboRemaining > 0;
-        AdvanceCombo(def, continuation);
+        if (eden == null) AdvanceCombo(def, continuation);
 
-        var enemies = world.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.Targetable && !e.Dead).ToList();
+        var enemies = world.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.Targetable && !e.Dead && Admitted(e)).ToList();
         var primaryEnemy = enemies.FirstOrDefault(e => (ulong)e.GameObjectId == action.TargetId);
         var selfTargeted = row.CanTargetSelf && !row.CanTargetHostile;
         var damaging = def.PotencyAt(state.Level) is not null;
+        bool edenFeint = eden != null && def.Id == 7549;
         if (damaging && primaryEnemy == null) return;
+        if (edenFeint && !Scenarios.Fru.Encounter.FruDragoonPlayer.CanReceiveFeint(caster, aimed, player, primaryEnemy)) return;
+
+        if (eden != null) AdvanceCombo(def, continuation);
 
         var targets = new List<(SimCharacter Actor, List<ActionEffectEntry> Entries)>();
-        var hits = new List<(SimCharacter Target, uint Amount)>();
+        var hits = new List<(SimEnemy Target, uint Amount)>();
         if (damaging)
         {
-            var stats = ReadStats();
+            var stats = ReadStats(eden);
             if (stats == null) return;
             var potency = def.PotencyAt(state.Level)!.Value;
-            var positional = PlayerTargeting.PositionalHit(def.Positional, requestPose ?? PlayerTargeting.PoseOf(player, primaryEnemy!));
-            var total = potency.Resolve(continuation, positional) + kit.PotencyAdd(state, def);
+            var total = potency.Resolve(continuation) + kit.PotencyAdd(state, def);
             var bonus = potency.BonusPercent(total);
             var forceCrit = def.Weaponskill && kit.GuaranteedCritStatus != 0 && state.HasStatus(kit.GuaranteedCritStatus);
             var victims = def.Falloff is null ? new List<SimEnemy> { primaryEnemy! } : PlayerTargeting.Hostile(row, player, primaryEnemy!, enemies);
             for (var i = 0; i < victims.Count; i++)
             {
                 var each = i == 0 ? total : total * (1 - def.Falloff!.Value);
-                var roll = PlayerDamage.Damage((int)Math.Round(each), stats, kit.WeaponModifier, kit.DamageMultiplier(state),
-                    kit.CritRateBonus(state), forceCrit, rng);
+                var roll = eden != null && game.EdenParty is { } party
+                    ? Scenarios.Fru.Encounter.FruDragoonPlayer.DirectDamage(party.SnapshotDragoonPartyEffects(
+                        Scenarios.Fru.Encounter.FruDragoonPlayer.AttackSnapshot(world.Events.Elapsed, (int)Math.Round(total),
+                            i == 0 ? 1m : 1m - (decimal)def.Falloff!.Value, kit.DamageMultiplier(state), kit.CritRateBonus(state), forceCrit),
+                        player, victims[i]), CombatHitRolls.Draw(rng.NextDouble))
+                    : PlayerDamage.Damage((int)Math.Round(each), stats, kit.WeaponModifier, kit.DamageMultiplier(state),
+                        kit.CritRateBonus(state), forceCrit, rng);
                 targets.Add((victims[i], new List<ActionEffectEntry> { DamageEntry(roll, Element(row, kit), i == 0 ? bonus : (byte)0) }));
                 hits.Add((victims[i], roll.Amount));
             }
@@ -122,6 +141,9 @@ public sealed class PlayerActionServer
             targets.Add((primary, new List<ActionEffectEntry>()));
         }
 
+        var spring = eden != null && def.Id == 25772 && continuation && game.EdenParty is { } edenParty
+            ? edenParty.SnapshotDragoonPartyEffects(Scenarios.Fru.Encounter.FruDragoonPlayer.SpringSnapshot(
+                world.Events.Elapsed, kit.DamageMultiplier(state), kit.CritRateBonus(state)), player, primaryEnemy!) : null;
         var grants = def.Grants.Where(g => g.MinLevel <= state.Level && (!g.ComboOnly || continuation)).ToList();
         var granted = new List<(SimCharacter Target, StatusGrant Grant)>();
         foreach (var grant in grants)
@@ -142,7 +164,7 @@ public sealed class PlayerActionServer
         }
 
         DamageRoll? heal = null;
-        if (def.HealPotency > 0 && ReadStats() is { } healStats)
+        if (def.HealPotency > 0 && ReadStats(eden) is { } healStats)
         {
             heal = PlayerDamage.Healing(def.HealPotency, healStats, kit.WeaponModifier, rng);
             targets[0].Entries.Add(new(4, 0, 0, 0, (byte)(heal.Value.Amount >> 16),
@@ -162,6 +184,9 @@ public sealed class PlayerActionServer
             Targets: targets.Select(t => new ActionEffectTarget(t.Actor.GameObjectId, t.Entries.ToArray())).ToArray(),
             SourceSequence: action.SourceSequence));
 
+        if (edenFeint && sequence == 0) return;
+        if (eden != null && sequence != 0 && damaging && primaryEnemy != null)
+            game.EdenParty?.ConfirmKitTarget(player, primaryEnemy);
         def.OnResolve?.Invoke(state, continuation);
 
         var source = player.GameObjectId;
@@ -169,7 +194,7 @@ public sealed class PlayerActionServer
         kitState.After((float)def.HitDelay, () =>
         {
             foreach (var (target, amount) in hits)
-                if (target.IsActive && !target.Dead) target.ApplyDamage(amount, def.Id, source: player);
+                if (target.IsActive && !target.Dead && Admitted(target)) target.ApplyDamage(amount, def.Id, source: player);
             if (heal is { } healed) player.ApplyHealing(healed.Amount);
             for (var i = 0; i < targets.Count; i++)
                 if (targets[i].Actor is { IsActive: true, Proxy: { } targetProxy } actor)
@@ -185,7 +210,13 @@ public sealed class PlayerActionServer
             }
             kitState.After((float)grant.Delay, () =>
             {
-                if (target.IsActive && !target.Dead) target.GrantFrom(grant.StatusId, duration, grant.Param2, source);
+                if (!target.IsActive || target.Dead || eden != null && target is SimEnemy enemy && !Admitted(enemy)) return;
+                if (edenFeint && !Scenarios.Fru.Encounter.FruDragoonPlayer.CanReceiveFeint(caster, aimed, player, target as SimEnemy)) return;
+                var status = target.GrantFrom(grant.StatusId, duration, grant.Param2, source);
+                if (edenFeint && status is { IsActive: true } && ReferenceEquals(target.FindStatus(1195, source), status))
+                    DiagnosticLog.Info($"[EdenPlayerStatus] phase={context.Phase} action={def.Id} status={status.StatusId} source={source.Id:X} target={target.GameObjectId.Id:X} sequence={sequence} time={world.Events.Elapsed:F3}");
+                if (spring != null && grant.StatusId == 2719 && status != null && target is SimEnemy boss)
+                    Scenarios.Fru.Encounter.FruDragoonPlayer.StartSpring(kitState, boss, status, spring, () => Admitted(boss));
             });
         }
     }
@@ -197,9 +228,13 @@ public sealed class PlayerActionServer
         comboRemaining = comboAction == 0 ? 0 : ComboWindow;
     }
 
-    private static CombatStatsSnapshot? ReadStats()
-        => new CombatStatsReader().TryRead(out var stats, out var reason) ? stats
-            : Fail(reason);
+    private static CombatStatsSnapshot? ReadStats(Scenarios.Fru.Encounter.FruEncounterScenario? eden)
+    {
+        if (!new CombatStatsReader().TryRead(out var stats, out var reason) || stats == null) return Fail(reason);
+        if (eden == null) return stats;
+        return Scenarios.Fru.Encounter.FruDragoonPlayer.Supports(stats.ClassJobId, stats.EffectiveLevel)
+            ? Scenarios.Fru.Encounter.FruDragoonPlayer.EncounterStats(stats) : null;
+    }
 
     private static CombatStatsSnapshot? Fail(string reason)
     {
@@ -216,7 +251,15 @@ public sealed class PlayerActionServer
         return (byte)(aspect << 4 | attackType);
     }
 
-    private static ActionEffectEntry DamageEntry(DamageRoll roll, byte element, byte bonusPercent)
+    internal (double Damage, double Crit) WeaponBonuses(SimWorld world, SimPlayer player)
+    {
+        var kit = KitFor(player.Proxy!.ClassJob)!;
+        var owner = state != null && ReferenceEquals(state.Player, player) && ReferenceEquals(state.World, world)
+            ? state : new KitState(world, player) { Level = player.Proxy.Level };
+        return (kit.DamageMultiplier(owner), kit.CritRateBonus(owner));
+    }
+
+    internal static ActionEffectEntry DamageEntry(DamageRoll roll, byte element, byte bonusPercent)
     {
         var flags = (byte)((roll.Critical ? CritFlag : 0) | (roll.DirectHit ? DirectHitFlag : 0));
         return new(3, flags, element, bonusPercent, (byte)(roll.Amount >> 16),

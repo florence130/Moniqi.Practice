@@ -55,6 +55,11 @@ public interface IDutyNumbers
 // already in the HP lost.
 public readonly record struct IncomingHit(uint Tank, uint Other, uint TankLost, uint OtherLost, bool TankDirect = false, float RetailThrough = 1f)
 {
+    // Optional number of recipients represented by the per-target log sample.
+    public int ReferenceRecipients { get; init; }
+    internal float ShareScale(int actualRecipients) => ReferenceRecipients > 0 && actualRecipients > 0
+        ? (float)ReferenceRecipients / actualRecipients : 1f;
+
     public uint For(SimCharacter target) => DamageCheck.IsTank(target) ? Tank : Other;
     public uint LostFor(SimCharacter target) => DamageCheck.IsTank(target) ? TankLost : OtherLost;
 }

@@ -1,0 +1,103 @@
+{
+  "Scope": "Explicit PinnedAsuRoutes geometry plus existing LegacyPractice original guide presentation. Not a complete retail/profile/timing implementation.",
+  "Default": "LegacyPractice; oldIDs/default constructors unchanged.",
+  "Selection": {
+    "Alias": "P2Thordan:PinnedAsuRoutes",
+    "Parser": "DsrDuty.TryParsePreset",
+    "Constructor": "DsrScenario(start,protection,resolver,sanctityProfile)",
+    "MandatoryRootGlue": "DsrControlDuty.root-glue.diff must be applied before publishing alias; preserve exact successful preset ID forRestart."
+  },
+  "Primary": {
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "State": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanState.cs",
+    "StateSHA256": "5FB2553993F6CE6BC26492808FA46CB1BC68DB06678C4108C19CE7722F1AA638",
+    "Methods": [
+      "AdelphelChargePath",
+      "JanlenouxChargePath"
+    ],
+    "ObserverCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Observer": "Sources/DSR/DSW2/P2SanctityOfTheWard1.cs",
+    "ObserverSHA256": "6110059F6ABCAC57496A39CEFFABBFCC4E19A9B4637A5B3DCE76B218DA4BB9CB",
+    "Semantics": "Both caster identities3139/3158 and3consecutive charges perowner, radius21wallpoints/halfwidth3, sacredsever3130fouralternatingtargets. BossMod112.5exactpolarcurve differs slightly from pinnedAsu literal endpoints; this named profile explicitly reuses pinnedAsu fourpoints rather than silently merging curves."
+  },
+  "Geometry": {
+    "PinnedAsuRoutes": "Adelphel[5sign,0]\u2192[0,21]\u2192[-19.4sign,-8]\u2192[14.8sign,-14.8], Janlenoux exactopposite. sign usesoneexisting branch draw.",
+    "LegacyPractice": "Original construction, RNG ordering, hazards/ActorKeys/timing unchanged. Native side0three hazards bind practiceAdelphel; side1three bind practiceJanlenoux. This is an explicit trainingidentity mapping, not a claim of retailCW/facing semantics.",
+    "Targets": "Existing fourstacks/r6/required4 and randomchosen slots preserved inboth profiles; no imported3-person minimum or numeric40%damage."
+  },
+  "Choice": "Pinned selection preparesoneoriginaldraw atgazeCast-4.23forpre-castreturn; no duplicate105.9draw. All five testedcompletephase seeds retain every non25570/25295hazard includingchosen targets/meteors/towers/laterbroad-swing geometry. Default Legacy exact fivewholeP2hazard stream hashes match immutablebeforecapture.",
+  "Native": {
+    "Owners": "Same three actual original second-ring instances, retained through firstwarp and7747returned once. No generic replacement aftermissing/deadowner.",
+    "InitialZephirinPose": "Original known ringposition retained; missing random15mbearing not invented. Each actualSever relocates source to its real frozen/live rule hitpoint and actual targetedpartyrecipient.",
+    "Release": "Existing6\u00d725570+4\u00d725571hazardobjects/ResolvedHitSlots only, usingzero-cast originalsheet instantrelease; single sourceandnativepacketposition atactualgeometricendpoint. Deadmarkedtarget suppressesonlyitsnativeSevers withoutretarget/deletingrules.",
+    "Landing": "After actual3201start\u2192completionreadback, commit knownsamehazardendpoint. Unknown/nonfinite readback neverimpliescompletion; nextrealcue source synchronization/fade/teardown remains. No imported UNVERIFIEDauthor.35s or guessedclipduration.",
+    "Retire": "Source-backed rebasedchargefade=lastcharge+1.57; Zephirinfade=lastsever+1.56; existingFadeOut owns1.3frameworkcleanup. No playercontrol/flags/forcevisible writes.",
+    "Hooks": "ExistingstartupConfigurePartyAtStart andsharedincomingPrepareEncounterIncoming preserved."
+  },
+  "Validation": {
+    "Passed": 118,
+    "Artifacts": [
+      {
+        "Path": "Builds/DsrSanctityProfiles20261026/results/profiles-class.trx",
+        "SHA256": "41E4C6D02D3AC343F355ED8BEA812691B42818A6A63243EB796C8D3F71FF2AA3",
+        "Passed": 12,
+        "VerifiedActualClasses": [
+          "DsrSanctityLegacyCaptureTests",
+          "DsrSanctityProfilesTests"
+        ]
+      },
+      {
+        "Path": "Builds/DsrSanctityProfiles20261026/results/intro-route-class.trx",
+        "SHA256": "D8D9DADBD4CCD84D3860344A940EA661904701699EA0F73E7085795B8FBC7B46",
+        "Passed": 23,
+        "VerifiedActualClasses": [
+          "DsrSanctityRouteSceneTests",
+          "DsrSanctitySourceSceneTests"
+        ]
+      },
+      {
+        "Path": "Builds/DsrSanctityProfiles20261026/results/holy-finale-exact.trx",
+        "SHA256": "394410C45FD37FB23D728DE3464C3E356081E77FBBE1EF81B716A8599F5A44B8",
+        "Passed": 42,
+        "VerifiedActualClasses": [
+          "DsrHolyBladedanceArrivalTests",
+          "DsrHolyBladedanceRegressionTests",
+          "DsrHolyBladedanceTests",
+          "DsrStrengthFinaleRegressionTests",
+          "DsrStrengthFinaleSceneTests"
+        ]
+      },
+      {
+        "Path": "Builds/DsrSanctityProfiles20261026/results/ward-hooks-class.trx",
+        "SHA256": "A879A89E77AF32ABF00249ECCED11C7FA3CFDCAF9777AA0EEA28442B0F1AFF54",
+        "Passed": 22,
+        "VerifiedActualClasses": [
+          "DsrEncounterIncomingHookTests",
+          "DsrWardSceneTests",
+          "DsrWardThrustTests"
+        ]
+      },
+      {
+        "Path": "Builds/DsrSanctityProfiles20261026/results/flow-catalog-class.trx",
+        "SHA256": "CABAC1E17745DC7B7C8DDBF973443C050F6D89B8E3EFFB34E42FEA5D628D131C",
+        "Passed": 19,
+        "VerifiedActualClasses": [
+          "DsrControlDutyTests",
+          "DsrFlowTests",
+          "DsrNativePresentationTests"
+        ]
+      }
+    ],
+    "FrozenLegacyBefore": "results/legacy-frozen44-before.trx fivecaptures before compiled changes",
+    "Excluded": "Long substring-filter attempt actually ranunrelatedCombatAllJobsBridge andwasaborted; profiles-frozen-final.trx isFailedrun, not acceptance. Final listedclassaudit validates118actualdistinctpassedDSRcases.",
+    "Scope": "Native transport arguments/sourceidentity/actualhitsets/delayedpacketreadiness andtypedtimelinefakes; no new actualclient/pixels/audio/normalclear accepted."
+  },
+  "AdapterDependency": "Only2typed fake recorder lines are backported from already-existingmainActionEffects; do not overwriteother main fakechanges. Merge diffs supplied.",
+  "Remaining": [
+    "Parent Catalog/ControlStart+Restart glue andrealuserselectableentry requiredbeforepublish.",
+    "Native start/route/sever/cleanup acceptance pending new release.",
+    "Zephirin randominitialbearing/retaildirection distributions/calibratedserverclocks remainunknown.",
+    "Second-half meteor/toweroriginalentities remain futurebatch.",
+    "Normal source-job fullclear and serverdamage remainunaccepted."
+  ]
+}

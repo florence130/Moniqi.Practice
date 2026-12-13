@@ -1,0 +1,49 @@
+{
+  "Scope": "P7 transition sequential decoder recovery; no encounter timing change",
+  "RecordedOn": "2026-10-27",
+  "Reference": {
+    "Video": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+    "OriginalVideoStream": "Builds/DsrAudiovisualReference20261027/momo-original-720p.mp4",
+    "MuxedReviewFile": "Builds/DsrAudiovisualReference20261027/momo-original-av.mp4",
+    "ExistingFrameEvidence": "Builds/DsrP7TransitionResearch20261027/original-check/",
+    "ExistingBoundarySequence": "Builds/DsrP7TransitionResearch20261027/boundaries/extract.log"
+  },
+  "Observed": {
+    "OriginalStreamBytes": 560069999,
+    "OriginalStreamSHA256": "7fba3c069ca6681887450527d58a9b799f6a13f020867ac7576c2ee113691673",
+    "MuxDurationSeconds": 1204.19,
+    "MuxVideoTimebase": "1/60000",
+    "MuxFrameRate": "60000/1001",
+    "ExistingNativeFramePTS": [
+      850.015833,
+      851.00015,
+      864.01315,
+      887.002783,
+      887.503283,
+      897.012783,
+      898.013783
+    ],
+    "ExistingSamplingGrid": "2 fps sequence from 884.0 through 898.0 seconds; values such as 887.5 are filter-grid sample times, not asserted source-frame PTS"
+  },
+  "DecoderAttempt": {
+    "CommandShape": "ffmpeg -ss 850 -i momo-original-av.mp4 -t 50 -vf fps=1 ...",
+    "Result": "Failed to produce the requested sequence; H.264 decoder reported repeated missing picture in access unit messages and wrote one frame before conversion failed.",
+    "Control": "The prior sequential extraction logs show clean decode for selected original PTS frames and the 2 fps boundary sequence. This failed input-seek run is not used as audiovisual evidence.",
+    "SmallestFileBackedGap": "Decoder retrieval blocker resolved by sequential decode. Exact first/last native-frame visibility still requires boundary review, and phase-zero/server action identity remain unresolved."
+  },
+  "Decision": {
+    "RuntimeChanged": false,
+    "TimingChanged": false,
+    "Reason": "A decoder/seek failure cannot authorize retiming. No exact absorption, ring, or targetability clock is established."
+  },
+  "SequentialRecovery": {
+    "Decoder": "Tools/vendor/python-media/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe",
+    "NativeLog": "Builds/DsrP7TransitionResearch20261027/native-845-905-showinfo.log",
+    "NativeFrameCount": 3596,
+    "Result": "Sequential decode succeeded with select before showinfo, no input seek and no fps filter; retained original decoded PTS in 845..905 window.",
+    "GridLog": "Builds/DsrP7TransitionResearch20261027/sequential-10fps.log",
+    "GridCaveat": "850.0/850.1 etc are fps=10 output grid PTS, not original native-frame PTS. fps=2 JPEG indices are resampled grid times 845+(index-1)*0.5.",
+    "VisualReview": "2fps frames 103..107 (896.0..898.0 filter grid): empty central floor at 896.0/896.5; flash, target bar and damage numbers at 897.0/897.5; grounded dragon visible at 898.0. These do not establish first native frame or server targetability.",
+    "Manifest": "Builds/DsrP7TransitionResearch20261027/sequential-decode-evidence-20261027.json"
+  }
+}

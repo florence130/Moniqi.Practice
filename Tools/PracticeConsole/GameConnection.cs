@@ -41,12 +41,28 @@ namespace Moniqi.Desktop
         static bool IsUnavailable(Exception e) => e is IOException || e is UnauthorizedAccessException || e is Win32Exception ||
             e is OperationCanceledException || e is InvalidOperationException || e is TimeoutException || e is ArgumentException || e is NotSupportedException;
 
-        internal static async Task<int> Check(string selectedGame)
+        internal sealed class Instance
+        {
+            public int Id;
+            public DateTime Started;
+            public override string ToString() => $"{Started:HH:mm:ss} 启动 · PID {Id}";
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool WaitNamedPipe(string name, uint milliseconds);
+        internal static bool HasScopedPipe(int pid) =>
+            WaitNamedPipe(@"\\.\pipe\" + Moniqi.Control.Protocol.ControlContract.ProcessPipe(pid), 1) || Marshal.GetLastWin32Error() == 121;
+        internal static bool OwnsPipe(NamedPipeClientStream pipe, Instance game)
+        {
+            if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var owner) || owner != game.Id) return false;
+            try { using (var process = Process.GetProcessById(game.Id)) return process.StartTime == game.Started; }
+            catch (Exception ex) when (IsUnavailable(ex)) { return false; }
+        }
+        internal static Instance[] Find(string selectedGame)
         {
             var processes = Process.GetProcessesByName("ffxiv_dx11");
             try
             {
-                Process match = null;
+                var matches = new System.Collections.Generic.List<Instance>();
                 var selected = string.IsNullOrWhiteSpace(selectedGame) ? (FileInfoByHandle?)null : Identity(selectedGame);
                 foreach (var process in processes)
                 {
@@ -58,10 +74,18 @@ namespace Moniqi.Desktop
                         var wanted = selected.Value;
                         if (wanted.Volume != actual.Volume || wanted.IndexHigh != actual.IndexHigh || wanted.IndexLow != actual.IndexLow) continue;
                     }
-                    if (match != null) return 0;
-                    match = process;
+                    try { matches.Add(new Instance { Id = process.Id, Started = process.StartTime }); }
+                    catch (Exception ex) when (IsUnavailable(ex)) { }
                 }
-                if (match == null) return 0;
+                return matches.OrderBy(game => game.Started).ToArray();
+            }
+            catch (Exception ex) when (IsUnavailable(ex)) { return new Instance[0]; }
+            finally { foreach (var process in processes) process.Dispose(); }
+        }
+        internal static async Task<int> Check(Instance match)
+        {
+            try
+            {
                 using (var timeout = new CancellationTokenSource(1200))
                 using (var pipe = new NamedPipeClientStream(".", "dotnet-diagnostic-" + match.Id, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification))
                 using (timeout.Token.Register(pipe.Dispose))
@@ -83,12 +107,11 @@ namespace Moniqi.Desktop
                     }
                     if (Header.SequenceEqual(reply.Take(Header.Length)) && BitConverter.ToUInt16(reply, 14) >= used &&
                         reply[16] == 0xff && reply[17] == 0 && BitConverter.ToInt64(reply, 20) == match.Id &&
-                        reply.Skip(28).Any(b => b != 0) && !match.HasExited) return match.Id;
+                        reply.Skip(28).Any(b => b != 0) && OwnsPipe(pipe, match)) return match.Id;
                     return 0;
                 }
             }
             catch (Exception ex) when (IsUnavailable(ex)) { return 0; }
-            finally { foreach (var process in processes) process.Dispose(); }
         }
     }
 }

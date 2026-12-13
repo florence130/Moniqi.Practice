@@ -12,7 +12,7 @@ using static AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens.DragonsongP5DeathO
 
 namespace AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 
-// CN party finder 鸡排法, 子言姐姐 BV1ML4y1w7S6 (frames P5 13m22s-19m50s), mapped onto the fixed lines:
+// CN party finder 鸡排法, 子言姐姐 BV1ML4y1w7S6 (frames P5 13m22s-19m50s), oriented to Ser Guerrique:
 // - Lightning Storm: the Dooms take the inner north/south spots and the two intercardinals away from
 //   Ser Guerrique, the others the outer north/south spots and the two intercardinals by him;
 // - the rings: whoever stands 12-18y from Ser Guerrique steps in behind ring 2 (as the twisters
@@ -37,17 +37,19 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
             : new(guerriqueSide * 8f, 0, MathF.CopySign(19.4f, spread.Z));
 
     private DragonsongP5DeathOfTheHeavensState state = null!;
+    private Vector3[] salvation = [];
     private float meteorDecision;
 
     public void Run(DragonsongP5DeathOfTheHeavensState stateParam, SimWorld world)
     {
         state = stateParam;
+        salvation = [];
         meteorDecision = 0;
         shot = null;
         released = false;
         var ai = new AiManager(world);
         // Spots drawn with Ser Guerrique west; mirrored when he is east.
-        Vector3 M(float x, float z) => new(-state.GuerriqueSide * x, 0, z);
+        Vector3 M(float x, float z) => state.Orient(new(-state.GuerriqueSide * x, 0, z));
 
         var dooms = Enum.GetValues<PartyRole>().Where(state.Dooms.Contains).ToList();
         var others = Enum.GetValues<PartyRole>().Where(r => !state.Dooms.Contains(r)).ToList();
@@ -80,7 +82,7 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         bool SteeredSidestep(PartyRole role) => sidestep.ContainsKey(role) &&
             world.Party.Get(role) is SimPlayer player && world.Party.IsBotDriven(player);
         ai.Move(SteeredTwisterDeparture, () => ByRole(role =>
-            SteeredSidestep(role) ? MovingTwisterExit(spread[role], state.GuerriqueSide) : null), jitter: 0, sprint: true, precise: true);
+            SteeredSidestep(role) ? state.Orient(MovingTwisterExit(state.Unorient(spread[role]), state.GuerriqueSide)) : null), jitter: 0, sprint: true, precise: true);
         ai.Move(TwisterSnapshotAt + 0.05f, () => ByRole(role =>
             sidestep.TryGetValue(role, out var at) && !SteeredSidestep(role) ? at : null), sprint: true);
         foreach (var after in stepIn.Values.Select(s => s.After).Distinct())
@@ -89,7 +91,7 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
             ai.Move(t + 0.05f, () => ByRole(role => stepIn[role].After == t ? stepIn[role].At : null), sprint: true);
         }
         ai.Move(TwistersEndAt + 0.1f, () => ByRole(role => Bearing((int)role * 45f, 1.5f)));
-        ai.Move(IconsAt + 0.2f, () => ByRole(role => Bearing(SpokeOf(role), Spoke)), jitter: 0, precise: true);
+        ai.Move(IconsAt + 0.2f, () => ByRole(role => KnockbackSpot(role)), jitter: 0, precise: true);
         world.Events.Add(GazeAt - 0.4f, () => FaceAwayFromGazes(world));
         ai.Move(HeavensflameAt + 1.7f, () => ByRole(role =>
             world.Party.Get(role)?.Proxy?.ClassJob == 24 && DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true }
@@ -276,30 +278,40 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         }
     }
 
-    // Read with the cleanses as south (S): circles at S±90, Doom triangle S-45, Doom square S+45, the
-    // others opposite their partner, crosses S and S+180.
-    private float SpokeOf(PartyRole role)
+    internal void ObserveSalvation(Vector3[] positions)
     {
-        var s = state.CleanseSouth;
+        var axis = state.GuerriqueBearing;
+        salvation = positions.OrderBy(p => (BearingOf(p) - axis + 540f) % 360f - 180f).ToArray();
+    }
+
+    private static float BearingOf(Vector3 p) => MathF.Atan2(p.X, -p.Z) * 180f / MathF.PI;
+
+    private Vector3 KnockbackSpot(PartyRole role)
+    {
+        if (salvation.Length != 4) return Bearing((int)role * 45f, Spoke);
         var shape = state.Shapes[role];
-        var doom = state.Dooms.Contains(role);
-        var first = state.Shapes.Where(p => p.Value == shape).Select(p => p.Key).Min() == role;
-        return shape switch
+        var axis = state.GuerriqueBearing;
+        if (shape == PlaystationShape.Cross)
+            return Bearing(axis + (state.Shapes.Where(p => p.Value == shape).Min(p => p.Key) == role ? 0 : 180), Spoke);
+        var index = shape switch
         {
-            PlaystationShape.Circle => first ? s - 90f : s + 90f,
-            PlaystationShape.Triangle => doom ? s - 45f : s + 135f,
-            PlaystationShape.Square => doom ? s + 45f : s - 135f,
-            _ => first ? s : s + 180f,
+            PlaystationShape.Circle => state.Shapes.Where(p => p.Value == shape).Min(p => p.Key) == role ? 0 : 3,
+            PlaystationShape.Triangle => 1,
+            _ => 2,
         };
+        var pool = salvation[index];
+        return state.Dooms.Contains(role) ? Bearing(BearingOf(pool), Math.Clamp(pool.Length() - 16f, .5f, 4.5f))
+            : Bearing(BearingOf(pool) + 180f, Spoke);
     }
 
     // The facing that keeps both the eye and King Thordan furthest out of the front 90°.
-    private void FaceAwayFromGazes(SimWorld world)
+    internal void FaceAwayFromGazes(SimWorld world, bool refreshManaged = false)
     {
         var eye = DragonsongP5DeathOfTheHeavensScenario.Eye(state);
         var thordan = DragonsongP5DeathOfTheHeavensScenario.ThordanAtEdge(state);
         foreach (var member in world.Party.ActiveMembers().Where(m => m.IsAlive()))
         {
+            if (refreshManaged && !DragonsongHelpers.CanRefreshFacing(member)) continue;
             var p = DragonsongHelpers.Flat(member.Position);
             var best = Enumerable.Range(0, 72).Select(i => i * MathF.PI / 36f)
                 .OrderByDescending(r => MathF.Min(Off(r, eye - p), Off(r, thordan - p))).First();

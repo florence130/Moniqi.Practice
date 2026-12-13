@@ -1,0 +1,123 @@
+{
+  "Scope": "Missing original Deathstorm/Wings sources and presentation only. Existing four Doom targets/status2976/four27542 pools and consumption rules unchanged.",
+  "PinnedPrimary": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Scenario": "AnoMech/Scenarios/Dsr/P5Death/DsrP5DeathScenario.cs",
+    "State": "AnoMech/Scenarios/Dsr/P5Death/DsrP5DeathState.cs",
+    "License": "Existing AGPL-3.0 reference license retained"
+  },
+  "Sources": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5DeathScenario.cs",
+      "SHA256": "A82121F24FB8936383694061DB72DBFE4EDF3E874DF80318FB905071FBE3D2A0"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5DeathState.cs",
+      "SHA256": "949E23E06A3487E8BE2377904A8C863E8C25CA2504C8EBBAF6CBF27D0CBD9189"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\P5DeathOfTheHeavens.cs",
+      "SHA256": "E5B31B011CA4B13BC92027DB3CFCDDDD889E5ED4ECEEE79E342AF1A8E4C054C3"
+    }
+  ],
+  "InstalledActionEvidence": {
+    "Path": "E:\\moniqi\\Builds\\DsrP5SalvationSources20261027\\action-evidence.json",
+    "SHA256": "D513EAF7E6EC8F3AF2602C0228A7020EDBE0A7619760915955C02A2A08E791FD",
+    "Probe": "E:\\moniqi\\Builds\\DsrP5SalvationSources20261027\\asset-probe\\Program.cs",
+    "ProbeSHA256": "1AAEA98A5EFEA7E6773CB1F0F01D81083C01E141CF099ED6B153F0A006B07B1A",
+    "Rows": [
+      {
+        "ActionId": 27540,
+        "SourceOid": 12630,
+        "ModelChara": 3647,
+        "Model": 163,
+        "Name": "\u6b7b\u4ea1\u98ce\u66b4",
+        "CastSeconds": 0,
+        "CastType": 6,
+        "TargetArea": false,
+        "CanTargetSelf": true,
+        "CanTargetHostile": false,
+        "CanTargetParty": false,
+        "EndTimeline": 3210,
+        "EndKey": "mon_sp/[SKL_ID]/mon_sp010",
+        "ExpandedPath": "chara/action/mon_sp/m0163/mon_sp010.tmb",
+        "ResourceExists": true,
+        "SHA256": "B9C22EECE57E517C08DA485EC46D6882940719166DB2B478C78B9708F0F07776"
+      },
+      {
+        "ActionId": 27541,
+        "SourceOid": 12631,
+        "ModelChara": 3648,
+        "Model": 163,
+        "Name": "\u6551\u4e16\u4e4b\u7ffc",
+        "CastSeconds": 5.3,
+        "CastType": 1,
+        "TargetArea": false,
+        "CanTargetSelf": true,
+        "CanTargetHostile": false,
+        "CanTargetParty": false,
+        "EndTimeline": 3214,
+        "EndKey": "mon_sp/[SKL_ID]/mon_sp014",
+        "ExpandedPath": "chara/action/mon_sp/m0163/mon_sp014.tmb",
+        "ResourceExists": true,
+        "SHA256": "AD92B2B81D74D1481D9D15A4D02CC7652092CC47A24935655900D6C598C182F4"
+      }
+    ]
+  },
+  "SourceContract": {
+    "Deathstorm": "Reuse exact existing DeathScene Darkscale3156/model3647. No duplicate Darkscale/genericfallback. BossMod primary and actualCN define27540 Darkscale->self; pinned author instead sends per-recipient helper visuals. This implementation follows primary/CN source/self permissions, and does not copy that helper distribution or add Doom status gains. Only self ActionMarker, no damage/heal/status or partyincomingresponse.",
+    "Wings": "Newbody3157/model3648/m0163, not openingvisual3168/m0063. Both actions actualCN CanTargetSelf=true, Hostile/Party=false. Original3157self ActionMarker only, no duplicate27542 events or cleansingstate."
+  },
+  "PositionMapping": "State OutsideRadius23/WingsBearing270 relative to warrior. Align bearing only to unchanged practicewarrior(0,16), i.e.180degrees, gives Vidofnir(23,0) facingcentre(-pi/2). All existingstaticbodies/hazardgeometry unchanged. Author-relative practicealignment, not measuredretailposition or a complete source-routeprofile.",
+  "RehearsalMapping": {
+    "Death": 100.7,
+    "Spawn": 109.3,
+    "Appearance": 109.8,
+    "Deathstorm": 111.61,
+    "ExistingDoomSelection": 111.7,
+    "WingsCast": 115.66,
+    "WingsRelease": 120.96,
+    "Retire": 146.7,
+    "Derivation": "AuthorDeath+8.6/+9.1/+10.91/+20.26/+46 rebased to existing100.7. 27541cast start=release minus actualCN5.3, not author5.0approximation atDeath+15.01. Existing0.3EnemyAction bar/effect separation and coarseframeovershoot remain. No realignment of RNG/status gains to author11.72Doommark."
+  },
+  "Lifecycle": "Vidofnir modelready then once7748 during ownerwindow. Darkscale requires exact original live/bound/modelready source at first observedanchor; otherwise attempt recorded without latefallback/replay. Wings only starts while ready with positive originalreleasewindow; missing window recordsWingsMissedAtOriginalAnchor permanently. Death/jump/restart/phase/leave cancel ownedbar/pendingrelease.146.7despawns onlynewVidofnir; Darkscale lifetime staysDeathScene. No renderflags/status writes added.",
+  "Validation": {
+    "Passed": 57,
+    "New": 14,
+    "Adjacent": 43,
+    "UniqueTestIds": 57,
+    "TRX": "E:\\moniqi\\Builds\\DsrP5SalvationSources20261027\\results\\salvation-final.trx",
+    "SHA256": "DAE9E474A7B4792ECA3649AC39533E033F120BFEF7E8BB39A16DCAE95CB63B78",
+    "Classes": [
+      "AnoMech.Tests.DsrDeathArrivalRegressionTests",
+      "AnoMech.Tests.DsrFinaleArrivalRegressionTests",
+      "AnoMech.Tests.DsrP5DeathSceneTests",
+      "AnoMech.Tests.DsrP5FinaleSceneTests",
+      "AnoMech.Tests.DsrP5SalvationSceneTests",
+      "AnoMech.Tests.DsrP5WrathSceneTests",
+      "AnoMech.Tests.DsrSalvationArrivalRegressionTests"
+    ],
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5SalvationSources20261027\\results\\salvation-before.trx",
+      "SHA256": "0965056048230491FC8FD7A5DDEF336FF011169848C79B880A09D259808BF74C",
+      "Failed": 2,
+      "Scope": "Identical standalone test on frozen50, normal/coarseframes, both fail missing3157. Earlier malformed startup and lifecycle fixture failures are preserved separately and not counted."
+    }
+  },
+  "NativeAcceptance": "Pending future build/deployment. ExpectedactualDarkscale3210, Vidofnir3214, native27541bar, oneVidofnirmodel3648+7748, sharedDarkscaleidentity,146.7/leavecleanup may be observed. Fixturepackets/requestflags do not prove nativeconsumption, pixels orsound.",
+  "RemainingGaps": [
+    "OriginalDoompacket/statusstrength/serverclock not calibrated; existingstatus mirror retained",
+    "HolyChain25312punishment and LiquidHeaven actualperiodicdamage remain uncalibrated",
+    "No wholeP5/normalDSRclear claim"
+  ],
+  "FrozenManifestSHA256": "62F0F2B1396E4C441A5FD8A1097415988FF8C57FE3C635587DED973A58A92344"
+}

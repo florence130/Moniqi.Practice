@@ -1,0 +1,40 @@
+{
+  "Scope": "Create each original P1 Aetherial Tear presentation owner even if one framework frame crosses its creation and initial impact, provided its existing persistent lifetime remains active.",
+  "Primary": [
+    "Sources/DSR/DSW1/DSW1Enums.cs declares AetherialTear0x330F spawned by Hyperdimensional Slash.",
+    "Sources/DSR/DSW1/HyperdimensionalSlash.cs tracks real live tear positions separately from the laser/cone impact, with existing9mTODO-verify proximity hints.",
+    "Pinned AsuMech901023c0e273910fa749fd49e262782fb8d38b6d DsrP1KnightsScenario.ResolveSlashes creates persistent portal entities after the slash and CheckPortalContact continues to inspect their positions. Its geometry/numbers are not imported."
+  ],
+  "MeasuredNativeMissingEntities": {
+    "Artifact": "Evidence/native-online/phase-readback-P1Knights-20261026T0942181359822Z/sample-023.json",
+    "ActualRules": "NavigationHazards has8original25304circles retained until90, including duplicate positions. These original hazards remain authoritative and are not deduplicated or moved.",
+    "ActualNative": "Only4persistent native model3502entities remain at79.76417; their exact local positions match the first4recorded circles: (24.371317,-4.975143),(-7.6980124,15.451876),(-13.859068,-6.6584916),(-13.859068,-6.6584916). Package33also has only4persistent3502entities. Native models/pixels are distinct acceptance categories.",
+    "Cause": "Current25304circles are created by a deferred call and resolve0.1seconds later, while DsrScenario advances encounter substeps before DsrHazardActors.Update. A framework frame can create and resolve a tear within that one advance. The old presentation loop unconditionally skipped every alreadyResolved hazard on first allocation, so it never established that persistent entity. A temporary PresentCues impact source can exist briefly but is not the persistent owned tear."
+  },
+  "Implementation": {
+    "OnlyChangedGate": "In the existing allocation loop,25304withPersistentUntil strictly greater than current encounter time may perform its original first allocation despiteResolved. Existing attempted ownership still prevents duplication. No other resolved action is admitted by this exception.",
+    "Preserved": "Original330Fidentity/name/spawnposition, all8hazards including coincident ones, radius9, expiry90, pairRNG, impact timings, original failure/damage and existing release pipeline remain unchanged. There is no extra action, replay, resurrection of expired fields, scene extension or phase reset.",
+    "Lifecycle": "The original actor map owns expiry/despawn and explicit run cleanup. Late creation reuses that ownership and does not allocate a second impact source or duplicate the eight original native25304releases."
+  },
+  "Validation": {
+    "Isolation": "A copy of the complete verified package34source-snapshot under Builds/DsrPersistentTears20261026/source-snapshot, with only the two declared DSR overlays. It does not contain in-flight combat/Holos changes and does not claim those features.",
+    "Before": "Builds/DsrPersistentTears20261026/results/before-persistent-tear-isolated.trx",
+    "BeforeFacts": "The pure late first-update case returns no actor instead of one. The0.3second fullGame case initially counts temporary impact emitters, then loses/reuses their entity identities instead of retaining all8persistent owners. An additional retirement fixture incorrectly stepped beyond90before asserting the pre90state; that fixture boundary was corrected, not the production deadline.",
+    "Final": "Builds/DsrPersistentTears20261026/results/persistent-tear-actors-isolated.trx",
+    "FinalResult": "29/29passed:9new plus20existing hazard actor cases",
+    "NewCases": "Full Game0.16/0.3second frames across both original waves, exact8hazards/positions and stable8entityIDs, unchanged8native25304releases/no later replay, jump/restart/leave, original90expiry, late-but-active creation, expired suppression and non25304suppression.",
+    "ExistingOwnedRegression": "Builds/DsrPersistentTears20261026/results/persistent-tear-owned-presentation.trx,44/44passed on the same fixed assembly: KnightCastOwnership,NativePresentation,UltimateEndScene.",
+    "CompiledInputs": "Builds/DsrPersistentTears20261026/frozen-dsr-inputs.json"
+  },
+  "Limits": [
+    "Package35protected3x stress accepts actual8native3502entities matching the8retained25304positions, all model-ready, and later retirement. This is not an ordinary1xclear, pixel/VFX or audio acceptance.",
+    "This fixes missing persistent presentation, not original portal placement responsibilities, all-seed NPC chain robustness or ordinary numerical clear. Package33chain failure and bounded package34three-NPC success both remain valid evidence."
+  ],
+  "MeasuredPackage35Native": {
+    "Artifact": "Evidence/native-online/phase-readback-P1Knights-20261026T1017061791780Z/persistent-tears-native-audit.json",
+    "Runtime": "36f3ce6e-6c38-4f43-8e35-04af0b7d0ab6",
+    "Assembly": "097CEB202E53166643989D80ED6A1B09F6FE1A9FDC03F0D9F696DF92D363352C",
+    "Result": "Protected3x actual asynchronous stress reads8rules/8nativeModel3502/8ready with exact position matches at71.493and82.826;94.854has0after the unchanged90expiry. Root's normalleave summary restoresoffline/SCH28/protectionfalse/speed1/no pending restoration.",
+    "Limit": "The observation is accelerated3xstress, not1xmechanicalclear or pixel/audio proof. Original release no-duplication remains separately covered by the unchanged8release fixture."
+  }
+}

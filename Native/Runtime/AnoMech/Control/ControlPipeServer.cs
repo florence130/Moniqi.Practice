@@ -16,6 +16,7 @@ public sealed class ControlPipeServer : IDisposable
 {
     private readonly ControlRuntime runtime;
     private readonly string name;
+    private readonly bool optionalLegacyEndpoint;
     private readonly CancellationTokenSource stop = new();
     private readonly object gate = new();
     private NamedPipeServerStream? pipe;
@@ -23,15 +24,18 @@ public sealed class ControlPipeServer : IDisposable
     public Task Completion { get; }
     public Task Ready => ready.Task;
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public ControlPipeServer(ControlRuntime runtime, string pipeName = ControlContract.PipeName)
-    { this.runtime = runtime; name = pipeName; Completion = Task.Run(Run); }
+    public ControlPipeServer(ControlRuntime runtime, string pipeName = ControlContract.PipeName, bool optionalLegacyEndpoint = false)
+    { this.runtime = runtime; name = pipeName; this.optionalLegacyEndpoint = optionalLegacyEndpoint; Completion = Task.Run(Run); }
     private async Task Run()
     {
         try
         {
             while (!stop.IsCancellationRequested)
             {
-                using var current = LocalPipeSecurity.Create(name);
+                NamedPipeServerStream listener;
+                try { listener = LocalPipeSecurity.Create(name); }
+                catch (Exception e) when (optionalLegacyEndpoint && (e is IOException or UnauthorizedAccessException)) { return; }
+                using var current = listener;
                 lock (gate)
                 {
                     if (stop.IsCancellationRequested) break;
@@ -70,6 +74,13 @@ public sealed class ControlPipeServer : IDisposable
     private static async Task Write(Stream stream, ControlResponse response, CancellationToken cancellation)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(response, ControlJson.Options);
+        // Trim only this response copy. Account for UTF-8 escaping and concurrent ACT payloads.
+        while (bytes.Length > ControlContract.MaxFrameBytes && response.snapshot?.lastRun is { logs.Length: > 0 } report)
+        {
+            report.logs = report.logs[((report.logs.Length + 1) / 2)..];
+            report.logsTruncated = true;
+            bytes = JsonSerializer.SerializeToUtf8Bytes(response, ControlJson.Options);
+        }
         if (bytes.Length > ControlContract.MaxFrameBytes) throw new InvalidDataException("Control response exceeds frame size.");
         var header = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(header, bytes.Length);
         await stream.WriteAsync(header, cancellation).ConfigureAwait(false);

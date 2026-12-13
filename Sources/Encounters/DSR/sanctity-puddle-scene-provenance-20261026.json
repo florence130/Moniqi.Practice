@@ -1,0 +1,188 @@
+{
+  "Scope": "Eight original second-Sanctity fire/ice ground EventObjects, source-backed state windows and ownership teardown, identical in both existing route profiles. No encounter rule/HP/failure/timing/RNG change.",
+  "Primary": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP2ThordanScenario.cs",
+      "SHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    }
+  ],
+  "PinnedAsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "SourceNodes": "Scenario lines300-340, SpawnFirePuddles, ResolveHiemalStorm, SpawnPuddle, SetPuddleState, DespawnPuddles; Constants EObj1EB686/1EB682 and StatusB81/B82. Actual original Resolve.AssociatedHazard identity and cue frozen positions own each prop, not a fresh target roll.",
+  "Mapping": {
+    "Fire": {
+      "EObjId": "1EB686",
+      "Count": 4,
+      "SourceAction": 28591,
+      "Show": 129.14,
+      "Enable": 131.76,
+      "Disable": 145.6,
+      "Retire": 146.3
+    },
+    "Ice": {
+      "EObjId": "1EB682",
+      "Count": 4,
+      "SourceAction": 25575,
+      "Show": 129.46,
+      "Enable": 132.01,
+      "Disable": 145.7,
+      "Retire": 146.3
+    },
+    "Derivation": "Fire hit132.04: spawn132.08 +.04, state1 at134.70 +2.66. Ice hit132.17: spawn+.36, state1 at135.08 +2.91. Disable/retire relative author secondTower149.74: fire148.64(-1.10), ice148.74(-1.00), remove149.34(-.40). Rebase to existing storm129.1 and secondTower146.7; not absolute retail-clock restoration.",
+    "Geometry": "Keep four current28591 intercardinal origins at16m and the four actual25575 resolved target origins. Do not import author12m fire positions, support-only assignment,6m bleed radius or altered first-hit shapes."
+  },
+  "AssetEvidence": {
+    "Path": "E:\\moniqi\\Builds\\DsrSanctityPuddles20261026\\asset-evidence.json",
+    "SHA256": "6CC160134AA299AEE93FF8653B1E0072C3D77F04ACBDE82FECDF64901666A760",
+    "Rows": [
+      {
+        "Id": 2012806,
+        "Fields": {
+          "RowId": 2012806,
+          "Data": {
+            "RowId": 0,
+            "IsValid": null
+          },
+          "SgbPath": {
+            "RowId": 29256,
+            "IsValid": true
+          },
+          "PopType": 2,
+          "Invisibility": 0,
+          "Unknown0": 0,
+          "Unknown11": 0,
+          "Unknown12": 0,
+          "Unknown1": false,
+          "Unknown2": false,
+          "Unknown3": false,
+          "Unknown4": false,
+          "Unknown5": false,
+          "Unknown6": false,
+          "Unknown7": false,
+          "Unknown8": false,
+          "EyeCollision": false,
+          "DirectorControl": false,
+          "Target": true,
+          "Unknown9": false,
+          "AddedIn53": false,
+          "Unknown10": false
+        },
+        "Sgb": {
+          "RowId": 29256,
+          "SgbPath": "bg/ffxiv/roc_r1/shared/for_vfx/sgvf_r1fz_b2420.sgb"
+        }
+      },
+      {
+        "Id": 2012802,
+        "Fields": {
+          "RowId": 2012802,
+          "Data": {
+            "RowId": 0,
+            "IsValid": null
+          },
+          "SgbPath": {
+            "RowId": 29253,
+            "IsValid": true
+          },
+          "PopType": 2,
+          "Invisibility": 0,
+          "Unknown0": 0,
+          "Unknown11": 0,
+          "Unknown12": 0,
+          "Unknown1": false,
+          "Unknown2": false,
+          "Unknown3": false,
+          "Unknown4": false,
+          "Unknown5": false,
+          "Unknown6": false,
+          "Unknown7": false,
+          "Unknown8": false,
+          "EyeCollision": false,
+          "DirectorControl": false,
+          "Target": true,
+          "Unknown9": false,
+          "AddedIn53": false,
+          "Unknown10": false
+        },
+        "Sgb": {
+          "RowId": 29253,
+          "SgbPath": "bg/ffxiv/roc_r1/shared/for_vfx/sgvf_r1fz_b2419.sgb"
+        }
+      }
+    ],
+    "Resources": [
+      {
+        "EObjId": 2012806,
+        "Path": "bg/ffxiv/roc_r1/shared/for_vfx/sgvf_r1fz_b2420.sgb",
+        "Exists": true,
+        "SHA256": "50A4AF1D939E007AC10BB426F1FDAD4436A37D3AF1DB6688844F51406E676716",
+        "ResourceReferences": [
+          "bgcommon/sound/fst/placednpc_boss_wall_end.scd",
+          "bgcommon/sound/fst/placednpc_fire_area_loop.scd",
+          "bg/ffxiv/roc_r1/common/vfx/eff/b2420dmgf1_h1.avfx"
+        ],
+        "Dependencies": [
+          {
+            "Path": "bgcommon/sound/fst/placednpc_boss_wall_end.scd",
+            "Exists": true,
+            "SHA256": "8F437637FCA523594740D4542A86DB90BFF8018049654DA42E50E2519076C8E4"
+          },
+          {
+            "Path": "bgcommon/sound/fst/placednpc_fire_area_loop.scd",
+            "Exists": true,
+            "SHA256": "D2165EDCE8D93B59EB7FE419530F6A0C9F37C9BF9886D231A44B2511EF7056CD"
+          },
+          {
+            "Path": "bg/ffxiv/roc_r1/common/vfx/eff/b2420dmgf1_h1.avfx",
+            "Exists": true,
+            "SHA256": "47BD53CAE042F42526174113E10946F7DE5F2C0C348937BA933AB58609EA4F70"
+          }
+        ]
+      },
+      {
+        "EObjId": 2012802,
+        "Path": "bg/ffxiv/roc_r1/shared/for_vfx/sgvf_r1fz_b2419.sgb",
+        "Exists": true,
+        "SHA256": "462356C2A40178947BDAC3940701E6ACD193708D077F06D7BBBEF46C39E86779",
+        "ResourceReferences": [
+          "bgcommon/sound/fst/placednpc_ice_df.scd",
+          "bg/ffxiv/roc_r1/common/vfx/eff/b2419dmgf1_h1.avfx"
+        ],
+        "Dependencies": [
+          {
+            "Path": "bgcommon/sound/fst/placednpc_ice_df.scd",
+            "Exists": true,
+            "SHA256": "2319E39005F8D1C7C417F6EC81F5DD79D23B53252683D23853CE28DDF188D59E"
+          },
+          {
+            "Path": "bg/ffxiv/roc_r1/common/vfx/eff/b2419dmgf1_h1.avfx",
+            "Exists": true,
+            "SHA256": "713E36A023D37F9BC388A6CC9AD248E12CC3E158B0F3DEAC403B586B500F5DA4"
+          }
+        ]
+      }
+    ],
+    "Interpretation": "Installed CN typed EObj/SgbPath rows, exact decompressed SGB SHA256 and file-existence/hash checks for referenced AVFX and SCD. No derived resource ID guesses and no separate VFX replay."
+  },
+  "StateOwnership": "Spawn only within original show/retire window. Original spawn0 then state1 then0; if first observation occurs late inside active window, TimelineState1 is in original spawn request with no duplicate state1 ActorControl. Expired cue cannot spawn. Duplicate/irregular frames do not double-allocate or re-enable. Phase/jump/restart/leave stop only the scene-owned enabled props then despawn them. Existing40-slot EventObjectManager boundary remains.",
+  "Readback": "SanctityPuddleSceneSnapshot includes EObjId, SourceAction, Resolve, plainXY Position, actualEntityId, Active and submitted show/enable/disable/retire state metadata. SimEventObject.EntityId simply forwards existing IEventObjectProxy.EntityId or0 after teardown; no native layout or flags change. State metadata is not actual SharedGroup playback proof.",
+  "Validation": {
+    "Passed": 153,
+    "FocusedCases": 10,
+    "Audit": "E:\\moniqi\\Builds\\DsrSanctityPuddles20261026\\test-scope-audit.json",
+    "Cases": "Both profiles,0.05/0.7s frame sizes, eight real frozen source positions, coordinate round-trip tolerance1e-3, one state1 and state0 request per actual EObj, late active-window initial state, expired cue suppression, unrelated phase/action scope, EntityId positive while owned and0 after teardown, jump/restart/leave and unrelated prop noninterference. Full143 relevant exact-class cases on same final assembly preserve original5 Legacy phase hashes and all prior source scenes."
+  },
+  "CalibrationGaps": {
+    "Periodic": "CN2945Burns/2946Frostbite describe continuing fire/ice HP loss, but no potency/tick phase/amount. Status.ParamModifier10 is not evidence of potency10. Pinned Asu instead applies60s status in6m checked every.5s and kills3s later; ice bleed end138.6 is explicitly UNVERIFIED. Do not silently import this approximation into Legacy or PinnedAsuRoutes.",
+    "HolyImpact": "Primary BossMod25578 says HolyComet self raidwide on link failure, link range~5; Asu3.1s delayed party death is a training approximation. Current practice retains its existing per-prey spacing failure. No new25578 timer/retail numbers/fake damage added.",
+    "Acceptance": "Actual native EventObject existence/SG state/AVFX consumption awaits deployment. Pixel/audio/normal-clear acceptance remain open."
+  },
+  "FrozenManifestSHA256": "3F1B9E6555FF2F53828965D150592269340490B6265AD3FEABBA1A397DF39D5B"
+}

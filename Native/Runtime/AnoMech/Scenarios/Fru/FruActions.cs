@@ -464,20 +464,16 @@ public static class FruActions
         Cast = new() { AnimationLock = 1.4f, CastSecondsOverride = 0.2f },
     };
 
-    // Hits and pushes everyone in its 40y x 50y rectangle, in order of distance along the Usurper's
-    // facing. The front four take the wing, the first as a tank buster, die to it if they still
-    // carry the first wing's Magic Vuln Up, and gain it; the rest take a lighter hit. Retail tanks
-    // have survived the vulnerable hit under heavy cooldowns, which the sim doesn't model.
+    // The previous wing's magic vulnerability amplifies the next packet at snapshot.
+    // The fragment receives its own independent packet from FruFragmentHits.
     public static readonly EnemyAction HallowedWingsKnockback = new(ActionId.HallowedWingsKnockback)
     {
         Cast = new() { AnimationLock = 2.1f },
         Effects =
         [
-            OnFront(4, 
-                    Damage(VulnToMagic, split: WildCharge(front: 1, frontHit: TankBuster)), 
-                    ApplyStatus(StatusId.MagicVulnerabilityUp, 6f, delayToEffectResult: true)
-            ),
-            OnBehindFront(4, Damage()),
+            new DamageEffect(VulnSpec.None, Normal, WildCharge(front: 1, frontHit: TankBuster), DamageKind.Magic,
+                Encounter.FruEncounterNumbers.HallowedWingHit),
+            OnFront(4, ApplyStatus(StatusId.MagicVulnerabilityUp, 6f, delayToEffectResult: true)),
             Knockback(KnockbackId.HallowedWings, 1.36f)
         ],
         Timing = new() { DamageDelay = 1.8f },

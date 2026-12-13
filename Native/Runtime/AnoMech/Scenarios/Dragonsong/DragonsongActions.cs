@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using AnoMech.Core.EnemyActions;
+using AnoMech.Core.SimObjects;
 using AnoMech.Core.Native.Interfaces;
 using static AnoMech.Core.EnemyActions.Distribution;
 using static AnoMech.Core.EnemyActions.EnemyActionEffects;
@@ -742,7 +743,7 @@ public static class DragonsongActions
     public static readonly EnemyAction Deathstorm = new(ActionId.Deathstorm) { Effects = [] };
     public static readonly EnemyAction WingsOfSalvation = new(ActionId.WingsOfSalvation) { Cast = new() { AnimationLock = 0.6f } };
     // The 4y cleanse puddles; the hit itself does nothing.
-    public static readonly EnemyAction WingsOfSalvationAoe = new(ActionId.WingsOfSalvationAoe) { Effects = [] };
+    public static readonly EnemyAction WingsOfSalvationAoe = new(ActionId.WingsOfSalvationAoe) { Effects = [Damage(Lethal)], DeathExplanation = "stood in Wings of Salvation as it struck" };
 
     // Ser Guerrique's cast before the rings (the rings are P2's HeavyImpactFirst/HeavyImpactRings).
     public static readonly EnemyAction HeavyImpact = new(ActionId.HeavyImpact) { Cast = new() { AnimationLock = 0.6f } };
@@ -775,6 +776,14 @@ public static class DragonsongActions
         Effects = [Damage(Lethal)],
         DeathExplanation = why,
     };
+
+    public static void Surrender(SimEnemy? thordan)
+    {
+        if (thordan is not { IsActive: true }) return;
+        thordan.StopMoving();
+        var action = Shown(ActionId.ThordanDefeated, 2f);
+        thordan.Cast(action with { Cast = action.Cast with { ListSelf = true, FaceTarget = false } }, thordan);
+    }
 
     public static EnemyAction Shown(uint actionId, float animationLock = 0.6f) => new(actionId)
     {

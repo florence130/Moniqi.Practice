@@ -37,6 +37,8 @@ public sealed class SimWorld : ISimObject, IDisposable
     // Root container — Game owns its lifetime; no parent reaps it.
     public bool IsActive => true;
     public EventScheduler Events { get; }
+    internal MechanicTeaching Teaching { get; }
+    internal RaidbossLog Raidboss { get; }
     // The zone's origin for as long as an InstanceSession holds it; outlives the runs inside it.
     public Vector3 ScenarioOrigin { get; set; }
 
@@ -50,6 +52,8 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     public void Reseed(int seed)
     {
+        Raidboss.Clear();
+        Teaching.BeginRun();
         Rng = new Rng(seed);
         streams.Clear();
         Numbers = null;
@@ -72,6 +76,9 @@ public sealed class SimWorld : ISimObject, IDisposable
     public SimWorld(EventScheduler events)
     {
         Events = events;
+        Teaching = new(this);
+        Raidboss = new(this);
+        SimEvents.Raidboss = Raidboss;
         Coordinates = new Coordinates(() => ScenarioOrigin);
     }
 
@@ -137,8 +144,8 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     // Per-frame arena fence at `radius` from ScenarioOrigin. Kills any active
     // party member (player included) who leaves the ring.
-    public void EnforceArenaBoundary(float radius, string cause = "Walked out of arena")
-        => children.SetSingleton(new SimArenaBoundary(Party, radius, cause));
+    public void EnforceArenaBoundary(float radius, string cause = "Walked out of arena", bool checkClientContact = false)
+        => children.SetSingleton(new SimArenaBoundary(Party, radius, cause, checkClientContact));
 
     // Where the server stops an NPC a knockback pushes: a circle this far from ScenarioOrigin. Set by
     // the zone for the run; without it a push goes its full distance.
@@ -165,6 +172,10 @@ public sealed class SimWorld : ISimObject, IDisposable
     public void PlayBgm(ushort bgmId, float secondsIn = 0f)
         => (bgmId is 1 or 907 or >= 920 and <= 926
             ? children.GetOrAdd(() => new SimBgm()) : children.SetSingleton(new SimBgm())).Play(bgmId, secondsIn);
+
+    // Natural phase changes retain the outgoing stream until the playback backend finishes its fade.
+    public void PlayPhaseBgm(ushort bgmId, float secondsIn = 0f)
+        => children.GetOrAdd(() => new SimBgm()).Play(bgmId, secondsIn, phase: true);
 
     // Turns the playing track down to silence over `seconds`.
     public void FadeOutBgm(float seconds) => Natives.Bgm.FadeOut(seconds);
@@ -213,7 +224,7 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     public void Announce(string text)
     {
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[AnoMech] {text}" });
+        DiagnosticLog.Info(text);
         Announced?.Invoke(text);
     }
 
@@ -226,7 +237,11 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     internal SimEvents SimEvents { get; } = new();
     public DamageEventContext DamageContext => SimEvents.DamageContext;
-    public void SetDamageContext(string phase, string? meterPhase = null) => SimEvents.SetDamageContext(phase, meterPhase);
+    public void SetDamageContext(string phase, string? meterPhase = null) 
+    {
+        Teaching.Clear();
+        SimEvents.SetDamageContext(phase, meterPhase);
+    }
     internal event Action<IReadOnlyList<EnemyActions.EnemyDamageConfirmation>>? EnemyDamageConfirmed;
     internal Func<SimCharacter, uint, EnemyActions.EnemyDamageAbsorption?>? PrepareEnemyDamageAbsorption { get; set; }
     internal void ConfirmEnemyDamage(IReadOnlyList<EnemyActions.EnemyDamageConfirmation> confirmations)
@@ -260,6 +275,8 @@ public sealed class SimWorld : ISimObject, IDisposable
     // The run's teardown; the party stays. The listener goes first, so the teardown raises nothing.
     public void Despawn()
     {
+        Raidboss.Clear();
+        Teaching.Clear();
         SimEvents.Clear();
         children.Despawn();
         enemyList.Clear();

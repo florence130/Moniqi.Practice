@@ -84,6 +84,21 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     private bool partyResyncDue;
 
     public bool IsActive { get; private set; }
+    public bool IsReady(uint territoryId)
+    {
+        if (!IsActive || !IsContained) return false;
+        var main = GameMain.Instance();
+        return main != null && main->CurrentTerritoryTypeId == territoryId && main->TransitionTerritoryTypeId == territoryId
+            && main->TerritoryLoadState == 2 && main->TerritoryTransitionState == 2;
+    }
+
+    public bool IsReadyForEntry(uint territoryId, bool needsMapEffects)
+    {
+        if (!IsReady(territoryId)) return false;
+        var director = MapEffects.ReadyDirector(EventFramework.Instance());
+        return director != null && (!needsMapEffects || director->MapEffects != null);
+    }
+
     internal bool IsContained => firewallContained;
     internal bool KeepaliveReady => !firewallContained && observationContext != null && keepalive.HasBaseline
         && Stopwatch.GetElapsedTime(keepalive.BaselineCapturedAt) <= TimeSpan.FromSeconds(15);
@@ -97,21 +112,22 @@ public sealed unsafe partial class ZoneControl : IZoneControl
 
     // ── Construction ──────────────────────────────────────────────────────────
 
-    // A rejected client must leave the plugin before any simulator subsystem starts.
-    internal static ushort VerifyClientCompatibility()
+    internal static IZoneControl CreateForCurrentClient()
     {
-        AnoMech.Cn.CnClientRelease.Current.RequireKeepaliveProfile();
+        var runningExecutableHash = AnoMech.Cn.CnBuildBinding.VerifyCurrentProcess();
+        if (AnoMech.Cn.CnClientRelease.Current.LegacyZoneUnavailableReason(runningExecutableHash) is { } reason)
+            return new UnavailablePracticeZone(reason, IsInInn);
         // Heartbeat (ZoneUp) opcode — auto-detected by signature (from Hyperborea Memory.cs)
         var heartbeatOpcode = (ushort)Marshal.ReadInt32(
             Plugin.SigScanner.ScanText("C7 44 24 ?? ?? ?? ?? ?? 48 F7 F1") + 0x4);
         if (heartbeatOpcode != CnFrozenKeepalive.Constants.Opcode)
-            throw new InvalidOperationException("The CN keepalive opcode did not match the pinned packet contract.");
-        return heartbeatOpcode;
+            return new UnavailablePracticeZone("旧版场地服务与当前客户端的心跳格式不匹配。", IsInInn);
+        return new ZoneControl(heartbeatOpcode);
     }
 
-    public ZoneControl()
+    private ZoneControl(ushort heartbeatOpcode)
     {
-        heartbeatOpcode = VerifyClientCompatibility();
+        this.heartbeatOpcode = heartbeatOpcode;
         syncTerritory = Cn.CnTerritorySync.Bind(Plugin.ClientState);
         try
         {
@@ -823,7 +839,12 @@ public sealed unsafe partial class ZoneControl : IZoneControl
             var epoch = Interlocked.Read(ref observationEpoch);
             var captured = CopyKeepalive(a2, observed);
             var accepted = sendPacketHook.Original(a1, a2, a3, a4);
-            if (captured) keepalive.ObserveOnline(a1, epoch, observed, accepted != 0);
+            if (captured)
+            {
+                var hadBaseline = keepalive.HasBaseline;
+                if (keepalive.ObserveOnline(a1, epoch, observed, accepted != 0) && !hadBaseline)
+                    Plugin.Log.Information($"[ZoneControl] Accepted online heartbeat baseline: opcode={heartbeatOpcode}, epoch={epoch}.");
+            }
             return accepted;
         }
         if (a2 == IntPtr.Zero) return defaultReturn;
@@ -906,7 +927,8 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     }
 
     bool IZoneControl.IsInInn() => IsInInn();
-    string? IZoneControl.StartBlockedReason(out string? settling) => StartBlockedReason(out settling);
+    string? IZoneControl.StartBlockedReason(out string? settling) => StartBlockedReason(out settling)
+        ?? (!IsActive && !KeepaliveReady ? "等待旅馆内正常在线心跳后再进入本地练习。" : null);
     void IZoneControl.Revert() => Revert();
     void IZoneControl.EndSpeedBuffs() => EndSpeedBuffs();
 

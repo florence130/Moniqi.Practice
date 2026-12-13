@@ -1,0 +1,51 @@
+{
+  "Profile": "cn-2026.10.06-source-friendly-links-v3",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-all-jobs-linked-actions-v2.json Action24285/24294 DescriptionMacro; original SGE makeSGESpell and KARDIA callbacks",
+  "Rules": [
+    {
+      "Job": "SGE",
+      "ActionKey": "KARDIA",
+      "ActionId": 24285,
+      "MinimumLevel": 4,
+      "Resource": "KARDIA",
+      "RecipientEffect": "KARDION",
+      "SourceStatusId": 2604,
+      "RecipientStatusId": 2605,
+      "AllowsSelf": true,
+      "ApplicationRecipient": "current-confirmed-link",
+      "Calibration": "Original source modifier snapshot and application callback retained; changing link during a pending cast has not been verified in the native client."
+    },
+    {
+      "Job": "AST",
+      "ActionKey": "SYNASTRY",
+      "ActionId": 3612,
+      "MinimumLevel": 50,
+      "Resource": "SYNASTRY",
+      "RecipientEffect": "SYNASTRY",
+      "SourceStatusId": 845,
+      "RecipientStatusId": 846,
+      "AllowsSelf": false,
+      "ApplicationRecipient": "current-confirmed-link",
+      "TimedSourceResource": true,
+      "ExplicitOnly": true
+    },
+    {
+      "Job": "WAR",
+      "ActionKey": "NASCENT_FLASH",
+      "ActionId": 16464,
+      "MinimumLevel": 76,
+      "Resource": "NASCENT_FLASH",
+      "RecipientEffect": "NASCENT_FLASH",
+      "SourceStatusId": 1857,
+      "RecipientStatusId": 1858,
+      "AllowsSelf": false,
+      "ApplicationRecipient": "current-confirmed-link",
+      "TimedSourceResource": true,
+      "ExplicitOnly": true,
+      "RetainSourceOnRecipientLoss": true
+    }
+  ],
+  "PreviousProfile": "cn-2026.10.06-source-friendly-links-v2"
+}

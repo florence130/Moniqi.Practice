@@ -204,7 +204,10 @@ public sealed class SimTether : ISimObject
     private void CreateVfx()
     {
         if (currentSource != null && currentTarget != null)
+        {
             currentSource.ActorControl.SetTether(TetherId, currentTarget.GameObjectId);
+            if (events?.Raidboss is { Enabled: true } log) log.Tether(currentSource, currentTarget, TetherId);
+        }
     }
 
     // Sentinel-checked clear: only wipe a slot we still own. A chained tether

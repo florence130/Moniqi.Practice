@@ -53,10 +53,11 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
         var current = job == 25 && action == 157 && level == 90 && source == target &&
             shieldOwners.TryGetValue(target, out var shields) && shields is [{ SelectedDsrShake: true, Key.StatusId: 1457 }]
             ? ExactShieldHp(target) : 0u;
-        if (EdenPartyBarriers && level == 100 && (job, action) is (32, 7393) or (30, 2241) or (39, 24404) or (38, 25789) &&
+        if (UsesPartyBarrierOrder100 && level == 100 && (job, action) is (32, 7393) or (30, 2241) or (39, 24404) or (38, 25789) &&
             CombatPercentBarrierRules.Embedded.Find(job, action, level) is { } rule &&
             shieldOwners.TryGetValue(target, out var existing) &&
-            CombatEdenBarrierOrder.Find(existing.Select(s => s.Key.StatusId).Append((uint)rule.Status).ToArray()) != null)
+            (CombatPartyBarrierOrder100.Find(existing.Select(s => s.Key.StatusId).Append((uint)rule.Status).ToArray()) != null ||
+             rule.Status == 2697 && CombatPartyBarrierOrder100.HasScholarPartyOrder(existing.Select(s => s.Key.StatusId).Append((uint)rule.Status).ToArray())))
             current = ExactShieldHp(target);
         return PreparePercentBarrierCore(source,target,job,action,level,remaining,current,out reason,executionId);
     }

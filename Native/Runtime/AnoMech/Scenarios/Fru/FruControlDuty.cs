@@ -10,7 +10,7 @@ namespace AnoMech.Scenarios.Fru;
 
 public sealed class FruControlDuty : IControlDuty
 {
-    private const string MechanicValidation = "AnoMech 原版专项练习，使用本机制默认 AI 打法。";
+    private const string MechanicValidation = "从所选机制开始，仅练习这一段。";
     private const string DevelopmentValidation = "开发验证中：15 秒准备后从 P1 连续开战。五阶段实跑、双首领收尾和最终击杀／狂暴待验收。";
     private const string DevelopmentId = nameof(FruEncounterScenario);
     private const string ResumeId = DevelopmentId + ".ResumePractice";
@@ -18,8 +18,9 @@ public sealed class FruControlDuty : IControlDuty
     private sealed record DevelopmentEntry(string Id, string Name, EdenPhase Phase, string Validation);
     private static readonly DevelopmentEntry[] Entries =
     [
-        new(DevelopmentId, "整本·开发验证（P1 开场）", EdenPhase.Fatebreaker, DevelopmentValidation),
+        new(DevelopmentId, "整本连续练习 · P1–P5（开发验证）", EdenPhase.Fatebreaker, DevelopmentValidation),
         new(DevelopmentId + ".P2", "P2 开场·阶段验证", EdenPhase.Usurper, StageValidation),
+        new(DevelopmentId + ".Ice", "P2.5 冰晶转场·阶段练习", EdenPhase.Ice, StageValidation),
         new(DevelopmentId + ".P3", "P3 开场·阶段验证", EdenPhase.Oracle, StageValidation),
         new(DevelopmentId + ".P4", "P4 开场·阶段验证", EdenPhase.Both, StageValidation),
         new(DevelopmentId + ".P5", "P5 开场·阶段验证", EdenPhase.Pandora, StageValidation)
@@ -28,6 +29,7 @@ public sealed class FruControlDuty : IControlDuty
     private readonly bool developmentEntry;
 
     private readonly Action? persistCheckpoint;
+    private bool DevelopmentAvailable => developmentEntry || (persistCheckpoint != null && Plugin.Config?.EnableEdenDevelopmentPractice == true);
     public FruControlDuty(Game game) : this(game, Plugin.Config.EnableEdenDevelopmentPractice || Environment.GetEnvironmentVariable("MONIQI_FRU_DEVELOPMENT") == "1", () => Plugin.Config.Save()) { }
     internal FruControlDuty(Game game, bool developmentEntry, Action? persistCheckpoint = null)
     {
@@ -51,19 +53,19 @@ public sealed class FruControlDuty : IControlDuty
         id = "fru", name = "伊甸绝境战", available = true, validation = "8 个专项练习可用。整本另列开发验证状态。",
         phases = Scenarios.Select(s => new PhaseInfo
         {
-            id = Id(s), name = s.DisplayName(), available = true, validation = MechanicValidation
+            id = Id(s), strategy = s.AiStrats.FirstOrDefault()?.Name, name = "专项 · " + s.DisplayName(), available = true, validation = MechanicValidation
         }).Concat(Entries.Select(entry => new PhaseInfo
         {
-            id = entry.Id, name = entry.Name, available = developmentEntry, validation = entry.Validation
-        })).Concat(SavedPractice()).ToArray()
+            id = entry.Id, strategy = FruEncounterScenario.StrategyName, name = entry.Name, available = DevelopmentAvailable, validation = entry.Validation
+        })).Concat(SavedPractice()).OrderByDescending(p => p.available && p.id == DevelopmentId).ToArray()
     };
 
     private DevelopmentEntry? SavedEntry() => Entries.Skip(1).FirstOrDefault(entry => entry.Id == Plugin.Config.EdenPracticeCheckpoint);
 
     private IEnumerable<PhaseInfo> SavedPractice()
     {
-        if (developmentEntry && SavedEntry() is { } saved)
-            yield return new PhaseInfo { id = ResumeId, name = "继续上次进度 · " + saved.Name,
+        if (DevelopmentAvailable && SavedEntry() is { } saved)
+            yield return new PhaseInfo { id = ResumeId, strategy = FruEncounterScenario.StrategyName, name = "继续上次进度 · " + saved.Name,
                 available = true, validation = $"从已到达的阶段开场重新练习，使用存档种子 {Plugin.Config.EdenPracticeCheckpointSeed}。" };
     }
 
@@ -88,7 +90,7 @@ public sealed class FruControlDuty : IControlDuty
 
     public void Enter(Action<ControlOutcome> completed)
     {
-        if (OwnsCurrentSession) { completed(new(true, "Already in Futures Rewritten")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in Futures Rewritten")); return; }
         game.ZoneIn(FruZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered Futures Rewritten")));
     }
 
@@ -96,7 +98,7 @@ public sealed class FruControlDuty : IControlDuty
     {
         if (phaseId == ResumeId)
         {
-            if (!developmentEntry || SavedEntry() is not { } saved)
+            if (!DevelopmentAvailable || SavedEntry() is not { } saved)
             {
                 completed(new(false, "没有可恢复的绝伊甸阶段存档。"));
                 return;
@@ -105,7 +107,7 @@ public sealed class FruControlDuty : IControlDuty
             seed = Plugin.Config.EdenPracticeCheckpointSeed;
         }
         var entry = Entries.FirstOrDefault(candidate => candidate.Id == phaseId);
-        if (entry != null && !developmentEntry) { completed(new(false, entry.Validation)); return; }
+        if (entry != null && !DevelopmentAvailable) { completed(new(false, entry.Validation)); return; }
         IScenario? scenario = entry switch
         {
             null => Scenarios.FirstOrDefault(s => Id(s) == phaseId),
@@ -114,7 +116,7 @@ public sealed class FruControlDuty : IControlDuty
         };
         if (scenario == null) { completed(new(false, "Unknown Futures Rewritten entry")); return; }
         if (!OwnsCurrentSession) { completed(new(false, "Enter Futures Rewritten before starting")); return; }
-        var run = scenario is FruEncounterScenario encounter ? encounter.CreateRun(seed) :
+        var run = scenario is FruEncounterScenario encounter ? encounter.CreateRun(seed) with { Party = NpcControlService.For(game).CreateEncounterParty() } :
             new RunScenarioParams(scenario, NpcControlService.For(game).CreateLocalParty(), 0, 0, seed);
         if (scenario is FruEncounterScenario { StartingPhase: EdenPhase.Fatebreaker } continuous && persistCheckpoint != null)
             continuous.PhaseEntered += phase => { if (!game.GodMode) RecordProgress(phase, seed); };

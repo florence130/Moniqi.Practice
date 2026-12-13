@@ -25,7 +25,7 @@ public class DragonsongPresentationTests
                     Assert.That(props.Count(o => o.EObjRowId == DragonsongGroundEffects.Ice), Is.EqualTo(4));
                     checks++;
                 }
-                if (p.Crossed(DragonsongP2SanctityMeteorsState.ZoneVisualsEndAt + .5f))
+                if (p.Crossed(DragonsongP2SanctityMeteorsState.VoidzonesEndAt + .5f))
                 { Assert.That(props, Is.Empty); checks++; }
             }
         });

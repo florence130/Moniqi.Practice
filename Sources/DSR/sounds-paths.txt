@@ -1,0 +1,2 @@
+bg/ffxiv/sound/fst/placednpc_void_loop.scd
+bg/ffxiv/sound/fst/placednpc_void_off.scd

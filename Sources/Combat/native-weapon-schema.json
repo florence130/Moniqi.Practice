@@ -1,0 +1,1046 @@
+[
+  {
+    "Name": "AnimaWeapon5",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Item",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "SecondaryStatTotal",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "Parameter",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.AnimaWeapon5Param]]"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeapon5Param",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Name",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "BaseParam",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.BaseParam]"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeapon5PatternGroup",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Name",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeapon5SpiritTalk",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "SubrowId",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Dialogue",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.AnimaWeapon5SpiritTalkParam]"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeapon5SpiritTalkParam",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Prologue",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Epilogue",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeapon5SpiritTalkType",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "System.Byte"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeapon5TradeItem",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "CrystalSand",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "Item",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]]"
+      },
+      {
+        "Name": "Order",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "ReceiveQuantity",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "Quantity",
+        "Type": "Lumina.Excel.Collection\u00601[System.Byte]"
+      },
+      {
+        "Name": "Category",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.AnimaWeapon5PatternGroup]"
+      },
+      {
+        "Name": "IsHQ",
+        "Type": "Lumina.Excel.Collection\u00601[System.Boolean]"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeaponFUITalk",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "SubrowId",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Dialogue",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.AnimaWeaponFUITalkParam]"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeaponFUITalkParam",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Prologue",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Epilogue",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeaponIcon",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Hyperconductive",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "Reborn",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "Sharpened",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "Zodiac",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "ZodiacLux",
+        "Type": "System.Int32"
+      }
+    ]
+  },
+  {
+    "Name": "AnimaWeaponItem",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Item",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]]"
+      }
+    ]
+  },
+  {
+    "Name": "AttackType",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Name",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      }
+    ]
+  },
+  {
+    "Name": "ClassJob",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Name",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Abbreviation",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "NameFemale",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "CanQueueForDuty",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "NameEnglish",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "ItemSoulCrystal",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "UnlockQuest",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Quest]"
+      },
+      {
+        "Name": "RelicQuest",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Quest]"
+      },
+      {
+        "Name": "Prerequisite",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Quest]"
+      },
+      {
+        "Name": "Unknown_70_1",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "Unknown_70_2",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "Unknown9",
+        "Type": "System.Int32"
+      },
+      {
+        "Name": "ItemStartingWeaponMainHand",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "ItemStartingWeaponOffHand",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "ModifierHitPoints",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierManaPoints",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierStrength",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierVitality",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierDexterity",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierIntelligence",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierMind",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ModifierPiety",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown2",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown3",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown4",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown5",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown6",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown7",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "LimitBreak1",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Action]"
+      },
+      {
+        "Name": "LimitBreak2",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Action]"
+      },
+      {
+        "Name": "LimitBreak3",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Action]"
+      },
+      {
+        "Name": "ClassJobCategory",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ClassJobCategory]"
+      },
+      {
+        "Name": "Unknown8",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "JobIndex",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "PvPBaseParamValue",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.PvPBaseParamValue]"
+      },
+      {
+        "Name": "PvPActionSortRow",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "PvPInitialSelectActionTrait",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.PvPInitialSelectActionTrait]"
+      },
+      {
+        "Name": "ClassJobParent",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ClassJob]"
+      },
+      {
+        "Name": "Role",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "StartingTown",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Town]"
+      },
+      {
+        "Name": "PrimaryStat",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "UIPriority",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "StartingLevel",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "PartyBonus",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "JobType",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "ExpArrayIndex",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "BattleClassIndex",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "DohDolJobIndex",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "MonsterNote",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.MonsterNote]"
+      },
+      {
+        "Name": "IsLimitedJob",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "Unknown10",
+        "Type": "System.Boolean"
+      }
+    ]
+  },
+  {
+    "Name": "Item",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Singular",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Plural",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Description",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Name",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Adjective",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "PossessivePronoun",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "StartsWithVowel",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "Pronoun",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "Article",
+        "Type": "System.SByte"
+      },
+      {
+        "Name": "ModelMain",
+        "Type": "System.UInt64"
+      },
+      {
+        "Name": "ModelSub",
+        "Type": "System.UInt64"
+      },
+      {
+        "Name": "DamagePhys",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "DamageMag",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Delayms",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "BlockRate",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Block",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "DefensePhys",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "DefenseMag",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "BaseParamValue",
+        "Type": "Lumina.Excel.Collection\u00601[System.Int16]"
+      },
+      {
+        "Name": "BaseParamValueSpecial",
+        "Type": "Lumina.Excel.Collection\u00601[System.Int16]"
+      },
+      {
+        "Name": "LevelEquip",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "RequiredPvpRank",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "EquipRestriction",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.EquipRaceCategory]"
+      },
+      {
+        "Name": "ClassJobCategory",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ClassJobCategory]"
+      },
+      {
+        "Name": "GrandCompany",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.GrandCompany]"
+      },
+      {
+        "Name": "ItemSeries",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemSeries]"
+      },
+      {
+        "Name": "BaseParamModifier",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "ClassJobUse",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ClassJob]"
+      },
+      {
+        "Name": "Unknown2",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "Unknown3",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "BaseParam",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.BaseParam]]"
+      },
+      {
+        "Name": "ItemSpecialBonus",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemSpecialBonus]"
+      },
+      {
+        "Name": "ItemSpecialBonusParam",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "BaseParamSpecial",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.BaseParam]]"
+      },
+      {
+        "Name": "MaterializeType",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "MateriaSlotCount",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "SubStatCategory",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "IsAdvancedMeldingPermitted",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "IsPvP",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "IsGlamorous",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "AdditionalData",
+        "Type": "Lumina.Excel.RowRef"
+      },
+      {
+        "Name": "StackSize",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "PriceMid",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "PriceLow",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "ItemRepair",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemRepairResource]"
+      },
+      {
+        "Name": "ItemGlamour",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "Icon",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "LevelItem",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemLevel]"
+      },
+      {
+        "Name": "Unknown4",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "ItemAction",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemAction]"
+      },
+      {
+        "Name": "Cooldowns",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Desynth",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "AetherialReduce",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Rarity",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "FilterGroup",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "ItemUICategory",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemUICategory]"
+      },
+      {
+        "Name": "ItemSearchCategory",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemSearchCategory]"
+      },
+      {
+        "Name": "EquipSlotCategory",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.EquipSlotCategory]"
+      },
+      {
+        "Name": "ItemSortCategory",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ItemSortCategory]"
+      },
+      {
+        "Name": "DyeCount",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "CastTimeSeconds",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "ClassJobRepair",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ClassJob]"
+      },
+      {
+        "Name": "IsUnique",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "IsUntradable",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "IsIndisposable",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "Lot",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "CanBeHq",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "IsCrestWorthy",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "IsCollectable",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "AlwaysCollectable",
+        "Type": "System.Boolean"
+      }
+    ]
+  },
+  {
+    "Name": "MandervilleWeaponEnhance",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "UpgradeItem",
+        "Type": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.Item]"
+      },
+      {
+        "Name": "Image",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "UpgradeCost",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown7",
+        "Type": "System.Byte"
+      },
+      {
+        "Name": "Materias",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.Sheets.MandervilleWeaponEnhance\u002BMateriasStruct]"
+      }
+    ]
+  },
+  {
+    "Name": "PhantomWeaponExTodo",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "Unknown1",
+        "Type": "System.UInt32"
+      }
+    ]
+  },
+  {
+    "Name": "PhantomWeaponExTodoDetails",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "SubrowId",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown1",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown2",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown3",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown4",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown5",
+        "Type": "System.UInt16"
+      }
+    ]
+  },
+  {
+    "Name": "PhantomWeaponExTodoDetailTxt",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      }
+    ]
+  },
+  {
+    "Name": "ResistanceWeaponAdjust",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "Image",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "MaxTotalStats",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "MaxEachStat",
+        "Type": "System.UInt16"
+      },
+      {
+        "Name": "BaseParam",
+        "Type": "Lumina.Excel.Collection\u00601[Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.BaseParam]]"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "System.Byte"
+      }
+    ]
+  },
+  {
+    "Name": "WeaponTimeline",
+    "Properties": [
+      {
+        "Name": "ExcelPage",
+        "Type": "Lumina.Excel.ExcelPage"
+      },
+      {
+        "Name": "RowOffset",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "RowId",
+        "Type": "System.UInt32"
+      },
+      {
+        "Name": "File",
+        "Type": "Lumina.Text.ReadOnly.ReadOnlySeString"
+      },
+      {
+        "Name": "NextWeaponTimeline",
+        "Type": "System.Int16"
+      },
+      {
+        "Name": "Unknown0",
+        "Type": "System.Boolean"
+      },
+      {
+        "Name": "Unknown1",
+        "Type": "System.Boolean"
+      }
+    ]
+  }
+]

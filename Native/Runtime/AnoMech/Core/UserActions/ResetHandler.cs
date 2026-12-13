@@ -15,7 +15,10 @@ internal sealed class ResetHandler : IUserActionHandler
     {
         RecastTimes.ClearAll();
         ClearGauge();
-        if (Plugin.Game?.Player is { } player) JobActions.ApplyStartingResources(player, rng);
+        bool modelOwnsStart = PracticeJobOverride.Current != null ||
+            Plugin.Game?.ActiveScenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter &&
+            Plugin.Game.Player?.Proxy is not { ClassJob: 22, Level: 100 };
+        if (!modelOwnsStart && Plugin.Game?.Player is { } player) JobActions.ApplyStartingResources(player, rng);
     }
 
     // Its own scope: the seed opens gauge edits of its own.

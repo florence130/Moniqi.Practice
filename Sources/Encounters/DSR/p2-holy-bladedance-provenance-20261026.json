@@ -1,0 +1,87 @@
+{
+  "Scope": "P2 original Holy Bladedance and bash control; missing behavior added to the preserved fixed rehearsal profile.",
+  "Primary": {
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Files": [
+      "Sources/DSR/DSW2/DSW2Enums.cs",
+      "Sources/DSR/DSW1/Heavensblaze.cs",
+      "Sources/DSR/DSW2/P2StrengthOfTheWard2.cs",
+      "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+      "Sources/Encounters/DSR/asumech-environment-reference/DsrConstants.cs"
+    ],
+    "Geometry": "Original observer25299Helper->self,16m/90-degree full cone. DSW1actual AOEShapeCone(16,45degrees) agrees with the existing P1profile. Asu30degree half-angle differs and was not imported to narrow it.",
+    "Control": "Original ResolveShieldBashes applies3165to actual living charge hits and holder for5.96s. Installed typed Status3165 has movement/actions locks true, control flagfalse; duration remains a pinned rehearsal observation.",
+    "FileHashes": [
+      {
+        "Path": "Sources/DSR/DSW2/DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/Heavensblaze.cs",
+        "SHA256": "5EDF0F0CEF14F1546725DCC52F2871C181A26024B9A6FC08E7E617EC7775DD1D"
+      },
+      {
+        "Path": "Sources/DSR/DSW2/P2StrengthOfTheWard2.cs",
+        "SHA256": "464888638634FE2CA280B33B96428090C4AEB4157A0E5E4D7E8076488B5959DF"
+      },
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+        "SHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6"
+      },
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrConstants.cs",
+        "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+      }
+    ]
+  },
+  "Timing": {
+    "OriginalBash": 61.84,
+    "TrainingBash": 58.3,
+    "OriginalWindup": 63.94,
+    "TrainingWindup": 60.4,
+    "OriginalSixHits": [
+      64.89,
+      65.35,
+      65.8,
+      66.24,
+      66.7,
+      67.14
+    ],
+    "TrainingSixHits": [
+      61.35,
+      61.81,
+      62.26,
+      62.7,
+      63.16,
+      63.6
+    ],
+    "Policy": "Observed relative offsets rebased onto the unchanged existing bash anchor; not an absolute current server clock. Existing body fade63.9/cleanup65.2 is unchanged."
+  },
+  "Rules": {
+    "Sources": "DsrScenario observes current position/alive of the two retained original3139/3158instances before advance. Dead original source/target suppresses its remaining hits without retarget. Plain rule fixtures use existing fixed charge origins and pinned5m-short landing until authoritative observations are supplied.",
+    "Hits": "Twelve actual Hazard objects with per-hit living memberships, original source origins and target-facing directions. Collateral hits fail/kill normally or are recorded without death in protected practice. Existing tank role/actual mitigation checks apply on each hit; independent labels avoid the existing global0.5s duplicate suppression hiding consecutive0.44-0.46s hits.",
+    "Control": "Actual bash hitset and holder retain3165rule intent. Existing DsrPresentation/native status contract locks normal movement/actions. Protected native boundary intentionally refuses control-status application while recording rule intent. Existing expiry/reset/leave owns cleanup.",
+    "Preserved": "Existing charge/tower/puddle geometry/counts/required soakers, fixed MT0/OT1, original events, RNG, original damage values and P1profile. No25percent HP damage or unverified20m short-tether punishment added."
+  },
+  "NativePresentation": {
+    "25298": "One original3139/3158self-only PlayAction per guide, local3205/d1054mon_sp005 resource. No extra damage or rule hit.",
+    "25299": "One owned233C/name3634or3635meshless helper per original guide, allocated only with its first actual resolved cue, no guessed earlier spawn. It presents the real origin/facing, self animation target and actual living hit recipients.",
+    "Release": "New P2/25299uses the original sheet0cast instant release, avoiding a synthetic0.3s queued response after owner death. P1and all existing actions keep their previous release timing. Original shared incoming owner/fallback hook remains and has one response owner per hit.",
+    "Lifetime": "Helpers remain owned until phase/run teardown; no guessed clip duration. No flags or visibility writes."
+  },
+  "Resources": "Sources/Encounters/DSR/p2-holy-bladedance-local-resources-20261026.json",
+  "Validation": {
+    "FrozenManifest": "Builds/DsrHolyBladedance20261026/frozen-dsr-inputs.json",
+    "Before": "Actual frozen41baseline2/2red: zero25299rule resolves/native responses and no3165rule intent.",
+    "Final": "Builds/DsrHolyBladedance20261026/results/holy-frozen-final-167.trx167/167;20new plus147relevant ownership/presentation/incoming/AI/element cases.",
+    "Boundary": "Transport fixtures use protected practice/no selected AI. Focused normal collateral/control cases separately verify failure and typed locks. No current source-job AI normalclear, calibrated numeric damage, new actual native playback, pixels or audio accepted yet.",
+    "Previous41Native": "Evidence/native-online/phase-readback-P2Thordan-20261026T1227278619296Z/strength-finale-native-audit.json: prior four original guides7747,11ground bars,2native84,3201/3218/3219and2guide3204and cleanup accepted; Holy was not present in41."
+  },
+  "Remaining": [
+    "Three SkywardLeap original actor visibility/endpoints lack a verified current native setter; no flag guess.",
+    "Exact retail Holy damage, short-tether threshold and current server clock remain uncalibrated.",
+    "Whole P2 current source-job AI normalclear and new actual native playback require separate acceptance."
+  ],
+  "ResourcesSHA256": "EA1ACB8B47ECDE6902B1361154DED7C2FC40B0C6BF3F90665ED7B38C1B23E97D"
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "NormalizedTextSha256": "DE862AD9DC2B4DA6EEAC450CAF1FB3E6B8E87E9A4D6FDE8242043D40A26CC8FA",
+    "Reuse": "Binary format facts only; independent C# parser; no source copied",
+    "Url": "https://docs.rs/crate/physis/0.7.0/source/src/envs/mod.rs",
+    "Version": "0.7.0",
+    "RetrievedUtc": "2026-10-25T03:29:18.6975416Z",
+    "License": "GPL-3.0-or-later"
+  },
+  {
+    "NormalizedTextSha256": "B14664C507415B8B2A73C62BF3B4033B088A8593EC68BA885C545F5D8D6FBAB8",
+    "Reuse": "Binary format facts only; independent C# parser; no source copied",
+    "Url": "https://docs.rs/crate/physis/0.7.0/source/src/envs/object.rs",
+    "Version": "0.7.0",
+    "RetrievedUtc": "2026-10-25T03:29:18.8968154Z",
+    "License": "GPL-3.0-or-later"
+  }
+]

@@ -92,10 +92,17 @@ public class Configuration : IPluginConfiguration
     // interrupted by move/jump/cancel — the slidecast window the server's
     // ActionEffect ack opens (measured ~0.5s from replay data). Gated by
     // EnableUserActions.
-    public float CastInterruptThreshold { get; set; } = 0.5f;
+    private float castInterruptThreshold = Core.Combat.CombatCastMovement.MaximumSlideSeconds;
+    public float CastInterruptThreshold
+    {
+        get => castInterruptThreshold;
+        set => castInterruptThreshold = float.IsFinite(value) ? System.Math.Clamp(value, 0f, Core.Combat.CombatCastMovement.MaximumSlideSeconds) : Core.Combat.CombatCastMovement.MaximumSlideSeconds;
+    }
 
     // Survivable hits kill a human player whose mitigation is below the hit's threshold; off, they always survive. Gated by EnableUserActions.
     public bool EnableTankMitigation { get; set; } = true;
+
+    public bool CasterAiMobileCast { get; set; } = true;
 
     // Dragonsong boss hits take their FFLogs amounts from HP (Scenarios/Dragonsong/DragonsongNumbers).
     // Off until the bots heal: a raidwide without mitigation and healing kills.

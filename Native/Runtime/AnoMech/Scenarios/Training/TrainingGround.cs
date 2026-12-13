@@ -98,7 +98,7 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
 
     public void Enter(Action<ControlOutcome> completed)
     {
-        if (OwnsCurrentSession) { completed(new(true, "Already on the training ground")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already on the training ground")); return; }
         game.ZoneIn(TrainingZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered the training ground")));
     }
 

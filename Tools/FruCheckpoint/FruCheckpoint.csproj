@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <HeadlessDir Condition="'$(HeadlessDir)' == ''">$(MSBuildThisFileDirectory)..\..\Native\Runtime\tests\AnoMech.Tests\bin\$(Configuration)\net10.0-windows</HeadlessDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Reuse the build owner's frozen offline host and its managed contracts. -->
+    <Reference Include="$(HeadlessDir)/*.dll" Exclude="$(HeadlessDir)/testhost.dll" Private="true" />
+    <None Include="$(HeadlessDir)/datamining/*.csv" Link="datamining/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckOfflineHost" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(HeadlessDir)/AnoMech.Tests.dll') Or !Exists('$(HeadlessDir)/datamining/Action.csv')" Text="Set HeadlessDir to the compiled Eden headless output, including its datamining folder." />
+  </Target>
+</Project>

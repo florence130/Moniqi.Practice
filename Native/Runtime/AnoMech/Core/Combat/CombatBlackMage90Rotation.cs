@@ -32,10 +32,6 @@ public static class CombatBlackMage90Rotation
                 CombatDragonsong90ActionPolicy.SourceCanAct(model) && CombatDragonsongP1Offense.GcdRemaining(model) <= .05 &&
                 metadata(152) != null && model.ActionByKey("FIRE_III") is { Ready: true, ComboReady: true, CastSeconds: 0 } firestarter &&
                 held?.Invoke(firestarter) != true) return firestarter;
-            // The Dragonsong bot BLM replays the kills' cast order (CombatBlmLogScript); BossMod only fills in when an entry cannot proceed.
-            if(model.BossModWindow is{Phase:{} scriptPhase}window&&
-                CombatBlmLogScript.Select(model,scriptPhase,window.Now,true,moving,window.MaxCastTime,held,metadata,out var scripted)!=CombatBlmLogScript.Outcome.Unavailable)
-                return scripted;
             if (model.BossModWindow is { Phase: "P3", MaxCastTime: >= 0 and < 4 } dive &&
                 CombatDragonsong90ActionPolicy.SourceCanAct(model) && CombatDragonsongP1Offense.GcdRemaining(model) <= .05 &&
                 model.Resource("TRIPLECAST") == 0 && model.Resource("SWIFTCAST") == 0 &&
@@ -144,7 +140,7 @@ public static class CombatBlackMage90Rotation
         }
         var gcd = Gcd();
         var remaining = CombatDragonsongP1Offense.GcdRemaining(model);
-        if(ice==3&&hearts==3&&mana>=10000&&Resource("PARADOX")==0&&Resource("FIRESTARTER")>0&&
+        if(CombatJobActionPolicy.CanTransposeForFirestarter(model)&&
             remaining>=.75&&Ready("TRANSPOSE") is{} transpose)return transpose;
         if(fire>0&&mana<800&&Ready("MANAFONT") is{} manafont &&
             (remaining>=.75 || remaining<=.00001 && gcd?.Key=="BLIZZARD_III"))return manafont;

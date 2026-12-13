@@ -141,6 +141,7 @@ public sealed class FruControlDutyTests
     }
 
     [TestCase("P2", EdenPhase.Usurper, EdenActor.Usurper)]
+    [TestCase("Ice", EdenPhase.Ice, EdenActor.Light)]
     [TestCase("P3", EdenPhase.Oracle, EdenActor.Oracle)]
     [TestCase("P4", EdenPhase.Both, EdenActor.JointUsurper)]
     [TestCase("P5", EdenPhase.Pandora, EdenActor.Pandora)]
@@ -171,6 +172,12 @@ public sealed class FruControlDutyTests
         Assert.That(first.CombatPhase, Is.EqualTo(phase));
         void CompletePreparation(FruEncounterScenario scenario)
         {
+            if (phase == EdenPhase.Ice)
+            {
+                for (int i = 0; i < 480; ++i) fake.Frame(.04f, game.Tick);
+                Assert.That(scenario.DamageTargets.Count(e => e.BNpcBaseId == (uint)EdenActor.Light), Is.EqualTo(4));
+                Assert.That(scenario.DamageTargets.Count(e => e.BNpcBaseId == (uint)EdenActor.Dark), Is.EqualTo(4));
+            }
             if (phase == EdenPhase.Oracle)
             {
                 Assert.That(scenario.PartyPreparation, Is.True);
@@ -182,10 +189,26 @@ public sealed class FruControlDutyTests
         }
         CompletePreparation(first);
         Assert.That(duty.CurrentPhaseId, Is.EqualTo(id));
-        var boss = first.DamageTargets.Single(e => e.BNpcBaseId == (uint)actor);
+        AnoMech.Core.SimObjects.SimEnemy EntryTarget(FruEncounterScenario run) => phase == EdenPhase.Ice
+            ? run.DamageTargets.First(e => e.BNpcBaseId == (uint)actor)
+            : run.DamageTargets.Single(e => e.BNpcBaseId == (uint)actor);
+        var boss = EntryTarget(first);
         Assert.That(boss.MaxHealth, Is.EqualTo(FruEncounterRules.Maximum(actor)));
         Assert.That(game.World.Party.AllMembers().Select(p => (int)p.Proxy!.ClassJob),
             Is.EquivalentTo(new[] { 32, 19, 24, 28, 30, 39, 38, 35 }));
+        if (phase == EdenPhase.Both)
+        {
+            var beforeHide = first.DamageTargets;
+            Assert.That(beforeHide, Does.Contain(boss));
+            Assert.That(first.DamageTargets, Is.SameAs(beforeHide));
+            boss.SetTargetable(false);
+            var hidden = first.DamageTargets;
+            Assert.That(hidden, Does.Not.Contain(boss));
+            Assert.That(beforeHide, Does.Contain(boss));
+            boss.SetTargetable(true);
+            Assert.That(first.DamageTargets, Is.EqualTo(beforeHide));
+            Assert.That(hidden.Count, Is.EqualTo(beforeHide.Count - 1));
+        }
         if (phase == EdenPhase.Pandora)
         {
             // Isolate the terminal receipt. The recorded-party exporter exercises the real DPS check.
@@ -202,7 +225,7 @@ public sealed class FruControlDutyTests
         Assert.That(second, Is.Not.SameAs(first));
         Assert.That(second.CombatPhase, Is.EqualTo(phase));
         CompletePreparation(second);
-        Assert.That(second.DamageTargets.Single(e => e.BNpcBaseId == (uint)actor), Is.Not.SameAs(boss));
+        Assert.That(EntryTarget(second), Is.Not.SameAs(boss));
         Assert.That(duty.CurrentPhaseId, Is.EqualTo(id));
     }
 }

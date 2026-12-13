@@ -161,12 +161,90 @@ public sealed class FruP5FulgentCastRouteTests
         Assert.That(party.Count(m => m.IsAlive()), Is.EqualTo(8));
     }
 
+    [TestCase(true)] [TestCase(false)]
+    public void SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel(bool automated)
+    {
+        fake.BattleCharas.Player.ClassJob = 34;
+        var blade = new FruP5FulgentBladeScenario();
+        var pull = new BladePull(blade);
+        game.StartScenario(new(pull, FruRecordedParty.Create(), null, 0, 1079));
+        Until(.08f);
+        var player = game.World.Party.Player!;
+        player.PlanSteeredArrival = true;
+        DebugBotControl.Enabled = automated;
+        Until(FruP5FulgentBladeState.HitAt(0, 0) + .081f);
+        if (!automated)
+        {
+            Assert.That(player.CastMoveDeadline, Is.Null);
+            return;
+        }
+        var now = game.Events.Elapsed;
+        Assert.That(player.CastMoveSpeed, Is.EqualTo(AiManager.SteeredRunSpeed));
+        var budget = player.CastMoveBudget(now);
+        Assert.That(budget, Is.Positive);
+        Assert.That(player.TryPauseNavigationForCast(now, budget + 1), Is.False);
+        Assert.That(player.TryPauseNavigationForCast(now, budget + .2f), Is.True);
+        Until(35.2f);
+        Assert.That(pull.Snapshots.Where(s => s.Action.ActionId is ActionId.PathOfLightFirst or ActionId.PathOfDarknessFirst or
+            ActionId.PathOfLightRest or ActionId.PathOfDarknessRest).SelectMany(s => s.Hits), Does.Not.Contain(player));
+        Assert.That(pull.Snapshots.Where(s => s.Action.ActionId is ActionId.AkhMornPandoraLeft or ActionId.AkhMornPandoraRight)
+            .SelectMany(s => s.Hits).Count(h => h == player), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn()
+    {
+        fake.BattleCharas.Player.ClassJob = 22;
+        fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = FruDragoonPlayer.Gear.Hp;
+        var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
+        game.StartScenario(scenario.CreateRun(1079));
+        var combatStart = FruTestPull.FinishCountdown(fake, game, scenario);
+        float CombatTime() => game.Events.Elapsed - combatStart;
+        fake.Timeline.Clock = CombatTime;
+        Until(combatStart + .08f);
+        var player = game.World.Party.Player!;
+        Assert.That(player.Role, Is.EqualTo(PartyRole.MeleeDpsB));
+        Assert.That(player.PlanSteeredArrival, Is.True);
+        var travelling = new List<float>();
+        for (int i = 0; i < 4100 && CombatTime() < 246 && !game.Paused; i++)
+            fake.Frame(.065f, dt =>
+            {
+                game.Tick(dt);
+                if (AnoMech.Control.ClientCombatRuntime.PlayerMustTravel(player)) travelling.Add(CombatTime());
+                // Reproduce the slower client walk during both sets of aimed lines and echoes.
+                if (CombatTime() is (> 71 and < 96) or (> 184 and < 207) && fake.PlayerInput.SteerDirection is { } direction)
+                    fake.PlayerInput.Steer(direction, Math.Min(fake.PlayerInput.SteerSpeed, AiManager.SteeredRunSpeed));
+            });
+        var packets = fake.Timeline.Rows.Where(r => r["kind"] == "ability").ToArray();
+        var echoes = packets.Where(r => r["id"] is "40119" or "40120").ToArray();
+        Assert.That(echoes, Has.Length.EqualTo(16), () => string.Join("\n", fake.Timeline.Rows.TakeLast(15).Select(r => string.Join(" ", r.Values))));
+        Assert.That(echoes.Select(r => r["detail"]), Is.All.EqualTo("hits=0"));
+        var aimedLines = packets.Where(r => r["id"] is "40317" or "40318").ToArray();
+        Assert.That(aimedLines, Has.Length.EqualTo(16));
+        // In the field Stardiver was pressed .705s after the last aimed line snapshot of the second sequence.
+        float finalLine = float.Parse(aimedLines[^1]["t"], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.That(travelling.Any(t => Math.Abs(t - finalLine - .705f) < .04f), Is.True,
+            "The jump admission must see the player already travelling at the observed Stardiver press");
+        foreach (var wave in aimedLines.Chunk(2))
+            Assert.That(wave.Count(r => r["detail"].Contains("Player")), Is.EqualTo(1), "DRG must share one aimed line in each wave");
+        var circles = packets.Where(r => r["id"] is "40311" or "40312").ToArray();
+        Assert.That(circles, Has.Length.EqualTo(6));
+        foreach (var pair in circles.Chunk(2))
+        {
+            Assert.That(pair.All(r => r["detail"].StartsWith("hits=4 [")), Is.True);
+            var recipients = pair.SelectMany(r => r["detail"][8..^1].Split(' ')).ToArray();
+            Assert.That(recipients.Distinct().Count(), Is.EqualTo(8), "The two stacks must cover different light parties");
+            Assert.That(recipients.Count(name => name == "Player"), Is.EqualTo(1));
+        }
+        Assert.That(game.World.Party.ActiveMembers().Count(), Is.EqualTo(8));
+    }
+
     [Test]
     public void FreshPandoraEntrySpendsFourReapingsThenCommunioAndHealersHitDuringTheRolls()
     {
         var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
         game.StartScenario(scenario.CreateRun(1079));
-        Until(.04f);
+        var combatStart = FruTestPull.FinishCountdown(fake, game, scenario);
         var boss = scenario.DamageTargets.Single();
         var driver = game.EdenParty!;
         ushort sequence = 0;
@@ -183,7 +261,7 @@ public sealed class FruP5FulgentCastRouteTests
         driver.ObserveSettlement = hit =>
         {
             if (hit.TargetEntityId == boss.EntityId && hit.AppliedDelta > 0 && hit.HealthBefore - hit.HealthAfter == hit.AppliedDelta)
-                damage.Add((game.Events.Elapsed, hit));
+                damage.Add((game.Events.Elapsed - combatStart, hit));
         };
         CombatJobModelBridge? reaper = null;
         driver.ObserveRecordedInput = (input, model, _) => { if (input.Seat == PartyRole.MeleeDpsB) reaper = model; };

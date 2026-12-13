@@ -32,6 +32,7 @@ public sealed record RelayOptions
     // Hard cap on live rooms process-wide -- without this, spamming /host costs nothing and
     // grows the session table unbounded.
     public int MaxTotalSessions { get; set; } = 500;
+    public bool LocalHostOnly { get; init; }
 
     // One logical message can't exceed this once reassembled from fragments -- otherwise a
     // client that never sends EndOfMessage (or sends gigabytes of it) can OOM the process.

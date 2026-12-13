@@ -30,6 +30,13 @@ public static class CombatConfiguredPartyAttributes
         };
     }
 
+    public static uint FedPartyMaxHealth(NpcCombatPreset baseline, NpcCombatPreset composed)
+    {
+        var foodVitality = Math.Min(260, baseline.Vitality * 10 / 100);
+        return Level90DerivedStats.MaxHealth(checked(composed.Vitality + foodVitality),
+            composed.HitPointsJobModifier, composed.Profile.TenacityApplies);
+    }
+
     internal static CombatAttributeSnapshot SummonerPetOwner(CombatAttributeSnapshot equipment, NpcCombatPreset preset)
     {
         if (equipment.JobId != 27 || preset.JobId != 27 || equipment.Profile != CombatAttributeProfile.Dsr90 ||

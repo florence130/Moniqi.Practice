@@ -16,6 +16,8 @@ internal sealed class FruDamageReceipts
     private readonly EdenPhase phase;
     private readonly Dictionary<SimEnemy, EdenTarget> targets = [];
     private readonly Dictionary<Guid, (SimEnemy Source, uint Action)> fragmentHits = [];
+    private readonly List<SimEnemy> visibleTargets = [];
+    private SimEnemy[] lastVisibleTargets = [];
     private SimEnemy? gaia;
 
     internal FruDamageReceipts(SimWorld world, FruEncounterRules rules)
@@ -28,6 +30,14 @@ internal sealed class FruDamageReceipts
 
     internal void Bind(EdenTarget key, SimEnemy actor)
     {
+        if (actor.PacketSpawnPending)
+        {
+            actor.WhenSpawned(() =>
+            {
+                if (context == world.DamageContext && rules.Phase == phase && Owns(actor)) Bind(key, actor);
+            });
+            return;
+        }
         if (!Owns(actor) || rules.Phase != phase || actor.BNpcBaseId != (uint)key.Actor ||
             rules.Health(key) == 0 || actor.Health != rules.Health(key) || actor.MaxHealth != FruEncounterRules.Maximum(key.Actor) ||
             targets.ContainsValue(key) || !targets.TryAdd(actor, key))
@@ -61,11 +71,28 @@ internal sealed class FruDamageReceipts
             world.Party.AllMembers().Any(member => member.Proxy is { Exists: true } owner && owner.EntityId == pet.OwnerEntityId);
     }
 
-    internal IReadOnlyList<SimEnemy> DamageTargets => targets.Keys.Where(IsDamageTarget).ToArray();
+    // Recheck the live actors even within the same frame, but keep the published snapshot
+    // while membership is unchanged. Callers can retain it across a hide or a phase switch.
+    internal IReadOnlyList<SimEnemy> DamageTargets
+    {
+        get
+        {
+            visibleTargets.Clear();
+            if (rules.Phase == phase && context == world.DamageContext)
+                foreach (var (actor, key) in targets)
+                    if (IsVisibleTarget(actor, key)) visibleTargets.Add(actor);
+            if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(visibleTargets).SequenceEqual(lastVisibleTargets))
+                lastVisibleTargets = visibleTargets.ToArray();
+            return lastVisibleTargets;
+        }
+    }
 
     private bool IsDamageTarget(SimEnemy actor) => rules.Phase == phase && context == world.DamageContext &&
-        Owns(actor) && actor.Targetable && actor.IsAlive() && targets.TryGetValue(actor, out var key) &&
-        key.Actor != EdenActor.Fragment && (key.Actor != EdenActor.Veil || rules.VeilExposed);
+        targets.TryGetValue(actor, out var key) && IsVisibleTarget(actor, key);
+
+    private bool IsVisibleTarget(SimEnemy actor, EdenTarget key) =>
+        key.Actor != EdenActor.Fragment && (key.Actor != EdenActor.Veil || rules.VeilExposed) &&
+        Owns(actor) && actor.Targetable && actor.IsAlive();
 
     internal bool CanApplyPartyDamage(SimWorld currentWorld, SimCharacter source, SimEnemy target, uint actionId, DamageEventContext acceptedContext)
         => ReferenceEquals(world, currentWorld) && acceptedContext == context && actionId != 0 && IsDamageTarget(target) &&
@@ -88,6 +115,7 @@ internal sealed class FruDamageReceipts
                 !ReferenceEquals(source.Actor, expected.Source) || expected.Action != hit.ActionId) return false;
             fragmentHits.Remove(id);
             rules.FragmentHit(hit.ActualDelta);
+            Core.DiagnosticLog.Info($"[FruFragment] action={hit.ActionId} hp={hit.HealthBefore}->{hit.HealthAfter}");
             return true;
         }
         return IsPartyOrigin(source.Actor) && rules.PartyHit(key, hit.ActualDelta) == hit.ActualDelta;

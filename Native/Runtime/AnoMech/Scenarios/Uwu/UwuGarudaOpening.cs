@@ -90,7 +90,7 @@ public sealed class UwuGarudaOpening : IScenario
             garuda.SetRotation(garuda.Placement().Face(tank.Position).Rotation);
             garuda.Cast(action);
         }
-        clock.Add(6.013f, () => world.Party.Get(healer)?.AttachLockonVfx(LockonId.MistralSong));
+        clock.Add(6.013f, () => world.Party.Get(healer)?.AttachLockonVfx(LockonId.MistralSong, "寒风之歌"));
         clock.Add(6.103f, () => AimTank(Slipstream));
         clock.Add(11.269f, () => { if (world.Party.Get(healer) is { } marked) garuda?.Cast(Song, marked); });
         clock.Add(21.566f, () => AimTank(Slipstream));

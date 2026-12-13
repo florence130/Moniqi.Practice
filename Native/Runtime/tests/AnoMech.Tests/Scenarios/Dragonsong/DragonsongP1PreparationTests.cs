@@ -61,7 +61,10 @@ public sealed class DragonsongP1PreparationTests
         Assert.That(f.Fight.P1Preparing, Is.True);
         Assert.That(f.Fight.LogTime(f.Game.World), Is.Null);
         Assert.That(f.Opening.StartedAt, Is.Null);
-        Assert.That(f.Game.World.Children.OfType<SimEnemy>().Any(e => e.SpawnConfig.IsHostile), Is.False);
+        var knights = f.Game.World.Children.OfType<SimEnemy>().Where(e => e.SpawnConfig.IsHostile).ToArray();
+        Assert.That(knights, Has.Length.EqualTo(2));
+        Assert.That(knights.All(e => e.SpawnConfig.Visibility == SpawnVisibility.Visible && e.Proxy is { Exists: true }
+            && !e.SpawnConfig.Engaged && !e.Targetable), Is.True);
         Assert.That(f.Scenario.CanComplete, Is.False);
         Assert.That(f.Game.Paused, Is.False);
         f.Ready = true;
@@ -70,7 +73,9 @@ public sealed class DragonsongP1PreparationTests
         Assert.That(f.Fight.P1Preparing, Is.False);
         f.Fight.SourceOwnsActions = f.Fight.SourceOwnsP1Support = true;
         Assert.That(f.Fight.LogTime(f.Game.World), Is.EqualTo(f.Game.Events.Elapsed - f.Opening.StartedAt!.Value).Within(.001));
-        Assert.That(f.Game.World.Children.OfType<SimEnemy>().Count(e => e.Targetable), Is.EqualTo(2));
+        Assert.That(f.Game.World.Children.OfType<SimEnemy>().Where(e => e.Targetable), Is.EquivalentTo(knights));
+        foreach (var knight in knights)
+            Assert.That(f.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == knight.BNpcBaseId), Is.SameAs(knight));
         f.For(9.4f);
         Assert.That(f.Fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == 25300), Is.Zero);
         f.For(2);
@@ -118,6 +123,7 @@ public sealed class DragonsongP1PreparationTests
         using var f = new Fixture(continuous);
         f.For(DragonsongP1KnightsScenario.PreparationTimeout + .2f);
         Assert.That(f.Opening.PreparationFailed, Is.True);
+        Assert.That(f.Game.World.Children.OfType<SimEnemy>().Any(e => e.SpawnConfig.IsHostile && e.IsActive), Is.False);
         Assert.That(f.Opening.PreparationPending, Is.False);
         Assert.That(f.Opening.StartedAt, Is.Null);
         Assert.That(f.Fight.LogTime(f.Game.World), Is.Null);

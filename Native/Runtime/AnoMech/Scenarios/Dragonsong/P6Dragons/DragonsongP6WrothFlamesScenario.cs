@@ -72,15 +72,15 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
     private readonly Dictionary<int, List<SimEnemy>> orbSets = [];
     private IEnumerable<SimEnemy> OrbsOf(int set) => orbSets.TryGetValue(set, out var list) ? list : [];
 
-    // Each rises with its model's show/mon_sp001 (a fire pillar and its sound).
-    private const ushort OrbRises = 4561;
+    // Scarlet Price uses m0653's second appearance effect and its linked sound.
+    private const ushort OrbRises = 4562;
 
     private void SpawnOrbs(int set)
     {
         var list = new List<SimEnemy>();
         foreach (var at in state.Orbs[set])
             if (world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.ScarletPrice, NameId: BNpcNameId.ScarletPrice, Level: Level,
-                    Targetable: false, EnemyList: EnemyListMode.Never, Placement: new Placement(at, 0f))) is { } orb)
+                    Targetable: false, Engaged: false, EnemyList: EnemyListMode.Never, Placement: new Placement(at, 0f))) is { } orb)
             {
                 list.Add(orb);
                 PlayOnceDrawn(orb, OrbRises, world.Events.Elapsed + 1f);

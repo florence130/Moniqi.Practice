@@ -35,7 +35,8 @@ public sealed partial class ClientCombatRuntime
             candidate.IsActive && !candidate.Dead && candidate.Targetable && candidate.EntityId == target.EntityId &&
             transport!.TryBind(candidate, out var current) && current == target);
         if (enemy == null) return null;
-        var moving = source.MoveDestination is { } destination && Vector3.DistanceSquared(source.Position, destination) > .01f;
+        var mobileCast = CombatCastMovement.CanWalkDuringCast(source);
+        var moving = !mobileCast && source.MoveDestination is { } destination && Vector3.DistanceSquared(source.Position, destination) > .01f;
         bool Geometry(CombatJobModelAction action)=>model.IsSelectedLeyLines(action,NpcModelActionMetadata(source,action.ActionId)) ||
             CombatDragonsongP1Offense.CanSubmit(action,
             NpcModelActionMetadata(source,action.ActionId),source.Position,source.HitboxRadius,
@@ -44,10 +45,12 @@ public sealed partial class ClientCombatRuntime
             enemy.Health>(game.World.Numbers?.HealthFloor(enemy.BNpcBaseId)??0)&&
             Fight.QuoteOutgoingDamage(game.World,source,enemy,CombatDamageCategory.Direct).State==CombatDamageAdmissionState.Allowed&&Geometry(action);
         if(p1&&UsesP1ReferenceHealer(source,model))return P1ReferenceFiller(source,model,Geometry,moving);
+        var prioritizeDragon = !p1 && Fight.Of(game.World) is { Phase: "P2" or "P3" or "P6", SourceOwnsActions: true, SourceOwnsP1Support: true };
         var chosen = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
             id => NpcModelActionMetadata(source, id), Geometry,
             action=>held?.Invoke(action)==true||p1&&Fight.Of(game.World)?.HoldsP1Axis(game.World,source,model,action)==true,
-            moving,source.MoveDestination!=null,futureGcdAdmission:FutureGcd,lateStardiver:!p1);
+            moving,!mobileCast&&source.MoveDestination!=null,futureGcdAdmission:FutureGcd,lateStardiver:!p1,
+            prioritizeThordanDragonActions:prioritizeDragon);
         return p1 && chosen != null ? SelectP1Cleave(source, enemy, model, chosen, held, Geometry) : chosen;
     }
 

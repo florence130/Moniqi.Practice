@@ -35,6 +35,38 @@ public static class CombatSmnPetSettlement
     {
         ValidateProfile(id,input.Profile,p,attributes.JobId);
         CombatHitSettlement.ValidateAttributes(input.Attributes,p);
+        var job=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==27);
+        var race=CombatAttributeRules.Embedded.Tribes.Single(t=>t.TribeId==attributes.TribeId).MainBonuses[4];
+        var owner = new CombatPetOwnerStats(27, p.BaseMain * job.MainModifiers[4] / 100 + race,
+            attributes.BaseAndGear[4], attributes.PartyBonuses.GetValueOrDefault(4u));
+        if (input.Attributes!=attributes.HitAttributes||p!=(attributes.Numeric with{Source=p.Source})||attributes.Medicine!=null||
+            medicine!=null&&(id!=Level90||attributes.Profile!=CombatAttributeProfile.Dsr90||medicine.AttributeBaseline!=attributes)||
+            attributes.FoodBonuses.GetValueOrDefault(4u)!=0)
+            throw new InvalidOperationException("SMN pet attribute frame or owner is unavailable.");
+        medicine?.Validate(p,input.Attributes);
+        return Calculate(p, owner, input, rolls, primaryPercent);
+    }
+
+    internal static CombatHitResult RecordedDamage(CombatNumericProfile p, CombatPetOwnerStats owner,
+        CombatHitInput input, CombatHitRolls rolls, int primaryPercent, CombatMedicineProfile? medicine = null)
+    {
+        ValidateProfile(Level100, input.Profile, p, owner.Job);
+        CombatHitSettlement.ValidateAttributes(input.Attributes, p);
+        if (p.MainStat != owner.BaseAndGear + owner.PartyBonus || owner.PartyBonus < 0)
+            throw new InvalidOperationException("SMN pet snapshot differs from the selected owner.");
+        int medicineBonus = 0;
+        if (input.TinctureRequiresAttributeProfile)
+        {
+            if (medicine?.EdenItem != 49237) throw new InvalidOperationException("Missing the summoner's original intelligence medicine.");
+            medicine.Validate(p, input.Attributes);
+            medicineBonus = medicine.BoostedNumeric.MainStat - p.MainStat;
+        }
+        return Calculate(p, owner, input, rolls, primaryPercent, medicineBonus);
+    }
+
+    private static CombatHitResult Calculate(CombatNumericProfile p, CombatPetOwnerStats owner,
+        CombatHitInput input, CombatHitRolls rolls, int primaryPercent, int medicineBonus = 0)
+    {
         var rule=actions.Values.SingleOrDefault(a=>a.Action==input.Pet?.ActionId);
         var primal=rule.Action is 25852 or 25853 or 25854;
         var auto=rule.Action is 7428 or 16519 or 36993;
@@ -44,22 +76,15 @@ public static class CombatSmnPetSettlement
             input.BasePotency!=potency||input.EffectivePotency!=potency||input.ForceCritical||input.ForceDirect||
             (auto?input.Falloff!=1:input.Falloff is not (1 or .5m))||
             !input.CanCritical||!input.CanDirect||input.Factors.Any(f=>f.Source=="PET")||
-            input.Attributes!=attributes.HitAttributes||p!=(attributes.Numeric with{Source=p.Source})||
-            primaryPercent!=100||attributes.Medicine!=null||input.TinctureRequiresAttributeProfile||
-            medicine!=null&&(id!=Level90||attributes.Profile!=CombatAttributeProfile.Dsr90||medicine.AttributeBaseline!=attributes)||
-            attributes.FoodBonuses.GetValueOrDefault(4u)!=0)
-            throw new InvalidOperationException("Unsupported SMN pet potency, attribute frame or unresolved medicine/weakness inheritance.");
-        medicine?.Validate(p,input.Attributes);
-        var job=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==27);
-        var race=CombatAttributeRules.Embedded.Tribes.Single(t=>t.TribeId==attributes.TribeId).MainBonuses[4];
-        var ownerBase=p.BaseMain*job.MainModifiers[4]/100+race;
-        var gear=attributes.BaseAndGear[4]-ownerBase;
+            primaryPercent!=100||input.TinctureRequiresAttributeProfile && medicineBonus <= 0)
+            throw new InvalidOperationException("Unsupported SMN pet potency or unresolved medicine/weakness inheritance.");
+        var gear=owner.BaseAndGear-owner.OwnerBase;
         if(gear<0)throw new InvalidOperationException("SMN pet gear contribution cannot be negative.");
-        var inherited=checked(p.BaseMain+gear);
+        var inherited=checked(p.BaseMain+gear+medicineBonus);
         // Public pet scaling specifies inherited main stat, not a player-relative
         // damage scalar. Caster floors are a versioned reference, not retail certification.
         var scaled=checked((int)decimal.Floor(inherited*.88m));
-        var scaling=new CombatPetScaling(scaled,0,p.MainStat,ownerBase,p.BaseMain,gear,attributes.PartyBonuses.GetValueOrDefault(4u));
+        var scaling=new CombatPetScaling(scaled,medicineBonus,p.MainStat,owner.OwnerBase,p.BaseMain,gear,owner.PartyBonus);
         var result=CombatHitSettlement.Calculate(p,DirectFormula.CasterDamage,input,rolls,null,100,1,false,pet:scaling);
         var steps=new Dictionary<string,decimal>(result.Steps)
         {

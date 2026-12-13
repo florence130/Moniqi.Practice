@@ -76,6 +76,13 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
         model.SetPos(newPosition);
     }
 
+    internal void StopAtDisplayedPosition(Vector3 displayed)
+    {
+        // End the previous glide at the actual model position, keeping the navigation order.
+        stepping = false;
+        SetPosition(displayed);
+    }
+
     public override void SetPlacement(Placement placement)
     {
         placed = true;

@@ -34,6 +34,51 @@ public sealed class PlayerMovementArrivalTests
         finally { player.StopMoving(); DebugBotControl.Enabled = old; }
     }
 
+    [TestCase("expiry")]
+    [TestCase("control")]
+    [TestCase("stun")]
+    [TestCase("reset")]
+    public void MechanicFacingCorrectsLateAutoTurnsOnlyWhileThePlayerCanTurn(string release)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => 0));
+        game.GodMode = false;
+        var previous = DebugBotControl.Enabled;
+        DebugBotControl.Enabled = true;
+        var player = new SimPlayer(new Coordinates(() => Vector3.Zero), ObstacleField.Empty);
+        var native = fake.BattleCharas.Player;
+        try
+        {
+            native.Rotation = 1f;
+            player.PrepareAiFacing(0f, .25f, .75f);
+            player.Tick(.1f);
+            Assert.That(player.HoldingAiFacing, Is.True);
+            Assert.That(player.Rotation, Is.EqualTo(1f));
+            player.Tick(.2f);
+            Assert.That(player.Rotation, Is.Zero);
+            native.Rotation = -3.11f;
+            player.Tick(.1f);
+            Assert.That(player.Rotation, Is.Zero);
+            native.Rotation = .8f;
+            switch (release)
+            {
+                case "expiry": player.Tick(1f); break;
+                case "control": DebugBotControl.Enabled = false; break;
+                case "stun": player.AddStatus(4163, 1f); break;
+                case "reset": player.ClearRunState(); break;
+            }
+            player.Tick(.05f);
+            Assert.That(player.HoldingAiFacing, Is.False);
+            Assert.That(player.Rotation, Is.EqualTo(.8f));
+            DebugBotControl.Enabled = true;
+            player.Tick(1.1f);
+            Assert.That(player.Rotation, Is.EqualTo(.8f));
+        }
+        finally { DebugBotControl.Enabled = previous; }
+    }
+
     [Test]
     public void DisablingPlayerAiReleasesAnActivePreciseApproach()
     {

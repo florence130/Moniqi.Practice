@@ -62,7 +62,7 @@ internal sealed class ConfirmedEnemyDamage
             effective = deathQuote?.AppliedDamage ?? HealthDamage;
             if (deathQuote != null) return protection.ApplyDeathDamage(attacker!, action, execution, deathQuote);
         }
-        return target.Actor.ApplyDamage(effective, action, "took " + effective + " damage", damageSource, execution);
+        return target.Actor.ApplyDamage(effective, action, $"受到 {effective} 点伤害", damageSource, execution);
     }
 
     internal void ConfirmDeathProtection(uint sequence, Guid execution)

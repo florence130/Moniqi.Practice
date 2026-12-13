@@ -92,7 +92,11 @@ public class SimNpc : SimCharacter
         this.proxy = proxy;
     }
 
-    public void SetModelState(byte value) => ActorControl.SetModelState(value);
+    public void SetModelState(byte value)
+    {
+        ActorControl.SetModelState(value);
+        if (this is SimEnemy enemy && SimEvents?.Raidboss is { Enabled: true } log) log.PositionAndModel(enemy, value);
+    }
 
     // Which sub-meshes show, e.g. Omega-M's shield.
     public void SetModeAttributeFlags(byte value) => ActorControl.SetModeAttributeFlags(value);

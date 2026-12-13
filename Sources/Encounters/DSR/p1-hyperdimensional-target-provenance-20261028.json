@@ -1,0 +1,38 @@
+{
+  "Scope": "P1 Hyperdimensional Slash helper-self native request target",
+  "PrimaryCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "Contracts": [
+    "25303 Helper->self,70m width8 rect at icon players",
+    "25582 Helper->self,40m120degree cone at non-icon player"
+  ],
+  "Change": "Original233C self-targeting remains; SourcePureHeart/PinnedDevelopment additionally prepares two waves from the existing visual25302 cast. Each original owner consumes its cue once, retaining cue geometry/actual hitsets; missing, timed-out or dead owners cannot borrow a source or replay.",
+  "Preserved": "Impact44.0/51.1, four lasers+one cone per wave, original targeting/RNG/geometry/tear behavior and legacy path; preparation is engineering readiness, not a measured retail spawn clock.",
+  "Files": [
+    {
+      "Path": "Sources/DSR/DSW1/DSW1Enums.cs",
+      "Sha256": "c182fece14a6ca80214b9819fb81b644ad4272506c2d7c8d4c1b0c4b0472ce58"
+    },
+    {
+      "Path": "Sources/DSR/DSW1/HyperdimensionalSlash.cs",
+      "Sha256": "43ad406ca3d34174dba8946ea7e443875e6113b66131bcc5ce6ab52b948cf3e1"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs",
+      "Sha256": "fa05b2cfba384da09b5b1b34a1dcb1eb0bba644dae2d86d59e0789f5099bdfa9"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrHyperdimensionalScene.cs",
+      "Sha256": "e66dfa1511b75d76dcd9928c48e794c08037c256e37c07c2610756f59a8947f7"
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrHyperdimensionalTargetTests.cs",
+      "Sha256": "ceb0282828d0a8b3da43c988291c7bc3e38ae19fb52437680d6a04cd10fb412c"
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrHyperdimensionalPreparationTests.cs",
+      "Sha256": "51161fd70b899f036a779083011585987842ef1d2ace4eeb131b47c34c034a31"
+    }
+  ],
+  "Validation": "DsrResume20261028 candidate2:10/10 P1 focused cases pass (target1+preparation9), 28/28 combined P1/P2 focus. Exact121-class DSR regression1249/1251 passed,2 protected numerical progression failures,0 skipped. verify-closure.ps1 validates frozen identities/current DSR source. Earlier failed build and delay-fixture iterations retained. No deployment/client or audiovisual acceptance.",
+  "Limits": "No runtime offset changed. Native request identity is distinct from rendered/audible acceptance; user too-fast cadence and sound-before-VFX defects remain open. Original cone targeting itself is marked TODO by pinned observer and is not corrected here."
+}

@@ -87,12 +87,17 @@ internal sealed unsafe class MapEffects : IMapEffects
     // it first turns that into a retry.
     private bool TryGetReadyDirector(out EventFramework* framework, out ContentDirector* module)
     {
-        module = null;
         framework = EventFramework.Instance();
-        if (!Loaded || framework == null) return false;
-        module = framework->DirectorModule.ActiveContentDirector;
-        return module != null
-            && ((delegate* unmanaged<ContentDirector*, byte>)(*(nint**)module)[3])(module) != 0;
+        module = Loaded ? ReadyDirector(framework) : null;
+        return module != null;
+    }
+
+    internal static ContentDirector* ReadyDirector(EventFramework* framework)
+    {
+        var director = framework == null ? null : framework->DirectorModule.ActiveContentDirector;
+        if (director == null) return null;
+        var isReady = (delegate* unmanaged<ContentDirector*, byte>)(*(nint**)director)[3];
+        return isReady(director) != 0 ? director : null;
     }
 
     public void LogAllSlots(string label)

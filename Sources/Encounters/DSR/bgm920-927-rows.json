@@ -1,0 +1,98 @@
+[
+  {
+    "id": 920,
+    "values": [
+      "music/ex4/BGM_EX4_Event_Soten.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 921,
+    "values": [
+      "music/ex4/BGM_EX4_Boss02.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 922,
+    "values": [
+      "music/ex4/BGM_EX4_Ban_Nidhogg_02.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 923,
+    "values": [
+      "music/ex4/BGM_EX4_Event_DragonWar.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 924,
+    "values": [
+      "music/ex4/BGM_EX4_Dungeon_Kyoko.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 925,
+    "values": [
+      "music/ex4/BGM_EX4_Event_27.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 926,
+    "values": [
+      "music/ex4/BGM_EX4_Ban_Nidhogg_01.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  },
+  {
+    "id": 927,
+    "values": [
+      "music/ex4/BGM_EX4_Dungeon_Mor_02.scd",
+      "1",
+      "False",
+      "False",
+      "True",
+      "90",
+      "0"
+    ]
+  }
+]

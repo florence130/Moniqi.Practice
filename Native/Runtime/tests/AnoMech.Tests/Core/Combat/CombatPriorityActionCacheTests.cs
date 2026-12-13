@@ -127,18 +127,15 @@ public sealed partial class CombatJobModelBridgeTests
         model.Advance(.1);
         model.ActionsForPriority(PriorityProfile, keys);
         Assert.That(queries, Has.Count.EqualTo(2));
-        model.SetPositional(true, true);
-        model.ActionsForPriority(PriorityProfile, keys);
-        Assert.That(queries, Has.Count.EqualTo(3), "Even an unchanged positional request keeps its existing revision effects.");
         var partner = game.World.Party.AllMembers().First(member => member.EntityId != model.SourceActor.EntityId);
         Assert.That(transport.TryBind(partner, out var friend), Is.True);
         if (model.Resource("PARTY_SIZE") == 1) model.SetFriendlyParty([model.SourceActor, friend!]);
         else model.SetFriendlyParty([model.SourceActor]);
         model.ActionsForPriority(PriorityProfile, keys);
-        Assert.That(queries, Has.Count.EqualTo(4));
+        Assert.That(queries, Has.Count.EqualTo(3));
         engine.Dispatch(new { op = "friendlyLinkCatalog" });
         model.ActionsForPriority(PriorityProfile, keys);
-        Assert.That(queries, Has.Count.EqualTo(5));
+        Assert.That(queries, Has.Count.EqualTo(4));
     }
 
     [Test]

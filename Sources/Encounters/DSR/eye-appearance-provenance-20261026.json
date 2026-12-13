@@ -1,0 +1,65 @@
+{
+  "Scope": "Original P4 EyeAppear ActionTimeline on the three owned actors; no position, targetability, damage, HP or movement-curve changes.",
+  "Reference": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "License": "AGPL-3.0; retained source LICENSE.md",
+    "Files": [
+      "Sources/Encounters/DSR/asumech-environment-reference/DsrP4EyesScenario.cs",
+      "Sources/Encounters/DSR/asumech-environment-reference/DsrConstants.cs"
+    ],
+    "Event": "5.17leftEye/rightEye/Estinien PlayActionTimeline(EyeAppear=0x1E46). Fixed reference practice timing, not an independent retail packet capture."
+  },
+  "CurrentLocalAssets": {
+    "DiskOnly": true,
+    "GameVersion": "2026.10.06.0000.0000",
+    "Appearance": {
+      "RowId": 7750,
+      "Key": "warp/warp_end_no_motion",
+      "File": {
+        "Path": "chara/action/warp/warp_end_no_motion.tmb",
+        "Exists": true,
+        "Bytes": 220,
+        "Sha256": "21796193AD3E1CAB4F8AEA348DFF76E2420972336E3969EAD6043287EA696A9D"
+      }
+    },
+    "TeleportEye": {
+      "RowId": 29050,
+      "TimelineId": 3230,
+      "TimelineKey": "mon_sp/[SKL_ID]/mon_sp030",
+      "File": {
+        "Path": "chara/action/mon_sp/m0105/mon_sp030.tmb",
+        "Exists": true,
+        "Bytes": 479,
+        "Sha256": "1D74C703E4331DBEAED7882CC3A2C47E6DEADDDE9E047E08E75D8587EB83C9D4"
+      }
+    },
+    "Limits": "Resource identity/existence only; no native call or loaded-client mutation, animation execution or pixel acceptance. TeleportEye movement semantics are not inferred from TMB existence."
+  },
+  "Implementation": {
+    "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrEyeScene.cs",
+    "Behavior": "Once at or after5.17each active/living original eye and the original living Estinien submit PlayActionTimeline7750through their own existing ActorControl. A dead/missing original is skipped without replacement. The one-shot latch resets with owned scene cleanup.",
+    "Lifetime": "No queued callback can leak across restart/jump/leave. Snapshot remains pure and cannot replay. Existing natural phase ownership still clears actors/tethers. No render flag or transform is written.",
+    "Preserved": "Original +/-10positions,17.3targetability, original native HP, later26810and soul actions, rule geometry and all original mechanics remain unchanged.",
+    "DeferredTeleportEye": "14.46reference uses29050and a reference-specific +/-2to+/-10movement at2.4m/s. Current scene starts at+/-10. Local TMB existence is not evidence to rewrite that existing curve; this batch does not submit29050or introduce a new flight/teleport timer."
+  },
+  "Validation": {
+    "Trx": "Builds/DsrEyeAppearance20261026/results/eye-appearance-related.trx",
+    "Result": "61/61passed",
+    "NewCases": 7,
+    "Coverage": "Each original source once, left/right/Estinien death, jump/restart/leave before appearance, no snapshot write/replay, no HP/position mutation, preserved targetability and no invented combat Action7750. Includes prior26soul,9eye-scene and19paired-cast cases."
+  },
+  "AcceptanceLimits": [
+    "Current CN asset identity/existence is confirmed by disk read, but native timeline execution and its rendered appearance remain pending a deployed-client observation.",
+    "Package21 native eye-scene readback confirms333Fidentity/name11312/model3291, native tetherIDs178/179and loaded/visible allied actors. Those observations predate this7750submission and cannot validate the new appearance clip.",
+    "No source-controlled combat damage admission was added; the documented eye-specific permission gap remains."
+  ],
+  "MeasuredPackage22Acceptance": {
+    "Package": 22,
+    "DllSha256": "4989239A4B3FFA63346E2A7BE3E93E8E360270E33B44CFF5C8A3AE6246A58553",
+    "Runtime": "a63c4490-3d5c-42b3-baf3-e73ff47e2449",
+    "Evidence": "Evidence/native-online/phase-readback-P4Eyes-20261026T0638559867813Z/soul-native-audit.json",
+    "Observed": "Before17.33no2748/2749; after21.19all seven actual party NPCs carry both native statuses with exact Haurchefant source1073806861and Ysayle source1073806860. Alphinaud1073806859has2749fromYsayle. Controlled player remains local(0,18), outside both circles, with neither status. All three original eye-scene actors have native history7750, ModelReadytrue and DrawObjectvisible. Zero model faults. Normal leave restores offline originalSCH28, protectionfalse/speed1and zero soul statuses.",
+    "Scope": "Measured native state/source/recipient/history and clean leave are accepted. No pixels/audio or normal-clear claim. Native history does not independently measure the appearance clip start/duration. Eye-specific outgoing permission remains separate; prior unimplemented-gap wording describes this package."
+  }
+}

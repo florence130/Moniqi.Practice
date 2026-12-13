@@ -1,0 +1,393 @@
+{
+  "guides": [
+    {
+      "job": "AST",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/astrologian/basic-guide/",
+      "publicationDate": "2025-08-07",
+      "withinRequestedWindow": true,
+      "sha256": "c19c356e5abaef8770c7cce002a079c8eaf3462bf2f9c854f5204a7423c95324"
+    },
+    {
+      "job": "AST",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/astrologian/best-in-slot/",
+      "publicationDate": "2025-12-27",
+      "withinRequestedWindow": true,
+      "sha256": "533970befc46e21f924ccb2a183d79da60cd8a9c8c2d74e2842a77e2295d7fa9"
+    },
+    {
+      "job": "BLM",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/black-mage/basic-guide/",
+      "publicationDate": "2025-12-19",
+      "withinRequestedWindow": true,
+      "sha256": "9bbeb1949aff7f62c0b542b2093898cee1176aafc7671b73508dd3fe25b91d42"
+    },
+    {
+      "job": "BLM",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/black-mage/best-in-slot/",
+      "publicationDate": "2025-12-19",
+      "withinRequestedWindow": true,
+      "sha256": "aaabfc50f23aad7159ac89b302eb7e50b92509635342d1ada803261c5e5360cd"
+    },
+    {
+      "job": "BRD",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/ranged/bard/basic-guide/",
+      "publicationDate": "2025-12-27",
+      "withinRequestedWindow": true,
+      "sha256": "8f1959fa69ea0cd43be3bae50322a3f99751978d0bf74e643aecfe5bc654c16e"
+    },
+    {
+      "job": "BRD",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/ranged/bard/best-in-slot/",
+      "publicationDate": "2026-07-29",
+      "withinRequestedWindow": true,
+      "sha256": "4a0c3c88388d9360cb4c59275d3d81b4fa03f8deef12ae52bab6c3704bb89661"
+    },
+    {
+      "job": "DNC",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/ranged/dancer/basic-guide/",
+      "publicationDate": "2025-12-16",
+      "withinRequestedWindow": true,
+      "sha256": "37a29fa0f24f83c7c7554d23457e12b1a77bf8075c33796a81b0cfeb997677a0"
+    },
+    {
+      "job": "DNC",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/ranged/dancer/best-in-slot/",
+      "publicationDate": "2026-08-03",
+      "withinRequestedWindow": true,
+      "sha256": "9d56b80f1c94ed62f470571bf9110179fc4af31c495cc685352363e261e748c0"
+    },
+    {
+      "job": "DRG",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/dragoon/basic-guide/",
+      "publicationDate": "2026-06-27",
+      "withinRequestedWindow": true,
+      "sha256": "d4578e756dc89756ff08cad3ec9a09ea2388e628ac5251ef23f4e14305c1b60e"
+    },
+    {
+      "job": "DRG",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/dragoon/best-in-slot/",
+      "publicationDate": "2026-06-27",
+      "withinRequestedWindow": true,
+      "sha256": "dc43857658ed759a59982a9db3a3548e8e296f7711cee43cf270d167de22a285"
+    },
+    {
+      "job": "DRK",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/basic-guide/",
+      "publicationDate": "2026-08-14",
+      "withinRequestedWindow": true,
+      "sha256": "1571b3d26662219a966091c135323fab115ac3c9f42e45ddbe1ed6a314bd9355"
+    },
+    {
+      "job": "DRK",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/best-in-slot/",
+      "publicationDate": "2026-08-14",
+      "withinRequestedWindow": true,
+      "sha256": "f6bc317fa930d39af685f8954e1b4d31ef3423bb0a0add8b92028993490ce62d"
+    },
+    {
+      "job": "GNB",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/gunbreaker/basic-guide/",
+      "publicationDate": "2025-12-17",
+      "withinRequestedWindow": true,
+      "sha256": "3ad32f0d3df1ce18345e1891783662bbfb54d96f676d21c6c851b0f3b7aa4ae9"
+    },
+    {
+      "job": "GNB",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/gunbreaker/best-in-slot/",
+      "publicationDate": "2025-12-17",
+      "withinRequestedWindow": true,
+      "sha256": "5fcb6818bf0471214b8b3ed4d12ebd82e13b4ef002e88954ef6f06397e65a682"
+    },
+    {
+      "job": "MCH",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/",
+      "publicationDate": "2025-08-05",
+      "withinRequestedWindow": true,
+      "sha256": "9519a4074574223d7f3f0529a0d36b45f4111251385e33733403f1ac7b1287e4"
+    },
+    {
+      "job": "MCH",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/ranged/machinist/best-in-slot/",
+      "publicationDate": "2025-12-16",
+      "withinRequestedWindow": true,
+      "sha256": "cee7c407174d1bda36211acef750dc83cfc35009edc086635edf31d55e5c1282"
+    },
+    {
+      "job": "MNK",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/monk/basic-guide/",
+      "publicationDate": "2025-12-26",
+      "withinRequestedWindow": true,
+      "sha256": "6dae2b95d8cfdc748cba41ba1d87f3501c9f7c4b70b03180259f359ea818930e"
+    },
+    {
+      "job": "MNK",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/monk/best-in-slot/",
+      "publicationDate": "2026-01-02",
+      "withinRequestedWindow": true,
+      "sha256": "9994f0c890825bad28fffb852733c1d95722fe6031eb431bfaaf742365d23a52"
+    },
+    {
+      "job": "NIN",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/ninja/basic-guide/",
+      "publicationDate": "2024-08-11",
+      "withinRequestedWindow": false,
+      "sha256": "f8b0983886932625071220b37b6b5657cbace8b47f97309e3480bd2841f9a96f"
+    },
+    {
+      "job": "NIN",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/ninja/best-in-slot/",
+      "publicationDate": "2025-03-30",
+      "withinRequestedWindow": true,
+      "sha256": "5d119af215d14b2282d87295906b4f5a7b768ccb300ca5a037b0498da3bbe882"
+    },
+    {
+      "job": "PCT",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/pictomancer/basic-guide/",
+      "publicationDate": "2025-08-10",
+      "withinRequestedWindow": true,
+      "sha256": "73e45f3e9de471860e47d0df84cc0be650c3e687df4e6f191af69f770b793dd2"
+    },
+    {
+      "job": "PCT",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/pictomancer/best-in-slot/",
+      "publicationDate": "2026-09-02",
+      "withinRequestedWindow": true,
+      "sha256": "2a37a75799cf3d4bd48a0137222cb32a362f8cb840ed4cd47f3dc5da8b4ed8cc"
+    },
+    {
+      "job": "PLD",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/paladin/basic-guide/",
+      "publicationDate": "2025-12-17",
+      "withinRequestedWindow": true,
+      "sha256": "9b38c582e4855677c66440db5d8970efa0edafe8a95a46208fefb7bc1c71ac51"
+    },
+    {
+      "job": "PLD",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/paladin/best-in-slot/",
+      "publicationDate": "2025-12-17",
+      "withinRequestedWindow": true,
+      "sha256": "283c651368c7c41fe55f854d55b0d1490b1df2ebf60082d29655c863d33b4ea3"
+    },
+    {
+      "job": "RDM",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/red-mage/basic-guide/",
+      "publicationDate": "2025-12-27",
+      "withinRequestedWindow": true,
+      "sha256": "3f8133eb9b916b83987e77b87ed29977a3927c9dd39f9ad60a803e4bdb75e0f0"
+    },
+    {
+      "job": "RDM",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/red-mage/best-in-slot/",
+      "publicationDate": "2026-10-03",
+      "withinRequestedWindow": true,
+      "sha256": "b5ad2bcde66d66901b8dec91d75403a29d8b51d5ae9dff71848a335d1a0a8c94"
+    },
+    {
+      "job": "RPR",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/reaper/basic-guide/",
+      "publicationDate": "2026-08-05",
+      "withinRequestedWindow": true,
+      "sha256": "6434066b242a5904c0fcb04ec5c006e3f4317b4463124b1c0b96afd9dc249126"
+    },
+    {
+      "job": "RPR",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/reaper/best-in-slot/",
+      "publicationDate": "2026-08-07",
+      "withinRequestedWindow": true,
+      "sha256": "7889a709f91a172e53c9d7829b53517dfe359771acde20e105cef98542a47f32"
+    },
+    {
+      "job": "SAM",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/samurai/basic-guide/",
+      "publicationDate": "2025-08-05",
+      "withinRequestedWindow": true,
+      "sha256": "14040f8551b56dfd2a36327a02b64edc4bf6907cf931328b04599a734f32ba08"
+    },
+    {
+      "job": "SAM",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/samurai/best-in-slot/",
+      "publicationDate": "2026-07-31",
+      "withinRequestedWindow": true,
+      "sha256": "3c61e182231c79ea5e03612ad71edbe22d169b93e3eec2409fa71efc7c15fc67"
+    },
+    {
+      "job": "SCH",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/scholar/basic-guide/",
+      "publicationDate": "2025-12-27",
+      "withinRequestedWindow": true,
+      "sha256": "753e0d123f75c24f530f38434377783a78baf1c10201be680e8939e9287527c2"
+    },
+    {
+      "job": "SCH",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/scholar/best-in-slot/",
+      "publicationDate": "2026-08-09",
+      "withinRequestedWindow": true,
+      "sha256": "be95b4599001d1713efff9837dd14365353b6bd7b0d8adba976a00891a7b6a8b"
+    },
+    {
+      "job": "SGE",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/sage/basic-guide/",
+      "publicationDate": "2025-08-07",
+      "withinRequestedWindow": true,
+      "sha256": "c70152f608b873989ff98dfa54ce77d5de516b48b86da8e5471bdcfd43deaf3c"
+    },
+    {
+      "job": "SGE",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/sage/best-in-slot/",
+      "publicationDate": "2025-12-26",
+      "withinRequestedWindow": true,
+      "sha256": "efc486363791d7887d589eb9880914657b016bab0df27b6ad1273a35d7a0553e"
+    },
+    {
+      "job": "SMN",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/summoner/basic-guide/",
+      "publicationDate": "2026-07-31",
+      "withinRequestedWindow": true,
+      "sha256": "1c9db8b62d9972909daa9141b5d4820d9297a335d851d39bb169e5c33a95fa6d"
+    },
+    {
+      "job": "SMN",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/casters/summoner/best-in-slot/",
+      "publicationDate": "2026-07-31",
+      "withinRequestedWindow": true,
+      "sha256": "b6759d713e30da57509fe779e40280efe72cf30e2ec3ec7047ae3c551122add6"
+    },
+    {
+      "job": "VPR",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/viper/basic-guide/",
+      "publicationDate": "2026-08-05",
+      "withinRequestedWindow": true,
+      "sha256": "457405e74194bf3efedb82c7d6bb0e5844953eef9706eda64ecac2aab77c5ee2"
+    },
+    {
+      "job": "VPR",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/viper/best-in-slot/",
+      "publicationDate": "2026-08-05",
+      "withinRequestedWindow": true,
+      "sha256": "f5bdec43ed8baab8470a9c563d153ae5010e597e1dcdf40c01bc32fbc601940c"
+    },
+    {
+      "job": "WAR",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/warrior/basic-guide/",
+      "publicationDate": "2025-12-27",
+      "withinRequestedWindow": true,
+      "sha256": "887e206d013ab21271d00c818a8288f6b0f39dcbc619e32643a0ea6d920363f7"
+    },
+    {
+      "job": "WAR",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/tanks/warrior/best-in-slot/",
+      "publicationDate": "2026-08-27",
+      "withinRequestedWindow": true,
+      "sha256": "2b56e8cdbc7bc701992c739559e4e4b7b1fc0a45c094fea5bdeec2beea069bfe"
+    },
+    {
+      "job": "WHM",
+      "kind": "basic-guide",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/white-mage/basic-guide/",
+      "publicationDate": "2025-08-07",
+      "withinRequestedWindow": true,
+      "sha256": "2510fd864649adafb330df88b865d0071418a9ed2f10c838747c04ea850c6845"
+    },
+    {
+      "job": "WHM",
+      "kind": "best-in-slot",
+      "url": "https://www.thebalanceffxiv.com/jobs/healers/white-mage/best-in-slot/",
+      "publicationDate": "2025-12-25",
+      "withinRequestedWindow": true,
+      "sha256": "7c031e39e8d454c2025a5f36b789a6a3831a57ff265707095e9ca7fbc8966cf1"
+    }
+  ],
+  "guideCounts": {
+    "total": 42,
+    "recent": 41
+  },
+  "repositories": [
+    {
+      "name": "xivgear",
+      "commit": "3391e719f3cf68d1479c060d1f6bc6135445102d",
+      "archiveSha256": "4e624671aa22a343664990ce539cc194c79cb28f8b0a46fcf17a599d693c297f"
+    },
+    {
+      "name": "ama",
+      "commit": "a176df9360a4a15bb2bd3aad744138c76c2a4622",
+      "archiveSha256": "64f2877feb396d1729c0d82c0af7dc3849f970315c001e5bbcfb54d4f8d56f23"
+    },
+    {
+      "name": "ffxiv-stats",
+      "commit": "1c2cf777ecbc1951ad7e4be52e745fbd922f987e",
+      "archiveSha256": "e0a7b4336acfb4648dd0b597066a0f7a01eadafad40c0eb3e801cbe9a8d5b747"
+    },
+    {
+      "name": "bis-registry",
+      "commit": "337c9c0a27d7095ec8c83fe69b817d0564cea893",
+      "archiveSha256": "1e1a03b4ec7db2a9aeb8ce3006a48d9f4145447cbec888392c955e478ceecbe8"
+    }
+  ],
+  "fflogs": {
+    "selection": "Sources\\Combat\\FFLogs\\PublicExports\\cn-dsr-20241030-20261030\\selection.json",
+    "sha256": "a683fbc0e55a491451edd5f127286f3687826b7289935f932e8a8ec2bec75a9a",
+    "reports": 45,
+    "dates": [
+      "2025-01-23T12:20:03.378000+00:00",
+      "2026-10-29T14:46:17.096000+00:00"
+    ],
+    "patches": {
+      "7.5": 30,
+      "7.4": 3,
+      "7.3": 3,
+      "7.2": 3,
+      "7.1": 3,
+      "7.05": 3
+    },
+    "scope": "Existing retained public CN DSR cohort; not newly downloaded. Convenience sample, not fitted multipliers or random population."
+  },
+  "decisions": [
+    "CN2026.10.06 tooltip macros govern explicit90/100 potency; global source commit and guide patch labels do not override installed data.",
+    "Use retained XivGear damage functions for differential verification; issue860 excludes its baseHealing as a healing oracle.",
+    "The published7.5 healing experiment supports separate healing scalar207/508 and distinguishes ordinary HoT variance from Sacred Soil. The1-4HP envelope differences and unverified crit/buff/pet assumptions prohibit full healing acceptance.",
+    "No HoT variance change is made in this candidate. The current native periodic contract remains +/-3%; a separately versioned ordinary/ground distinction is still needed.",
+    "BLM legal source states are retained separately; no AF/UI state is guessed from historical FFLogs aura exports.",
+    "Old Ninja guide date2024-08-11 lies outside the requested window. It is retained as older context, not described as recent.",
+    "Non-pet physical-job healing, independent NIN Dream Within a Dream hits, limit-break party-weapon scaling and unbound helper rows remain separate acceptance gaps."
+  ]
+}

@@ -197,7 +197,7 @@ public sealed class ObstacleField
 
     // Sampled in 0.5-yalm steps rather than a per-shape intersection test, so it works for any
     // IObstacle shape.
-    private bool IsPathClear(Vector2 pos, Vector2 dir, float reach)
+    internal bool IsPathClear(Vector2 pos, Vector2 dir, float reach)
     {
         const float step = 0.5f;
         for (var d = step; d < reach; d += step)

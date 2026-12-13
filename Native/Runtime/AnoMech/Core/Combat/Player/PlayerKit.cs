@@ -4,18 +4,15 @@ using System.Linq;
 
 namespace AnoMech.Core.Combat.Player;
 
-public enum Positional { None, Rear, Flank }
-
 // Potency by situation. Zero means the situation has no potency of its own (the base applies).
 public readonly record struct Potency(int Base, int Combo = 0, int Positional = 0, int ComboPositional = 0)
 {
-    public int Resolve(bool combo, bool positional) => (combo, positional) switch
+    public int Resolve(bool combo)
     {
-        (true, true) when ComboPositional > 0 => ComboPositional,
-        (true, _) when Combo > 0 => Combo,
-        (false, true) when Positional > 0 => Positional,
-        _ => Base,
-    };
+        if (combo && ComboPositional > 0) return ComboPositional;
+        if (combo && Combo > 0) return Combo;
+        return Positional > 0 ? Positional : Base;
+    }
 
     // The flytext bonus percentage retail sends in a damage entry's Param2: the share of the hit's
     // potency that combo and positional bonuses added.
@@ -46,7 +43,6 @@ public sealed record KitAction
     // From the response to the server applying damage, healing and statuses.
     public double HitDelay { get; init; }
     public (int Level, Potency Potency)[] Potencies { get; init; } = [];
-    public Positional Positional { get; init; }
     // Share of potency secondary targets lose; null for single-target actions.
     public float? Falloff { get; init; }
     public bool ComboStarter { get; init; }

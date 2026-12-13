@@ -59,7 +59,8 @@ public sealed partial class CombatJobModelBridge
                     !target.Hostile&&System.Numerics.Vector3.Distance(actor.Position,target.Position)<=effect.Radius).ToImmutableArray();
                 if(!healingTargets.Contains(source))healingTargets=healingTargets.Insert(0,source);
                 var origin="shield-break:"+receipt.ReceiptId.ToString("N");
-                friendlySequences[origin]=healingTargets;friendlyEffects[effect.Resource]=healingTargets;confirmedInputs.Add(origin);shieldHealingOrigins.Add(origin);
+                SetFriendlySequence(origin, healingTargets);
+                friendlyEffects[effect.Resource]=healingTargets;confirmedInputs.Add(origin);shieldHealingOrigins.Add(origin);
             }
             var reply=dispatch(new{op="confirmedShieldBreak",id,receipt=receipt.ReceiptId.ToString("N"),execution=receipt.ExecutionId.ToString("N"),
                 instance=shield.Instance,target=receipt.Target.InstanceId.ToString("N"),statusId=receipt.StatusId,absorbed=receipt.Absorbed,healTargetCount=healingTargets.Length});

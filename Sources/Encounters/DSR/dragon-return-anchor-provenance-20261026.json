@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-26",
+  "scope": "P6 existing later-cast state anchors; no new return timer",
+  "observer": {
+    "repository": "https://github.com/awgil/ffxiv_bossmod",
+    "commit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "states": "Sources/DSR/DSW2/DSW2States.cs",
+    "enums": "Sources/DSR/DSW2/DSW2Enums.cs",
+    "builderUrl": "https://github.com/awgil/ffxiv_bossmod/blob/aa70fc3ef0e88a5c8136eca790f70334dfc3f476/BossMod/BossModule/StateMachineBuilder.cs",
+    "builderVerifiedVia": "GitHub connector fetch at the pinned commit",
+    "castBooleanMeans": "isBoss; applies BossCastStart/BossCastEnd display hints, not targetability",
+    "targetabilityRequires": "ActorTargetable observes actor.IsTargetable separately"
+  },
+  "fixedReference": {
+    "commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "file": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs",
+    "knownState": "ReturnHome sets position, visibility and targetable=true before subsequent normal casts",
+    "unverifiedReturnSeconds": { "Nidhogg": 58.0, "Hraesvelgr": 85.0 },
+    "theseTimersWereNotImported": true,
+    "subsequentNormalCasts": {
+      "NidhoggWrothFlames": 66.08,
+      "HraesvelgrSecondAkhAfah": 101.37
+    },
+    "akhAfahStartsBothDragons": "CastAkhAfah invokes CastSelf on Nidhogg and Hraesvelgr in the same event",
+    "referenceHomeX": { "Nidhogg": -22.0, "Hraesvelgr": 22.0 }
+  },
+  "implementation": {
+    "NidhoggLatestEstablishedHomeAnchor": { "existingActionId": 27973, "existingCastStart": 79.8 },
+    "HraesvelgrLatestEstablishedHomeAnchor": { "actionId": 27969, "existingGroupCastStarts": [45.8, 115.1] },
+    "retainedRehearsalHomeX": { "Nidhogg": -21.0, "Hraesvelgr": 21.0 },
+    "targetabilityAndHomeRestoredAtTheseExistingCasts": true,
+    "claimsExactReturnInstant": false,
+    "newTimersOrShiftedHitAnchors": false,
+    "bothDragonStartAndTouchdownStateSyncAlreadyExisted": true,
+    "bothStateProductionCodeWasNotChanged": true,
+    "HraesvelgrWrothDive": {
+      "originalActionId": 27967,
+      "retainedHitAnchor": 93.2,
+      "originalActionSeconds": 5.0,
+      "referenceFlyTo": 73.50,
+      "referenceCastStart": 74.46,
+      "referenceEntranceToCastSeconds": 0.96,
+      "nominalRehearsalEntrance": 87.24,
+      "nominalRehearsalCastStart": 88.2,
+      "retainedOrigin": [-30.0, 0.0],
+      "retainedFacingRadians": 1.5707963267948966,
+      "usesTheOwnedHraesvelgrActor": true,
+      "targetabilityTimelineChanged": false,
+      "claimsServerExactTimingOrGeometry": false
+    },
+    "remaining": [
+      "Actual first return-home instant between the first dive and WrothFlames",
+      "Actual Hraesvelgr return instant before second AkhAfah",
+      "Rendered client movement, visibility and complete continuous phase acceptance"
+    ]
+  },
+  "validation": {
+    "result": "Builds/DsrReturnAnchors20261026/results/dragon-return-anchors.trx",
+    "passed": 76,
+    "failed": 0,
+    "newCases": 13,
+    "kind": "headless rules and fake-native source/position/cast/stack packets"
+  },
+  "hraesvelgrDiveValidation": {
+    "result": "Builds/DsrLightDive20261026/results/light-dive-native-source.trx",
+    "passed": 47,
+    "failed": 0,
+    "newCases": 3,
+    "covers": [
+      "Rule/native entry pose and preserved93.2 hit geometry",
+      "Original cast window and one release from the same owned actor",
+      "Concurrent Nidhogg27974 source is independent",
+      "Exact actual hit set and phase-jump cancellation",
+      "Normal6m/s line avoidance and following eight-player stack"
+    ]
+  }
+}

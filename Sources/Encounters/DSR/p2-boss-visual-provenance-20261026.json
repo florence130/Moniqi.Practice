@@ -1,0 +1,55 @@
+{
+  "Scope": "The original owned P2Thordan submits self visuals25532and25533once, without a second boss, north-side pose relocation, party damage or changes to the existing mechanic profile.",
+  "StagingBoundary": "Developed only under Builds/DsrP2BossVisuals20261026/source-snapshot, a complete frozen package34copy with the already frozen two persistent-tear overlays. Main workspace compiled inputs were not edited before package35seal. This does not claim in-flight combat/Holos support.",
+  "Primary": {
+    "PinnedReference": "AsuMech901023c0e273910fa749fd49e262782fb8d38b6d, Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+    "ReferenceSequence": "The same original Thordan returns north154.20, receives self25532at154.29and self25533at159.38. Independent Helper25534raidwide167.81and twelve-knight159.24/169.01sequence remain distinct.",
+    "Observer": "Sources/DSR/DSW2/DSW2Enums.cs identifies Reappear25532BossP2self, UltimateEnd25533BossP2self visual and25534Helper raidwide. DSW2States.P2UltimateEnd uses13.5seconds after the existing Reappear state.",
+    "ExistingProfileMapping": "The existing151.2Reappear node remains unchanged and owns25532. The existing164.7raidwide remains unchanged;159.38-167.81=-8.43gives visual25533at156.27. The existing twelve-knight156.13/165.90window is unchanged. These are bounded rehearsal rebases, not measured absolute server clocks."
+  },
+  "LocalCNAssets": {
+    "Artifact": "Builds/DsrP2VisualResearch20261026/local-action-rows.json",
+    "Version": "2026.10.06.0000.0000",
+    "Boss": "Original BNpcBase0x313Cis ModelChara3269/type2/model1053. Both actions have zero cast and self-only target permission.",
+    "Reappear": {
+      "Action": 25532,
+      "AnimationEnd": 4562,
+      "Path": "chara/action/mon_sp/d1053/show/mon_sp002.tmb",
+      "Bytes": 1093,
+      "SHA256": "196ABA4C22628130C646BFA8758CCD53BF6FA31619ECDFB11A598B4D6D0E1E10"
+    },
+    "UltimateEnd": {
+      "Action": 25533,
+      "AnimationEnd": 3203,
+      "Path": "chara/action/mon_sp/d1053/mon_sp003.tmb",
+      "Bytes": 2040,
+      "SHA256": "A14AFEFC0E318AB1EB51718551C12A40AC34856EB454A13C9CDDC219BC095BB4"
+    },
+    "Limit": "Disk identity/existence does not establish native consumption, animation duration, visible pixels or sound."
+  },
+  "Implementation": {
+    "Owner": "DsrUltimateEndScene binds the existing original BossP2SimEnemy and only submits from that same active/living313Cinstance with an existing ready native model. No new boss or fallback caster is allocated. Native screen visibility is not a model-ready condition.",
+    "Release": "Existing EnemyAction/visual-hit transport lists only the boss itself and adds no Damage, status or healing effect. FaceTargetfalse preserves its current facing. Existing visual-action framework defaults are reused; no measured retail animation-lock or TMB duration is inferred.",
+    "Lifetime": "25532may wait for model readiness within151.2to156.27only;25533within156.27to164.7only. Each may submit once. Readiness after an old window cannot replay the missed earlier action. Clear, natural stage completion, death, jump, restart and leave end ownership and future requests.",
+    "Readback": "UltimateEndSceneSnapshot.BossVisuals has OwnerEntityId,ReappearSubmitted,UltimateEndSubmitted. They record requests only, not actual native timeline acceptance. Capture emits no native action or control.",
+    "Preserved": "Existing rule actor geometry/HP/RNG/targetability/target selection, original Helper25534hit and living-party recipients, and all twelve original knight identities/readiness/window remain. No north-side pose or BroadSwing relocation is added."
+  },
+  "Validation": {
+    "Artifact": "Builds/DsrP2BossVisuals20261026/results/boss-visual-owned-related.trx",
+    "Result": "64/64passed",
+    "NewCases": 11,
+    "Coverage": "Two seeds verify existing151.2/156.27anchors, original313Csource/self-only actual native target list, one release each, zero damage and unchanged original position/facing/HP/partyHP/targetability; no new rulecue/secondboss. Ready/offscreen-ready, skipped old windows, three jump boundaries, restart/leave/natural-death ownership and pure request readback are covered.53existingscene/persistent-tear/knightownership/nativepresentation cases pass.",
+    "InitialFixtureCorrection": "First26case run had24pass and two tests incorrectly comparing phase-start0rotation against the existing pre151srotation changed by earlier original casts. The test now captures the original rotation immediately before151.2and confirms both added visuals preserve it. Production facing was not changed to satisfy the test.",
+    "CompiledInputs": "Builds/DsrP2BossVisuals20261026/frozen-dsr-inputs.json, three explicit SnapshotPath/SHA256entries"
+  },
+  "Limits": [
+    "Original Boss25532/25533native timeline consumption is now measured package36. Submitted flags alone remain requests; source/geometry preservation and final cleanup retain their separate regression and native audit scopes.",
+    "The CU/pixel boundary remains stopped. No rendered animation or audible acceptance is claimed.",
+    "Original north-side/step-into-arena pose sequence remains an explicit existing-profile difference because changing real Boss position affects attack geometry and source combat range. It is not silently replaced by draw-only relocation or a second visual Thordan."
+  ],
+  "MeasuredPackage36": {
+    "Runtime": "f0b79eb3-d2b9-4f5e-8d5b-489574aee018",
+    "Evidence": "Evidence/native-online/phase-readback-P2Thordan-20261026T1038027358281Z/sample015-020",
+    "Observation": "Root actual readback confirms original Boss Model3269 consumed timeline4562 then3203 in the retained original windows, with matching native timeline paths and request flags. No worker drove the client. Native playback acceptance is bounded to these source actions; rendered pixels/audio are not accepted."
+  }
+}

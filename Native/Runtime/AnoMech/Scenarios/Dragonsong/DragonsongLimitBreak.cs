@@ -23,7 +23,7 @@ internal sealed class DragonsongLimitBreak(SimWorld world)
         var bars = phase == DragonsongZone.Nidhogg ? 1.496f
             : phase == DragonsongZone.Eyes ? 2.42f
             : phase == DragonsongZone.Rescue || phase == DragonsongZone.Dragons || phase == DragonsongZone.DragonKing ? 3f
-            : atMeteors ? 1f : 0f;
+            : phase == DragonsongZone.ThordanReturns ? (atMeteors ? 1.246f : .192f) : 0f;
         world.Party.LimitBreak.Set(bars);
     }
 

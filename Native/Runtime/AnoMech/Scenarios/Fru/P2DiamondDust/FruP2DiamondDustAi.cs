@@ -22,6 +22,8 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
     private const float NeedleLineHalfWidth = 2.5f;
     private const float EdgeRadius = 19f;
     private const float EdgeSearchOctants = 25f / 45f;
+    private static readonly Vector3[] SlideOffsets = Enumerable.Range(0, 720)
+        .Select(degree => Point(degree / 90f, SlideDistance)).ToArray();
 
     private FruP2DiamondDustState state = null!;
     private SimWorld world = null!;
@@ -35,6 +37,9 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
         startedAt = world.Events.Elapsed;
         puddles.Clear();
         var ai = new AiManager(world);
+        world.Teaching.Explain(15.3f, 8f, "钻石星尘 · 踢击与冰石", "本轮点名整组 T/H 或整组 DPS。", role =>
+            (state.Axe ? "先远离斧踢。" : "先靠近镰踢。") + (state.Marked(role) ? "你有冰石，向外放圈。" : "你无冰石，留在内侧。"));
+        world.Teaching.Explain(23.35f, 8f, "钻石星尘 · 击退", "按机制位分成两组。", role => GroupOne(role) ? "去第一组起点，等击退后沿边移动。" : "去第二组起点，等击退后沿边移动。");
         ai.Move(15.3f, () => ByRole(KickSpot), arrivalTime: 20.6f);
         ai.Move(20.7f, () => ByRole(StoneSpot), arrivalTime: 23.3f);
         ai.Move(23.35f, () => ByRole(KnockbackSpot), jitter: 0f, arrivalTime: 27.4f);
@@ -144,13 +149,26 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
 
     private void SlideBots(bool behind, bool recovery = false)
     {
+        var live = LivePuddles().ToArray();
         foreach (var bot in Bots())
         {
             var skip = recovery
                 ? !Cursed || Vector3.Dot(bot.Position, state.MirrorPosition) <= 0
                 : BehindMirror(bot.Position) == behind;
-            if (skip || SlideDestination(bot.Position, behind, prepareNextSlide: recovery) is not { } destination) continue;
+            var start = bot.Position;
+            if (skip || SlideDestination(start, behind, live, prepareNextSlide: recovery) is not { } destination) continue;
             bot.IceSlideTo(destination, SlideSeconds);
+            if (bot is SimPlayer)
+            {
+                // Some client builds play the ice animation without starting local travel.
+                // Recover only a stationary, AI-controlled slider during the same ice window.
+                world.Events.Add(.2f, () =>
+                {
+                    if (!bot.IsAlive() || !world.Party.IsBotDriven(bot) || Vector3.DistanceSquared(bot.Position, start) > .25f) return;
+                    var remaining = destination - bot.Position;
+                    bot.Push(MathF.Atan2(remaining.X, remaining.Z), remaining.Length(), SlideSeconds - .2f);
+                });
+            }
         }
     }
 
@@ -161,22 +179,23 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
             && Vector3.Dot(Vector3.Normalize(offset), Vector3.Normalize(state.MirrorPosition)) > MathF.Sqrt(0.5f);
     }
 
-    private Vector3? SlideDestination(Vector3 from, bool behind, bool prepareNextSlide = false)
+    private Vector3? SlideDestination(Vector3 from, bool behind, Vector3[] live, bool prepareNextSlide = false)
     {
         Vector3? best = null;
         var bestMargin = float.NegativeInfinity;
-        var live = LivePuddles().ToList();
-        for (var degree = 0; degree < 720; degree++)
+        foreach (var offset in SlideOffsets)
         {
-            var end = from + Point(degree / 90f, SlideDistance);
+            var end = from + offset;
             if (end.Length() > 19 || BehindMirror(end) != behind) continue;
-            var clearance = live.Select(p => DistanceToSegment(p, from, end) - PuddleRadius).DefaultIfEmpty(20).Min();
+            var clearance = live.Length == 0 ? 20f : float.PositiveInfinity;
+            foreach (var puddle in live)
+                clearance = MathF.Min(clearance, DistanceToSegment(puddle, from, end) - PuddleRadius);
             if (clearance < 0.35f) continue;
             var relative = end - state.MirrorPosition;
             var backDot = Vector3.Dot(Vector3.Normalize(relative), Vector3.Normalize(state.MirrorPosition));
             var coneMargin = (behind ? backDot - MathF.Sqrt(0.5f) : MathF.Sqrt(0.5f) - backDot) * relative.Length();
             var margin = MathF.Min(MathF.Min(20 - end.Length(), clearance), coneMargin);
-            if (margin > bestMargin && (!prepareNextSlide || SlideDestination(end, true) != null))
+            if (margin > bestMargin && (!prepareNextSlide || SlideDestination(end, true, live) != null))
             {
                 bestMargin = margin;
                 best = end;

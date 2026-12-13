@@ -13,7 +13,7 @@ namespace AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : IScenarioAi<FruP4DarklitDragonsongState>
 {
     public string Name => playerBaitsSomberDance ? "NA · you take Somber Dance" : "NA";
-    public string Group => "NA";
+    public string Group => "CN";
 
     private const float S = 1f / 2.358f;
 
@@ -33,6 +33,9 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
         swapped = SwapFreeWaterToItsGroup();
         somberTank = ChooseSomberTank();
         var ai = new AiManager(world);
+        world.Teaching.Explain(ChainsAt, 10.4f, "光与暗的龙诗 · 连线", "四人连线，四人在线外。", role => state.LineupOrder.Take(4).Contains(role)
+            ? "有线，拉交叉再踩塔。" : "无线，外侧引扇形。");
+        world.Teaching.Explain(35.65f, 4.5f, "光与暗的龙诗 · 黑暗之水", "两组各一人带水。", role => (state.Waters.Contains(role) ? "你带水，" : "你参加分摊，") + (North(role) ? "与北组集合。" : "与南组集合。"));
         if (encounterOpening)
             ai.Move(6.65f, () => ByRole(_ => Vector3.Zero), jitter: 0f);
         else
@@ -75,7 +78,7 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
     {
         var player = world.Party.PlayerRole;
         if (playerBaitsSomberDance && player.IsTank()) return player;
-        return world.Party.Get(PartyRole.MainTank) is { } mainTank && world.Party.IsBotDriven(mainTank) ? PartyRole.MainTank : PartyRole.OffTank;
+        return PartyRole.MainTank;
     }
 
     private Vector3 OraclePosition()
@@ -146,7 +149,7 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
 
     private Vector3? DanceParty(PartyRole role) => FromSim(North(role) ? 15 : -15, 0) + Middle(role)!.Value * 0.3f;
 
-    private static Vector3? AkhMorn(PartyRole role) => role == PartyRole.MainTank ? new Vector3(-9.3f, 0, 0) : Vector3.Zero;
+    private static Vector3? AkhMorn(PartyRole role) => FruPositioning.AkhMornLightParty(role);
 
     private static IAiMove ByRole(Func<PartyRole, Vector3?> at)
         => AiMove.Create(Enum.GetValues<PartyRole>().Select(role => at(role) is { } p ? new Vector2(p.X, p.Z) : (Vector2?)null).ToArray()).NaturalOrder();

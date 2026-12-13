@@ -17,6 +17,7 @@ namespace AnoMech.Core.Native.Implementations;
 internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContained)
 {
     public static PracticeJobOverride? Current { get; private set; }
+    internal uint? EncounterMaxHealth { get; set; }
     private Snapshot? saved;
     private bool changed;
     private bool restoreIssued;
@@ -52,7 +53,7 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
                 (nint)player != saved.Player || player->EntityId != saved.Entity || ui->PlayerState.EntityId != saved.Entity ||
                 player->ClassJob != selectedJob || player->Level != 90 || ui->PlayerState.CurrentClassJobId != selectedJob ||
                 ui->PlayerState.CurrentLevel != 90 || ui->PlayerState.SyncedLevel != 0 || ui->PlayerState.IsLevelSynced || gauge->ClassJobId != selectedJob ||
-                player->MaxHealth != (BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum??profile.MaxHealth) || player->MaxMana != profile.MaxMana) return null;
+                player->MaxHealth != (BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum ?? EncounterMaxHealth ?? profile.MaxHealth) || player->MaxMana != profile.MaxMana) return null;
             foreach (var (attribute, value) in BenchmarkAttributes(profile))
                 if (ui->PlayerState.Attributes[(int)attribute] != value) return null;
             return profile;
@@ -214,6 +215,7 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
     public void Restore()
     {
         CancelWeaponPreparation();
+        SourceJobGaugeMirror.RestoreSummonerBuddyPet();
         if(BattleCharaProxy.VitalContextsPending||BattleCharaProxy.EffectContextsPending)throw new InvalidOperationException("Retire all source vital/effect leases before restoring the practice job.");
         if (!changed || saved == null) return;
         if (!Plugin.Framework.IsInFrameworkUpdateThread || ZoneControl.Current?.IsContained != true)
@@ -247,6 +249,7 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         if (VerifyRestore() is { } blocked) { failure = blocked; throw new InvalidOperationException(blocked); }
         failure = null;
         changed = false;
+        EncounterMaxHealth = null;
         actualMnk100=null;actualMnk100Weapon=null;actualDsr=null;actualDsrCapture=null;actualDsrWeapon=null;actualDsrParty=null;
     }
 
@@ -279,7 +282,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         var player=(BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address??0);if(player==null||player->MaxHealth!=before)return "Local vital maximum changed before the source transition.";
         var profile=actualDsr?.Practice;
         if(profile==null)PracticeJobProfile.TryGet((uint)selectedJob,90,out profile);
-        if(changed&&(saved==null||(nint)player!=saved.Player||player->EntityId!=saved.Entity||player->ClassJob!=selectedJob||profile==null||profile.MaxHealth!=baseline))return "Vital lease baseline differs from the exact practice job and actor.";
+        var expectedBaseline = EncounterMaxHealth ?? profile?.MaxHealth ?? 0;
+        if(changed&&(saved==null||(nint)player!=saved.Player||player->EntityId!=saved.Entity||player->ClassJob!=selectedJob||profile==null||expectedBaseline!=baseline))return "Vital lease baseline differs from the exact practice job and actor.";
         return null;
     }
 

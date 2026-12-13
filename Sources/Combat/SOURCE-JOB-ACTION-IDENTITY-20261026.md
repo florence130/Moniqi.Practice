@@ -1,0 +1,11 @@
+# Source job action identity and static level replacement
+
+The pinned source merges every job's action data into a global object. Three equal keys have different native IDs: SCH/SMN `PHYSICK` (190/16230), SCH/SMN `ENERGY_DRAIN` (167/16508), and SMN/BLU `MOUNTAIN_BUSTER` (25836/11428). Using the global object in native adapters silently selected the last spread's ID. Original source modules and the pinned checkout remain unchanged.
+
+The headless adapter now resolves action metadata from its active standard job's own module, then the shared common/role/limit-break modules. It never falls back to another job's global row. All native action exports, potency events, confirmed status grants, exact healer-barrier lookup and shield-feedback registration use this resolver. The global table and BLU static data are retained only for explicit collision auditing. BLU remains excluded from executable sessions.
+
+`source-job-action-data-audit.json` enumerates all21 standard owners, all three distinct-ID collisions and each owner's original action IDs. `source-job-bridge-catalog.json`, `all-jobs-source-index.json` and the versioned native bridge index are regenerated from the corrected adapter. The installed native action data and CN recast export contain190,167 and25836; no guessed ID fallback was added.
+
+Action exports also carry `levelResolvedAction`, obtained from the source's original static level dispatcher. Recast binding excludes an action only when this level-only identity replaces it. It does not use conditional replacement identity as a permanent filter. Thus obsolete PLD level variants cannot conflict with their upgrades, while GNB continuation, RPR spenders and dance variants can still change with source combat state. No cooldown arithmetic, trait thresholds or job alias tables were added.
+
+Verification executes real source inputs for SCH Physick, combat entry followed by Aetherflow/Energy Drain, and SMN Bahamut/Titan/Topaz Rite/Mountain Buster. Their emitted IDs are190,167 and25836. The action-data suite has842 checks; original source regression428/428, party-resource checks26 and shield-feedback checks32 also pass. Native all21 binding audit and bridge regression are recorded in `Builds/AllJobsPercentSource20261026/results/job-identity-level-recast.trx`. Typed fixtures are separate from live native input acceptance.

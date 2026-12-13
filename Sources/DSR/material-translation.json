@@ -1,0 +1,6 @@
+{
+  "materials": 128,
+  "colorTables": 104,
+  "source": "Original .mtrl half-float color table, original _id R row-pair and G blend, original diffuse/specular/normal maps",
+  "lighting": "Unity StandardSpecular approximation, not native game BRDF"
+}

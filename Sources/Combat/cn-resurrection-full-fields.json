@@ -1,0 +1,4187 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 125,
+      "Name": "\u590D\u6D3B",
+      "Fields": {
+        "RowOffset": 422198,
+        "RowId": 125,
+        "Icon": 411,
+        "PrimaryCostValue": 24,
+        "Cast100ms": 80,
+        "Recast100ms": 25,
+        "Unknown1": 0,
+        "Unknown2": 0,
+        "BehaviourType": 0,
+        "ClassJobLevel": 12,
+        "CastType": 1,
+        "EffectRange": 0,
+        "XAxisModifier": 0,
+        "PrimaryCostType": 3,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 58,
+        "AdditionalCooldownGroup": 0,
+        "MaxCharges": 0,
+        "Aspect": 7,
+        "Unknown4": 2,
+        "AutoAttackBehaviour": 1,
+        "EquivalenceGroup": 0,
+        "Unknown_70": 0,
+        "Range": 30,
+        "DeadTargetBehaviour": 1,
+        "Unknown8": false,
+        "IsRoleAction": false,
+        "Unknown28": false,
+        "CanTargetSelf": false,
+        "CanTargetParty": true,
+        "CanTargetAlliance": true,
+        "CanTargetHostile": false,
+        "CanTargetAlly": true,
+        "Unknown10": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "RequiresLineOfSight": true,
+        "NeedToFaceTarget": false,
+        "Unknown14": false,
+        "PreservesCombo": false,
+        "Unknown15": true,
+        "AffectsPosition": false,
+        "IsPvP": false,
+        "Unknown16": false,
+        "LogCastMessage": true,
+        "Unknown18": false,
+        "LogMissMessage": true,
+        "LogActionMessage": true,
+        "Unknown21": false,
+        "Unknown22": false,
+        "Unknown23": true,
+        "CanUseWhileMounted": false,
+        "Unknown25": false,
+        "IsPlayerAction": true,
+        "Unknown27": false
+      }
+    },
+    {
+      "Id": 173,
+      "Name": "\u590D\u751F",
+      "Fields": {
+        "RowOffset": 426078,
+        "RowId": 173,
+        "Icon": 511,
+        "PrimaryCostValue": 24,
+        "Cast100ms": 80,
+        "Recast100ms": 25,
+        "Unknown1": 0,
+        "Unknown2": 0,
+        "BehaviourType": 0,
+        "ClassJobLevel": 12,
+        "CastType": 1,
+        "EffectRange": 0,
+        "XAxisModifier": 0,
+        "PrimaryCostType": 3,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 58,
+        "AdditionalCooldownGroup": 0,
+        "MaxCharges": 0,
+        "Aspect": 7,
+        "Unknown4": 2,
+        "AutoAttackBehaviour": 1,
+        "EquivalenceGroup": 0,
+        "Unknown_70": 0,
+        "Range": 30,
+        "DeadTargetBehaviour": 1,
+        "Unknown8": false,
+        "IsRoleAction": false,
+        "Unknown28": false,
+        "CanTargetSelf": false,
+        "CanTargetParty": true,
+        "CanTargetAlliance": true,
+        "CanTargetHostile": false,
+        "CanTargetAlly": true,
+        "Unknown10": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "RequiresLineOfSight": true,
+        "NeedToFaceTarget": false,
+        "Unknown14": false,
+        "PreservesCombo": false,
+        "Unknown15": true,
+        "AffectsPosition": false,
+        "IsPvP": false,
+        "Unknown16": false,
+        "LogCastMessage": true,
+        "Unknown18": false,
+        "LogMissMessage": true,
+        "LogActionMessage": true,
+        "Unknown21": false,
+        "Unknown22": false,
+        "Unknown23": true,
+        "CanUseWhileMounted": false,
+        "Unknown25": false,
+        "IsPlayerAction": true,
+        "Unknown27": false
+      }
+    },
+    {
+      "Id": 3603,
+      "Name": "\u751F\u8FB0",
+      "Fields": {
+        "RowOffset": 711526,
+        "RowId": 3603,
+        "Icon": 3132,
+        "PrimaryCostValue": 24,
+        "Cast100ms": 80,
+        "Recast100ms": 25,
+        "Unknown1": 0,
+        "Unknown2": 0,
+        "BehaviourType": 0,
+        "ClassJobLevel": 12,
+        "CastType": 1,
+        "EffectRange": 0,
+        "XAxisModifier": 0,
+        "PrimaryCostType": 3,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 58,
+        "AdditionalCooldownGroup": 0,
+        "MaxCharges": 0,
+        "Aspect": 7,
+        "Unknown4": 2,
+        "AutoAttackBehaviour": 1,
+        "EquivalenceGroup": 0,
+        "Unknown_70": 0,
+        "Range": 30,
+        "DeadTargetBehaviour": 1,
+        "Unknown8": false,
+        "IsRoleAction": false,
+        "Unknown28": false,
+        "CanTargetSelf": false,
+        "CanTargetParty": true,
+        "CanTargetAlliance": true,
+        "CanTargetHostile": false,
+        "CanTargetAlly": true,
+        "Unknown10": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "RequiresLineOfSight": true,
+        "NeedToFaceTarget": false,
+        "Unknown14": false,
+        "PreservesCombo": false,
+        "Unknown15": true,
+        "AffectsPosition": false,
+        "IsPvP": false,
+        "Unknown16": false,
+        "LogCastMessage": true,
+        "Unknown18": false,
+        "LogMissMessage": true,
+        "LogActionMessage": true,
+        "Unknown21": false,
+        "Unknown22": false,
+        "Unknown23": true,
+        "CanUseWhileMounted": false,
+        "Unknown25": false,
+        "IsPlayerAction": true,
+        "Unknown27": false
+      }
+    },
+    {
+      "Id": 24287,
+      "Name": "\u590D\u82CF",
+      "Fields": {
+        "RowOffset": 2416622,
+        "RowId": 24287,
+        "Icon": 3655,
+        "PrimaryCostValue": 24,
+        "Cast100ms": 80,
+        "Recast100ms": 25,
+        "Unknown1": 0,
+        "Unknown2": 0,
+        "BehaviourType": 0,
+        "ClassJobLevel": 12,
+        "CastType": 1,
+        "EffectRange": 0,
+        "XAxisModifier": 0,
+        "PrimaryCostType": 3,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 58,
+        "AdditionalCooldownGroup": 0,
+        "MaxCharges": 0,
+        "Aspect": 7,
+        "Unknown4": 2,
+        "AutoAttackBehaviour": 1,
+        "EquivalenceGroup": 0,
+        "Unknown_70": 0,
+        "Range": 30,
+        "DeadTargetBehaviour": 1,
+        "Unknown8": false,
+        "IsRoleAction": false,
+        "Unknown28": false,
+        "CanTargetSelf": false,
+        "CanTargetParty": true,
+        "CanTargetAlliance": true,
+        "CanTargetHostile": false,
+        "CanTargetAlly": true,
+        "Unknown10": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "RequiresLineOfSight": true,
+        "NeedToFaceTarget": false,
+        "Unknown14": false,
+        "PreservesCombo": false,
+        "Unknown15": true,
+        "AffectsPosition": false,
+        "IsPvP": false,
+        "Unknown16": false,
+        "LogCastMessage": true,
+        "Unknown18": false,
+        "LogMissMessage": false,
+        "LogActionMessage": true,
+        "Unknown21": false,
+        "Unknown22": false,
+        "Unknown23": true,
+        "CanUseWhileMounted": false,
+        "Unknown25": false,
+        "IsPlayerAction": true,
+        "Unknown27": false
+      }
+    },
+    {
+      "Id": 7523,
+      "Name": "\u8D64\u590D\u6D3B",
+      "Fields": {
+        "RowOffset": 1033398,
+        "RowId": 7523,
+        "Icon": 3221,
+        "PrimaryCostValue": 24,
+        "Cast100ms": 100,
+        "Recast100ms": 25,
+        "Unknown1": 0,
+        "Unknown2": 0,
+        "BehaviourType": 0,
+        "ClassJobLevel": 64,
+        "CastType": 1,
+        "EffectRange": 0,
+        "XAxisModifier": 0,
+        "PrimaryCostType": 3,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 58,
+        "AdditionalCooldownGroup": 0,
+        "MaxCharges": 0,
+        "Aspect": 7,
+        "Unknown4": 2,
+        "AutoAttackBehaviour": 1,
+        "EquivalenceGroup": 0,
+        "Unknown_70": 0,
+        "Range": 30,
+        "DeadTargetBehaviour": 1,
+        "Unknown8": false,
+        "IsRoleAction": false,
+        "Unknown28": false,
+        "CanTargetSelf": false,
+        "CanTargetParty": true,
+        "CanTargetAlliance": true,
+        "CanTargetHostile": false,
+        "CanTargetAlly": true,
+        "Unknown10": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "RequiresLineOfSight": true,
+        "NeedToFaceTarget": false,
+        "Unknown14": false,
+        "PreservesCombo": false,
+        "Unknown15": true,
+        "AffectsPosition": false,
+        "IsPvP": false,
+        "Unknown16": false,
+        "LogCastMessage": true,
+        "Unknown18": false,
+        "LogMissMessage": true,
+        "LogActionMessage": true,
+        "Unknown21": false,
+        "Unknown22": false,
+        "Unknown23": true,
+        "CanUseWhileMounted": false,
+        "Unknown25": false,
+        "IsPlayerAction": true,
+        "Unknown27": false
+      }
+    }
+  ],
+  "NativeTypes": [
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive",
+      "Fields": [
+        {
+          "Name": "Revive",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)40)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*",
+          "Value": null
+        },
+        {
+          "Name": "State",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)56)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+          "Value": null
+        },
+        {
+          "Name": "ReviveState",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)56)]",
+            "[System.ObsoleteAttribute(\u0022Use State\u0022)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "ResurrectionTimeLeft",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)64)]"
+          ],
+          "Type": "System.Int32",
+          "Value": null
+        },
+        {
+          "Name": "ResurrectingPlayerId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)68)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "ResurrectingPlayerName",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)72)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.System.String.Utf8String",
+          "Value": null
+        },
+        {
+          "Name": "AgentInterface",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface",
+          "Value": null
+        },
+        {
+          "Name": "UIModuleInterface",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)16)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.UI.UIModuleInterface*",
+          "Value": null
+        },
+        {
+          "Name": "OpenerEventInterface",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)24)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkModuleInterface\u002BAtkEventInterface*",
+          "Value": null
+        },
+        {
+          "Name": "AddonId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)32)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "VirtualTable",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BAgentReviveVirtualTable*",
+          "Value": null
+        }
+      ],
+      "Methods": [
+        {
+          "Name": "Instance",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetAgentByInternalId",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface*",
+          "Parameters": [
+            {
+              "Name": "agentId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentId"
+            }
+          ]
+        },
+        {
+          "Name": "IsAddonReady",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "ShowAddon",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "HideAddon",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "IsAddonShown",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "IsAddonHidden",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "GetAddonStatus",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AddonStatus",
+          "Parameters": []
+        },
+        {
+          "Name": "FocusAddon",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "ReceiveEvent",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "ReceiveEventWithResult",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "Dtor",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface*",
+          "Parameters": [
+            {
+              "Name": "freeFlags",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "Show",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "ShowFromLua",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "id",
+              "Type": "System.Int32"
+            },
+            {
+              "Name": "args",
+              "Type": "System.Int32*"
+            },
+            {
+              "Name": "argCount",
+              "Type": "System.Int64"
+            }
+          ]
+        },
+        {
+          "Name": "Hide",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "IsAgentActive",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "Update",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "frameCount",
+              "Type": "System.UInt32"
+            }
+          ]
+        },
+        {
+          "Name": "IsActivatable",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "GetAddonId",
+          "Attributes": [],
+          "Return": "System.UInt32",
+          "Parameters": []
+        },
+        {
+          "Name": "OnGameEvent",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "gameEvent",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentGameEvent"
+            }
+          ]
+        },
+        {
+          "Name": "OnLevelChange",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "classJobId",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "level",
+              "Type": "System.UInt16"
+            }
+          ]
+        },
+        {
+          "Name": "OnClassJobChange",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "classJobId",
+              "Type": "System.Byte"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher",
+      "Fields": [
+        {
+          "Name": "NetworkModuleProxy",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)16)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Network.NetworkModuleProxy*",
+          "Value": null
+        },
+        {
+          "Name": "GameSessionRandom",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)24)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "LastPacketRandom",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)28)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "Key0",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)32)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "Key1",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)36)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "Key2",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)40)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "VirtualTable",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher\u002BPacketDispatcherVirtualTable*",
+          "Value": null
+        },
+        {
+          "Name": "StructSize",
+          "Attributes": [],
+          "Type": "System.Int32",
+          "Value": 48
+        }
+      ],
+      "Methods": [
+        {
+          "Name": "HandleActorControlPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002240 55 53 57 41 54 41 56 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 8B 85\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "entityId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "category",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg1",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg2",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg3",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg4",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg5",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg6",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg7",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "arg8",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "targetId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId"
+            },
+            {
+              "Name": "isRecorded",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "HandlePrepareZoningPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 8B 4F ?? 48 8B D3 E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 8B 4F ?? 41 B0 ?? 48 8B D3 E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 8B 57\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.PrepareZoningPacket*"
+            },
+            {
+              "Name": "a2",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "HandleZoneInitPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u00224C 8B DC 55 56 41 56 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 ?? ?? ?? ?? 41 0F B6 F0\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "entityId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.ZoneInitPacket*"
+            },
+            {
+              "Name": "a3",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "HandleSocialPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 56 48 83 EC ?? 48 8B 0D ?? ?? ?? ?? 48 8B F2\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "System.IntPtr"
+            }
+          ]
+        },
+        {
+          "Name": "HandleMarketBoardItemRequestStartPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 57 48 83 EC ?? 48 8B 0D ?? ?? ?? ?? 48 8B DA E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 74\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "System.IntPtr"
+            }
+          ]
+        },
+        {
+          "Name": "HandleMarketBoardPurchasePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002240 55 56 41 56 48 8B EC 48 83 EC ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 ?? 48 8B 0D ?? ?? ?? ?? 48 8B F2 E8 ?? ?? ?? ?? 4C 8B F0 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 10\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "System.IntPtr"
+            }
+          ]
+        },
+        {
+          "Name": "HandleEventPlayPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC 40 B8 00 00 00 E0\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "objectId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId"
+            },
+            {
+              "Name": "eventId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventId"
+            },
+            {
+              "Name": "scene",
+              "Type": "System.Int16"
+            },
+            {
+              "Name": "sceneFlags",
+              "Type": "System.UInt64"
+            },
+            {
+              "Name": "sceneData",
+              "Type": "System.UInt32*"
+            },
+            {
+              "Name": "sceneDataCount",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "HandleEventYieldPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B D9 41 0F B6 F8 0F B7 F2 8B E9 E8 ?? ?? ?? ?? 44 0F B6 54 24 ?? 44 0F B6 CF 44 88 54 24 ?? 44 0F B7 C6 8B D5\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "eventId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventId"
+            },
+            {
+              "Name": "scene",
+              "Type": "System.Int16"
+            },
+            {
+              "Name": "yieldId",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "intParams",
+              "Type": "System.Int32*"
+            },
+            {
+              "Name": "intParamCount",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "HandleInventoryItemUpdatePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 57 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 ?? 0F B7 5A\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.InventoryItemPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleInventoryItemPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? EB ?? 3D ?? ?? ?? ?? 75 ?? 48 8D 53 ?? 81 FE\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.InventoryItemPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleInventoryItemCurrencyPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? EB 13 3D\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.InventoryItemCurrencyPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleInventoryItemSymbolicPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 48 8B 5B ?? 48 85 DB 0F 85 ?? ?? ?? ?? 4D 85 FF\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.InventoryItemSymbolicPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleSpawnPlayerPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 57 48 81 EC ?? ?? ?? ?? 48 8B DA 8B F9 0F B6 92\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnPlayerPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleSpawnNpcPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 57 48 81 EC ?? ?? ?? ?? 48 8B DA 8B F9 E8 ?? ?? ?? ?? 3C ?? 75 ?? E8 ?? ?? ?? ?? 3C ?? 75 ?? 80 BB ?? ?? ?? ?? ?? 75 ?? 8B 05 ?? ?? ?? ?? 39 43 ?? 0F 85 ?? ?? ?? ?? 0F B6 53 ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 0F B6 53 ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 44 24 ?? C7 44 24 ?? ?? ?? ?? ?? BA ?? ?? ?? ?? 66 90 48 8D 80 ?? ?? ?? ?? ?? ?? ?? 0F 10 4B ?? 48 8D 9B ?? ?? ?? ?? 0F 11 40 ?? 0F 10 43 ?? 0F 11 48 ?? 0F 10 4B ?? 0F 11 40 ?? 0F 10 43 ?? 0F 11 48 ?? 0F 10 4B ?? 0F 11 40 ?? 0F 10 43 ?? 0F 11 48 ?? 0F 10 4B ?? 0F 11 40 ?? 0F 11 48 ?? 48 83 EA ?? 75 ?? ?? ?? ?? 4C 8D 44 24\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnNpcPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleSpawnObjectPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002240 53 57 48 83 EC ?? F6 42\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnObjectPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleSpawnTreasurePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 74 24 ?? 57 48 83 EC ?? 0F B6 42 ?? 48 8D 0D\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnTreasurePacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleQueueUpdatePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002248 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC 50 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 ?? 48 8B D9 48 8D 0D\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.QueueUpdatePacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleQueueInfoStatePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002240 53 48 83 EC 20 48 8B D9 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 74 1C\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.QueueInfoStatePacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleContentsFinderNotificationPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002240 53 57 48 83 EC 78 48 8B D9 48 8D 0D\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.ContentsFinderNotificationPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "SendEventCompletePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? EB 10 48 8B 0D\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "eventId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventId"
+            },
+            {
+              "Name": "scene",
+              "Type": "System.Int16"
+            },
+            {
+              "Name": "luaStatus",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "payload",
+              "Type": "System.UInt32*"
+            },
+            {
+              "Name": "payloadSize",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "a6",
+              "Type": "System.Void*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleActorCastPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u002240 53 57 48 81 EC ?? ?? ?? ?? 48 8B FA 8B\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "entityId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.ActorCastPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleMapEffectPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 0F B6 7B\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.MapEffectPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleAchievementsPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u00224C 8D 89 ?? ?? ?? ?? 48 8B D1\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.AchievementsPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "HandleSpectatorListPacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3 48 8B CB E8 ?? ?? ?? ?? 48 8B 5C 24 ?? B0 01\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "packet",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Network.SpectatorListPacket*"
+            }
+          ]
+        },
+        {
+          "Name": "OnReceivePacket",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.VirtualFunctionAttribute((UInt32)1)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetId",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "packet",
+              "Type": "System.IntPtr"
+            }
+          ]
+        },
+        {
+          "Name": "get_StaticVirtualTablePointer",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher\u002BPacketDispatcherVirtualTable*",
+          "Parameters": []
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive",
+      "Fields": [
+        {
+          "Name": "State",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)16)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+          "Value": null
+        },
+        {
+          "Name": "Timer",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)20)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "FeastMedalsPrevious",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)32)]"
+          ],
+          "Type": "System.Int32",
+          "Value": null
+        },
+        {
+          "Name": "FeastMedalsCurrent",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)36)]"
+          ],
+          "Type": "System.Int32",
+          "Value": null
+        },
+        {
+          "Name": "ReviveState",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)36)]",
+            "[System.ObsoleteAttribute(\u0022Use State\u0022)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "AtkEventInterface",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkModuleInterface\u002BAtkEventInterface",
+          "Value": null
+        },
+        {
+          "Name": "VirtualTable",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive\u002BReviveVirtualTable*",
+          "Value": null
+        }
+      ],
+      "Methods": [
+        {
+          "Name": "ReceiveEvent",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "ReceiveEventWithResult",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+      "Fields": [
+        {
+          "Name": "value__",
+          "Attributes": [],
+          "Type": "System.Int32",
+          "Value": null
+        },
+        {
+          "Name": "Alive",
+          "Attributes": [],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+          "Value": 0
+        },
+        {
+          "Name": "Dying",
+          "Attributes": [],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+          "Value": 1
+        },
+        {
+          "Name": "Revivable",
+          "Attributes": [],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+          "Value": 2
+        },
+        {
+          "Name": "Reviving",
+          "Attributes": [],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.ReviveState",
+          "Value": 3
+        }
+      ],
+      "Methods": []
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.Character.Character",
+      "Fields": [
+        {
+          "Name": "MoveController",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)496)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Control.MoveControl.MoveController",
+          "Value": null
+        },
+        {
+          "Name": "EmoteController",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)1584)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController",
+          "Value": null
+        },
+        {
+          "Name": "Mount",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)1648)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.MountContainer",
+          "Value": null
+        },
+        {
+          "Name": "CompanionData",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)1752)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CompanionContainer",
+          "Value": null
+        },
+        {
+          "Name": "DrawData",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)1784)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer",
+          "Value": null
+        },
+        {
+          "Name": "OrnamentData",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)2400)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.OrnamentContainer",
+          "Value": null
+        },
+        {
+          "Name": "Transformation",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)2520)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.TransformationContainer",
+          "Value": null
+        },
+        {
+          "Name": "ReaperShroud",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)2520)]",
+            "[System.ObsoleteAttribute(\u0022Use Transformation\u0022)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.ReaperShroudContainer",
+          "Value": null
+        },
+        {
+          "Name": "Timeline",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)2608)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.TimelineContainer",
+          "Value": null
+        },
+        {
+          "Name": "LookAt",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)3456)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.LookAtContainer",
+          "Value": null
+        },
+        {
+          "Name": "LifeSkillContainer",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6496)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.LifeSkillContainer",
+          "Value": null
+        },
+        {
+          "Name": "WeaponFlags",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6528)]",
+            "[InteropGenerator.Runtime.Attributes.BitFieldAttribute\u00601[[System.Boolean, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](\u0022IsOffhandDrawn\u0022, (Int32)0, (Int32)1)]",
+            "[System.ObsoleteAttribute(\u0022Use LifeSkillContainer.IsOffhandDrawn\u0022)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Vfx",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6536)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.VfxContainer",
+          "Value": null
+        },
+        {
+          "Name": "TargetStatusContainer",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6776)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.TargetStatusContainer",
+          "Value": null
+        },
+        {
+          "Name": "Effects",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6800)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.EffectContainer",
+          "Value": null
+        },
+        {
+          "Name": "CharacterSetup",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6928)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterSetupContainer",
+          "Value": null
+        },
+        {
+          "Name": "ModelContainer",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)6952)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.ModelContainer",
+          "Value": null
+        },
+        {
+          "Name": "RepresentationContainer",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)7040)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.RepresentationContainer",
+          "Value": null
+        },
+        {
+          "Name": "EventNpcInstanceId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)7104)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "RelationFlags",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)7394)]",
+            "[InteropGenerator.Runtime.Attributes.BitFieldAttribute\u00601[[System.Boolean, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](\u0022IsPartyMember\u0022, (Int32)0, (Int32)1)]",
+            "[InteropGenerator.Runtime.Attributes.BitFieldAttribute\u00601[[System.Boolean, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](\u0022IsAllianceMember\u0022, (Int32)1, (Int32)1)]",
+            "[InteropGenerator.Runtime.Attributes.BitFieldAttribute\u00601[[System.Boolean, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](\u0022IsFriend\u0022, (Int32)2, (Int32)1)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "ActorControlFlags",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)7400)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Balloon",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8672)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Balloon",
+          "Value": null
+        },
+        {
+          "Name": "YellBalloon",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8800)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.NpcYellBalloon",
+          "Value": null
+        },
+        {
+          "Name": "Alpha",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8936)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "CompanionObject",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8952)]",
+            "[System.ObsoleteAttribute(\u0022Use ChildObject\u0022)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.Companion*",
+          "Value": null
+        },
+        {
+          "Name": "ChildObject",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8952)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.Character*",
+          "Value": null
+        },
+        {
+          "Name": "TargetId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8968)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId",
+          "Value": null
+        },
+        {
+          "Name": "SoftTargetId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8976)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId",
+          "Value": null
+        },
+        {
+          "Name": "CastRotation",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8988)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "NameId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9016)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "EventHandlerNameId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9020)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "TransformationNameId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9024)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "CompanionOwnerId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9028)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "ObjectType",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9032)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectType",
+          "Value": null
+        },
+        {
+          "Name": "AccountId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9040)]"
+          ],
+          "Type": "System.UInt64",
+          "Value": null
+        },
+        {
+          "Name": "ContentId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9048)]"
+          ],
+          "Type": "System.UInt64",
+          "Value": null
+        },
+        {
+          "Name": "CurrentWorld",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9056)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "HomeWorld",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9058)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "Mode",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9060)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes",
+          "Value": null
+        },
+        {
+          "Name": "ModeParam",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9061)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "GMRank",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9062)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "SoundVolumeCategory",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9065)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "SoundVolumeCategoryOverride",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)9066)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "MovementState",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)1536)]",
+            "[System.ObsoleteAttribute(\u0022Moved to MoveController.MovementState\u0022)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.MovementStateOptions",
+          "Value": null
+        },
+        {
+          "Name": "Flags628",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)1576)]",
+            "[System.ObsoleteAttribute()]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "VirtualTable",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.Character\u002BCharacterVirtualTable*",
+          "Value": null
+        },
+        {
+          "Name": "GameObject",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject",
+          "Value": null
+        },
+        {
+          "Name": "DefaultPosition",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)16)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "DefaultRotation",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)32)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "EventState",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)112)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "EntityId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)120)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "LayoutId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)124)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "GimmickId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)128)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "BaseId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)132)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "OwnerId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)136)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "ObjectIndex",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)140)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "ObjectKind",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)144)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind",
+          "Value": null
+        },
+        {
+          "Name": "SubKind",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)145)]",
+            "[FFXIVClientStructs.Attributes.CExporterUnionAttribute(\u0022SubKind\u0022, \u0022\u0022, (Boolean)False)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "BattleNpcSubKind",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)145)]",
+            "[FFXIVClientStructs.Attributes.CExporterUnionAttribute(\u0022SubKind\u0022, \u0022\u0022, (Boolean)False)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.BattleNpcSubKind",
+          "Value": null
+        },
+        {
+          "Name": "Sex",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)146)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "CurrentTargetStatus",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)147)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "CurrentDistance",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)148)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "YalmDistanceFromPlayerX",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)148)]",
+            "[System.ObsoleteAttribute(\u0022Renamed to CurrentDistance\u0022)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "NextTargetStatus",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)149)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "TargetStatus",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)149)]",
+            "[System.ObsoleteAttribute(\u0022Renamed to NextTargetStatus\u0022)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "NextDistance",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)150)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "YalmDistanceFromPlayerZ",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)150)]",
+            "[System.ObsoleteAttribute(\u0022Renamed to NextDistance\u0022)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Visibility",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)151)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "TargetableStatus",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)154)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectTargetableFlags",
+          "Value": null
+        },
+        {
+          "Name": "UpdateFlags",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)155)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectUpdateFlags",
+          "Value": null
+        },
+        {
+          "Name": "Position",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)176)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "Rotation",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)192)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "Scale",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)196)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "Height",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)200)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "VfxScale",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)204)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "HitboxRadius",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)208)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "DrawOffset",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)224)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "EventId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)244)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventId",
+          "Value": null
+        },
+        {
+          "Name": "FateId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)248)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "DrawObject",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)256)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*",
+          "Value": null
+        },
+        {
+          "Name": "SharedGroupLayoutInstance",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)264)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group.SharedGroupLayoutInstance*",
+          "Value": null
+        },
+        {
+          "Name": "NamePlateIconId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)272)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "RenderFlags",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)280)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.VisibilityFlags",
+          "Value": null
+        },
+        {
+          "Name": "NameplateOffset",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)288)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "CameraOffset",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)304)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "LuaActor",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)344)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.LuaActor*",
+          "Value": null
+        },
+        {
+          "Name": "EventHandler",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)352)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventHandler*",
+          "Value": null
+        },
+        {
+          "Name": "NameplateOffsetScaleMultiplier",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)364)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "NameplateOffsetTarget",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)368)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "CameraOffsetTarget",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)384)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3",
+          "Value": null
+        },
+        {
+          "Name": "CharacterData",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)416)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterData",
+          "Value": null
+        },
+        {
+          "Name": "ModelScale",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)424)]"
+          ],
+          "Type": "System.Single",
+          "Value": null
+        },
+        {
+          "Name": "Health",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)428)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "MaxHealth",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)432)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "Mana",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)436)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "MaxMana",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)440)]"
+          ],
+          "Type": "System.UInt32",
+          "Value": null
+        },
+        {
+          "Name": "GatheringPoints",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)444)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "MaxGatheringPoints",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)446)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "CraftingPoints",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)448)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "MaxCraftingPoints",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)450)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "TransformationId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)452)]"
+          ],
+          "Type": "System.Int16",
+          "Value": null
+        },
+        {
+          "Name": "TitleId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)454)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "StatusLoopVfxId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)456)]"
+          ],
+          "Type": "System.UInt16",
+          "Value": null
+        },
+        {
+          "Name": "ClassJob",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)458)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Level",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)459)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Icon",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)460)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "SEPack",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)461)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "ShieldValue",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)462)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Map",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)463)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "OnlineStatus",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)464)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Battalion",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)465)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "Flags",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)468)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "CombatTagType",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)469)]"
+          ],
+          "Type": "System.Byte",
+          "Value": null
+        },
+        {
+          "Name": "CombatTaggerId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)472)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId",
+          "Value": null
+        },
+        {
+          "Name": "StructSize",
+          "Attributes": [],
+          "Type": "System.Int32",
+          "Value": 9072
+        }
+      ],
+      "Methods": [
+        {
+          "Name": "get_IsSwimming",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_IsSwimming",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "get_IsWeaponDrawn",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "get_IsCasting",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "GetTargetId",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 4C 8B E0 48 8B 4F\u0022)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId",
+          "Parameters": []
+        },
+        {
+          "Name": "SetTargetId",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 48 3B FD 74 36\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "id",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId"
+            }
+          ]
+        },
+        {
+          "Name": "GetSoftTargetId",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 48 8B F0 EB 12\u0022)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId",
+          "Parameters": []
+        },
+        {
+          "Name": "SetSoftTargetId",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? EB 05 4C 3B E0\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "id",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId"
+            }
+          ]
+        },
+        {
+          "Name": "IsMounted",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "SetMode",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 45 84 FF 75 40\u0022)]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "mode",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes"
+            },
+            {
+              "Name": "modeParam",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "GetParentCharacter",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 48 3B 47 ?? 75 ?? 48 8B CE\u0022)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Character.Character*",
+          "Parameters": []
+        },
+        {
+          "Name": "HasStatus",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 38 43 ?? 0F 85\u0022)]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "statusId",
+              "Type": "System.UInt32"
+            }
+          ]
+        },
+        {
+          "Name": "IsJumping",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 84 C0 75 46 48 8B 4B 08\u0022)]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "IsWanderer",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 84 C0 8B CF\u0022)]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "IsTraveler",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 84 C0 75 ?? 40 0F B6 C6\u0022)]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "IsVoyager",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 84 C0 74 ?? 80 4E ?? ?? ?? ?? ?? 48 8B CB FF 92\u0022)]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "IsInPvP",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 84 C0 75 05 8B 4D F4\u0022)]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "ResolveTargetedEmoteId",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 48 8B 5D ?? 0F B7 F8\u0022)]"
+          ],
+          "Return": "System.UInt16",
+          "Parameters": [
+            {
+              "Name": "emoteId",
+              "Type": "System.UInt16"
+            },
+            {
+              "Name": "options",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController\u002BPlayEmoteOption*"
+            }
+          ]
+        },
+        {
+          "Name": "GetStatusManager",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.VirtualFunctionAttribute((UInt32)78)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.StatusManager*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetCastInfo",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.VirtualFunctionAttribute((UInt32)80)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Character.CastInfo*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetActionEffectHandler",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.VirtualFunctionAttribute((UInt32)82)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Character.ActionEffectHandler*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetScreenLogManager",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.VirtualFunctionAttribute((UInt32)83)]"
+          ],
+          "Return": "FFXIVClientStructs.STD.StdDeque\u00601[FFXIVClientStructs.FFXIV.Client.UI.Misc.ScreenLogEntry]*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetForayInfo",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.VirtualFunctionAttribute((UInt32)84)]"
+          ],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Character.ForayInfo*",
+          "Parameters": []
+        },
+        {
+          "Name": "get_StaticVirtualTablePointer",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Character.Character\u002BCharacterVirtualTable*",
+          "Parameters": []
+        },
+        {
+          "Name": "get_FreeCompanyTag",
+          "Attributes": [],
+          "Return": "System.Span\u00601[System.Byte]",
+          "Parameters": []
+        },
+        {
+          "Name": "get_FreeCompanyTagString",
+          "Attributes": [],
+          "Return": "System.String",
+          "Parameters": []
+        },
+        {
+          "Name": "set_FreeCompanyTagString",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.String"
+            }
+          ]
+        },
+        {
+          "Name": "get_IsOffhandDrawn",
+          "Attributes": [
+            "[System.Runtime.CompilerServices.IsReadOnlyAttribute()]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_IsOffhandDrawn",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "get_IsPartyMember",
+          "Attributes": [
+            "[System.Runtime.CompilerServices.IsReadOnlyAttribute()]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_IsPartyMember",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "get_IsAllianceMember",
+          "Attributes": [
+            "[System.Runtime.CompilerServices.IsReadOnlyAttribute()]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_IsAllianceMember",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "get_IsFriend",
+          "Attributes": [
+            "[System.Runtime.CompilerServices.IsReadOnlyAttribute()]"
+          ],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_IsFriend",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "GetAsCharacter",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Character.Character*",
+          "Parameters": []
+        },
+        {
+          "Name": "SetDrawOffset",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "x",
+              "Type": "System.Single"
+            },
+            {
+              "Name": "y",
+              "Type": "System.Single"
+            },
+            {
+              "Name": "z",
+              "Type": "System.Single"
+            }
+          ]
+        },
+        {
+          "Name": "SetRotation",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Single"
+            }
+          ]
+        },
+        {
+          "Name": "SetPosition",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "x",
+              "Type": "System.Single"
+            },
+            {
+              "Name": "y",
+              "Type": "System.Single"
+            },
+            {
+              "Name": "z",
+              "Type": "System.Single"
+            }
+          ]
+        },
+        {
+          "Name": "IsReadyToDraw",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "GetPosition",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Common.Math.Vector3*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetObjStrId",
+          "Attributes": [],
+          "Return": "System.UInt32",
+          "Parameters": []
+        },
+        {
+          "Name": "GetNamePlateColorType",
+          "Attributes": [],
+          "Return": "System.Byte",
+          "Parameters": []
+        },
+        {
+          "Name": "GetNamePlateColors",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject\u002BNamePlateColors",
+          "Parameters": []
+        },
+        {
+          "Name": "GetNamePlateWorldPosition",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Common.Math.Vector3*",
+          "Parameters": [
+            {
+              "Name": "vector",
+              "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3*"
+            }
+          ]
+        },
+        {
+          "Name": "IsSharedGroupLoaded",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "SetEventState",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "eventState",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "SetVisibility",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "visibility",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "SetEventId",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "eventId",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventId"
+            }
+          ]
+        },
+        {
+          "Name": "SetName",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "name",
+              "Type": "InteropGenerator.Runtime.CStringPointer"
+            }
+          ]
+        },
+        {
+          "Name": "GetGameObjectId",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId",
+          "Parameters": []
+        },
+        {
+          "Name": "GetObjectKind",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind",
+          "Parameters": []
+        },
+        {
+          "Name": "GetObjectType",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectType",
+          "Parameters": []
+        },
+        {
+          "Name": "GetIsTargetable",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "GetName",
+          "Attributes": [],
+          "Return": "InteropGenerator.Runtime.CStringPointer",
+          "Parameters": []
+        },
+        {
+          "Name": "GetRadius",
+          "Attributes": [],
+          "Return": "System.Single",
+          "Parameters": [
+            {
+              "Name": "adjustByTransformation",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "GetHeight",
+          "Attributes": [],
+          "Return": "System.Single",
+          "Parameters": []
+        },
+        {
+          "Name": "GetSex",
+          "Attributes": [],
+          "Return": "System.Byte",
+          "Parameters": []
+        },
+        {
+          "Name": "EnableDraw",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "DisableDraw",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "UpdateNextDistanceAndTargetStatus",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "SetTargetStatus",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "targetStatus",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "SetDistance",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "distance",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "SetDrawObject",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "drawObject",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*"
+            }
+          ]
+        },
+        {
+          "Name": "PlayTimeline",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "index",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "a2",
+              "Type": "System.UInt32"
+            }
+          ]
+        },
+        {
+          "Name": "StopTimeline",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "index",
+              "Type": "System.UInt32"
+            }
+          ]
+        },
+        {
+          "Name": "IsTimelinePlaying",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "index",
+              "Type": "System.UInt32"
+            }
+          ]
+        },
+        {
+          "Name": "GetDrawObject",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*",
+          "Parameters": []
+        },
+        {
+          "Name": "GetCharacterBase",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*",
+          "Parameters": []
+        },
+        {
+          "Name": "Highlight",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "color",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectHighlightColor"
+            },
+            {
+              "Name": "includeMount",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "GetEventHandlersImpl",
+          "Attributes": [],
+          "Return": "System.Int32",
+          "Parameters": [
+            {
+              "Name": "outHandlers",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.Event.EventHandler**"
+            }
+          ]
+        },
+        {
+          "Name": "SetReadyToDraw",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "Update",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "GetCenterPosition",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "outCenter",
+              "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3*"
+            }
+          ]
+        },
+        {
+          "Name": "GetNameId",
+          "Attributes": [],
+          "Return": "System.UInt32",
+          "Parameters": []
+        },
+        {
+          "Name": "UpdateSharedTimelineState",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "oldSharedTimelineState",
+              "Type": "System.UInt16"
+            },
+            {
+              "Name": "newSharedTimelineState",
+              "Type": "System.UInt16"
+            }
+          ]
+        },
+        {
+          "Name": "GetTargetType",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.TargetType",
+          "Parameters": []
+        },
+        {
+          "Name": "PositionModified",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "RotationModified",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "IsDead",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "IsNotMounted",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "Terminate",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "Dtor",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*",
+          "Parameters": [
+            {
+              "Name": "freeFlags",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "IsCharacter",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "OnInitialize",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": []
+        },
+        {
+          "Name": "IntersectsRay",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "ray",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Graphics.Ray*"
+            },
+            {
+              "Name": "outHitPosition",
+              "Type": "FFXIVClientStructs.FFXIV.Common.Math.Vector3*"
+            },
+            {
+              "Name": "outModelChecked",
+              "Type": "System.Boolean*"
+            }
+          ]
+        },
+        {
+          "Name": "ClassJobChanged",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "from",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "to",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "get_IsHostile",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_IsHostile",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "get_InCombat",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": []
+        },
+        {
+          "Name": "set_InCombat",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.Boolean"
+            }
+          ]
+        },
+        {
+          "Name": "SetName",
+          "Attributes": [
+            "[System.Runtime.CompilerServices.SkipLocalsInitAttribute()]"
+          ],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "name",
+              "Type": "System.String"
+            }
+          ]
+        },
+        {
+          "Name": "SetName",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "name",
+              "Type": "System.ReadOnlySpan\u00601[System.Byte]"
+            }
+          ]
+        },
+        {
+          "Name": "get_Name",
+          "Attributes": [],
+          "Return": "System.Span\u00601[System.Byte]",
+          "Parameters": []
+        },
+        {
+          "Name": "get_NameString",
+          "Attributes": [],
+          "Return": "System.String",
+          "Parameters": []
+        },
+        {
+          "Name": "set_NameString",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "value",
+              "Type": "System.String"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BAgentReviveVirtualTable",
+      "Fields": [
+        {
+          "Name": "ReceiveEvent",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, System.UInt32, System.UInt64)",
+          "Value": null
+        },
+        {
+          "Name": "ReceiveEventWithResult",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, System.UInt32, System.UInt64)",
+          "Value": null
+        },
+        {
+          "Name": "Dtor",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)16)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface*(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, System.Byte)",
+          "Value": null
+        },
+        {
+          "Name": "Show",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)24)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*)",
+          "Value": null
+        },
+        {
+          "Name": "ShowFromLua",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)32)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, System.Int32, System.Int32*, System.Int64)",
+          "Value": null
+        },
+        {
+          "Name": "Hide",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)40)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*)",
+          "Value": null
+        },
+        {
+          "Name": "IsAgentActive",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)48)]"
+          ],
+          "Type": "System.Boolean(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*)",
+          "Value": null
+        },
+        {
+          "Name": "Update",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)56)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, System.UInt32)",
+          "Value": null
+        },
+        {
+          "Name": "IsActivatable",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)64)]"
+          ],
+          "Type": "System.Boolean(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*)",
+          "Value": null
+        },
+        {
+          "Name": "GetAddonId",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)72)]"
+          ],
+          "Type": "System.UInt32(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*)",
+          "Value": null
+        },
+        {
+          "Name": "OnGameEvent",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)80)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentGameEvent)",
+          "Value": null
+        },
+        {
+          "Name": "OnLevelChange",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)88)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, System.Byte, System.UInt16)",
+          "Value": null
+        },
+        {
+          "Name": "OnClassJobChange",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)96)]"
+          ],
+          "Type": "System.Void(FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*, System.Byte)",
+          "Value": null
+        }
+      ],
+      "Methods": []
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates",
+      "Fields": [],
+      "Methods": []
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive\u002BReviveVirtualTable",
+      "Fields": [
+        {
+          "Name": "ReceiveEvent",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)0)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*(FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, System.UInt32, System.UInt64)",
+          "Value": null
+        },
+        {
+          "Name": "ReceiveEventWithResult",
+          "Attributes": [
+            "[System.Runtime.InteropServices.FieldOffsetAttribute((Int32)8)]"
+          ],
+          "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*(FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*, System.UInt32, System.UInt64)",
+          "Value": null
+        }
+      ],
+      "Methods": []
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive\u002BDelegates",
+      "Fields": [],
+      "Methods": []
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BReceiveEvent",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BReceiveEventWithResult",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BDtor",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface*",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "freeFlags",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "freeFlags",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface*",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BShow",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BShowFromLua",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "id",
+              "Type": "System.Int32"
+            },
+            {
+              "Name": "args",
+              "Type": "System.Int32*"
+            },
+            {
+              "Name": "argCount",
+              "Type": "System.Int64"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "id",
+              "Type": "System.Int32"
+            },
+            {
+              "Name": "args",
+              "Type": "System.Int32*"
+            },
+            {
+              "Name": "argCount",
+              "Type": "System.Int64"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BHide",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BIsAgentActive",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BUpdate",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "frameCount",
+              "Type": "System.UInt32"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "frameCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BIsActivatable",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Boolean",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BGetAddonId",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.UInt32",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.UInt32",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BOnGameEvent",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "gameEvent",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentGameEvent"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "gameEvent",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentGameEvent"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BOnLevelChange",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "classJobId",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "level",
+              "Type": "System.UInt16"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "classJobId",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "level",
+              "Type": "System.UInt16"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive\u002BDelegates\u002BOnClassJobChange",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "classJobId",
+              "Type": "System.Byte"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentRevive*"
+            },
+            {
+              "Name": "classJobId",
+              "Type": "System.Byte"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "System.Void",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive\u002BDelegates\u002BReceiveEvent",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "FullName": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive\u002BDelegates\u002BReceiveEventWithResult",
+      "Fields": [],
+      "Methods": [
+        {
+          "Name": "Invoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            }
+          ]
+        },
+        {
+          "Name": "BeginInvoke",
+          "Attributes": [],
+          "Return": "System.IAsyncResult",
+          "Parameters": [
+            {
+              "Name": "thisPtr",
+              "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Revive*"
+            },
+            {
+              "Name": "returnValue",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "values",
+              "Type": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*"
+            },
+            {
+              "Name": "valueCount",
+              "Type": "System.UInt32"
+            },
+            {
+              "Name": "eventKind",
+              "Type": "System.UInt64"
+            },
+            {
+              "Name": "callback",
+              "Type": "System.AsyncCallback"
+            },
+            {
+              "Name": "object",
+              "Type": "System.Object"
+            }
+          ]
+        },
+        {
+          "Name": "EndInvoke",
+          "Attributes": [],
+          "Return": "FFXIVClientStructs.FFXIV.Component.GUI.AtkValue*",
+          "Parameters": [
+            {
+              "Name": "result",
+              "Type": "System.IAsyncResult"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

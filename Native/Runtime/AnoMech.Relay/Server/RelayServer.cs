@@ -386,6 +386,11 @@ public sealed class RelayServer : IAsyncDisposable
         }
 
         var isHostRequest = path == "host";
+        if (isHostRequest && options.LocalHostOnly && !IPAddress.IsLoopback(NormalizeIp(transport)))
+        {
+            await Respond(403);
+            return;
+        }
         var joinCode = isHostRequest ? null : ExtractSessionCode(path);
         if ((!isHostRequest && joinCode is null) || !request.IsWebSocketRequest)
         {

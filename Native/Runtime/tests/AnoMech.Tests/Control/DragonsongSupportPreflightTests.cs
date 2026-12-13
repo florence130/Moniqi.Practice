@@ -257,29 +257,6 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Actions(7562).Single(action => action.Key == "LUCID_DREAMING").Ready, Is.True);
     }
 
-    [Test]
-    public void TrueNorthUsesExactNativeRowsAndKeepsTheOriginalPositionalGuard()
-    {
-        Start("DRG");
-        var queries = CountSupportQueries("DRG");
-        var positional = bridge.Actions().Single(action => action.Key == "CHAOTIC_SPRING");
-        bridge.Advance(.01);
-        queries.Clear();
-        boss.SetRotation(0);
-        source.SetPosition(boss.Position + new Vector3(0, 0, 3));
-        CombatJobModelAction? Select() => (CombatJobModelAction?)typeof(ClientCombatRuntime).GetMethod("TrueNorthFirst", Private)!
-            .Invoke(runtime, [source, boss, bridge, positional, false]);
-        var before = bridge.Snapshot.GetRawText();
-        Assert.That(Select()?.Key, Is.EqualTo("TRUE_NORTH"));
-        Assert.That(queries, Is.EqualTo(new uint?[] { 7546 }));
-        Assert.That(bridge.Snapshot.GetRawText(), Is.EqualTo(before));
-        ComparePreflightLookupWithFullRows(7546);
-        source.SetPosition(boss.Position + new Vector3(0, 0, -3));
-        queries.Clear();
-        Assert.That(Select(), Is.Null);
-        Assert.That(queries, Is.Empty);
-    }
-
     [TestCase(70)][TestCase(80)][TestCase(90)][TestCase(100)]
     public void AutomaticLinkPredicateComesFromTheConfiguredOriginalLevelCatalog(int level)
     {

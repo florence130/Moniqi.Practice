@@ -1,5 +1,8 @@
 #nullable enable
-using System;using System.Linq;
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
 namespace AnoMech.Core.Combat;
 public sealed partial class CombatJobModelBridge
 {
@@ -7,14 +10,28 @@ public sealed partial class CombatJobModelBridge
     private long healingMagicRevision=-1;
     private CombatPartyBuffCoordinator? receivedHealingWindows;
     private long receivedHealingRevision=-1;
-    private readonly System.Collections.Generic.HashSet<CombatActorToken> receivedHealingTargets=[];
+    private readonly HashSet<CombatActorToken> receivedHealingTargets = [];
+    private readonly HashSet<string> changedHealingSequences = [];
+
+    private void SetFriendlySequence(string sequence, ImmutableArray<CombatActorToken> recipients)
+    {
+        friendlySequences[sequence] = recipients;
+        if (receivedHealingWindows != null) changedHealingSequences.Add(sequence);
+    }
     private void ObserveReceivedHealing(double observedAt)
     {
         if(transport is not ICombatSourceHealingMagic reader)return;
-        var statuses=CombatGroundEffectRules.Embedded.Rules.Where(r=>r.ReceivedHealingModifier!=null).Select(r=>(uint)r.RecipientStatus).Concat(CombatMaxHealthRules.Embedded.Rules.Where(r=>r.ReceivedHealingModifier!=null).Select(r=>(uint)r.StatusId)).Append((uint)CombatMantraRules.Embedded.Rule.StatusId).ToHashSet();
-        statuses.UnionWith(CombatDsrRescueRules.Embedded.ReceivedHealing.Select(r => (uint)r.StatusId));
-        receivedHealingWindows??=new(source.WorldId,source.Generation,statuses,new System.Collections.Generic.HashSet<uint>());
-        foreach(var target in friendlyParty.Concat(friendlySequences.Values.SelectMany(r=>r)))receivedHealingTargets.Add(target);
+        if (receivedHealingWindows == null)
+        {
+            receivedHealingWindows = new(source.WorldId, source.Generation,
+                HealingStatusRules.Received.Select(status => (uint)status)
+                    .Concat(CombatDsrRescueRules.Embedded.ReceivedHealing.Select(rule => (uint)rule.StatusId)).ToHashSet(), new HashSet<uint>());
+            foreach (var recipients in friendlySequences.Values) receivedHealingTargets.UnionWith(recipients);
+        }
+        receivedHealingTargets.UnionWith(friendlyParty);
+        foreach (var sequence in changedHealingSequences)
+            receivedHealingTargets.UnionWith(friendlySequences[sequence]);
+        changedHealingSequences.Clear();
         var current=receivedHealingTargets.Where(t=>transport.TryRead(t,out var alive,out _)&&alive is{Alive:true,Hostile:false}).ToArray();
         receivedHealingWindows.Observe(observedAt,current.SelectMany(reader.ReadReceivedHealingEffects).ToArray());
         if(receivedHealingRevision==receivedHealingWindows.Revision)return;
@@ -24,8 +41,9 @@ public sealed partial class CombatJobModelBridge
     private void ObserveSourceHealingMagic(double observedAt)
     {
         if(transport is not ICombatSourceHealingMagic reader)return;
-        var statuses=CombatPetCommandRules.Embedded.Rules.SelectMany(r=>r.Statuses??[]).Where(s=>s.HealingMagicModifier!=null).Select(s=>(uint)s.StatusId).ToHashSet();
-        healingMagicWindows??=new(source.WorldId,source.Generation,statuses,new System.Collections.Generic.HashSet<uint>());
+        healingMagicWindows ??= new(source.WorldId, source.Generation,
+            HealingStatusRules.SourceModifiers.Select(rule => (uint)rule.StatusId).ToHashSet(),
+            new System.Collections.Generic.HashSet<uint>());
         var effects=transport.TryRead(source,out var alive,out _)&&alive is{Alive:true}?reader.ReadSourceHealingMagicEffects(source):[];
         healingMagicWindows.Observe(observedAt,effects);
         if(healingMagicRevision==healingMagicWindows.Revision)return;

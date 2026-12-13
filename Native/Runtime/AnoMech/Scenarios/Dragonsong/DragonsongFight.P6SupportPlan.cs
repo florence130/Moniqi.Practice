@@ -16,13 +16,14 @@ public sealed partial class DragonsongFight
 {
     internal enum P6SupportState { Planned, Pending, CommandConfirmed, Missed, Skipped }
     internal sealed record P6SupportStep(string Key, uint Job, uint Action, Move? Move, PartyRole Role,
-        float From, float Preferred, float Until, int Flow = 0, bool PreparationGcd = false, uint RecipientJob = 0, PartyRole? RecipientRole = null);
+        float From, float Preferred, float Until, int Flow = 0, bool PreparationGcd = false, PartyRole? RecipientRole = null);
     internal sealed class P6SupportEntry(P6SupportStep step, ActionActorSnapshot? owner, uint action, ActionActorSnapshot? recipient)
     {
         public P6SupportStep Step { get; } = step;
         public ActionActorSnapshot? Owner { get; } = owner;
         public uint Action { get; } = action;
         public ActionActorSnapshot? Recipient { get; } = recipient;
+        public uint RecipientJob { get; } = step.RecipientRole != null && recipient != null ? P6Job(recipient.Actor) : 0;
         public P6SupportState State { get; set; } = owner == null || recipient == null ? P6SupportState.Missed : P6SupportState.Planned;
         public string Reason { get; set; } = owner == null ? "No explicitly enabled actor for this job in the current roster" : recipient == null ? "No current intended recipient in the party" : "Reserved on the phase plan";
         public Func<bool>? NativeConfirmed { get; set; }
@@ -43,8 +44,8 @@ public sealed partial class DragonsongFight
         new("plume1-war-rampart", 21, 7531, null, PartyRole.MainTank, 40f, 42f, 46f),
         new("plume1-pld-rampart", 19, 7531, null, PartyRole.OffTank, 40f, 42f, 46f),
         new("plume1-war-thrill", 21, 40, null, PartyRole.MainTank, 44f, 45f, 48f),
-        new("plume1-pld-benison", 24, 7432, null, PartyRole.RegenHealer, 39.5f, 40.5f, 43f, RecipientJob: 19, RecipientRole: PartyRole.OffTank),
-        new("plume1-war-aquaveil", 24, 25861, null, PartyRole.RegenHealer, 45f, 46f, 49.5f, RecipientJob: 21, RecipientRole: PartyRole.MainTank),
+        new("plume1-pld-benison", 24, 7432, null, PartyRole.RegenHealer, 39.5f, 40.5f, 43f, RecipientRole: PartyRole.OffTank),
+        new("plume1-war-aquaveil", 24, 25861, null, PartyRole.RegenHealer, 45f, 46f, 49.5f, RecipientRole: PartyRole.MainTank),
         new("plume1-war-bloodwhetting", 21, 25751, null, PartyRole.MainTank, 48.7f, 49.3f, 50.9f),
         new("plume1-pld-holy-sheltron", 19, 25746, null, PartyRole.OffTank, 48.7f, 49.3f, 50.9f),
         new("sch-seraph", 28, 16545, null, PartyRole.ShieldHealer, 63.2f, 66f, 69.9f),
@@ -66,9 +67,9 @@ public sealed partial class DragonsongFight
         new("sch-indom", 28, 3583, null, PartyRole.ShieldHealer, 78.8f, 79.35f, 80.55f, 1),
         // Touchdown starts at 107. Reach PLD before Mogu splits the party at 110.72.
         // Original 15s Benison can last to 119.16; native damage still owns earlier consumption.
-        new("plume2-pld-benison", 24, 7432, null, PartyRole.RegenHealer, 108f, 109f, 110.5f, RecipientJob: 19, RecipientRole: PartyRole.OffTank),
-        new("plume2-war-benison", 24, 7432, null, PartyRole.RegenHealer, 111f, 112f, 117.8f, RecipientJob: 21, RecipientRole: PartyRole.MainTank),
-        new("plume2-war-aquaveil", 24, 25861, null, PartyRole.RegenHealer, 112.5f, 114f, 118.3f, RecipientJob: 21, RecipientRole: PartyRole.MainTank),
+        new("plume2-pld-benison", 24, 7432, null, PartyRole.RegenHealer, 108f, 109f, 110.5f, RecipientRole: PartyRole.OffTank),
+        new("plume2-war-benison", 24, 7432, null, PartyRole.RegenHealer, 111f, 112f, 117.8f, RecipientRole: PartyRole.MainTank),
+        new("plume2-war-aquaveil", 24, 25861, null, PartyRole.RegenHealer, 112.5f, 114f, 118.3f, RecipientRole: PartyRole.MainTank),
         new("plume2-pld-bulwark", 19, 22, null, PartyRole.OffTank, 114f, 115f, 116.5f),
         new("plume2-pld-holy-sheltron", 19, 25746, null, PartyRole.OffTank, 116.8f, 117.5f, 118.4f),
         new("plume2-war-bloodwhetting", 21, 25751, null, PartyRole.MainTank, 116.8f, 117.5f, 118.4f),
@@ -150,10 +151,14 @@ public sealed partial class DragonsongFight
         var owner = world.Party.AllMembers().Where(actor => P6JobMatches(step, actor) && P6OwnerEligible(world, ActionActorSnapshot.Capture(actor)))
             .OrderBy(actor => (actor as ISimPartyMember)?.Role == world.Party.SwapJobSeat(step.Role) ? 0 : 1)
             .ThenBy(actor => (actor as ISimPartyMember)?.Role).FirstOrDefault();
-        var recipient = step.RecipientJob == 0 ? owner : world.Party.AllMembers()
-            .Where(actor => P6Job(actor) == step.RecipientJob && ActionActorSnapshot.Capture(actor) is { IsCurrent: true })
-            .OrderBy(actor => (actor as ISimPartyMember)?.Role == step.RecipientRole ? 0 : 1)
-            .ThenBy(actor => (actor as ISimPartyMember)?.Role).FirstOrDefault();
+        // Plume bait follows the mechanic seat. The historical WAR/PLD keys identify timing only.
+        var recipient = owner;
+        if (step.RecipientRole is { } role)
+        {
+            recipient = world.Party.Get(role);
+            if (!role.IsTank() || recipient == null || CombatJobCatalog.Find(P6Job(recipient))?.Role != "tank" ||
+                ActionActorSnapshot.Capture(recipient) is not { IsCurrent: true }) recipient = null;
+        }
         return new(step, owner == null ? null : ActionActorSnapshot.Capture(owner), step.Action != 0 ? step.Action :
             owner == null ? 0 : Kit.For(P6Job(owner), step.Move!.Value)!.ActionId,
             recipient == null ? null : ActionActorSnapshot.Capture(recipient));
@@ -161,7 +166,8 @@ public sealed partial class DragonsongFight
 
     private static bool P6RecipientCurrent(SimWorld world, P6SupportEntry entry)
         => entry.Recipient is { IsCurrent: true } recipient && world.Party.AllMembers().Contains(recipient.Actor) &&
-            (entry.Step.RecipientJob == 0 || P6Job(recipient.Actor) == entry.Step.RecipientJob);
+            (entry.Step.RecipientRole is not { } role ||
+             ReferenceEquals(world.Party.Get(role), recipient.Actor) && P6Job(recipient.Actor) == entry.RecipientJob);
 
     // Shared with the legal player input route. Never silently replace the frozen recipient.
     internal bool TryP6SupportTarget(SimWorld world, SimCharacter source, P6SupportEntry entry,
@@ -206,7 +212,7 @@ public sealed partial class DragonsongFight
     {
         Revision = p6SupportRevision, RosterRevision = p6SupportRosterRevision, p6PlanCancelled, NativeCastEndDeviation = p6ObservedCastEndDeviation,
         Entries = p6SupportEntries.Select(e => new { e.Step.Key, e.Action, e.Step.From, e.Step.Preferred, e.Step.Until, e.Step.PreparationGcd,
-            Actor = e.Owner?.EntityId, Recipient = e.Recipient?.EntityId, e.Step.RecipientJob, State = e.State.ToString(), e.Reason, e.SubmittedAt, e.ConfirmedAt, e.EstimatedClip, e.GroundPosition }).ToArray(),
+            Actor = e.Owner?.EntityId, Recipient = e.Recipient?.EntityId, e.RecipientJob, State = e.State.ToString(), e.Reason, e.SubmittedAt, e.ConfirmedAt, e.EstimatedClip, e.GroundPosition }).ToArray(),
     };
 
     private bool P6PlanClock(SimWorld world, out float now)

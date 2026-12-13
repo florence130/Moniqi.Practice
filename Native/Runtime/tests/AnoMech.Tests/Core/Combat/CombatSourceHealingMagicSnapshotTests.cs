@@ -74,6 +74,21 @@ public sealed class CombatSourceHealingMagicSnapshotTests
         Assert.That(Last("CURE"), Is.EqualTo((uint)(baseline * 1.1m)).Within(1));
     }
 
+    [TestCase((ushort)317, false)]
+    [TestCase((ushort)1875, false)]
+    [TestCase((ushort)317, true)]
+    public void OwnedLevel100FairyBonusEndsAtZeroWithTheSameProviderCheck(ushort status, bool wrongSource)
+    {
+        var owned = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true) { EdenPartyBarriers = true };
+        Assert.That(owned.TryBind(caster, out var recipient), Is.True);
+        Gain(.007217407f, status);
+        var native = fake.BattleCharas.Find(source.EntityId)!;
+        var key = native.Statuses.Keys.Single(k => k.StatusId == status);
+        native.Statuses[key] = native.Statuses[key] with { RemainingTime = 0, SourceEntityId = wrongSource ? source.EntityId : provider.EntityId };
+        if (wrongSource) Assert.Throws<InvalidOperationException>(() => owned.ReadSourceHealingMagicEffects(recipient!));
+        else Assert.That(owned.ReadSourceHealingMagicEffects(recipient!), Is.Empty);
+    }
+
     [TestCase(false, false)]
     [TestCase(true, true)]
     public void ExpiredFairyMagicStillRequiresTheSelectedEncounterAndMatchingProvider(bool selected, bool incorrectProvider)

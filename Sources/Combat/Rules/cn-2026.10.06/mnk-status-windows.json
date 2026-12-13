@@ -1,0 +1,11 @@
+{
+  "Profile": "cn-2026.10.06-mnk-owned-status-windows-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-all-jobs-linked-actions-v2.json Action7395/25766; source resourceAbility application scheduler",
+  "MaximumNativeLevel": 90,
+  "Rules": [
+    { "ActionId": 7395, "Resource": "RIDDLE_OF_FIRE", "MinimumLevel": 68, "Duration": 20, "SourceDuration": 20.72 },
+    { "ActionId": 25766, "Resource": "RIDDLE_OF_WIND", "MinimumLevel": 72, "Duration": 15, "SourceDuration": 15.78 }
+  ]
+}

@@ -13,7 +13,7 @@ public sealed class NpcComboRotationTests
         var state = new NpcComboRotation();
         for (var i = 0; i < ids.Length; i++)
         {
-            var plan = state.Preview(job, 90, i * 2.5, true);
+            var plan = state.Preview(job, 90, i * 2.5);
             Assert.That(plan.Supported, Is.True, plan.Reason);
             Assert.That(plan.Action.ActionId, Is.EqualTo(ids[i]));
             Assert.That(plan.Action.Potency, Is.EqualTo(potency[i]));
@@ -35,7 +35,7 @@ public sealed class NpcComboRotationTests
         var state = new NpcComboRotation();
         for (var i = 0; i < 5; i++)
         {
-            var p = state.Preview(22, 90, i * 2.5, true);
+            var p = state.Preview(22, 90, i * 2.5);
             Assert.That(state.Commit(p, p.PreparedAt), Is.True);
         }
         var revision = state.Revision;
@@ -77,7 +77,7 @@ public sealed class NpcComboRotationTests
     public void DraconianFireExpiresAtThirtySecondsWithoutConsumingCanceledStarter()
     {
         var state = new NpcComboRotation();
-        for (var i = 0; i < 5; i++) Assert.That(state.Commit(state.Preview(22, 90, i * 2.5, false), i * 2.5), Is.True);
+        for (var i = 0; i < 5; i++) Assert.That(state.Commit(state.Preview(22, 90, i * 2.5), i * 2.5), Is.True);
         Assert.That(state.DraconianFireExpiresAt, Is.EqualTo(40));
         Assert.That(state.Preview(22, 90, 39.99).Action.ActionId, Is.EqualTo(16479));
         var expired = state.Preview(22, 90, 40);
@@ -86,16 +86,26 @@ public sealed class NpcComboRotationTests
     }
 
     [Test]
-    public void UnknownFlankRejectsWithoutAdvancingAndActualFlankChangesOnlySelectedPotency()
+    public void SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence()
+    {
+        Assert.That(NpcCombatPresets.TryGet(20, out var monk), Is.True);
+        var state = new NpcOrdinaryState();
+        Assert.That(state.Commit(state.Prepare(monk!, elapsedSeconds: 0)), Is.True);
+        Assert.That(state.Commit(state.Prepare(monk!, elapsedSeconds: 2)), Is.True);
+        var snap = state.Prepare(monk!, elapsedSeconds: 4);
+        Assert.That(snap.ActionId, Is.EqualTo(56));
+        Assert.That(NpcOrdinaryState.TryGetFallbackSpec(snap, out var spec, out var reason), Is.True, reason);
+        Assert.That(spec!.Effects.Single().PotencyExpression, Is.EqualTo("330"));
+    }
+
+    [Test]
+    public void FangAndClawGetsItsFlankPotencyWithoutAPose()
     {
         var state = new NpcComboRotation();
         for (var i = 0; i < 3; i++) Assert.That(state.Commit(state.Preview(22, 90, i * 2.5), i * 2.5), Is.True);
-        var unknown = state.Preview(22, 90, 7.5);
-        Assert.That(unknown.Supported, Is.False);
-        Assert.That(state.Commit(unknown, 7.5), Is.False);
-        Assert.That(NpcComboRotation.TryGetSpec(unknown, out _), Is.False);
-        Assert.That(state.Preview(22, 90, 7.5, false).Action.Potency, Is.EqualTo(260));
-        Assert.That(state.Preview(22, 90, 7.5, true).Action.Potency, Is.EqualTo(300));
+        var fang = state.Preview(22, 90, 7.5);
+        Assert.That(fang.Supported, Is.True);
+        Assert.That(fang.Action.Potency, Is.EqualTo(300));
         Assert.That(state.Revision, Is.EqualTo(3));
     }
 
@@ -161,7 +171,7 @@ public sealed class NpcComboRotationTests
             var state = new NpcComboRotation();
             for (var i = 0; i < 7; i++)
             {
-                var plan = state.Preview(job, 90, i * 2.5, true);
+                var plan = state.Preview(job, 90, i * 2.5);
                 Assert.That(NpcComboRotation.TryGetSpec(plan, out var spec), Is.True);
                 var row = rows[plan.Action.ActionId];
                 Assert.That(spec!.Effects.Single().Source.RawExpression, Is.EqualTo(row.GetProperty("DescriptionMacro").GetString()));

@@ -11,13 +11,13 @@ namespace AnoMech.Scenarios.Fru.P3UltimateRelativity;
 
 public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativityState>
 {
-    public string Name => "NA";
-    public string Group => "NA";
+    public string Name => "国服 · 黄灯基准";
+    public string Group => "CN";
 
     private const float S = 1f / 2.358f;
 
-    private static readonly PartyRole[] DpsPriority = [PartyRole.CasterDps, PartyRole.PhysRangedDps, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB];
-    private static readonly PartyRole[] SupportPriority = [PartyRole.ShieldHealer, PartyRole.RegenHealer, PartyRole.MainTank, PartyRole.OffTank];
+    private static readonly PartyRole[] DpsPriority = [PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
+    private static readonly PartyRole[] SupportPriority = [PartyRole.MainTank, PartyRole.OffTank, PartyRole.RegenHealer, PartyRole.ShieldHealer];
 
     private FruP3UltimateRelativityState state = null!;
 
@@ -25,6 +25,8 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
     {
         state = stateParam;
         var ai = new AiManager(world);
+        world.Teaching.Explain(AssignAt, 39.2f, "时间压缩 · 绝", "短、中、长计时，另有冰点名。", role => role == state.IceHolder
+            ? "冰点名，处理冰和沙漏，回溯前朝外。" : $"第 {FireWave(state.Debuff(role)) + 1} 轮放火，其余轮引沙漏，回溯前朝外。");
         ai.Move(1f, () => ByRole(CenterSpot), arrivalTime: AssignAt,
             useArrivalTime: member => FruPositioning.CanTimeRecordedCast(world, member),
             castWindowEnd: member => FruPositioning.CanTimeRecordedCast(world, member) ? AssignAt : null);
@@ -36,7 +38,25 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
         LeaveLaserNowOthersArriveBy(ai, 38.7f, 1, role => FireSpot(role, 2), arrivalTime: FireAt(2));
         MoveAfterFire(ai, 2, 45f, LaserHitAt(2, 0));
         LeaveLaserNowOthersArriveBy(ai, 49.1f, 2, CenterSpot, arrivalTime: 51f);
-        world.Events.Add(51f, () => FaceOutwardForShadoweye(world));
+        const float faceAt = 51f;
+        const float turnLead = 1f;
+        world.Events.Add(faceAt - turnLead, () =>
+        {
+            if (world.Party.Player is not { } player || !world.Party.IsBotDriven(player)) return;
+            var outward = Direction(player.Role);
+            player.PrepareAiFacing(MathF.Atan2(outward.X, outward.Z), turnLead, StunAt - faceAt + .25f);
+        });
+        world.Events.Add(faceAt, () => FaceOutwardForShadoweye(world));
+        world.Events.Add(StunAt - .15f, () =>
+        {
+            if (world.Party.Player is { } player && world.Party.IsBotDriven(player))
+                TurnPlayerOutward(player, .4f);
+        });
+        world.Events.Add(StunAt, () =>
+        {
+            if (world.Party.Player is { } player && world.Party.IsBotDriven(player))
+                TurnPlayerOutward(player, .25f);
+        });
         ai.Move(StunEndAt + 0.1f, () => ByRole(role => Direction(role) * 0.5f), arrivalTime: 59.2f);
     }
 
@@ -62,8 +82,19 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
             if (world.Party.Get(role) is { } member && member.IsAlive() && world.Party.IsBotDriven(member))
             {
                 member.StopMoving();
-                member.Face(member.Position + Direction(role) * 100f);
+                if (member is SimPlayer player) TurnPlayerOutward(player, StunAt - 51f + .25f);
+                else member.Face(member.Position + Direction(role) * 100f);
             }
+    }
+
+    private void TurnPlayerOutward(SimPlayer player, float remaining)
+    {
+        if (!player.IsAlive() || player.MovementLocked || player.IsForcedMoving || player.ActorControl.Confused) return;
+        var outward = Direction(player.Role);
+        float rotation = MathF.Atan2(outward.X, outward.Z);
+        player.PrepareAiFacing(rotation, 0f, remaining);
+        if (player.HoldingAiFacing && MathF.Abs(MathF.IEEERemainder(player.Rotation - rotation, MathF.Tau)) > .01f)
+            player.TurnTo(rotation);
     }
 
     private int Clock(PartyRole role)
@@ -71,11 +102,11 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
         var debuff = state.Debuff(role);
         return debuff switch
         {
-            RelativityDebuff.ShortDps => IsWestOfPair(role, DpsPriority) ? 5 : 3,
+            RelativityDebuff.ShortDps => IsWestOfPair(role, DpsPriority) ? 3 : 5,
             RelativityDebuff.ShortSupport => 0,
-            RelativityDebuff.MediumDps => 2,
-            RelativityDebuff.MediumSupport => 6,
-            RelativityDebuff.LongSupport => IsWestOfPair(role, SupportPriority) ? 7 : 1,
+            RelativityDebuff.MediumDps => 6,
+            RelativityDebuff.MediumSupport => 2,
+            RelativityDebuff.LongSupport => IsWestOfPair(role, SupportPriority) ? 1 : 7,
             _ => 4,
         };
     }

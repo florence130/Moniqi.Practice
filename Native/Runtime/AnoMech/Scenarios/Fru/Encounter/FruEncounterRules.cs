@@ -102,11 +102,13 @@ public sealed class FruEncounterRules
         return taken;
     }
 
+    internal static bool MeetsAbsoluteZeroCheck(uint health) => health * 5UL < Maximum(EdenActor.Usurper);
+
     internal uint SnapshotAbsoluteZero()
     {
         if (Phase != EdenPhase.Usurper) return 0;
         if (absoluteZeroAction == 0)
-            absoluteZeroAction = Health(new(EdenActor.Usurper)) * 5UL < Maximum(EdenActor.Usurper) ? 40333u : 40334u;
+            absoluteZeroAction = MeetsAbsoluteZeroCheck(Health(new(EdenActor.Usurper))) ? 40333u : 40334u;
         return absoluteZeroAction;
     }
 

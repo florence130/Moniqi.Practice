@@ -1,0 +1,125 @@
+{
+  "Scope": "Bounded presentation-source repair for existing P7 AkhMorn towers5/6/7hits. No encounter rule/profile/geometry/timing/RNG/HP/NPC policy changes. Reuse original prewarmed first-hit helpers for their exact subsequent rule hazards instead of resolving from a newly allocated unbound helper.",
+  "FrozenManifest": {
+    "Path": "E:\\moniqi\\Builds\\DsrP7AkhMornOwners20261027\\frozen-dsr-inputs.json",
+    "SHA256": "43C96AFACB9620CC80CDD9650D3D7FF8F6EB665706725A9017493CB9642B0CF8",
+    "CompiledInputs": 3
+  },
+  "Parent": {
+    "Snapshot": "E:\\moniqi\\Builds\\AllJobsCounterLines20261027\\source-snapshot",
+    "CheckpointSHA256": "C53EE1FC4B0BB188F4E986949958EED1BB1583F0856D24941A9435A704686988",
+    "RequiresApprovedImmediateEntry": "Canonical60 SimEnemy.TryResolveAndReleaseNow; no new Core changes."
+  },
+  "Primary": {
+    "BossModRepository": "https://github.com/awgil/ffxiv_bossmod",
+    "Commit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Files": [
+      {
+        "Path": "E:/moniqi/Sources/DSR/DSW2/P7AkhMornsEdge.cs",
+        "SHA256": "C0C7E9C024C7300998F7115B3FD8C24E421421324863F69525D53327A1A27FA4"
+      },
+      {
+        "Path": "E:/moniqi/Sources/DSR/DSW2/DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "E:/moniqi/Sources/DSR/DSW2/DSW2States.cs",
+        "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+      },
+      {
+        "Path": "E:/moniqi/Sources/DSR/actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      }
+    ],
+    "Contracts": [
+      "DSW2Enums29452/29453/29454 identify Helper->self6.7cast/radius4first towers;28054/28055 are Helper->self no-cast radius4secondary hits. Installed mapped Source9020 equals0x233Cfor all five actions.",
+      "P7AkhMornsEdge.OnCastStarted adds towers from actual first caster positions. OnEventCast counts first29454and rest28055on the same continuing mechanic. DSW2States retains the tower component over all5/6/7hits and only deactivates after the terminal count.",
+      "The existing current rule already generates all three tower lanes and all5/6/7hits at fixed anchors; those existing exact Hazard instances and original first-helper objects are the ownership authority. Stable owned runtime source reuse is not a measured retail server entity-ID allocation claim."
+    ]
+  },
+  "Defect": {
+    "StaticPath": "DsrHazardActors prewarms only29452..29454;28054/55 lack a hazard-source binding. Their Resolve formerly reached DsrScenario generic source allocation in that same frame, so original incoming Prepare saw an unbound source, often with no native packet before loading.",
+    "RedFixture": {
+      "Path": "E:\\moniqi\\Builds\\DsrP7AkhMornOwners20261027\\results\\before.trx",
+      "SHA256": "E62038BF0677E5A570290713BD71DDC1B4DCF2DAA061C72A73E43EE61F995348",
+      "MeaningfulSourceFailures": 2,
+      "Details": "With12-frame pending native binding, first5and6hit-group cases fail because followup Prepare contexts have Bound=false. The third initial fixture stopped at250.5while existing last rule hit is250.6; this is a fixture-window error, not another mechanism red. Corrected through251.1covers all7hits in the green final run. Old failure artifact retained unchanged."
+    }
+  },
+  "Implementation": {
+    "Files": [
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrAkhMornTowerScene.cs",
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs",
+      "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrAkhMornTowerSourceTests.cs"
+    ],
+    "Grouping": "At existing first hazards, collect exact first29452/53/54and original followup28054/55by original start-object cohort, same lane position and original action semantics. Store actual Hazard object ownership, not a loose cue.At time window. No draw or new random selection.",
+    "PhysicalSource": "RetainSource reuses each original233Cinvisible-helper born by the unchanged first6.7cast preparation. Keep it through that lane original last hit+1.5using the existing generic lifetime margin. No added helper allocations, rule targets or attackable bodies.",
+    "Readiness": "Original source must be active, living, HP>0, expected233C and Proxy.Exists. Invisible helpers do not require IsModelReady or a DrawObject. Test explicitly preserves Exists=true/IsModelReady=false. Snapshot separates Bound and NativeModelReady.",
+    "FirstHit": "Unchanged existing PresentHazardCasts owns each first bar/first release. New scene never submits another first hit or changes bar duration/cast scheduling.",
+    "Followup": "Each exact original followup Resolve cue freezes original actual source/self animation target and its ResolvedHitSlots refs, then approved TryResolveAndReleaseNow invokes existing incoming Prepare exactly once and releases its real no-cast action inline. It does not create a new sheet cast,0.3tail or late snapshot. Global0.3constants remain unchanged. Native request/HP timing versus actual audiovisual impact remains uncalibrated; this is not an A/V timing acceptance.",
+    "Misses": "Unbound/dead original source suppresses default allocation/fallback and records UnreadyAtOriginalCue. A pending original handler records HandlerRejected without cancelling/replacing it. No replay when binding returns; genuinely later original cues may still fire once if their source has since become ready. Uncertain external owner never triggers a fallback packet.",
+    "Cleanup": "Generic original source retires only after original last hit+1.5. Phase/run cleanup explicitly Casting.Despawn before Despawn on every active retained first helper, then clears metadata; default SimNpc.Despawn also guards the native termination against a live bar. No raw flags, appearance assumptions or persistent-ground guesses."
+  },
+  "ExistingRuleAnchors": {
+    "FirstResolve": [
+      84.2,
+      163.0,
+      242.9
+    ],
+    "Count": [
+      5,
+      6,
+      7
+    ],
+    "SecondHitDelta": 2.2,
+    "LaterHitStep": 1.1,
+    "LastResolve": [
+      89.7,
+      169.6,
+      250.6
+    ],
+    "Note": "Existing practice rule clocks retained exactly. Some aggregate timeline labels are89.6/169.5/250.5; this batch does not retime the actual existing hazards89.7/169.6/250.6 or claim exact retail cadence. Normal/tank existing assignments/radius4 remain unchanged."
+  },
+  "Resource": {
+    "Actions": [
+      29452,
+      29453,
+      29454,
+      28054,
+      28055
+    ],
+    "SourceOID": "0x233C",
+    "SourceDecimal": 9020,
+    "ActionTimeline": 1378,
+    "Path": "chara/action/mon_sp/gimmick/monster_hanyou_hitclip_nomi_saisoku.tmb",
+    "Note": "Mapped local client action definitions. Generic gimmick TMBslots can be an insufficient native VFX-consumption channel; resource presence or request acceptance alone is not playback."
+  },
+  "Validation": {
+    "Path": "E:\\moniqi\\Builds\\DsrP7AkhMornOwners20261027\\results\\tower-final.trx",
+    "SHA256": "4D4FF85F689C78D47AE081401441657701453B7D3DCAF3379C7C21E11B19693C",
+    "Passed": 127,
+    "Failed": 0,
+    "Skipped": 0,
+    "NewCases": 16,
+    "PriorRelatedCases": 111,
+    "ClassCases": {
+      "AnoMech.Tests.DsrAkhMornTowerSourceTests": 16,
+      "AnoMech.Tests.DsrCounterGeirskogulRulesTests": 8,
+      "AnoMech.Tests.DsrCounterGeirskogulSceneTests": 13,
+      "AnoMech.Tests.DsrEncounterIncomingHookTests": 2,
+      "AnoMech.Tests.DsrHazardActorsTests": 20,
+      "AnoMech.Tests.DsrP7TransitionTests": 12,
+      "AnoMech.Tests.DsrSoulTetherRulesTests": 21,
+      "AnoMech.Tests.DsrSoulTetherSceneTests": 13,
+      "AnoMech.Tests.DsrSwordWarningTests": 13,
+      "AnoMech.Tests.EnemyActionImmediateReleaseTests": 9
+    },
+    "Boundaries": "All5/6/7groups retain exactly their three original sources and emit each followup once with self animation targets; first release is not duplicated. Normal/coarse frames, exact frozen hit recipients under preparation callback party movement, strict three-source release before failure pause, dead source, eighteen/nineteen pending frame miss versus future-cue-only binding, uncertain owner, pending handler and jump/restart/leave/direct-phase bar cleanup."
+  },
+  "AcceptanceLimits": [
+    "No actual native/client/UI writes, new runtime deployment, pixel/audio or numerical retail damage acceptance by this worker.127checks are actual sim/fake-native interface tests, not native video proof.",
+    "Full P7 audiovisual alignment against original complete gameplay/guide remains open. Existing prior video research is retained but no new action-specific onset/clip/audio inference was made here.",
+    "P6 EObj1EB683lifecycle/tick/HP and P7absorption25587/29365/25588individual clocks remain open; this batch does not guess them.",
+    "Final MornAfah28208continuing-helper ownership is not included in this bounded AkhMorn batch. No unrelated mechanics were deleted or changed."
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "Scope": "Existing P5 unbroken HolyChain original native failure presentation; additive missing action delivery only, no new numerical penalty/profile.",
+  "Parent": "Full frozen51 plus complete frozen first-trio12 inputs; all three changed DSR parents independently match package52 AllJobsVitalWrath snapshot.",
+  "Sources": [
+    {
+      "Path": "Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5DeathScenario.cs",
+      "SHA256": "A82121F24FB8936383694061DB72DBFE4EDF3E874DF80318FB905071FBE3D2A0",
+      "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+      "Nodes": "HolyChain loops every still-active chain and both living A/B holders; NextCarrier233C at actual holder position; original Action25312. The reference adds training0.8HP and3166/180s; those numbers are NOT imported."
+    },
+    {
+      "Path": "Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937",
+      "Nodes": "AID.HolyChain25312: Helper->self/no cast; heavy hit and damage down on unbroken chains. SID.DamageDown0xC5E/3166."
+    }
+  ],
+  "InstalledCN": {
+    "Action": {
+      "ActionId": 25312,
+      "SourceOid": 9020,
+      "ModelChara": 480,
+      "Model": 0,
+      "Name": "\u5723\u9501",
+      "CastSeconds": 0,
+      "CastType": 6,
+      "TargetArea": false,
+      "CanTargetSelf": true,
+      "CanTargetHostile": false,
+      "CanTargetParty": false,
+      "EndTimeline": 4482,
+      "EndKey": "mon_sp/gimmick/round_honookusdari_mahoukougeki",
+      "ExpandedPath": "chara/action/mon_sp/gimmick/round_honookusdari_mahoukougeki.tmb",
+      "ResourceExists": true,
+      "SHA256": "1DDD6B184E1997315B151E3AA92C2D43DA4B0C210A98120F9137AA36D8ACE043"
+    },
+    "StatusMetadataOnly": {
+      "RowId": 3166,
+      "Name": "\u4f24\u5bb3\u964d\u4f4e",
+      "Description": "\u653b\u51fb\u6240\u9020\u6210\u7684\u4f24\u5bb3\u964d\u4f4e",
+      "Icon": 215520,
+      "ParamModifier": -10,
+      "VFX": {
+        "RowId": 0,
+        "IsValid": true
+      },
+      "Log": 0,
+      "Unknown0": 0,
+      "MaxStacks": 0,
+      "ClassJobCategory": {
+        "RowId": 1,
+        "IsValid": true
+      },
+      "StatusCategory": 2,
+      "HitEffect": {
+        "RowId": 17,
+        "IsValid": true
+      },
+      "PartyListPriority": 100,
+      "CanIncreaseRewards": 0,
+      "ParamEffect": 0,
+      "TargetType": 0,
+      "Flags": 0,
+      "Flag2": 0,
+      "Unknown_70_1": 0,
+      "Unknown2": 0,
+      "LockMovement": false,
+      "Unknown3": false,
+      "LockActions": false,
+      "LockControl": false,
+      "Transfiguration": false,
+      "IsGaze": false,
+      "CanDispel": false,
+      "Unknown8": false,
+      "InflictedByActor": false,
+      "IsPermanent": false,
+      "NoLogVfx": false,
+      "Unknown5": false,
+      "CanStatusOff": false,
+      "IsFcBuff": false,
+      "Invisibility": false,
+      "Unknown6": false,
+      "Unknown_70_2": false,
+      "Unknown7": false
+    },
+    "NumericInterpretation": "No duration or multiplier is inferred from ParamModifier or generic status text."
+  },
+  "Defect": "CheckChains failed only one endpoint per pair and erased Pair state without any25312 source/action. Merely emitting a generic cue would allocate a fresh async helper and request its ActionEffect0.3s later, after strict rule failure had paused encounter progression. Both endpoints and a prebound instant original release are required.",
+  "Contract": {
+    "Rules": "BreakStretchedChains first, then freeze exactly the existing pairs still inside the unchanged32m training threshold. Before any Fail mutates Alive, emit each still-living endpoint once with copied cue position and ResolvedHitSlots=[slot]. Existing lower-slot failure records, HP/Alive semantics, Pair cleanup, Doom/spreads, existing random draws, all selectors and defaults remain unchanged. P1 CheckChains emits no new25312.",
+    "Source": "At the existing P5Finale spawn128.2, reserve eight separate unengaged untargetable invisible233C meshless helpers, one per actual slot. Existing ten Finale carriers and original three bodies are untouched and remain separately listed. These helpers never enter encounter.Actors or combat target lists.",
+    "Release": "Only exact HolyChainFailure25312 cues with one matching actual endpoint are accepted while the original Finale owner is alive. Require current source233C/Proxy.Exists/living target and installed action CastSeconds0. Snap source to the original frozen failure position; animation target is actual source itself per CN CanTargetSelf; Area and visual hitset are frozen to the one actual party object. Preserve shared PrepareExternalResponse hook exactly once. Use EnemyAction with no CastSecondsOverride so installed zero cast invokes existing Resolve and NativeActionEffect inline before world.Fail propagates. This sends the real25312 action whose installed End4482 TMB exists, not a generic status/lockon marker substitute.",
+    "NumericBoundary": "The ActionEffect carries ordinary ActionMarker25312 with actual hitlist; no damage/healing/3166 status entries or invented HP values. Existing strict failure continues to kill the original lower endpoint by its existing failure path; protected practice continues to record mistakes without HP mutation. Generic CN3166 description and ParamModifier do not calibrate its outgoing multiplier or180s duration. Original80%HP/180s and mitigation response remain explicit missing numerical penalty work.",
+    "Lifetime": "Track attempted cue identities before submission. No death/late spawn/fresh fallback/retry; unknown throws also retain attempted identity. A carrier missing at the original failure records an explicit unready miss and stays missed if it binds later. Eight source owners retire with existing Finale146.7; Clear/jump/restart/leave drops them immediately and cannot emit old actions."
+  },
+  "Timing": {
+    "CurrentPracticeFailureAt": 137.7,
+    "AuthorRelativeDeathAt": 36.18,
+    "CurrentPracticeRelativeDeathAt": 37.0,
+    "AuthorToExistingProfileDifference": 0.82,
+    "Interpretation": "Existing legacy137.7 and all original hit clocks remain exact; copied source author relative36.18 is NOT claimed equal to this practice anchor. No A/V/video-correct absolute timing has been established.",
+    "NativeRequest": "25312 has actual zero cast, so this newly missing action submits inline on observed original failure frame, with normal frame overshoot. No shared0.3constant or pre-existing action timing is changed. Inline submission solves swallowed failure delivery, not retail visual/audio onset or impact calibration."
+  },
+  "Validation": {
+    "Passed": 56,
+    "New": 13,
+    "Adjacent": 43,
+    "Classes": [
+      "AnoMech.Tests.DsrBurningChainBreakTests",
+      "AnoMech.Tests.DsrP5FinaleSceneTests",
+      "AnoMech.Tests.DsrP5HolyChainPresentationTests",
+      "AnoMech.Tests.DsrWrathLegacySeedTests"
+    ],
+    "TRX": "E:\\moniqi\\Builds\\DsrP5HolyChain20261027\\results\\holy-chain-freeze.trx",
+    "SHA256": "B741C5415D63D147296345BD4BE6139836CB78B24ADCB37C599ED8B5F843E393",
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5HolyChain20261027\\results\\holy-chain-before.trx",
+      "SHA256": "172984C1FB7E2D76447C544D356B5945550DAB34DF319816B3EF8862764F5694",
+      "Failed": 2,
+      "Reason": "Existing P5 strict/protected CheckChains emits zero25312 cues, so each expected eight-endpoint native release chain fails before implementation."
+    },
+    "Scope": "Strict/protected0.05/0.7s; original self-animation target and actual targetlist; onceprepare/native release before failurepause; broken/dead/unready source; no late replay; naturalretire/jump/restart/leave; old ten-carrier finale and two-phase32m chain semantics; all six original legacy RNG signatures."
+  },
+  "NativeAcceptance": "Pending root deployment. Fake native boundary receives exact ActionEffect source/animation target/actual endpoints on strict failure frame, but does not prove actual client TMB/VFX/audio consumption, pixels or normalclear. Existing helper native timeline channels have sampling limitations; lack of a sampled gimmick clip alone is not proof of failed FX.",
+  "RootReadback": "Existing activeDsr.P5FinaleSceneSnapshot now contains HolyChainCarriers(Slot,EntityId,Active) and HolyChainAttempts(Sequence,At,TargetSlot,SourceEntityAtAttempt,TargetEntityAtAttempt,Submitted,UnreadyAtOriginalFailure). Submitted is a request-return observation, not native effect consumption. Stable entity-at-attempt values survive retirement; live carrier EntityId becomes0 normally after teardown.",
+  "NextNativeWindow": "Protected P5 existing137.7 failure (through148 for146.7 retirement). With next-run-npc-ai=false actual positions remain responsible for real chain breaks/hits; never force an unbroken pair just to get eight. Join the original surviving unresolved living endpoints to eight prewarmed source owners as applicable; inspect actual source logs/native effect readback if available and cleanup on leave. No new client driver or repeated audit tool is added.",
+  "FrozenManifestSHA256": "AD3716E383B4A1F910E19A3DE60ED2E27094CF0768AB6674F52E529CE4595B92"
+}

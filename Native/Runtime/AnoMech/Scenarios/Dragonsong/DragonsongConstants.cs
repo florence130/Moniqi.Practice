@@ -276,6 +276,7 @@ public static class DragonsongConstants
         public const uint TrinityBoth = 28065;
         public const uint AkhMornsEdge = 28051;
         public const uint AkhMornsEdgeTower = 29452;
+        public const uint AkhMornsEdgeSecondTower = 29453;
         public const uint AkhMornsEdgeTankTower = 29454;
         public const uint AkhMornsEdgeTowerRest = 28054;
         public const uint AkhMornsEdgeTankTowerRest = 28055;
@@ -356,6 +357,8 @@ public static class DragonsongConstants
         public const uint ImperialGlory = 13584;
         // P2's copies of the two lines (P5 uses 13584/13585; the voices are the same).
         public const uint ImperialGloryP2 = 13582;
+        public const uint SummonRoundTable = 2545;
+        public const uint AscalonDragonEye = 2546;
         // The P6-P7 interlude (moeshen p7a, video 2's chat): Alphinaud's "埃斯蒂尼安阁下！", Estinien's
         // cry, then Alphinaud.
         public const uint CallEstinien = 13590;

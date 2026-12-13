@@ -1,0 +1,12 @@
+{
+  "id": "cn-2026.10.06-shell7.5-additions-v1",
+  "revision": 1,
+  "sourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "sourcePatch": "7.5",
+  "cnBuild": "2026.10.06.0000.0000",
+  "nativeBarrierProfile": "cn-2026.10.06-healer-barriers-v2",
+  "feyUnion": {"potency":300,"gaugePerTick":10,"periodSeconds":3},
+  "jobs": ["PLD", "WAR", "DRK", "GNB", "WHM", "SCH", "AST", "SGE", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "BLM", "SMN", "RDM", "PCT"],
+  "additionalMechanisms": ["sch-fey-union-heal-tick", "whm-bell-confirmed-damage-reaction"],
+  "scope": "Additive rules with retained upstream behavior; this profile does not assert that global7.5 equals the installed CN patch. BLU is excluded by user scope."
+}

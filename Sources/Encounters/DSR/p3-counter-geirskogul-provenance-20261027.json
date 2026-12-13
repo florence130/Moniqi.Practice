@@ -1,0 +1,128 @@
+{
+  "Scope": "Adds the missing three post-counter-tower Geirskoguls to the already explicit P3Nidhogg:PinnedSoulTether profile. P3Nidhogg/default Legacy stays byte-signature compatible. No NPC skill/movement policy, HP approximation, native/UI/client mutation or main-tree writes.",
+  "FrozenManifest": {
+    "Path": "E:\\moniqi\\Builds\\DsrP3CounterLines20261027\\frozen-dsr-inputs.json",
+    "SHA256": "CEC7750DCFA47B02A531535803F59755143C8ADC4042AF8C94F9ECDF6A7B743D",
+    "CompiledInputs": 12
+  },
+  "Parent": {
+    "SoulManifestSHA256": "9DA183DBAC3FC9A87AD72682AC14CAA0D7DCF373EEBEF35C34EB66086257FDFC",
+    "Canonical59ParentAll12InputsMatch": true,
+    "StageBase": "Complete frozen56 plus exactly frozenSoul9 and its exact primary state dependency; only the12 declared files are delivered over canonical59."
+  },
+  "Primary": {
+    "AsuRepository": "https://github.com/Asunnya/AsuMech",
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "BossModRepository": "https://github.com/awgil/ffxiv_bossmod",
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Files": [
+      {
+        "Path": "E:/moniqi/Sources/Encounters/DSR/asumech-environment-reference/DsrP3NidhoggScenario.cs",
+        "SHA256": "9D727C6F824F841729B001D58D65313D55F61989CC90EBBB81A13D7EC68010FF"
+      },
+      {
+        "Path": "E:/moniqi/Sources/DSR/DSW2/P3DiveFromGrace.cs",
+        "SHA256": "ADEB13E915C9C71B45F883CB0F0EAF9F65206DC51153017B5EB31391E3109A91"
+      },
+      {
+        "Path": "E:/moniqi/Sources/DSR/DSW2/DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "E:/moniqi/Sources/DSR/actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      }
+    ],
+    "Contracts": [
+      "Asu four-tower sources already exist at78.00, cast79.06, tower resolves84.05. CastFourTowerGeirskoguls86.68 excludes exactly the original quiet tower and reuses the same other three physical casters. No new random draw.",
+      "CastGeirskogulsFrom selects ClosestMember at cast start, freezes RotationTowards and emits native26378 with4.2s bar. Its3.6s omen delay is explicitly UNVERIFIED in primary source; this caveat is retained.",
+      "ResolveSoulTethers91.10 precedes ResolveGeirskoguls91.14 by0.04seconds. Each original line source PlayEffect26378 faces its frozen rotation and applies author lethal damage; actual numbers are not calibrated or imported.",
+      "BossMod P3Geirskogul in P3DiveFromGrace.cs uses AOEShapeRect(62,4), predicts nearest target before cast and follows observed cast. Enums identify26378 as NidhoggDrake->self4.5sheet/fullwidth8.",
+      "Original author WarpOut schedules warp+2.1 then hidden+0.7. This bounded batch preserves current owned hit+3 retirement; no unverified warp/hide presentation is claimed."
+    ]
+  },
+  "VideoCrosscheck": {
+    "FullClear": "E:/moniqi/Builds/DsrAudiovisualReference20261027/momo-original-av.mp4",
+    "FullClearSHA256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+    "Frames": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-273.png",
+        "SourcePTS": 273.006067,
+        "SHA256": "7A1366CE3E15454C49FF13EF2108BA9F39C70F8FD967F1A80184E8C030DB14EA",
+        "Reviewed": true,
+        "Observation": "Counter towers/dragon bodies and impacts occupy the arena; heavy occlusion prevents independent identification of every source/target."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-277.png",
+        "SourcePTS": 277.010067,
+        "SHA256": "279B3428C33FEF0EB442CC334A1DA5DFBC83F396871474970CF3CE3BBBEC173C",
+        "Reviewed": true,
+        "Observation": "Reviewed three Geirskogul bars plus original retained bodies; this batch implements that prior missing bounded content in the explicit profile."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-281.png",
+        "SourcePTS": 281.014067,
+        "SHA256": "6E396A22E2F8824CAD89E863E4E18AAF2EC655B0E996ED553CC0EDAB547CDE22",
+        "Reviewed": true,
+        "Observation": "Large purple/red burst at the end of the tower/tether sequence; exact action/source identity is not inferred from pixels alone."
+      }
+    ],
+    "GuideFrame": {
+      "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\guide-1450.png",
+      "SHA256": "9F157F0FF44DF5E6A263B0DC7F7F4E1954FEB847B1CF2703A57ECB87040EF538",
+      "RequestedSourcePTS": 1450,
+      "ExactFramePTSNotRecorded": true,
+      "Reviewed": true,
+      "Observation": "Tessan explains four intercardinal towers requiring1..4soakers, three later closest-target line casts, and the remaining clone plus Nidhogg tethering random recipients for tanks to pick up. T1 boss/T2 clone is a strategy diagram, not an enforced server role assignment."
+    },
+    "Guide": "E:/moniqi/Builds/DsrAudiovisualReference20261027/tessan-guide-original-480p.mp4",
+    "Interpretation": "Actual reviewed Momo277.010067 frame shows three Geirskogul bars and retained bodies. Tessan diagram explicitly explains three closest-target lines after four counter towers. This supports missing content, not an exact retail phase-zero/cast or SFX/VFX onset. Prior Soul provenance saying these three lines are missing is superseded only for this new bounded profile. No native/pixel/audio acceptance."
+  },
+  "PracticeMapping": {
+    "SourceSoul": 91.1,
+    "CurrentSoulUnchanged": 91.2,
+    "SourceCast": 86.68,
+    "CurrentCast": 86.78,
+    "SourceLineHit": 91.14,
+    "CurrentLineHit": 91.24,
+    "BarSeconds": 4.2,
+    "NominalBarEnd": 90.98,
+    "BarEndToRelease": 0.26,
+    "OmenSecondsUnverified": 3.6,
+    "Geometry": "Current original counter-tower radius12 and current list/bearings/counts retained. Author positions11.31 and whole-phase RNG stream are not substituted. Actual retained source pose is observed before target lock; current62length/fullwidth8line geometry is additive in explicit profile only.",
+    "FrameBoundary": "Rule engine uses existing0.025subticks. Native bar is a once-only4.2second request at the first usable frame in its original window; BarSubmittedAt exposes actual availability delay. No backdated native delivery, exact zero frame delay or exact retail bar clock claimed. Native bar can be late under coarse/model-loading frames; original91.24hit remains fixed and releases inline, not artificially delayed to finish the late native bar."
+  },
+  "Implementation": {
+    "Sources": "Reuse the exact three non-quiet26391..26394Hazard-owned313E bodies; retain through91.24+3, coexist with exact quiet Soul source. Generic actors do not allocate duplicate313E for these new26378hazards. Presentation-only source identity does not add a combat actor or change targetability.",
+    "Rules": "Closest living member at cast start, deterministic slot tie-break, then locked direction. Actual living rectangular hits may include the bait target and collateral/intersections. All three hit snapshots freeze together before first strict failure; Soul snapshot remains independent at its earlier91.2. Dead original source cancels only own line, no reselection.",
+    "CoreEntry": "SimEnemy.TryResolveAndReleaseNow -> EnemyActionHandler.TryResolveAndReleaseNow uses the existing Resolve->Release/target ordering/indexed confirmations/external response path. It bypasses sheet cast, bar and action resolve/release scheduler only; any normal impact scheduling remains as existing pipeline. Rejects dead/unbound/inactive source or any pending handler cast/release or reentrant call without cancellation. Bool means accepted attempt, never native consumption proof.",
+    "OnceAndResponse": "At original Resolve cue freeze actual source object, actual self animation target and already-resolved actual party hit refs. Shared incoming PrepareExternalResponse invokes once on this original cue; no later hit/numeric quote. Uncertain external owner suppresses native fallback and is not replayed. Source pending/unready at original cue or handler rejection is recorded as a miss; no new source/fallback/late replay.",
+    "Cleanup": "Manual native bars are explicitly cancelled on source death; no repeated cancellation. Original retained sources retire under existing hit+3 lifecycle and are cleared for direct phase/jump/restart/leave. No timer/geometry/RNG/default changes."
+  },
+  "OriginalActionResource": {
+    "Action": 26378,
+    "OriginalSelfSourceOID": "0x313E",
+    "ActionTimeline": 3203,
+    "TimelineKey": "mon_sp/[SKL_ID]/mon_sp003",
+    "ResolvedOriginalSkeleton": "m0711",
+    "ReleasePath": "chara/action/mon_sp/m0711/mon_sp003.tmb",
+    "CastPath": "chara/action/battle/mon_sp_a_start.tmb",
+    "CastLoop": "chara/action/battle/mon_sp_a_loop.tmb",
+    "CastEffect": "vfx/common/eff/mon_eisyo03t.avfx",
+    "Source": "Existing Sources/DSR/actions.json mapped extraction; malformed display-name encoding is not used as identity. Resource existence is not native playback proof."
+  },
+  "Validation": {
+    "Path": "E:\\moniqi\\Builds\\DsrP3CounterLines20261027\\results\\counter-final.trx",
+    "SHA256": "69BB95A5645194628FBE9EED81A0E6F26DBE2093EBB151CBF748BAC15F764E06",
+    "Passed": 173,
+    "Failed": 0,
+    "Skipped": 0,
+    "Counting": "30 new = 21 counter-line + 9 immediate Core entry;104 prior Soul/adjacent +39 existing incoming. Earlier9 are included once."
+  },
+  "Remaining": [
+    "This batch and previous Soul profile still await actual native source/bar/release/tether/cleanup observations; bool/request/fake interface assertions are not native packet or timeline acceptance.",
+    "Exact retail phase timing, target distribution, tower radius/bearing mapping, whole-phase source RNG and transfer/line damage amounts remain uncalibrated. Existing Legacy rules are preserved.",
+    "Manual native4.2bar and original cue separate correctly; actual VFX/SFX onset/duration/cadence and immediate-release visuals need actual client plus original video comparison. Shared0.3offset is unchanged.",
+    "Original tower-body appear/warp/hide exact lifecycle and whole P3 normal-clear remain open. No raw flags or animation duration guessing."
+  ]
+}

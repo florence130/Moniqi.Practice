@@ -40,7 +40,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
     private SimWorld world = null!;
     private DragonsongP5DeathOfTheHeavensState state = null!;
     private readonly DragonsongHelpers helpers = new();
-    private SimEnemy? thordan, guerrique, zephirin, vedrfolnir, darkscale, vidofnir, charibert, noudenet;
+    private SimEnemy? thordan, grinnaux, guerrique, zephirin, vedrfolnir, darkscale, vidofnir, charibert, noudenet;
     private readonly List<SimEnemy?> meteors = [];
     private readonly Dictionary<SimEnemy, SimEventObject> fallingMeteors = [];
     private readonly Dictionary<SimEnemy, long> meteorLives = [];
@@ -64,9 +64,8 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
     private DragonsongP5DeathOfTheHeavensAi? selectedStrategy;
     public bool CanComplete => !healthGated;
 
-    public static Vector3 Guerrique(DragonsongP5DeathOfTheHeavensState s) => new(s.GuerriqueSide * GuerriqueOffset, 0, 0);
-    public static IEnumerable<Vector3> Cleanses(DragonsongP5DeathOfTheHeavensState s) => s.CleanseBearings.Select(b => Bearing(b, CleanseRadius));
-    public static Vector3 Eye(DragonsongP5DeathOfTheHeavensState s) => Cleanses(s).ElementAt(s.EyeCleanse);
+    public static Vector3 Guerrique(DragonsongP5DeathOfTheHeavensState s) => s.Orient(new(s.GuerriqueSide * GuerriqueOffset, 0, 0));
+    public static Vector3 Eye(DragonsongP5DeathOfTheHeavensState s) => Bearing(s.EyeBearing, 40f);
     public static Vector3 ThordanAtEdge(DragonsongP5DeathOfTheHeavensState s) => Bearing(s.ThordanBearing, ThordanRadius);
 
     public void Run(SimWorld worldParam, int? selectedAi)
@@ -78,6 +77,8 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         meteorLives.Clear(); defeatedMeteors.Clear();
         selectedStrategy = null;
         state = new DragonsongP5DeathOfTheHeavensState(world.Rng, overrides);
+        world.Teaching.Explain(DoomAt, DoomExpiresAt - DoomAt, "死刻 · 死亡宣告", "四人有宣告，四人无宣告。", role => state.Dooms.Contains(role)
+            ? "有宣告，躲地震和直线，击退落白圈。" : "无宣告，让出白圈。");
         twisters.Clear(); chains.Clear(); struck.Clear(); edges.Clear();
         twistersUp = salvationWindow = false;
         activeCleanses.Clear();
@@ -99,7 +100,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
             .Own(BNpcBaseId.Vidofnir, () => vidofnir, ActionId.WingsOfSalvation)
             .Own(BNpcBaseId.SerCharibert, () => charibert, ActionId.Heavensflame)
             .Own(BNpcBaseId.SerNoudenet, () => noudenet, ActionId.HolyMeteor)
-            .CastsItself(BNpcBaseId.SerGrinnaux, ActionId.FaithUnmoving)
+            .Own(BNpcBaseId.SerGrinnaux, () => grinnaux, ActionId.FaithUnmoving)
             .Play(world, DragonsongChoreography.P5, offset: 80f, from: 80f, to: 158f);
         DragonsongFight.Clock(world, 80f);
         if (!healthGated) DragonsongAutoAttack.Swings(world, () => thordan, DragonsongAutoAttack.Id.KingThordan, PartyRole.MainTank, DragonsongAutoAttack.Times.P5Thordan, offset: 80f, from: 80f);
@@ -123,14 +124,16 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         world.Events.Add(UntargetableAt, () => thordan?.SetTargetable(false));
         world.Events.Add(JumpOutAt + JumpOutFadedAfter, () => DragonsongChoreography.Stage.Hide(thordan));
         // As in Wrath, video 2 (P5 84.5-92.5): with the cast the knights stand around him, leap away with
-        // him, and come back at their own spots; the dragons stay by the rim.
+        // him, and return at their attack positions.
         world.Events.Add(DeathCastAt, Summon);
-        world.Events.Add(UntargetableAt, () => { foreach (var a in Summoned) DragonsongChoreography.Stage.Hide(a); });
+        world.Events.Add(UntargetableAt, () => { foreach (var a in Summoned) DragonsongChoreography.Stage.Hide(a);
+            foreach (var dragon in new[] { vedrfolnir, darkscale, vidofnir }) DragonsongChoreography.Stage.Hide(dragon); });
         world.Events.Add(UntargetableAt + 1.2f, () => { foreach (var (a, at) in edges) a.SetPosition(at); });
-        world.Events.Add(14.1f,() => { foreach (var a in new[] { guerrique, zephirin }) stage.Reveal(a); });
-        world.Events.Add(32.5f, () => { stage.Reveal(charibert); stage.Reveal(noudenet); });
+        world.Events.Add(14.1f, () => stage.Reveal(guerrique));
+        world.Events.Add(DeathstormAt - .5f, () => { foreach (var a in new[] { zephirin, vedrfolnir, darkscale, vidofnir }) stage.Reveal(a); });
+        world.Events.Add(32.5f, () => { stage.Reveal(charibert); stage.Reveal(noudenet); stage.Reveal(grinnaux); });
         world.Events.Add(32.7f, () => { foreach (var a in new[] { guerrique, zephirin, vedrfolnir, darkscale }) a?.FadeOut(); });
-        world.Events.Add(43.6f, () => { foreach (var a in new[] { vidofnir, charibert, noudenet }) a?.FadeOut(); });
+        world.Events.Add(43.6f, () => { foreach (var a in new[] { vidofnir, charibert, noudenet, grinnaux }) a?.FadeOut(); });
         world.Events.Add(DeathstormAt, () => darkscale?.Cast(Actions.Deathstorm));
         world.Events.Add(DoomAt, () => { foreach (var role in state.Dooms) Member(role)?.AddStatus(StatusId.Doom, DoomExpiresAt - DoomAt + 1f); });
         world.Events.Add(DoomExpiresAt, () =>
@@ -178,18 +181,24 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         world.Events.Add(CleanseCastAt, () =>
         {
             salvationWindow = true;
-            foreach (var at in Cleanses(state)) salvationCasters.At(at)?.Cast(Actions.WingsOfSalvationAoe, at);
+            var baits = world.Party.ActiveMembers().Where(m => m.IsAlive() && !m.HasStatus(StatusId.Doom))
+                .Select(m => DragonsongHelpers.Flat(m.Position)).ToArray();
+            selectedStrategy?.ObserveSalvation(baits);
+            foreach (var at in baits) salvationCasters.At(at)?.Cast(Actions.WingsOfSalvationAoe, at);
         });
         world.Events.Add(CleansesEndAt, ClearSalvation);
 
         world.Events.Add(IconsAt, Icons);
         world.Events.Add(HeavensflameCastAt, () => charibert?.Cast(Actions.Heavensflame));
         world.Events.Add(GazeCastAt, () => thordan?.Cast(Actions.DragonsGaze));
-        world.Events.Add(FaithUnmovingCastAt, () => stage.Actor(BNpcBaseId.SerGrinnaux)?.Cast(Actions.FaithUnmoving));
+        world.Events.Add(FaithUnmovingCastAt, () => grinnaux?.Cast(Actions.FaithUnmoving));
         world.Events.Add(HolyMeteorCastAt, () => noudenet?.Cast(Actions.HolyMeteor));
         world.Events.Add(ChainsAt, Chains);
         world.Events.Add(GazeAt, () =>
         {
+            // A targeted heal can turn a managed actor after the strategy's initial turn.
+            if (DragonsongFight.Of(world) is { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true })
+                selectedStrategy?.FaceAwayFromGazes(world, refreshManaged: true);
             helpers.At(Eye(state))?.Cast(Actions.DragonsGazeAoe);
             helpers.At(ThordanAtEdge(state))?.Cast(Actions.DragonsGlory);
         });
@@ -259,7 +268,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
             });
         world.Events.Add(NaiveAt, () => world.Yell(thordan, NpcYellId.Naive));
         // The surrender: he stays targetable (and takes damage) until SurrenderUntargetableAt.
-        world.Events.Add(DefeatAt, () => thordan?.Cast(Actions.Shown(ActionId.ThordanDefeated, 2f)));
+        world.Events.Add(DefeatAt, () => Actions.Surrender(thordan));
         world.Events.Add(SurrenderUntargetableAt, () => thordan?.SetTargetable(false));
         // Video 2: a white pillar takes him about 2.5s after the untargetability, as warp_start does.
         world.Events.Add(SurrenderUntargetableAt + WarpOutAfter, () => DragonsongChoreography.Stage.Hide(thordan));
@@ -348,10 +357,10 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
 
     private static float Facing(float bearing) => MathF.PI - bearing * MathF.PI / 180f;
 
-    private IEnumerable<SimEnemy> Summoned => new[] { guerrique, zephirin, charibert, noudenet }.OfType<SimEnemy>();
+    private IEnumerable<SimEnemy> Summoned => new[] { guerrique, zephirin, charibert, noudenet, grinnaux }.OfType<SimEnemy>();
 
     // Each knight stands SummonRadius out on its own side, facing him. The dragons come in at their
-    // own spots by the rim and stay there (video 2, P5 85-100).
+    // own spots by the rim before the trio departs.
     private void Summon()
     {
         foreach (var a in new[] { vedrfolnir, darkscale, vidofnir }) stage.Reveal(a);
@@ -367,21 +376,22 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
 
     private SimEnemy? Spawn(uint baseId, uint nameId, Vector3 at, float bearing, bool targetable = false)
         => DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(baseId, NameId: nameId, Level: Level, Targetable: targetable,
-            EnemyList: targetable ? EnemyListMode.Always : EnemyListMode.Never,
+            EnemyList: targetable ? EnemyListMode.Always : EnemyListMode.OnlyWhenVisible,
             Visibility: targetable ? SpawnVisibility.Visible : SpawnVisibility.HiddenUntilShown, Placement: new Placement(at, Facing(bearing))));
 
     private void Spawn()
     {
-        var side = state.GuerriqueSide;
+        var axis = state.GuerriqueBearing;
         thordan = Spawn(BNpcBaseId.KingThordanP5, BNpcNameId.KingThordan, Vector3.Zero, 0f, targetable: true);
-        guerrique = Spawn(BNpcBaseId.SerGuerrique, BNpcNameId.SerGuerrique, Guerrique(state), side > 0 ? 270f : 90f);
-        noudenet = Spawn(BNpcBaseId.SerNoudenet, BNpcNameId.SerNoudenet, new Vector3(-side * GuerriqueOffset, 0, 0), side > 0 ? 90f : 270f);
-        charibert = Spawn(BNpcBaseId.SerCharibert, BNpcNameId.SerCharibert, new Vector3(0, 0, -9), 180f);
-        // The three lines, fixed in every log: from 5, 7 and 3 o'clock through the centre.
-        zephirin = Spawn(BNpcBaseId.SerZephirin, BNpcNameId.SerZephirin, Bearing(150f, 23f), 330f);
-        vedrfolnir = Spawn(BNpcBaseId.Vedrfolnir, BNpcNameId.Vedrfolnir, Bearing(210f, 23f), 30f);
-        darkscale = Spawn(BNpcBaseId.Darkscale, BNpcNameId.Darkscale, Bearing(90f, 23f), 270f);
-        vidofnir = Spawn(BNpcBaseId.Vidofnir, BNpcNameId.Vidofnir, Bearing(0f, 23f), 180f);
+        grinnaux = Spawn(BNpcBaseId.SerGrinnaux, BNpcNameId.SerGrinnaux, Vector3.Zero, 180f);
+        guerrique = Spawn(BNpcBaseId.SerGuerrique, BNpcNameId.SerGuerrique, Guerrique(state), axis + 180f);
+        noudenet = Spawn(BNpcBaseId.SerNoudenet, BNpcNameId.SerNoudenet, -Guerrique(state), axis);
+        charibert = Spawn(BNpcBaseId.SerCharibert, BNpcNameId.SerCharibert, state.Orient(new(0, 0, -9)), state.NorthSouth ? 270f : 180f);
+        SimEnemy? AtRim(uint id, uint name, float bearing) => Spawn(id, name, Bearing(bearing, 23f), bearing + 180f);
+        zephirin = AtRim(BNpcBaseId.SerZephirin, BNpcNameId.SerZephirin, state.SpearBearing);
+        vedrfolnir = AtRim(BNpcBaseId.Vedrfolnir, BNpcNameId.Vedrfolnir, state.DiveBearing);
+        darkscale = AtRim(BNpcBaseId.Darkscale, BNpcNameId.Darkscale, state.DarkscaleBearing);
+        vidofnir = AtRim(BNpcBaseId.Vidofnir, BNpcNameId.Vidofnir, state.VidofnirBearing);
         helpers.Spawn(world, 20);
         salvationCasters.Spawn(world, 4);
     }
@@ -437,12 +447,13 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         {
             if (!member.IsAlive()) continue;
             var p = DragonsongHelpers.Flat(member.Position);
-            if (member.HasStatus(StatusId.Doom) && activeCleanses.Find(c => c.IsActive && Vector3.DistanceSquared(c.Position, p) <= CleansePuddle * CleansePuddle) is { } pool)
+            if (activeCleanses.Find(c => c.IsActive && Vector3.DistanceSquared(c.Position, p) <= CleansePuddle * CleansePuddle) is { } pool)
             {
-                member.RemoveStatus(StatusId.Doom);
+                var hadDoom = member.HasStatus(StatusId.Doom);
+                if (hadDoom) member.RemoveStatus(StatusId.Doom);
                 activeCleanses.Remove(pool);
                 pool.Despawn();
-                if (DragonsongFight.Of(world) is { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true } &&
+                if (hadDoom && DragonsongFight.Of(world) is { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true } &&
                     member is ISimPartyMember seat && state.Dooms.Contains(seat.Role) && !member.HasStatus(StatusId.Doom) && cleansedDooms.Add(seat.Role))
                 {
                     world.Party.LimitBreak.CreditDragonsongP5Mechanic(doomCleanse: true);

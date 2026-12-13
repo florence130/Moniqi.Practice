@@ -1,5 +1,6 @@
-﻿param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice')
+param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'Use-ProjectCache.ps1')
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 function Write-Package([string[]]$Files, [string]$Destination) {
     $temp = $Destination + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
@@ -23,8 +24,12 @@ $release=Join-Path $BuildRoot 'PracticeConsole'
 if (!$FrameworkDirectory) { $FrameworkDirectory=Join-Path $PSScriptRoot 'NativeHostCN/Dalamud' }
 $clientBuild=Get-Content -Raw -LiteralPath (Join-Path $root 'Native/Runtime/AnoMech/Cn/cn-client-build.json') | ConvertFrom-Json
 $reference = $clientBuild.KeepaliveReference
-if (!$reference -or $reference.ExecutableSha256 -notmatch '^[a-fA-F0-9]{64}$' -or !$reference.GameVersion -or ([int]$reference.Opcode -lt 1 -or [int]$reference.Opcode -gt 65535)) { throw 'Invalid CN keepalive reference in client build data.' }
-if ($reference.ExecutableSha256 -ne $clientBuild.ExecutableSha256) { Write-Warning "Diagnostic build: the verified keepalive profile is for $($reference.GameVersion). Practice entry is unavailable on $($clientBuild.GameVersion)." }
+if (!$reference -or $reference.PacketContract -ne 'cn-zoneup-48-v1' -or $reference.ExecutableSha256 -notmatch '^[a-fA-F0-9]{64}$' -or !$reference.GameVersion -or ([int]$reference.Opcode -lt 1 -or [int]$reference.Opcode -gt 65535)) { throw 'Invalid CN keepalive reference in client build data.' }
+if ($reference.ExecutableSha256 -ne $clientBuild.ExecutableSha256) {
+    $reason = "The practice profile is for $($reference.GameVersion). The target is $($clientBuild.GameVersion) and its executable fingerprint differs."
+    if (!$DiagnosticBuild) { throw "Cannot package a playable release. $reason" }
+    Write-Warning "Diagnostic build only. $reason"
+}
 $metaText=[IO.File]::ReadAllText((Join-Path $FrameworkDirectory 'version.json'))
 $meta=$metaText | ConvertFrom-Json
 $frameworkGameVersion = if ($clientBuild.FrameworkGameVersion) { $clientBuild.FrameworkGameVersion } else { $clientBuild.GameVersion }
@@ -68,25 +73,32 @@ Write-Package -Files @(Get-ChildItem $stage.FullName -File | ForEach-Object Full
 $hashes=[ordered]@{};foreach($name in $files){$hashes[$name]=(Get-FileHash (Join-Path $stage.FullName $name)).Hash}
 $descriptor=Join-Path $stage.FullName 'release.json'
 $pluginHash=(Get-FileHash $payload).Hash
-$appearance = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/appearance-packages.json') | ConvertFrom-Json
-[ordered]@{pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;appearance=$appearance;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;pluginRepository=$repoIndex;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
+$moduleId = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $stage.FullName 'Moniqi.Practice.dll'))).ManifestModule.ModuleVersionId.ToString('D')
+[ordered]@{pluginBuildId=$moduleId;pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;pluginRepository=$repoIndex;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}
+$firstUseName = [string]::new([char[]]@(0x9996,0x6B21,0x4F7F,0x7528)) + '.txt'
 $desktopFiles=@(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in '.dll','.exe','.config' })
 foreach($file in $desktopFiles){Copy-Item -LiteralPath $file.FullName -Destination $release -Force}
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/首次使用.txt') -Destination $release -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('PracticeConsole/' + $firstUseName)) -Destination $release -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/THIRD-PARTY-NOTICES.txt') -Destination $release -Force
-$distribution=@($desktopFiles | ForEach-Object {Join-Path $release $_.Name})+@($payload,(Join-Path $release '首次使用.txt'),(Join-Path $release 'THIRD-PARTY-NOTICES.txt'))
+$distribution=@($desktopFiles | ForEach-Object {Join-Path $release $_.Name})+@($payload,(Join-Path $release $firstUseName),(Join-Path $release 'THIRD-PARTY-NOTICES.txt'))
 $zip=Join-Path $BuildRoot 'Moniqi-Practice-Windows.zip'
 Write-Package -Files $distribution -Destination $zip
 Get-FileHash -LiteralPath $distribution | Select-Object Path,Hash | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $qa 'release-files.json')
 Get-Item $zip | Select-Object FullName,Length
 
+$consoleHash=(Get-FileHash -LiteralPath (Join-Path $release 'MoniqiConsole.exe')).Hash
+$consoleZipHash=(Get-FileHash -LiteralPath $zip).Hash
+$consoleZipUrl=if ($GitHubRepository) { "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi-Practice-Windows.zip" } else { '' }
+
 # Transport the content first. The per-game manifest is the final publication step.
 $feed=Join-Path $BuildRoot 'practice-updates'
 $package=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$pluginHash.ToLowerInvariant())) -Force
 Copy-Item -LiteralPath $payload -Destination (Join-Path $package.FullName 'Moniqi.Practice.zip') -Force
+$consolePackage=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$consoleZipHash.ToLowerInvariant())) -Force
+Copy-Item -LiteralPath $zip -Destination (Join-Path $consolePackage.FullName 'Moniqi-Practice-Windows.zip') -Force
 if ($repoIndex) {
     $repositoryEntry = $manifest.PSObject.Copy()
     foreach ($property in @('DownloadLinkInstall','DownloadLinkUpdate')) { $repositoryEntry | Add-Member -Force -NotePropertyName $property -NotePropertyValue $PluginUrl }
@@ -108,6 +120,9 @@ if ($repoIndex -and $manifest.ApplicableVersion -eq 'any') {
     }
     Write-Package -Files $legacyFiles -Destination $legacyZip
     $modern = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
+    $modern | Add-Member -Force -NotePropertyName consoleHash -NotePropertyValue $consoleHash
+    $modern | Add-Member -Force -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
+    if ($consoleZipUrl) { $modern | Add-Member -Force -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
     $legacy = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
     $legacy.pluginHash = (Get-FileHash -LiteralPath $legacyZip).Hash
     $legacy.pluginGameVersion = $clientBuild.GameVersion
@@ -117,8 +132,12 @@ if ($repoIndex -and $manifest.ApplicableVersion -eq 'any') {
     $legacy | Add-Member -NotePropertyName currentConsoleRelease -NotePropertyValue $modern
     $legacy | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
     $legacyPackage = New-Item -ItemType Directory -Path (Join-Path $feed ('packages/' + $legacy.pluginHash.ToLowerInvariant())) -Force
-    Copy-Item -LiteralPath $legacyZip -Destination (Join-Path $legacyPackage.FullName 'Moniqi.Practice.zip')
+    Copy-Item -LiteralPath $legacyZip -Destination (Join-Path $legacyPackage.FullName 'Moniqi.Practice.zip') -Force
 } else {
-    Copy-Item -LiteralPath $descriptor -Destination $tempEntry
+    $standalone = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
+    $standalone | Add-Member -Force -NotePropertyName consoleHash -NotePropertyValue $consoleHash
+    $standalone | Add-Member -Force -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
+    if ($consoleZipUrl) { $standalone | Add-Member -Force -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
+    $standalone | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
 }
 if ([IO.File]::Exists($entry)) { [IO.File]::Replace($tempEntry,$entry,$tempEntry+'.previous'); [IO.File]::Delete($tempEntry+'.previous') } else { [IO.File]::Move($tempEntry,$entry) }

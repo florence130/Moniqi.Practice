@@ -1,0 +1,136 @@
+{
+  "Scope": "Restore original P5 first-Wrath dragon/Grinnaux bodies and prewarmed helper sources for existing17resolved attacks, retaining all previous profile mechanics.",
+  "PinnedAsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "Sources": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5WrathScenario.cs",
+      "SHA256": "2A6C742A454878069C8FA3F877938557A552C446B5DE14C49687B85B517206E6"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\actors.json",
+      "SHA256": "53DFA3EEA5D53BA53E40A1519A45D2E99988E41D221BCDBC004968F03E240A36"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5WrathSources20261027\\action-evidence.json",
+      "SHA256": "C8AE87E272FBFA462FDF54A36F110CB0C78D164D25FA80C28F71AE8B885B7A6D"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5WrathSources20261027\\asset-probe\\Program.cs",
+      "SHA256": "28BC93A8B256ED17EFA1CEB120CF306FB868AB73E0FD8BC788932A351DF4173C"
+    }
+  ],
+  "SourcesOfTruth": "Pinned Asu SpawnDragonsAndKnights/SpawnMageAndWarrior/SpawnEffectCarriers/CastCauterize/EmptyDimension establish scene ownership, readiness and relative appearance windows; primary BossMod DSW2Enums supplies observed action source contracts. For27536 Asu substitutes Darkscale, while primary explicitly records Helper->self, so actual233C is used. No new unknown body or render flag is inferred.",
+  "OriginalBodies": [
+    {
+      "Oid": "3156",
+      "Name": "Darkscale",
+      "ModelChara": 3647,
+      "Model": 163,
+      "PracticePosition": [
+        0,
+        0,
+        -28
+      ],
+      "Action": 27533,
+      "EndTimeline": 4576
+    },
+    {
+      "Oid": "3157",
+      "Name": "Vidofnir",
+      "ModelChara": 3648,
+      "Model": 163,
+      "PracticePosition": [
+        -28,
+        0,
+        10
+      ],
+      "Action": 27534,
+      "EndTimeline": 4577
+    },
+    {
+      "Oid": "313A",
+      "Name": "Grinnaux",
+      "ModelChara": 3268,
+      "Model": 1054,
+      "PracticePosition": [
+        0,
+        0,
+        -8
+      ],
+      "Action": 25306,
+      "EndTimeline": 3215
+    }
+  ],
+  "Helpers": {
+    "Oid": "233C",
+    "ModelChara": 480,
+    "Count": 14,
+    "Actions": {
+      "25547": 8,
+      "25573": 4,
+      "27536": 2
+    },
+    "PrewarmAt": 58.4,
+    "Ownership": "Presentation-only actors, targetablefalse/listNever; not inserted in encounter rule enemies, friendly actors, party or DsrNpcCombat enemy dictionary. Each hazard retains its original reference and one carrier. Meshless233C requires packet-bound source, not visible body readiness."
+  },
+  "RehearsalMapping": {
+    "DragonSpawn": 48.5,
+    "DragonAppear": 48.8,
+    "DragonTimeline": 7748,
+    "GrinnauxSpawn": 54.7,
+    "GrinnauxAppear": 55.2,
+    "KnightTimeline": 7747,
+    "Fade": 73.2,
+    "Derivation": "Pinned author Wrath-relative8.3/8.6/33.0 rebased onto existing40.2Wrath; existing55.2EmptyDimension intro anchors Grinnaux warp with original0.5lead. Practice hazard origins/rotations remain unchanged; these are not recovered retail random placement or exact server clock.",
+    "CastSemantics": "Current Green marker timeline63.4 prepares at60.4 due existing generic3slead; target selection/RNG stay there. Native6sCauterize starts no earlier than original69.4Resolve minus installed6sAction cast. Existing25306Resolve69.6 gets installed5sbar at64.6 even before its hazard is created66.6. Deferred25573 uses original creation Time+4, so actual frame drift is preserved; four instances are bound in original hazard order within this Wrath scene, never rounded to nominal timestamps.",
+    "ReleaseAnchors": "25547x8 at62.5;27536x2 at68.6;27533/34at69.4;25306at69.6;25573x4retain original deferred67.4..70.4+actual frame overshoot. Existing .3 native release offset is unchanged. No extra skill is emitted for appearance/bar prep; resolved actions remain the original single release."
+  },
+  "ResponseContract": "At each originalResolve, existingPresentedAction/EnemyActionHandler synchronously freezes context hits and calls PrepareEncounterIncoming once; native delivery retains that prepared response. Fixed original cue.Position is provided as point target, not a later moving character. ActualCN self/non-area source animation target is caster;25573TargetArea=true uses null animation target and original ground point. No readiness queue, no second resolver invocation or late numeric/status/position quote. If source is still unbound at originalResolve, explicitly suppress generic fallback and mark UnreadyAtOriginalResolve; later binding does not retry.",
+  "Assets": "InstalledCN typed Action/BNpcBase/ModelChara/ActionTimeline rows expanded against each actual model stem; all6End TMBs exist with hashes in action-evidence.json. Initial standalone probe incorrectly expanded diver m0063 visual model; corrected from actualModel163 to m0163 and retained raw wrong export for audit. Production always uses original3156/3157 and never overrides model/flags.",
+  "Lifecycle": "Native model readiness gates one7747/7748request, no expired-window appearance/replacement. Real native-only cast bars cancel on owner death or explicit jump/restart/leave, including25306bar before hazard creation. Existing FadeOut retires original bodies; helpers remain owned until phase/run cleanup. No guessed clip duration or native visibility flags.",
+  "Validation": {
+    "Passed": 103,
+    "Focused": 15,
+    "Adjacent": 88,
+    "UniqueTestIds": 103,
+    "FinalTRX": "E:\\moniqi\\Builds\\DsrP5WrathSources20261027\\results\\wrath-freeze.trx",
+    "SHA256": "AEF157FAA4F2DBE5BA204CDBE64E42D4BE5DE784916CAF612582D8C89BCF26B3",
+    "VerifiedActualClasses": [
+      "AnoMech.Tests.DsrActorSourcesTests",
+      "AnoMech.Tests.DsrControlDutyTests",
+      "AnoMech.Tests.DsrFlowTests",
+      "AnoMech.Tests.DsrHeavenlyHeelCastTests",
+      "AnoMech.Tests.DsrMeteorLifecycleTests",
+      "AnoMech.Tests.DsrNativePresentationTests",
+      "AnoMech.Tests.DsrP5OpeningSceneTests",
+      "AnoMech.Tests.DsrP5WrathSceneTests",
+      "AnoMech.Tests.DsrPhaseEnvironmentTests",
+      "AnoMech.Tests.DsrRescueSuccessPresentationTests",
+      "AnoMech.Tests.DsrSurrenderPresentationTests",
+      "AnoMech.Tests.DsrWrathArrivalRegressionTests"
+    ],
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5WrathSources20261027\\results\\wrath-before.trx",
+      "SHA256": "05961B5B8373B169F064F060DEB9623122DC73F90556E44F19D64AA6963D59B9",
+      "Failed": 1,
+      "Passed": 1,
+      "Scope": "Unmodified parent plus identical standalone regression.0.7s frames/3 packet frames:17 retained Resolve cues,0 native ActionEffects instead of17;0.05s passes. Expected failure preserved, not acceptance."
+    }
+  },
+  "RemainingGaps": [
+    "Actual native deployment/clip advancement and pixels/audio unaccepted",
+    "Original Charibert25572visual body placement not mapped",
+    "Original Vedrfolnir27537liquid heaven body placement and firstWrath27531TwistingDive remain unresolved",
+    "27535Thunderstruck application timing/status recipients and native periodic numbers remain uncalibrated",
+    "Existing practice damage/geometry and original legacy profiles remain, no normal-mode fullclear claimed"
+  ],
+  "FrozenManifestSHA256": "4F75409799216643C724D4074532E03F4BC292B1C953F31A9BD7E293798A6629"
+}

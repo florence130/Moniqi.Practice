@@ -1,0 +1,77 @@
+{
+  "observedOn": "2026-10-26",
+  "source": {
+    "repository": "https://github.com/perchbirdd/OrchestrionPlugin",
+    "commit": "e1031563f03d0bd7ae833326e0ac9f05aa67a9bb",
+    "license": "MIT; copyright2020 Meli",
+    "catalogOrigin": "Author-maintained Orchestrion plugin song catalog, not raw retail director packets",
+    "files": [
+      {
+        "url": "https://github.com/perchbirdd/OrchestrionPlugin/blob/e1031563f03d0bd7ae833326e0ac9f05aa67a9bb/Orchestrion/Data/xiv_bgm_en.csv",
+        "blob": "0932144704c871bf95dca421f6de4db4ebb4a638",
+        "rows": [
+          "\"907\",\"Revenge Twofold (Orchestral Version)\",\"\",\"\",\"Dragonsong's Reprise (Ultimate) phase 7 (Dragon-king Thordan)\",\"\"",
+          "\"924\",\"Hallowed Halls\",\"\",\"\",\"Dragonsong's Reprise (Ultimate) intro phase revisit\",\"\"",
+          "\"927\",\"Primogenitor\",\"\",\"\",\"Dragonsong's Reprise (Ultimate) phase 4 (Eyes phase) enrage scene\",\"\""
+        ]
+      },
+      {
+        "url": "https://github.com/perchbirdd/OrchestrionPlugin/blob/e1031563f03d0bd7ae833326e0ac9f05aa67a9bb/Orchestrion/Data/xiv_bgm_zh.csv",
+        "blob": "8cc2bcda23735975429e3eb9df0556e9eb614c7e",
+        "rows": [
+          "\"907\",\"复仇的怒嚎（交响乐版）*\",\"\",\"\",\"Dragonsong's Reprise (Ultimate) phase 7 (Dragon-king Thordan)\",\"复仇的怒嚎（交响乐版）：商城\"",
+          "\"924\",\"圣座\",\"\",\"\",\"Dragonsong's Reprise (Ultimate) intro phase revisit\",\"幻想龙诗绝境战P5\"",
+          "\"927\",\"万龙之祖\",\"\",\"\",\"Dragonsong's Reprise (Ultimate) phase 4 (Eyes phase) enrage scene\",\"幻想龙诗绝境战P8\""
+        ]
+      },
+      {
+        "url": "https://github.com/perchbirdd/OrchestrionPlugin/blob/e1031563f03d0bd7ae833326e0ac9f05aa67a9bb/Orchestrion/Data/xiv_bgm_metadata.csv",
+        "blob": "e237ad6fdc146e752aaf8ccf73b9350693bedc57",
+        "rows": [
+          "\"907\",\"251\"",
+          "\"924\",\"163\"",
+          "\"927\",\"247\""
+        ]
+      }
+    ]
+  },
+  "localChecks": {
+    "P7": {
+      "bgm": 907,
+      "path": "music/ex4/BGM_EX4_Ban_06.scd",
+      "scdSha256": "4CC9BB33C2E8786290D897412F9FC64B2A6E87BDD09885D862A83218961E3FA7",
+      "oggSha256": "C9A1390F0E2A03253D9DCB0D5D4BDA08B4B4C0E914A891981F226C021B7D9905",
+      "sampleRate": 44100,
+      "channels": 2,
+      "seconds": 250.4961451,
+      "namedOrchestrion": 243,
+      "namedPath": "music/ffxiv/Orchestrion/BGM_ORCH_252.scd",
+      "rmsCorrelation160seconds": 0.9628257670285214,
+      "offsetSeconds": -0.7
+    },
+    "rescue": {
+      "bgm": 924,
+      "path": "music/ex4/BGM_EX4_Dungeon_Kyoko.scd",
+      "scdSha256": "5E3D40A143175D06EA5A0205BAEC614A3520AC17A082443917A9A26570E8AB42",
+      "oggSha256": "EFFBA85400518D7671C47A5A4D9653E03488A264DC2BD64EB9197549AB1CBD5D",
+      "seconds": 162.0031972,
+      "namedOrchestrion": 130,
+      "namedPath": "music/ffxiv/Orchestrion/BGM_ORCH_139.scd",
+      "rmsCorrelation160seconds": 0.9671186260007721,
+      "offsetSeconds": 0
+    },
+    "notP7": {
+      "bgm": 927,
+      "path": "music/ex4/BGM_EX4_Dungeon_Mor_02.scd",
+      "name": "Primogenitor",
+      "phase": "P4 eyes enrage transformation"
+    }
+  },
+  "audioInspection": "Local assets decoded in memory only; no media exported. RMS is supporting identity evidence, not a perceptual or audible-client acceptance.",
+  "runtimeAssignment": {
+    "P4Rescue": 924,
+    "P7DragonKing": 907
+  },
+  "nativeAudibleValidated": false,
+  "weatherAndLayoutRemainUnknown": true
+}

@@ -71,11 +71,18 @@ public sealed partial class MultiplayerManager
                 HostSessionCore(next);
                 return;
             }
-            if (!IsHost && !everHeardFromHost && !joinRedirected && SessionCode != null
+            if (!IsHost && !everHeardFromHost && !directRoomGuest && !joinRedirected && SessionCode != null
                 && failure is RelaySessionRejectedException { MovedTo: { } movedTo } && RelayGroup.IsRelayAddress(movedTo))
             {
                 DiagnosticLog.Info($"[Multiplayer] Session {SessionCode} is at {movedTo} -- joining there.");
                 JoinSessionCore(movedTo, SessionCode, redirected: true);
+                return;
+            }
+            if (IsHost && SessionCode == null && Embedded.IsRunning)
+            {
+                LeaveSessionInternal(notifyOthers: false);
+                ConnectionError = failure?.Message ?? "本机房间连接已中断。";
+                LobbyChanged?.Invoke();
                 return;
             }
             disconnectedSinceMs ??= NowMs;
@@ -186,7 +193,7 @@ public sealed partial class MultiplayerManager
                 var build = new PeerBuildInfo(NetGuard.Clean(hello.Version), NetGuard.Clean(hello.Checksum));
                 Session.Names[hello.PeerId] = NetGuard.Clean(hello.DisplayName);
                 Session.Builds[hello.PeerId] = build;
-                Session.Jobs[hello.PeerId] = NetGuard.ClassJob(hello.ClassJob);
+                if (!Session.Started) Session.Jobs[hello.PeerId] = NetGuard.ClassJob(hello.ClassJob);
                 SetDebugBot(hello.PeerId, hello.DebugBot);
                 DiagnosticLog.Info($"[Multiplayer] Hello from {hello.PeerId} ({Session.NameOf(hello.PeerId)}), build {build.Version} ({build.ShortChecksum}), mismatch={IsVersionMismatched(hello.PeerId)}, debug bot={hello.DebugBot}.");
                 // Before the lobby state, which a fresh join takes as its first message.
@@ -297,6 +304,7 @@ public sealed partial class MultiplayerManager
 
             case LobbyStateMessage lobby when !IsHost:
                 Session.ApplyLobbyState(lobby);
+                FollowRoomPhase();
                 TagBotSeats();
                 NoteHelloAcknowledged();
                 ApplyHostScenarioSettings();
@@ -346,6 +354,10 @@ public sealed partial class MultiplayerManager
             case RoleKilledMessage killed when !IsHost:
                 OnRoleKilledReceived(killed);
                 break;
+            case AttractMessage attract when !IsHost:
+                if (PeerInRun && NetGuard.TryPosition(attract.X, attract.Y, attract.Z, out var destination) && attract.Speed is > 0 and <= 500)
+                    OwnMember(attract.Role, "Attract")?.ApplyAttract(destination, attract.Speed);
+                break;
             case KnockbackMessage kb when !IsHost:
                 OnKnockbackReceived(kb);
                 break;
@@ -361,6 +373,13 @@ public sealed partial class MultiplayerManager
             case FollowMessage follow when !IsHost:
                 OnFollowReceived(follow);
                 break;
+            case BriefingMessage brief when !IsHost:
+                ReceiveBriefing(brief);
+                break;
+            case RunReportMessage report when !IsHost:
+                if (peerBriefings.TakeReport(report, MyClaimedRole) is { } snapshot)
+                    Plugin.Game.AcceptLastRun(snapshot);
+                break;
             case EndMessage end when !IsHost:
                 OnEndReceived(end);
                 break;
@@ -370,6 +389,14 @@ public sealed partial class MultiplayerManager
                 Transmit(new PongMessage(MyPeerId, ping.SentAtMs, epoch, sent, received));
                 var ours = NetGuard.Cap(ping.StreamReceived, NetGuard.MaxSessionPeers).FirstOrDefault(c => c?.PeerId == MyPeerId);
                 if (stream?.Ping(senderPeerId, ping.StreamSent, ours) is { } askHost) Transmit(askHost);
+                if (peerRunStarted && ping.Meter is { Rows.Count: <= 9 } meter && meter.Pull == Session.PullId &&
+                    (remoteMeter == null || ping.SentAtMs >= meterStamp) && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun)
+                {
+                    meterStamp = ping.SentAtMs;
+                    remoteMeter = new() { phase = NetGuard.Clean(meter.Phase), seconds = NetGuard.Clamp(meter.Seconds, 0, 86400), finished = meter.Finished,
+                        rows = meter.Rows.Where(row => row is { Role: >= 0 and <= 8, Damage: >= 0 }).Select(row => new Moniqi.Control.Protocol.DamageMeterRow
+                        { role = row.Role, job = row.Job, player = row.Role == (int?)MyClaimedRole, damage = row.Damage }).ToArray() };
+                }
                 if (peerRunStarted && ping.Clock is { } clock) pingClock = (clock, Time.GetTimestamp());
                 break;
             }

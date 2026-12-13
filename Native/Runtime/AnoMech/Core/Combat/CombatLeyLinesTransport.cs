@@ -12,6 +12,8 @@ namespace AnoMech.Core.Combat;
 public interface ICombatLeyLinesTransport
 {
     bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local);
+    bool ValidLeyLinesGround(CombatActorToken source, uint action, Vector3 position, ushort nativeSequence, bool local);
+    bool MoveLeyLines(CombatActorToken source, string instance, Vector3 position);
     bool LeyLinesGeometry(CombatActorToken source, string instance, out bool inside);
     bool ApplyLeyLines(CombatActorToken source, string instance, CombatJobConfirmedGrant grant, uint receipt);
     void RetireLeyLines(CombatActorToken source, string instance);
@@ -25,7 +27,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatLeyLinesTransport
     {
         internal readonly CombatActorToken Source = source;
         internal readonly string Instance = instance;
-        internal readonly Vector3 Position = position;
+        internal Vector3 Position = position;
         internal readonly ActionActorSnapshot Owner = owner;
         internal readonly DamageEventContext Context = context;
         internal SimStatus? Provider, Haste;
@@ -41,17 +43,29 @@ public sealed partial class OwnedWorldCombatTransport : ICombatLeyLinesTransport
         field.Context == world.DamageContext && TryRead(field.Source, out var actor, out _) &&
         actor is { Alive: true, Hostile: false, PartyMember: true } && Get(field.Source).Proxy.ClassJob == 25;
 
-    public bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local)
+    public bool ValidLeyLinesGround(CombatActorToken source, uint action, Vector3 position, ushort nativeSequence, bool local)
     {
-        if (!Ready || !IsFrameworkThread || string.IsNullOrWhiteSpace(instance) || instance.Length > 64 ||
-            leyLines.ContainsKey((source, instance)) || leyLines.Count >= 256 ||
+        if (!Ready || !IsFrameworkThread || action is not (CombatDsrLeyLinesRules.Action or CombatDsrLeyLinesRules.Retrace) ||
             !TryRead(source, out var actor, out _) || actor is not { Alive: true, Hostile: false, PartyMember: true } || actor.LocalPlayer != local ||
             Get(source).Proxy.ClassJob != 25 || !CombatDsrLeyLinesRules.Inside(position, position) || Vector3.Distance(actor.Position, position) > .01f ||
-            Natives.Data.Action(CombatDsrLeyLinesRules.Action) is not { TargetArea: true, CastSeconds: 0 } ||
+            Natives.Data.Action(action) is not { TargetArea: true, CastSeconds: 0 }) return false;
+        return local ? nativeSequence != 0 && Natives.PlayerInput is IPlayerGroundActionReadback read &&
+            read.TryGetGroundAction(nativeSequence, action, out var accepted) && accepted == position : nativeSequence == 0;
+    }
+
+    public bool MoveLeyLines(CombatActorToken source, string instance, Vector3 position)
+    {
+        if (!leyLines.TryGetValue((source, instance), out var field) || field.Receipt == 0 || !LeyLinesGeometry(source, instance, out _)) return false;
+        field.Position = position;
+        return true;
+    }
+
+    public bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local)
+    {
+        if (!ValidLeyLinesGround(source, CombatDsrLeyLinesRules.Action, position, nativeSequence, local) ||
+            string.IsNullOrWhiteSpace(instance) || instance.Length > 64 || leyLines.ContainsKey((source, instance)) || leyLines.Count >= 256 ||
+            leyLines.Values.Any(f => f.Source == source && !f.Retired && f.Receipt != 0 && f.Expires > world.Events.Elapsed) ||
             ActionActorSnapshot.Capture(Get(source).Actor) is not { } owner) return false;
-        if (local && (nativeSequence == 0 || Natives.PlayerInput is not IPlayerGroundActionReadback read ||
-            !read.TryGetGroundAction(nativeSequence, CombatDsrLeyLinesRules.Action, out var accepted) || accepted != position)) return false;
-        if (!local && nativeSequence != 0 || leyLines.Values.Any(f => f.Source == source && !f.Retired && f.Receipt != 0 && f.Expires > world.Events.Elapsed)) return false;
         var field = new LeyLinesField(source, instance, position, owner, world.DamageContext);
         leyLines.Add((source, instance), field);
         owner.Actor.RegisterLifeCleanup(field, () => RetireLeyLines(source, instance));
@@ -81,7 +95,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatLeyLinesTransport
     public bool ApplyLeyLines(CombatActorToken source, string instance, CombatJobConfirmedGrant grant, uint receipt)
     {
         if (!leyLines.TryGetValue((source, instance), out var field) || !LeyOwner(field) || receipt == 0 ||
-            grant.Profile != CombatDsrLeyLinesRules.Profile90 || grant.SourceLevel != 90 || grant.ActionId != CombatDsrLeyLinesRules.Action ||
+            !CombatDsrLeyLinesRules.Matches(grant.Profile, grant.SourceLevel) || grant.ActionId != CombatDsrLeyLinesRules.Action ||
             grant.SourceKey != "LEY_LINES" || grant.StatusId != CombatDsrLeyLinesRules.FieldStatus || grant.Scope != "self" ||
             grant.Stacks != 1 || grant.Revision <= 0 || string.IsNullOrEmpty(grant.Sequence) ||
             grant.Recipients.Count != 1 || grant.Recipients[0] != source || !double.IsFinite(grant.Remaining) ||

@@ -14,6 +14,24 @@ internal sealed unsafe class CastInterruptHandler : IUserActionHandler
 {
     private readonly ActorControl localPlayer = new(() => BattleCharaProxy.LocalPlayer);
 
+    private System.Numerics.Vector3? origin;
+    private uint trackedAction, inputAction;
+    private ushort inputSequence;
+    private ulong inputTarget;
+    internal bool Interrupted { get; private set; }
+
+    internal void Begin(uint action, uint input, ulong target, ushort sequence)
+    {
+        trackedAction = action;
+        inputAction = input;
+        inputTarget = target;
+        inputSequence = sequence;
+        origin = Plugin.ObjectTable.LocalPlayer?.Position;
+        Interrupted = false;
+    }
+
+    internal void End() => trackedAction = 0;
+
     public void OnTick(float deltaSeconds)
     {
         var hooks = Natives.PlayerInput;
@@ -25,7 +43,18 @@ internal sealed unsafe class CastInterruptHandler : IUserActionHandler
         var remaining = player->CastInfo.TotalCastTime - player->CastInfo.CurrentCastTime;
         if (remaining <= Plugin.Config.CastInterruptThreshold) return;
 
-        if (hooks.MovementInputActive || hooks.IsJumping || cancelRequested)
+        var tracked = trackedAction == player->CastInfo.ActionId;
+        var displaced = tracked && Combat.CombatCastMovement.Interrupts(origin, Plugin.ObjectTable.LocalPlayer?.Position,
+            remaining, Plugin.Config.CastInterruptThreshold);
+        if (hooks.MovementInputActive || hooks.IsJumping || cancelRequested || displaced &&
+            !PermitsSteeredCast(inputAction, inputTarget, inputSequence))
+        {
+            if (tracked) Interrupted = true;
             localPlayer.CancelCast(player->CastInfo.ActionId, CastCancelReason.SelfCancelled);
+        }
     }
+
+    private static bool PermitsSteeredCast(uint action, ulong target, ushort sequence) =>
+        (Natives.UserActions as UserActions)?.DirectResponseResolver?.PermitsSteeredCast(action, target, sequence) == true ||
+        Plugin.Game?.EdenParty?.PermitsSteeredCast(action, target, sequence) == true;
 }

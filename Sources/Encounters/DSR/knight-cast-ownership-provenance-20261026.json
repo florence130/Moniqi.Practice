@@ -1,0 +1,42 @@
+{
+  "scope": "P1 original EmptyDimension, FullDimension, Heavensblaze and FaithUnmoving cast/release ownership",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": [
+    "Sources/DSR/DSW1/DSW1Enums.cs",
+    "Sources/DSR/DSW1/DSW1States.cs",
+    "Sources/DSR/DSW1/DSW1.cs"
+  ],
+  "clientMapping": "Sources/DSR/actions.json",
+  "facts": [
+    "25306 and 25307 are original SerGrinnaux self casts lasting 5 seconds, with the retained 6-70 donut and radius-6 circle.",
+    "25308 is the original SerGrinnaux self cast lasting 4 seconds, followed by the retained 16-metre knockback.",
+    "25309 is the original SerCharibert player-targeted 5-second radius-4 shared cast. The current rehearsal rule already assigns its target to H1/slot2; this patch aligns the original native target with that existing assignment rather than inventing a retail target distribution.",
+    "The original observer tracks the late Empty/Full cast ending 2 seconds after overlapping HoliestOfHoly. The existing rehearsal hit anchor remains103.5; its missing 5-second cast therefore begins at98.5. This is an explicit rehearsal rebase, not a captured server timestamp."
+  ],
+  "defects": [
+    "P1 CastStart submitted the original cast, while its separate rule hazard later emitted an unowned Resolve and submitted the same native action a second time.",
+    "The original native cast target defaulted to MT, including source-self casts and the existing H1 stack.",
+    "The first FaithUnmoving observer end omits its AID, while the late Empty/Full segment omitted CastStart entirely.",
+    "Knockback resolution already applies to all living party members, but its resolved hit list used the default radius0 predicate. Native recipients could therefore be empty despite the existing whole-party knockback rule."
+  ],
+  "implementation": [
+    "Recover the original start identity for P1 zero-AID cast ends, associate each original cast with exactly its existing hazard, and propagate native presentation ownership to the eventual Resolve.",
+    "Preserve the original cast and source, self animation targets for Grinnaux and the existing H1 target for Heavensblaze. Query the rule's frozen hit list at the already-existing native ActionEffect release offset0.3, without moving the bar, rule hit or ActionEffect release.",
+    "The original native cast alone emits the ActionEffect. A cancelled cast or discarded scenario cannot be resurrected by the later hazard. The separate rule cue and failure checks remain.",
+    "The late variant draws once through the cast, and its later hazard reuses that choice. Circle-first random ordering preserves the previous seeded profile;20seeds were compared with the same timeline without the added cast.",
+    "Knockback native recipients now reflect the existing living-party application loop. Contains, displacement16, immunity, protected control semantics, failure checks, HP and damage remain unchanged."
+  ],
+  "validation": {
+    "newCases": 20,
+    "nativeAndCastRegression": "42 passed,0 failed; Builds/DsrKnightOwnership20261026/results/knight-ownership.trx",
+    "relatedRegression": "55 passed,0 failed; Builds/DsrKnightOwnership20261026/results/knight-related.trx",
+    "coverage": "Five actual cast windows, original source and animation target, one release per instance, moving the intended stack target, collateral recipients, dead bystander exclusion, movement after the frozen rule snapshot, cancellation, jump cleanup, both late variants,20seed branch preservation, retained geometry and original hit anchors. Existing PureHeart, HeavenlyHeel, source lifetime, required action and dragon cast regressions also pass.",
+    "renderedAcceptance": "Pending. These are real production scheduling paths against fake native packets; no client input, deployment or rendered animation acceptance was performed by this worker.",
+    "roleRegression": "14 passed,0 failed; Builds/DsrKnightOwnership20261026/results/knight-roles.trx"
+  },
+  "remaining": [
+    "Original retail random target distribution and precise captured snapshot offsets remain uncalibrated; the retained H1 rehearsal target is not presented as that calibration.",
+    "Death of the primary stack target during the cast still follows the common EnemyAction primary-target contract; this patch verifies dead bystander exclusion, not an unverified retail primary-death policy.",
+    "P3 jump variant duplicate native actions and P4 paired-eye/missing enrage cast ownership are separate subsequent batches."
+  ]
+}

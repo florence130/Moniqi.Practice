@@ -31,7 +31,7 @@ internal sealed class LimitBreakHandler : IUserActionHandler
     internal const float MeleeThreeRange = 8f;
     internal const uint MeleeThreeDamage = 380_000;
 
-    private (SimParty Party, SimPlayer Player, uint Action, int Level, long Revision)? pending;
+    private (SimParty Party, SimPlayer Player, uint Action, int Level, long Revision, Game.DamageEventContext Context)? pending;
     internal static bool CanUse(SimParty party, SimPlayer user, uint actionId) => user.Health > 0
         && party.LimitBreak.FilledBars > 0 && ActionId(user.Proxy?.ClassJob ?? 0, party.LimitBreak.FilledBars) == actionId
         && !party.AllMembers().Any(party.IsUsingLimitBreak);
@@ -82,7 +82,7 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         if (actionType != ActionType.Action || !IsLimitBreak(actionId)) return;
         if (Plugin.Game?.World.Party is not { Player: { } player } party) return;
         if (!CanUse(party, player, actionId)) return;
-        pending = (party, player, actionId, party.LimitBreak.FilledBars, party.LimitBreak.CastRevision);
+        pending = (party, player, actionId, party.LimitBreak.FilledBars, party.LimitBreak.CastRevision, Plugin.Game.World.DamageContext);
         StartCast(party, player, actionId);
     }
 
@@ -97,6 +97,16 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         if (!CanUse(party, player, actionId) || cast is { } previous &&
             (!ReferenceEquals(previous.Party, party) || !ReferenceEquals(previous.Player, player)
              || previous.Action != actionId || previous.Level != party.LimitBreak.FilledBars || previous.Revision != party.LimitBreak.CastRevision)) return;
+        if (IsMeleeThree(actionId) && Plugin.Game.ActiveScenario is Scenarios.Fru.Encounter.FruEncounterScenario eden)
+        {
+            var arena = Plugin.Game.World;
+            if (cast is { } started && started.Context == arena.DamageContext &&
+                eden.DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId) is { } original &&
+                arena.Numbers?.MeleeLimitBreakDamage(player, original, actionId) != null &&
+                eden.CanApplyPartyDamage(arena, player, original, actionId, started.Context))
+                party.ReleasePlayerDamageLimitBreak(player, actionId, action.TargetId, action.SourceSequence);
+            return;
+        }
         if (RangedDamage(actionId).Damage > 0 || IsMeleeThree(actionId) &&
             Scenarios.Dragonsong.DragonsongFight.Of(Plugin.Game!.World) is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true })
         {

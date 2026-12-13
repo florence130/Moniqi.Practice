@@ -39,13 +39,21 @@ public sealed partial class ClientCombatRuntime
         if (scholars != 1 && (scholars != 0 || sages != 1)) return;
         var expectedRun = game.LastRun;
         var expectedWorld = game.World;
+        var reportAt = expectedWorld.Events.Elapsed + 8f;
         bool Ready(SimWorld world)
         {
             if (!ReferenceEquals(world, expectedWorld) || !ReferenceEquals(game.LastRun, expectedRun) ||
                 expectedRun is not { Ended: false, Paused: false } || !PlayerAiEnabled ||
                 !Plugin.Config.DragonsongRealDamage || ConfirmedPracticeProfile is not { Level: 90 })
                 throw new InvalidOperationException("The selected Dragonsong preparation owner changed before pull.");
-            return P1PreparationEffectsReady(world);
+            if (P1PreparationEffectsReady(world)) return true;
+            if (world.Events.Elapsed >= reportAt)
+            {
+                reportAt = world.Events.Elapsed + 8f;
+                var fight = AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(world);
+                Core.DiagnosticLog.Warn($"[DragonsongPreparation] phase={fight?.Phase} owner={ReferenceEquals(owner, expectedRun)} transport={transport?.Ready} direct={directHitsEnabled} actions={fight?.SourceOwnsActions} support={fight?.SourceOwnsP1Support} player={DragonsongPlayerReady} job={playerJob} models={liveJobModels.Count} inputs={p1PreparationAttempts.Values.Sum(list => list.Count)} failure={playerModelFailure ?? playerGaugeFailure ?? playerRecastFailure ?? playerModel?.Failure}");
+            }
+            return false;
         }
         opening?.ConfigurePreparation(Ready, prepareFormation: true, precast: true);
         if (checkpoint != null) checkpoint.PrepareFreshParty = Ready;

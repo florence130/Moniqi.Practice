@@ -15,6 +15,8 @@ public interface IUserActions : IDisposable
     void OnSessionEnd();
 
     void Tick(float deltaSeconds);
+    void PresentJobGauge(Combat.CombatJobModelBridge model) { }
+    void RestoreSummonerBuddy() { }
 
     // Each step the server would show the rest of the party, whether the module is on or not:
     // the player's own client has already played it for them.

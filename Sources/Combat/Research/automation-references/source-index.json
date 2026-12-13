@@ -1,0 +1,424 @@
+{
+  "review_date": "2026-11-08",
+  "scope": "Research only; selected code paths, not complete repository audits or runtime acceptance.",
+  "encoding": "Retrieved text normalized to LF and saved as UTF-8; sha256 and bytes identify local retained files, upstream_blob_sha identifies Git object before text normalization.",
+  "projects": [
+    {
+      "key": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "license": "BSD-3-Clause; retained LICENSE",
+      "role": "Mechanic constraints, navigation, movement/cast coordination, action arbitration, WAR lookahead, healer scheduling."
+    },
+    {
+      "key": "wrath",
+      "repository": "PunishXIV/WrathCombo",
+      "commit": "1e64c866c937d9c1d7d246824d80e9361fb626ce",
+      "license": "BSD-3-Clause; retained LICENSE",
+      "role": "WAR configurable priorities and auto-rotation queue/weave timing."
+    },
+    {
+      "key": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "license": "Retained COPYING and COPYING.LESSER; assess per-file and dependency obligations before reuse.",
+      "role": "WAR rules, common action validity, cooldowns, targets, selection/execution separation."
+    },
+    {
+      "key": "autoduty",
+      "repository": "ffxivcode/AutoDuty",
+      "commit": "53f4e7400f9791f4534f803a2ec2d2ff709375ba",
+      "license": "No top-level license file located in the retrieved recursive tree; retain as attributed research, no implementation transplant authorized.",
+      "role": "Route/process orchestration and actual external navigation/rotation calls."
+    }
+  ],
+  "files": [
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/Pathfinding/NavigationDecision.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/Pathfinding/NavigationDecision.cs",
+      "upstream_blob_sha": "f53e1e62f618599d9e5c2b17388c358626388261",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/Pathfinding/NavigationDecision.cs",
+      "sha256": "5c59a3dc90058fb87da888558554b89ee996e4054e0e03ab24bbfa69ee53f2bd",
+      "bytes": 20189
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod.Autorotation/Standard/veyn/VeynWAR.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod.Autorotation/Standard/veyn/VeynWAR.cs",
+      "upstream_blob_sha": "8176318c051d632f737c5fa7dd2e3ff8da8a69f5",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod.Autorotation/Standard/veyn/VeynWAR.cs",
+      "sha256": "f03c035ffd486864da653ea927f0859a314183a177a1fda4d8fdcb3f99e8944b",
+      "bytes": 60431
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/Autorotation/PlanExecution.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/Autorotation/PlanExecution.cs",
+      "upstream_blob_sha": "c3acec89f57061be0273a53be9b02d0f9cb0eba3",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/Autorotation/PlanExecution.cs",
+      "sha256": "3fa4ce101e7f46946fb065786783217bf0d5695b277f7f829722171f91a29d03",
+      "bytes": 8972
+    },
+    {
+      "project": "wrath",
+      "repository": "PunishXIV/WrathCombo",
+      "commit": "1e64c866c937d9c1d7d246824d80e9361fb626ce",
+      "upstream_path": "WrathCombo/Combos/PvE/WAR/WAR.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/wrath/WrathCombo/Combos/PvE/WAR/WAR.cs",
+      "upstream_blob_sha": "fab00bbb4b0b5ffb8851a47cb05ad56d4f51bd51",
+      "url": "https://github.com/PunishXIV/WrathCombo/blob/1e64c866c937d9c1d7d246824d80e9361fb626ce/WrathCombo/Combos/PvE/WAR/WAR.cs",
+      "sha256": "65d1a8fcec7fe706b6a5ad160725bb08de533900add637290159e5137b9b3c91",
+      "bytes": 19441
+    },
+    {
+      "project": "wrath",
+      "repository": "PunishXIV/WrathCombo",
+      "commit": "1e64c866c937d9c1d7d246824d80e9361fb626ce",
+      "upstream_path": "WrathCombo/AutoRotation/AutoRotationController.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/wrath/WrathCombo/AutoRotation/AutoRotationController.cs",
+      "upstream_blob_sha": "35f1d267cb1383d1d6f2587b24f003b4b3392ece",
+      "url": "https://github.com/PunishXIV/WrathCombo/blob/1e64c866c937d9c1d7d246824d80e9361fb626ce/WrathCombo/AutoRotation/AutoRotationController.cs",
+      "sha256": "14676a94e28a098bcaa013225f0922e74b2371e9eeb6a9472a8a5c0bc0f01b88",
+      "bytes": 55132
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Rotations/Basic/WarriorRotation.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Rotations/Basic/WarriorRotation.cs",
+      "upstream_blob_sha": "c79c739cf5c5e05c2660f7bb55e9ea67d93c88d4",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Rotations/Basic/WarriorRotation.cs",
+      "sha256": "d00abe0b2717f46ba419a677353f50793322d9a2fbbe7780dfd64e353d892e00",
+      "bytes": 12339
+    },
+    {
+      "project": "autoduty",
+      "repository": "ffxivcode/AutoDuty",
+      "commit": "53f4e7400f9791f4534f803a2ec2d2ff709375ba",
+      "upstream_path": "README.md",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/autoduty/README.md",
+      "upstream_blob_sha": "7cf58d2ff5790334ed5bb1f28d1b64db9b0bc92e",
+      "url": "https://github.com/ffxivcode/AutoDuty/blob/53f4e7400f9791f4534f803a2ec2d2ff709375ba/README.md",
+      "sha256": "c6b458fc7f4cf1110ae2e191a1ed999798658905fe3c949c0061be79c903fc53",
+      "bytes": 1110
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/BossModule/AIHints.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/BossModule/AIHints.cs",
+      "upstream_blob_sha": "3e46897caf19ea53ff9e7d7a462e89a4adfd092d",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/BossModule/AIHints.cs",
+      "sha256": "058afaba892f4cb77569f85002763dd1fe413e9520eaeb074fc348115485cb9c",
+      "bytes": 26395
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod.Autorotation/MiscAI/NormalMovement.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod.Autorotation/MiscAI/NormalMovement.cs",
+      "upstream_blob_sha": "70c3c6d75dbb23748a2c43b2fd08a21b372ad20a",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod.Autorotation/MiscAI/NormalMovement.cs",
+      "sha256": "a73aaf7c6c13929d2b55e91c5a04573350832c6443679cac401555f86e5c67e4",
+      "bytes": 24474
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/ActionQueue/ActionQueue.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/ActionQueue/ActionQueue.cs",
+      "upstream_blob_sha": "33c5688a3c517f419a6f702089b7713eba425a5e",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/ActionQueue/ActionQueue.cs",
+      "sha256": "5f75d7447379419e7c3f9ae7116a54ffa46f8af32493e47bdffe8db0cdbd1ad1",
+      "bytes": 8134
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod.Ultimate/Endwalker/Ultimate/DSW2/P2SanctityOfTheWard2.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod.Ultimate/Endwalker/Ultimate/DSW2/P2SanctityOfTheWard2.cs",
+      "upstream_blob_sha": "6a8ff34a13feb3baa253a8fac077aa2e99398d9f",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod.Ultimate/Endwalker/Ultimate/DSW2/P2SanctityOfTheWard2.cs",
+      "sha256": "dd2ce81c7715df0c8bea4d29a4b1cb9b820968bad83303c58928ba0449f82976",
+      "bytes": 24776
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/Components/Knockback.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/Components/Knockback.cs",
+      "upstream_blob_sha": "d0d281290812c8a6bc39c5c00904f4a14a2c7e6c",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/Components/Knockback.cs",
+      "sha256": "e7a5b8afd18c5786d484a658891b7bc7ac8dd1d090109d771cca88bed9c3957f",
+      "bytes": 10685
+    },
+    {
+      "project": "wrath",
+      "repository": "PunishXIV/WrathCombo",
+      "commit": "1e64c866c937d9c1d7d246824d80e9361fb626ce",
+      "upstream_path": "WrathCombo/Combos/PvE/WAR/WAR_Helper.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/wrath/WrathCombo/Combos/PvE/WAR/WAR_Helper.cs",
+      "upstream_blob_sha": "e4ab3a18370b26f836cbd871171b5b3a0dd4b5b5",
+      "url": "https://github.com/PunishXIV/WrathCombo/blob/1e64c866c937d9c1d7d246824d80e9361fb626ce/WrathCombo/Combos/PvE/WAR/WAR_Helper.cs",
+      "sha256": "ca1149cd6fca0926c96b000745b84cfb4a1ac9bb62ba9a6ce4c3d55f040da3e3",
+      "bytes": 42077
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/RebornRotations/Tank/WAR_Reborn.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/RebornRotations/Tank/WAR_Reborn.cs",
+      "upstream_blob_sha": "f673e1fab6086d1bff814b8fc59f424784449877",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/RebornRotations/Tank/WAR_Reborn.cs",
+      "sha256": "57ee98a7a9ccb02359ae7c76ce2974ba6446595ec6fb6d6b0c5efd6980c25a41",
+      "bytes": 12182
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Helpers/HealPrediction.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Helpers/HealPrediction.cs",
+      "upstream_blob_sha": "b0d33f39130be0364dae211847e863bf895991f5",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Helpers/HealPrediction.cs",
+      "sha256": "4cc67a8a81076266bf4048c04c2d36c394bbc9f14b7c5bc05a2f9abf3e714b30",
+      "bytes": 287
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/Components/StackSpread.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/Components/StackSpread.cs",
+      "upstream_blob_sha": "96b655e96252493b6fcff225754704faa2c3d587",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/Components/StackSpread.cs",
+      "sha256": "d7cabbad1c979ab34ac3d2a09c10461359329feda066c189a8d627205c6847c6",
+      "bytes": 16461
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod/Components/Towers.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod/Components/Towers.cs",
+      "upstream_blob_sha": "d0e5eaaa86a3b636164e556bc0097999a712dd59",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod/Components/Towers.cs",
+      "sha256": "3bcd6d8467c83f9fe309421c11fdbee8b0b1453fe9479bc6b815ef15c2beb004",
+      "bytes": 6733
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "BossMod.Autorotation/Standard/xan/AI/Healer.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/BossMod.Autorotation/Standard/xan/AI/Healer.cs",
+      "upstream_blob_sha": "34bff3b013ed5d9d81ffe93c71921bb19542e1e2",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/BossMod.Autorotation/Standard/xan/AI/Healer.cs",
+      "sha256": "fd41dce04272104ebd6aac34d5b1d58ad7dfc2431872c06791f83e04d40addf9",
+      "bytes": 51523
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Actions/BaseAction.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Actions/BaseAction.cs",
+      "upstream_blob_sha": "9a67c97c11f5d141d3a243dcc8676f4061e83af0",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Actions/BaseAction.cs",
+      "sha256": "d27e59954b7e6fb07991caf37df0b99914ca669219bad798ed690c3bd7c3d03d",
+      "bytes": 7079
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Actions/ActionCooldownInfo.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Actions/ActionCooldownInfo.cs",
+      "upstream_blob_sha": "3fcd74799109c9802bcd1b45092fb1722f0a2007",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Actions/ActionCooldownInfo.cs",
+      "sha256": "ffd1f3ac3fda3cf219bbe0b4c7a672e38c89eae9ec85954396c6898117650d04",
+      "bytes": 8417
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Rotations/CustomRotation_Invoke.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Rotations/CustomRotation_Invoke.cs",
+      "upstream_blob_sha": "b2e2819ffc60339ebbbabed5ce031c8236d24154",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Rotations/CustomRotation_Invoke.cs",
+      "sha256": "96cf254e4a38c7299b28606f6c98949605ca0f7521aed3e27820d1b795fdcc52",
+      "bytes": 6761
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Updaters/ActionUpdater.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Updaters/ActionUpdater.cs",
+      "upstream_blob_sha": "66b8361e832779bde3797c3b0358add59817a70b",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Updaters/ActionUpdater.cs",
+      "sha256": "408be349a07ec06e3ad57f38a109a49fac33a167469497301f1a5abd09a1f67f",
+      "bytes": 8484
+    },
+    {
+      "project": "autoduty",
+      "repository": "ffxivcode/AutoDuty",
+      "commit": "53f4e7400f9791f4534f803a2ec2d2ff709375ba",
+      "upstream_path": "AutoDuty/IPC/IPCSubscriber.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/autoduty/AutoDuty/IPC/IPCSubscriber.cs",
+      "upstream_blob_sha": "f1b84342015a73d5d95288eb1ccb385125cbc11b",
+      "url": "https://github.com/ffxivcode/AutoDuty/blob/53f4e7400f9791f4534f803a2ec2d2ff709375ba/AutoDuty/IPC/IPCSubscriber.cs",
+      "sha256": "8d59f7924e950334bad921f64c5a4dd2fb49a8870fc6c79511e35e3329a865b4",
+      "bytes": 39060
+    },
+    {
+      "project": "autoduty",
+      "repository": "ffxivcode/AutoDuty",
+      "commit": "53f4e7400f9791f4534f803a2ec2d2ff709375ba",
+      "upstream_path": "AutoDuty/Helpers/MovementHelper.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/autoduty/AutoDuty/Helpers/MovementHelper.cs",
+      "upstream_blob_sha": "5bfea720c4a94077ec83d0422805ae5eca8749ea",
+      "url": "https://github.com/ffxivcode/AutoDuty/blob/53f4e7400f9791f4534f803a2ec2d2ff709375ba/AutoDuty/Helpers/MovementHelper.cs",
+      "sha256": "41876799f660862d07d1ce346950c778ec0414fe3c1a65a479bbb9e9264eeced",
+      "bytes": 4307
+    },
+    {
+      "project": "bossmod",
+      "repository": "awgil/ffxiv_bossmod",
+      "commit": "6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0",
+      "upstream_path": "LICENSE",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/bossmod/LICENSE",
+      "upstream_blob_sha": "57824b525eab908a5a2bd693720125db385a9457",
+      "url": "https://github.com/awgil/ffxiv_bossmod/blob/6e410ef8bb912fc70e3c1f97eedfb77a7dc4dfc0/LICENSE",
+      "sha256": "b2f090164d9a0665c100814981bd5b844b9dae53285837e5cea155d69ff5b106",
+      "bytes": 1508
+    },
+    {
+      "project": "wrath",
+      "repository": "PunishXIV/WrathCombo",
+      "commit": "1e64c866c937d9c1d7d246824d80e9361fb626ce",
+      "upstream_path": "LICENSE",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/wrath/LICENSE",
+      "upstream_blob_sha": "b352bae3c49332d5520c5bba2b2813b66f399b4c",
+      "url": "https://github.com/PunishXIV/WrathCombo/blob/1e64c866c937d9c1d7d246824d80e9361fb626ce/LICENSE",
+      "sha256": "2805e93c4d319f7be2147e2b9bdab91a6720332ded1904db2deb6ac92e2c16ce",
+      "bytes": 1495
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Actions/ActionBasicInfo.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Actions/ActionBasicInfo.cs",
+      "upstream_blob_sha": "c364603f8b25e5b43869b846ee168d51d2f9674c",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Actions/ActionBasicInfo.cs",
+      "sha256": "3185667a851edf363317d0293595fbb832b8446c67b338592dd651757d5f1027",
+      "bytes": 18044
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "RotationSolver/Basic/Actions/ActionTargetInfo.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/RotationSolver/Basic/Actions/ActionTargetInfo.cs",
+      "upstream_blob_sha": "0e4b9ae4743f1dd81f9d7ff7732f4c3ae72b3195",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/RotationSolver/Basic/Actions/ActionTargetInfo.cs",
+      "sha256": "ffcd11136d92e464d97b014e0905707cc758c1c5c6df6eeee51481b563941d29",
+      "bytes": 71773
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "COPYING",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/COPYING",
+      "upstream_blob_sha": "871ce8e638ad6d763308e44411d2c4a2e658cf55",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/COPYING",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "bytes": 35149
+    },
+    {
+      "project": "rsr",
+      "repository": "FFXIV-CombatReborn/RotationSolverReborn",
+      "commit": "a560469db6f67d26cedee4373b38a0af7f3b3944",
+      "upstream_path": "COPYING.LESSER",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/rsr/COPYING.LESSER",
+      "upstream_blob_sha": "80d241e1d1a7d300a1f1fec955b5309592156f80",
+      "url": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/a560469db6f67d26cedee4373b38a0af7f3b3944/COPYING.LESSER",
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "bytes": 7652
+    },
+    {
+      "project": "autoduty",
+      "repository": "ffxivcode/AutoDuty",
+      "commit": "53f4e7400f9791f4534f803a2ec2d2ff709375ba",
+      "upstream_path": "AutoDuty/AutoDuty.cs",
+      "local_path": "Sources/Combat/Research/automation-references/snapshots/autoduty/AutoDuty/AutoDuty.cs",
+      "upstream_blob_sha": "b0f556bce95b2bcd2a0e6949c94cab99b8efaf25",
+      "url": "https://github.com/ffxivcode/AutoDuty/blob/53f4e7400f9791f4534f803a2ec2d2ff709375ba/AutoDuty/AutoDuty.cs",
+      "sha256": "fe2c9ed4164d67329314c72aa4288c4dc8ad2eebcfadfe5d97b7fb61e197dc6c",
+      "bytes": 106599
+    }
+  ],
+  "local_comparison": [
+    {
+      "path": "Native/Runtime/AnoMech/Core/Combat/CombatJobActionPolicy.cs",
+      "symbols": "Select; SelectUniversalMitigation",
+      "bytes": 7842,
+      "sha256": "47451ba94e1e04ec49d5ed7111fc18b4676f194e4c76d20fc4d31d1373da0726"
+    },
+    {
+      "path": "Native/Runtime/AnoMech/Core/Combat/CombatNinja90Rotation.cs",
+      "symbols": "Profile90; Select",
+      "bytes": 5270,
+      "sha256": "0b5b7677d60010081c6ec30915078f3991795bd1695279f1ff9c8dc2ac707558"
+    },
+    {
+      "path": "Native/Runtime/AnoMech/Control/ClientCombatJobModels.cs",
+      "symbols": "BuildModelPlan; SelectNpcOffense; TryPrepareModelSupport",
+      "bytes": 24991,
+      "sha256": "5c6a0553856b4b2be19b42b65eff59c62b153d02a48cd06dae5d5ab64621d05b"
+    },
+    {
+      "path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrNpcCombat.cs",
+      "symbols": "RequiredAction; Update",
+      "bytes": 13917,
+      "sha256": "c3cccf73969ec00ef9c2433e95f8b9ce772bc1b6313d3b5d5eabcf9de1e99470"
+    },
+    {
+      "path": "Native/Runtime/AnoMech/Scenarios/Dragonsong/P2SanctityMeteors/DragonsongP2SanctityMeteorsMoguAi.cs",
+      "symbols": "Tick; ObservePrey; Move",
+      "bytes": 12668,
+      "sha256": "60b9ada36b567d8a18a2f7a42487220fe72552b1fbfa225b9d47edd4b08f4e91"
+    },
+    {
+      "path": "Native/Runtime/AnoMech/Core/Game/Motion/Navigator.cs",
+      "symbols": "MoveTo; Tick",
+      "bytes": 12355,
+      "sha256": "6ed6a9362e5be9f875c22f67abd99936c45f6382d670937f4149dd72ed22c5fd"
+    },
+    {
+      "path": "Native/Runtime/AnoMech/Core/Game/Motion/SimulatedMotion.cs",
+      "symbols": "Tick",
+      "bytes": 9576,
+      "sha256": "62b0fa4679d1146fb672e40b4d9db8b0b6aec2b4371fdbad9a44b7ef4276ad51"
+    }
+  ],
+  "identity_recorded_at_utc": "2026-11-08T06:07:50.6067887Z",
+  "total_snapshot_bytes": 717669.0
+}

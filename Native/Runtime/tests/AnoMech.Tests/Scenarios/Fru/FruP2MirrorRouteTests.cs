@@ -97,7 +97,7 @@ public sealed class FruP2MirrorRouteTests
         Assert.That(red[0], Is.Not.SameAs(red[1]));
         var cones = scenario.Hits.Where(h => h.Action.ActionId == 40206).ToArray();
         Assert.That(cones, Has.Length.EqualTo(16));
-        Assert.That(cones.All(h => h.Hits.Count == 1), Is.True);
+        Assert.That(cones.All(h => h.Hits.Count == 1), Is.True, string.Join(" | ", cones.Where(h => h.Hits.Count != 1).Select(h => $"{h.Origin.Position}: {string.Join(",", h.Hits.OfType<ISimPartyMember>().Select(m => m.Role))}")));
         Assert.That(cones.Take(8).SelectMany(h => h.Hits), Is.EquivalentTo(party));
         var melee = party.OfType<ISimPartyMember>().Where(m => m.Role.IsTank() || m.Role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB)
             .Cast<SimCharacter>().ToArray();
@@ -107,9 +107,17 @@ public sealed class FruP2MirrorRouteTests
             Assert.That(actual, Is.EquivalentTo(source == red[1] ? melee : party.Except(melee)));
         }
         var reaper = game.World.Party.Get(PartyRole.MeleeDpsB)!;
+        Assert.That(reaper.Position.Length(), Is.LessThan(19.2f), "Allow for the main player's final step near the 20y boundary.");
         var gap = Vector3.Distance(reaper.Position, scenario.Boss.Position) - reaper.HitboxRadius - scenario.Boss.HitboxRadius;
         Assert.That(gap, Is.LessThanOrEqualTo(CombatAutoAttackProfiles.Find(39)!.Range));
 
+        Until(32.3f);
+        if (pairs)
+        {
+            var whiteMage = game.World.Party.Get(PartyRole.RegenHealer)!;
+            Assert.That(Vector3.Distance(whiteMage.Position, reaper.Position), Is.LessThanOrEqualTo(15f),
+                "The second melee must be in Assize and Rapture range before the pair snapshots.");
+        }
         Until(35.95f);
         var banish = scenario.Hits.Where(h => h.Action.ActionId is 40222 or 40223).ToArray();
         Assert.That(banish, Has.Length.EqualTo(pairs ? 4 : 8));
@@ -124,6 +132,22 @@ public sealed class FruP2MirrorRouteTests
             var member = game.World.Party.Get(seat)!;
             Assert.That(member.Position.Length(), Is.LessThanOrEqualTo(scenario.Boss.HitboxRadius + member.HitboxRadius + 3f));
         }
+    }
+
+    [TestCase(1073, false)] [TestCase(1075, true)] [TestCase(1076, true)]
+    public void PacketDelayedBanishSnapshotsEverySeatBeforeTheReturn(int seed, bool pairs)
+    {
+        var scenario = new MirrorPull();
+        game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, seed));
+        Until(28.1f);
+        fake.BattleCharas.PacketSpawnFrames = (6, 15);
+        Until(33.43f);
+        var marks = scenario.Hits.Where(hit => hit.Action.ActionId is 40222 or 40223).ToArray();
+        Assert.That(marks, Has.Length.EqualTo(pairs ? 4 : 8));
+        Assert.That(marks.All(hit => hit.Hits.Count == (pairs ? 2 : 1)), Is.True);
+        Assert.That(marks.SelectMany(hit => hit.Hits), Is.EquivalentTo(game.World.Party.AllMembers()));
+        Until(35.95f);
+        Assert.That(game.World.Party.ActiveMembers().Count(), Is.EqualTo(8));
     }
 
     [Test]

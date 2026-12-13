@@ -1,0 +1,114 @@
+[
+  {
+    "job": "WAR",
+    "key": "HOLMGANG",
+    "sourceLevel": 45,
+    "level": 42,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/warrior/#pve_action__13"
+  },
+  {
+    "job": "GNB",
+    "key": "GREAT_NEBULA",
+    "sourceLevel": 38,
+    "level": 92,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/gunbreaker/#pve_action__34"
+  },
+  {
+    "job": "NIN",
+    "key": "PHANTOM_KAMAITACHI",
+    "sourceLevel": 80,
+    "level": 82,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/ninja/#pve_action__26"
+  },
+  {
+    "job": "SAM",
+    "key": "OKA",
+    "sourceLevel": 35,
+    "level": 45,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/samurai/#pve_action__11"
+  },
+  {
+    "job": "BRD",
+    "key": "WIDE_VOLLEY",
+    "sourceLevel": 18,
+    "level": 25,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/bard/#pve_action__08"
+  },
+  {
+    "job": "BRD",
+    "key": "TROUBADOUR",
+    "sourceLevel": 56,
+    "level": 62,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/bard/#pve_action__21"
+  },
+  {
+    "job": "BRD",
+    "key": "CAUSTIC_BITE",
+    "sourceLevel": 1,
+    "level": 64,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/bard/#pve_action__22"
+  },
+  {
+    "job": "BRD",
+    "key": "STORMBITE",
+    "sourceLevel": 1,
+    "level": 64,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/bard/#pve_action__23"
+  },
+  {
+    "job": "BRD",
+    "key": "NATURES_MINNE",
+    "sourceLevel": 35,
+    "level": 66,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/bard/#pve_action__24"
+  },
+  {
+    "job": "BRD",
+    "key": "BURST_SHOT",
+    "sourceLevel": 1,
+    "level": 76,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/bard/#pve_action__27"
+  },
+  {
+    "job": "MCH",
+    "key": "BIOBLASTER",
+    "sourceLevel": 58,
+    "level": 72,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/machinist/#pve_action__26"
+  },
+  {
+    "job": "MCH",
+    "key": "EXCAVATOR",
+    "sourceLevel": 90,
+    "level": 96,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/machinist/#pve_action__38"
+  },
+  {
+    "job": "DNC",
+    "key": "FAN_DANCE_II",
+    "sourceLevel": 30,
+    "level": 50,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/dancer/#pve_action__12"
+  },
+  {
+    "job": "RDM",
+    "key": "ENCHANTED_RIPOSTE",
+    "sourceLevel": 50,
+    "level": 1,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/redmage/#pve_action__37"
+  },
+  {
+    "job": "RDM",
+    "key": "ENCHANTED_ZWERCHHAU",
+    "sourceLevel": 50,
+    "level": 35,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/redmage/#pve_action__38"
+  },
+  {
+    "job": "PCT",
+    "key": "RETRIBUTION_OF_THE_MADEEN",
+    "sourceLevel": 30,
+    "level": 96,
+    "reference": "https://na.finalfantasyxiv.com/jobguide/pictomancer/#pve_action__42"
+  }
+]

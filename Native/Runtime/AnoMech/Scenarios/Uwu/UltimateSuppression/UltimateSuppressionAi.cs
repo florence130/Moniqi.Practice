@@ -22,9 +22,9 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
         var ai = new AiManager(world);
 
         ai.Move(5f, SuppressionStart, jitter: 0);
-        ai.Move(15f, Eruptions1);
-        ai.Move(18.3f, Eruptions2);
-        ai.Move(18.8f, Eruptions3);
+        ai.Move(15f, Eruptions1, jitter: 0);
+        ai.Move(18.3f, Eruptions2, jitter: 0);
+        ai.Move(18.8f, Eruptions3, jitter: 0);
         ai.Move(21f, Eruptions4);
         ai.Move(23.25f, FeatherRain1);
         ai.Move(23.6f, MainTankFollowsGaol);
@@ -46,40 +46,40 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
             .ToArray();
 
         return AiMove.Create(
-            new(-5.2f, 8.1f), // MT, Chirada
-            new(-5.8f, 7.6f), // OT, Suparna
-            spots[0], // H1
-            spots[1], // H2
-            spots[2], // M1
-            spots[3], // M2
-            spots[4], // R1
-            spots[5] // R2
+            new(-5.2f, 8.1f),
+            new(-5.8f, 7.6f),
+            spots[0],
+            spots[1],
+            spots[2],
+            spots[3],
+            spots[4],
+            spots[5]
             ).NaturalOrder();
     }
 
     private IAiMove Eruptions1()
     {
         return AiMove.Create(
-            null, null, // Tanks
-            new(0, 0), // H1
-            new(0, 0), // H2
-            new(0, 0), // M1
-            new(0, 0), // M2
-            new(0, 0), // R1
-            new(0, 0) // R2
+            null, null,
+            new(0, 0),
+            new(0, 0),
+            new(0, 0),
+            new(0, 0),
+            new(0, 0),
+            new(0, 0)
             ).NaturalOrder();
     }
 
     private IAiMove Eruptions2()
     {
         return AiMove.Create(
-            null, null, // Tanks
-            new(2, 2), // Light Pillar
-            new(2, 2), // Mistral Song
-            new(2, 2), // Mistral Song
-            new(2, 2), // Eruption
-            new(2, 2), // Eruption
-            new(2, 2) // Gaol
+            null, null,
+            new(2, 2),
+            new(2, 2),
+            new(2, 2),
+            new(2, 2),
+            new(2, 2),
+            new(2, 2)
             )
             .Assignments([
                 PartyRole.MainTank,
@@ -96,13 +96,13 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
     private IAiMove Eruptions3()
     {
         return AiMove.Create(
-            null, null, // Tanks
-            new(-8, 10), // Light Pillar
-            new(-8, 10), // Mistral Song
-            new(-8, 10), // Mistral Song
-            new(8, 8), // Eruption
-            new(8, 8), // Eruption
-            new(8, 8) // Gaol
+            null, null,
+            new(-8, 10),
+            new(-8, 10),
+            new(-8, 10),
+            new(8, 8),
+            new(8, 8),
+            new(8, 8)
             )
             .Assignments([
                 PartyRole.MainTank,
@@ -119,9 +119,9 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
     private IAiMove Eruptions4()
     {
         return AiMove.Create(
-            null, null, // Tanks
+            null, null,
             null, null, null,
-            new(12, -2), new(12, -2), // Eruption
+            new(12, -2), new(12, -2),
             null
             )
             .Assignments([
@@ -142,14 +142,14 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
         var gaolPos = new Vector2(gaol.Position.X, gaol.Position.Z);
 
         return AiMove.Create(
-            null,  // MT
-            gaolPos, // OT
-            new(-12, -2), // Light Pillar
-            gaolPos, // Mistral Song
-            gaolPos, // Mistral Song
-            new(6, -5), // Eruption
-            new(6, -5), // Eruption
-            null // Gaol
+            null,
+            gaolPos,
+            new(-12, -2),
+            gaolPos,
+            gaolPos,
+            new(6, -5),
+            new(6, -5),
+            null
             )
             .Assignments([
                 PartyRole.MainTank,
@@ -172,14 +172,14 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
     private IAiMove FeatherRain2()
     {
         return AiMove.Create(
-            new(6, 4),  // MT
-            new(6, 4), // OT
-            new(-4, -7), // Light Pillar
-            new(6, 4), // Mistral Song
-            new(6, 4), // Mistral Song
-            new(6, 4), // Eruption
-            new(6, 4), // Eruption
-            null // Gaol
+            new(6, 4),
+            new(6, 4),
+            new(-4, -7),
+            new(6, 4),
+            new(6, 4),
+            new(6, 4),
+            new(6, 4),
+            null
             )
             .Assignments([
                 PartyRole.MainTank,
@@ -196,28 +196,28 @@ public class UltimateSuppressionAi : IScenarioAi<UltimateSuppressionState>
     private IAiMove Landslide1()
     {
         return AiMove.Create(
-            null, // MT
-            new(7, 5),// OT
-            new(7, 5), // H1
-            new(7, 5), // H2
-            new(7, 5), // M1
-            new(7, 5), // M2
-            new(7, 5), // R1
-            new(7, 5) // R2
+            null,
+            new(7, 5),
+            new(7, 5),
+            new(7, 5),
+            new(7, 5),
+            new(7, 5),
+            new(7, 5),
+            new(7, 5)
             ).NaturalOrder();
     }
 
     private IAiMove Landslide2()
     {
         return AiMove.Create(
-            null, // MT
-            new(6.7f, 0), // OT
-            new(6.7f, 0), // H1
-            new(6.7f, 0), // H2
-            new(6.7f, 0), // M1
-            new(6.7f, 0), // M2
-            new(6.7f, 0), // R1
-            new(6.7f, 0) // R2
+            null,
+            new(6.7f, 0),
+            new(6.7f, 0),
+            new(6.7f, 0),
+            new(6.7f, 0),
+            new(6.7f, 0),
+            new(6.7f, 0),
+            new(6.7f, 0)
             ).NaturalOrder();
     }
 

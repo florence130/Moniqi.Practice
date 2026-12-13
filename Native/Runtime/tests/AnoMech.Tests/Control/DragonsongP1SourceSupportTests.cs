@@ -252,7 +252,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var next = hammer ? "HAMMER_BRUSH" : "HOLY_IN_WHITE";
         var first = hammer ? "HAMMER_STAMP" : "FIRE_IN_RED";
         Assert.That(bridge.Press(first, "before-weave", [target!], false, true), Is.True);
-        bridge.Advance(hammer ? .72 : 1.54);
+        bridge.Advance(hammer ? .72 : 1.62);
         Assert.That(bridge.CompleteInput("before-weave"), Is.True);
         Assert.That(bridge.Resource(hammer ? "HAMMER_TIME" : "PAINT"), Is.GreaterThan(0));
         CombatJobModelAction? Select() => CombatDragonsong90ActionPolicy.Select(

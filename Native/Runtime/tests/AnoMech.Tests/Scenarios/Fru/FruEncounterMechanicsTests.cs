@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.Game;
@@ -9,6 +10,8 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Fru;
 using AnoMech.Scenarios.Fru.Encounter;
+using AnoMech.Scenarios.Fru.P4CrystallizeTime;
+using AnoMech.Scenarios.Fru.P5ParadiseRegained;
 
 namespace AnoMech.Tests;
 
@@ -70,6 +73,176 @@ public sealed class FruEncounterMechanicsTests
             for (float left = seconds; left > .0001f; left -= .04f) Fake.Frame(MathF.Min(.04f, left), Game.Tick);
         }
         public void Dispose() { Probe.Oracle?.Dispose(); Probe.Pandora?.Dispose(); Game.Dispose(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FallOfFaithMarksItsOwnTargetsAndReleasesInOrder(bool reviveFirst)
+    {
+        using var f = new Fixture(protect: true);
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => f.World.Party.Player);
+        f.Step(94f);
+        var first = f.World.Party.ActiveMembers().Single(m => m.HasStatus(1051));
+        if (reviveFirst)
+        {
+            f.Game.GodMode = false;
+            first.ApplyDamage(first.Health, 40171);
+            if (first is SimPartyNpc npc) npc.AcceptOwnedNpcResurrection(npc.LifeRevision, npc.MaxHealth, 0);
+            f.Game.GodMode = true;
+        }
+        f.Step(8.4f);
+        var party = f.World.Party.ActiveMembers().Where(m => m.HasStatus(1051)).ToArray();
+        Assert.That(party, Has.Length.EqualTo(reviveFirst ? 3 : 4));
+        var clones = f.World.Children.OfType<SimEnemy>().Where(m => m.BNpcBaseId == 17820 && m.CastActionId is 40137 or 40140).ToArray();
+        Assert.That(clones, Has.Length.EqualTo(3));
+        var expected = new[] { new Vector3(-14.142f, 0, -14.142f), new Vector3(0, 0, -20), new Vector3(14.142f, 0, -14.142f) };
+        for (int i = 0; i < clones.Length; i++) Assert.That(Vector3.Distance(clones[i].Position, expected[i]), Is.LessThan(.01f));
+        f.Step(13f);
+        var rows = f.Fake.Timeline.Rows.Where(r => r["kind"] == "ability" && double.Parse(r["t"], CultureInfo.InvariantCulture) > 100).ToArray();
+        var pulls = rows.Where(r => r["id"] == "40172").ToArray();
+        var binds = rows.Where(r => r["id"] == "40171").ToArray();
+        Assert.That(pulls.Select(r => r["target"]), Is.EquivalentTo(party.Select(m => m.EntityId.ToString("X8"))));
+        Assert.That(binds.Select(r => r["target"]), Is.EqualTo(pulls.Select(r => r["target"])));
+        for (int i = 0; i < binds.Length; i++)
+        {
+            double delay = double.Parse(binds[i]["t"], CultureInfo.InvariantCulture) - double.Parse(pulls[i]["t"], CultureInfo.InvariantCulture);
+            Assert.That(delay, Is.EqualTo(.09).Within(.05));
+        }
+        if (!reviveFirst)
+        {
+            double[] retail = [103.142, 106.175, 108.673, 111.209];
+            double firstBind = double.Parse(binds[0]["t"], CultureInfo.InvariantCulture);
+            for (int i = 0; i < binds.Length; i++)
+                Assert.That(double.Parse(binds[i]["t"], CultureInfo.InvariantCulture) - firstBind,
+                    Is.EqualTo(retail[i] - retail[0]).Within(.06));
+        }
+        Assert.That(party.Any(m => m.HasStatus(1051)), Is.False);
+    }
+
+    [TestCase(40162u)]
+    [TestCase(40130u)]
+    public void BlastburnEndsTheApproachWhenItDisplacesThePlayer(uint action)
+    {
+        using var f = new Fixture();
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        var player = f.World.Party.Player!;
+        using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => player);
+        var saved = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            var approach = new Vector3(-2, 0, 5.4f);
+            player.SetPosition(new Placement(approach + new Vector3(-.2f, 0, 0), 0));
+            player.MovePreciselyTo(approach);
+            sequence.OnActionResolved(new(new(action), boss, new(Vector3.Zero, 0), [player], [], [], .1f));
+            Assert.That(player.MoveDestination, Is.EqualTo(approach));
+            f.Step(.14f);
+            Assert.That(player.IsForcedMoving, Is.True);
+            Assert.That(player.MoveDestination, Is.Null);
+        }
+        finally { DebugBotControl.Enabled = saved; }
+    }
+
+    [Test]
+    public void FallOfFaithWithThreeSurvivorsFinishesItsLastTether()
+    {
+        using var f = new Fixture(protect: true);
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => f.World.Party.Player, moveParty: true);
+        f.Step(93f);
+        f.Game.GodMode = false;
+        foreach (var member in f.World.Party.ActiveMembers().OfType<SimPartyNpc>().Take(5).ToArray())
+            member.ApplyDamage(member.Health, 40171);
+        f.Game.GodMode = true;
+        f.Step(23f);
+        Assert.That(f.World.Party.ActiveMembers().Count(), Is.EqualTo(3));
+        Assert.That(f.Fake.Timeline.Rows.Count(r => r["kind"] == "ability" && r["id"] == "40172"), Is.EqualTo(3));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CrystallizeTimeEndsClocksAtReturnAndKeepsSavedPositionsOnTheOriginalLife(bool protectedRewind)
+    {
+        using var f = new Fixture(protect: true);
+        var block = new FruP4CrystallizeTimeScenario();
+        block.Run(f.World, null);
+        f.Step(44.5f);
+        var party = f.World.Party.ActiveMembers().ToArray();
+        var npcs = party.OfType<SimPartyNpc>().Take(3).ToArray();
+        Assert.That(party, Has.Length.EqualTo(8));
+        Assert.That(party.All(m => m.HasStatus(FruConstants.StatusId.RelativityClock)), Is.True);
+        void Revive(SimPartyNpc npc)
+        {
+            f.Game.GodMode = false;
+            npc.ApplyDamage(npc.Health, 40171);
+            npc.AcceptOwnedNpcResurrection(npc.LifeRevision, npc.MaxHealth, 0);
+            f.Game.GodMode = true;
+        }
+        // With no route AI, the earlier Aero can leave the fixture at the arena edge.
+        // Use an interior save and rewind position for the death/raise boundary checks.
+        foreach (var member in party) member.SetPosition(Vector3.Zero);
+        Revive(npcs[0]);
+        f.Step(.6f);
+        Assert.That(party.Any(m => m.HasStatus(FruConstants.StatusId.RelativityClock)), Is.False);
+        Assert.That(party.Where(m => m.HasStatus(FruConstants.StatusId.Return)), Is.EquivalentTo(party.Where(m => m != npcs[0])));
+        var saved = npcs[2].Position;
+        Revive(npcs[1]);
+        var away = saved + new Vector3(8, 0, 0);
+        f.Step(7.5f);
+        foreach (var member in party) member.SetPosition(away);
+        f.Game.GodMode = protectedRewind;
+        f.Step(.45f);
+        var rewinds = f.Fake.Timeline.Rows.Where(r => r["kind"] is ("ac" or "ac_self") && r["id"] == "0xF1").ToArray();
+        Assert.That(rewinds.Select(r => r["actor"]), Is.EquivalentTo(party.Except(npcs.Take(2)).Select(m => m.EntityId.ToString("X8"))));
+        var args = rewinds.Single(r => r["actor"] == npcs[2].EntityId.ToString("X8"))["p"].Split(',');
+        var destination = f.World.Coordinates.ToGlobal(saved);
+        Assert.That(Convert.ToUInt32(args[0], 16) >> 16, Is.EqualTo(AnoMech.Core.MathUtil.QuantizePosition(destination.X)));
+        Assert.That(Convert.ToUInt32(args[1], 16) >> 16, Is.EqualTo(AnoMech.Core.MathUtil.QuantizePosition(destination.Z)));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WingFollowUpKeepsTheCleaveBaitOnlyWhileAlive(bool baitDies)
+    {
+        using var f = new Fixture(protect: true);
+        var boss = f.Spawn(EdenActor.Pandora);
+        var block = new FruP5ParadiseRegainedScenario();
+        block.Start(f.World, null, boss, second: false, darkFirst: true);
+        var party = f.World.Party.ActiveMembers().ToArray();
+        for (int i = 0; i < party.Length; i++) party[i].SetPosition(new Vector3(2 + i, 0, 0));
+        f.Step(15.7f);
+        var original = party[0];
+        original.SetPosition(new Vector3(16, 0, 0));
+        if (baitDies)
+        {
+            f.Game.GodMode = false;
+            original.ApplyDamage(original.Health, 40315);
+            Assert.That(original.IsAlive(), Is.False);
+        }
+        f.Step(.95f);
+        var hits = f.Fake.Timeline.Rows.Where(r => r["kind"] == "ability" && r["id"] == "39880").Select(r => r["target"]);
+        Assert.That(hits, Is.EqualTo(baitDies ? Array.Empty<string>() : new[] { original.EntityId.ToString("X8") }));
+        block.EndEncounterBlock();
+    }
+
+    [Test]
+    public void PolarizingEchoRequiresAnAimedPairInThatRound()
+    {
+        using var f = new Fixture(protect: true);
+        var boss = f.Spawn(EdenActor.Pandora);
+        var block = new FruP5ParadiseRegainedScenario();
+        block.Start(f.World, null, boss, second: true, darkFirst: true);
+        f.Step(35f); // The first echo is out. The second round has not aimed yet.
+        var live = f.World.Party.ActiveMembers().ToArray();
+        f.Game.GodMode = false;
+        foreach (var member in live.Where(member => member != f.World.Party.Player))
+            member.ApplyDamage(member.Health, 40119);
+        Assert.That(f.World.Party.ActiveMembers().Count(), Is.EqualTo(1));
+        f.Step(6f);
+        var echoes = f.Fake.Timeline.Rows.Where(r => r["kind"] == "ability" && r["id"] is "40119" or "40120");
+        Assert.That(echoes.Select(r => r["id"]), Is.EquivalentTo(new[] { "40119", "40120" }));
+        block.EndEncounterBlock();
     }
 
     [TestCase(3, 6, 4)] [TestCase(1, 7, 5)] [TestCase(0, 3, 1)]
@@ -157,6 +330,42 @@ public sealed class FruEncounterMechanicsTests
         f.World.SetDamageContext("another-stage");
         Assert.That(receipts.Accept(hits[^1]), Is.False);
         Assert.That(rules.Phase, Is.EqualTo(EdenPhase.Fatebreaker));
+    }
+
+    [TestCase(40142u)]
+    [TestCase(40274u)]
+    [TestCase(40282u)]
+    [TestCase(40320u)]
+    public void SurvivingAnOrdinaryMechanicChangesHealthAtImpact(uint id)
+    {
+        using var f = new Fixture();
+        f.World.Numbers = new FruEncounterNumbers(f.World);
+        var target = f.World.Party.Player!;
+        var native = f.Fake.BattleCharas.ActorAt(target.Proxy!.Slot)!;
+        native.Health = native.MaxHealth = 500_000;
+        var boss = f.Spawn(EdenActor.Oracle);
+        var action = new EnemyAction(id)
+        {
+            Area = new() { AdjustTargets = (_, _) => [target] },
+            Effects = [EnemyActionEffects.Damage()], Timing = new() { DamageDelay = .6f }
+        };
+        boss.Cast(action, target);
+        f.Step(12f);
+        var hit = f.Probe.Damage.Single(h => h.ActionId == id && ReferenceEquals(h.Target.Actor, target));
+        Assert.That(hit.ActualDelta, Is.EqualTo(500_000u - native.Health));
+        Assert.That(hit.ActualDelta, Is.GreaterThan(0u));
+        Assert.That(target.IsAlive(), Is.True);
+    }
+
+    [TestCase(40248u, 1, 4f)]
+    [TestCase(40303u, 7, 4f / 7f)]
+    [TestCase(40277u, 6, 5f / 6f)]
+    [TestCase(40274u, 6, 1f)]
+    public void CalibratedHitsUseTheActualRecipientCount(uint action, int count, float scale)
+    {
+        using var f = new Fixture();
+        var hit = new FruEncounterNumbers().Hit(new(action), f.Spawn(EdenActor.Oracle));
+        Assert.That(hit!.Value.ShareScale(count), Is.EqualTo(scale));
     }
 
     [Test]
@@ -395,6 +604,31 @@ public sealed class FruEncounterMechanicsTests
         Assert.That(rules.Phase, Is.EqualTo(EdenPhase.Oracle));
     }
 
+    [Test]
+    public void OnlyDestroyedDarkCrystalsLeaveAnIceFragmentUntilTheStageEnds()
+    {
+        using var f = new Fixture(protect: true);
+        var rules = new FruEncounterRules(EdenPhase.Ice);
+        using var ice = new FruIceSequence(f.World, rules);
+        f.Probe.Mechanic = ice;
+        f.Step(19.3f);
+        var light = ice.Receipts.DamageTargets.First(a => a.BNpcBaseId == (uint)EdenActor.Light);
+        var dark = ice.Receipts.DamageTargets.First(a => a.BNpcBaseId == (uint)EdenActor.Dark);
+        var position = dark.Position;
+        light.ApplyDamage(light.Health, 4243, source: f.World.Party.Player);
+        dark.ApplyDamage(1, 4243, source: f.World.Party.Player);
+        f.Step(.1f);
+        IEnumerable<SimEventObject> Fragments() => f.World.Children.OfType<SimEventObject>()
+            .Where(obj => obj.IsActive && obj.EObjRowId == FruConstants.EObjId.EternalIceFragment);
+        Assert.That(Fragments(), Is.Empty);
+        dark.ApplyDamage(dark.Health, 4243, source: f.World.Party.Player);
+        f.Step(.1f);
+        Assert.That(Vector3.Distance(Fragments().Single().Position, position), Is.LessThan(.0001f));
+        Assert.That(rules.DarkCrystalsDestroyed, Is.EqualTo(1));
+        ice.Dispose();
+        Assert.That(Fragments(), Is.Empty);
+    }
+
     private static FruEncounterRules EnterBoth()
     {
         var run = EnterOracle();
@@ -448,7 +682,7 @@ public sealed class FruEncounterMechanicsTests
     [TestCase(false, -.22f)]
     public void HallowedWingsHitsOnlyItsHalfAfterTheTankDrag(bool east, float previousHeading)
     {
-        using var f = new Fixture(protect: true);
+        using var f = new Fixture();
         var boss = f.Spawn(EdenActor.JointUsurper);
         boss.SetRotation(previousHeading);
         var party = f.World.Party.ActiveMembers().ToArray();
@@ -457,7 +691,49 @@ public sealed class FruEncounterMechanicsTests
         AnoMech.Scenarios.Fru.P4DarklitDragonsong.FruP4DarklitDragonsongScenario.HallowedWings(boss, east);
         f.Step(5.5f);
         var release = f.Probe.Resolved.Single(e => e.Action.ActionId == (east ? 40228u : 40227u));
-        Assert.That(release.Hits.Where(party.Contains), Is.EquivalentTo(party.Where(m => (m.Position.X > 0) == east)));
+        var unsafeSide = party.Where(m => (m.Position.X > 0) == east).ToArray();
+        Assert.That(release.Hits.Where(party.Contains), Is.EquivalentTo(unsafeSide));
+        f.Step(2f);
+        Assert.That(party.Where(m => !m.IsAlive()), Is.EquivalentTo(unsafeSide));
+    }
+
+    [Test]
+    public void BothCrystallizeWingsConsumeBarriersAndHealthAtImpact()
+    {
+        using var f = new Fixture();
+        var boss = f.Spawn(EdenActor.JointUsurper);
+        var transport = new OwnedWorldCombatTransport(f.World, Guid.NewGuid(), () => 1, () => true, () => true) { EdenPartyBarriers = true };
+        f.World.Numbers = new FruEncounterNumbers(f.World);
+        f.World.PrepareEnemyDamageAbsorption = transport.PrepareEncounterShieldAbsorption;
+        var party = f.World.Party.FilledSlots().OrderBy(s => s.role).Select(s => s.member).ToArray();
+        var order = new[] { party[0], party[2], party[4], party[6], party[7], party[5], party[3], party[1] };
+        foreach (var member in party)
+        {
+            var native = f.Fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
+            native.Health = native.MaxHealth = 500_000;
+        }
+        Assert.That(transport.TryBind(party[2], out var healer), Is.True);
+        Assert.That(transport.BeginEdenCaress(healer!, 100, 30, 20_000, (_, _) => { }), Is.True);
+        for (int wave = 0; wave < 2; wave++)
+        {
+            if (wave == 1) Array.Reverse(order);
+            boss.SetPosition(new Placement(new Vector3(0, 0, -20), 0));
+            for (int i = 0; i < order.Length; i++) order[i].SetPosition(new Vector3(0, 0, -14f + .5f * i));
+            var before = order.Select(m => m.Health).ToArray();
+            boss.Cast(FruActions.HallowedWingsKnockback);
+            f.Step(.85f);
+            var snapshot = f.Probe.Resolved.Last(e => e.Action.ActionId == 40332);
+            Assert.That(snapshot.Hits, Is.EqualTo(order));
+            Assert.That(order.Select(m => m.Health), Is.EqualTo(before));
+            f.Step(1.6f);
+            Assert.That(order.Where(m => !m.IsAlive()).Select(m => ((ISimPartyMember)m).Role), Is.Empty, $"wave {wave + 1}");
+            Assert.That(order.Take(4).All(m => m.HasStatus(FruConstants.StatusId.MagicVulnerabilityUp)), Is.True);
+            Assert.That(order.Take(4).All(m => m.ConfirmedShieldHp == 0), Is.True);
+            Assert.That(order[0].Health, Is.LessThan(before[0] - 75_000));
+            Assert.That(order.Skip(1).Take(3).Select((m,i) => before[i+1] - m.Health), Is.All.GreaterThan(25_000));
+            Assert.That(order.Skip(4).All(m => m.Health < before[Array.IndexOf(order, m)] || m.ConfirmedShieldHp < 20_000), Is.True);
+        }
+        transport.ClearExactShields();
     }
 
     [Test]
@@ -703,7 +979,10 @@ public sealed class FruEncounterMechanicsTests
         var run = EnterPandora();
         var boss = f.Spawn(EdenActor.Pandora);
         f.Probe.Pandora = new(f.World, boss, run, null);
-        f.Step(263f);
+        // The eight-player enrage comes from a helper whose spawn packet arrives later in the client.
+        f.Step(250f);
+        f.Fake.BattleCharas.PacketSpawnFrames = (2, 2);
+        f.Step(13f);
         var rows = f.Fake.Timeline.Rows.Where(r => r["actor"] == boss.EntityId.ToString("X8") && r["kind"] == "cast" &&
             r["id"] is "40319" or "40233" or "40313" or "40316" or "40234").ToArray();
         Assert.That(rows, Has.Length.EqualTo(12));

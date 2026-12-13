@@ -12,8 +12,18 @@ public sealed partial class CombatJobModelBridge
     private bool InField(GroundPlacement p,CombatActorToken target)=>transport.TryRead(target,out var actor,out _)&&actor is{Alive:true,PartyMember:true,Hostile:false}&&Vector3.Distance(p.Position,actor.Position)<=p.Rule.HealingRadius+actor.HitboxRadius;
     private void SynchronizeFieldGeometry()
     {
-        foreach(var p in pendingGroundPlacements.Values.Concat(groundPlacements.Values).Where(p=>p.Rule.Kind=="periodic").DistinctBy(p=>p.Instance))
-            dispatch(new{op="fieldGeometry",id,instance=p.Instance,inside=p.Recipients.Select((t,i)=>(t,i)).Where(v=>InField(p,v.t)).Select(v=>v.i+1).ToArray()});
+        if (pendingGroundPlacements.Count == 0 && groundPlacements.Count == 0) return;
+        foreach (var placement in pendingGroundPlacements.Values.Concat(groundPlacements.Values))
+        {
+            if (placement.Rule.Kind != "periodic") continue;
+            int mask = 0;
+            for (int i = 0; i < placement.Recipients.Length; i++)
+                if (InField(placement, placement.Recipients[i])) mask |= 1 << i;
+            if (mask == placement.LastInsideMask) continue;
+            var inside = Enumerable.Range(1, placement.Recipients.Length).Where(index => (mask & (1 << (index - 1))) != 0).ToArray();
+            var result = dispatch(new { op = "fieldGeometry", id, instance = placement.Instance, inside });
+            if (result.GetProperty("updated").GetBoolean()) placement.LastInsideMask = mask;
+        }
     }
     private bool ApplyFieldApplication(JsonElement emitted)
     {

@@ -10,8 +10,7 @@ using static AnoMech.Tests.NegativeRun;
 
 namespace AnoMech.Tests;
 
-// Ser Guerrique west, King Thordan east, cleanses south (at 3, 4:30, 7:30, 9; the eye on the 3 o'clock
-// one). Dooms: tanks and healers. Lightning Storm: MT north 12.6y, OT south 13.5y, H1 north-east, H2
+// Ser Guerrique west, King Thordan east, test eye west. Dooms: tanks and healers. Lightning Storm: MT north 12.6y, OT south 13.5y, H1 north-east, H2
 // south-east; D1 north 20y, D2 south 20y, ranged north-west, caster south-west. Playstation: circles
 // MT (3) and OT (9), triangles H1 (4:30) and D1 (10:30), squares H2 (7:30) and D2 (1:30), crosses
 // ranged (6) and caster (12).
@@ -40,12 +39,31 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
         }
     }
 
+    [Test]
+    public void DeathTrioRollsFourCardinalsAndKeepsAllThreeChargeAxesDistinct()
+    {
+        var rolls = Enumerable.Range(0, 128).Select(seed => new DragonsongP5DeathOfTheHeavensState(new(seed))).ToArray();
+        Assert.That(rolls.Select(s => s.GuerriqueBearing).Distinct(), Is.EquivalentTo(new[] { 0f, 90f, 180f, 270f }));
+        foreach (var s in rolls)
+        {
+            Assert.That(s.DarkscaleBearing % 180f, Is.EqualTo(s.GuerriqueBearing % 180f));
+            Assert.That(new[] { s.DarkscaleBearing, s.SpearBearing, s.DiveBearing }.Select(a => a % 180f).Distinct().Count(), Is.EqualTo(3));
+            Assert.That(new[] { s.DarkscaleBearing, s.VidofnirBearing, s.ThordanBearing, s.EyeBearing }.Distinct().Count(), Is.EqualTo(4));
+        }
+    }
+
+    [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(5)] [TestCase(6)] [TestCase(7)] [TestCase(8)]
+    public void RolledTrioPartySurvivesThroughTheCleanse(int seed)
+    {
+        var run = ScenarioRun.Execute(typeof(DragonsongP5DeathOfTheHeavensScenario), 0, seed, new() { StopAt = 43.6f });
+        Assert.That(run.Passed, Is.True, run.ToString);
+    }
+
     private static void Fixed(DragonsongP5DeathOfTheHeavensStateOverrides o)
     {
         o.GuerriqueEast = false;
         o.ThordanBearing = 90f;
-        o.CleanseSouth = 180f;
-        o.EyeCleanse = 0;
+        o.EyeBearing = 270f;
         o.Dooms = [PartyRole.MainTank, PartyRole.OffTank, PartyRole.RegenHealer, PartyRole.ShieldHealer];
         o.Shapes = new System.Collections.Generic.Dictionary<PartyRole, PlaystationShape>
         {
@@ -57,9 +75,10 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
     }
 
     [Test]
-    public void SalvationLandsAtFourMarkedLocationsThenOneDoomConsumesEachActivePool()
+    public void SalvationLandsAtFourMarkedLocationsAndEachPoolCanBeConsumedOnce()
     {
         Vector3[] marked = [];
+        Vector3[] baits = [];
         var checks = 0;
         var run = ScenarioRun.Execute(typeof(DragonsongP5DeathOfTheHeavensScenario), 0, 2026, new()
         {
@@ -74,11 +93,22 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
                 var clear = p.Member(PartyRole.MeleeDpsA)!;
                 var fake = (FakeBattleCharas)Natives.BattleCharas;
                 var impacts = fake.ActionEffects.Where(x => x.Effect.ActionId == ActionId.WingsOfSalvationAoe).ToArray();
+                if (p.Crossed(26.08f))
+                {
+                    var unmarked = p.World.Party.ActiveMembers().Where(m => !m.HasStatus(StatusId.Doom)).ToArray();
+                    foreach (var m in unmarked)
+                    {
+                        m.StopMoving();
+                        m.SetPosition(m.Position + new Vector3(.45f, 0, .25f));
+                    }
+                    baits = unmarked.Select(m => m.Position).ToArray();
+                }
                 if (p.Crossed(26.3f))
                 {
                     var casts = p.World.Children.OfType<SimEnemy>().Where(e => e.IsCasting && e.Casting.ActionId == ActionId.WingsOfSalvationAoe).ToArray();
                     Assert.That(casts.Length, Is.EqualTo(4));
                     marked = casts.Select(e => e.Casting.TargetLocation!.Value).ToArray();
+                    Assert.That(marked, Is.EquivalentTo(baits));
                     Assert.That(marked.Distinct().Count(), Is.EqualTo(4));
                     Assert.That(casts.All(e => e.Casting.TargetId == null && Math.Abs(e.Casting.Total - 9.7f) < .01f), Is.True);
                     checks++;
@@ -87,7 +117,6 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
                 {
                     Assert.That(impacts, Is.Empty);
                     Assert.That(pools, Is.Empty);
-                    mt.StopMoving(); mt.SetPosition(marked[0]);
                     checks++;
                 }
                 if (p.Crossed(36.2f))
@@ -102,7 +131,7 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
                 {
                     Assert.That(pools.Length, Is.EqualTo(4));
                     Assert.That(mt.HasStatus(StatusId.Doom), Is.True);
-                    ot.StopMoving(); ot.SetPosition(marked[0]);
+                    mt.StopMoving(); mt.SetPosition(marked[0]);
                     clear.StopMoving(); clear.SetPosition(marked[1]);
                     checks++;
                 }
@@ -110,15 +139,16 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
                 {
                     Assert.That(mt.HasStatus(StatusId.Doom), Is.False);
                     Assert.That(ot.HasStatus(StatusId.Doom), Is.True);
-                    Assert.That(pools.Length, Is.EqualTo(3));
+                    Assert.That(pools.Length, Is.EqualTo(2));
                     Assert.That(pools.Any(o => Vector3.Distance(o.Position, marked[0]) < .01f), Is.False);
-                    ot.MovePreciselyTo(marked[1], 20);
+                    Assert.That(pools.Any(o => Vector3.Distance(o.Position, marked[1]) < .01f), Is.False);
+                    ot.StopMoving(); ot.SetPosition(marked[2]);
                     checks++;
                 }
                 if (p.Crossed(38.45f))
                 {
                     Assert.That(ot.HasStatus(StatusId.Doom), Is.False);
-                    Assert.That(pools.Length, Is.EqualTo(2));
+                    Assert.That(pools.Length, Is.EqualTo(1));
                     checks++;
                 }
             }
@@ -149,12 +179,12 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
             .FreezeAt(27.4f)
             .ShouldKill(ActionId.HeavyImpactFirst + 3, PartyRole.MeleeDpsA);
 
-    // The main tank faces the eye on the 3 o'clock cleanse.
+    // The main tank faces the eye outside the west edge.
     [Test]
     public void FacingTheEyeDies()
         => Negative<DragonsongP5DeathOfTheHeavensScenario>(PartyRole.MainTank)
             .Overrides<DragonsongP5DeathOfTheHeavensStateOverrides>(Fixed)
-            .TeleportAt(39.0f, to: new Vector2(2.5f, 0), facing: MathF.PI / 2)
+            .TeleportAt(39.0f, to: new Vector2(2.5f, 0), facing: -MathF.PI / 2)
             .ShouldKill(ActionId.DragonsGazeAoe, PartyRole.MainTank);
 
     // The caster walks back in once the knockback has carried it out (it ends about 41.0s): its cross

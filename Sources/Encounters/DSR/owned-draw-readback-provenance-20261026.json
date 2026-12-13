@@ -1,0 +1,59 @@
+{
+  "scope": "Read-only common owned-actor rendering investigation. No flag mutation, redraw, replay or camera mutation was performed.",
+  "gameVersion": "2026.10.06.0000.0000",
+  "executableSha256": "958B78E278AD896493C484EB313FF605AB41EDEFEF74F92B0EE078E69B281BF9",
+  "ffcsSha256": "546145FF698794283464A407096B695920D02334A29DFFA17C5CEF9786C0BCD7",
+  "observations": [
+    {
+      "path": "Evidence/native-online/phase-readback-P4Rescue-20261026T0422269030315Z/sample-003.json",
+      "result": "All ten owned NPCs have a loaded DrawObject, DrawLoadState=3, Visibility=0, DrawOffset=(0,0,0), and DrawPosition equal to native WorldPosition. Haurchefant has the expected human body/skeleton and scale. Their DrawFlags are 0x43, while the real player has 0x4B. This rules out a common world-to-draw translation error, but does not establish their inclusion in the camera frustum or actual pixels.",
+      "audioCaveat": "Sound.WindowInactive=true and ContentScene.PlayState=Paused coexist with CalculatedMusicVolume=0.209328. The calculated product alone does not establish foreground playback."
+    },
+    {
+      "path": "Evidence/native-online/player-job-inputs-20261026T0425490179441Z/job-20-native.json",
+      "entityId": 1073806858,
+      "role": "P1 SerCharibert",
+      "worldPosition": [100, -0.000003814697, 119],
+      "drawFlags": "0x4B",
+      "drawLoadState": 3,
+      "result": "An owned packet-spawned BNpc is reported visible in the same shared creation path. This disproves a categorical claim that the path never produces a visible DrawObject. It does not establish correct appearance or full encounter visibility."
+    }
+  ],
+  "diskDisassembly": {
+    "tool": "Existing Tools/NativeActorAudit, disk files only, exact executable/FFCS SHA gates; no live process read or native invocation.",
+    "artifacts": [
+      "Builds/DsrRenderStatic20261026/actor-entrypoints.json",
+      "Builds/DsrRenderStatic20261026/draw-entrypoints-full.json",
+      "Builds/DsrRenderStatic20261026/characterbase-culling.json",
+      "Builds/DsrRenderStatic20261026/culling-delegate.json",
+      "Builds/DsrRenderStatic20261026/flag8-setters.json",
+      "Builds/DsrRenderStatic20261026/render-pass8.json"
+    ],
+    "characterBaseVtableRva": "0x0216A070",
+    "reset": "CharacterBase virtual slot 5 starts at RVA 0x004335F0; instruction 0x004335F6 clears bit 0x08 of DrawObject.Flags before its regular update work.",
+    "set": "RVA 0x00435BD0 is a render submission path. It accepts existing Flags bits 0x41 and loaded state 3, then 0x004361BA checks pass argument 0x1E, 0x004361C4 tests incoming flags 0x03000000, and 0x004361D0 sets DrawObject.Flags bit 0x08. This bit is transient render-result state; its absence alone does not prove DisableDraw or a missing EnableDraw call.",
+    "limits": "The complete upstream visibility/frustum decision and the active camera of these samples are not established. No arbitrary EnableDraw, raw flag patch, culling call or scene registration change is justified by these observations."
+  },
+  "sharedCodeAudit": {
+    "creation": "BattleCharas uses PacketDispatcher native server-spawn handlers. The Brio-cn and Simulant local-character services use ClientObjectManager.CreateBattleCharacter plus explicit draw readiness, a different creation path; their EnableDraw sequence cannot be copied as proof of the packet path's defect.",
+    "hooks": "ZoneControl disables existing actors only during zone loading. Its containment hooks gate network packet traffic and do not detour rendering or culling. No owned-actor DrawObject.Flags assignment was found in the audited simulation path.",
+    "manualMoveCaveat": "SetNpc(move) changes the SimEnemy position without replacing Encounter.Actors' authoritative position. DsrScenario.SyncActors then requests movement back toward that position every tick. A nearby debug-melee fixture therefore does not remain in range; its delayed source cancellation must not be reported as a source action defect."
+  },
+  "cameraReadback": {
+    "implementation": "Native/Runtime/AnoMech/Core/Native/Implementations/NativeCameraReadback.cs",
+    "api": "NativeCameraReadback.Capture() runs only on the Framework thread. It reads the existing typed Game.Control.CameraManager active camera and Graphics.Kernel.Device viewport. No scene enumeration, actor access, camera operation or signature was introduced.",
+    "verifiedInstalledFields": "Scene.Camera.Position=0x50, LookAtVector=0x80, ViewMatrix=0xA0, RenderCamera=0xE0; Render.Camera.ViewMatrix=0x10, Origin=0x90, ProjectionMatrix=0x1A0, FoV=0x1E8, AspectRatio=0x1F0, NearPlane=0x1F4, FarPlane=0x1F8, StandardZ=0x203; Device.Width=0x8C, Height=0x90.",
+    "matrixConventionSource": "Installed FFCS Camera.WorldToScreen IL loads Scene.ViewMatrix, then RenderCamera.ProjectionMatrix, calls matrix multiplication and Vector4.Transform in that order. Primary source: https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Graphics/Scene/Camera.cs",
+    "projectionScope": "Pure ProjectWorldPoint uses the unmodified row-vector SceneView*Projection matrices with D3D normalized depth [0,1]. It additionally requires positive clip W so points behind the camera cannot pass the point-frustum test. Raw W, NDC, viewport pixels, StandardZ and near/far remain available. No M44 correction, depth replacement, origin subtraction, forced orientation or model-visibility claim is made.",
+    "tests": "Builds/DsrCameraReadback20261026/results/camera-draw-readback.trx: 13/13 pass (9 camera cases plus 4 previous draw-placement cases). Actual typed native camera/render-camera/device fixtures verify matrix field extraction, separate scene/render origins, null and non-finite values and unchanged fields. Pure projection covers translated camera, front/behind, lateral and near/far clipping, zero W and missing viewport. No live camera/frustum sample has yet been accepted."
+  },
+  "modelReadiness": {
+    "problem": "NpcPresetChange previously required DrawObject.IsVisible, which includes transient render-result bit 0x08. An already-loaded actor outside the camera can therefore hold a job/preset command pending for its entire timeout.",
+    "nativeEvidence": "Installed GameObject.IsReadyToDraw member signature resolves through cachedSigs/cs.json to RVA 0x00899C80. Exact local executable instructions read TargetableStatus at 0x9A, shift by six and mask one. That bit permits drawing but does not establish model streaming completion. The independent native render path at 0x00435C31..0x00435C3C requires DrawObject.LoadState==3 before submitting models.",
+    "contract": "IBattleCharaProxy.IsModelReady requires a current actor, non-null DrawObject, typed ObjectTargetableFlags.ReadyToDraw and typed DrawObject.LoadState==3. It does not require the transient culling result or force visibility. The native implementation reads the fields equivalent to the existing getter and introduces no native invocation. Peer/recording wrappers forward the property; the fake keeps readiness distinct from visible state.",
+    "controlChange": "NpcPresetChange replaces only the IsDrawObjectVisible requirement with IsModelReady. Existing owned zone, current scenario, party-seat reference, native existence, draw-object existence, packet pending/failed, name and job checks remain.",
+    "validation": "Builds/DsrModelReadiness20261026/results/model-readiness.trx: 35/35 pass. Ten actual typed readiness cases cover offscreen and visible loaded actors, streaming states 0/1/2/4/15, missing draw permission and absent pointers without changing fields. NPC control cases prove loaded/offscreen completes, unloaded/visible remains pending, wrong name/job/seat is rejected and previous packet/owned-stay guards remain. Includes the 13 previous camera/draw cases.",
+    "limits": "This repairs the command completion predicate; it does not make an actor visible or prove actual client pixels. A new-package live preset completion check is still required."
+  },
+  "nextAcceptance": "Capture the existing active scene/render camera matrices and project the actual actor world points, without changing camera or actor flags. Point inclusion is narrower than mesh/bounds visibility and is not an actual screenshot acceptance."
+}

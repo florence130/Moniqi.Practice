@@ -34,7 +34,9 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
         if (!ObserveRegisteredSummonerPet || enteredCarbuncle != null && enteredCarbuncle != pet ||
             Natives.BattleCharas is not ICombatPetCommandContext reader) return false;
         var context = reader.ReadPetCommandContext(owner.EntityId);
-        return context.OwnerEntityId == owner.EntityId && context.LocalCarbuncleListed == true && context.LookupPet == pet;
+        if (context.MirroredArenaBuddy) return false;
+        var listed = enteredCarbuncle == pet ? context.LocalSummonerBuddyListed : context.LocalCarbuncleListed;
+        return context.OwnerEntityId == owner.EntityId && listed == true && context.LookupPet == pet;
     }
 
     private readonly Dictionary<CombatActorToken,SummonSlot> summonedPawns=[];
@@ -43,7 +45,12 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
     public int PendingSummonRetirements=>(Natives.BattleCharas as ICombatPetRetirement)?.PendingPetRetirements??retiringSummonPawns.Count(p=>p.Pawn.IsActive);
     internal const string EdenScholarPets100 = "fru-100-sch-eos-seraph-v1";
     internal string? ScholarPetProfile { get; init; }
+    internal const string EdenQueen100 = "fru-100-mch-automaton-queen-v1";
+    internal string? QueenProfile { get; init; }
+    internal bool EdenSummoner { get; init; }
     private bool SupportsPet(CombatJobSummonInstance summon) => summon.Level == 90 ||
+        EdenSummoner && summon.Level == 100 && summon.Rule.JobId == 27 && summon.Rule.PetRow is (10 or 14 or 23 or 30 or 31 or 32 or 46) ||
+        QueenProfile == EdenQueen100 && summon.Level == 100 && (summon.Rule.JobId, summon.Rule.Resource, summon.Rule.PetRow) == (31u, "QUEEN", 18u) ||
         ScholarPetProfile == EdenScholarPets100 && summon.Level == 100 && summon.Rule.JobId == 28 &&
         (summon.Rule.Resource, summon.Rule.PetRow) is ("MONIQI_PERSISTENT_EOS", 6) or ("SERAPH_SUMMON_TIMER", 15);
     private const double SummonNativeReadyDeadline=5;
@@ -76,7 +83,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
             if(Get(owner).Proxy.ClassJob!=rule.JobId||!SupportsPet(state)||Natives.BattleCharas is not ICombatPetRegistry registry||registry.ReadOwnedPets(owner.EntityId) is not{} prior)
             {RetireSummon(slot,"unsupported",ScholarPetProfile == EdenScholarPets100 ? "Eden scholar pet registry/provider identity is unavailable." : "Native level90 pet registry/provider identity is unavailable.");return;}
             if (prior is [var existing] && actor.LocalPlayer && rule.JobId == 27 && RegisteredCarbuncle(owner, existing) &&
-                (rule.PetRow == 23 || rule.PetRow is 10 or 14 or 30 or 31 or 32 && enteredCarbuncle == existing))
+                (rule.PetRow == 23 || (rule.PetRow is 10 or 14 or 30 or 31 or 32 || EdenSummoner && rule.PetRow == 46) && enteredCarbuncle == existing))
             {
                 if (rule.PetRow == 23)
                 {
@@ -114,7 +121,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
         bool localPlayer, CombatActorToken owner, CombatTimedSummonRule rule)
     {
         if (pets is [var only]) return only == pawn;
-        return localPlayer && rule.JobId == 27 && rule.PetRow is 10 or 14 or 30 or 31 or 32 && pets.Count == 2 &&
+        return localPlayer && rule.JobId == 27 && (rule.PetRow is 10 or 14 or 30 or 31 or 32 || EdenSummoner && rule.PetRow == 46) && pets.Count == 2 &&
             enteredCarbuncle is { } original && original.EntityId != pawn.EntityId &&
             pets.Contains(pawn) && pets.Contains(original) && RegisteredCarbuncle(owner, original);
     }

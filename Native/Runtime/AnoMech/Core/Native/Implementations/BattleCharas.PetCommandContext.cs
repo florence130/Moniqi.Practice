@@ -17,6 +17,7 @@ internal sealed unsafe partial class BattleCharas : ICombatPetCommandContext
         var ui=local?UIState.Instance():null;
         if(ui==null)return new(ownerEntityId,identity,local,null,null,null,null,local?"Native UI buddy context is unavailable.":"NPC owner has no local-player Buddy UI context.");
         var info=ui->Buddy.PetInfo;var member=info.Pet;
-        return new(ownerEntityId,identity,true,member==null?null:member->EntityId,member==null?null:member->DataId,info.Order,info.Stance,"Readonly native lookup and local Buddy values; no command permission is inferred.");
+        var mirrored=member!=null&&SourceJobGaugeMirror.IsMirroredArenaBuddyPet(ownerEntityId,member->EntityId);
+        return new(ownerEntityId,identity,true,member==null?null:member->EntityId,member==null?null:member->DataId,info.Order,info.Stance,"Readonly native lookup and local Buddy values; no command permission is inferred.",mirrored);
     }
 }

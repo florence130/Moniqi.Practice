@@ -31,7 +31,7 @@ public sealed partial class ClientCombatRuntime
 
     private void ActivateDirectHitSettlement()
     {
-        directHitsEnabled = nextRunDirectHits is { } pending && ReferenceEquals(pending.World, game.World) && pending.Enabled;
+        directHitsEnabled = RoomCombatHost || nextRunDirectHits is { } pending && ReferenceEquals(pending.World, game.World) && pending.Enabled;
         nextRunDirectHits = null;
     }
     private void ClearDirectHitSettlement() { nextRunDirectHits = null; directHitsEnabled = false; }

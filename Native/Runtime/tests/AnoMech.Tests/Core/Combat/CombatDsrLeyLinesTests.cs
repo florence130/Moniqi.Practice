@@ -59,7 +59,7 @@ public sealed partial class CombatDsrLeyLinesTests
     [TearDown] public void Stop()
     { foreach (var model in models) model.Dispose(); models.Clear(); engine.Dispose(); game.Dispose(); }
     private CombatJobModelBridge Model(string? selection = CombatDsrLeyLinesRules.Profile90, int level = 90,
-        string job = "BLM", bool numeric = true, bool local = false)
+        string job = "BLM", bool numeric = true, bool local = false, string? rotation = null)
     {
         caster = local ? game.Player! : (SimPartyNpc)game.World.Party.Get(0)!;
         var identity = CombatJobCatalog.Jobs.Single(j => j.Key == job);
@@ -68,14 +68,17 @@ public sealed partial class CombatDsrLeyLinesTests
         Assert.That(owned.TryBind(caster, out var token), Is.True); source = token!;
         ground.Point = caster.Proxy!.Position;
         NpcCombatPresets.TryGet(identity.JobId, out var preset);
-        var attributes = new CombatHitAttributes(2000, 1500, preset!.Profile.Determination, preset.SkillSpeed, preset.SpellSpeed);
+        var attributes = new CombatHitAttributes(2000, 1500, preset!.Profile.Determination,
+            level == 100 ? Math.Max(420, preset.SkillSpeed) : preset.SkillSpeed, preset.SpellSpeed);
         var id = "dsr-ley-" + models.Count;
         var model = new CombatJobModelBridge(engine.Dispatch, owned, data.Action, _ => { }, id, job, source,
-            preset.Profile with { Level = level }, preset.Action.Formula,
+            selection == CombatDsrLeyLinesRules.Profile100 ? preset.Profile with
+                { Level = 100, BaseMain = 440, BaseSub = 420, LevelDiv = 2780, AttackPowerCoefficient = 237, Tenacity = 420 } :
+                preset.Profile with { Level = level }, preset.Action.Formula,
             new { criticalHit = attributes.CriticalHit, directHit = attributes.DirectHit, determination = attributes.Determination,
                 skillSpeed = attributes.SkillSpeed, spellSpeed = attributes.SpellSpeed, procMode = "Never" }, data, localPlayer: local,
-            hitSettlement: numeric && level == 90 ? new(CombatHitSettlement.Level90, attributes, () => new(.999m, .999m, 1)) : null,
-            sourceRevision: () => engine.SessionRevision(id), dsrLeyLinesProfile: selection);
+            hitSettlement: numeric && level is 90 or 100 ? new(level == 90 ? CombatHitSettlement.Level90 : CombatHitSettlement.Level100, attributes, () => new(.999m, .999m, 1)) : null,
+            sourceRevision: () => engine.SessionRevision(id), dsrLeyLinesProfile: selection, jobRotationProfile: rotation);
         model.SetFriendlyParty([source]); models.Add(model); return model;
     }
     private void Press(CombatJobModelBridge model, string sequence = "one", bool complete = true, ushort native = 0)
@@ -139,6 +142,55 @@ public sealed partial class CombatDsrLeyLinesTests
         Assert.That(Has(738), Is.True); Assert.That(Field(model).GetProperty("remaining").GetDouble(), Is.EqualTo(expiry));
         Assert.That(Releases, Is.EqualTo(1));
     }
+    [TestCase(false)] [TestCase(true)]
+    public void RetraceMovesOnlyTheConfirmedFieldUntilItsOriginalExpiry(bool local)
+    {
+        var model = Model(CombatDsrLeyLinesRules.Profile100, 100, local: local);
+        var bare = Fire(model).CastSeconds;
+        Press(model, native: local ? (ushort)51 : (ushort)0);
+        Step(model, 1.2);
+        var original = Field(model);
+        caster.SetPosition(new Vector3(8, 0, 0));
+        Assert.That(Fire(model).CastSeconds, Is.EqualTo(bare));
+        ground.Point = caster.Proxy!.Position;
+        ground.Sequence = 52;
+        ground.AcceptedAction = 36988;
+        bool Move() => model.Press("RETRACE", "move", [source], true, true, [source],
+            nativeSequence: local ? (ushort)52 : (ushort)0, groundPosition: ground.Point);
+        Assert.That(Move(), Is.True);
+        Assert.That(Fire(model).CastSeconds, Is.EqualTo(bare));
+        Assert.That(Field(model).GetProperty("remaining").GetDouble(), Is.EqualTo(original.GetProperty("remaining").GetDouble()));
+        Assert.That(model.CompleteInput("move"), Is.True);
+        Assert.That(Fire(model).CastSeconds, Is.LessThan(bare));
+        Assert.That(Field(model).GetProperty("instance").GetString(), Is.EqualTo(original.GetProperty("instance").GetString()));
+        Assert.That(Move() && model.CompleteInput("move"), Is.True);
+        ground.Point += Vector3.UnitX;
+        Assert.Throws<InvalidOperationException>(() => Move());
+        Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == 36988), Is.EqualTo(1));
+        Assert.That(model.SecondsToNextCharge("cd_RETRACE"), Is.EqualTo(40).Within(.001));
+        caster.SetPosition(Vector3.Zero);
+        Assert.That(Fire(model).CastSeconds, Is.EqualTo(bare));
+        Step(model, 19.4, singleFrame: true);
+        AssertInactive(model);
+    }
+
+    [TestCase(false)] [TestCase(true)]
+    public void CancelledOrExpiredRetraceCannotMoveOrReviveAField(bool expire)
+    {
+        var model = Model(CombatDsrLeyLinesRules.Profile100, 100);
+        Press(model); Step(model, 1);
+        caster.SetPosition(new Vector3(8, 0, 0));
+        Assert.That(model.Press("RETRACE", "move", [source], true, true, [source], groundPosition: caster.Proxy!.Position), Is.True);
+        if (expire) Step(model, 20, singleFrame: true);
+        else Assert.That(model.CancelInput("move"), Is.True);
+        model.CompleteInput("move");
+        _ = Fire(model);
+        Assert.That(Has(738), Is.False);
+        caster.SetPosition(Vector3.Zero); _ = Fire(model);
+        Assert.That(Has(737), Is.EqualTo(!expire));
+        Assert.That(Has(738), Is.EqualTo(!expire));
+    }
+
     [Test] public void MoveBeforeApplicationAndLateReleaseUseFrozenOriginalGroundPoint()
     {
         var model = Model(); var point = caster.Proxy!.Position; Press(model, complete: false);

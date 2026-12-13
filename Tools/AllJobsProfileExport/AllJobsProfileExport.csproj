@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Sources/Combat/Import/NpcProfileExport.cs" Link="NpcProfileExport.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/EquipmentSyncCalculator.cs" Link="EquipmentSyncCalculator.cs" />
+    <Reference Include="Lumina"><HintPath>../NativeHostCN/Dalamud/Lumina.dll</HintPath></Reference>
+    <Reference Include="Lumina.Excel"><HintPath>../NativeHostCN/Dalamud/Lumina.Excel.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.ObjectPool"><HintPath>../NativeHostCN/Dalamud/Microsoft.Extensions.ObjectPool.dll</HintPath></Reference>
+    <Reference Include="FFXIVClientStructs"><HintPath>../NativeHostCN/Dalamud/FFXIVClientStructs.dll</HintPath></Reference>
+    <Reference Include="InteropGenerator.Runtime"><HintPath>../NativeHostCN/Dalamud/InteropGenerator.Runtime.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

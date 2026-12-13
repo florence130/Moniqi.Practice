@@ -26,6 +26,9 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
     {
         state = stateParam;
         var ai = new AiManager(world);
+        var secondHalfTowerAt = world.Events.Elapsed + DragonsRageAt + .07f;
+        world.Teaching.Explain(42f, 10.8f, "苍穹骑士团 · 跳跃与冲锋", world.Party.PlayerRole.IsTank() ? "双坦各接一条冲锋线。" : "跳跃点名、分摊目标或协助分摊。", role => role.IsTank() ? "接骑士连线，把冲锋带离人群。" :
+            state.Leapers.Contains(role) ? "跳跃点名，分散后进塔。" : role == state.RageTarget ? "带分摊，和无跳跃队友集合。" : "无跳跃，找分摊目标。", role => world.Events.Elapsed < secondHalfTowerAt ? SecondHalfSpot(role) : TowerSpot(role));
 
         // Opening: the main tank holds Thordan facing north, everyone else gathers behind to bait the
         // Mercy cones south, then steps 56° off them; back in for the three Mights on the main tank.

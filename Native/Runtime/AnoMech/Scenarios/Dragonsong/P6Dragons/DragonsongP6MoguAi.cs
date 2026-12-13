@@ -226,6 +226,8 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
 
     private void PlanWrothFlames()
     {
+        world.Teaching.Explain(FlamesAt - offset, FlamesResolveAt - FlamesAt, "邪念之炎", "分散、双人分摊或无标记。", role => state.Spreading.Contains(role)
+            ? "你有分散标记。跟队躲完火球，再去独立标点。" : state.Entangled.Contains(role) ? "你带双人分摊，等无标记搭档集合。" : "你无标记，与分配的双人分摊搭档集合。");
         var leadThird = SourceMeleeUptime && world.Party.PlayerRole != state.AkhMornTarget;
         PartyRole? local = SourceMeleeUptime ? world.Party.PlayerRole : null;
         var plan = (leadThird ? PlanAkhMorn(state, local, requireThirdExit: true) : null) ?? PlanAkhMorn(state, local, requireThirdExit: false)!;

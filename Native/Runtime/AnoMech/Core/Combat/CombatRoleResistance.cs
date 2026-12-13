@@ -12,9 +12,11 @@ public sealed record CombatRoleResistanceRule(uint ActionId, ushort StatusId, st
 public static class CombatRoleResistance
 {
     public const string Profile90 = "cn-2026.10.06-owned-role-resistance90-v1";
+    public const string Profile100 = "cn-2026.10.06-owned-role-resistance100-v1";
+    internal static string? ProfileFor(int level) => level switch { 90 => Profile90, 100 => Profile100, _ => null };
     public const double Duration = 6;
     public static CombatRoleResistanceRule? For(string job, int level)
-        => level != 90 ? null : job switch
+        => ProfileFor(level) == null ? null : job switch
         {
             "PLD" or "WAR" or "DRK" or "GNB" or "MNK" or "DRG" or "NIN" or "SAM" or "RPR" or "VPR" or "BRD" or "MCH" or "DNC"
                 => new(7548, 1209, "ARMS_LENGTH"),
@@ -32,7 +34,7 @@ public interface ICombatRoleResistanceTransport
 public sealed partial class CombatJobModelBridge
 {
     private readonly string? roleResistanceProfile;
-    public bool RoleResistanceEnabled => roleResistanceProfile == CombatRoleResistance.Profile90;
+    public bool RoleResistanceEnabled => roleResistanceProfile != null;
 
     private void PrepareRoleResistance(CombatJobModelAction action, IReadOnlyList<CombatActorToken> targets, bool healing)
     {
@@ -66,7 +68,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatRoleResistanceTra
             grant.Recipients.Count != 1 || grant.Recipients[0] != provider || grant.Stacks != 1 ||
             !double.IsFinite(grant.Remaining) || grant.Remaining <= 0 || grant.Remaining > CombatRoleResistance.Duration + .001 ||
             string.IsNullOrWhiteSpace(grant.Sequence) || grant.Revision <= 0)
-            throw new InvalidOperationException("Role resistance requires its exact confirmed level90 self grant and native job.");
+            throw new InvalidOperationException("Role resistance requires its exact confirmed self grant and native job.");
         if (roleResistanceGrants.TryGetValue(provider, out var previous) &&
             previous.Grant.Sequence == grant.Sequence && previous.Grant.Revision == grant.Revision)
         {

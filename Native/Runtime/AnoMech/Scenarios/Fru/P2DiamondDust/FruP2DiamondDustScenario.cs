@@ -14,6 +14,8 @@ namespace AnoMech.Scenarios.Fru.P2DiamondDust;
 
 public sealed class FruP2DiamondDustScenario : IScenario
 {
+    internal const float HideOriginalAt = 15.13f;
+    internal const float ShowOriginalAt = 52.17f;
     public string Name => "Diamond Dust";
     public IPhase Phase => FruZone.P2;
 
@@ -62,7 +64,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
         world.Events.Add(14.78f, () => mirror?.TurnTo(MathF.PI));
         world.Events.Add(14.95f, () => mirror?.VoiceLine(state.Axe ? VoiceLineId.AxeKick : VoiceLineId.ScytheKick));
         world.Events.Add(14.95f, () => mirror?.Cast(state.Axe ? Actions.AxeKick : Actions.ScytheKick));
-        world.Events.Add(15.13f, () => usurper?.SetTargetable(false));
+        world.Events.Add(HideOriginalAt, () => usurper?.SetTargetable(false));
         world.Events.Add(15.13f, MarkFrigidStones);
         world.Events.Add(15.22f, () => usurper?.PlayActionTimeline(TimelineId.UsurperHide));
         world.Events.Add(15.93f, () => mirror?.SetModeAttributeFlags(0xF9));
@@ -109,7 +111,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
         world.Events.Add(52.17f, () => world.Map.AddEffect(MapEffect.ThawFloor, MapEffect.P2Platform));
         world.Events.Add(52.17f, () => usurper?.SetPosition(new Placement(Vector3.Zero, MathF.PI)));
         world.Events.Add(52.17f, () => usurper?.PlayActionTimeline(ActionTimelineId.WarpEnd));
-        world.Events.Add(52.17f, () => usurper?.SetTargetable(true));
+        world.Events.Add(ShowOriginalAt, () => usurper?.SetTargetable(true));
     }
 
     internal void EndEncounterBlock()
@@ -165,7 +167,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
     {
         foreach (var role in Enum.GetValues<PartyRole>())
             if (state.Marked(role) && world.Party.Get(role) is { } member && member.IsAlive())
-                member.AttachLockonVfx(LockonId.FrigidStone);
+                member.AttachLockonVfx(LockonId.FrigidStone, "冰石");
     }
 
     private void DropIcicles(int wave, int firstHelper)

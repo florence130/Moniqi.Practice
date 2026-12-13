@@ -1,0 +1,45 @@
+{
+  "scope": "Original25367rescue-success visual and old Haurchefant native lifetime across natural P5 transition",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observer": "Sources/DSR/DSW2/DSW2Enums.cs",
+  "actionMapping": "Sources/DSR/actions.json",
+  "asset": {
+    "actionId": 25367,
+    "sourceOid": 13117,
+    "timelineId": 8772,
+    "path": "chara/action/human_sp/c0501/human_sp130.tmb",
+    "localRaw": "Assets/LocalGameAssets/DSR/Raw/chara/action/human_sp/c0501/human_sp130.tmb",
+    "sha256": "9098553685CC66DC743B0F2B3C465D7FCD968E1340269F76306454F0C43DA008",
+    "bytes": 785,
+    "parsed": "Sources/DSR/motion-timelines.json",
+    "tracks": [
+      "C010body cbbm_sp02 starts0with duration60; facial tracks extend through native authored time60.",
+      "C012c0501_sp130_c0x.avfx starts0with duration30; C063SE_Vfx_Monster_c0501_sp130.scd starts0."
+    ],
+    "timeConversion": "No60-to-seconds conversion is assumed. Asset bounds identify the original clip but are not used as a combat or retirement timer."
+  },
+  "rootCause": [
+    "The successful rescue emitted a Rescue cue but native presentation did not dispatch that cue kind.",
+    "Adding that kind alone would not preserve its actor: the same tick naturally advances to P5and despawns all previous phase actors. The generic explicit-zero cast override also introduces a delayed release that would lose its proxy."
+  ],
+  "implementation": [
+    "Present25367once through the existing EnemyAction pipeline on the actual owned living Haurchefant. Use the original sheet instant timing, self animation target and one self visual-hit recipient. No ActionEffect packet is fabricated outside that pipeline and no damage is applied.",
+    "Transfer that Haurchefant into a presentation-only retirement collection before normal phase cleanup. The natural phase transition time is unchanged; the new phase's rule/actor dictionary contains no Haurchefant. The old actor is untargetable, outside party membership, absent from FriendlyCombatActors and cannot receive new combat AI goals.",
+    "Optional IActionTimelineReadback uses the same native GetSlotTimeline/GetSchedulerTimeline calls already used by DescribeActionTimeline. A matching slot with a valid scheduler and finite timestamp reports presence; an outer resource handle is not required. Its native timestamp remains opaque.",
+    "Retire only after8772has actually been observed present and subsequently leaves the sequencer. Missing/unavailable/unobserved playback never becomes an invented completion timeout. Explicit jump/retry/leave clears presentation ownership immediately.",
+    "Playback retirement uses native presence rather than scaled encounter time, so4xevent speed cannot shorten the clip's authored life."
+  ],
+  "validation": {
+    "result": "66 passed,0 failed",
+    "artifact": "Builds/DsrRescueSuccess20261026/results/rescue-success-full-related.trx",
+    "readOnlyTelemetryArtifact": "Builds/DsrRescueTelemetry20261026/results/rescue-telemetry-related.trx",
+    "readOnlyTelemetryResult": "66 passed,0 failed; capture preserves ObservedStart until Update, uses null for unavailable presence/timestamp, exposes retirement separately from combat/friendly ownership, and neither replays nor retires an actor.",
+    "newCases": 6,
+    "coverage": "Actual owned self action/recipient once, unchanged native health, immediate natural P5 transition, untargetable non-party/non-combat retirement, unobserved/unavailable playback retention, opaque timestamps,1x/4xevent speed, observed native presence-to-absence cleanup, explicit jump/retry/leave cleanup; the prior60PureHeart/rescue/permission/Brightwing/native/cast/element cases also pass."
+  },
+  "acceptanceLimits": [
+    "The real client's8772resource load, body/facial animation, VFX/audio and eventual sequencer-slot exit require rendered/native observation. If the engine retains that slot after completion, the actor safely remains presentation-owned until explicit cleanup rather than pretending a fixed timeout is confirmed.",
+    "Tests script fake-native presence changes; they establish the lifecycle contract and actual native-action submission, not execution of the animation engine.",
+    "Rescue maximum HP, incoming numerical damage, healing eligibility before LB and PureOfHeart scaling remain independently uncalibrated."
+  ]
+}

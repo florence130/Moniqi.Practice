@@ -9,6 +9,16 @@ public sealed partial class CombatJobModelBridge
 {
     private readonly Dictionary<Guid,CombatConfirmedIncomingDamage> observedIncomingDamage=[];
     public string? IncomingDamageFeedbackReason{get;private set;}
+    internal bool HasIncomingReaction(CombatActorToken target) => HasConditionalRecipient(target) ||
+        source == target && (MnkEarthEnabled || groundPlacements.ContainsKey("LITURGY_OF_THE_BELL") ||
+            job == "SAM" && (Resource("TENGENTSU") > 0 || Resource("THIRD_EYE") > 0));
+
+    internal bool ObserveConfirmedDamage(CombatConfirmedIncomingDamage receipt, double sourceEventTime)
+    {
+        var conditional = ObserveConditionalIncomingDamage(receipt, sourceEventTime);
+        return ObserveIncomingDamage(receipt, sourceEventTime) || conditional;
+    }
+
     public bool ObserveIncomingDamage(CombatConfirmedIncomingDamage receipt,double sourceEventTime)
     {
         Guard();
@@ -22,10 +32,31 @@ public sealed partial class CombatJobModelBridge
         if(receipt.Protected||receipt.HealthDamage==0)
         {IncomingDamageFeedbackReason="Only positive confirmed health damage is admitted; shield-only triggers remain uncalibrated.";return false;}
         if(MnkEarthEnabled)return ObserveMnkEarthIncoming(receipt,sourceEventTime);
-        if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||groundPlacements.Values.FirstOrDefault() is not{} placement)
+        if (job == "SAM" && (Resource("TENGENTSU") > 0 || Resource("THIRD_EYE") > 0))
+        {
+            if (!transport.TryRead(source, out var samurai, out _) || samurai is not { Alive: true })
+            { IncomingDamageFeedbackReason = "No living owner is available."; return false; }
+            var samOrigin = "incoming:" + receipt.ReceiptId.ToString("N");
+            try
+            {
+                var response = dispatch(new { op = "confirmedDamage", id, sequence = samOrigin, time = sourceEventTime,
+                    healthDamage = receipt.HealthDamage, incomingAction = receipt.ActionId, @protected = receipt.Protected, healTargetCount = 0 });
+                ReadState(response.GetProperty("state"));
+                SynchronizeJobState();
+                var queued = response.TryGetProperty("queued", out var pending) && pending.GetBoolean();
+                var triggered = response.GetProperty("triggered").GetBoolean();
+                IncomingDamageFeedbackReason = queued ? "Confirmed health damage queued on the original source event scheduler." :
+                    triggered ? "Original Samurai defensive reaction granted Kenki." : "The original source reaction was not eligible.";
+                return queued || triggered;
+            }
+            catch (Exception error) { Faulted = true; Failure = error.Message; throw; }
+        }
+        if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||!groundPlacements.TryGetValue("LITURGY_OF_THE_BELL", out var placement))
         {IncomingDamageFeedbackReason="No living owner and confirmed ground instance are available.";return false;}
         var origin="incoming:"+receipt.ReceiptId.ToString("N");
-        var recipients=GroundRecipients(placement);friendlySequences[origin]=recipients;
+        placement.IncomingOrigins.Add(origin);
+        var recipients=GroundRecipients(placement);
+        SetFriendlySequence(origin, recipients);
         try
         {
             var response=dispatch(new{op="confirmedDamage",id,sequence=origin,time=sourceEventTime,healthDamage=receipt.HealthDamage,incomingAction=receipt.ActionId,

@@ -69,8 +69,6 @@ public sealed class DragonsongP1PureOfHeartScenario : DragonsongPureOfHeartScena
             zephirin = Spawn(BNpcBaseId.SerZephirin, BNpcNameId.SerZephirin, new(22, 0, 0), -MathF.PI / 2);
             adelphel = Spawn(BNpcBaseId.SerAdelphel, BNpcNameId.SerAdelphel, Charibert + new Vector3(0, 0, 6), MathF.PI);
         });
-        world.Events.Add(1.34f, () => world.Voice(grinnaux, VoiceLineId.GrinnauxPrison));
-        world.Events.Add(5.58f, () => world.Voice(charibert, VoiceLineId.CharibertPrison));
         world.Events.Add(3.6f, () =>
         {
             // Haurchefant enters near the end of this bar. Keep the bar and its targeted

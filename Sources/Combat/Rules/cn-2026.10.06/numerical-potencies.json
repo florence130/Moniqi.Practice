@@ -1,0 +1,236 @@
+{
+  "Revision": "cn-numerical-potencies-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "CnSource": "Sources/Combat/cn-all-jobs-linked-actions-v2.json",
+  "Scope": "Explicit potency90/100 opt-in only; original and numeric-only paths unchanged. Viper combo total remains680. This does not settle limit breaks or independent multihit packets.",
+  "Rules": [
+    {
+      "Key": "UPHEAVAL",
+      "Jobs": [
+        "WAR"
+      ],
+      "Kind": "damage",
+      "ActionId": 7387,
+      "Levels": {
+        "90": {
+          "SourcePotency": 420,
+          "CnPotency": 400
+        }
+      },
+      "CnDescriptionSha256": "bbbb020f858fe2133f4ee843332e4d586cbd24494c00e493942881c7de9984e9"
+    },
+    {
+      "Key": "BLASTING_ZONE",
+      "Jobs": [
+        "GNB"
+      ],
+      "Kind": "damage",
+      "ActionId": 16165,
+      "Levels": {
+        "90": {
+          "SourcePotency": 800,
+          "CnPotency": 720
+        }
+      },
+      "CnDescriptionSha256": "1c8f455ec094955991a980cb6c994b2a9a3042bdb47eaa881f72f9fb59231cd9"
+    },
+    {
+      "Key": "PHANTOM_RUSH",
+      "Jobs": [
+        "MNK"
+      ],
+      "Kind": "damage",
+      "ActionId": 25769,
+      "Levels": {
+        "90": {
+          "SourcePotency": 1500,
+          "CnPotency": 1400
+        }
+      },
+      "CnDescriptionSha256": "9a6b4eff3b4a4adcf320c444f852a133313f8018f1b48c2d7b68b9e71b0e8612"
+    },
+    {
+      "Key": "UNVEILED_GIBBET",
+      "Jobs": [
+        "RPR"
+      ],
+      "Kind": "damage",
+      "ActionId": 24390,
+      "Levels": {
+        "90": {
+          "SourcePotency": 440,
+          "CnPotency": 400
+        }
+      },
+      "CnDescriptionSha256": "61574ba661e483f4d2b3e6e3cfa205514379b19e35e8b10f38aa2a45f13d250f"
+    },
+    {
+      "Key": "UNVEILED_GALLOWS",
+      "Jobs": [
+        "RPR"
+      ],
+      "Kind": "damage",
+      "ActionId": 24391,
+      "Levels": {
+        "90": {
+          "SourcePotency": 440,
+          "CnPotency": 400
+        }
+      },
+      "CnDescriptionSha256": "61df68b6f1de35178cc65cd0eb9cebc2cea8c460fb72fff0904ff955c6009ba0"
+    },
+    {
+      "Key": "BLAST_ARROW",
+      "Jobs": [
+        "BRD"
+      ],
+      "Kind": "damage",
+      "ActionId": 25784,
+      "Levels": {
+        "90": {
+          "SourcePotency": 600,
+          "CnPotency": 700
+        }
+      },
+      "CnDescriptionSha256": "3720212dce1d372b83aae39ea4ba8cc85e7c5742eaf2e3ba4d46c10883f7b34b"
+    },
+    {
+      "Key": "VERSTONE",
+      "Jobs": [
+        "RDM"
+      ],
+      "Kind": "damage",
+      "ActionId": 7511,
+      "Levels": {
+        "90": {
+          "SourcePotency": 380,
+          "CnPotency": 340
+        }
+      },
+      "CnDescriptionSha256": "cf3e713562dc63ece809427c96bec669410b7914f91805c40917c3a032f1e40a"
+    },
+    {
+      "Key": "VERFIRE",
+      "Jobs": [
+        "RDM"
+      ],
+      "Kind": "damage",
+      "ActionId": 7510,
+      "Levels": {
+        "90": {
+          "SourcePotency": 380,
+          "CnPotency": 340
+        }
+      },
+      "CnDescriptionSha256": "1a58b9e84075b795830d61471245e155832d1bbc6bb0a435b2cc4e5f69bf83cf"
+    },
+    {
+      "Key": "FIRST_GENERATION",
+      "Jobs": [
+        "VPR"
+      ],
+      "Kind": "damage",
+      "ActionId": 34627,
+      "Levels": {
+        "90": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        },
+        "100": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        }
+      },
+      "ComboPotency": 680,
+      "CnDescriptionSha256": "f9f0223a7cb873f6a48d1d23560e8bdd594a5f9086d2f5195e79a4cd12497008"
+    },
+    {
+      "Key": "SECOND_GENERATION",
+      "Jobs": [
+        "VPR"
+      ],
+      "Kind": "damage",
+      "ActionId": 34628,
+      "Levels": {
+        "90": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        },
+        "100": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        }
+      },
+      "ComboPotency": 680,
+      "CnDescriptionSha256": "890515e93623a441b9305f1e2a090019a749e348e5728eea4e5ccf4e89281f46"
+    },
+    {
+      "Key": "THIRD_GENERATION",
+      "Jobs": [
+        "VPR"
+      ],
+      "Kind": "damage",
+      "ActionId": 34629,
+      "Levels": {
+        "90": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        },
+        "100": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        }
+      },
+      "ComboPotency": 680,
+      "CnDescriptionSha256": "3776facae0485e5277946a7b81de0aeb86597aadc5a53ccb57c9ef578e8fd4bd"
+    },
+    {
+      "Key": "FOURTH_GENERATION",
+      "Jobs": [
+        "VPR"
+      ],
+      "Kind": "damage",
+      "ActionId": 34630,
+      "Levels": {
+        "90": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        },
+        "100": {
+          "SourcePotency": 420,
+          "CnPotency": 480
+        }
+      },
+      "ComboPotency": 680,
+      "CnDescriptionSha256": "8e177c4696c743f17687dacd14fdcf002b7b1c4744a528ceca1fa8e6132e78be"
+    },
+    {
+      "Key": "SECOND_WIND",
+      "Jobs": [
+        "MNK",
+        "DRG",
+        "NIN",
+        "SAM",
+        "RPR",
+        "VPR",
+        "BRD",
+        "MCH",
+        "DNC"
+      ],
+      "Kind": "healing",
+      "ActionId": 7541,
+      "Levels": {
+        "90": {
+          "SourcePotency": 600,
+          "CnPotency": 500
+        },
+        "100": {
+          "SourcePotency": 600,
+          "CnPotency": 800
+        }
+      },
+      "CnDescriptionSha256": "781b208af670c868083a9984084833b0dd38c9db30755d2dd04979f0f9cb684b"
+    }
+  ]
+}

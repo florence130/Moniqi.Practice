@@ -39,7 +39,7 @@ public sealed partial class ClientCombatRuntime
         var departureIn = playerModelActor?.PlannedDepartureAt is { } departure
             ? System.Math.Max(0, departure - game.World.Events.Elapsed - .2f) : float.MaxValue;
         playerModel.BossModWindow = new(Countdown: time < 5 ? (float)(5 - time) : null,
-            MaxCastTime: playerModelActor?.IsMoving == true ? 0 : departureIn, Dummy: true);
+            MaxCastTime: playerModelActor != null && !CombatCastMovement.CanWalkDuringCast(playerModelActor) && playerModelActor.IsMoving ? 0 : departureIn, Dummy: true);
         if (playerModelActor?.Proxy is { Exists: true } native)
         {
             var prior = nativeBlmCasts.GetValue(playerModel, _ => new());

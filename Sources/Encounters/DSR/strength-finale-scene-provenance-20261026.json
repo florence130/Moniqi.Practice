@@ -1,0 +1,127 @@
+{
+  "Scope": "P2 first Strength guide return, ground windups and native source ownership; staged only",
+  "Primary": {
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Scenario": "Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP2ThordanScenario.cs",
+    "ScenarioSHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6",
+    "State": "Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP2ThordanState.cs",
+    "StateSHA256": "5FB2553993F6CE6BC26492808FA46CB1BC68DB06678C4108C19CE7722F1AA638"
+  },
+  "ProfilePreservation": {
+    "RulesSHA256": "7F8C0333EE29C8B3143E7D4ECED3B2E2E8DA72D46C33B79EB3ECF199554C91D3",
+    "RuleEdits": false,
+    "RandomDrawsAdded": false,
+    "Geometry": "Keep three puddles r12/radius9 and eight towers r15/radius3, two original charges from(-20,14)/(20,14), length50/halfwidth4/fixed MT0/OT1. Source ground counts/positions and live sheet effect ranges differ and are not silently imported.",
+    "Targets": "Original authoritative resolved living hit slots, including empty hitlists and existing failures; dead original owners never replaced by fallback sources."
+  },
+  "TimingPolicy": "Primary relative observations rebased onto existing training anchors; not absolute server clocks or invented native clip durations. Framework .3 action-effect gap stays intact.",
+  "Anchors": [
+    {
+      "Event": "guide7747",
+      "Primary": 47.44,
+      "Training": 43.84,
+      "Formula": "48.4-(52.00-47.44)"
+    },
+    {
+      "Event": "puddle helper spawn",
+      "Primary": 52.11,
+      "Training": 48.94,
+      "Formula": "58.3-(61.47-52.11)"
+    },
+    {
+      "Event": "Grinnaux25563/helper25564 casts",
+      "Primary": 52.48,
+      "Training": 49.31,
+      "Formula": "58.3-(61.47-52.48)"
+    },
+    {
+      "Event": "tower helper spawn",
+      "Primary": 53.89,
+      "Training": 50.28,
+      "Formula": "61.6-(65.21-53.89)"
+    },
+    {
+      "Event": "Hermenost25566/helper25567 casts",
+      "Primary": 54.23,
+      "Training": 50.62,
+      "Formula": "61.6-(65.21-54.23)"
+    },
+    {
+      "Event": "Boss25550 cast",
+      "Primary": 55.79,
+      "Training": 52.2,
+      "Formula": "58.3-(61.89-55.79)"
+    },
+    {
+      "Event": "fixed profile two84 warnings",
+      "Primary": 56.84,
+      "Training": 53.3,
+      "Formula": "58.3-(61.84-56.84)"
+    },
+    {
+      "Event": "Boss25550 self release",
+      "Primary": 60.46,
+      "Training": 56.87,
+      "Formula": "58.3-(61.89-60.46)"
+    },
+    {
+      "Event": "Grinnaux25563 self release",
+      "Primary": 60.46,
+      "Training": 57.29,
+      "Formula": "58.3-(61.47-60.46)"
+    },
+    {
+      "Event": "original puddle+shield+stack rule impacts",
+      "Primary": [
+        61.47,
+        61.84,
+        61.89
+      ],
+      "Training": 58.3,
+      "Formula": "existing unmodified spread-stack profile; different source sub-events share this training anchor"
+    },
+    {
+      "Event": "Hermenost25566 self release",
+      "Primary": 62.42,
+      "Training": 58.81,
+      "Formula": "61.6-(65.21-62.42)"
+    },
+    {
+      "Event": "Grinnaux fade",
+      "Primary": 63.54,
+      "Training": 60.37,
+      "Formula": "58.3+(63.54-61.47)"
+    },
+    {
+      "Event": "original towers rule impact",
+      "Primary": 65.21,
+      "Training": 61.6,
+      "Formula": "existing unmodified tower profile"
+    },
+    {
+      "Event": "remaining3guide fade / two tether clear",
+      "Primary": 67.51,
+      "Training": 63.9,
+      "Formula": "61.6+(67.51-65.21)"
+    },
+    {
+      "Event": "remaining3guide cleanup",
+      "Training": 65.2,
+      "Formula": "existing native FadeOut framework lifetime1.3, not a guessed TMB duration"
+    }
+  ],
+  "Positions": "Original 3139/3158 use current fixed charge origins. Grinnaux/Hermenost use pinned15m/23m along the current fixed opposite/stack axis +Z. Boss pose remains unchanged; no imported retail random ThordanBearing.",
+  "ChargeLanding": "Source ShieldBashLandShort=5. The native release retains the original source position; landing callback follows that same existing .3 release event and is invalidated on run teardown. This is presentation only, not a changed rule charge geometry.",
+  "LocalResources": {
+    "File": "local-resource-proof.json",
+    "SHA256": "B30192FD97D55AB7A50B5FE6A31B504D5F63AD603807FD7FAE94C38C4768BB77",
+    "Source": "Installed CN2026.10.06 Lumina typed BNpcBase\u2192ModelChara (knights3268/model1054, boss3269/model1053) and Action\u2192ActionTimeline. AnimationStart is ActionCastTimeline, not ActionTimeline."
+  },
+  "NotImplemented": [
+    "HolyBladedance six cone damage/control interactions: primary implementations disagree on geometry and insufficient calibrated current-profile values; no fake visual-only completion claim.",
+    "Three original SkywardLeap actors hide/show and endpoint ownership: current native API lacks a verified visibility setter; old existing behavior remains unchanged.",
+    "Retail random/passable initial non-tank shield tether distribution: fixed current MT/OT version retained.",
+    "Boss wall/centre jumps and targetability timings unchanged, not guessed from disparate source/profile anchors."
+  ],
+  "Acceptance": "Headless fake-native ownership/bar/release/lifecycle acceptance only. No current source-job-runtime/native actual playback, pixels, audio, or normalclear claim."
+}

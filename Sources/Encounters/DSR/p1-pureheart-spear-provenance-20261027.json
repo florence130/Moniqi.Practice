@@ -1,0 +1,266 @@
+{
+  "Scope": "PinnedDevelopment only: original P1 PureHeart spear source2E22, seven self25315 requests and typed circle hitsets. Not the complete Haurchefant-protection/SpearOfTheFury mechanic.",
+  "ManifestSHA256": "2B68DBC1C76B683D3CB0C11B9A410E1C7B70F63E779242582C0F24A47202B1B0",
+  "ParentCheckpointSHA256": "16C31B979BCA69BB63E9B4DF5D801416CFF57C6870FAD7B47EF901385448BF34",
+  "PrimarySource": {
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Inputs": [
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP1KnightsScenario.cs",
+        "SHA256": "1012DF5FAC650C4D5FBB256ED4E2C07B0F040C846F341893B1C9BE4EEBCA337A"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/DSW1States.cs",
+        "SHA256": "5892E71A1800529D06B1DFB0712FF8D73C57CB8ED9ED558D519E5736882ECF88"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/DSW1Enums.cs",
+        "SHA256": "C182FECE14A6CA80214B9819FB81B644AD4272506C2D7C8D4C1B0C4B0472CE58"
+      },
+      {
+        "Path": "Sources/DSR/actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      },
+      {
+        "Path": "Sources/DSR/actors.json",
+        "SHA256": "53DFA3EEA5D53BA53E40A1519A45D2E99988E41D221BCDBC004968F03E240A36"
+      }
+    ]
+  },
+  "OriginalSource": {
+    "Oid": "2E22",
+    "NameId": 11320,
+    "ModelCharaId": 2923,
+    "Action": 25315,
+    "Timeline": 8722,
+    "TimelineKey": "mon_sp/gimmick/r1fz_boss_gimmick03",
+    "NativeTarget": "self",
+    "CastSeconds": 0,
+    "CastType": "Circle",
+    "EffectRange": 40,
+    "SourcePlacement": [
+      3,
+      0,
+      0
+    ],
+    "Facing": -1.5707963267948966,
+    "Targetable": false,
+    "EnemyList": "Never"
+  },
+  "Clock": {
+    "AsuPureHeart": 112.84,
+    "AsuSpearBirth": 122.3,
+    "AsuFirstShockwave": 124.11,
+    "AsuInterval": 1.07,
+    "PracticePureHeart": 4.1,
+    "RebasedBirth": 13.56,
+    "RebasedFirst": 15.37,
+    "RebasedLast": 21.79,
+    "RetireExistingDisappear": 41.6,
+    "Meaning": "Source-relative mapping onto the unchanged practice profile. Not measured per-shot video timestamps, not a calibrated retail/server clock."
+  },
+  "Behavior": [
+    "Only the unified PinnedDevelopment collection enables this additive scene; default Legacy and all independent aliases retain their prior behavior. Existing Brightwing, PureHeart, disappear, RNG, HP and failure semantics are unchanged.",
+    "At each original cue freeze actual living party inside the current typed self-circle range using the actual source position. Unsupported action geometry has an explicit gap and empty hitset; no everyone-hit substitute.",
+    "An early single unattackable source retains original identity. At original cue use existing immediate Resolve/Release, self-animation target, frozen hit refs and original external incoming preparation exactly once. Unbound/dead/busy source or uncertain/partial delivery is recorded and never late-replayed.",
+    "Original action has no independent cast bar. No copied action encoder, global action delay or NPC policy. Jump/restart/leave and the existing disappear boundary retire the owned source."
+  ],
+  "ReferenceInvestigation": {
+    "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\p1-pureheart-source-video-research.json",
+    "SHA256": "F716DC8A7DAF4F70C94DF6A7B3455583E2F86B60164F3DB73B9EEC0F3F0CAE95",
+    "SuccessfulP1": {
+      "Url": "https://www.youtube.com/watch?v=Tmbe_FcFkf8",
+      "Author": "MTQcapture",
+      "Title": "Dragonsong's Reprise (Ultimate) - P1 - PLD POV",
+      "PublishedMetadata": "20220427",
+      "VersionBound": "Release-era2022 reference, not measured7.x. Uploader labels firstPhase1clear rawfootage; it includes title/blur overlays.",
+      "DurationMetadataSeconds": 192,
+      "Video": {
+        "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq-p1-original-720p.mp4",
+        "Bytes": 84824143,
+        "SHA256": "D64A3C6BC73C7B02BE8259BA428FFF5B7B074248DCF4DAF43A2F0B7407626FF8"
+      },
+      "Audio": {
+        "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq-p1-original-audio.m4a",
+        "Bytes": 3101769,
+        "SHA256": "8CB024DF84554515D9E8E4FC6C85A696C066B40689AC99316D22D6C8EED1FF77",
+        "DecodeWarningsBytes": 0,
+        "Listened": false
+      },
+      "VideoDecode": {
+        "Frames": 11493,
+        "FirstPts": 0.0,
+        "LastPts": 191.533333,
+        "MaximumAdjacentPtsGapSeconds": 0.016667000000012422,
+        "Backwards": 0,
+        "GapsOver100ms": 0,
+        "Log": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq-video-decode-pts.log",
+        "Caveat": "Continuous decodePTS alone does not prove there are no editorial cuts; combat/duty clock and scene continuity must also be checked."
+      },
+      "Frames": [
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-10.png",
+          "SHA256": "A5AB0CB7705E8F2D5EEA184B362A072617DF4F04989AAB6C84F05676A2598553",
+          "SourcePtsSeconds": 10.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-10.log",
+          "ActuallyViewed": true,
+          "Observation": "Title overlay explicitly identifiesPhase1doorboss; title framing is edited, not a timing anchor."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-120.png",
+          "SHA256": "A72753493DBDEB2ECFDB4F1EE1ADF5D6DB17CE93F416ACFFA84217A0328ED997",
+          "SourcePtsSeconds": 120.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-120.log",
+          "ActuallyViewed": true,
+          "Observation": "Original square P1arena, SerAdelphel andGrinnaux combat."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-130.png",
+          "SHA256": "89ADEE747A6B8DA2C5055405AAF415B2ADF327EB3939425BA431DBE1B6104D9D",
+          "SourcePtsSeconds": 130.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-130.log",
+          "ActuallyViewed": true,
+          "Observation": "P1knight combat continues; no PureHeart inference from this frame."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-140.png",
+          "SHA256": "BB0592F35020893B3F932B287A581D0D3198A28E7296FDCB4DF04B478D29B126",
+          "SourcePtsSeconds": 140.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-140.log",
+          "ActuallyViewed": true,
+          "Observation": "GrinnauxTheBullsSteel bar during final knights sequence."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-145.png",
+          "SHA256": "A19C5ABD5D8A165087CA46AD65B475E014504C7CD11602B7B5A889FA9FCA0F4F",
+          "SourcePtsSeconds": 145.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-145.log",
+          "ActuallyViewed": true,
+          "Observation": "PureOfHeart and SerZephirin bars are visible; planar-imprisonment text, chains and prison visual appear."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-150.png",
+          "SHA256": "796E80630E786AF15506078CE47220C2A55FF91B15778C222CA5E188DAF01E52",
+          "SourcePtsSeconds": 150.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-150.log",
+          "ActuallyViewed": true,
+          "Observation": "Actual confined PureHeart fight, Charibertbar and SerZephirinSpearOfTheFury listing; cannot assign a packet id to an arbitrary whiteflash."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-154.png",
+          "SHA256": "FDF8CF87A10A7B9E705A20C49C2FFAF96BA6C890C00C1E395BCA372821F01C82",
+          "SourcePtsSeconds": 154.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-154.log",
+          "ActuallyViewed": true,
+          "Observation": "Confined PureHeart scene with strong white/blue effect at the prison edge; effects overlap, no exact pulse count claimed."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-158.png",
+          "SHA256": "F9280B1C37022593E73FE9886D9E9D9221643629D0F73F2F8C34539EE466D593",
+          "SourcePtsSeconds": 158.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-158.log",
+          "ActuallyViewed": true,
+          "Observation": "PureHeartbar still active and confined party; overlapping combat visual effects do not independently identify each25315."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-170.png",
+          "SHA256": "D5BEEEC7BD9EE74312FC02D2A6ECE23DB90C8C365BEF5C76D10F6E6E5A980E0F",
+          "SourcePtsSeconds": 170.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-170.log",
+          "ActuallyViewed": true,
+          "Observation": "PureHeartbar and full confinement/chain scene still active."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-180.png",
+          "SHA256": "CE19C80DB4F62DEDAE110F9C56B314E68E7F6BAF91FE3915BF870152A9234D9F",
+          "SourcePtsSeconds": 180.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-180.log",
+          "ActuallyViewed": true,
+          "Observation": "Purple prison boundary has cleared while party remains alive andCharibert still present; this is not a calibratedHP threshold."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-184.png",
+          "SHA256": "8FEF2BCBD83CE3211369E26D228DBCBB2D890A336774B33F4505371B69A08CED",
+          "SourcePtsSeconds": 184.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-184.log",
+          "ActuallyViewed": true,
+          "Observation": "Doorboss actors no longer present and party is alive; transition sequence."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-190.png",
+          "SHA256": "E4CDF543EAFA8918D94FAA9EBBF5B05C158002E453A431FF61C7425076C8A774",
+          "SourcePtsSeconds": 190.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\mtq720-190.log",
+          "ActuallyViewed": true,
+          "Observation": "ActualKingThordan in the circularP2arena with live party. This establishes successfulP1\u2192P2 for this clip, not a P7clear."
+        }
+      ],
+      "DutyClockCrosscheck": "Selected frames145/150/154/158/170/180/184/190 show duty countdown1:14:12/1:14:07/1:14:03/1:13:59/1:13:47/1:13:37/1:13:33/1:13:27. These sparse samples are consistent with1x time over the relevant scene; not packet or per-flash onset measurement.",
+      "SameReportFFLogs": "No report link in this uploader description; not joined to Momo4tm or historical2Wvk report actorIDs."
+    },
+    "MomoCoverageCorrection": {
+      "Url": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+      "Video": "E:/moniqi/Builds/DsrAudiovisualReference20261027/momo-original-av.mp4",
+      "DurationMetadataSeconds": 1204,
+      "Frames": [
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\momo-0.png",
+          "SHA256": "0DC36252FFC650A3346900357D85C6072E0598074A004E22FFB2E513D8E1268F",
+          "SourcePtsSeconds": 0.0,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\momo-0.log",
+          "ActuallyViewed": true,
+          "Observation": "Black opening fade, no phase identity established."
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\momo-2.png",
+          "SHA256": "7B26728F9FE2AFC34E7B9EB9286E237789C29407EF3F90105480A67AB0C61048",
+          "SourcePtsSeconds": 2.002,
+          "ExtractionLog": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\momo-2.log",
+          "ActuallyViewed": true,
+          "Observation": "KingThordan already in the circular P2arena with ready-check setup; does not supply P1doorboss footage."
+        }
+      ],
+      "Meaning": "Complete original stream, but observed combat starts atP2. Never describe it as visually reviewed uninterruptedP1-P7. Its15s existing frame likewise showsKingThordan."
+    },
+    "GuideBoundary": "Tessan edited diagrams and actual battle frames establish qualitative two-nearest cones, eight total, Skyblind drop and PureHeart context; they do not establish retail cadence or audio."
+  },
+  "Verification": {
+    "Path": "E:\\moniqi\\Builds\\DsrP1SpearSource20261027\\results\\spear-final.trx",
+    "SHA256": "34D8D2460E60278A52678DD7B82D927446C15FEBAD91FF48C7AB20B6037FA214",
+    "Passed": 93,
+    "Failed": 0,
+    "Skipped": 0,
+    "NewCases": 26,
+    "PriorRelatedCases": 67,
+    "Classes": {
+      "AnoMech.Tests.DsrBrightwingTests": 4,
+      "AnoMech.Tests.DsrControlDutyTests": 6,
+      "AnoMech.Tests.DsrFlowTests": 5,
+      "AnoMech.Tests.DsrPinnedDevelopmentRouteTests": 31,
+      "AnoMech.Tests.DsrPureHeartReleaseTests": 11,
+      "AnoMech.Tests.DsrPureHeartSpearRulesTests": 9,
+      "AnoMech.Tests.DsrPureHeartSpearSourceTests": 17,
+      "AnoMech.Tests.DsrRescueShockwaveTests": 10
+    }
+  },
+  "RedBefore": {
+    "Path": "E:\\moniqi\\Builds\\DsrP1SpearSource20261027\\results\\before.trx",
+    "SHA256": "37114FFDB8EC79D9F42FB34693FBE6A7650601C7EF1DA93B5A2166921F2A398F",
+    "Meaning": "The same new seven-action assertion against original64 emits zero25315 requests; preserved before-fix failure."
+  },
+  "NotClaimed": [
+    "Haurchefant protection, Prison or Zephirin source lifecycle",
+    "Asu placeholder5percentHP or calibrated incoming base damage",
+    "PureHeart HP-threshold formula or retail7.x synchronization",
+    "Native runtime deployment, native timeline8722 consumption, pixels or sound",
+    "Same-clip FFLogs pairing; Momo startsP2 and cannot supply P1 timing",
+    "Per-shot successful-clear video measurements; those are the next research task"
+  ],
+  "Integration": {
+    "ObserveOptional": "PureHeartSpearScene = activeDsr.PureHeartSpearSceneSnapshot",
+    "CompiledFiles": 6,
+    "MainOrLiveWrites": false,
+    "GlobalSharedCoreChanges": false
+  }
+}

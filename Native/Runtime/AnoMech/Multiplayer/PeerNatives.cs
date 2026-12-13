@@ -110,8 +110,12 @@ internal sealed class PeerNatives
                 proxy.Seat = remoteSeats.Contains(role) ? PeerSeat.Remote : PeerSeat.Bot;
     }
 
-    private sealed class PeerBattleCharas(PeerNatives natives) : IBattleCharas
+    private sealed class PeerBattleCharas(PeerNatives natives) : IBattleCharas, ICombatPetRegistry, ICombatPetCommandContext
     {
+        public IReadOnlyList<CombatPetIdentity>? ReadOwnedPets(uint ownerEntityId) => (natives.RealCharas as ICombatPetRegistry)?.ReadOwnedPets(ownerEntityId);
+        public CombatPetCommandContext ReadPetCommandContext(uint ownerEntityId) => (natives.RealCharas as ICombatPetCommandContext)?.ReadPetCommandContext(ownerEntityId)
+            ?? new(ownerEntityId, null, false, null, null, null, null, "Pet observation unavailable.");
+
         public IBattleCharaProxy LocalPlayer => natives.LocalPlayer;
 
         // A peer's sim spawns no NPC of its own: every one is the host's.
@@ -211,6 +215,8 @@ internal sealed class PeerNatives
         public string? StartBlockedReason(out string? settling) => Real.StartBlockedReason(out settling);
         public void EndSpeedBuffs() => Real.EndSpeedBuffs();
         public bool IsActive => Real.IsActive;
+        public bool IsReady(uint territoryId) => Real.IsReady(territoryId);
+        public bool IsReadyForEntry(uint territoryId, bool needsMapEffects) => Real.IsReadyForEntry(territoryId, needsMapEffects);
         public void TickGuard() => Real.TickGuard();
         public bool Enter(uint territoryId, Vector3 playerSpawn, bool dutySync = true) => Real.Enter(territoryId, playerSpawn, dutySync);
         public void InitializeArenaView(Vector3 worldCenter) => Real.InitializeArenaView(worldCenter);
@@ -265,6 +271,7 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat) : IBattl
     public GameObjectId GameObjectId => inner.GameObjectId;
     public string Name => inner.Name;
     public byte ClassJob => inner.ClassJob;
+    public byte Level => inner.Level;
     public Vector3 Position => inner.Position;
     public float Rotation => inner.Rotation;
     public float HitboxRadius => inner.HitboxRadius;

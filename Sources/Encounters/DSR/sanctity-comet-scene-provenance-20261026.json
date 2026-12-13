@@ -1,0 +1,63 @@
+{
+  "Scope": "Sixteen existing practice HolyComet hazards receive their actual original312F bodies and a bounded, never-emitted, first-ready native presentation response. No rule/timing/RNG/geometry/hitset changes.",
+  "Primary": {
+    "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP2ThordanScenario.cs",
+    "SHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6",
+    "PinnedCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Nodes": "DropHolyComets lines1171-1195; DespawnComets155.04; second tower149.74."
+  },
+  "NativeIdentity": {
+    "BNpcBaseId": "312F",
+    "NameId": 11321,
+    "ActionId": 25577,
+    "Timeline": "chara/action/mon_sp/m0106/mon_sp003.tmb",
+    "Animation": "cbbm_sp_pop",
+    "AssetExport": "E:\\moniqi\\Sources\\DSR\\action-variants.json",
+    "AssetExportSHA256": "5AC6CD2F56EF0734AD9F626210F10918BF6364F46F0F0E4D81CC48431CC00D89",
+    "AssetCues": [
+      {
+        "path": "sound/vfx/monster2/SE_Vfx_Monster_Comet_InsekiRakka_c.scd",
+        "frame": 1,
+        "duration": 1
+      },
+      {
+        "path": "vfx/monster/m0106/eff/m0106sp_03c1m.avfx",
+        "frame": 15,
+        "duration": 30
+      },
+      {
+        "path": "vfx/monster/m0106/eff/m0106sp_03c0m.avfx",
+        "frame": 15,
+        "duration": 30
+      }
+    ]
+  },
+  "ExistingPractice": {
+    "Count": 16,
+    "PreyCount": 2,
+    "DropsPerPrey": 8,
+    "DropOffsets": "firstTower+0.5+j*1.2, j0..7; do not import author seven1.43s drops.",
+    "ResolveLead": ".1s from original rule-created drop time, unchanged.",
+    "Radius": 20,
+    "SpacingFailure": 5,
+    "CleanupRebase": "Existing secondTower146.7 + (author155.04-149.74) =152.0. Original author cleanup-relative mapping, not measured retail clock or animation duration."
+  },
+  "ResponseOwnership": {
+    "Preparation": "Original Resolve cue is consumed once; exact AssociatedHazard, hit actor refs/entity IDs, DamageEventContext, caster wrapper/proxy owner, origin and current original-cue time are frozen. Pure visual context outcomes are prepared once through existing optional IDsrEncounterIncomingResolver.",
+    "Delivery": "Only a never-emitted prepared action waits for its own actual packet/model readiness. Original external response delegate is moved without calling resolver again. Both Area.AdjustTargets and DsrVisualHitEffect close over frozen actors. Original native self action uses actual sheet instant cast.",
+    "UnboundSource": "OriginalSourceBound/OriginalSourceEntityId expose original frame binding. Existing resolver may explicitly refuse an unbound original source; no later quote retry or fabricated identity. Pending native slot ownership is still validated by existing SimNpc packet arrival checks.",
+    "Cancellation": "Generation/phase change, old source replacement/death, missing/dead original hit actor, jump/restart/leave and original cleanup discard pending presentation. Unknown/throwing external send has no default fallback/replay. SubmittedAt means request attempted; not proof of native consumption.",
+    "Delay": "NativePresentationDelay = SubmittedAt - original Hazard.Resolve. May include coarse-frame and model/packet delay; no claim to original native impact timestamp, current target-defense snapshot or actual visible start."
+  },
+  "Evidence": {
+    "FirstCandidate": "results/comet-first.trx10/12; results/comet-debug.trx2/4. Two0.7s cases proved16 Resolve cues but14 bodies because two .1s hazards were pruned by internal rule ticks before outer Update. Fixed by first-only EnsureDrop on original Resolve.AssociatedHazard, not by delaying/changing rule.",
+    "Final": "results/comet-final.trx17/17; test-scope-audit.json143 unique exact-class cases on same final assembly. Covers0.05/0.7s frames,1/3 packet frames, delayed model streaming, original-cue single preparation, changed recipient positions/statuses, owned/fallback/uncertain/throw responses, original unbound-source rejection, source replacement/death, generation and all run boundaries."
+  },
+  "NotAccepted": [
+    "Actual native312F model/25577 timeline consumption pending subsequent deployment; pixels/audio not accepted.",
+    "No25577 numeric incoming damage calibration; current shared controlled incoming profile only covers25300. No resampling at delayed native presentation.",
+    "Existing spacing failure remains; original HolyImpact25578 follow-up/native link mechanic is not newly invented or claimed implemented.",
+    "Fire/ice puddle entities, retail tower/meteor RNG/distribution and original timing profile remain separate gaps."
+  ],
+  "FrozenManifestSHA256": "9B7B28B71E6C8D11256129ECD84B0EFC496C4A1F4D341FC749DCF98C7957FBB7"
+}

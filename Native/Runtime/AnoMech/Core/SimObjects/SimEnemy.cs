@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Geometry;
@@ -105,6 +106,17 @@ public sealed class SimEnemy : SimNpc
 {
     // HP no damage takes it below (IDutyNumbers.HealthFloor); 0, it dies when emptied.
     public uint HealthFloor { get; set; }
+
+    private CombatTargetUptime? observedUptime;
+    internal double? EstimatedTargetableSeconds(DamageEventContext context, double now)
+    {
+        if (!Targetable || !IsActive || Dead) return null;
+        observedUptime ??= new();
+        return observedUptime.Remaining(context, LifeRevision, now, Health, HealthFloor);
+    }
+
+    internal void ObservePartyDamage(DamageEventContext context, double now, uint before, uint after)
+        => observedUptime?.Observe(context, LifeRevision, now, before, after);
 
     // Some adds cast once at zero HP before showing their death animation.
     internal EnemyAction? FinalActionOnLethalHit { get; set; }
@@ -221,8 +233,24 @@ public sealed class SimEnemy : SimNpc
         return enemy;
     }
 
+    private Action? whenReady;
+    internal bool DeferCastsUntilSpawned { get; set; }
+    internal void WhenSpawned(Action callback)
+    {
+        if (!PacketSpawnPending)
+        {
+            if (!PacketSpawnFailed && Proxy is { Exists: true }) callback();
+            return;
+        }
+        // A delayed spawn completes on the actor tick, outside the mechanic that requested it.
+        // Keep the original scope so retiring the mechanic also cancels the deferred cast and hits.
+        var owner = events.CurrentScope;
+        whenReady += owner == null ? callback : () => owner.Run(callback);
+    }
+
     protected override void OnPacketSpawned(IBattleCharaProxy chara)
     {
+        if (SimEvents?.Raidboss is { Enabled: true } log) log.PositionAndModel(this, SpawnConfig.ModelState);
         var targetableBefore = chara.TargetableStatus;
         if (SpawnConfig.Targetable) // enemies spawn untargettable
             SetTargetable(SpawnConfig.Targetable);
@@ -233,6 +261,9 @@ public sealed class SimEnemy : SimNpc
             ActorControl.SetWeaponDrawn(true);
             ActorControl.SetInCombat(true);
         }
+        var ready = whenReady;
+        whenReady = null;
+        ready?.Invoke();
         DiagnosticLog.Info($"[SimEnemy.SpawnFromPacket] {DisplayName} (goid 0x{GameObjectId.ObjectId:X}) created by the engine after {PacketSpawnFrames} frames: {DescribeDrawState()} "
             + $"Targetable=0x{targetableBefore:X}->0x{chara.TargetableStatus:X} name=\"{chara.Name}\" pos {chara.Position}.");
     }
@@ -246,6 +277,11 @@ public sealed class SimEnemy : SimNpc
     /// </param>
     public override void SetTargetable(bool targetable)
     {
+        if (desiredTargetable != targetable)
+        {
+            observedUptime = null;
+            if (SimEvents?.Raidboss is { Enabled: true } log) log.Targetable(this, targetable);
+        }
         desiredTargetable = targetable;
         base.SetTargetable(targetable);
     }
@@ -350,12 +386,15 @@ public sealed class SimEnemy : SimNpc
     // A purely visual cast: just the action's bar and animation, hitting no one. For an action that
     // has effects or needs more configuration, define an EnemyAction and use the overload taking it.
     public void Cast(uint actionId, CastTarget target = default, float animationLock = 0.6f, byte animationVariation = 0) =>
-        actions.Start(new EnemyAction(actionId) { Cast = new() { AnimationLock = animationLock } }, target, animationVariation);
+        Cast(new EnemyAction(actionId) { Cast = new() { AnimationLock = animationLock } }, target, animationVariation);
 
     // An action with effects (area, damage, statuses, ...) or configuration beyond the sheet's; a
     // purely visual one needs no EnemyAction, use Cast(actionId).
-    public void Cast(EnemyAction action, CastTarget target = default, byte animationVariation = 0) =>
-        actions.Start(action, target, animationVariation);
+    public void Cast(EnemyAction action, CastTarget target = default, byte animationVariation = 0)
+    {
+        if (DeferCastsUntilSpawned && PacketSpawnPending) WhenSpawned(() => actions.Start(action, target, animationVariation));
+        else actions.Start(action, target, animationVariation);
+    }
 
     public bool TryResolveAndReleaseNow(EnemyAction action,CastTarget target=default,byte animationVariation=0)=>
         actions.TryResolveAndReleaseNow(action,target,animationVariation);

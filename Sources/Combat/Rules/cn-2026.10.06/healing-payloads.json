@@ -1,0 +1,20 @@
+{
+  "Profile": "cn-2026.10.06-source-healing-payloads-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-all-jobs-linked-actions-v2.json exact DescriptionMacro; original skill callbacks/resources/traits",
+  "Normalization": "Existing source Potency and native main-stat/TEN reference; physical-job HoT speed/HP normalization is not retail calibrated.",
+  "Rules": [
+    { "Job": "RDM", "ActionKey": "VERCURE", "ActionId": 7514, "MinimumLevel": 54, "Target": "selected", "DirectPotency": 350, "PartyOnly": false, "RequiredResources": [], "Companions": [] },
+    { "Job": "WAR", "ActionKey": "EQUILIBRIUM", "ActionId": 3552, "MinimumLevel": 58, "Target": "self", "DirectPotency": 1200, "PartyOnly": true, "RequiredResources": [], "Companions": [],
+      "Hot": { "Resource": "EQUILIBRIUM", "StatusId": 2681, "Potency": 200, "SpeedStat": "sks", "Trait": "ENHANCED_EQUILIBRIUM", "MinimumLevel": 84, "MaximumDuration": 15 } },
+    { "Job": "GNB", "ActionKey": "AURORA", "ActionId": 16151, "MinimumLevel": 45, "Target": "selected", "DirectPotency": 0, "PartyOnly": false, "RequiredResources": [], "Companions": [],
+      "Hot": { "Resource": "AURORA", "StatusId": 1835, "Potency": 300, "SpeedStat": "sks", "MinimumLevel": 45, "MaximumDuration": 18 } },
+    { "Job": "SGE", "ActionKey": "TAUROCHOLE", "ActionId": 24303, "MinimumLevel": 62, "Target": "selected", "DirectPotency": 700, "PartyOnly": true, "RequiredResources": ["ADDERSGALL"],
+      "Companions": [{ "Resource": "TAUROCHOLE", "StatusId": 2619, "MaximumDuration": 15, "ConflictingStatuses": [2618, 2619] }] },
+    { "Job": "SGE", "ActionKey": "HOLOS", "ActionId": 24310, "MinimumLevel": 76, "Target": "party-area", "DirectPotency": 300, "PartyOnly": true, "RequiredResources": [],
+      "Companions": [{ "Resource": "HOLOS", "StatusId": 3003, "MaximumDuration": 20, "ConflictingStatuses": [] }] },
+    { "Job": "PLD", "ActionKey": "CLEMENCY", "ActionId": 3541, "MinimumLevel": 58, "Target": "selected", "DirectPotency": 1000, "PartyOnly": false, "RequiredResources": [], "Companions": [],
+      "DependentRecovery": { "Target": "source", "Percent": 50, "Recipient": "other-party", "Basis": "confirmed-nominal-equals-effective", "Overheal": "unsupported", "ReceiverContext": "neutral-only", "Rounding": "floor-reference-unvalidated" } }
+  ]
+}

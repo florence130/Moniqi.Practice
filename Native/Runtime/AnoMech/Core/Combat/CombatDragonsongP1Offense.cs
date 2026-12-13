@@ -15,18 +15,8 @@ public static class CombatDragonsongP1Offense
         => phase == "P1" && sourceOwned && selectedNumerical && level == 90;
 
     public static bool CanSubmit(CombatJobModelAction action, CombatJobActionMetadata? metadata,
-        Vector3 source, float sourceRadius, Vector3 target, float targetRadius, bool moving)
-    {
-        if (metadata == null || !float.IsFinite(action.CastSeconds) || action.CastSeconds < 0 ||
-            moving && action.CastSeconds > 0) return false;
-        var hostile = action.DamagePotency > 0 || action.OverTime.ValueKind == JsonValueKind.Array &&
-            action.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()) ||
-            metadata.CanTargetHostile && !metadata.CanTargetSelf && !metadata.CanTargetParty && !metadata.CanTargetAlly;
-        if (!hostile) return metadata.CanTargetSelf;
-        var range = metadata is { Range: 0, CanTargetSelf: true, CastType: 2, EffectRange: > 0 }
-            ? metadata.EffectRange + targetRadius : metadata.EffectiveRange + sourceRadius + targetRadius;
-        return float.IsFinite(range) && range >= 0 && Vector3.Distance(source, target) <= range;
-    }
+        Vector3 source, float sourceRadius, Vector3 target, float targetRadius, bool moving) =>
+        CombatAttackTarget.CanSubmit(action, metadata, source, sourceRadius, target, targetRadius, moving);
 
     public static CombatJobModelAction? Select(string profile, CombatJobModelBridge model, CombatActorToken target,
         Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> admitted,
@@ -112,21 +102,17 @@ public static class CombatDragonsongP1Offense
     internal static double OriginalAbilityLock(string job, string key, bool lateStardiver = false)
         => job == "WAR" && key == "ONSLAUGHT" ? .8 : job == "DRG" ? key switch
         {
-            "JUMP" or "HIGH_JUMP" or "DRAGONFIRE_DIVE" => .8,
-            "STARDIVER" => lateStardiver ? .9 : 1.5,
+            "JUMP" => .8,
+            "STARDIVER" when lateStardiver => .9,
             "ELUSIVE_JUMP" => 1,
-            _ => .7,
+            _ => CombatNavigationActions.DragoonJumpLock(key) ?? .7,
         } : .7;
 
     internal static bool OriginalAbilityFits(string job, string key, double remaining, bool lateStardiver = false)
-        => UsesOriginalWeavePolicy(job) && double.IsFinite(remaining) &&
-            remaining >= OriginalAbilityLock(job, key, lateStardiver) + .05;
+        => UsesOriginalWeavePolicy(job) &&
+            CombatJobActionPolicy.WeaveFits(remaining, OriginalAbilityLock(job, key, lateStardiver));
 
-    internal static double GcdRemaining(CombatJobModelBridge model)
-    {
-        var row = model.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(c => c.GetProperty("key").GetString() == "cd_GCD");
-        return row.GetProperty("stacks").GetInt32() > 0 ? 0 : Math.Max(0, row.GetProperty("nextStack").GetDouble());
-    }
+    internal static double GcdRemaining(CombatJobModelBridge model) => CombatJobActionPolicy.GcdRemaining(model);
 
     internal static CombatJobModelAction? DragoonGcd(CombatJobModelBridge model, CombatActorToken target,
         Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> denied, bool requireReady = true)
@@ -147,14 +133,7 @@ public static class CombatDragonsongP1Offense
         if (chaos == 1 || heavens == 1)
         {
             var recast = actions.First(a => a.Key == "TRUE_THRUST").RecastSeconds;
-            var power = model.Snapshot.GetProperty("resources").EnumerateArray()
-                .First(r => r.GetProperty("key").GetString() == "POWER_SURGE");
-            var powerLeft = power.GetProperty("value").GetDecimal() > 0 && power.GetProperty("remaining").ValueKind == JsonValueKind.Number
-                ? power.GetProperty("remaining").GetDouble() : 0;
-            var dotLeft = model.HostileEffectRemaining("CHAOTIC_SPRING_DOT", target);
-            // Decide before entering the branch. Once entered, its real combo wins over a
-            // still-active DoT on a newly selected target; restarting would discard the chain.
-            var refresh = powerLeft <= 5 * recast || dotLeft <= 2 * recast;
+            var refresh = RefreshDragoonBranch(model, target, recast, out var powerLeft);
             if (model.BossModWindow is { Phase: "P2", DowntimeIn: > 0 and var available } &&
                 powerLeft >= available && available < recast + .45 + 3 * 3)
                 refresh = false;
@@ -163,27 +142,37 @@ public static class CombatDragonsongP1Offense
         return Ready("RAIDEN_THRUST", "TRUE_THRUST");
     }
 
-    internal static CombatJobModelAction? SelectUtility(CombatJobModelBridge model, CombatActorToken target,
+    internal static bool RefreshDragoonBranch(CombatJobModelBridge model, CombatActorToken target, double recast) =>
+        RefreshDragoonBranch(model, target, recast, out _);
+
+    private static bool RefreshDragoonBranch(CombatJobModelBridge model, CombatActorToken target, double recast, out double powerLeft)
+    {
+        var power = model.Snapshot.GetProperty("resources").EnumerateArray()
+            .First(r => r.GetProperty("key").GetString() == "POWER_SURGE");
+        powerLeft = power.GetProperty("value").GetDecimal() > 0 && power.GetProperty("remaining").ValueKind == JsonValueKind.Number
+            ? power.GetProperty("remaining").GetDouble() : 0;
+        var dotLeft = model.HostileEffectRemaining("CHAOTIC_SPRING_DOT", target);
+        // Decide before entering the branch. Once entered, its real combo wins over a
+        // still-active DoT on a newly selected target; restarting would discard the chain.
+        return powerLeft <= 5 * recast || dotLeft <= 2 * recast;
+    }
+
+    internal static CombatJobModelAction? SelectUtility(CombatJobModelBridge model,
         CombatJobModelAction? offense, Func<uint, CombatJobActionMetadata?> metadata,
         Func<CombatJobModelAction, bool> admitted, Func<CombatJobModelAction, bool> offensiveGeometry,
-        bool needLucid, Func<CombatJobModelAction, bool>? needTrueNorth = null)
+        bool needLucid)
     {
         var job = model.Snapshot.GetProperty("job").GetString()!;
         if (model.Snapshot.GetProperty("level").GetInt32() != 90 || !UsesOriginalWeavePolicy(job) || !CombatDragonsong90ActionPolicy.SourceCanAct(model) ||
-            offense is { Kind: not "ability" }) return null;
+            offense != null) return null;
         var remaining = GcdRemaining(model);
         if (needLucid && model.Resource("MANA") < 6000 &&
             (OriginalAbilityFits(job, "LUCID_DREAMING", remaining) || remaining == 0 &&
                 ManaPreventsOffensiveGcd(model, metadata, offensiveGeometry)))
         {
-            var lucid = model.Actions(7562).FirstOrDefault(a => a.Key == "LUCID_DREAMING" && a.Ready && admitted(a));
-            if (lucid != null) return lucid;
+            return model.Actions(7562).FirstOrDefault(a => a.Key == "LUCID_DREAMING" && a.Ready && admitted(a));
         }
-        if (job != "DRG" || needTrueNorth == null || model.Resource("TRUE_NORTH") > 0 ||
-            !OriginalAbilityFits(job, "TRUE_NORTH", remaining)) return null;
-        var next = DragoonGcd(model, target, metadata, a => !offensiveGeometry(a), requireReady: false);
-        return next != null && needTrueNorth(next)
-            ? model.Actions(7546).FirstOrDefault(a => a.Key == "TRUE_NORTH" && a.Ready && admitted(a)) : null;
+        return null;
     }
 
     private static bool ManaPreventsOffensiveGcd(CombatJobModelBridge model,

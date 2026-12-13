@@ -8,6 +8,85 @@ namespace AnoMech.Tests;
 
 public sealed unsafe class SourceJobGaugeMirrorTests
 {
+    [TestCase(90)] [TestCase(100)]
+    public void BardProjectsEarnedSongResourcesWithTheSameMappingAtBothLevels(int level)
+    {
+        var resources = new Dictionary<string, int> { ["WANDERERS_MINUET"] = 1, ["WANDERERS_CODA"] = 1,
+            ["MAGES_BALLAD"] = 0, ["ARMYS_PAEON"] = 0, ["MAGES_CODA"] = 0, ["ARMYS_CODA"] = 0,
+            ["PITCH_PERFECT"] = 2, ["REPERTOIRE"] = 0, ["SOUL_VOICE"] = 85 };
+        var state = JsonSerializer.SerializeToElement(new { job = "BRD", level, ruleProfile = "cn-2026.10.06-shell7.5-additions-v1",
+            resources = resources.Select(p => new { key = p.Key, value = p.Value, remaining = p.Key == "WANDERERS_MINUET" ? 21 : 0 }) });
+        var gauge = new JobGaugeManager();
+        if (level == 100) Assert.Throws<InvalidOperationException>(() => Project(ref gauge, 23, state));
+        Project(ref gauge, 23, state, level == 100 ? CombatBardSongPolicy.Level100 : null);
+        Assert.That(gauge.Bard.SoulVoice, Is.EqualTo(85));
+        Assert.That(gauge.Bard.Repertoire, Is.EqualTo(2));
+        Assert.That(gauge.Bard.SongTimer, Is.EqualTo(21000));
+        var flags = FFXIVClientStructs.FFXIV.Client.Game.Gauge.SongFlags.WanderersMinuet |
+            FFXIVClientStructs.FFXIV.Client.Game.Gauge.SongFlags.WanderersMinuetCoda;
+        Assert.That(gauge.Bard.SongFlags, Is.EqualTo(flags));
+    }
+
+    [Test]
+    public void Ninja100ProjectsOnlyEarnedResourcesForItsSelectedProfile()
+    {
+        static JsonElement State(int ninki, int kazematoi) => JsonSerializer.SerializeToElement(new
+        {
+            job = "NIN", level = 100, ruleProfile = "cn-2026.10.06-shell7.5-additions-v1",
+            resources = new[] { new { key = "NINKI", value = ninki }, new { key = "KAZEMATOI", value = kazematoi } }
+        });
+        var gauge = new JobGaugeManager();
+        foreach (var (ninki, kazematoi) in new[] { (0, 0), (85, 2), (35, 1) })
+        {
+            Project(ref gauge, 30, State(ninki, kazematoi), CombatNinja90Rotation.Level100);
+            Assert.That(gauge.Ninja.Ninki, Is.EqualTo(ninki));
+            Assert.That(gauge.Ninja.Kazematoi, Is.EqualTo(kazematoi));
+        }
+        var changed = State(50, 0);
+        Assert.Throws<InvalidOperationException>(() => Project(ref gauge, 30, changed));
+        Assert.Throws<InvalidOperationException>(() => Project(ref gauge, 30, changed, CombatJobActionPolicy.Samurai100));
+        Assert.Throws<InvalidOperationException>(() => Project(ref gauge, 34, changed, CombatNinja90Rotation.Level100));
+        Assert.Throws<InvalidOperationException>(() => Project(ref gauge, 30, State(100, 6), CombatNinja90Rotation.Level100));
+        Assert.That(gauge.Ninja.Ninki, Is.EqualTo(35));
+        Assert.That(gauge.Ninja.Kazematoi, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SelectedBardAddsOnlyItsLevelSpecificProcs()
+    {
+        var shared = CombatJobNativeData.LoadEmbedded();
+        var brd90 = shared.WithBarrage90();
+        var brd100 = shared.WithBardStatuses(100);
+        foreach (var data in new[] { brd90, brd100 })
+        {
+            Assert.That(data.Status("BRD", "BARRAGE"), Is.EqualTo(128));
+            Assert.That(data.Status("BRD", "HAWKS_EYE"), Is.EqualTo(3861));
+            Assert.That(data.Status("BRD", "BLAST_ARROW_READY"), Is.EqualTo(2692));
+        }
+        Assert.That(brd100.Status("BRD", "RADIANT_ENCORE_READY"), Is.EqualTo(3863));
+        Assert.That(brd90.Status("BRD", "RADIANT_ENCORE_READY"), Is.Null);
+        Assert.That(shared.Status("BRD", "HAWKS_EYE"), Is.Null);
+    }
+
+    [TestCase(0, 0, false, 0)]
+    [TestCase(1, 1, false, 2)] [TestCase(2, 1, false, 2)]
+    [TestCase(3, 1, false, 3)] [TestCase(4, 1, false, 3)]
+    [TestCase(4, 0, false, 0)] [TestCase(0, 0, true, 4)]
+    public void Samurai100ProjectsOnlyEarnedSenAndActiveReturns(int tracker, int ready, bool ogi, int expected)
+    {
+        var resources = new Dictionary<string, int> { ["KENKI"] = 55, ["MEDITATION"] = 2, ["SETSU"] = 1,
+            ["GETSU"] = 1, ["KA_SEN"] = 0, ["KAESHI_OGI_READY"] = ogi ? 1 : 0, ["KAESHI_TRACKER"] = tracker,
+            ["TSUBAME_GAESHI_READY"] = ready };
+        var state = JsonSerializer.SerializeToElement(new { job = "SAM", level = 100,
+            ruleProfile = "cn-2026.10.06-shell7.5-additions-v1", resources = resources.Select(p => new { key = p.Key, value = p.Value }) });
+        var gauge = new JobGaugeManager();
+        Assert.Throws<InvalidOperationException>(() => Project(ref gauge, 34, state));
+        Project(ref gauge, 34, state, CombatJobActionPolicy.Samurai100);
+        Assert.That((int)gauge.Samurai.Kaeshi, Is.EqualTo(expected));
+        Assert.That(gauge.Samurai.SenFlags, Is.EqualTo(FFXIVClientStructs.FFXIV.Client.Game.Gauge.SenFlags.Setsu | FFXIVClientStructs.FFXIV.Client.Game.Gauge.SenFlags.Getsu));
+        Assert.That(gauge.Samurai.Kenki, Is.EqualTo(55));
+    }
+
     [TestCase(0, false)] [TestCase(1, true)]
     public void SamuraiFollowUpGaugeProjectsOnlyActiveNamikiri(int ready, bool armed)
     {
@@ -121,8 +200,8 @@ public sealed unsafe class SourceJobGaugeMirrorTests
         }
     }
 
-    private static void Project(ref JobGaugeManager value,uint job,JsonElement state)
-    { fixed(JobGaugeManager* pointer=&value) SourceJobGaugeMirror.Project(pointer,job,state); }
+    private static void Project(ref JobGaugeManager value,uint job,JsonElement state, string? bardProfile = null)
+    { fixed(JobGaugeManager* pointer=&value) SourceJobGaugeMirror.Project(pointer,job,state,localGaugeProfile: bardProfile); }
 
     [Test]
     public void ChangedSourceIdentityOrInvalidResourcesCannotPartiallyWriteTheGauge()
@@ -134,5 +213,193 @@ public sealed unsafe class SourceJobGaugeMirrorTests
         var other=JsonSerializer.SerializeToElement(new{job="PLD",level=90,resources=Array.Empty<object>()});
         Assert.Throws<InvalidOperationException>(()=>Project(ref native,21,other));
         Assert.That(native.Warrior.BeastGauge,Is.EqualTo(37));
+    }
+
+    [Test]
+    public void SummonerBuddyPetRowFollowsActiveDemiAtLevel90And100AndReturnsToCarbuncle()
+    {
+        using var engine = new EmbeddedJobEngine();
+        var state90 = engine.Dispatch(new { op = "create", id = "smn90-buddy", job = "SMN", level = 90 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state90), Is.EqualTo(23));
+        Assert.That(engine.Dispatch(new { op = "press", id = "smn90-buddy", action = "SUMMON_BAHAMUT", sequence = "b90" }).GetProperty("accepted").GetBoolean(), Is.True);
+        state90 = engine.Dispatch(new { op = "advance", id = "smn90-buddy", seconds = 0.2 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state90), Is.EqualTo(10));
+        state90 = engine.Dispatch(new { op = "advance", id = "smn90-buddy", seconds = 25 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state90), Is.EqualTo(23));
+        state90 = engine.Dispatch(new { op = "advance", id = "smn90-buddy", seconds = 25 });
+        state90 = engine.Dispatch(new { op = "advance", id = "smn90-buddy", seconds = 15 });
+        Assert.That(engine.Dispatch(new { op = "press", id = "smn90-buddy", action = "SUMMON_PHOENIX", sequence = "p90" }).GetProperty("accepted").GetBoolean(), Is.True);
+        state90 = engine.Dispatch(new { op = "advance", id = "smn90-buddy", seconds = 0.2 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state90), Is.EqualTo(14));
+        state90 = engine.Dispatch(new { op = "advance", id = "smn90-buddy", seconds = 16 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state90), Is.EqualTo(23));
+        engine.Dispatch(new { op = "dispose", id = "smn90-buddy" });
+
+        var profile100 = CombatJobActionPolicy.Level100GaugeProfile("SMN");
+        var state100 = engine.Dispatch(new { op = "create", id = "smn100-buddy", job = "SMN", level = 100 });
+        Assert.That(engine.Dispatch(new { op = "press", id = "smn100-buddy", action = "SUMMON_SOLAR_BAHAMUT", sequence = "sb100" }).GetProperty("accepted").GetBoolean(), Is.True);
+        state100 = engine.Dispatch(new { op = "advance", id = "smn100-buddy", seconds = 0.2 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state100, profile100), Is.EqualTo(46));
+        state100 = engine.Dispatch(new { op = "advance", id = "smn100-buddy", seconds = 16 });
+        Assert.That(SourceJobGaugeMirror.ExpectedSummonerBuddyPetRow(state100, profile100), Is.EqualTo(23));
+        engine.Dispatch(new { op = "dispose", id = "smn100-buddy" });
+    }
+
+    [Test]
+    public void ArenaSpawnedAndInnRegisteredSummonerPetsMirrorAndRestoreExactBuddyBaseline()
+    {
+        using var engine = new EmbeddedJobEngine();
+        var profile100 = CombatJobActionPolicy.Level100GaugeProfile("SMN");
+        var state = engine.Dispatch(new { op = "create", id = "smn100-arena-buddy", job = "SMN", level = 100 });
+        const uint ownerId = 0x10001234;
+        var member = new FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy.BuddyMember
+        {
+            EntityId = 0xE0000000,
+            CurrentHealth = 0,
+            MaxHealth = 0,
+            DataId = 0,
+            Synced = 0
+        };
+        byte order = 0;
+        byte stance = 0;
+        var carbuncle = new AnoMech.Core.Native.Interfaces.CombatPetIdentity(0x4000FE09, ownerId, 411, 2);
+
+        SourceJobGaugeMirror.SyncSummonerBuddyPetBuffer(&member, ref order, ref stance, ownerId, carbuncle, 149191, 149191, state, profile100, hasOwnedArenaSummon: false);
+        Assert.That(member.DataId, Is.Zero);
+        Assert.That(member.EntityId, Is.EqualTo(0xE0000000u));
+
+        SourceJobGaugeMirror.SyncSummonerBuddyPetBuffer(&member, ref order, ref stance, ownerId, carbuncle, 149191, 149191, state, profile100, hasOwnedArenaSummon: true);
+        Assert.That(member.EntityId, Is.EqualTo(carbuncle.EntityId));
+        Assert.That(member.DataId, Is.EqualTo(23));
+        Assert.That(member.CurrentHealth, Is.EqualTo(149191u));
+        Assert.That(member.MaxHealth, Is.EqualTo(149191u));
+        Assert.That(order, Is.EqualTo(2));
+        Assert.That(stance, Is.EqualTo(5));
+        Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(ownerId, carbuncle.EntityId), Is.True);
+
+        Assert.That(engine.Dispatch(new { op = "press", id = "smn100-arena-buddy", action = "SUMMON_SOLAR_BAHAMUT", sequence = "sb1" }).GetProperty("accepted").GetBoolean(), Is.True);
+        state = engine.Dispatch(new { op = "advance", id = "smn100-arena-buddy", seconds = 0.2 });
+        var solar = new AnoMech.Core.Native.Interfaces.CombatPetIdentity(0x4000FE22, ownerId, 4038, 2);
+        SourceJobGaugeMirror.SyncSummonerBuddyPetBuffer(&member, ref order, ref stance, ownerId, solar, 149191, 149191, state, profile100, hasOwnedArenaSummon: true);
+        Assert.That(member.EntityId, Is.EqualTo(solar.EntityId));
+        Assert.That(member.DataId, Is.EqualTo(46));
+
+        state = engine.Dispatch(new { op = "advance", id = "smn100-arena-buddy", seconds = 15.5 });
+        // While the returning Carbuncle packet spawn is still pending (lookupPet == null), DataId immediately returns to 23.
+        SourceJobGaugeMirror.SyncSummonerBuddyPetBuffer(&member, ref order, ref stance, ownerId, null, 0, 0, state, profile100, hasOwnedArenaSummon: true);
+        Assert.That(member.DataId, Is.EqualTo(23));
+
+        var titan = new AnoMech.Core.Native.Interfaces.CombatPetIdentity(0x4000FE25, ownerId, 3124, 2);
+        SourceJobGaugeMirror.SyncSummonerBuddyPetBuffer(&member, ref order, ref stance, ownerId, titan, 149191, 149191, state, profile100, hasOwnedArenaSummon: true);
+        Assert.That(member.EntityId, Is.EqualTo(titan.EntityId));
+        Assert.That(member.DataId, Is.EqualTo(23));
+
+        SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null);
+        Assert.That(member.EntityId, Is.EqualTo(0xE0000000u));
+        Assert.That(member.DataId, Is.Zero);
+        Assert.That(member.CurrentHealth, Is.Zero);
+        Assert.That(member.MaxHealth, Is.Zero);
+        Assert.That(order, Is.Zero);
+        Assert.That(stance, Is.Zero);
+        Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(ownerId, titan.EntityId), Is.False);
+
+        // Pre-registered inn Carbuncle path preserves its entity and restores DataId 23 without marking MirroredArenaBuddy.
+        var innPet = new AnoMech.Core.Native.Interfaces.CombatPetIdentity(0x40018888, ownerId, 411, 2);
+        member.EntityId = innPet.EntityId;
+        member.CurrentHealth = 50000;
+        member.MaxHealth = 50000;
+        member.DataId = 23;
+        order = 1;
+        stance = 5;
+        state = engine.Dispatch(new { op = "advance", id = "smn100-arena-buddy", seconds = 25 });
+        state = engine.Dispatch(new { op = "advance", id = "smn100-arena-buddy", seconds = 25 });
+        Assert.That(engine.Dispatch(new { op = "press", id = "smn100-arena-buddy", action = "SUMMON_BAHAMUT", sequence = "b1" }).GetProperty("accepted").GetBoolean(), Is.True);
+        state = engine.Dispatch(new { op = "advance", id = "smn100-arena-buddy", seconds = 0.2 });
+        SourceJobGaugeMirror.SyncSummonerBuddyPetBuffer(&member, ref order, ref stance, ownerId, innPet, 50000, 50000, state, profile100, hasOwnedArenaSummon: true);
+        Assert.That(member.EntityId, Is.EqualTo(innPet.EntityId));
+        Assert.That(member.DataId, Is.EqualTo(10));
+        Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(ownerId, innPet.EntityId), Is.False);
+        SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, innPet);
+        Assert.That(member.EntityId, Is.EqualTo(innPet.EntityId));
+        Assert.That(member.DataId, Is.EqualTo(23));
+        engine.Dispatch(new { op = "dispose", id = "smn100-arena-buddy" });
+    }
+
+    [Test]
+    public void AutomaticInputRecoveryWakesOnExactGcdEndAndAll21Level90PresetsHaveCalibratedSubstats()
+    {
+        var input = new CombatAutomaticInput();
+        int polls = 0;
+        input.Tick(2.41f, true, () => { polls++; return null; });
+        Assert.That(polls, Is.EqualTo(1));
+        input.ObserveRecovery(2.41f, 0.01);
+        input.Tick(2.415f, true, () => { polls++; return null; });
+        Assert.That(polls, Is.EqualTo(1));
+        input.Tick(2.423f, true, () => { polls++; return (true, 1, 2); });
+        Assert.That(polls, Is.EqualTo(2));
+        Assert.That(input.Accepted, Is.EqualTo(1));
+
+        foreach (var job in CombatJobCatalog.Jobs)
+        {
+            Assert.That(NpcCombatPresets.TryGet(job.JobId, out var preset), Is.True, job.Key);
+            Assert.That(preset!.CriticalHit + preset.DirectHit, Is.GreaterThanOrEqualTo(2380), job.Key);
+            Assert.That(preset.CriticalHit, Is.GreaterThanOrEqualTo(1485), job.Key);
+        }
+    }
+
+    [Test]
+    public void ViperFollowUpGaugeProjectsCoilDenAndUncoiledOgcdReadyStates()
+    {
+        using var engine = new EmbeddedJobEngine();
+        const string id = "viper-ogcd-followups";
+        engine.Dispatch(new { op = "create", id, job = "VPR", level = 100 });
+        var native = new JobGaugeManager();
+        var profile = CombatJobActionPolicy.Level100GaugeProfile("VPR");
+        void Press(string action, double elapsed)
+        {
+            Assert.That(engine.Dispatch(new { op = "press", id, action, sequence = id + "-" + action + "-" + elapsed }).GetProperty("accepted").GetBoolean(), Is.True, action);
+            var state = engine.Dispatch(new { op = "advance", id, seconds = elapsed });
+            Project(ref native, 41, state, profile);
+        }
+        Press("VICEWINDER", 3.1);
+        Press("HUNTERS_COIL", 1.0);
+        Assert.That((int)native.Viper.SerpentComboState >> 2, Is.EqualTo(7));
+        Press("TWINFANG_BITE", 1.0);
+        Press("TWINBLOOD_BITE", 2.0);
+        Assert.That((int)native.Viper.SerpentComboState >> 2, Is.Zero);
+        Press("SWIFTSKINS_COIL", 1.0);
+        Press("TWINBLOOD_BITE", 1.0);
+        Press("TWINFANG_BITE", 2.0);
+        Press("VICEPIT", 3.1);
+        Press("HUNTERS_DEN", 1.0);
+        Assert.That((int)native.Viper.SerpentComboState >> 2, Is.EqualTo(8));
+        Press("TWINFANG_THRESH", 1.0);
+        Press("TWINBLOOD_THRESH", 2.0);
+        Press("SWIFTSKINS_DEN", 1.0);
+        Press("TWINBLOOD_THRESH", 1.0);
+        Press("TWINFANG_THRESH", 2.0);
+        Press("UNCOILED_FURY", 1.0);
+        Assert.That((int)native.Viper.SerpentComboState >> 2, Is.EqualTo(9));
+    }
+
+    [TestCase(1, 1, 2)]
+    [TestCase(3, 1, 3)]
+    [TestCase(3, 0, 0)]
+    public void SamuraiLevel90FollowUpsProjectTsubameGaeshiReadyAndKaeshiTracker(int tracker, int ready, int expected)
+    {
+        var state = JsonSerializer.SerializeToElement(new
+        {
+            job = "SAM",
+            level = 90,
+            ruleProfile = "cn-2026.10.06-shell7.5-additions-v1",
+            resources = new Dictionary<string, int>
+            {
+                ["KENKI"] = 25, ["MEDITATION"] = 1, ["SETSU"] = 1, ["GETSU"] = 1, ["KA_SEN"] = 1,
+                ["KAESHI_OGI_READY"] = 0, ["TSUBAME_GAESHI_READY"] = ready, ["KAESHI_TRACKER"] = tracker
+            }.Select(p => new { key = p.Key, value = p.Value })
+        });
+        var gauge = new JobGaugeManager();
+        SourceJobGaugeMirror.Project(&gauge, 34, state, samuraiFollowUps: true);
+        Assert.That((int)gauge.Samurai.Kaeshi, Is.EqualTo(expected));
     }
 }

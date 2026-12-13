@@ -1,0 +1,466 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "ExecutableSha256": "958B78E278AD896493C484EB313FF605AB41EDEFEF74F92B0EE078E69B281BF9",
+  "Source": "Existing PartyPresets + AllJobPartyPresets; installed Chinese Item/ClassJob sheets",
+  "RangeField": {
+    "LuminaName": "Unknown3",
+    "NativeOffset": "0x57",
+    "GetterIL": "027B17070004027B180700041F5758E06F7809000A2A"
+  },
+  "Profiles": [
+    {
+      "Job": 19,
+      "Key": "PLD",
+      "MainHand": 35245,
+      "OffHand": 35264,
+      "Items": [
+        {
+          "ItemId": 35245,
+          "Name": "日影兰长剑",
+          "LevelEquip": 90,
+          "ClassJobCategory": 38,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": 0,
+          "ModelMain": 4295033048,
+          "ModelSub": 0,
+          "Unknown2": 1,
+          "Unknown3": 3
+        },
+        {
+          "ItemId": 35264,
+          "Name": "日影兰之盾",
+          "LevelEquip": 90,
+          "ClassJobCategory": 38,
+          "JobAllowed": true,
+          "MainHand": 0,
+          "OffHand": 1,
+          "ModelMain": 4295032944,
+          "ModelSub": 0,
+          "Unknown2": 0,
+          "Unknown3": 0
+        }
+      ]
+    },
+    {
+      "Job": 21,
+      "Key": "WAR",
+      "MainHand": 35247,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35247,
+          "Name": "日影兰战锤",
+          "LevelEquip": 90,
+          "ClassJobCategory": 44,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295033247,
+          "ModelSub": 0,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 32,
+      "Key": "DRK",
+      "MainHand": 35251,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35251,
+          "Name": "日影兰大剑",
+          "LevelEquip": 90,
+          "ClassJobCategory": 98,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295034348,
+          "ModelSub": 0,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 37,
+      "Key": "GNB",
+      "MainHand": 35260,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35260,
+          "Name": "日影兰刺刀",
+          "LevelEquip": 90,
+          "ClassJobCategory": 149,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295035339,
+          "ModelSub": 0,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 24,
+      "Key": "WHM",
+      "MainHand": 35253,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35253,
+          "Name": "日影兰牧杖",
+          "LevelEquip": 90,
+          "ClassJobCategory": 53,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295033657,
+          "ModelSub": 0,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 28,
+      "Key": "SCH",
+      "MainHand": 35256,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35256,
+          "Name": "日影兰魔导典",
+          "LevelEquip": 90,
+          "ClassJobCategory": 29,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 8590001873,
+          "ModelSub": 0,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 33,
+      "Key": "AST",
+      "MainHand": 35257,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35257,
+          "Name": "日影兰太阳仪",
+          "LevelEquip": 90,
+          "ClassJobCategory": 99,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295034956,
+          "ModelSub": 652835096727,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 40,
+      "Key": "SGE",
+      "MainHand": 35262,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35262,
+          "Name": "日影兰振空摆",
+          "LevelEquip": 90,
+          "ClassJobCategory": 181,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295559823,
+          "ModelSub": 0,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 20,
+      "Key": "MNK",
+      "MainHand": 35246,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35246,
+          "Name": "日影兰指虎",
+          "LevelEquip": 90,
+          "ClassJobCategory": 41,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295033166,
+          "ModelSub": 4295033216,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 22,
+      "Key": "DRG",
+      "MainHand": 35248,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35248,
+          "Name": "日影兰三尖枪",
+          "LevelEquip": 90,
+          "ClassJobCategory": 47,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295033356,
+          "ModelSub": 0,
+          "Unknown2": 2,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 30,
+      "Key": "NIN",
+      "MainHand": 35250,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35250,
+          "Name": "日影兰小刀",
+          "LevelEquip": 90,
+          "ClassJobCategory": 93,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295034647,
+          "ModelSub": 4295034697,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 34,
+      "Key": "SAM",
+      "MainHand": 35258,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35258,
+          "Name": "日影兰武士刀",
+          "LevelEquip": 90,
+          "ClassJobCategory": 111,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4299557017,
+          "ModelSub": 4295035088,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 39,
+      "Key": "RPR",
+      "MainHand": 35263,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35263,
+          "Name": "日影兰战镰",
+          "LevelEquip": 90,
+          "ClassJobCategory": 180,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295035642,
+          "ModelSub": 0,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 41,
+      "Key": "VPR",
+      "MainHand": 43636,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 43636,
+          "Name": "正统钻纹蛇刀",
+          "LevelEquip": 90,
+          "ClassJobCategory": 196,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295953437,
+          "ModelSub": 4295953487,
+          "Unknown2": 1,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 23,
+      "Key": "BRD",
+      "MainHand": 35249,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35249,
+          "Name": "日影兰竖琴弓",
+          "LevelEquip": 90,
+          "ClassJobCategory": 50,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295033462,
+          "ModelSub": 4301849274,
+          "Unknown2": 2,
+          "Unknown3": 25
+        }
+      ]
+    },
+    {
+      "Job": 31,
+      "Key": "MCH",
+      "MainHand": 35252,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35252,
+          "Name": "日影兰明火枪",
+          "LevelEquip": 90,
+          "ClassJobCategory": 96,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295034857,
+          "ModelSub": 4295034931,
+          "Unknown2": 2,
+          "Unknown3": 25
+        }
+      ]
+    },
+    {
+      "Job": 38,
+      "Key": "DNC",
+      "MainHand": 35261,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35261,
+          "Name": "日影兰环刃",
+          "LevelEquip": 90,
+          "ClassJobCategory": 150,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295035441,
+          "ModelSub": 4295035491,
+          "Unknown2": 2,
+          "Unknown3": 25
+        }
+      ]
+    },
+    {
+      "Job": 25,
+      "Key": "BLM",
+      "MainHand": 35254,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35254,
+          "Name": "日影兰长杖",
+          "LevelEquip": 90,
+          "ClassJobCategory": 55,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295033858,
+          "ModelSub": 0,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 27,
+      "Key": "SMN",
+      "MainHand": 35255,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35255,
+          "Name": "日影兰魔导书",
+          "LevelEquip": 90,
+          "ClassJobCategory": 69,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4295034577,
+          "ModelSub": 0,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 35,
+      "Key": "RDM",
+      "MainHand": 35259,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 35259,
+          "Name": "日影兰花剑",
+          "LevelEquip": 90,
+          "ClassJobCategory": 112,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4300212477,
+          "ModelSub": 4295035205,
+          "Unknown2": 2,
+          "Unknown3": 3
+        }
+      ]
+    },
+    {
+      "Job": 42,
+      "Key": "PCT",
+      "MainHand": 43657,
+      "OffHand": 0,
+      "Items": [
+        {
+          "ItemId": 43657,
+          "Name": "正统斜角笔",
+          "LevelEquip": 90,
+          "ClassJobCategory": 197,
+          "JobAllowed": true,
+          "MainHand": 1,
+          "OffHand": -1,
+          "ModelMain": 4296084309,
+          "ModelSub": 4296149895,
+          "Unknown2": 3,
+          "Unknown3": 3
+        }
+      ]
+    }
+  ]
+}

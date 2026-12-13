@@ -1,0 +1,38 @@
+{
+  "scope": "P4 normal-speed AI contact movement and coordinated gold-orb soakers; read-only native draw diagnostics",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "referenceFiles": ["Sources/DSR/DSW2/P4Hatebound.cs", "Sources/DSR/DSW2/DSW2Enums.cs", "Sources/Encounters/DSR/asumech-environment-reference/DsrP4EyesScenario.cs"],
+  "mechanicsRetained": [
+    "The existing versioned orb growth/contact profile, original early-contact failure and contact deadlines remain unchanged. Radius plus1was extracted as EyeOrbRules.ContactRadius and reused by the rules and AI; this does not validate its explicitly uncalibrated initial radius/margin as a captured server algorithm.",
+    "Gold still requires two actual red recipients; blue requires one. The existing radius6explosion hit set, required color, normal movement speed6, deadline failures and controlled-player responsibilities remain authoritative.",
+    "The current rule detonates when any living actor enters actual contact distance, then checks the explosion's actual recipients. The planner therefore brings both gold soakers inside the original explosion area before either approaches contact. It does not change that rule to manufacture a simultaneous success."
+  ],
+  "priorFailure": {
+    "test": "DsrEyeDamageObservationTests.ScheduledMechanicsChangeOnlyRedEyeResourcesAndRestartRestoresThePreset",
+    "beforeP1P3P4": "Builds/DsrSurrender20261026/results/before-p1-p3-p4-feedback.trx",
+    "beforePairedEyeBatch": "Builds/DsrJumpOwnership20261026/results/pre-paired-eye-feedback.trx",
+    "diagnostic": "Builds/DsrPairedEyeCasts20261026/results/continuous-orb-diagnostic.trx",
+    "observed": "Both gold orbs timed out with26818at43.10; four blue orbs timed out with26816at49.07. No successful orb feedback occurred, while MirageDive feedback still applied.",
+    "cause": "The generic tower assignment considered5.4metres from the radius6hazard sufficient and stopped there, outside the actual growing contact distance. It also did not coordinate the two gold soakers before triggering contact."
+  },
+  "implementation": [
+    "A dedicated stateless contact-role planner selects current living red soakers by proximity, avoiding duplicate assignments. It prioritizes the existing gold wave, then the blue wave, without modifying any seed roll or eye-color swap.",
+    "Soakers first walk to a waiting point outside the profile's maximum contact radius, using the existing0.6metre AI margin. After maturity and after the full required group is close enough to the orb, they walk inward together. The group remains inside the original radius6explosion when one actor first reaches contact.",
+    "Contact orbs are excluded from generic tower assignments. Their active windows remain visible to movement planning before the generic six-second deadline horizon. Assigned actors follow their real contact goals; other actors continue to avoid the retained explosion radius.",
+    "The controlled player receives no movement goal and is never moved or replaced with a dead/blue actor. A controlled or missing soaker who does not perform their role can still cause a real timeout or original failed count. No forced contact, teleports, speed changes, target substitution or resource write is introduced."
+  ],
+  "drawDiagnostics": {
+    "implementation": "BattleCharaProxy.DescribeDrawState only appends DrawFlags and DrawLoadState, with unknown for a null DrawObject. No native field is written and no action is replayed.",
+    "localType": "FFXIVClientStructs7.57.0.9472: DrawObject.Flags is byte at0x88; IsVisible tests(Flags&9)==9. Typed LoadState is the low4bits of OutlineFlags at0x89, verified from the local assembly property getter. It is reported as opaque native draw state, not an invented resource-load diagnosis.",
+    "reason": "Package10 actually observed8772at native timestamps0,13.79,32.97and55.83and then retired old Haurchefant. However, the original H draw object was already hidden at spawn+30frames in battle/idle, before rescue success. Model slot pointers existed with PerSlotStagingArea=null. The exact missing draw bit and visible animation cause are not yet established.",
+    "evidence": "Evidence/native-online/dsr-rescue-readback-20261026T0309/native-0051.jsonl through native-0055.jsonl and the same run's12:04:42.908/12:04:54.296native spawn log."
+  },
+  "validation": {
+    "result": "91 passed,0 failed",
+    "artifact": "Builds/DsrContactOrbRoles20261026/results/contact-orb-full-related.trx",
+    "newCases": 14,
+    "expandedNativeCases": "The original continuous native feedback/restart regression now runs seeds1,7,19,37,73with all original assertions retained.",
+    "coverage": "Five seeds at50msand150msplanner intervals walk continuously from phase start with normal6m/s and catch all2gold/4blueorbs with original recipient counts and no early/contact/count/color/deadline failure. Fixtures separately cover maturity and slower-partner waiting, controlled-player ownership, exclusion of dead/blue substitutes, missing gold soaker failure and early manual failure. Original eye feedback/resources/restart, growth/failure tests, paired casts, role movement across phases and native timeline readback regressions pass.",
+    "acceptanceLimit": "These tests prove rule movement and production fake-native action/resource paths, not rendered client contact/VFX, ordinary incoming-damage survival or a normal full-duty clear. Live Haurchefant draw flags/load state remain to be captured in a later package."
+  }
+}

@@ -10,8 +10,6 @@ using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
-// The source engine's positional state (CombatJobModelBridge.SetPositional): a Dragoon's rear and
-// flank positionals land only while set, and True North is in its kit.
 public class CombatPositionalTests
 {
     private sealed class JobPartyProvider(uint job) : IPartyProvider
@@ -20,7 +18,7 @@ public class CombatPositionalTests
     }
 
     [Test]
-    public void APositionalLandsOnlyFromItsSide()
+    public void ChaoticSpringDealsTheSameComboDamageFromEverySideWithoutTrueNorth()
     {
         using var engine = new EmbeddedJobEngine();
         var data = CombatJobNativeData.LoadEmbedded();
@@ -42,9 +40,7 @@ public class CombatPositionalTests
         owned.TryBind(enemy, out var target);
         NpcCombatPresets.TryGet(identity.JobId, out var preset);
         CombatJobActionMetadata? Metadata(uint action) => data.Action(action) is { } row ? row with { Range = 100, AttackType = row.AttackType is >= 1 and <= 6 ? row.AttackType : (byte)1 } : null;
-        // The same seeded session twice, Chaotic Spring (the third hit of True Thrust > Disembowel)
-        // from its rear and from a flank.
-        CombatResolutionResult Spring(string id, bool rear)
+        CombatResolutionResult Spring(string id, float x, float z)
         {
             var applied = new List<CombatResolutionResult>();
             using var model = new CombatJobModelBridge(engine.Dispatch, owned, Metadata, applied.Add, id, identity.Key, source!, preset!.Profile,
@@ -52,8 +48,9 @@ public class CombatPositionalTests
                 data, autoAttack: CombatAutoAttackProfiles.Find(identity.JobId));
             Assert.That(model.Actions().Any(a => a.Key == "TRUE_NORTH"), Is.True);
             Assert.That((model.Resource("REAR_POSITIONAL"), model.Resource("FLANK_POSITIONAL")), Is.EqualTo((1m, 1m)));
-            model.SetPositional(rear, !rear);
-            Assert.That((model.Resource("REAR_POSITIONAL"), model.Resource("FLANK_POSITIONAL")), Is.EqualTo((rear ? 1m : 0m, rear ? 0m : 1m)));
+            enemy.SetRotation(0);
+            actor.SetPosition(enemy.Position + new System.Numerics.Vector3(x, 0, z));
+            Assert.That(model.Resource("TRUE_NORTH"), Is.Zero);
             foreach (var key in new[] { "TRUE_THRUST", "DISEMBOWEL", "CHAOTIC_SPRING" })
             {
                 Assert.That(model.Press(key, id + key, [target!], false, true), Is.True, key);
@@ -66,9 +63,8 @@ public class CombatPositionalTests
             TestContext.Out.WriteLine($"{id}: {hit.NominalAmount} {string.Join(", ", (hit.CalculationSteps ?? new Dictionary<string, decimal>()).Select(s => s.Key + "=" + s.Value))}");
             return hit;
         }
-        var fromRear = Spring("positional-rear", rear: true);
-        var fromFlank = Spring("positional-flank", rear: false);
-        // Level 90 Chaotic Spring: 340 potency from the rear after Disembowel, 300 otherwise.
-        Assert.That(fromFlank.NominalAmount / (double)fromRear.NominalAmount, Is.EqualTo(300.0 / 340).Within(0.01));
+        var rear = Spring("rear", 0, -2).NominalAmount;
+        Assert.That(Spring("flank", 2, 0).NominalAmount, Is.EqualTo(rear));
+        Assert.That(Spring("front", 0, 2).NominalAmount, Is.EqualTo(rear));
     }
 }

@@ -1,0 +1,98 @@
+{
+  "Scope": "Additive PinnedDevelopment routing collection. No new mechanic, retail timing, damage value, NPC strategy or native behavior in this overlay.",
+  "ParentCheckpointSHA256": "577CDC54DAAE1DB0C1F5E757F2683FD337F8E311C83A085903CDF176BF50D5D0",
+  "ManifestSHA256": "EE94CA33F96D46F66A3DF45EE6E3357EC430E0DDE090AAC87AB6F94BAF800060",
+  "Selection": {
+    "Catalog": "DsrDuty.Starts, exposed by DsrControlDuty.Describe",
+    "NewEntries": [
+      "P1Knights:PinnedDevelopment",
+      "P1PureHeart:PinnedDevelopment",
+      "P2Thordan:PinnedDevelopment",
+      "P3Nidhogg:PinnedDevelopment",
+      "P4Eyes:PinnedDevelopment",
+      "P4Rescue:PinnedDevelopment",
+      "P5Thordan:PinnedDevelopment",
+      "P6Dragons:PinnedDevelopment",
+      "P7DragonKing:PinnedDevelopment"
+    ],
+    "ContinuousEntry": "P1Knights:PinnedDevelopment",
+    "Label": "Uncalibrated experimental development; continuous duty / FFLogs / guide / uninterrupted clear / VFX and sound are not accepted.",
+    "Collection": "PinnedDevelopment",
+    "Profiles": {
+      "Sanctity": "PinnedAsuRoutes",
+      "Soul": "PinnedSoulTether",
+      "Wrath": "PinnedFirstTrio",
+      "Wroth": "PinnedWrothFlames"
+    }
+  },
+  "Behavior": [
+    "The same four existing source profiles are passed together to one existing DsrEncounter. No underlying rule, geometry, hit timing, amount, RNG stream, source lifecycle or NPC policy is changed.",
+    "Natural progression already calls ContinuePhasePreservingParty -> SelectPhase on the same Encounter. Readonly source profiles survive this transition; party/native identities remain in place. Collection CurrentRouteId tracks the actual next phase with its suffix.",
+    "Start and Jump retain the successful selected entry id. Restart keeps that selected starting phase and collection. If natural progression has moved onward, Restart deliberately returns to the most recently explicitly selected entry, matching the existing duty semantics.",
+    "Old Legacy phase ids and four independent source aliases retain their original collection Independent, parameters and readback. Switching to an old id cannot inherit the prior collection. The ordinary unsuffixed P1 default is unchanged.",
+    "Lower-arity parsers reject new collection aliases rather than silently lose route identity; the new complete overload and catalog-record factory preserve the set.",
+    "DsrScenario.CurrentPhaseId and World.DamageContext.Phase remain the original plain phase. CurrentRouteId and DsrControlDuty.CurrentPhaseId are selection-route readbacks; they do not enter shared combat admission keys.",
+    "Existing Chains observation adds only Route plus Configuration(Collection, four actual Encounter profiles, Calibrated=false). No native calls, mutation or additional probe is introduced."
+  ],
+  "ExistingProfileEvidence": [
+    {
+      "Path": "Sources/Encounters/DSR/sanctity-route-profile-provenance-20261026.json",
+      "SHA256": "8FA43DE972A521F69B5D0C3D58FFAA1AB08DAAA4A62663B9064E093B18890BD3"
+    },
+    {
+      "Path": "Sources/Encounters/DSR/p3-soul-tether-profile-provenance-20261027.json",
+      "SHA256": "A62AE491A016265756A842A27C6973CA5AEA5A3A5150237177CCC7E6CA696C0B"
+    },
+    {
+      "Path": "Sources/Encounters/DSR/p5-first-trio-profile-provenance-20261027.json",
+      "SHA256": "20B96EC0F2213BF097D2A0BF59A05A10CCE659FFD0CFDC1FBD85302F7DDFB68D"
+    },
+    {
+      "Path": "Sources/Encounters/DSR/p6-wroth-eligibility-provenance-20261027.json",
+      "SHA256": "C55A1D58B6721A2C5E6E194B6696DD8E9FD5EC8DB45D3D62C857E003523EBB24"
+    }
+  ],
+  "Verification": {
+    "TRX": "E:\\moniqi\\Builds\\DsrPinnedDevelopment20261027\\results\\routes-final.trx",
+    "SHA256": "AB2800FDC5A5B536CFA6347BA0C226C14E2E690EF7DE5391FDAC384E7564DA0E",
+    "Passed": 155,
+    "NewCases": 31,
+    "PriorRelatedCases": 124,
+    "Skipped": 0,
+    "Classes": {
+      "AnoMech.Tests.DsrControlDutyTests": 6,
+      "AnoMech.Tests.DsrElementLifecycleTests": 12,
+      "AnoMech.Tests.DsrFlowTests": 5,
+      "AnoMech.Tests.DsrP5FirstTrioSceneTests": 13,
+      "AnoMech.Tests.DsrPinnedDevelopmentRouteTests": 31,
+      "AnoMech.Tests.DsrSanctityProfilesTests": 7,
+      "AnoMech.Tests.DsrSoulTetherRulesTests": 21,
+      "AnoMech.Tests.DsrSoulTetherSceneTests": 13,
+      "AnoMech.Tests.DsrWrathFirstTrioRulesTests": 11,
+      "AnoMech.Tests.DsrWrothSourceRulesTests": 21,
+      "AnoMech.Tests.DsrWrothSourceSceneTests": 15
+    },
+    "NewCaseCoverage": [
+      "Catalog has exactly nine additive clearly labeled entries and preserves all thirteen prior ids.",
+      "Nine actual catalog/control starts run the selected stage through Game.StartScenario, selected-phase route and plain shared damage key are observed.",
+      "Nine actual Jump/Restart paths create fresh Scenario instances and preserve selected entry, collection, reference seed and configuration stamp.",
+      "Three natural continuations use existing phase-completion actions: defeat both P1 knights, defeat P2, defeat both P6 dragons after existing targetability17s. Actual Scenario.Tick performs ContinuePhasePreservingParty; no private phase-complete flag is forced.",
+      "Seven old Legacy/independent aliases actually start after a development selection, remain independent and restart without leaking other profiles.",
+      "Full parser and catalog factory preserve collection; lower-arity parsers reject loss of collection identity.",
+      "Combined P3 advances to85s and runs the existing two-source SoulTether branch, beyond only inspecting enum fields."
+    ]
+  },
+  "NotClaimed": [
+    "Normal or protected continuous full clear",
+    "Actual new collection native runtime deployment or client acceptance",
+    "Retail7.x synchronization",
+    "Fresh FFLogs/guide/clear audiovisual reconciliation",
+    "Revalidation of unchanged skill/source payloads"
+  ],
+  "Integration": {
+    "CompiledFiles": 4,
+    "PluginChangesRequired": false,
+    "ExistingObserve": "Dsr.Chains includes the new read-only Route/Configuration stamp automatically.",
+    "MainOrLiveWrites": false
+  }
+}

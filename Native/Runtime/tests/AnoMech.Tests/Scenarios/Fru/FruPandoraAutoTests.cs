@@ -14,12 +14,13 @@ public sealed class FruPandoraAutoTests
         internal readonly FakeGame Fake = FakeGame.Install();
         internal readonly Game Game = new();
         internal readonly SimEnemy Boss;
+        private readonly float combatStart;
         internal SimCharacter Tank(PartyRole seat) => Game.World.Party.Get(seat)!;
 
-        internal Pull(bool protect = false)
+        internal Pull(bool protect = false, byte playerJob = 35)
         {
-            Fake.BattleCharas.Player.ClassJob = 35;
-            Fake.Timeline.Clock = () => Game.Events.Elapsed;
+            Fake.BattleCharas.Player.ClassJob = playerJob;
+            Fake.Timeline.Clock = () => Game.Events.Elapsed - combatStart;
             DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
             DalamudServices.Install(nameof(Plugin.Config), new Configuration());
             DalamudServices.Install(nameof(Plugin.Game), Game);
@@ -27,19 +28,49 @@ public sealed class FruPandoraAutoTests
             Game.ZoneIn(FruZone.Instance, SessionMode.Local);
             var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
             Game.StartScenario(scenario.CreateRun(1079));
-            Until(.08f);
+            Fake.Frame(.04f, Game.Tick);
             foreach (var bot in Game.World.Party.AllMembers().OfType<SimPartyNpc>()) bot.AiEnabled = false;
+            combatStart = FruTestPull.FinishCountdown(Fake, Game, scenario);
+            Until(.08f);
             Boss = scenario.DamageTargets.Single();
         }
 
         internal void Until(float time)
         {
-            for (int i = 0; Game.Events.Elapsed < time && i < Math.Ceiling(time / .04) + 2; i++)
+            for (int i = 0; Game.Events.Elapsed - combatStart < time && i < Math.Ceiling(time / .04) + 2; i++)
                 Fake.Frame(.04f, Game.Tick);
-            Assert.That(Game.Events.Elapsed, Is.GreaterThanOrEqualTo(time));
+            Assert.That(Game.Events.Elapsed - combatStart, Is.GreaterThanOrEqualTo(time));
         }
 
         public void Dispose() => Game.Dispose();
+    }
+
+    [TestCase(false, (byte)30, 4243u)]
+    [TestCase(true, (byte)30, 4243u)]
+    [TestCase(false, (byte)34, 7861u)]
+    [TestCase(true, (byte)34, 7861u)]
+    [TestCase(false, (byte)22, 4242u)]
+    [TestCase(false, (byte)41, 34866u)]
+    public void PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora(bool interrupted, byte job, uint action)
+    {
+        using var pull = new Pull(playerJob: job);
+        var party = pull.Game.World.Party;
+        var player = party.Player!;
+        pull.Boss.SetPosition(player.Placement());
+        party.LimitBreak.Set(3);
+        var handler = new AnoMech.Core.UserActions.LimitBreakHandler();
+        const FFXIVClientStructs.FFXIV.Client.Game.ActionType type = FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action;
+        handler.OnCastStart(type, action);
+        if (interrupted) handler.OnCastInterrupted(type, action);
+        var release = new AnoMech.Core.Native.Interfaces.PlayerAction(AnoMech.Core.Native.Interfaces.PlayerActionStep.Resolved,
+            type, action, pull.Boss.GameObjectId.Id, SourceSequence: 37);
+        var hp = pull.Boss.Health;
+        handler.OnAction(release);
+        handler.OnAction(release);
+        Assert.That(party.LimitBreak.FilledBars, Is.EqualTo(interrupted ? 3 : 0));
+        Assert.That(pull.Boss.Health, Is.EqualTo(hp));
+        pull.Until(2.8f);
+        Assert.That(pull.Boss.Health, Is.EqualTo(interrupted ? hp : hp - 1_090_421u));
     }
 
     private static uint[] FirstPair(ushort status, bool onBoss, float gain, float loss)
@@ -55,6 +86,36 @@ public sealed class FruPandoraAutoTests
         var hp = tanks.Select(t => t.Health).ToArray();
         pull.Until(4.8f);
         return tanks.Select((tank, i) => hp[i] - tank.Health).ToArray();
+    }
+
+    [Test]
+    public void LosingATankBetweenSwingAndHelperStillProducesTwoDistinctHits()
+    {
+        using var pull = new Pull();
+        var deadTank = pull.Tank(PartyRole.OffTank);
+        var replacement = pull.Tank(PartyRole.MeleeDpsA);
+        pull.Boss.ApplyDamage(5000, 2240, source: replacement);
+        pull.Until(3.5f);
+        deadTank.ApplyDamage(deadTank.Health, 40115);
+        pull.Until(4.8f);
+        var hits = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "ability" && r["id"] == "40115").ToArray();
+        Assert.That(hits.Select(r => r["target"]), Is.EquivalentTo(new[] {
+            pull.Tank(PartyRole.MainTank).EntityId.ToString("X8"), replacement.EntityId.ToString("X8") }));
+    }
+
+    [TestCase((byte)32)]
+    [TestCase((byte)19)]
+    public void PandorasFirstSwingDamagesThePlayerInEitherTankSeat(byte job)
+    {
+        using var pull = new Pull(playerJob: job);
+        var player = pull.Game.World.Party.Player!;
+        pull.Until(3.5f);
+        var hp = player.Health;
+        pull.Until(4.8f);
+        var hits = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "impact" && r["id"] == "40115" &&
+            r["target"] == player.EntityId.ToString("X8")).ToArray();
+        Assert.That(hits, Has.Length.EqualTo(1));
+        Assert.That(player.Health, Is.LessThan(hp));
     }
 
     [TestCase(false, 300)]

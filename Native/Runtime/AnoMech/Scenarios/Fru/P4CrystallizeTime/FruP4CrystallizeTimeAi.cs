@@ -15,8 +15,8 @@ internal enum CrystallizeTimeAssignment { AeroWest, IceWest, Eruption, Ice, Dark
 
 public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeState>
 {
-    public string Name => "NA priority / 7-1 Akh Morn (MT solo)";
-    public string Group => "NA";
+    public string Name => "国服同色优先级 / 死亡轮回四四";
+    public string Group => "CN";
 
     private const float RunSpeed = 6f;
     private const float ReferenceScale = 10f / 23.74f;
@@ -27,7 +27,7 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
     private const float ArrivalMargin = 0.25f;
 
     private static readonly PartyRole[] Priority =
-        [PartyRole.ShieldHealer, PartyRole.RegenHealer, PartyRole.OffTank, PartyRole.MainTank,
+        [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
          PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
 
     private static readonly Vector3[] SpreadCandidates = CreateSpreadCandidates();
@@ -42,6 +42,7 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
     private readonly HashSet<PartyRole> holdingFang = [];
     private readonly Dictionary<PartyRole, int> moveOrders = new();
     private float elapsed;
+    private CrystallizeTimeAssignment? teachingPuddle;
 
     public void Run(FruP4CrystallizeTimeState stateParam, SimWorld worldParam)
         => Run(stateParam, worldParam, encounterReturn: false);
@@ -51,6 +52,7 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         state = stateParam;
         world = worldParam;
         elapsed = 0f;
+        teachingPuddle = null;
         puddleTargets.Clear();
         spreadSpots.Clear();
         knockedByAero.Clear();
@@ -58,6 +60,17 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         holdingFang.Clear();
         moveOrders.Clear();
         AssignSidesByPriority();
+        world.Teaching.Explain(DebuffsAt, 43f - DebuffsAt, "时间结晶", "红风、红冰、蓝火、蓝冰、蓝暗或蓝水。", role => assignments[role] switch
+        {
+            CrystallizeTimeAssignment.AeroWest => "西侧红风，先击退再消爪。",
+            CrystallizeTimeAssignment.AeroEast => "东侧红风，先击退再消爪。",
+            CrystallizeTimeAssignment.IceWest => "你是西侧红冰，按西侧路线放冰。",
+            CrystallizeTimeAssignment.IceEast => "你是东侧红冰，按东侧路线放冰。",
+            CrystallizeTimeAssignment.Eruption => "蓝火，分开放地火再消牙。",
+            CrystallizeTimeAssignment.Ice => "你是蓝冰，按标点放冰，随后消牙。",
+            CrystallizeTimeAssignment.Darkness => "你是蓝暗，按标点处理暗圈与消牙。",
+            _ => "你是蓝水，跟队分摊，随后消牙。"
+        });
 
         world.Events.Add(15.5f, () => FollowRoute(state.SlowNorthwest ? PRE_HG_1_NW : PRE_HG_1_NE, arriveBy: 22.7f));
         world.Events.Add(23.3f, () => FollowRoute(state.SlowNorthwest ? POST_HG_1_NW : POST_HG_1_NE, arriveBy: 25.9f));
@@ -89,7 +102,7 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         {
             // Return as Stun ends. On 6MaK/6 the tanks and melee are already in range at +148.367 to +148.990.
             world.Events.Add(StunEndsAt + .15f, () => MoveEveryBot(_ => Vector3.Zero, arriveBy: 63.6f));
-            world.Events.Add(65.3f, () => MoveEveryBot(role => role == PartyRole.MainTank ? new(-1.7f, 0, 8.35f) : Vector3.Zero, arriveBy: 68.45f));
+            world.Events.Add(65.3f, () => MoveEveryBot(AkhMornSpot, arriveBy: 68.45f));
         }
         else world.Events.Add(61.7f, () => MoveEveryBot(AkhMornSpot, arriveBy: 68.9f));
     }
@@ -97,12 +110,14 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
     public void Tick(FruP4CrystallizeTimeState stateParam, SimWorld worldParam, float delta)
     {
         elapsed += delta;
-        foreach (var bot in Bots())
+        foreach (var bot in world.Party.ActiveMembers().Where(b => world.Party.IsBotDriven(b) || b is SimPlayer && world.Teaching.Enabled))
         {
             var role = ((ISimPartyMember)bot).Role;
             ReactToClawCaught(bot, role);
             ReactToFangCleansed(bot, role);
         }
+        if (world.Teaching.Enabled && teachingPuddle is { } source && state.DragonPuddles.TryGetValue(RoleOf(source), out var puddle))
+            world.Teaching.Point(world.Party.PlayerRole, puddle);
         ChasePuddles();
         if (elapsed is >= 45.9f and < 48.5f) SpreadAwayFromPlayerForSpiritTaker();
     }
@@ -134,6 +149,12 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         {
             var role = RoleOf(assignment);
             puddleTargets.Remove(role);
+            if (role == world.Party.PlayerRole)
+            {
+                teachingPuddle = destination.Puddle;
+                if (teachingPuddle == null) world.Teaching.Point(role, destination.Position);
+                else world.Teaching.ClearPoint();
+            }
             if (world.Party.Get(role) is not { } bot || !bot.IsAlive() || !world.Party.IsBotDriven(bot)) continue;
             if (destination.Puddle is { } source)
             {
@@ -150,6 +171,8 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
 
     private void MoveEveryBot(Func<PartyRole, Vector3> spot, float arriveBy)
     {
+        teachingPuddle = null;
+        if (world.Teaching.Enabled && world.Party.Player is { } player) world.Teaching.Point(player.Role, spot(player.Role));
         puddleTargets.Clear();
         foreach (var bot in Bots())
         {
@@ -160,22 +183,29 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
 
     private void MoveLeavingAsLateAsPossible(SimCharacter bot, PartyRole role, Vector3 destination, float? arriveBy, float leaveNoSoonerThan = 0f)
     {
+        // Aero projects small errors in the pre-knockback bait into a different landing point.
         var walk = Vector2.Distance(new Vector2(bot.Position.X, bot.Position.Z), new Vector2(destination.X, destination.Z)) / RunSpeed;
         var leaveAt = MathF.Max(leaveNoSoonerThan, arriveBy is { } deadline ? deadline - ArrivalMargin - walk : 0f);
         var order = CancelPendingMove(role);
         if (leaveAt <= elapsed)
         {
-            bot.MoveTo(destination, RunSpeed);
+            bot.MovePreciselyTo(destination, RunSpeed);
             return;
         }
         world.Events.Add(leaveAt - elapsed, () =>
         {
-            if (moveOrders[role] == order && bot.IsAlive()) bot.MoveTo(destination, RunSpeed);
+            if (moveOrders[role] == order && bot.IsAlive()) bot.MovePreciselyTo(destination, RunSpeed);
         });
     }
 
     private void MoveNow(SimCharacter bot, PartyRole role, Vector3 destination)
     {
+        if (bot is SimPlayer)
+        {
+            teachingPuddle = null;
+            world.Teaching.Point(role, destination);
+            if (!world.Party.IsBotDriven(bot)) return;
+        }
         CancelPendingMove(role);
         bot.MoveTo(destination, RunSpeed);
     }
@@ -236,7 +266,7 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         return new Vector3(east * ReferenceScale, 0, -north * ReferenceScale);
     }
 
-    private static Vector3 AkhMornSpot(PartyRole role) => role == PartyRole.MainTank ? new Vector3(-9.3f, 0, 0) : Vector3.Zero;
+    private static Vector3 AkhMornSpot(PartyRole role) => Encounter.FruPositioning.AkhMornLightParty(role);
 
     private static Vector3[] CreateSpreadCandidates()
     {

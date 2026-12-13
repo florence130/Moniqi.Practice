@@ -30,14 +30,27 @@ public sealed class CombatHealerBarrierRules
         CombatShieldActor source, IReadOnlyList<CombatShieldEntry> current)
     {
         if (profile != EdenAdloStacking100) return CanStackDsrPet(profile, amount, source, current);
+        if (amount is { Job: 28, Level: 100, Action: 37013, EmergencyTactics: false } &&
+            amount.Barriers is [{ Status: 297 }] && current.Count > 0)
+        {
+            // The existing layers keep their owner and balance. A same-status refresh
+            // still needs its own replacement decision.
+            return current.All(e => e.Key.StatusId != 297) && CombatPartyBarrierOrder100.Find(
+                current.Select(e => e.Key.StatusId).Append(297u).ToArray()) != null;
+        }
+        if (amount is { Job: 28, Level: 100, Action: 185, EmergencyTactics: false } &&
+            current.Any(e => e.Key.StatusId == 1917) && current.All(e => e.Key.StatusId == 2697 ||
+                e.Key.StatusId == 1917 && e.Key.SourceInstanceId == source.InstanceId))
+            return CombatPartyBarrierOrder100.HasScholarPartyOrder(current.Select(e => e.Key.StatusId)
+                .Concat(amount.Barriers.Select(b => b.Status)).ToArray());
         // The recorded PLD opens with Benison and both Adlo statuses. SCH receives Adlo
         // under Divine Veil before the first Cyclonic Break. Each shield retains its owner.
         return amount is { Job: 28, Level: 100, Action: 185, EmergencyTactics: false } &&
             current.Count > 0 && current.All(e => e.Key.SourceInstanceId != source.InstanceId && e.Key.StatusId is 1218 or 1362 or 3903) &&
-            (current.All(e => e.Key.StatusId != 3903) || CombatEdenBarrierOrder.Find(current.Select(e => e.Key.StatusId)
+            (current.All(e => e.Key.StatusId != 3903) || CombatPartyBarrierOrder100.Find(current.Select(e => e.Key.StatusId)
                 .Concat(amount.Barriers.Select(b => (uint)b.Status)).Distinct().ToArray()) != null);
     }
-    internal static int DsrPetShieldPriority(uint status)=>status switch{1917=>0,1918=>1,297=>2,_=>-1};
+    internal static int ScholarShieldPriority(uint status)=>status switch{1917=>0,1918=>1,297=>2,_=>-1};
     public const string PetProfile="cn-2026.10.06-pet-healer-barriers-v1";
     public const string ComboProfile="cn-2026.10.06-combo-barriers-v1";
     public const string LegacyProfile="cn-2026.10.06-healer-barriers-v1";

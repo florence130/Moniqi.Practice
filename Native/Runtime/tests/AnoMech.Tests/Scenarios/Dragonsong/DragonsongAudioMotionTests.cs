@@ -19,6 +19,18 @@ namespace AnoMech.Tests;
 
 public class DragonsongAudioMotionTests
 {
+    [TestCase(37)]
+    [TestCase(2026)]
+    public void SacredSeverMarksTwoDistinctPlayersInOrder(int seed)
+    {
+        var run = ScenarioRun.Execute(typeof(DragonsongP2SanctityOfTheWardScenario), 0, seed, new() { StopAt = 10f });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        var marks = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows.Where(r => r["id"] == "0x22").ToArray();
+        Assert.That(marks.Select(r => r["p"].Split(',')[0]), Is.EqualTo(new[] { "0x32", "0x33" }));
+        Assert.That(marks.Select(r => r["actor"]).Distinct().Count(), Is.EqualTo(2));
+        Assert.That(marks.All(r => Math.Abs(float.Parse(r["t"], System.Globalization.CultureInfo.InvariantCulture) - 9.44f) < .05f), Is.True);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void P7TowerOmensFollowTheThreeLocalLandingsForEitherFacing(bool north)
@@ -34,7 +46,7 @@ public class DragonsongAudioMotionTests
                 var boss = actors.Single(e => e.BNpcBaseId == 0x3148);
                 Assert.That(boss.Rotation, Is.EqualTo(north ? MathF.PI : 0f).Within(0.001f));
                 Assert.That(boss.Position, Is.EqualTo(Vector3.Zero), "Native cast hops must not be doubled by server-side teleports.");
-                var towers = actors.Where(e => e.IsCasting && e.Casting.ActionId is 29452 or 29454)
+                var towers = actors.Where(e => e.IsCasting && e.Casting.ActionId is 29452 or 29453 or 29454)
                     .OrderBy(e => e.Casting.OmenDelay).ToArray();
                 Assert.That(towers, Has.Length.EqualTo(3));
                 var expected = north
@@ -80,6 +92,9 @@ public class DragonsongAudioMotionTests
                 var shows = fake.Timeline.Rows.Where(r => r["kind"] == "ac" && r.GetValueOrDefault("p") == "0x11D2");
                 var knights = p.World.Children.OfType<SimEnemy>().Where(e => DragonsongP2UltimateEndState.Knights.Any(k => k.BaseId == e.BNpcBaseId));
                 Assert.That(knights.Count(), Is.EqualTo(12));
+                Assert.That(knights.All(k => !k.SpawnConfig.Engaged && !k.Targetable), Is.True);
+                Assert.That(fake.Timeline.Rows.Where(r => r["kind"] == "yell_balloon").Select(r => r["id"]),
+                    Is.EqualTo(new[] { "2545", "2546" }));
                 Assert.That(shows.Select(r => r["actor"]), Is.EquivalentTo(knights.Select(e => e.EntityId.ToString("X8"))));
                 Assert.That(fake.Timeline.Rows.Where(r => r["kind"] == "voice").Select(r => r["id"]),
                     Is.EqualTo(new[] { "8201188", "8201189" }));
@@ -87,6 +102,16 @@ public class DragonsongAudioMotionTests
             }
         });
         Assert.That(run.Passed && checkedScene, Is.True, run.ToString);
+    }
+
+    [TestCase(typeof(AnoMech.Scenarios.Dragonsong.P1PureOfHeart.DragonsongP1PureOfHeartScenario))]
+    [TestCase(typeof(AnoMech.Scenarios.Dragonsong.P45Rescue.DragonsongP45RescueScenario))]
+    public void PrisonKnightsVoiceBothPasses(Type scene)
+    {
+        var run = ScenarioRun.Execute(scene, 0, 2026);
+        Assert.That(run.Passed, Is.True, run.ToString);
+        var voices = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows.Where(r => r["kind"] == "voice");
+        Assert.That(voices.Select(r => r["id"]), Is.EqualTo(new[] { "8201208", "8201215" }));
     }
 
     [Test]
@@ -102,6 +127,30 @@ public class DragonsongAudioMotionTests
     }
 
     // Video 2: P7's track (907) starts 2.1s after P7 0; the block opens on silence.
+    [Test]
+    public void LateSanctityHandoffKeepsOneMusicStream()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        Install(game);
+        var run = new DragonsongRun([new MusicBlock(93.42f, 30f), new MusicBlock(120.03f, 3f)]);
+        game.ZoneIn(DragonsongZone.Instance, SessionMode.Local);
+        game.StartScenario(new(run, new LocalPartyProvider(), null, 0, 2026));
+        for (var i = 0; i < 32 * 60; i++) fake.Frame(1f / 60f, game.Tick);
+        Assert.That(run.BlockIndex, Is.EqualTo(1));
+        Assert.That(fake.Timeline.Rows.Where(r => r["kind"] == "bgm" && r["id"] == "921")
+            .Select(r => r["detail"]), Is.EqualTo(new[] { "seconds_in=" + SimTimeline.F(93.42f) }));
+    }
+
+    private sealed class MusicBlock(float offset, float duration) : IScenario
+    {
+        public string Name => "Music handoff";
+        public IPhase Phase => DragonsongZone.Thordan;
+        public float BgmSecondsAtStart => offset;
+        public IReadOnlyList<IScenarioAi> AiStrats => [];
+        public void Run(SimWorld world, int? selectedAi) => world.Events.Add(duration, () => { });
+    }
+
     [Test]
     public void P7MusicStartsTwoSecondsIn()
     {
@@ -125,6 +174,38 @@ public class DragonsongAudioMotionTests
     }
 
     [Test]
+    public void P7CorrectTowerGroupsLoseHealthOnBothFirstAndRepeatImpacts()
+    {
+        var checks = 0;
+        var before = new Dictionary<ulong, uint>();
+        var run = ScenarioRun.Execute(typeof(DragonsongP7Scenario), 0, 2026, new()
+        {
+            StopAt = 34.7f,
+            Configure = config => config.DragonsongRealDamage = true,
+            Probe = p =>
+            {
+                var party = p.World.Party.AllMembers().ToArray();
+                if (p.Time >= 30 && DragonsongFight.Of(p.World) is { } fight) fight.SourceOwnsActions = true;
+                var fake = (FakeBattleCharas)Natives.BattleCharas;
+                // Isolate both HP deltas from other hits and from the continuous party healing plan.
+                if (p.Time < 30 || p.Crossed(33.3f)) foreach (var member in party) fake.Find(member.EntityId)!.Health = member.MaxHealth;
+                if (p.Crossed(31f) || p.Crossed(33.5f))
+                    foreach (var m in party) before[m.GameObjectId.Id] = m.Health;
+                var first = p.Crossed(32.2f);
+                if (!first && !p.Crossed(34.65f)) return;
+                var hits = fake.ActionEffects.Where(e => first ? e.Effect.ActionId is 29452 or 29453 or 29454 : e.Effect.ActionId is 28054 or 28055).ToArray();
+                Assert.That(hits, Has.Length.EqualTo(3));
+                var targets = hits.SelectMany(h => h.Effect.Targets!).Where(t => t.Effects?.Any(e => e.Type == 3) == true).Select(t => t.Id.Id).ToArray();
+                Assert.That(targets, Is.EquivalentTo(party.Select(m => m.GameObjectId.Id)));
+                foreach (var m in party) Assert.That(m.Health, Is.LessThan(before[m.GameObjectId.Id]), m.ToString());
+                checks++;
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(2));
+    }
+
+    [Test]
     public void P7TowersEmitOneFirstImpactPerTowerAndOnlyTheScheduledRepeats()
     {
         var checks = 0;
@@ -137,7 +218,7 @@ public class DragonsongAudioMotionTests
                     : p.Crossed(200f) ? (First: 9, Repeat: 45) : default;
                 if (expected.First == 0) return;
                 var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
-                Assert.That(effects.Count(x => x.Effect.ActionId is 29452 or 29454), Is.EqualTo(expected.First),
+                Assert.That(effects.Count(x => x.Effect.ActionId is 29452 or 29453 or 29454), Is.EqualTo(expected.First),
                     "Do not restart the cast-time tower action when checking the first impact.");
                 Assert.That(effects.Count(x => x.Effect.ActionId is 28054 or 28055), Is.EqualTo(expected.Repeat));
                 checks++;

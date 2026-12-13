@@ -1,0 +1,192 @@
+{
+  "Upstream": "https://github.com/anomek/AnoMech",
+  "Commit": "5d5dce2309efafae0338099e17f0fd5007eddf04",
+  "ForkVersion": "0.8.0",
+  "SourceModified": true,
+  "ArchiveSha256": "27B809C5F12BBB943941CF7BC666F4D7BC3E8E8EF29561DDE26F22EA77511555",
+  "BaselineBuild": {
+    "Warnings": 1,
+    "Output": "build/AnoMech.dll",
+    "Errors": 0
+  },
+  "BaselineTests": {
+    "CatalogSeedsPerCase": 1,
+    "ExaflaresPassed": 12,
+    "Failed": 0,
+    "CatalogStrategyCasesPassed": 33
+  },
+  "ControlTests": {
+    "Passed": 24,
+    "Checks": [
+      "exact binding accepted",
+      "exact Dalamud binding accepted",
+      "Dalamud mismatch rejected",
+      "other process rejected",
+      "exe mismatch rejected",
+      "game version mismatch rejected",
+      "ffcs hash mismatch rejected",
+      "ffcs assembly mismatch rejected",
+      "allowed action observe",
+      "allowed action enter",
+      "allowed action run",
+      "allowed action reset",
+      "allowed action leave",
+      "legacy prepare does not enter",
+      "wrong pid",
+      "wrong process generation",
+      "expired request",
+      "empty nonce",
+      "duplicate field",
+      "consume valid request",
+      "inbox consumed before execution",
+      "persistent nonce rejects reload replay",
+      "busy consumes without executing",
+      "partial ledger fails closed"
+    ],
+    "NativeCalls": false
+  },
+  "IntegratedTests": {
+    "Counters": "<Counters total=\"64\" executed=\"64\" passed=\"64\" failed=\"0\" error=\"0\" timeout=\"0\" aborted=\"0\" inconclusive=\"0\" passedButRunAborted=\"0\" notRunnable=\"0\" notExecuted=\"0\" disconnected=\"0\" warning=\"0\" completed=\"0\" inProgress=\"0\" pending=\"0\" xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\" />",
+    "NativeCalls": false,
+    "TrxSha256": "7A74064AAA371E3B03D4D2F8BF5A3A3899A85B8BFF53C4488237081BB84ADD51"
+  },
+  "TerritorySyncTests": {
+    "Counters": "<Counters total=\"5\" executed=\"5\" passed=\"5\" failed=\"0\" error=\"0\" timeout=\"0\" aborted=\"0\" inconclusive=\"0\" passedButRunAborted=\"0\" notRunnable=\"0\" notExecuted=\"0\" disconnected=\"0\" warning=\"0\" completed=\"0\" inProgress=\"0\" pending=\"0\" xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\" />",
+    "NativeCalls": false,
+    "TrxSha256": "7B5ABE7E6D59ACBF603B708528ADEDC3B96CF5C56CD6B54EDB0AD5281A49B0DD"
+  },
+  "References": [
+    {
+      "Sha256": "C3721900B70755DACCE9A36F64F6C0D71E969D0C3D6DA7A62B92EA62586711F6",
+      "Name": "Dalamud.dll"
+    },
+    {
+      "Sha256": "546145FF698794283464A407096B695920D02334A29DFFA17C5CEF9786C0BCD7",
+      "Name": "FFXIVClientStructs.dll"
+    },
+    {
+      "Sha256": "F16CF0942595C4749B774A666E5E392579B7BB0A06FCD17062B879CA0D01511D",
+      "Name": "Lumina.dll"
+    },
+    {
+      "Sha256": "A49D65572A2A25C86EF2D424CF3E46F1A06A2BCF7CFA75DE316EBAD7B9AAEE8D",
+      "Name": "Lumina.Excel.dll"
+    }
+  ],
+  "ModifiedSource": [
+    {
+      "Change": "Modified",
+      "Path": "AnoMech/packages.lock.json",
+      "Sha256": "6163B1C022D381BD367539A894B75E791C4C982ABF6D243268C0D28AB8A5AD71"
+    },
+    {
+      "Change": "Modified",
+      "Path": "AnoMech/Plugin.cs",
+      "Sha256": "917BB110EEDAD90343DDBDB88B3DE82CC6B06FA4EC4D37F242E999E5F373283C"
+    },
+    {
+      "Change": "Added",
+      "Path": "AnoMech/Cn/CnBuildBinding.cs",
+      "Sha256": "F58199A70DB73720A9DC4A89A67ACB6D84B2CFAE6787EA6F208682F71DA66027"
+    },
+    {
+      "Change": "Added",
+      "Path": "AnoMech/Cn/CnTerritorySync.cs",
+      "Sha256": "45B10F8979322AB190B575C0135A3DBA1BCD4241257EFC3932FDB01B4D45BFAA"
+    },
+    {
+      "Change": "Added",
+      "Path": "AnoMech/Cn/ExternalControl.cs",
+      "Sha256": "18CC7F8337A61926909CBD26153D41914945232385A4C009EFEE435352ED6C6A"
+    },
+    {
+      "Change": "Modified",
+      "Path": "AnoMech/Core/DiagnosticLog.cs",
+      "Sha256": "1EC2AF23E0FC48CA71D1E325AF3F4CF48A00D7D4B9E902BF3FD369C86436EE87"
+    },
+    {
+      "Change": "Modified",
+      "Path": "AnoMech/Core/Native/Implementations/ZoneControl.cs",
+      "Sha256": "D3C19830C621729C8B15C48DC8A65E8463838CB48274191AA8CA9C4BD51D577F"
+    },
+    {
+      "Change": "Modified",
+      "Path": "AnoMech/Core/Native/Implementations/ZoneControl.Guard.cs",
+      "Sha256": "78C8DABAE9A9A5FD0F37BF2B9456DB01A0365C726FE0AC0C428FC735E244579A"
+    },
+    {
+      "Change": "Added",
+      "Path": "AnoMech/Core/Native/Implementations/Interop/CnFrozenKeepalive.cs",
+      "Sha256": "F1D7EC012ED6466A0998E32C7B6CA2FF53016B77C0329C7F2E4B79F23082B5AB"
+    },
+    {
+      "Change": "Added",
+      "Path": "tests/AnoMech.Tests/Cn/CnTerritorySyncTests.cs",
+      "Sha256": "A41BE27DC812FDA94E67D1C0FB0DB04ABA64D36385D6D8B411B393C69BF2B29A"
+    },
+    {
+      "Change": "Added",
+      "Path": "tests/AnoMech.Tests/Core/Game/InstanceSessionTests.cs",
+      "Sha256": "BDA3E2A166B2F144A00C49827AD6BC8F83F75D1B074AB91BE3E2A55FEB112994"
+    },
+    {
+      "Change": "Modified",
+      "Path": "tests/AnoMech.Tests/Core/Native/Fakes/FakeUserActions.cs",
+      "Sha256": "E24AE136AFBAF8E16C6484F197562291590C340F82B6FA03BB237F064CBD77C8"
+    },
+    {
+      "Change": "Added",
+      "Path": "tests/AnoMech.Tests/Core/Native/Implementations/Interop/CnFrozenKeepaliveTests.cs",
+      "Sha256": "0668114CC000E377215C01407E9D61EA0735E3695B79854CF21AC1EBF80A9CD3"
+    }
+  ],
+  "SinglePathCandidate": [
+    {
+      "Length": 128000,
+      "Sha256": "FE59898E9A5B6F40D5D493823ECD1C6F19C3067A1A7791094E8B89ABA8AB7BDA",
+      "Name": "AnoMech.Relay.dll"
+    },
+    {
+      "Length": 34523,
+      "Sha256": "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
+      "Name": "LICENSE.AnoMech.md"
+    },
+    {
+      "Length": 2533,
+      "Sha256": "1F2954B1B58014E8FEFC12ADD7815FC5DF350C63136EA5EACB516C4980D7494D",
+      "Name": "Moniqi.Practice.deps.json"
+    },
+    {
+      "Length": 2700800,
+      "Sha256": "37362BD2E4E65A60B4809798C02B8B120E5D307463F550DB29CB402CCAF6FFCF",
+      "Name": "Moniqi.Practice.dll"
+    },
+    {
+      "Length": 970,
+      "Sha256": "C38E6F02672DB8C179E661D01439AF5C59CE6232EEE63688826419E4F5F35CB4",
+      "Name": "Moniqi.Practice.json"
+    },
+    {
+      "Length": 187904,
+      "Sha256": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
+      "Name": "NAudio.Core.dll"
+    },
+    {
+      "Length": 57344,
+      "Sha256": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
+      "Name": "NAudio.WinMM.dll"
+    },
+    {
+      "Length": 574,
+      "Sha256": "8A3EAF77534ADFACF7D89BFC1B21AEDB1BFD5F6B2134EE44DF7E1061596B9173",
+      "Name": "NOTICE.txt"
+    },
+    {
+      "Length": 81408,
+      "Sha256": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
+      "Name": "NVorbis.dll"
+    }
+  ],
+  "Deployed": false,
+  "RuntimeVerified": false
+}

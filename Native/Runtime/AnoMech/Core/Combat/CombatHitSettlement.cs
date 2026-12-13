@@ -58,7 +58,11 @@ public sealed record CombatHitSettlementContext(string ProfileId, CombatHitAttri
     string? BunshinProfileId = null, Func<CombatHitRolls>? BunshinRoll = null,
     string? SmnAutoApplicationProfileId = null, string? CnPotencyProfileId = null,
     string? DreamProfileId = null, Func<CombatHitRolls>? DreamRoll = null, string? CnConditionalProfileId = null,
-    CombatAttributeSnapshot? PresetAutoAttributes = null, CombatAutoAttackProfile? RecordedEdenWeapon = null);
+    CombatAttributeSnapshot? PresetAutoAttributes = null, CombatAutoAttackProfile? RecordedEdenWeapon = null, CombatPetOwnerStats? RecordedQueenOwner = null,
+    CombatPetOwnerStats? RecordedSummonerOwner = null, CombatPetOwnerStats? RecordedShadowOwner = null)
+{
+    internal CombatPetOwnerStats? RecordedPetOwner => RecordedQueenOwner ?? RecordedSummonerOwner ?? RecordedShadowOwner;
+}
 
 public static class CombatHitSettlement
 {

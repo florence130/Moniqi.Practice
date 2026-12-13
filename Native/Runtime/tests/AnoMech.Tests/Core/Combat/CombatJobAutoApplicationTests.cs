@@ -1,17 +1,21 @@
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
+using AnoMech.Tests.Core.Combat;
 
 namespace AnoMech.Tests;
 
 public sealed partial class CombatJobModelBridgeTests
 {
-    private CombatJobModelBridge AutoApplicationBridge(ObserveTransport observed,bool enabled=true)
+    private CombatJobModelBridge AutoApplicationBridge(ObserveTransport observed,bool enabled=true, int level=90)
     {
         fake.BattleCharas.Player.ClassJob=19;fake.BattleCharas.Player.Position=enemy.Proxy!.Position;
         transport.TryBind(game.Player!,out var token);NpcCombatPresets.TryGet(19,out var preset);
+        var numeric = level == 90 ? preset!.Profile : CombatAttributeProfile.Compose(
+            CombatAttributeProfileTests.Request(19) with { Profile = CombatAttributeProfile.Unsynced100 }).Numeric;
+        var application = level == 90 ? CombatJobModelBridge.AutoApplication90 : CombatJobModelBridge.AutoApplication100;
         var model=new CombatJobModelBridge(engine.Dispatch,observed,id=>new(id,100,1),results.Add,"confirmed-auto","PLD",token!,
-            preset!.Profile,preset.Action.Formula,localPlayer:true,autoAttack:CombatAutoAttackProfiles.Find(19),
-            autoApplicationProfile:enabled?CombatJobModelBridge.AutoApplication90:null);
+            numeric,preset!.Action.Formula,localPlayer:true,autoAttack:CombatAutoAttackProfiles.Find(19),
+            autoApplicationProfile:enabled?application:null);
         bridges.Add(model);Assert.That(model.Press("HOLY_SHELTRON","spend",[token!],true,true,nativeSequence:140),Is.True);model.CompleteInput("spend");
         Assert.That(model.Resource("OATH_GAUGE"),Is.EqualTo(50));model.SetAutoTarget(target);return model;
     }
@@ -29,9 +33,12 @@ public sealed partial class CombatJobModelBridgeTests
         model.Advance(0);Assert.That(model.Resource("OATH_GAUGE"),Is.EqualTo(55));
     }
 
-    [Test] public void ContinuousAutoReclaimsOnlyAnInactiveSlotAndKeepsTheOriginalPendingSwing()
+    [TestCase(90)]
+    [TestCase(100)]
+    public void ContinuousAutoReclaimsOnlyAnInactiveSlotAndKeepsTheOriginalPendingSwing(int level)
     {
-        var model = AutoApplicationBridge(new ObserveTransport(transport));
+        fake.BattleCharas.Player.Level = (byte)level;
+        var model = AutoApplicationBridge(new ObserveTransport(transport), level: level);
         var others = Enumerable.Range(0, 16).Select(_ => game.World.SpawnEnemy(enemy.SpawnConfig)!).ToArray();
         fake.Frame(.05f, game.Tick);
         var tokens = others.Select(actor =>

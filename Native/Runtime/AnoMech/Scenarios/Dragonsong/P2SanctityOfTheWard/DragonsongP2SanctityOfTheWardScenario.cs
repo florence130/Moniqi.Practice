@@ -61,8 +61,9 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         zephirin = null;
         knights[0] = knights[1] = null;
         state = new DragonsongP2SanctityOfTheWardState(world.Rng);
-        if (selectedAi is { } idx && idx < AiStrats.Count)
-            ((IScenarioAi<DragonsongP2SanctityOfTheWardState>)AiStrats[idx]).Run(state, world);
+        var strategy = selectedAi is { } idx && idx < AiStrats.Count
+            ? (DragonsongP2SanctityOfTheWardMoguAi)AiStrats[idx] : null;
+        strategy?.Run(state, world);
 
         world.Events.Add(0f, Spawn);
         // The logged actors around the mechanics (P2 log time = this block + 93.42s, up to the meteors).
@@ -81,7 +82,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         world.Events.Add(KnightsLeaveAt, () => { foreach (var k in Ring) DragonsongChoreography.Stage.Hide(k); });
         world.Events.Add(ThordanLeavesAt, () => DragonsongChoreography.Stage.Hide(thordan));
         world.Events.Add(KnightsLandAt, LandKnights);
-        world.Events.Add(8.0f, MarkSevers);
+        world.Events.Add(9.44f, MarkSevers);
         // All three kills cast the Gaze from the rim (25y), so he comes back there to cast it.
         world.Events.Add(ThordanAtRimAt, () =>
         {
@@ -90,7 +91,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
             stage.Reveal(thordan);
         });
         world.Events.Add(12.7f, () => thordan?.Cast(Actions.DragonsGaze));
-        world.Events.Add(GazeAt, Gazes);
+        world.Events.Add(GazeAt, () => Gazes(strategy));
         for (var hit = 0; hit < SeverHits; hit++)
         {
             var h = hit;
@@ -170,12 +171,15 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
 
     private void MarkSevers()
     {
-        world.Party.Get(state.FirstSever)?.AttachLockonVfx(LockonId.SacredSeverFirst);
-        world.Party.Get(state.SecondSever)?.AttachLockonVfx(LockonId.SacredSeverSecond);
+        world.Party.Get(state.FirstSever)?.AttachLockonVfx(LockonId.SacredSeverFirst, "第一刀");
+        world.Party.Get(state.SecondSever)?.AttachLockonVfx(LockonId.SacredSeverSecond, "第二刀");
     }
 
-    private void Gazes()
+    private void Gazes(DragonsongP2SanctityOfTheWardMoguAi? strategy)
     {
+        // A targeted release can turn a managed actor during the 0.6 s after the initial turn.
+        if (DragonsongFight.Of(world) is { Phase: "P2", SourceOwnsActions: true, SourceOwnsP1Support: true })
+            strategy?.FaceAwayFromGazes(world, refreshManaged: true);
         helpers.At(Bearing(state.EyeBearing, 40f))?.Cast(Actions.DragonsGazeAoe);
         helpers.At(Vector3.Zero)?.Cast(Actions.DragonsGlory);
     }

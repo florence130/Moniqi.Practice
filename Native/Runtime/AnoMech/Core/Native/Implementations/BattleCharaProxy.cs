@@ -65,6 +65,15 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
         }
     }
 
+    public byte Level
+    {
+        get
+        {
+            var actor = Ptr;
+            return actor == null ? (byte)0 : actor->Level;
+        }
+    }
+
     public byte ClassJob
     {
         get
@@ -454,9 +463,23 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
         return after == obj && after != null && after->EntityId == entity ? rows.ToImmutable() : null;
     }
 
-    internal bool ConfigurePracticeMaxHealth(uint maximum)
+    public bool ConfigurePracticeMaxHealth(uint maximum) => Slot >= 0 && SetPracticeHealth(maximum);
+
+    public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
+        ReferenceEquals(this, LocalPlayer) && Plugin.Framework.IsInFrameworkUpdateThread &&
+        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode == Game.SessionMode.Local &&
+        Plugin.Game.Zone == Scenarios.Fru.FruZone.Instance && Plugin.Game.Player?.EntityId == entity &&
+        EntityId == entity && entity is not (0 or NoTarget) && MaxHealth == expected && SetPracticeHealth(maximum);
+
+    public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
+        ReferenceEquals(this, LocalPlayer) && Plugin.Framework.IsInFrameworkUpdateThread &&
+        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode == Game.SessionMode.Local &&
+        Plugin.Game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance && Plugin.Game.Player?.EntityId == entity &&
+        EntityId == entity && entity is not (0 or NoTarget) && MaxHealth == expected && SetPracticeHealth(maximum);
+
+    private bool SetPracticeHealth(uint maximum)
     {
-        if (Slot < 0 || maximum == 0 || !Plugin.Framework.IsInFrameworkUpdateThread || Plugin.Game?.World.Map.IsInInstance != true) return false;
+        if (maximum == 0 || !Plugin.Framework.IsInFrameworkUpdateThread || Plugin.Game?.World.Map.IsInInstance != true) return false;
         var obj = Ptr;
         if (obj == null) return false;
         var entity = obj->EntityId;

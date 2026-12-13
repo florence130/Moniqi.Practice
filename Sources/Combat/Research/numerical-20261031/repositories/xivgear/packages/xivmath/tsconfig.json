@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "./node_modules",
+    "./dist",
+    "*.d.ts"
+  ],
+  "references": [
+    {
+      "path": "../i18n"
+    },
+    {
+      "path": "../util"
+    },
+    {
+      "path": "../data-api-client"
+    }
+  ]
+}

@@ -1,0 +1,869 @@
+{
+  "schema": "dsr-mechanic-coverage/1",
+  "status": "playable_nominal_scenario_not_full_original_reconstruction",
+  "upstream_tree_sha": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "implementation": "Assets/Scripts/DSR/DsrEncounter.cs",
+  "test_command": "dotnet run --project Tools/DSRTests/DSRTests.csproj",
+  "test_result": "PASS 135 checks; preserves helper cue facing regressions and prior coverage; adds Hiemal Storm four radius7 pair stacks, both role-group branches, correct pairs, missing/dead/excess soakers, radius boundary, overlapping marked targets and reused soaker rejection, moved-target resolution, strict failure and four original action cues",
+  "scope": {
+    "main_phases": 7,
+    "subphases": 9,
+    "upstream_files": 40,
+    "nominal_state_checkpoints": 330
+  },
+  "evidence_policy": {
+    "observer_not_server_script": true,
+    "timing": "Nominal state durations flattened for a selectable training clock. Not authoritative timestamps; actor packet/state predicate replay not available.",
+    "placements": "Where no actor packet exists, source shape dimensions are retained but coordinates and random selection are explicitly seeded scenario assumptions.",
+    "damage": "Normalized percentage HP; no recovered server damage formula. Avoidable hits are rule failures. Raidwides emit cues but do not model healing or mitigation checks.",
+    "cue_original_timing_verified": false,
+    "client_action_mapping": "Numeric ActionIDs preserved from observer enums; client Action table supplied separately by extraction agent."
+  },
+  "common_implemented": [
+    "Pure .NET data model independent of Unity",
+    "Pause/resume, seed/retry, manual phase selection, explicit next-phase gate",
+    "MT/ST/H1/H2/D1/D2/D3/D4 actors, facing, actual position driven adjudication",
+    "No hidden AI teleport; MoveTowardsGoals obeys speed6 and explicit Goal only",
+    "Circle/donut/rect/cross/cone/stack/spread/tower/gaze/knockback/proximity collision",
+    "Strict failures stop simulation; TrainingAssist records errors and continues without declaring a clear",
+    "Action cues with actor key, target, world-relative position, actual training timestamp, monotonic sequence",
+    "Observed SID stacks and duration ingestion via ObserveStatus; no invented P7 vulnerability IDs",
+    "SourceActorKey maps effect actor identities from pinned AID caster declarations; helper events retain distinct positions",
+    "Manual Provoke and Heavenly Heel same-target followup failure; no hidden automatic tank swap"
+  ],
+  "common_unimplemented": [
+    "Original server encounter script and authoritative event log replay",
+    "Enemy autoattack schedule/cleaves and complete enmity simulation",
+    "Full job combat, HP damage, healing and defensive cooldown system",
+    "Correct autonomous seven-partner solutions",
+    "Original server random branch distributions and all side-of-arena layouts",
+    "Cross-phase inherited gameplay state on direct phase selection; phase selection is an independent checkpoint"
+  ],
+  "phases": [
+    {
+      "phase": "P1Knights",
+      "title": "P1 Knights",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 33,
+      "nominal_end_seconds": 126.8,
+      "implemented": [
+        "Empty/full dimension circle/donut hit tests",
+        "Holy Shield Bash line and six Bladedance cones",
+        "Heavensblaze 7-person stack",
+        "Two Hyperdimensional Slash batches, tears and tear proximity",
+        "Source-derived four-charge / eleven-sphere Shining Blade path geometry",
+        "16m knockback, 10m Heavensflame spread and paired 32m tether test",
+        "Interrupt window, paired 3-second kill condition, enrage"
+      ],
+      "not_recovered_or_partial": [
+        "Hyperdimensional rest-cone targeting has upstream TODO",
+        "Tear lifetime and 9m linking threshold not client-verified",
+        "Selected boss/charge placement and sub-hit timestamps are scenario assumptions",
+        "Heal amount and kill timing use training percentages"
+      ]
+    },
+    {
+      "phase": "P1PureHeart",
+      "title": "P1 Pure Heart",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 9,
+      "nominal_end_seconds": 41.6,
+      "implemented": [
+        "Four two-nearest Brightwing baits",
+        "Repeat-bait failure, three-metre Skyblind puddle snapshot",
+        "Boss HP threshold gate and explicit phase completion"
+      ],
+      "not_recovered_or_partial": [
+        "Pure Heart HP damage function is absent; 20% training threshold",
+        "Planar Prison movement restriction and original scripted NPC death are not fully simulated",
+        "Unmitigated transition shockwaves are not individually restored",
+        "Brightwing half-angle is upstream TODO"
+      ]
+    },
+    {
+      "phase": "P2Thordan",
+      "title": "P2 Thordan",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 45,
+      "nominal_end_seconds": 197.0,
+      "implemented": [
+        "Proteans and three cleaving tankbusters",
+        "Strength: triple charges, five expanding rings, lightning spreads, leaps, stack, tethers and towers",
+        "Sanctity: two gaze sources, alternating Sacred Sever stacks, source-derived 112.5-degree charge paths and eighteen sphere placements",
+        "Hiemal Storm: four radius7 two-person stacks targeting all four DPS or all four tanks/healers; actual live-position pair counts and simultaneous overlap checks without prescribed partners (pinned DSW2Enums.cs:123 and P2SanctityOfTheWard2.cs:22-27)",
+        "Heaven Stake circles/donut, two tower rounds, meteor drop spacing, knockback",
+        "Broad Swing directional sequences, Ultimate End cue and enrage",
+        "Original Sanctity tower candidate lattice: 12 outer points at approximately18m and 30-degree increments, 4 inner points at6m; exact observed eight-index mask supported and invalid masks rejected"
+      ],
+      "not_recovered_or_partial": [
+        "Strength rage target upstream TODO; current scenario seeded selection",
+        "Meteor runner assignment, drop cadence and hazards have not been validated against replay",
+        "Hiemal Storm role-group RNG distribution and exact target/snapshot timing are not recovered; seeded practice branch and nominal resolution clock remain explicit assumptions. Pair count and no reused soaker are training solution checks; original damage sharing, multiple-hit vulnerability and lethal thresholds are not implemented.",
+        "Boss facing, relative arena orientation and gaze eye coordinates use practice scenarios",
+        "Exact eight-active-tower RNG distribution is absent from observer. Default seeded exercise selects on real lattice, explicitly not a claim that all such patterns are legal server patterns. Use ObservedSanctityTowerIndices for recorded active masks."
+      ]
+    },
+    {
+      "phase": "P3Nidhogg",
+      "title": "P3 Nidhogg",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 30,
+      "nominal_end_seconds": 128.4,
+      "implemented": [
+        "Deterministic 3/2/3 jump-order assignment with forward/backward/neutral branches",
+        "14m facing-dependent jump tower landing locations",
+        "Tower allowed-player masks, count checks and jump spread/remaining-party stack",
+        "Alternating Gnash/Lash in-out tests, Geirskogul baits, Drachenlance cone",
+        "Count towers 1/2/2/3 and Soul Tether tankbuster geometry; enrage"
+      ],
+      "not_recovered_or_partial": [
+        "Count-tower permutation is a practice 1/2/2/3 scenario; complete server distribution unknown",
+        "Gnash/Lash chosen casting branch and timings are observer nominal",
+        "Geirskogul drake positions are scenario coordinates, not action packets",
+        "Jump debuff expiration, duplicate directional constraints and autoattack cleave are partial"
+      ]
+    },
+    {
+      "phase": "P4Eyes",
+      "title": "P4 Eyes",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 17,
+      "nominal_end_seconds": 92.3,
+      "implemented": [
+        "Seeded four-red/four-blue status assignment",
+        "Manual proximity tether exchange with three-second lock",
+        "Two yellow / four blue orb soak checks and red tether requirement",
+        "Four Mirage Dive waves with repeat-hit failure",
+        "Separate eye HP and both-dead transition gate",
+        "Mirage Dive repeats reject any target in last four observed hit targets, matching pinned source queue",
+        "Orb eligibility uses current eye color at actual resolution; legitimate late tether swap updates outcome"
+      ],
+      "not_recovered_or_partial": [
+        "Orb growth/activation uses nominal clock; upstream radius >1.501 test is TODO",
+        "Exact red/blue damage-to-eye and healing-to-eye feedback not implemented",
+        "Friendship/Devotion buffs and Estinien HP feedback are cues/partial",
+        "Mirage target selection from current red-tether players remains practice ordering; observer requires incoming cast target packets."
+      ]
+    },
+    {
+      "phase": "P4Rescue",
+      "title": "P4 Rewind Rescue",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 12,
+      "nominal_end_seconds": 71.0,
+      "implemented": [
+        "Seven timed shockwaves, tank LB eight-second protection window",
+        "Persistent NPC HP, heal operation, dead NPC cannot resurrect",
+        "Four Brightwing rounds and Pure Heart HP prerequisite",
+        "Spear becomes attackable, Pierce deadline, success requires living NPC, LB and Pure Heart prerequisite"
+      ],
+      "not_recovered_or_partial": [
+        "Tank LB mitigation, NPC damage and healing amounts are explicit practice values",
+        "Exact original NPC animation and server transition conditions not recovered",
+        "Original personal mitigation/job healing rules not implemented"
+      ]
+    },
+    {
+      "phase": "P5Thordan",
+      "title": "P5 Thordan",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 57,
+      "nominal_end_seconds": 190.5,
+      "implemented": [
+        "Wrath jumps, Spiral Pierce, Twisting Dive, Cauterize, baited proteans",
+        "Persistent twisters, liquid puddles, Altar Flare, chain lightning, Empty Dimension",
+        "Death rings, charges, spreads, gaze, knockback, four Doom statuses and cleanse pools",
+        "PlayStation paired tether distance checks and uncleaned Doom failure",
+        "Eight separately damageable meteors with deadline",
+        "3% surrender, stop-attacking failure, six-second completion window; lethal overshoot fails"
+      ],
+      "not_recovered_or_partial": [
+        "Surrender observer is only CastCounter; thresholds/stop window are training assumptions",
+        "Chain break 32m upstream TODO",
+        "Cleanse pools use preset positions; non-Doom bad cleanse consequences and original consumption rules incomplete",
+        "Altar/Liquid bait source TODO; scenario uses seeded target",
+        "Meteor HP/damage and enrage use normalized practice HP"
+      ]
+    },
+    {
+      "phase": "P6Dragons",
+      "title": "P6 Dragons",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 53,
+      "nominal_end_seconds": 201.7,
+      "implemented": [
+        "Dragon breath six cones with first-set opposite-partner exemption and second-set stricter overlap",
+        "Seeded shared or solo glow branches, fixed 30-degree cone, blizzard donut",
+        "Healer stacks and explicit 5% HP difference check",
+        "Hallowed Wing left/right and nearest/farthest tankbuster targeting",
+        "Wroth cross explosions, moving Akh Morn stack sequence, hot wing/tail and pair/spread checks",
+        "Mortal Vow DPS application, unique close recipient, previous-holder immunity and four deadline passes",
+        "Pyretic movement failure, touchdown proximity and enrage; both-dead phase gate",
+        "Wildcharge element sides: Boiling forbidden on Nidhogg side, Freezing forbidden on Hraesvelgr side; nearest player on each side must be tank; wrong side / non-tank front / tank behind checks",
+        "Central lane boundary classified by nearest dragon, matching pinned observer side comparison",
+        "Mortal Vow cannot be manually transferred early: only four scheduled expiry events mutate holder",
+        "Boiling/freezing/pyretic SID import and live expiry; expired instructions removed"
+      ],
+      "not_recovered_or_partial": [
+        "5% HP threshold, 20m tether stretch and 60s atonement duration are practice assumptions",
+        "Wroth random orb arrangement and actual actor snapshots use scenario geometry",
+        "Touchdown 20m falloff itself marked TODO upstream",
+        "Precise tank shared damage splitting, retaliation and full dual-dragon failure conditions incomplete",
+        "Mapping seeded second-breath recipients to Boiling/Freezing is a scenario assumption. Set UseObservedElementStatuses and inject original 2898/2899/960 SID packets to avoid this inference."
+      ]
+    },
+    {
+      "phase": "P7DragonKing",
+      "title": "P7 Dragon King",
+      "status": "partial_scenario_implementation",
+      "nominal_state_count": 74,
+      "nominal_end_seconds": 279.9,
+      "implemented": [
+        "Three full Exaflare sequences: three origins, three rays, six explosions each, radius6/advance7/interval1.9",
+        "Seeded fire/ice circle/donut variants",
+        "Three Akh Morn sets of 5/6/7 hits, three towers each, 2 tank / 3+3 non-tank checks",
+        "Three proximity explosions per Gigaflare sequence",
+        "Trinity targets both tanks plus closest non-tank",
+        "Three final Morn Afah tower waves and explicit final deadline",
+        "Victory only from targetable boss HP reaching zero"
+      ],
+      "not_recovered_or_partial": [
+        "Original Exaflare origin/orientation distribution not recovered; seeded practice layouts",
+        "Fire/ice status chosen as practice branch instead of recorded buff packet",
+        "Tower assignment counts derive common training convention; observer only enforces broad 1..6",
+        "Trinity light/dark vulnerability stack rotation not fully implemented",
+        "Gigaflare distance curve is upstream TODO; 20m binary practice threshold",
+        "Final Morn Afah lethal damage progression not restored; end deadline enforced"
+      ]
+    }
+  ],
+  "source_files": [
+    {
+      "path": "Sources/DSR/DSW1/DSW1.cs",
+      "sha256": "2344be255d3b6d34193a76f0a0aa277856f1afbda2bcb47316766a134d29d913",
+      "classes": [
+        "EmptyDimension",
+        "FullDimension",
+        "HoliestHallowing",
+        "DSW1"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/DSW1Config.cs",
+      "sha256": "a23b4b3c05a241f963aec58eb16eb0cfbaa3a434782043f50f7f7ebafd80b79c",
+      "classes": [
+        "DSW1Config"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/DSW1Enums.cs",
+      "sha256": "c182fece14a6ca80214b9819fb81b644ad4272506c2d7c8d4c1b0c4b0472ce58",
+      "classes": []
+    },
+    {
+      "path": "Sources/DSR/DSW1/DSW1States.cs",
+      "sha256": "5892e71a1800529d06b1dfb0712ff8d73c57cb8ed9ed558d519e5736882ecf88",
+      "classes": [
+        "DSW1States"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/Heavensblaze.cs",
+      "sha256": "5edf0f0cef14f1546725dcc52f2871c181a26024b9a6fc08e7e617ec7775dd1d",
+      "classes": [
+        "HolyShieldBash",
+        "HolyBladedance",
+        "Heavensblaze"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/Heavensflame.cs",
+      "sha256": "818bc87f050387ab56baf0ead964291310c7ec504327fe41e8cf4d5263096367",
+      "classes": [
+        "HeavensflameAOE",
+        "HeavensflameKnockback"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/HyperdimensionalSlash.cs",
+      "sha256": "43ad406ca3d34174dba8946ea7e443875e6113b66131bcc5ce6ab52b948cf3e1",
+      "classes": [
+        "HyperdimensionalSlash"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/PureOfHeart.cs",
+      "sha256": "e0873d43621f2523bd817c3b95317e6cc905b7da7cda5b0f9dfd9749a11f0660",
+      "classes": [
+        "PureOfHeartBrightwing",
+        "PureOfHeartSkyblindBait",
+        "PureOfHeartSkyblind"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW1/ShiningBlade.cs",
+      "sha256": "9adf10851fb26300f492eeb76f86453480e3146439f271d8591f6962e3caad57",
+      "classes": [
+        "ShiningBladeKnockback",
+        "ShiningBladeFlares",
+        "ShiningBladeExecution"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/DragonsGaze.cs",
+      "sha256": "32d618a69b46921654cdff6f41e0f7138d04c104ef4c662de5116f916fa2dd26",
+      "classes": [
+        "DragonsGaze"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2.cs",
+      "sha256": "9210209f1d4d0c122eed6f9af3febf99426396d0330c446c42d527addaf2a7b5",
+      "classes": [
+        "P2AscalonsMercyConcealed",
+        "P2AscalonMight",
+        "P2UltimateEnd",
+        "P3Drachenlance",
+        "P3SoulTether",
+        "P4Resentment",
+        "P5TwistingDive",
+        "P5Cauterize1",
+        "P5Cauterize2",
+        "P5SpearOfTheFury",
+        "P5AscalonMight",
+        "P5Surrender",
+        "P6SwirlingBlizzard",
+        "P7Shockwave",
+        "P7AlternativeEnd",
+        "DSW2"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2Config.cs",
+      "sha256": "641650546e4649c90ba47b48287aa898f706c03dc87fcda722e8fa9f41a6a949",
+      "classes": [
+        "DSW2Config"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2Enums.cs",
+      "sha256": "e74b152a470c4c162dc34154544262791fcd88c20e9438b77a0b5f7964165937",
+      "classes": []
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "sha256": "41f547a36a4e788de53a02ea9b63edb3f8d53e4e67297cc33993eabd2989fa2f",
+      "classes": [
+        "DSW2States"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/HeavyImpact.cs",
+      "sha256": "d5453f138c60808a96e1c2a4bebe697b69a7c6e25362fb07dba61c8896d4e19d",
+      "classes": [
+        "HeavyImpact"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2BroadSwing.cs",
+      "sha256": "12e53dbeb34d8f7e2ee898971e462b4dc8e1a0cf5b7a8eeab879408897ab8c47",
+      "classes": [
+        "P2BroadSwing"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2Discomposed.cs",
+      "sha256": "b9052dd3b1bbde95656a7663d2ab1240e9cd4f167d18c38117df00959da71065",
+      "classes": [
+        "P2Discomposed"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2SanctityOfTheWard1.cs",
+      "sha256": "6110059f6abcac57496a39ceffabbfcc4e19a9b4637a5b3dce76b218da4bb9cb",
+      "classes": [
+        "P2SanctityOfTheWard1Gaze",
+        "P2SanctityOfTheWard1Sever",
+        "P2SanctityOfTheWard1Flares",
+        "ChargeInfo",
+        "P2SanctityOfTheWard1Hints"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2SanctityOfTheWard2.cs",
+      "sha256": "23dcfe2cebccf5cc3a0a437bafebb8f5f4d6c5a71fdf6c8efa569b9e00b6aeec",
+      "classes": [
+        "P2SanctityOfTheWard2HeavensStakeCircles",
+        "P2SanctityOfTheWard2HeavensStakeDonut",
+        "P2SanctityOfTheWard2VoidzoneFire",
+        "P2SanctityOfTheWard2VoidzoneIce",
+        "P2SanctityOfTheWard2Knockback",
+        "P2SanctityOfTheWard2HiemalStorm",
+        "P2SanctityOfTheWard2Towers1",
+        "P2SanctityOfTheWard2Towers2"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2StrengthOfTheWard1.cs",
+      "sha256": "729802e17b3215c97d43f653ee057232409612629d65a5faa96606ea135748d4",
+      "classes": [
+        "P2StrengthOfTheWard1LightningStorm",
+        "P2StrengthOfTheWard1SpiralThrust",
+        "P2StrengthOfTheWard1HeavyImpact"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2StrengthOfTheWard2.cs",
+      "sha256": "464888638634fe2ca280b33b96428090c4aeb4157a0e5e4d7e8076488b5959df",
+      "classes": [
+        "P2StrengthOfTheWard2SpreadStack",
+        "P2StrengthOfTheWard2Voidzones",
+        "P2StrengthOfTheWard2Charges",
+        "P2StrengthOfTheWard2Towers"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DarkdragonDiveCounter.cs",
+      "sha256": "d0ec75ad6aa9770dcb39a127db0ce77d185ecbdf3b9ea3e03ccf04e9ea899ade",
+      "classes": [
+        "P3DarkdragonDiveCounter"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DiveFromGrace.cs",
+      "sha256": "adeb13e915c9c71b45f883cb0f0eaf9f65206dc51153017b5eb31391e3109a91",
+      "classes": [
+        "P3Geirskogul",
+        "P3GnashAndLash",
+        "P3DiveFromGrace"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P4Hatebound.cs",
+      "sha256": "6e926a8a342ca0db01cfab74f38a044ac013e64fff8bffda6a2d7bff66a994e7",
+      "classes": [
+        "P4Hatebound",
+        "P4MirageDive"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P4Intermission.cs",
+      "sha256": "123e81cb3a39ef20e8fc1db303e785a64a9cd0d72f09bdc00ed5ba8296214342",
+      "classes": [
+        "P4IntermissionBrightwing",
+        "P4IntermissionSkyblindBait",
+        "P4IntermissionSkyblind",
+        "P4Haurchefant"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5DeathOfTheHeavens.cs",
+      "sha256": "e5b31b011ca4b13bc92027db3cfcdddd889e5ed4eceee79e342af1a8e4c054c3",
+      "classes": [
+        "P5DeathOfTheHeavensHeavyImpact",
+        "P5DeathOfTheHeavensGaze",
+        "P5DeathOfTheHeavensDooms",
+        "P5DeathOfTheHeavensLightningStorm",
+        "P5DeathOfTheHeavensHeavensflame",
+        "P5DeathOfTheHeavensMeteorCircle"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5WrathOfTheHeavens.cs",
+      "sha256": "22f240b6d747d8c2d63fe5ab56e29972aab6ed8bc71856ca8d153a04ae6d53b8",
+      "classes": [
+        "P5WrathOfTheHeavensSkywardLeap",
+        "P5WrathOfTheHeavensSpiralPierce",
+        "P5WrathOfTheHeavensChainLightning",
+        "P5WrathOfTheHeavensTwister",
+        "P5WrathOfTheHeavensCauterizeBait",
+        "P5WrathOfTheHeavensAscalonsMercyRevealed",
+        "P5WrathOfTheHeavensLiquidHeaven",
+        "P5WrathOfTheHeavensAltarFlare",
+        "P5WrathOfTheHeavensEmptyDimension"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6AkhAfah.cs",
+      "sha256": "098bd7b25010c935fd00754b306477f3015c64fc5eef557f2e0860a042aaf805",
+      "classes": [
+        "P6HPCheck",
+        "P6AkhAfah"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6HallowedWings.cs",
+      "sha256": "4e882fa8e5b3eb76a915a301c49727715bb0c640a53d21ddc0f126569163645a",
+      "classes": [
+        "P6HallowedWings",
+        "P6CauterizeN",
+        "P6HallowedPlume",
+        "P6HallowedPlume1",
+        "P6HallowedPlume2"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6HotWingTail.cs",
+      "sha256": "c1892b7574dacf7d346075881b3fd8bcaa8f6276135c3a5966695f68cbabfaf0",
+      "classes": [
+        "P6HotWingTail"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6MortalVow.cs",
+      "sha256": "4e03a606329bc5792fca669ee5bef1cafe5d9dd0416f84fd6651e31bb64eb8dd",
+      "classes": [
+        "P6MortalVow"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Touchdown.cs",
+      "sha256": "6e42214afd026730dc64f8475700f5e0cdbcd56859afce0c6760e8f3eeebc205",
+      "classes": [
+        "P6Touchdown",
+        "P6TouchdownCauterize",
+        "P6TouchdownPyretic"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6WrothFlames.cs",
+      "sha256": "cffa8b1d4ab63ff8c6013fc5d6f907c10e335e6084c21d79a61a02d06edccb78",
+      "classes": [
+        "P6WrothFlames",
+        "P6AkhMorn",
+        "P6AkhMornVoidzone",
+        "P6SpreadingEntangledFlames"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Wyrmsbreath.cs",
+      "sha256": "c39acdf2b9b92efb5ec5973f1ad50bf694870e78490e172135e137e6e29fd95a",
+      "classes": [
+        "P6Wyrmsbreath",
+        "P6Wyrmsbreath1",
+        "P6Wyrmsbreath2",
+        "P6WyrmsbreathTankbusterShared",
+        "P6WyrmsbreathTankbusterSolo",
+        "P6WyrmsbreathCone"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7AkhMornsEdge.cs",
+      "sha256": "c0c7e9c024c7300998f7115b3fd8c24e421421324863f69525d53327a1a27fa4",
+      "classes": [
+        "P7AkhMornsEdge"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7ExaflaresEdge.cs",
+      "sha256": "6e27c8b36ff4a36f667b364ca07f8fe6c19b26a4f772a0f9f6c91c1a832f5464",
+      "classes": [
+        "P7ExaflaresEdge"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7FlamesIceOfAscalon.cs",
+      "sha256": "3d759ccc5de986564ebaba1fb05c7a49dbbfbdce0a51c6e08a6ba3329d2ecadf",
+      "classes": [
+        "P7FlamesIceOfAscalon"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7GigaflaresEdge.cs",
+      "sha256": "3308364ad950ff09493f1808ba719db1f527c2e36571ca22398b5d91bdd4a667",
+      "classes": [
+        "P7GigaflaresEdge"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7MornAfahsEdge.cs",
+      "sha256": "ee1131366552bbdbdd7c6fe34541ffe07ad94a9259ce663835b110e8101a9881",
+      "classes": [
+        "P7MornAfahsEdge"
+      ]
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7Trinity.cs",
+      "sha256": "39fe9c719f816bcc331416ac001c20e7cf4129ed9a36a80dd0989b48b87cf360",
+      "classes": [
+        "P7Trinity"
+      ]
+    }
+  ],
+  "upstream_todos_preserved": [
+    {
+      "path": "Sources/DSR/DSW1/DSW1.cs",
+      "line": 18,
+      "text": "// TODO: this is an ugly hack, think how multi-actor fights can be implemented without it..."
+    },
+    {
+      "path": "Sources/DSR/DSW1/DSW1States.cs",
+      "line": 38,
+      "text": "// TODO: do we care about shockwaves?.."
+    },
+    {
+      "path": "Sources/DSR/DSW1/Heavensblaze.cs",
+      "line": 3,
+      "text": "// TODO: consider adding invuln hint for tether tank?.."
+    },
+    {
+      "path": "Sources/DSR/DSW1/Heavensblaze.cs",
+      "line": 9,
+      "text": "// TODO: consider selecting specific tank rather than any"
+    },
+    {
+      "path": "Sources/DSR/DSW1/Heavensflame.cs",
+      "line": 12,
+      "text": "private const float _tetherBreakDistance = 32; // TODO: verify..."
+    },
+    {
+      "path": "Sources/DSR/DSW1/HyperdimensionalSlash.cs",
+      "line": 11,
+      "text": "private const float _linkRadius = 9; // TODO: verify"
+    },
+    {
+      "path": "Sources/DSR/DSW1/HyperdimensionalSlash.cs",
+      "line": 36,
+      "text": "// TODO: proper targeting (seems to be predefined, charibert's target for first?..)"
+    },
+    {
+      "path": "Sources/DSR/DSW1/PureOfHeart.cs",
+      "line": 5,
+      "text": "private static readonly AOEShapeCone _shape = new(18, 15.Degrees()); // TODO: verify angle"
+    },
+    {
+      "path": "Sources/DSR/DSW1/ShiningBlade.cs",
+      "line": 8,
+      "text": "private const float _tearRadius = 9; // TODO: verify"
+    },
+    {
+      "path": "Sources/DSR/DSW1/ShiningBlade.cs",
+      "line": 23,
+      "text": "// TODO: consider moving that to a separate component?"
+    },
+    {
+      "path": "Sources/DSR/DSW1/ShiningBlade.cs",
+      "line": 41,
+      "text": "return _flares.Skip(NumCasts).Take(7).Select(f => new AOEInstance(_shape, Module.Center + f)); // TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2.cs",
+      "line": 52,
+      "text": "// TODO: this is an ugly hack, think how multi-actor fights can be implemented without it..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "line": 15,
+      "text": "SimplePhase(1, Phase2Thordan, \"P2: Thordan\") // TODO: auto-attack cleave component"
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "line": 17,
+      "text": "SimplePhase(2, Phase3Nidhogg, \"P3: Nidhogg\") // TODO: auto-attack cleave component"
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "line": 25,
+      "text": "SimplePhase(5, Phase5KingThordan, \"P5: King Thordan\") // TODO: auto-attack cleave component"
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "line": 208,
+      "text": ".DeactivateOnExit<P2SanctityOfTheWard2Towers1>() // TODO: reconsider..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "line": 251,
+      "text": "// TODO: consider adding a state 0.3s later when stack happens; first jumps happen +/- 0.1s around it"
+    },
+    {
+      "path": "Sources/DSR/DSW2/DSW2States.cs",
+      "line": 441,
+      "text": ".ActivateOnEnter<P5TwistingDive>() // TODO: consider activating earlier, when PATE's happen"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2SanctityOfTheWard2.cs",
+      "line": 35,
+      "text": "// TODO: move hints for prey (position for new meteor is snapshotted approximately when previous meteors do their aoes; actual actor appears ~0.5s later)"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2SanctityOfTheWard2.cs",
+      "line": 76,
+      "text": "// TODO: use some sort of a config update hook to simplify debugging..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2SanctityOfTheWard2.cs",
+      "line": 140,
+      "text": "// TODO: move to separate comet component..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2StrengthOfTheWard1.cs",
+      "line": 28,
+      "text": "yield return new(_shape, k.Position, k.Rotation); // TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2StrengthOfTheWard2.cs",
+      "line": 5,
+      "text": "// TODO: figure out rage target - it is probably a random non-tank non-spread"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2StrengthOfTheWard2.cs",
+      "line": 73,
+      "text": "// TODO: select single safe spot for a player based on some criterion..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P2StrengthOfTheWard2.cs",
+      "line": 182,
+      "text": "// TODO: assign tower to proper player"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DiveFromGrace.cs",
+      "line": 74,
+      "text": "// TODO: split into towers & bait-away?"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DiveFromGrace.cs",
+      "line": 133,
+      "text": "// TODO: forbidden directions"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DiveFromGrace.cs",
+      "line": 275,
+      "text": "private WDir DirectionForStack() => new(0, -_spotOffset); // TODO: this is arbitrary"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DiveFromGrace.cs",
+      "line": 283,
+      "text": "// show safespot hints only if there are no towers to soak (TODO: or geirskoguls to bait?..)"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P3DiveFromGrace.cs",
+      "line": 289,
+      "text": "origin += DirectionForStack() * 0.8f; // TODO: the coefficient is arbitrary"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P4Hatebound.cs",
+      "line": 3,
+      "text": "// TODO: hints?.."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P4Hatebound.cs",
+      "line": 67,
+      "text": "private bool OrbReady(Actor orb) => orb.HitboxRadius > 1.501f; // TODO: verify..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5DeathOfTheHeavens.cs",
+      "line": 7,
+      "text": "// TODO: make more meaningful somehow"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5DeathOfTheHeavens.cs",
+      "line": 49,
+      "text": "private WDir _relSouth; // TODO: this is quite hacky, works for LPDU..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5DeathOfTheHeavens.cs",
+      "line": 53,
+      "text": "private const float _tetherBreakDistance = 32; // TODO: verify..."
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5DeathOfTheHeavens.cs",
+      "line": 169,
+      "text": "// TODO: handle bad cleanse placements somehow? or even deaths?"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5DeathOfTheHeavens.cs",
+      "line": 170,
+      "text": "// TODO: support dooms plant strat (APD) - doom shapes don't move, partners adjust to opposite side"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5WrathOfTheHeavens.cs",
+      "line": 108,
+      "text": "private static readonly AOEShapeCircle _shape = new(2); // TODO: verify radius"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5WrathOfTheHeavens.cs",
+      "line": 115,
+      "text": "yield return new(_shape, p); // TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5WrathOfTheHeavens.cs",
+      "line": 169,
+      "text": "// TODO: detect baiter"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P5WrathOfTheHeavens.cs",
+      "line": 172,
+      "text": "// TODO: detect baiter"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6HallowedWings.cs",
+      "line": 146,
+      "text": "// TODO: configurable tank assignments (e.g. MT always center/out/N/S)"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6HallowedWings.cs",
+      "line": 180,
+      "text": "// TODO: configurable tank assignments (e.g. MT always center/border/near/far)"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6MortalVow.cs",
+      "line": 15,
+      "text": "AddSpreads(Raid.WithoutSlot(true).Where(p => p.Class.IsDD())); // TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Touchdown.cs",
+      "line": 5,
+      "text": "private static readonly AOEShapeCircle _shape = new(20); // TODO: verify falloff"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Touchdown.cs",
+      "line": 9,
+      "text": "// TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6WrothFlames.cs",
+      "line": 100,
+      "text": "// TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6WrothFlames.cs",
+      "line": 126,
+      "text": "// TODO: consider assigning concrete spots to each player"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Wyrmsbreath.cs",
+      "line": 12,
+      "text": "private static readonly AOEShapeCone _shape = new(100, 10.Degrees()); // TODO: verify angle"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Wyrmsbreath.cs",
+      "line": 135,
+      "text": "private static readonly AOEShapeCone _shape = new(50, 15.Degrees()); // TODO: verify angle"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P6Wyrmsbreath.cs",
+      "line": 143,
+      "text": "yield return new(_shape, source.Position, source.Rotation); // TODO: activation"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7AkhMornsEdge.cs",
+      "line": 3,
+      "text": "// TODO: assignments?"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7GigaflaresEdge.cs",
+      "line": 7,
+      "text": "private static readonly AOEShapeCircle _shape = new(20); // TODO: verify falloff"
+    },
+    {
+      "path": "Sources/DSR/DSW2/P7Trinity.cs",
+      "line": 3,
+      "text": "// TODO: improve..."
+    }
+  ],
+  "evidence_limits_explicit": {
+    "P7Trinity": "Pinned P7Trinity.cs only tracks two tanks plus closest non-tank and cast counts. No vulnerability status ID, stack threshold or expiration available; cannot reconstruct debuff layer rules from it.",
+    "P4Eyes": "Pinned P4Hatebound.cs only tracks orb readiness, tether colors and last-four Mirage targets. No damage/healing-to-eye HP feedback formula; retained as unknown instead of inventing numbers."
+  }
+}

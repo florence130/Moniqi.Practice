@@ -1,0 +1,21 @@
+{
+  "Scope": "P1 HolyBladedanceAOE25299 helper self-target presentation only",
+  "Primary": {
+    "Repository": "https://github.com/awgil/ffxiv_bossmod",
+    "Commit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Path": "Sources/DSR/DSW1/DSW1Enums.cs",
+    "Sha256": "C182FECE14A6CA80214B9819FB81B644AD4272506C2D7C8D4C1B0C4B0472CE58",
+    "Contract": "HolyBladedanceAOE25299 Helper->self, no cast, range16 90-degree cone, follows tankbuster six hits"
+  },
+  "Change": "P1 native25299 release now targets its actual existing233C source rather than fixed MT. Rule TargetSlot0 remains intact for cone facing; resolved actual hit recipients remain the existing immutable snapshot.",
+  "Preserved": "Six original nominal impacts23.2,24.0,24.8,25.6,26.4,27.2; current geometry, branch/profile/random behavior, fixed-MT practice simplification, source identity and release count. P2 and other actions unchanged.",
+  "Tests": {
+    "FinalTrx": "Builds/DsrBladedanceTargetContinued20261027/results/dsr-bladedance-target-final.trx",
+    "Sha256": "776B39BF6093DAE1F7BBB533AE82339CF954BEE3D9A8B22DDC129438302D5C1B",
+    "Passed": 21,
+    "Failed": 0,
+    "Coverage": "Six helper OID233C self-target packets, original recipient sets, six nominal hazard clocks; adjacent Heavensblaze eligibility and shield-bash tether tests.",
+    "InitialResult": "20 passed/1 failed: new test incorrectly equated tick-time cue.At with nominal hazard.Resolve; corrected test to inspect nominal clock, no production timing changed."
+  },
+  "Limits": "Fake transport proves request target identity; actual-client animation, sound, VFX timing and missing initial passable ShieldBash remain unaccepted. P7 absorption still lacks source global clocks; no guessing added."
+}

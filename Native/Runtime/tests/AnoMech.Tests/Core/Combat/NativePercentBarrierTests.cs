@@ -59,6 +59,46 @@ public sealed class NativePercentBarrierTests
         Assert.That(breaks.Single().OriginalBarrierExecution,Is.EqualTo(plan.Execution));
         Assert.That(breaks.Single().StatusId,Is.EqualTo(status));
     }
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Party100BlackestNightAndDivineVeilKeepTheirOwnBalances(bool veilFirst)
+    {
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { BarrierOrderProfile = CombatBarrierOrderProfile.Party100V1 };
+        Assert.That(transport.TryBind(caster, out var drk), Is.True);
+        Assert.That(transport.TryBind(target, out var pld), Is.True);
+        source = drk!;
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.ClassJob = 19;
+        fake.BattleCharas.ActorAt(caster.Proxy!.Slot)!.MaxHealth = 200000;
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.MaxHealth = 240000;
+        void Veil() => Assert.That(transport.DeployDivineVeil100(pld!, 50, Guid.NewGuid()), Is.True);
+        if (veilFirst) Veil();
+        var plan = transport.PreparePercentBarrier(source, source, 32, 7393, 100, 7, out var reason);
+        Assert.That(plan, Is.Not.Null, reason);
+        Assert.That(transport.CommitPercentBarrier(plan!, Receipt(plan!)).State, Is.EqualTo("registered"));
+        if (!veilFirst) Veil();
+        Assert.That(caster.ConfirmedShieldHp, Is.EqualTo(74000));
+        var broken = new List<CombatConfirmedShieldBreak>();
+        transport.ShieldBroken += broken.Add;
+        void Hit(uint amount)
+        {
+            var hit = transport.PrepareEncounterShieldAbsorption(caster, amount);
+            Assert.That(hit, Is.Not.Null);
+            var execution = Guid.NewGuid();
+            Assert.That(hit!.HealthDamage, Is.Zero);
+            Assert.That(hit.Commit(execution), Is.True);
+            hit.Confirm(execution);
+        }
+        Hit(49000);
+        Assert.That(broken, Is.Empty);
+        Assert.That(caster.ConfirmedShieldHp, Is.EqualTo(25000));
+        Hit(2000);
+        Assert.That(broken.Single().OriginalBarrierExecution, Is.EqualTo(plan!.Execution));
+        Assert.That(caster.FindStatus(1178, caster.GameObjectId), Is.Null);
+        Assert.That(caster.FindStatus(1362, target.GameObjectId), Is.Not.Null);
+        Assert.That(caster.ConfirmedShieldHp, Is.EqualTo(23000));
+    }
+
     [Test]public void BlackestNightUsesRecipientsMaximumRatherThanCasters()
     {
         var native=fake.BattleCharas.ActorAt(target.Proxy!.Slot)!;native.MaxHealth=200007;native.Health=200007;

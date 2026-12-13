@@ -1,0 +1,123 @@
+{
+  "Scope": "Bounded P7 terminal MornAfah28208 source ownership/readiness repair. Retain three original first-tower helpers across the two existing continuation windows. Rules, profiles, geometry, clock, RNG, numerical values and NPC policies are unchanged.",
+  "ParentSnapshot": "E:/moniqi/Builds/AllJobsP7AkhMorn20261027/source-snapshot",
+  "ParentCheckpointSHA256": "A92C7A015F16E2B2F4830E6CEFDE014D3F650A5164AC43EDE9C46AF38838AA14",
+  "FrozenManifest": {
+    "Path": "E:/moniqi/Builds/DsrP7MornAfahOwners20261027/frozen-dsr-inputs.json",
+    "SHA256": "A9E5AF66B3125594F24572992105D98B14E59D62DC2DFBE851251ADC1D04BC17",
+    "CompiledInputs": 3
+  },
+  "Primary": {
+    "Repository": "https://github.com/awgil/ffxiv_bossmod",
+    "Commit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Files": [
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\P7MornAfahsEdge.cs",
+        "SHA256": "EE1131366552BBDBDD7C6FE34541FFE07AD94A9259CE663835B110E8101A9881"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2States.cs",
+        "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      }
+    ],
+    "Contracts": [
+      "DSW2Enums29455/29456/29457 are Helper->self10.7cast/radius4first towers.28208 is Helper->self no-cast/radius4 continuation. Mapped local caster9020 equals0x233C for all four actions; each uses release1378.",
+      "P7MornAfahsEdge observes actual first-caster positions and counts29455/56/57 and28208 over one active tower mechanism. DSW2States699..706 keeps that component across Enrage1, then3.2seconds to Enrage2 and another3.2seconds to Enrage3.",
+      "Original28206 is the Boss self10-second opening visual.28207 is a Boss subsequent self visual, but its independent offset is not established by the imported state nodes.28209 is an unsoaked-tower failure action with uncalibrated numerical punishment. Neither is added here.",
+      "Owned source continuity reuses the actual current first-helper object at each unchanged practice lane. This is not a claim to have recovered retail server entity-ID reuse or allocation."
+    ]
+  },
+  "Defect": {
+    "Path": "DsrHazardActors prewarms29455..29457 but has no source binding for28208. Original first helpers retired at273.5+1.5=275.0, before276.7 and279.9. Followup Resolve therefore allocated a fresh generic helper in that frame and incoming preparation saw an unbound source.",
+    "RedFixture": {
+      "Path": "E:/moniqi/Builds/DsrP7MornAfahOwners20261027/results/before.trx",
+      "Failed": 2,
+      "Evidence": [
+        "Original followup contexts at276.7/279.9 were not native-bound on exact frozen61.",
+        "The same three observed first-source objects were already inactive by276.2 under their original275.0 retirement."
+      ],
+      "SHA256": "2FBCFECC43DF12790268B89DB68210AE0DD9DE3566547BA780569E2F6C494520"
+    }
+  },
+  "PracticePhaseSeconds": {
+    "Boss28206Start": 262.8,
+    "Boss28206End": 272.8,
+    "First29455To29457": 273.5,
+    "Followup28208": [
+      276.7,
+      279.9
+    ],
+    "FollowupHazardPreparation": [
+      273.7,
+      276.9
+    ],
+    "OriginalFirstSourceRetirement": 275.0,
+    "RetainedThrough": 281.4,
+    "Limit": "These are unchanged imported practice anchors, not gameplay video PTS or independently measured retail clocks. Followup Hazard.Start differs from the first window and remains unchanged. The existing native first-bar scheduler, including the shared0.3offset, is retained; native requested bar total is not newly claimed to equal the10.7sheet value."
+  },
+  "Implementation": {
+    "Files": [
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrMornAfahTowerScene.cs",
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs",
+      "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrMornAfahTowerSourceTests.cs"
+    ],
+    "Ownership": "Read only existing Enrage1/2/3 timeline anchors. Register actual first29455/56/57 Hazard objects at the known first window, retain each exact first233C through the last original window plus the existing1.5margin, then register actual28208 Hazard objects only at the two known resolves and matching original lane. Delivery is keyed by actual Hazard identity. No equal-Start assumption from AkhMorn is copied.",
+    "Readiness": "Original active/living/HP>0/expected233C/nativeProxy.Exists only. Invisible helpers do not require IsModelReady or DrawObject. Capture reports binding and model state separately.",
+    "FirstRelease": "The original Boss28206bar and three first-helper bars/releases stay on their existing paths. No new first emission, source allocation, rule target, radius4 or minimum1/maximum8 change.",
+    "Followup": "Each original Resolve freezes its actual original source, self animation target and already resolved actual hit refs. Approved TryResolveAndReleaseNow reuses original Resolve->Prepare->Release once, with no new sheet/bar, delayed0.3tail or late numeric/hit resnapshot. Shared constants and original Start remain unchanged.",
+    "Rejection": "Unbound/dead original source records a miss without replacement, fallback or late replay. An existing pending handler rejects without cancellation. Uncertain external response suppresses fallback and replay.",
+    "Cleanup": "Original owner retires using existing final-hit+1.5margin, not an inferred native TMB duration. Scene/run/phase clearing calls Casting.Despawn before Despawn on active retained originals and clears hazard ownership/history, preserving safe live-bar teardown before native termination.",
+    "FrozenAkhMornImplementationChanged": false
+  },
+  "OriginalActionResource": {
+    "SourceOID": "0x233C",
+    "SourceDecimal": 9020,
+    "Actions": [
+      29455,
+      29456,
+      29457,
+      28208
+    ],
+    "Target": "self",
+    "ActionTimeline": 1378,
+    "Path": "chara/action/mon_sp/gimmick/monster_hanyou_hitclip_nomi_saisoku.tmb",
+    "Limit": "Resource mapping and submission metadata are not native consumption proof. Generic gimmick timeline slots may be an insufficient AE/VFX observation channel."
+  },
+  "Validation": {
+    "Path": "E:/moniqi/Builds/DsrP7MornAfahOwners20261027/results/morn-final.trx",
+    "Passed": 141,
+    "Failed": 0,
+    "Skipped": 0,
+    "NewCases": 14,
+    "PriorRelatedCases": 127,
+    "BoundaryScope": "Two meaningful failures reproduced on exact61. All3first/6followup identities and self targets, no duplicate first release, different-Start ownership, meshless binding, fine/coarse frames, frozen actual hitsets when preparation callbacks move the party, strict three-source delivery before pause, source death, deliberately pending1.1sframe fixture/no replay, Uncertain/no fallback, pending-handler refusal, retirement and four cleanup boundaries. Prior AkhMorn5/6/7, P7sword RNG, P7intro, P3Soul/counter and incoming hooks remain green.",
+    "SHA256": "443D806E952DFA523AFD2A3C6E9A47F4CA380712677F871A5784623E0FD1370A",
+    "ClassCases": {
+      "AnoMech.Tests.DsrAkhMornTowerSourceTests": 16,
+      "AnoMech.Tests.DsrCounterGeirskogulRulesTests": 8,
+      "AnoMech.Tests.DsrCounterGeirskogulSceneTests": 13,
+      "AnoMech.Tests.DsrEncounterIncomingHookTests": 2,
+      "AnoMech.Tests.DsrHazardActorsTests": 20,
+      "AnoMech.Tests.DsrMornAfahTowerSourceTests": 14,
+      "AnoMech.Tests.DsrP7TransitionTests": 12,
+      "AnoMech.Tests.DsrSoulTetherRulesTests": 21,
+      "AnoMech.Tests.DsrSoulTetherSceneTests": 13,
+      "AnoMech.Tests.DsrSwordWarningTests": 13,
+      "AnoMech.Tests.EnemyActionImmediateReleaseTests": 9
+    }
+  },
+  "AcceptanceLimits": [
+    "No live client/UI writes, deployment, actual native source/packet/TMB acceptance, pixels/audio, numerical calibration or normal-clear claim.141 checks are sim/fake-native interface evidence.",
+    "Full gameplay/guide audiovisual comparison remains required. No new frames/audio were read for this bounded source repair; practice anchors are not claimed as video-calibrated action clocks.",
+    "28207 subsequent Boss visual timing and28209 failure numerical behavior remain open. This is not full terminal enrage numerical/visual completion.",
+    "P6 EObj1EB683 lifecycle/tick and P7 individual absorption clocks remain unchanged and open."
+  ]
+}

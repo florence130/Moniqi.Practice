@@ -9,6 +9,13 @@ namespace AnoMech.Core.Combat;
 public sealed partial class CombatJobModelBridge
 {
     internal const string PriorityQuery90 = "cn-2026.10.06-dsr-policy-action-rows90-v1";
+    internal const string EdenRangedPriority100 = "fru-ranged-policy-action-rows100-v1";
+    internal const string EdenEnragePriority100 = "fru-enrage-priority-action-rows100-v1";
+
+    internal const string BardPriority100 = "cn-2026.10.06-brd-action-rows100-v1";
+
+    // Practice jobs without a sourced weapon model use the ordinary action query.
+    internal string? EdenEnrageQueryProfile => UsesEdenAutoTiming ? EdenEnragePriority100 : null;
     private (long Revision, string Identity, JsonElement[] Rows)? priorityActionRows;
 
     internal IReadOnlyList<CombatJobModelAction> ActionsForPriority(string queryProfile, IReadOnlyList<string> priorityKeys)
@@ -16,7 +23,11 @@ public sealed partial class CombatJobModelBridge
         Guard();
         SynchronizeDsrLeyLinesGeometry();
         var keys = priorityKeys?.ToArray();
-        if (queryProfile != PriorityQuery90 || profile.Level != 90 || keys is not { Length: >= 1 and <= 64 } ||
+        bool supported = queryProfile == PriorityQuery90 && profile.Level == 90 ||
+            queryProfile == BardPriority100 && BardProfile == CombatBardSongPolicy.Level100 ||
+            queryProfile == EdenRangedPriority100 && EdenRecordedParty100 && job is ("BRD" or "MCH") ||
+            queryProfile == EdenEnragePriority100 && UsesEdenAutoTiming;
+        if (!supported || keys is not { Length: >= 1 and <= 64 } ||
             keys.Any(key => string.IsNullOrWhiteSpace(key) || key.Length > 128 || key.Any(char.IsControl) || key.All(c => char.IsWhiteSpace(c) || c == '\uFEFF')) ||
             keys.Distinct(StringComparer.Ordinal).Count() != keys.Length)
             throw new InvalidOperationException("Invalid selected priority action query.");
@@ -29,7 +40,7 @@ public sealed partial class CombatJobModelBridge
 
         var raw = revision is { } current && sourceActionCatalogRevision == current && sourceActionCatalog is { } full
             ? full
-            : dispatch(new { op = "actions", id, queryProfile, priorityKeys = keys, captureRecast = DsrLeyLinesProfile != null }).GetProperty("actions").Clone();
+            : dispatch(new { op = "actions", id, queryProfile, priorityKeys = keys, captureRecast = CaptureSelectedRecast }).GetProperty("actions").Clone();
         var rows = PriorityRows(raw, keys);
         if (sourceRevision != null) priorityActionRows = (sourceRevision(), identity, rows);
         return ReadActions(null, sourceRows: rows);

@@ -13,6 +13,7 @@ public interface IRuntimeControlAdapter
 {
     long Revision { get; }
     RuntimeSnapshot Capture();
+    void RequestRaidbossEvents() { }
     void Tick();
     void Begin(ControlCommand command, Action<ControlOutcome> completed);
 }
@@ -34,8 +35,8 @@ public sealed class ControlRuntime : IDisposable
         public CommandReceipt Receipt = new() { commandId = id, action = command.action, status = "queued", generation = generation };
     }
     private readonly object gate = new();
-    private readonly IRuntimeControlAdapter? adapter;
-    private readonly Func<bool>? onFramework;
+    private IRuntimeControlAdapter? adapter;
+    private readonly Func<bool> onFramework;
     private readonly TimeSpan snapshotInterval;
     private readonly Func<TimeSpan> clock = () => Stopwatch.GetElapsedTime(0);
     private TimeSpan? nextSnapshot;
@@ -44,8 +45,13 @@ public sealed class ControlRuntime : IDisposable
     private readonly Dictionary<string, Entry> receipts = new(StringComparer.Ordinal);
     private readonly Queue<Entry> queue = new();
     private readonly Queue<(Entry Entry, ControlOutcome Outcome)> completions = new();
+    private static readonly string BuildId = typeof(ControlRuntime).Assembly.ManifestModule.ModuleVersionId.ToString("D");
     private readonly string runtimeId = Guid.NewGuid().ToString("D");
-    private RuntimeSnapshot published = new() { state = "unavailable", blockReason = "Waiting for the Framework snapshot." };
+    private RuntimeSnapshot published = new()
+    {
+        state = "starting", blockReason = "正在初始化练习功能。",
+        pluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString(),
+    };
     private Entry? active;
     private long generation = 1;
     private long adapterRevision;
@@ -54,21 +60,46 @@ public sealed class ControlRuntime : IDisposable
     public const int MaximumQueue = 64;
 
     public ControlRuntime(IRuntimeControlAdapter adapter, Func<bool> onFramework, TimeSpan snapshotInterval = default, Func<TimeSpan>? clock = null)
+        : this(onFramework, snapshotInterval, clock) => Attach(adapter);
+
+    internal ControlRuntime(Func<bool> onFramework, TimeSpan snapshotInterval = default, Func<TimeSpan>? clock = null)
     {
         if (snapshotInterval < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(snapshotInterval));
-        this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter)); this.onFramework = onFramework; this.snapshotInterval = snapshotInterval;
+        this.onFramework = onFramework ?? throw new ArgumentNullException(nameof(onFramework));
+        this.snapshotInterval = snapshotInterval;
         if (clock != null) this.clock = clock;
-        published.runtimeId = runtimeId; published.generation = generation;
+        published.runtimeId = runtimeId;
+        published.pluginBuildId = BuildId;
+        published.generation = generation;
     }
 
-    internal ControlRuntime(string compatibilityReason)
+    internal void Attach(IRuntimeControlAdapter readyAdapter)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(compatibilityReason);
-        published = new RuntimeSnapshot
+        ArgumentNullException.ThrowIfNull(readyAdapter);
+        lock (gate)
         {
-            runtimeId = runtimeId, generation = generation, state = "compatibility",
-            pluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString(), blockReason = compatibilityReason,
-        };
+            RequireStarting();
+            adapter = readyAdapter;
+        }
+    }
+
+    internal void ReportCompatibilityFailure(string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        lock (gate)
+        {
+            RequireStarting();
+            published.state = "compatibility";
+            published.blockReason = reason;
+            published.generation = ++generation;
+        }
+    }
+
+    private void RequireStarting()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (adapter != null || published.state != "starting")
+            throw new InvalidOperationException("Practice initialization has already finished.");
     }
 
     private RuntimeSnapshot CaptureSnapshot(IRuntimeControlAdapter adapter)
@@ -84,9 +115,13 @@ public sealed class ControlRuntime : IDisposable
 
     public void Tick()
     {
-        if (adapter == null) return;
-        if (onFramework?.Invoke() != true) throw new InvalidOperationException("Control execution requires the Framework thread.");
-        lock (gate) if (disposed) return;
+        IRuntimeControlAdapter adapter;
+        lock (gate)
+        {
+            if (disposed || this.adapter == null) return;
+            adapter = this.adapter;
+        }
+        if (!onFramework()) throw new InvalidOperationException("Control execution requires the Framework thread.");
         RuntimeSnapshot observed;
         try
         {
@@ -103,14 +138,15 @@ public sealed class ControlRuntime : IDisposable
             lock (gate)
             {
                 if (active != null) { active.Receipt = Receipt(active, "failed", "Runtime observation failed: " + error.Message); active = null; }
-                published = new RuntimeSnapshot { runtimeId = runtimeId, generation = ++generation, state = "unavailable", blockReason = error.Message };
+                published = new RuntimeSnapshot { runtimeId = runtimeId, pluginBuildId = BuildId, generation = ++generation, state = "unavailable", blockReason = error.Message };
             }
             return;
         }
         Entry? next = null;
         lock (gate)
         {
-            if (adapter.Revision != adapterRevision) { adapterRevision = adapter.Revision; generation++; }
+            if (disposed) return;
+            if (published.state == "starting" || adapter.Revision != adapterRevision) { adapterRevision = adapter.Revision; generation++; }
             while (completions.TryDequeue(out var result))
             {
                 if (active != result.Entry || active.Receipt.status != "executing") continue;
@@ -141,13 +177,14 @@ public sealed class ControlRuntime : IDisposable
         lock (gate)
         {
             snapshot.runtimeId = runtimeId;
+            snapshot.pluginBuildId = BuildId;
             snapshot.generation = generation;
             snapshot.busy |= active != null || queue.Count > 0;
             published = snapshot;
         }
     }
 
-    private static bool ChangesGeneration(string action) => action is "enter" or "start" or "restart" or "jump" or "leave";
+    private static bool ChangesGeneration(string action) => action is "enter" or "start" or "restart" or "jump" or "reset" or "leave" or "equipPracticeGearset";
     private CommandReceipt Receipt(Entry entry, string status, string message) => new()
     { commandId = entry.Id, action = entry.Command.action, status = status, message = message, generation = generation };
 
@@ -155,20 +192,60 @@ public sealed class ControlRuntime : IDisposable
     {
         lock (gate)
         {
-            ControlResponse Reply(bool ok, string code, string message, CommandReceipt? receipt = null) => new()
-            { requestId = request?.requestId ?? "", session = connection.Handshaken ? connection.Session : "", ok = ok, code = code, message = message,
-                snapshot = ControlJson.Copy(published), receipt = receipt == null ? null! : ControlJson.Copy(receipt) };
+            ControlResponse Reply(bool ok, string code, string message, CommandReceipt? receipt = null)
+            {
+                var snapshot = ControlJson.Copy(published);
+                if (!connection.Briefing) snapshot.briefingEnabled = false;
+                if (!connection.LastRun) snapshot.lastRun = null;
+                else if (snapshot.lastRun is { logs.Length: > 0 } report && request?.operation == "status" &&
+                         ControlContract.KnownRunToken(report) is { Length: > 1 } token &&
+                         (request.queryCommandId ?? "").Split('+').Contains(token[1..], StringComparer.Ordinal))
+                    report.logs = Array.Empty<LastRunLog>();
+                if (!connection.PracticeOptions) snapshot.practiceOptions = null;
+                if (!connection.CasterMobileCast) snapshot.casterMobileCast = null;
+                if (!connection.Formation) { snapshot.partySetup = null; snapshot.dancePartnerSeat = null; }
+                if (!connection.DesktopRooms) snapshot.room = null;
+                if (!connection.Raidboss) snapshot.raidboss = null;
+                if (!connection.Cues) snapshot.cues = null;
+                if (!connection.Teaching)
+                {
+                    snapshot.teaching = null;
+                    snapshot.teachingEnabled = false;
+                    foreach (var duty in snapshot.duties)
+                        foreach (var phase in duty.phases) phase.strategy = null;
+                }
+                return new ControlResponse { requestId = request?.requestId ?? "", session = connection.Handshaken ? connection.Session : "",
+                    ok = ok, code = code, message = message, snapshot = snapshot, receipt = receipt == null ? null! : ControlJson.Copy(receipt) };
+            }
             if (disposed) return Reply(false, "closed", "The control host is stopped.");
             if (request == null || request.protocol != ControlContract.Version || !Guid.TryParse(request.requestId, out var requestGuid))
                 return Reply(false, "request", "Protocol and a GUID requestId are required.");
             if (!connection.Handshaken)
             {
                 if (request.operation != "hello" || !string.IsNullOrEmpty(request.session)) return Reply(false, "handshake", "A new hello is required.");
+                connection.DesktopRooms = request.queryCommandId == ControlContract.DesktopRoomsFeature;
                 connection.Handshaken = true;
                 return Reply(true, "hello", "Connected to the client runtime.");
             }
             if (request.session != connection.Session) return Reply(false, "session", "The connection session does not match.");
-            if (request.operation == "status") return Reply(true, "status", "Framework snapshot.");
+            if (request.operation == "status")
+            {
+                var tokens = (request.queryCommandId ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries);
+                connection.Raidboss = tokens.Contains(ControlContract.RaidbossFeature, StringComparer.Ordinal);
+                if (connection.Raidboss)
+                {
+                    connection.Cues = connection.Teaching = true;
+                    adapter?.RequestRaidbossEvents();
+                }
+                if (tokens.Contains(ControlContract.CueFeature, StringComparer.Ordinal)) connection.Cues = connection.Teaching = true;
+                if (tokens.Contains(ControlContract.TeachingFeature, StringComparer.Ordinal)) connection.Teaching = true;
+                if (tokens.Contains(ControlContract.FormationFeature, StringComparer.Ordinal)) connection.Formation = true;
+                if (tokens.Contains(ControlContract.CasterMobileCastFeature, StringComparer.Ordinal)) connection.CasterMobileCast = true;
+                if (tokens.Contains(ControlContract.BriefingFeature, StringComparer.Ordinal)) connection.Briefing = true;
+                if (tokens.Contains(ControlContract.LastRunFeature, StringComparer.Ordinal)) connection.LastRun = true;
+                if (tokens.Contains(ControlContract.PracticeOptionsFeature, StringComparer.Ordinal)) connection.PracticeOptions = true;
+                return Reply(true, "status", "Framework snapshot.");
+            }
             if (request.operation == "receipt")
             {
                 if (!Guid.TryParse(request.queryCommandId, out var query)) return Reply(false, "receipt", "A GUID queryCommandId is required.");
@@ -177,7 +254,7 @@ public sealed class ControlRuntime : IDisposable
                     : Reply(false, "unknown", "No command with this id is known in this runtime.");
             }
             if (request.operation != "command" || request.command == null) return Reply(false, "operation", "Unsupported operation.");
-            if (adapter == null) return Reply(false, "unavailable", published.blockReason);
+            if (adapter == null || published.state == "starting") return Reply(false, "unavailable", published.blockReason);
             var id = requestGuid.ToString("D");
             ControlCommand command;
             string fingerprint;
@@ -219,7 +296,7 @@ public sealed class ControlConnection
 {
     private readonly ControlRuntime runtime;
     internal readonly string Session = Guid.NewGuid().ToString("D");
-    internal bool Handshaken;
+    internal bool Handshaken, Briefing, LastRun, Formation, CasterMobileCast, PracticeOptions, DesktopRooms, Teaching, Cues, Raidboss;
     internal ControlConnection(ControlRuntime runtime) => this.runtime = runtime;
     public ControlResponse Process(ControlRequest request) => runtime.Process(this, request);
 }

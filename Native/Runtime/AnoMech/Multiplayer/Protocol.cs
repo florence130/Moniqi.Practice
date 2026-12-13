@@ -29,12 +29,15 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(GamePacketsMessage), "packets")]
 [JsonDerivedType(typeof(RolesSnapshotMessage), "rolesSnapshot")]
 [JsonDerivedType(typeof(RoleKilledMessage), "killed")]
+[JsonDerivedType(typeof(AttractMessage), "attract")]
 [JsonDerivedType(typeof(KnockbackMessage), "knockback")]
 [JsonDerivedType(typeof(TeleportMessage), "teleport")]
 [JsonDerivedType(typeof(PushMessage), "push")]
 [JsonDerivedType(typeof(CarryMessage), "carry")]
 [JsonDerivedType(typeof(FollowMessage), "follow")]
 [JsonDerivedType(typeof(EndMessage), "end")]
+[JsonDerivedType(typeof(BriefingMessage), "briefing")]
+[JsonDerivedType(typeof(RunReportMessage), "runReport")]
 [JsonDerivedType(typeof(PingMessage), "ping")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
 [JsonDerivedType(typeof(PeerStatusMessage), "status")]
@@ -143,12 +146,12 @@ public sealed record LobbyStateMessage(
     List<string>? ScenarioSettings = null,
     string? ScenarioSettingsJson = null,
     RunClockState? Clock = null,
-    List<Guid>? DebugBots = null) : MpMessage, IHostOnlyMessage;
+    List<Guid>? DebugBots = null, string? RoomPhase = null, Guid PullId = default) : MpMessage, IHostOnlyMessage;
 
 // The host's event clock when the message left. A peer starts its run from it instead of from
 // zero, which would leave it behind by the host's load time plus the travel time. FrameSeconds is
 // the host's average frame, part of the lead the peer takes on top.
-public sealed record RunClockState(float EventClock, float FrameSeconds);
+public sealed record RunClockState(float EventClock, float FrameSeconds, string? RunId = null);
 
 public sealed record ClaimRoleMessage(Guid PeerId, PartyRole Role) : MpMessage, IPeerMessage;
 public sealed record ReleaseRoleMessage(Guid PeerId) : MpMessage, IPeerMessage;
@@ -178,7 +181,7 @@ public sealed record StartAbortMessage(Guid PeerId, string Reason) : MpMessage, 
 // Peer -> host. Applied to that peer's SimNetworkPuppet and republished in the next Roles list.
 // VX/VZ: the player's own velocity over the ground, so the others' copies carry on at their pace
 // between poses and know when they stopped. Jumping: their own client has them in a jump.
-public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping) : MpMessage, IPeerMessage, IUnsequencedMessage;
+public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping, Guid Pull = default, uint AutoTarget = 0) : MpMessage, IPeerMessage, IUnsequencedMessage;
 
 // The players' seats, the host's own included, where the host has them.
 public sealed record RoleState(PartyRole Role, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping);
@@ -189,6 +192,8 @@ public sealed record RolesSnapshotMessage(List<RoleState> Roles) : MpMessage, IH
 public sealed record RoleKilledMessage(PartyRole Role, string Cause) : MpMessage, IHostOnlyMessage;
 
 // One per knockback on a SimNetworkPuppet, applied to whoever holds that role locally. Row: the
+public sealed record AttractMessage(PartyRole Role, float X, float Y, float Z, float Speed) : MpMessage, IHostOnlyMessage;
+
 // Knockback sheet row, whose ActionEffect entry that seat's own client applies itself.
 public sealed record KnockbackMessage(PartyRole Role, float SourceX, float SourceY, float SourceZ, uint Row) : MpMessage, IHostOnlyMessage;
 
@@ -208,7 +213,9 @@ public sealed record EndMessage(bool ReturnedToInn, string? Reason = null) : MpM
 // Every PingIntervalSeconds, lobby included. SentAtMs is the host's own clock and only the
 // host compares it. StreamSent: the host's latest message; StreamReceived: how far it has taken
 // each peer's. Clock: the run's, while one is up.
-public sealed record PingMessage(long SentAtMs, long StreamSent = 0, List<StreamCursor>? StreamReceived = null, RunClockState? Clock = null)
+public sealed record RoomMeterRow(int Role, int Job, long Damage);
+public sealed record RoomMeter(Guid Pull, string Phase, float Seconds, bool Finished, List<RoomMeterRow> Rows);
+public sealed record PingMessage(long SentAtMs, long StreamSent = 0, List<StreamCursor>? StreamReceived = null, RunClockState? Clock = null, RoomMeter? Meter = null)
     : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
 
 public sealed record PongMessage(Guid PeerId, long SentAtMs, long StreamEpoch = 0, long StreamSent = 0, long StreamReceived = -1) : MpMessage, IPeerMessage, IUnsequencedMessage;
@@ -354,4 +361,4 @@ public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> R
 
 // Peer -> host: a step of this player's own action (IUserActions.Acted), which the host shows on
 // the peer's seat for the rest of the party. Target names an actor as a GamePacket does.
-public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds) : MpMessage, IPeerMessage;
+public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds, Guid Pull = default, ushort Input = 0) : MpMessage, IPeerMessage;

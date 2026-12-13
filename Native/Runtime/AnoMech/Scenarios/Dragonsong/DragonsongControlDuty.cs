@@ -41,8 +41,8 @@ public sealed class DragonsongControlDuty : IControlDuty
         id = "dragonsong", name = "龙诗绝境战（重构）", available = true, validation = Validation,
         phases = Scenarios.Select(s => new PhaseInfo
         {
-            id = Id(s),
-            name = s is DragonsongRun && game.ActiveScenario is DragonsongRun active && active.GetType() == s.GetType() ? active.DisplayName() : s.DisplayName(),
+            id = Id(s), strategy = s.AiStrats.FirstOrDefault()?.Name,
+            name = s.DisplayName(),
             available = true, validation = Validation
         }).Concat(ResumeEntry()).ToArray()
     };
@@ -50,13 +50,13 @@ public sealed class DragonsongControlDuty : IControlDuty
     private IEnumerable<PhaseInfo> ResumeEntry()
     {
         if (progress.Saved is { } saved)
-            yield return new PhaseInfo { id = ResumeId, name = $"继续龙诗练习 · {saved.Phase}", available = true,
+            yield return new PhaseInfo { id = ResumeId, strategy = Scenarios[0].AiStrats.FirstOrDefault()?.Name, name = $"继续龙诗练习 · {saved.Phase}", available = true,
                 validation = $"从 {saved.Phase} 开场重新练习，使用存档种子 {saved.Seed} 和当前配队的初始资源。" };
     }
 
     public void Enter(Action<ControlOutcome> completed)
     {
-        if (OwnsCurrentSession) { completed(new(true, "Already in Dragonsong")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in Dragonsong")); return; }
         game.ZoneIn(DragonsongZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered Dragonsong")));
     }
 

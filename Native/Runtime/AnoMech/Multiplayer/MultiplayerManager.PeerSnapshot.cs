@@ -47,8 +47,10 @@ public sealed partial class MultiplayerManager
         if (pendingSelfPoseSend is not (null or { IsCompleted: true })) return;
         var player = Plugin.Game.World.Party.Player;
         if (player == null) return;
+        var combat = currentRoomRun is RoomDragonsongCombatRun && peerRunStarted;
         var pose = new SelfPoseMessage(MyPeerId, player.Position.X, player.Position.Y, player.Position.Z, player.Rotation,
-            ownVelocity.X, ownVelocity.Z, Natives.PlayerInput.IsJumping);
+            ownVelocity.X, ownVelocity.Z, Natives.PlayerInput.IsJumping, combat ? Session.PullId : default,
+            combat ? replay?.HostActorOfObject(Natives.PlayerInput.AutoAttackTargetId) ?? 0 : 0);
         if (pose == lastSelfPose && NowMs - lastSelfPoseMs < PoseRefreshMs) return;
         lastSelfPose = pose;
         lastSelfPoseMs = NowMs;
@@ -83,7 +85,12 @@ public sealed partial class MultiplayerManager
         }
         if (!NetGuard.TryPosition(msg.X, msg.Y, msg.Z, out var pose)) return;
         if (Plugin.Game.World.Party.Get(role) is SimNetworkPuppet puppet)
+        {
             puppet.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping);
+            if (hostScenarioStarted && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun && msg.Pull == Session.PullId && msg.Pull != Guid.Empty &&
+                (roomCombat != null || PacketActor.IsSpawned(msg.AutoTarget)))
+                (roomCombat ??= new(Plugin.Game)).SetAutoTarget(puppet, msg.AutoTarget);
+        }
         else
             DiagnosticLog.Debug($"[Multiplayer] SelfPose from {Session.NameOf(msg.PeerId)} ({role}) but that slot isn't a SimNetworkPuppet -- dropping.");
     }
@@ -95,6 +102,10 @@ public sealed partial class MultiplayerManager
 
     // Zones in (unless already staying there) and sets the run's stage, as the host does at the
     // same time; answered with EnteredMessage once done.
+    private long meterStamp;
+    private Moniqi.Control.Protocol.DamageMeterSnapshot? remoteMeter;
+    internal Moniqi.Control.Protocol.DamageMeterSnapshot? PeerMeter => !IsHost && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun ? remoteMeter : null;
+
     private void OnEnterReceived(EnterMessage msg)
     {
         if (IsHost) return;
@@ -103,7 +114,7 @@ public sealed partial class MultiplayerManager
             DiagnosticLog.Warn("[Multiplayer] Host is entering the run, but I never claimed a role -- ignoring.");
             return;
         }
-        if (TryResolveScenario() is not { } scenario)
+        if (TryResolveScenario(entering: true) is not { } scenario)
         {
             AbortStart("the host chose a scenario this build doesn't have");
             return;
@@ -117,6 +128,7 @@ public sealed partial class MultiplayerManager
             return;
         }
 
+        remoteMeter = null;
         RunEndReason = null;
         DiagnosticLog.Info($"[Multiplayer] Peer entering '{scenario.Name}' as {myRole}.");
         // Our own seed, as each client rolls: a peer's bot replays the host's rolls from its
@@ -137,13 +149,13 @@ public sealed partial class MultiplayerManager
         running = true;
         if (inZone)
         {
-            Plugin.Game.PrepareRun(peerRunParams, OnPeerStageSet);
+            PrepareRoomRun(peerRunParams, OnPeerStageSet);
             return;
         }
         Plugin.Game.ZoneIn(zone, SessionMode.Peer, refusal =>
         {
             if (refusal != null) OnPeerStageSet(refusal);
-            else if (peerRunParams is { } p) Plugin.Game.PrepareRun(p, OnPeerStageSet);
+            else if (peerRunParams is { } p) PrepareRoomRun(p, OnPeerStageSet);
         });
     }
 
@@ -183,6 +195,7 @@ public sealed partial class MultiplayerManager
     {
         if (IsHost || peerRunStarted || clock is null) return;
         if (!running || !peerEnteredInstance || peerRunParams is not { } p) return;
+        peerBriefings.Begin(clock.RunId, MyClaimedRole);
         peerRunStarted = true;
         peerRunStartPending = true;
         var receivedAt = Time.GetTimestamp();
@@ -209,7 +222,15 @@ public sealed partial class MultiplayerManager
         lastSelfPose = null;
         peerNatives?.TagSeats(Plugin.Game.World.Party, RemoteSeats());
         TagBotSeats();
+        FollowRoomPhase();
         TryStartDebugBotReplay();
+    }
+
+    private void FollowRoomPhase()
+    {
+        if (Session.Started && Session.RoomPhase is { } phase && Plugin.Game.Mode == SessionMode.Peer &&
+            Plugin.Game.ActiveScenario is RoomDragonsongRun dragonsong && dragonsong.FollowPhase(phase) && !Plugin.Config.SuppressBgm)
+            Plugin.Game.World.PlayBgm(dragonsong.Phase.Bgm, dragonsong.Current.BgmSecondsAtStart);
     }
 
     private void OnGamePacketsReceived(GamePacketsMessage msg)

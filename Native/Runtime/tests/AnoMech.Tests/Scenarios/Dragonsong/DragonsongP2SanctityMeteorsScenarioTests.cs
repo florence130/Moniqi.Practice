@@ -82,14 +82,14 @@ public class DragonsongP2SanctityMeteorsScenarioTests
         var run = ScenarioRun.Execute(typeof(DragonsongP2SanctityMeteorsScenario), 0, 2026, new()
         {
             PlayerRole = PartyRole.CasterDps,
-            Takeovers = [new(23.4f, new(0, -10))],
+            Takeovers = [new(23.4f, new(0, -2))],
             StopAt = 26f,
             Probe = p =>
             {
                 if (!p.Crossed(25.5f)) return;
                 var player = p.Member(PartyRole.CasterDps)!;
                 Assert.That(player.HasConfirmedKnockbackImmunity, Is.False);
-                Assert.That(Vector3.Distance(player.Position, new(0, 0, -26)), Is.LessThan(.05f));
+                Assert.That(Vector3.Distance(player.Position, new(0, 0, -18)), Is.LessThan(.05f));
                 checkedPush = true;
             }
         });
@@ -100,6 +100,10 @@ public class DragonsongP2SanctityMeteorsScenarioTests
     [TestCase(2026)]
     [TestCase(37)]
     [TestCase(907)]
+    [TestCase(17)]
+    [TestCase(98)]
+    [TestCase(109)]
+    [TestCase(288)]
     public void EveryCometUsesItsOwnModelAndTheLivePreyPosition(int seed)
     {
         var checkedEffects = 0;

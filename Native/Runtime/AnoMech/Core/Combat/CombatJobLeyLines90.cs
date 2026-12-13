@@ -16,31 +16,45 @@ public sealed partial class CombatJobModelBridge
         internal bool Inside = true, Retired, Applied;
     }
     private readonly Dictionary<string, LeyLinesInput> leyLineInputs = [];
+    private readonly Dictionary<string, (LeyLinesInput Field, Vector3 Position)> pendingRetraces = [];
+    internal bool AwayFromOwnLeyLines => DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile100 &&
+        leyLineInputs.Values.Any(f => f.Applied && !f.Retired && !f.Inside);
     public string? DsrLeyLinesProfile { get; private set; }
     public object? DsrLeyLinesSnapshot => DsrLeyLinesProfile != null && transport is ICombatLeyLinesTransport native
         ? leyLineInputs.Values.Select(f => native.LeyLinesSnapshot(source, f.Instance)).ToArray() : null;
     internal bool IsSelectedLeyLines(CombatJobModelAction action, CombatJobActionMetadata? actionMetadata) =>
-        DsrLeyLinesProfile != null && action.Key == "LEY_LINES" && action.ActionId == CombatDsrLeyLinesRules.Action &&
+        DsrLeyLinesProfile != null && (action.Key == "LEY_LINES" && action.ActionId == CombatDsrLeyLinesRules.Action ||
+        DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile100 && action.Key == "RETRACE" && action.ActionId == CombatDsrLeyLinesRules.Retrace) &&
         action.Kind == "ability" && action.CastSeconds == 0 && action.DamagePotency == 0 && action.HealingPotency == 0 &&
-        CombatDsrLeyLinesRules.Metadata(actionMetadata);
+        CombatDsrLeyLinesRules.Metadata(actionMetadata, action.ActionId);
 
     private void ConfigureDsrLeyLines(string? selected, string selectedJob, int level, CombatHitSettlementContext? numeric,
         ICombatResolutionTransport native, CombatJobNativeData? data)
     {
         if (selected == null) return;
         CombatDsrLeyLinesRules.Validate(selected, selectedJob, level);
-        if (numeric?.ProfileId != CombatHitSettlement.Level90 || native is not ICombatLeyLinesTransport ||
+        if (numeric?.ProfileId != (level == 90 ? CombatHitSettlement.Level90 : CombatHitSettlement.Level100) || native is not ICombatLeyLinesTransport ||
             native is not ICombatJobStateTransport || !CombatDsrLeyLinesRules.Metadata(data?.Action(CombatDsrLeyLinesRules.Action)))
-            throw new InvalidOperationException("Selected Ley Lines requires original numerical90, metadata and owned ground transport.");
+            throw new InvalidOperationException("Selected Ley Lines requires matching numeric profile, metadata and owned ground transport.");
         DsrLeyLinesProfile = selected;
     }
 
     private object? PrepareDsrLeyLinesInput(CombatJobModelAction action, string sequence, IReadOnlyList<CombatActorToken> targets,
         bool healing, Vector3? position, ushort nativeSequence, CombatJobActionMetadata native)
     {
-        if (DsrLeyLinesProfile == null || action.Key != "LEY_LINES") return null;
+        if (DsrLeyLinesProfile == null || action.Key != "LEY_LINES" && !(DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile100 && action.Key == "RETRACE")) return null;
         if (!IsSelectedLeyLines(action, native) || !healing || targets.Count != 1 || targets[0] != source || position is not { } point)
             throw new InvalidOperationException("Ley Lines requires its actual ground-self input, not invented actor target permissions.");
+        if (action.ActionId == CombatDsrLeyLinesRules.Retrace)
+        {
+            var existing = leyLineInputs.Values.SingleOrDefault(f => f.Applied && !f.Retired);
+            var ground = (ICombatLeyLinesTransport)transport;
+            if (existing == null || !ground.LeyLinesGeometry(source, existing.Instance, out _) ||
+                !ground.ValidLeyLinesGround(source, action.ActionId, point, nativeSequence, localPlayer))
+                throw new InvalidOperationException("Retrace requires the current owned field and accepted ground position.");
+            pendingRetraces.Add(sequence, (existing, point));
+            return new { instance = existing.Instance, origin = existing.Origin };
+        }
         var field = new LeyLinesInput(sequence, Guid.NewGuid().ToString("N"), point);
         if (!((ICombatLeyLinesTransport)transport).PrepareLeyLines(source, field.Instance, point, nativeSequence, localPlayer))
             throw new InvalidOperationException("Ley Lines input did not match its current owned source and accepted native ground location/sequence.");
@@ -48,11 +62,19 @@ public sealed partial class CombatJobModelBridge
         return new { instance = field.Instance, inside = true };
     }
     private Vector3 DsrLeyLinesReleasePosition(string sequence, Vector3 fallback) =>
+        pendingRetraces.TryGetValue(sequence, out var move) ? move.Position :
         leyLineInputs.TryGetValue(sequence, out var field) ? field.Position : fallback;
     private bool OwnsDsrLeyLinesResource(JsonElement resource) => DsrLeyLinesProfile != null && resource.GetProperty("key").GetString() == "LEY_LINES";
 
     private void ConfirmDsrLeyLinesInput(string sequence)
     {
+        if (pendingRetraces.Remove(sequence, out var move))
+        {
+            if (!move.Field.Retired && nativeInputGlobals.GetValueOrDefault(sequence) != 0 &&
+                ((ICombatLeyLinesTransport)transport).MoveLeyLines(source, move.Field.Instance, move.Position))
+                SynchronizeDsrLeyLinesGeometry();
+            return;
+        }
         if (!leyLineInputs.TryGetValue(sequence, out var field)) return;
         if (field.Retired || !nativeInputGlobals.TryGetValue(sequence, out var receipt) || receipt == 0)
             throw new InvalidOperationException("Ley Lines cannot confirm without its original nonzero native ground response.");
@@ -96,13 +118,14 @@ public sealed partial class CombatJobModelBridge
             grant.GetProperty("sequence").GetString() != origin || grant.GetProperty("actionId").GetUInt32() != CombatDsrLeyLinesRules.Action)
             throw new InvalidOperationException("Ley Lines source application changed its original ground receipt or grant.");
         var original = new CombatJobConfirmedGrant(origin, CombatDsrLeyLinesRules.Action, CombatDsrLeyLinesRules.FieldStatus,
-            1, state.GetProperty("remaining").GetDouble(), grant.GetProperty("revision").GetInt64(), "self", [source], "LEY_LINES", 90, DsrLeyLinesProfile);
+            1, state.GetProperty("remaining").GetDouble(), grant.GetProperty("revision").GetInt64(), "self", [source], "LEY_LINES", profile.Level, DsrLeyLinesProfile);
         if (!native.ApplyLeyLines(source, field.Instance, original, receipt))
         { RetireDsrLeyLinesInput(origin); throw new InvalidOperationException("Ley Lines provider/haste status failed owned native confirmation."); }
         field.Applied = true;
     }
     private void RetireDsrLeyLinesInput(string sequence)
     {
+        pendingRetraces.Remove(sequence);
         if (!leyLineInputs.TryGetValue(sequence, out var field) || field.Retired) return;
         field.Retired = true;
         if (transport is ICombatLeyLinesTransport native) native.RetireLeyLines(source, field.Instance);
@@ -113,5 +136,8 @@ public sealed partial class CombatJobModelBridge
         }
     }
     private void ClearDsrLeyLines()
-    { foreach (var field in leyLineInputs.Values.ToArray()) RetireDsrLeyLinesInput(field.Origin); }
+    {
+        pendingRetraces.Clear();
+        foreach (var field in leyLineInputs.Values.ToArray()) RetireDsrLeyLinesInput(field.Origin);
+    }
 }

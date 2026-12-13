@@ -11,25 +11,34 @@ public sealed class DragoonKitTests
 {
     private static readonly DragoonKit Kit = new();
 
-    [TestCase(36954u, true, false, 61)]
-    [TestCase(25771u, true, false, 65)]
-    [TestCase(3554u, true, true, 58)]
-    [TestCase(3554u, true, false, 53)]
-    [TestCase(3554u, false, false, 0)]
-    [TestCase(3556u, false, true, 22)]
-    [TestCase(3556u, true, true, 58)]
-    [TestCase(36955u, true, false, 53)]
-    [TestCase(25772u, true, true, 58)]
-    [TestCase(25772u, true, false, 53)]
-    [TestCase(7397u, true, false, 16)]
-    [TestCase(16477u, true, false, 33)]
-    [TestCase(75u, false, false, 0)]
-    [TestCase(16479u, false, false, 0)]
-    [TestCase(36952u, true, false, 0)]
-    public void Level100BonusPercentMatchesRetail(uint actionId, bool combo, bool positional, int expected)
+    [TestCase(36954u, true, 61)]
+    [TestCase(25771u, true, 65)]
+    [TestCase(3554u, true, 58)]
+    [TestCase(3554u, false, 22)]
+    [TestCase(3556u, false, 22)]
+    [TestCase(3556u, true, 58)]
+    [TestCase(36955u, true, 53)]
+    [TestCase(25772u, true, 58)]
+    [TestCase(7397u, true, 16)]
+    [TestCase(16477u, true, 33)]
+    [TestCase(75u, false, 0)]
+    [TestCase(16479u, false, 0)]
+    [TestCase(36952u, true, 0)]
+    public void Level100BonusPercentMatchesRetail(uint actionId, bool combo, int expected)
     {
         var potency = Kit.Find(actionId, 100)!.PotencyAt(100)!.Value;
-        Assert.That(potency.BonusPercent(potency.Resolve(combo, positional)), Is.EqualTo(expected));
+        Assert.That(potency.BonusPercent(potency.Resolve(combo)), Is.EqualTo(expected));
+    }
+
+    [TestCase(88u, 70, 140, 260)]
+    [TestCase(3554u, 80, 140, 300)]
+    [TestCase(3556u, 90, 140, 300)]
+    [TestCase(25772u, 100, 180, 340)]
+    public void PositionalPotencyRequiresTheRealComboForItsComboTier(uint id, int level, int ordinary, int combo)
+    {
+        var potency = Kit.Find(id, level)!.PotencyAt(level)!.Value;
+        Assert.That(potency.Resolve(false), Is.EqualTo(ordinary));
+        Assert.That(potency.Resolve(true), Is.EqualTo(combo));
     }
 
     [Test]
@@ -72,16 +81,6 @@ public sealed class DragoonKitTests
     [TestCase(7549u, 1195, false)]
     public void PredictedStatusesMatchRetail(uint actionId, int statusId, bool predicted)
         => Assert.That(Kit.Find(actionId, 100)!.Grants.Single(g => g.StatusId == statusId).Predicted, Is.EqualTo(predicted));
-
-    // Target at the origin facing south (+Z); the caster's position is the one at request time.
-    [TestCase(Positional.Rear, 0f, -3f, false, true)]
-    [TestCase(Positional.Rear, 3f, 0f, false, false)]
-    [TestCase(Positional.Flank, 3f, 0f, false, true)]
-    [TestCase(Positional.Flank, 0f, 3f, false, false)]
-    [TestCase(Positional.Rear, 0f, 3f, true, true)]
-    public void PositionalUsesRequestPose(Positional wanted, float x, float z, bool trueNorth, bool expected)
-        => Assert.That(PlayerTargeting.PositionalHit(wanted,
-            new PlayerTargeting.Pose(new System.Numerics.Vector3(x, 0, z), System.Numerics.Vector3.Zero, 0f, trueNorth)), Is.EqualTo(expected));
 
     [Test]
     public void Level90HasNoLevel92PlusActions()

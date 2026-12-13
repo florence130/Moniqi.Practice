@@ -1,0 +1,28 @@
+{
+  "scope": "Community reference candidates, not CN native validation",
+  "checkedUtc": "2026-10-25",
+  "level90": {
+    "mainBase": 390,
+    "subBase": 400,
+    "divisor": 1900,
+    "healingNumeratorCandidate": 569,
+    "healingDenominatorCandidate": 1522,
+    "healingPercentCandidate": "truncate(569 * (Mind - 390) / 1522) + 100",
+    "coefficientSource": "https://github.com/kuwoyuki/heal-potency-calc/commit/7686e5c5d7153bc0d8a23694dc0e60cc4c689612",
+    "sourceDate": "2022-08-19",
+    "sourceRevision": "f4051d2c978f6f7d7f9de1876e3b014fa90d6a06",
+    "license": "No license file found; mathematical facts only, no source copied",
+    "limitations": ["No original measurement dataset or coefficient derivation is linked", "Calculator still uses determination coefficient 130 rather than modern 140", "No reference vector tests present", "Not independently confirmed for installed CN build"]
+  },
+  "level80": { "mainBase": 340, "numerator": 100, "denominator": 304,
+    "source": "https://www.akhmorning.com/allagan-studies/how-to-be-a-math-wizard/shadowbringers/functions/" },
+  "localSheetMapping": {
+    "ParamGrow90.BaseSpeed": 400,
+    "ParamGrow90.LevelModifier": 1900,
+    "mainBase390": "Not present as a named field in the typed local ParamGrow export; external level tables supply 390. Do not relabel BaseSpeed as main base.",
+    "independentModernLevelTable": "https://github.com/xivintheshell/xivintheshell/blob/52d8a66e74cec15ed60137d8bfb41909cc516add/src/Game/XIVMath.ts",
+    "independentModernTableLicense": "MIT; no source copied"
+  },
+  "nativeValidated": false,
+  "nextEvidence": "Obtain current synchronized Mind, magic weapon damage, actual level, DET, crit and trait/buff state; compare several ordinary direct-heal responses with candidate floor orders. The historical 10423 sample alone cannot distinguish coefficients or calibrate all jobs."
+}

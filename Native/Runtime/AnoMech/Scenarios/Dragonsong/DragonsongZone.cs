@@ -63,7 +63,8 @@ public sealed class DragonsongZone : IZone
     private static Phase Environment(string name, byte? weather, ushort bgm, uint? layoutArg1, uint? layoutArg2, uint? map)
         => new(Instance, name, weather, bgm, world =>
         {
-            world.Numbers = Plugin.Config.DragonsongRealDamage ? DragonsongNumbers.For(name, DragonsongFight.Of(world)) : null;
+            // The room replays mechanics on the host. Local numeric combat requires a confirmed solo profile.
+            world.Numbers = (world.SimEvents.Listener is Multiplayer.RoomDragonsongCombatRun || world.SimEvents.Listener is not Multiplayer.RoomDragonsongRun && Plugin.Config.DragonsongRealDamage) ? DragonsongNumbers.For(name, DragonsongFight.Of(world)) : null;
             if (layoutArg1 is { } a1 && layoutArg2 is { } a2) world.Map.DirectorUpdate(LayoutUpdate, a1, a2);
             if (map is { } m) world.Map.DirectorUpdate(MapChange, m);
         });

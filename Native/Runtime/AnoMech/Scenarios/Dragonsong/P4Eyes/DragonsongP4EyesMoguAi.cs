@@ -71,6 +71,8 @@ public sealed class DragonsongP4EyesMoguAi : IScenarioAi<DragonsongP4EyesState>
         initialSlots.CopyTo(slotOwner, 0);
         var ai = new AiManager(world);
 
+        world.Teaching.Explain(ColorsAt, 4f, "双龙眼 · 初始连线", "红线或蓝线。", role =>
+            (state.InitialRed.Contains(role) ? "你起手是红线。" : "你起手是蓝线。") + "和搭档换色，准备撞球。");
         ai.Move(0f, () => ByRole(_ => DragonsongEyeSouls.Stack), sprint: true);
         ai.Move(DragonsongEyeSouls.ReleaseAt + .3f, () => ByRole(role => Wait[role]));
 

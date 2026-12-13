@@ -20,7 +20,7 @@ public sealed partial class ClientCombatRuntime
 
     private static bool DsrSelfCenteredCircle(Fight? fight, CombatJobActionMetadata metadata) =>
         fight is { SourceOwnsActions: true, SourceOwnsP1Support: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase) &&
-        metadata is { Range: 0, CanTargetSelf: true, CastType: 2, EffectRange: > 0 };
+        metadata.IsSelfCenteredCircle;
 
     internal CombatJobModelAction? P6TwoTargetAction(SimCharacter source, SimEnemy primary, CombatJobModelBridge model,
         CombatJobModelAction? chosen, Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> held)

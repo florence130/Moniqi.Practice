@@ -239,7 +239,10 @@ internal sealed unsafe partial class BattleCharas : IBattleCharas, ICombatPetReg
         common.ClassJobId = preset.ClassJob;
         common.Position = placement.Position;
         common.Rotation = MathUtil.QuantizeRotation(MathUtil.NormalizeRotation(placement.Rotation));
-        WriteCustomize(ref common.CustomizeData);
+        if (preset.UseTataruAppearance)
+            TataruCustomize.CopyTo(new Span<byte>(&packet.Common.CustomizeData, sizeof(CustomizeData)));
+        else
+            WriteCustomize(ref common.CustomizeData);
         WriteEquipment(&packet, preset, Plugin.DataManager.GetExcelSheet<Item>());
         // SpawnPlayerPacket.Common (+0x20) . _name (+0x232, 32 bytes)
         GameObjectHelper.WriteName((byte*)&packet + 0x20 + 0x232, 32, preset.Name);
@@ -259,6 +262,10 @@ internal sealed unsafe partial class BattleCharas : IBattleCharas, ICombatPetReg
         entityId = id;
         return BattleCharaProxy.ForSlot(idx);
     }
+
+    // ENpcBase 1003785 in CustomizeData field order.
+    internal static ReadOnlySpan<byte> TataruCustomize =>
+        [3, 1, 1, 25, 6, 3, 4, 1, 177, 116, 115, 0, 0, 0, 0, 116, 2, 2, 1, 128, 41, 50, 1, 50, 4, 185];
 
     private static void WriteCustomize(ref CustomizeData c)
     {

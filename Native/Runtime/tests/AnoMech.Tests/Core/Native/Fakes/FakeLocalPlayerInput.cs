@@ -6,13 +6,23 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 namespace AnoMech.Tests;
 
 // Nobody at the keyboard, unless a test holds a movement key.
-internal sealed class FakeLocalPlayerInput : ILocalPlayerInput
+internal sealed class FakeLocalPlayerInput : ILocalPlayerInput, IPlayerGroundActionReadback
 {
     public event Action<ActionType, uint, ulong>? ActionExecuted { add { } remove { } }
 
+    internal (ushort Sequence, uint Action, System.Numerics.Vector3 Point)? AcceptedGroundAction { get; set; }
+    public bool TryGetGroundAction(ushort sequence, uint action, out System.Numerics.Vector3 position)
+    {
+        position = default;
+        if (AcceptedGroundAction is not { } accepted || accepted.Sequence != sequence || accepted.Action != action) return false;
+        position = accepted.Point;
+        return true;
+    }
+
     public bool MovementInputActive { get; set; }
     public bool IsJumping => false;
-    public bool IsAutoAttacking => false;
+    public ulong AutoAttackTargetId { get; set; }
+    public bool IsAutoAttacking => AutoAttackTargetId != 0;
     public bool PollActionUsed() => false;
     public bool PollCancelCast() => false;
     public IReadOnlyCollection<(uint ActionId, ActionType Type)> RecentActions => [];

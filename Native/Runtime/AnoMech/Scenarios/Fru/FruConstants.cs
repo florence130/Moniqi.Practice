@@ -28,6 +28,8 @@ public static class FruConstants
 
     public static class WeatherId
     {
+        // Territory 1238's resting weather, also observed on entry from the inn.
+        public const byte Fatebreaker = 2;
         public const byte Usurper = 35;
         public const byte Oracle = 105;
         // Ultimate Relativity and Crystallize Time, while time is stopped.
@@ -38,7 +40,9 @@ public static class FruConstants
 
     public static class BgmId
     {
+        public const ushort Fatebreaker = 20134;
         public const ushort Usurper = 20135;
+        public const ushort Ice = 20136;
         public const ushort Oracle = 20105;
         public const ushort OracleAndUsurper = 20137;
         public const ushort Pandora = 20099;
@@ -48,6 +52,7 @@ public static class FruConstants
     public static class MapEffect
     {
         public const byte P2Platform = 23;
+        public const uint P2PlatformReveal = 0x00020001;
         // The P3/P4 stage controller.
         public const byte OracleStage = 40;
         // UNVERIFIED what it draws: shown through P3, switched for Apocalypse.
@@ -55,6 +60,9 @@ public static class FruConstants
         public const uint OracleFloorApocalypse = 0x00200010;
         public const uint OracleFloorAfterApocalypse = 0x00080001;
         public const byte PandoraArena = 47;
+        // CN SGB timeline order: crystal_hide / crystal_hide2_a and monitor_on / monitor_on_a.
+        public const uint FragmentFusionFade = 0x00100004;
+        public const uint PandoraMonitorReveal = 0x00020001;
 
         public const uint FreezeFloor = 0x00200010;
         public const uint ThawFloor = 0x00400001;
@@ -111,6 +119,7 @@ public static class FruConstants
         public const uint OracleP4 = 17835;
         public const uint DrachenWanderer = 17836;
         public const uint SorrowsHourglassP4 = 17837;
+        public const uint GuardianOfEden = 17838;
         public const uint Pandora = 17839;
         public const uint FragmentOfFate = 17841;
         public const uint VisionOfRyne = 17844;
@@ -139,10 +148,12 @@ public static class FruConstants
         public const uint Ryne = 9829;
         public const uint Gaia = 9830;
         public const uint Usurper = 12809;
+        public const uint RyneAndGaia = 13699;
         public const uint UsurperAndOracle = 13700;
         public const uint HolyLight = 9318;
         public const uint FrozenMirror = 13554;
         public const uint FragmentOfFate = 13559;
+        public const uint GuardianOfEden = 9814;
         public const uint Pandora = 13561;
     }
 
@@ -429,6 +440,7 @@ public static class FruConstants
         public const uint DragonPuddle = 0x1EBD41;
         public const uint ApocalypseLight = 0x1EB0FF;
         public const uint ExalineSeam = 0x1EBBF7;
+        public const uint EternalIceFragment = 0x1EBBF8;
     }
 
     public static class TimelineId

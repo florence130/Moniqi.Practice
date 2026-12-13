@@ -45,19 +45,33 @@ public sealed partial class DragonsongP1KnightsScenario
             if (earliestPull.HasValue) world.Announce("开战！");
             mechanics!.Run(() => Schedule(world, selectedAi, actorsReady));
         }
-        void TimedPull()
+        void TimedPull(System.Action spawn)
         {
             if (earliestPull is { } due && due > world.Events.Elapsed)
             {
                 PreparationPending = true;
-                mechanics!.Run(() => DragonsongPullCountdown.WaitForPull(world, due, SpawnActors, () => Pull(true)));
+                mechanics!.Run(() => DragonsongPullCountdown.WaitForPull(world, due, spawn, () => Pull(true)));
             }
-            else Pull(false);
+            else if (ready == null) Pull(false);
+            else
+            {
+                mechanics!.Run(spawn);
+                Pull(true);
+            }
         }
         if (ready == null)
         {
-            TimedPull();
+            TimedPull(SpawnActors);
             return;
+        }
+        mechanics!.Run(() => SpawnKnights(false));
+        var first = adelphel;
+        var second = grinnaux;
+        void ActivateKnights()
+        {
+            ActivateOpeningBoss(first);
+            ActivateOpeningBoss(second);
+            FinishSpawn();
         }
         var originalWorld = world;
         var context = world.DamageContext;
@@ -105,15 +119,17 @@ public sealed partial class DragonsongP1KnightsScenario
                     PreparationPending = true;
                     mechanics!.Run(() =>
                     {
-                        SpawnActors();
+                        ActivateKnights();
                         fight.WaitForOpeningCast(world, () => Pull(true), earliestPull);
                     });
                 }
-                else TimedPull();
+                else TimedPull(ActivateKnights);
             }
             else if (!current || world.Events.Elapsed >= deadline)
             {
                 CancelPreparation();
+                first?.Despawn();
+                second?.Despawn();
                 PreparationFailed = true;
                 world.Fail("P1: party preparation did not finish; the encounter was not pulled.", freeze: true);
             }

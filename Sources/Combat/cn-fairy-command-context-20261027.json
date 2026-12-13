@@ -1,0 +1,1100 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 16537,
+      "Name": "\u4ED9\u5149\u7684\u4F4E\u8BED",
+      "ActionCategory": 4,
+      "ClassJob": 28,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 600,
+        "ClassJobLevel": 20,
+        "CastType": 1,
+        "EffectRange": 0,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 40,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 15,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u547D\u4EE4\u5C0F\u4ED9\u5973\u53D1\u52A8\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u4ED9\u5149\u7684\u4F4E\u8BED\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E\u003Cif([gnum68==28],\u003Cif([gnum72\u003E=80],\u70BD\u5929\u4F7F\u540C\u884C\u65F6\uFF0C\u547D\u4EE4\u70BD\u5929\u4F7F\u53D1\u52A8\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5929\u4F7F\u7684\u4F4E\u8BED\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E,)\u003E,)\u003E\u003Cbr\u003E\u6301\u7EED\u6062\u590D\u5468\u56F4\u961F\u5458\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E80\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E21\u79D2\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum68==28],\u003Cif([gnum72\u003E=80],\u5C0F\u4ED9\u5973\u6216\u70BD\u5929\u4F7F,\u5C0F\u4ED9\u5973)\u003E,\u5C0F\u4ED9\u5973)\u003E\u5904\u4E8E\u540C\u884C\u72B6\u6001"
+    },
+    {
+      "Id": 803,
+      "Name": "\u4ED9\u5149\u7684\u4F4E\u8BED",
+      "ActionCategory": 4,
+      "ClassJob": 4294967295,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 0,
+        "ClassJobLevel": 20,
+        "CastType": 2,
+        "EffectRange": 20,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 0,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u6301\u7EED\u6062\u590D\u5468\u56F4\u961F\u5458\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E80\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E21\u79D2\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(506)\u003E\u003Cedgecolortype(507)\u003E\u203B\u8BE5\u6280\u80FD\u65E0\u6CD5\u8BBE\u7F6E\u5230\u70ED\u952E\u680F\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E"
+    },
+    {
+      "Id": 16550,
+      "Name": "\u5929\u4F7F\u7684\u4F4E\u8BED",
+      "ActionCategory": 4,
+      "ClassJob": 4294967295,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 0,
+        "ClassJobLevel": 80,
+        "CastType": 2,
+        "EffectRange": 20,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 0,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u6301\u7EED\u6062\u590D\u5468\u56F4\u961F\u5458\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E80\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E21\u79D2\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(506)\u003E\u003Cedgecolortype(507)\u003E\u203B\u8BE5\u6280\u80FD\u65E0\u6CD5\u8BBE\u7F6E\u5230\u70ED\u952E\u680F\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E"
+    },
+    {
+      "Id": 16538,
+      "Name": "\u5F02\u60F3\u7684\u5E7B\u5149",
+      "ActionCategory": 4,
+      "ClassJob": 28,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 1200,
+        "ClassJobLevel": 40,
+        "CastType": 1,
+        "EffectRange": 0,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 40,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 22,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u547D\u4EE4\u5C0F\u4ED9\u5973\u53D1\u52A8\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5F02\u60F3\u7684\u5E7B\u5149\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E\u003Cif([gnum68==28],\u003Cif([gnum72\u003E=80],\u70BD\u5929\u4F7F\u540C\u884C\u65F6\uFF0C\u547D\u4EE4\u70BD\u5929\u4F7F\u53D1\u52A8\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u70BD\u5929\u7684\u5E7B\u5149\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E,)\u003E,)\u003E\u003Cbr\u003E\u4E00\u5B9A\u65F6\u95F4\u5185\u5468\u56F4\u961F\u5458\u53D1\u52A8\u6CBB\u7597\u9B54\u6CD5\u7684\u6CBB\u7597\u91CF\u63D0\u9AD810%\uFF0C\u53D7\u5230\u7684\u9B54\u6CD5\u4F24\u5BB3\u51CF\u8F7B5%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E20\u79D2\u003Cbr\u003E\u5C0F\u4ED9\u5973\u7684\u5F02\u60F3\u7684\u5E7B\u5149\u65E0\u6CD5\u4E0E\u70BD\u5929\u4F7F\u7684\u70BD\u5929\u7684\u5E7B\u5149\u6548\u679C\u5171\u5B58\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum68==28],\u003Cif([gnum72\u003E=80],\u5C0F\u4ED9\u5973\u6216\u70BD\u5929\u4F7F,\u5C0F\u4ED9\u5973)\u003E,\u5C0F\u4ED9\u5973)\u003E\u5904\u4E8E\u540C\u884C\u72B6\u6001"
+    },
+    {
+      "Id": 805,
+      "Name": "\u5F02\u60F3\u7684\u5E7B\u5149",
+      "ActionCategory": 4,
+      "ClassJob": 4294967295,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 0,
+        "ClassJobLevel": 40,
+        "CastType": 2,
+        "EffectRange": 30,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 0,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": true,
+        "LogCastMessage": true
+      },
+      "Description": "\u4E00\u5B9A\u65F6\u95F4\u5185\u5468\u56F4\u961F\u5458\u53D1\u52A8\u6CBB\u7597\u9B54\u6CD5\u7684\u6CBB\u7597\u91CF\u63D0\u9AD810%\uFF0C\u53D7\u5230\u7684\u9B54\u6CD5\u4F24\u5BB3\u51CF\u8F7B5%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E20\u79D2\u003Cbr\u003E\u65E0\u6CD5\u4E0E\u70BD\u5929\u4F7F\u7684\u70BD\u5929\u7684\u5E7B\u5149\u6548\u679C\u5171\u5B58\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(506)\u003E\u003Cedgecolortype(507)\u003E\u203B\u8BE5\u6280\u80FD\u65E0\u6CD5\u8BBE\u7F6E\u5230\u70ED\u952E\u680F\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E"
+    },
+    {
+      "Id": 16551,
+      "Name": "\u70BD\u5929\u7684\u5E7B\u5149",
+      "ActionCategory": 4,
+      "ClassJob": 4294967295,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 0,
+        "ClassJobLevel": 80,
+        "CastType": 2,
+        "EffectRange": 30,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 0,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": true,
+        "LogCastMessage": true
+      },
+      "Description": "\u4E00\u5B9A\u65F6\u95F4\u5185\u5468\u56F4\u961F\u5458\u53D1\u52A8\u6CBB\u7597\u9B54\u6CD5\u7684\u6CBB\u7597\u91CF\u63D0\u9AD810%\uFF0C\u53D7\u5230\u7684\u9B54\u6CD5\u4F24\u5BB3\u51CF\u8F7B5%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E20\u79D2\u003Cbr\u003E\u65E0\u6CD5\u4E0E\u5C0F\u4ED9\u5973\u7684\u5F02\u60F3\u7684\u5E7B\u5149\u6548\u679C\u5171\u5B58\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(506)\u003E\u003Cedgecolortype(507)\u003E\u203B\u8BE5\u6280\u80FD\u65E0\u6CD5\u8BBE\u7F6E\u5230\u70ED\u952E\u680F\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E"
+    },
+    {
+      "Id": 16543,
+      "Name": "\u5F02\u60F3\u7684\u7965\u5149",
+      "ActionCategory": 4,
+      "ClassJob": 28,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 600,
+        "ClassJobLevel": 76,
+        "CastType": 1,
+        "EffectRange": 0,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 40,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 12,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u547D\u4EE4\u5C0F\u4ED9\u5973\u53D1\u52A8\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5F02\u60F3\u7684\u7965\u5149\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E\u003Cbr\u003E\u6062\u590D\u81EA\u8EAB\u53CA\u5468\u56F4\u961F\u5458\u7684\u4F53\u529B\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E320\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u5C0F\u4ED9\u5973\u5904\u4E8E\u540C\u884C\u72B6\u6001"
+    },
+    {
+      "Id": 16544,
+      "Name": "\u5F02\u60F3\u7684\u7965\u5149",
+      "ActionCategory": 4,
+      "ClassJob": 4294967295,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 0,
+        "ClassJobLevel": 76,
+        "CastType": 2,
+        "EffectRange": 20,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 0,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u6062\u590D\u5468\u56F4\u961F\u5458\u7684\u4F53\u529B\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E320\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(506)\u003E\u003Cedgecolortype(507)\u003E\u203B\u8BE5\u6280\u80FD\u65E0\u6CD5\u8BBE\u7F6E\u5230\u70ED\u952E\u680F\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E"
+    },
+    {
+      "Id": 7437,
+      "Name": "\u4EE5\u592A\u5951\u7EA6",
+      "ActionCategory": 4,
+      "ClassJob": 28,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 30,
+        "ClassJobLevel": 70,
+        "CastType": 1,
+        "EffectRange": 0,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 77,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 6,
+        "AdditionalCooldownGroup": 0,
+        "Range": 30,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": true,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u547D\u4EE4\u53EC\u5524\u51FA\u7684\u5C0F\u4ED9\u5973\u5BF9\u81EA\u8EAB\u6216\u4E00\u540D\u961F\u5458\u53D1\u52A8\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5F02\u60F3\u7684\u878D\u5149\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E\u518D\u6B21\u53D1\u52A8\u65F6\u5219\u53D6\u6D88\u8BE5\u72B6\u6001\u003Cbr\u003E\u6301\u7EED\u6062\u590D\u76EE\u6807\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E300\u003Cbr\u003E\u53D1\u52A8\u540E\u6301\u7EED\u6D88\u8017\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5F02\u60F3\u4EE5\u592A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E10\u70B9\u003Cbr\u003E\u6062\u590D\u6548\u679C\u5728\u76EE\u6807\u4E0E\u5C0F\u4ED9\u5973\u7684\u8DDD\u79BB\u8D85\u8FC730\u7C73\u65F6\u65E0\u6548\u003Cbr\u003E\u4E14\u5C0F\u4ED9\u5973\u65E0\u6CD5\u8FDB\u884C\u5176\u4ED6\u884C\u52A8\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u5C0F\u4ED9\u5973\u5904\u4E8E\u540C\u884C\u72B6\u6001\uFF0C\u4E14\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5F02\u60F3\u4EE5\u592A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E10\u70B9\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5F02\u60F3\u4EE5\u592A\u83B7\u5F97\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u81EA\u8EAB\u5904\u4E8E\u6218\u6597\u72B6\u6001\uFF0C\u003Cif([gnum68==28],\u003Cif([gnum72\u003E=80],\u5C0F\u4ED9\u5973\u6216\u70BD\u5929\u4F7F,\u5C0F\u4ED9\u5973)\u003E,\u5C0F\u4ED9\u5973)\u003E\u5904\u4E8E\u540C\u884C\u72B6\u6001\uFF0C\u6D88\u8017\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u4EE5\u592A\u8D85\u6D41\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u7684\u6280\u80FD\u6210\u529F\u751F\u6548"
+    },
+    {
+      "Id": 7438,
+      "Name": "\u5F02\u60F3\u7684\u878D\u5149",
+      "ActionCategory": 4,
+      "ClassJob": 4294967295,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 0,
+        "ClassJobLevel": 70,
+        "CastType": 1,
+        "EffectRange": 0,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 0,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 0,
+        "AdditionalCooldownGroup": 0,
+        "Range": 37,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": false,
+        "CanTargetParty": true,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u6301\u7EED\u6062\u590D\u76EE\u6807\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E300\u003Cbr\u003E\u53D1\u52A8\u540E\u6301\u7EED\u6D88\u8017\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5F02\u60F3\u4EE5\u592A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E10\u70B9\u003Cbr\u003E\u6062\u590D\u6548\u679C\u5728\u76EE\u6807\u4E0E\u5C0F\u4ED9\u5973\u7684\u8DDD\u79BB\u8D85\u8FC730\u7C73\u65F6\u65E0\u6548\u003Cbr\u003E\u4E14\u5C0F\u4ED9\u5973\u65E0\u6CD5\u8FDB\u884C\u5176\u4ED6\u884C\u52A8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(506)\u003E\u003Cedgecolortype(507)\u003E\u203B\u8BE5\u6280\u80FD\u65E0\u6CD5\u8BBE\u7F6E\u5230\u70ED\u952E\u680F\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E"
+    },
+    {
+      "Id": 7869,
+      "Name": "\u878D\u5149\u89E3\u9664",
+      "ActionCategory": 4,
+      "ClassJob": 0,
+      "ClassJobCategory": 29,
+      "Fields": {
+        "PrimaryCostValue": 0,
+        "Cast100ms": 0,
+        "Recast100ms": 10,
+        "ClassJobLevel": 70,
+        "CastType": 1,
+        "EffectRange": 0,
+        "PrimaryCostType": 0,
+        "SecondaryCostType": 40,
+        "ExtraCastTime100ms": 0,
+        "CooldownGroup": 2,
+        "AdditionalCooldownGroup": 0,
+        "Range": 0,
+        "DeadTargetBehaviour": 0,
+        "CanTargetSelf": true,
+        "CanTargetParty": false,
+        "CanTargetAlliance": false,
+        "CanTargetHostile": false,
+        "CanTargetAlly": false,
+        "TargetArea": false,
+        "CanTargetOwnPet": false,
+        "CanTargetPartyPet": false,
+        "NeedToFaceTarget": false,
+        "LogCastMessage": true
+      },
+      "Description": "\u5C06\u5F02\u60F3\u7684\u878D\u5149\u72B6\u6001\u89E3\u9664"
+    }
+  ],
+  "Pets": [
+    {
+      "Id": 1,
+      "Name": "\u7EFF\u5B9D\u77F3\u517D",
+      "Abilities": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": true
+    },
+    {
+      "Id": 6,
+      "Name": "\u671D\u65E5\u5C0F\u4ED9\u5973",
+      "Abilities": [
+        803,
+        805,
+        7438,
+        16544
+      ],
+      "AutoAction": 802,
+      "NonCombatSummon": true
+    },
+    {
+      "Id": 7,
+      "Name": "\u5915\u6708\u5C0F\u4ED9\u5973",
+      "Abilities": [
+        803,
+        805,
+        7438,
+        16544
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": true
+    },
+    {
+      "Id": 10,
+      "Name": "\u4E9A\u7075\u795E\u5DF4\u54C8\u59C6\u7279",
+      "Abilities": [
+        7428,
+        0,
+        7449,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": false
+    },
+    {
+      "Id": 14,
+      "Name": "\u4E9A\u7075\u795E\u4E0D\u6B7B\u9E1F",
+      "Abilities": [
+        16519,
+        0,
+        16518,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": false
+    },
+    {
+      "Id": 15,
+      "Name": "\u70BD\u5929\u4F7F",
+      "Abilities": [
+        16550,
+        16551,
+        16547,
+        0
+      ],
+      "AutoAction": 16548,
+      "NonCombatSummon": true
+    },
+    {
+      "Id": 18,
+      "Name": "\u540E\u5F0F\u81EA\u8D70\u4EBA\u5076",
+      "Abilities": [
+        0,
+        0,
+        16503,
+        25787
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": false
+    },
+    {
+      "Id": 23,
+      "Name": "\u5B9D\u77F3\u517D",
+      "Abilities": [
+        25841,
+        25842,
+        0,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": true
+    },
+    {
+      "Id": 24,
+      "Name": "\u7EA2\u5B9D\u77F3\u517D",
+      "Abilities": [
+        0,
+        0,
+        25843,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": false
+    },
+    {
+      "Id": 25,
+      "Name": "\u9EC4\u5B9D\u77F3\u517D",
+      "Abilities": [
+        0,
+        0,
+        25844,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": false
+    },
+    {
+      "Id": 26,
+      "Name": "\u7EFF\u5B9D\u77F3\u517D",
+      "Abilities": [
+        0,
+        0,
+        25845,
+        0
+      ],
+      "AutoAction": 0,
+      "NonCombatSummon": false
+    }
+  ],
+  "PetActions": [
+    {
+      "Id": 9,
+      "Name": "\u7A81\u98CE",
+      "Pet": 1,
+      "Action": 637
+    },
+    {
+      "Id": 10,
+      "Name": "\u5439\u98DE",
+      "Pet": 1,
+      "Action": 638
+    },
+    {
+      "Id": 11,
+      "Name": "\u4E0B\u884C\u7A81\u98CE",
+      "Pet": 1,
+      "Action": 639
+    },
+    {
+      "Id": 12,
+      "Name": "\u7EFF\u5B9D\u77F3\u4E4B\u5149",
+      "Pet": 1,
+      "Action": 640
+    },
+    {
+      "Id": 32,
+      "Name": "\u65E5\u5149\u7684\u62E5\u62B1",
+      "Pet": 6,
+      "Action": 802
+    },
+    {
+      "Id": 33,
+      "Name": "\u65E5\u5149\u7684\u4F4E\u8BED",
+      "Pet": 6,
+      "Action": 803
+    },
+    {
+      "Id": 34,
+      "Name": "\u5F02\u60F3\u7684\u76DF\u5149",
+      "Pet": 6,
+      "Action": 804
+    },
+    {
+      "Id": 35,
+      "Name": "\u5F02\u60F3\u7684\u5E7B\u5149",
+      "Pet": 6,
+      "Action": 805
+    },
+    {
+      "Id": 36,
+      "Name": "\u6708\u5149\u7684\u62E5\u62B1",
+      "Pet": 7,
+      "Action": 806
+    },
+    {
+      "Id": 37,
+      "Name": "\u6708\u5149\u7684\u6C89\u9ED8",
+      "Pet": 7,
+      "Action": 807
+    },
+    {
+      "Id": 38,
+      "Name": "\u5F02\u60F3\u7684\u67D4\u5149",
+      "Pet": 7,
+      "Action": 810
+    },
+    {
+      "Id": 39,
+      "Name": "\u5F02\u60F3\u7684\u6D41\u5149",
+      "Pet": 7,
+      "Action": 811
+    },
+    {
+      "Id": 42,
+      "Name": "",
+      "Pet": 10,
+      "Action": 7428
+    },
+    {
+      "Id": 43,
+      "Name": "",
+      "Pet": 10,
+      "Action": 7449
+    }
+  ],
+  "Names": [
+    {
+      "Id": 1398,
+      "Name": "\u671D\u65E5\u5C0F\u4ED9\u5973"
+    },
+    {
+      "Id": 1400,
+      "Name": "\u9EC4\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 1401,
+      "Name": "\u7EFF\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 2095,
+      "Name": "\u7425\u73C0\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 4149,
+      "Name": "\u7EA2\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 4392,
+      "Name": "\u9ED1\u66DC\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 5478,
+      "Name": "\u7EA2\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 5978,
+      "Name": "\u6708\u957F\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 6145,
+      "Name": "\u9ED1\u66DC\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 7243,
+      "Name": "\u5B54\u96C0\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 9350,
+      "Name": "\u6708\u957F\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 10010,
+      "Name": "\u6708\u957F\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 10261,
+      "Name": "\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 11440,
+      "Name": "\u539F\u578B\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 11671,
+      "Name": "\u6A44\u6984\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 11672,
+      "Name": "\u91D1\u7EFF\u5B9D\u77F3\u517D"
+    },
+    {
+      "Id": 14791,
+      "Name": "\u8D1F\u9685\u5B9D\u77F3\u517D"
+    }
+  ],
+  "Models": [
+    {
+      "Id": 1008,
+      "Model": 407
+    },
+    {
+      "Id": 7464,
+      "Model": 407
+    },
+    {
+      "Id": 13498,
+      "Model": 411
+    },
+    {
+      "Id": 14744,
+      "Model": 411
+    },
+    {
+      "Id": 14745,
+      "Model": 411
+    }
+  ],
+  "Statuses": [
+    {
+      "Id": 315,
+      "Name": "\u4ED9\u5149\u7684\u4F4E\u8BED",
+      "Description": "\u4F53\u529B\u4F1A\u968F\u65F6\u95F4\u9010\u6E10\u6062\u590D",
+      "NumericFields": {
+        "RowOffset": 78146,
+        "RowId": 315,
+        "Icon": 212826,
+        "ParamModifier": 10,
+        "Log": 0,
+        "Unknown0": 0,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 5,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": true,
+        "InflictedByActor": false,
+        "IsPermanent": false,
+        "NoLogVfx": false,
+        "Unknown5": true,
+        "CanStatusOff": false,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    },
+    {
+      "Id": 317,
+      "Name": "\u5F02\u60F3\u7684\u5E7B\u5149",
+      "Description": "\u53D1\u52A8\u6CBB\u7597\u9B54\u6CD5\u7684\u6CBB\u7597\u91CF\u63D0\u9AD8\uFF0C\u4E14\u53D7\u5230\u9B54\u6CD5\u653B\u51FB\u7684\u4F24\u5BB3\u51CF\u5C11",
+      "NumericFields": {
+        "RowOffset": 78318,
+        "RowId": 317,
+        "Icon": 212828,
+        "ParamModifier": 20,
+        "Log": 0,
+        "Unknown0": 68,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 0,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": true,
+        "InflictedByActor": false,
+        "IsPermanent": false,
+        "NoLogVfx": false,
+        "Unknown5": false,
+        "CanStatusOff": false,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    },
+    {
+      "Id": 1222,
+      "Name": "\u5F02\u60F3\u7684\u878D\u5149",
+      "Description": "\u53D1\u52A8\u6301\u7EED\u6062\u590D\u4F53\u529B\u6548\u679C",
+      "NumericFields": {
+        "RowOffset": 173634,
+        "RowId": 1222,
+        "Icon": 212810,
+        "ParamModifier": -10,
+        "Log": 0,
+        "Unknown0": 0,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 100,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": true,
+        "LockActions": true,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": false,
+        "InflictedByActor": true,
+        "IsPermanent": true,
+        "NoLogVfx": false,
+        "Unknown5": false,
+        "CanStatusOff": true,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    },
+    {
+      "Id": 1223,
+      "Name": "\u5F02\u60F3\u7684\u878D\u5149",
+      "Description": "\u53D7\u5230\u6301\u7EED\u6062\u590D\u4F53\u529B\u6548\u679C",
+      "NumericFields": {
+        "RowOffset": 173726,
+        "RowId": 1223,
+        "Icon": 212811,
+        "ParamModifier": 0,
+        "Log": 0,
+        "Unknown0": 0,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 100,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": false,
+        "InflictedByActor": true,
+        "IsPermanent": true,
+        "NoLogVfx": false,
+        "Unknown5": true,
+        "CanStatusOff": true,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    },
+    {
+      "Id": 1874,
+      "Name": "\u5929\u4F7F\u7684\u4F4E\u8BED",
+      "Description": "\u4F53\u529B\u4F1A\u968F\u65F6\u95F4\u9010\u6E10\u6062\u590D",
+      "NumericFields": {
+        "RowOffset": 242146,
+        "RowId": 1874,
+        "Icon": 212846,
+        "ParamModifier": 10,
+        "Log": 0,
+        "Unknown0": 0,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 5,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": true,
+        "InflictedByActor": false,
+        "IsPermanent": false,
+        "NoLogVfx": false,
+        "Unknown5": true,
+        "CanStatusOff": false,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    },
+    {
+      "Id": 1875,
+      "Name": "\u70BD\u5929\u7684\u5E7B\u5149",
+      "Description": "\u53D1\u52A8\u6CBB\u7597\u9B54\u6CD5\u7684\u6CBB\u7597\u91CF\u63D0\u9AD8\uFF0C\u4E14\u53D7\u5230\u9B54\u6CD5\u653B\u51FB\u7684\u4F24\u5BB3\u51CF\u5C11",
+      "NumericFields": {
+        "RowOffset": 242238,
+        "RowId": 1875,
+        "Icon": 212847,
+        "ParamModifier": 20,
+        "Log": 0,
+        "Unknown0": 68,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 0,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": true,
+        "InflictedByActor": false,
+        "IsPermanent": false,
+        "NoLogVfx": false,
+        "Unknown5": false,
+        "CanStatusOff": false,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    },
+    {
+      "Id": 4402,
+      "Name": "\u70BD\u5929\u7684\u5E7B\u5149",
+      "Description": "\u81EA\u8EAB\u6240\u53D7\u7684\u6CBB\u7597\u6548\u679C\u63D0\u9AD8",
+      "NumericFields": {
+        "RowOffset": 508590,
+        "RowId": 4402,
+        "Icon": 212847,
+        "ParamModifier": 10,
+        "Log": 0,
+        "Unknown0": 0,
+        "MaxStacks": 0,
+        "StatusCategory": 1,
+        "PartyListPriority": 0,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": false,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": false,
+        "InflictedByActor": false,
+        "IsPermanent": true,
+        "NoLogVfx": false,
+        "Unknown5": false,
+        "CanStatusOff": true,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    }
+  ],
+  "Types": [
+    {
+      "Name": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterManager",
+      "Fields": [
+        {
+          "Name": "BattleCharaMemory",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*",
+          "Offset": 880
+        },
+        {
+          "Name": "CompanionMemory",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.Companion*",
+          "Offset": 888
+        },
+        {
+          "Name": "CompanionClassSize",
+          "Type": "System.Int32",
+          "Offset": 896
+        },
+        {
+          "Name": "UpdateIndex",
+          "Type": "System.Int32",
+          "Offset": 900
+        },
+        {
+          "Name": "CharacterManagerInterface",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterManagerInterface",
+          "Offset": 0
+        },
+        {
+          "Name": "VirtualTable",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterManager\u002BCharacterManagerVirtualTable*",
+          "Offset": 0
+        }
+      ],
+      "Methods": [
+        {
+          "Name": "LookupBuddyByOwnerObject",
+          "Returns": "FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? 49 8D 4F 20 48 89 44 24\u0022)]"
+          ]
+        },
+        {
+          "Name": "LookupPetByOwnerObject",
+          "Returns": "FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*",
+          "Attributes": [
+            "[InteropGenerator.Runtime.Attributes.MemberFunctionAttribute(\u0022E8 ?? ?? ?? ?? EB 41 83 FF 1C\u0022)]"
+          ]
+        }
+      ]
+    },
+    {
+      "Name": "FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy",
+      "Fields": [
+        {
+          "Name": "CompanionInfo",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.CompanionInfo",
+          "Offset": 9072
+        },
+        {
+          "Name": "PetInfo",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.PetInfo",
+          "Offset": 9152
+        },
+        {
+          "Name": "DutyHelperInfo",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.DutyHelperInfo",
+          "Offset": 9168
+        }
+      ],
+      "Methods": []
+    },
+    {
+      "Name": "FFXIVClientStructs.FFXIV.Client.Game.UI.PetInfo",
+      "Fields": [
+        {
+          "Name": "Pet",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy\u002BBuddyMember*",
+          "Offset": 0
+        },
+        {
+          "Name": "Order",
+          "Type": "System.Byte",
+          "Offset": 8
+        },
+        {
+          "Name": "Stance",
+          "Type": "System.Byte",
+          "Offset": 9
+        }
+      ],
+      "Methods": []
+    },
+    {
+      "Name": "FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy\u002BBuddyMember",
+      "Fields": [
+        {
+          "Name": "EntityId",
+          "Type": "System.UInt32",
+          "Offset": 0
+        },
+        {
+          "Name": "CurrentHealth",
+          "Type": "System.UInt32",
+          "Offset": 4
+        },
+        {
+          "Name": "MaxHealth",
+          "Type": "System.UInt32",
+          "Offset": 8
+        },
+        {
+          "Name": "DataId",
+          "Type": "System.Byte",
+          "Offset": 12
+        },
+        {
+          "Name": "Synced",
+          "Type": "System.Byte",
+          "Offset": 13
+        },
+        {
+          "Name": "StatusManager",
+          "Type": "FFXIVClientStructs.FFXIV.Client.Game.StatusManager",
+          "Offset": 16
+        }
+      ],
+      "Methods": []
+    }
+  ]
+}

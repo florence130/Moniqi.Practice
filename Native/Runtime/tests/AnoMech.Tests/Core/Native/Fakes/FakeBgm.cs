@@ -9,7 +9,14 @@ internal sealed class FakeBgm(SimTimeline timeline) : IBgm
     public void Sync(float secondsIn) { }
     public void FadeOut(float seconds)
         => timeline.Add("bgm", id: "fade", name: "BGM", detail: $"fade_seconds={SimTimeline.F(seconds)}");
-    public void Reset() { }
+    internal int Resets { get; private set; }
+    internal List<ushort> PhaseTracks { get; } = [];
+    public void PlayPhase(ushort id, float secondsIn)
+    {
+        PhaseTracks.Add(id);
+        Play(id, secondsIn);
+    }
+    public void Reset() => Resets++;
     public void Tick(float deltaSeconds) { }
     public void PlayVoice(uint voiceLineId) => timeline.Add("voice", id: voiceLineId.ToString(), name: "Voice");
     public void LogPosition(string label) { }

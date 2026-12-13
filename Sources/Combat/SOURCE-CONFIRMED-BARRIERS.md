@@ -1,0 +1,17 @@
+# Source-confirmed healing and barriers
+
+The shared job bridge now connects source healing inputs to the existing versioned eight-action healer barrier rules and the existing absolute-HP ledger. It does not add per-skill potency, cooldown, MP, barrier percentage or duration arithmetic in C#.
+
+`native-effects.ts` scopes the actual source `onConfirm`. It freezes Emergency Tactics before the source consumes it and records the original Scholar critical roll when present. A guaranteed critical source modifier is retained. Missing per-target healing outcomes are sampled through the source's own `triggersEffect` and seeded RNG. Every recipient gets an explicit critical result; unknown outcomes are not replaced with `false`.
+
+The additional `nativePerTarget` report reuses the source Potency's private modifier calculation and exposes the original XIVMath critical-strength method through a build-time accessor. Automatic-critical expectation modifiers are excluded from this known-outcome report, so an actual critical multiplier is applied once. The original `perTarget` and `expectedPotency` reports remain unchanged for diagnostics. The pinned checkout remains unchanged.
+
+The native bridge quotes the existing barrier rules before HP application, including Emergency Tactics conversion. It emits one healing response and confirms each target's HP, then commits that matching receipt to the existing exact shield transport. Barriers derive from nominal healing including overheal. Critical Adloquium/Eukrasian Diagnosis layers use the same critical healing result as their primary heal. MP, source cooldown and input sequence belong to the source session; no second legacy healing or debit runs. An uncertain emitted response cannot register or replay its shield.
+
+Source-owned party recipients now include the local player. Friendly non-party healing remains subject to actual CN `CanTargetAlly`; party-only actions cannot target the rescue ally. Exact barriers still require a party recipient with complete native status/HUD readback. Existing conflicting or unregistered shields preserve their ownership and reject a new barrier; healing is issued once, and the rejection reason remains visible. No unobserved overwrite priority was invented.
+
+The source friendly party count is updated explicitly. When source healing metadata omits an AoE flag, the adapter can recognize a self-centered healing circle using actual CN target/cast metadata. Group healing therefore freezes the actual owned roster rather than assuming eight targets or healing one arbitrary recipient.
+
+Headless integration passes ordinary/critical Adloquium, critical Emergency Tactics, two-recipient Succor, player self-Adloquium, critical Eukrasian Diagnosis/Prognosis and post-emission failure with no replay. Evidence: `Builds/AllJobsBridge2/results/source-confirmed-shield.trx` (8/8), plus the combined43 checks in `source-shields-required.trx`. These are real embedded source sessions and native transport fakes, not live-client acceptance.
+
+The current native numeric profile is level90. All eight versioned effect rules remain available; the level96/100 source actions do not become level90 inputs. Outstanding contracts include observed overwrite/absorption priorities, broken-shield source resource reactions, native critical flytext flags and live Sage/critical/self-shield acceptance. Healing formulas and rounding remain explicitly uncalibrated reference candidates.

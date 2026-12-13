@@ -23,6 +23,22 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
 
     private EnemyActionCast? casting;
     private EnemyActionCast? releasing;
+    private float ownedCastEndsAt;
+    private Vector3? castOrigin;
+    private EnemyAction? movementCheckedCast;
+
+    internal void CheckCastMovement()
+    {
+        if (casting == null || movementCheckedCast is not { } action ||
+            action.AllowCasterWalk && Combat.CombatCastMovement.CanWalkDuringCast(caster) ||
+            !Combat.CombatCastMovement.Interrupts(castOrigin, caster.ClientPosition, ownedCastEndsAt - world.Events.Elapsed,
+                Plugin.Config.CastInterruptThreshold)) return;
+        DiagnosticLog.Info($"[CastMovement] {CasterName} action={action.ActionId} remaining={ownedCastEndsAt - world.Events.Elapsed:F3} origin={castOrigin} client={caster.ClientPosition} simulated={caster.Position}");
+        CancelCast(CastCancelReason.Interrupted);
+        action.OnCastMoved?.Invoke();
+    }
+
+    internal float OwnedCastRemaining => casting != null ? MathF.Max(0f, ownedCastEndsAt - world.Events.Elapsed) : 0f;
     private bool resolvingNow;
     private readonly Dictionary<string,double> cadenceReadyAt=[];
 
@@ -68,7 +84,14 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
 
         if (castTime > 0f)
         {
+            if (caster is SimEnemy && sheetRow?.Name is { Length: > 0 } castName)
+                world.Teaching.CastStarted(castName, castTime, target != null && target == world.Party.Player);
+            if (caster is SimEnemy enemy && world.Raidboss.Enabled)
+                world.Raidboss.Cast(enemy, id, sheetRow?.Name ?? "", target, location, castTime, CastRotation(action, target, location));
             casting = handle;
+            ownedCastEndsAt = action.CompleteSourceCastAtBarEnd ? world.Events.Elapsed + castTime : world.Events.Elapsed;
+            movementCheckedCast = action.CompleteSourceCastAtBarEnd ? action : null;
+            castOrigin = movementCheckedCast == null ? null : caster.ClientPosition;
             releasing = handle;
             cast.NativeCast(id, ActionType.Action, action.Cast.OmenDelay, castTime, interruptible: action.Cast.Interruptible,
                 rotation: CastRotation(action, target, location), position: location, targetId: castTarget);
@@ -192,7 +215,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             }
             // A push that deals nothing still gets a typeless zero hit, and no EffectResult; an
             // NPC's gets only its Knockback entry.
-            else if (outcome?.Push is not null && who is ISimPartyMember && !who.PracticeProtected)
+            else if (outcome?.Push is not null && who is ISimPartyMember && (!who.PracticeProtected || action.KeepPracticeKnockback))
                 effects.Add(ActionEffectEntry.Damage(0, 0));
             else if (outcome?.Dodged == true)
                 effects.Add(ActionEffectEntry.Dodge());
@@ -201,7 +224,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 effects.Add(ActionEffectEntry.StatusGain(statusId, entryParam));
                 delivery.ReleasedStatuses.Add((who, statusId));
             }
-            if (!who.PracticeProtected && outcome?.Push?.KnockbackRow is { } row)
+            if ((!who.PracticeProtected || action.KeepPracticeKnockback) && outcome?.Push?.KnockbackRow is { } row)
                 effects.Add(ActionEffectEntry.Knockback(row));
             // Attraction applies under practice protection too: it places, it doesn't push (see SimCharacter.Force).
             if (outcome?.Attraction is { } attraction)
@@ -215,6 +238,8 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         delivery.Confirmations = confirmations;
         if (delivery.Sequence != 0)
         {
+            if (caster is SimEnemy enemy && world.Raidboss.Enabled)
+                world.Raidboss.Ability(enemy, id, target, listed, delivery.Sequence);
             foreach (var outcome in delivery.Outcomes.Where(o => o.ConfirmedDamage != null))
             {
                 var damage = outcome.ConfirmedDamage!;
@@ -308,7 +333,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                     var before = native.Health;
                     var maximum = native.MaxHealth;
                     var protectedTarget = who.PracticeProtected;
-                    var applied = who.ApplyDamage(amount, action.ActionId, Explain(action.DeathExplanation, "took " + amount + " damage"), caster,
+                    var applied = who.ApplyDamage(amount, action.ActionId, Explain(action.DeathExplanation, $"受到 {amount} 点伤害"), caster,
                         delivery.ExecutionId);
                     if (outcome.RequireOriginalRelease)
                         DiagnosticLog.Info($"[RangedLimitBreak] exec={delivery.ExecutionId} seq={delivery.Sequence} source={caster.EntityId:X} target={who.EntityId:X} hp={before}->{native.Health} applied={applied}.");
@@ -358,7 +383,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 // A player's client slides itself by the row; an NPC goes as far as the server lets it.
                 Schedule(push.Delay ?? action.Timing.DamageDelay, () =>
                 {
-                    if (push.KnockbackRow is { } row && who is ISimPartyMember) who.Knockback(push.From, row);
+                    if (push.KnockbackRow is { } row && who is ISimPartyMember) who.Knockback(push.From, row, action.KeepPracticeKnockback);
                     else if (push.Speed > 0f)
                     {
                         var distance = who is ISimPartyMember ? push.Distance : world.NpcPushDistance(who.Position, push.From, push.Distance);
@@ -395,6 +420,16 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 && native.Any(entry => entry.StatusId == application.StatusId && entry.Param == 1
                     && entry.SourceEntityId == source.EntityId && entry.RemainingTime > 0
                     && entry.RemainingTime <= application.Duration + .01f);
+            if (valid && delivery.Context is { } context && source.Actor is SimEnemy { SpawnConfig.IsHostile: true })
+            {
+                foreach (var (target, index) in delivery.Confirmations)
+                    if (ReferenceEquals(target, recipient.Actor))
+                    {
+                        status!.DamageOrigin = new(context, action.ActionId, delivery.ExecutionId, delivery.Sequence, index,
+                            source, recipient, status.Revision);
+                        break;
+                    }
+            }
             if (!valid)
             {
                 status?.Despawn();

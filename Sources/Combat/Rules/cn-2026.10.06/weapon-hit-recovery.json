@@ -1,0 +1,81 @@
+{
+  "Profile": "cn-2026.10.06-confirmed-weaponskill-potency-recovery-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "Installed CN3551/25751/16464 and735/1857/1858/2678; official WAR guide; Balance WAR authors basic/leveling guide7.4",
+  "Trigger": "each-confirmed-weaponskill-target",
+  "Snapshot": "original-damage-application-reference",
+  "CriticalMode": "intrinsic-reviewed-actions-otherwise-independent-source-rng",
+  "ForcedCriticalActions": [
+    "CHAOTIC_CYCLONE",
+    "INNER_CHAOS",
+    "PRIMAL_REND",
+    "PRIMAL_RUINATION"
+  ],
+  "PairBasis": "same-self-nominal-before-overheal-reference",
+  "UnresolvedZero": "unsupported-hit-qualification",
+  "CompanionExactShield": "not-implemented-here-preserve-original-resource",
+  "Rules": [
+    {
+      "Job": "WAR",
+      "ActionKey": "RAW_INTUITION",
+      "ActionId": 3551,
+      "MinimumLevel": 56,
+      "Resource": "RAW_INTUITION",
+      "StatusId": 735,
+      "StatusName": "原初的直觉",
+      "Potency": 400,
+      "ExplicitOnly": true
+    },
+    {
+      "Job": "WAR",
+      "ActionKey": "BLOODWHETTING",
+      "ActionId": 25751,
+      "MinimumLevel": 82,
+      "Resource": "BLOODWHETTING",
+      "StatusId": 2678,
+      "StatusName": "原初的血气",
+      "Potency": 400,
+      "ExplicitOnly": true
+    },
+    {
+      "Job": "WAR",
+      "ActionKey": "NASCENT_FLASH",
+      "ActionId": 16464,
+      "MinimumLevel": 76,
+      "Resource": "NASCENT_FLASH",
+      "StatusId": 1857,
+      "StatusName": "原初的勇猛",
+      "Potency": 400,
+      "LinkedResource": "NASCENT_FLASH",
+      "RecipientStatusId": 1858,
+      "ExplicitOnly": true
+    }
+  ],
+  "NeutralSourceStatuses": [
+    {
+      "Resource": "RAW_INTUITION",
+      "StatusId": 735
+    },
+    {
+      "Resource": "BLOODWHETTING",
+      "StatusId": 2678
+    },
+    {
+      "Resource": "NASCENT_FLASH",
+      "StatusId": 1857
+    },
+    {
+      "Resource": "STEM_THE_FLOW",
+      "StatusId": 2679
+    },
+    {
+      "Resource": "STEM_THE_TIDE",
+      "StatusId": 2680
+    },
+    {
+      "Resource": "PRIMAL_REND_READY",
+      "StatusId": 2624
+    }
+  ]
+}

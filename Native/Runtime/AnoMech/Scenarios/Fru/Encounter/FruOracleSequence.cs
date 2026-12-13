@@ -42,6 +42,8 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
         new(.21f, 0, 7.74f), new(-.89f, 0, 8.69f), new(-.89f, 0, 7.29f), new(.05f, 0, 6.74f) ];
     private readonly SimWorld world;
     private readonly SimEnemy oracle;
+    private readonly FruPositioning? openingMovement;
+    private readonly float openingStarted;
     internal FruDamageReceipts Receipts { get; }
     private readonly FruEncounterRules rules;
     private readonly Func<SimCharacter?> currentAggro;
@@ -69,11 +71,17 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
         oracle.HealthFloor = 1;
         actors = new(world);
         oracle.SetPosition(new Vector3(0, 0, 10));
-        if (ai != null) new FruPositioning(world).Move(role => OpeningParty[(int)role], arriveBy: world.Events.Elapsed + 4f);
+        openingStarted = world.Events.Elapsed;
+        if (ai != null)
+        {
+            openingMovement = new FruPositioning(world);
+            openingMovement.Move(role => OpeningParty[(int)role], arriveBy: openingStarted + 4f);
+        }
         actors.At(.09f, () => oracle.Cast(Judgment));
         actors.At(7.24f, () => oracle.Cast(ActionId.OracleReposition));
         actors.At(7.82f, () => oracle.SetPosition(Vector3.Zero));
         actors.At(7.36f, StartRelativity);
+        actors.At(69.45f, () => oracle.VoiceLine(VoiceLineId.ShockwavePulsar));
         actors.At(69.55f, () => { EndBlock(); oracle.Cast(FruActions.ShockwavePulsar); });
         if (ai != null) actors.At(72f, () =>
         {
@@ -182,9 +190,14 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
         }
     }
 
+    internal static bool CanRecoverOpeningMelee(float elapsed) => elapsed is >= 4f and < 7.24f;
+
     // Dispatch drains HP receipts for hits that landed before the close in this same frame.
     internal void AfterDamageDispatch()
     {
+        // The scripted approach owns the first four seconds. Stop before the Oracle relocates.
+        if (!disposed && rules.Phase == EdenPhase.Oracle && CanRecoverOpeningMelee(world.Events.Elapsed - openingStarted))
+            openingMovement?.RecoverMelee(oracle);
         if (!memoriesReleased || !originalWindowClosed) return;
         memoriesReleased = false;
         rules.ConfirmMemorysEnd(Memories.ActionId);

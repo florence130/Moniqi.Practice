@@ -109,17 +109,34 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
 
     // Thordan appears and transforms in one timeline; the Dragon-king, at his spot, plays the other
     // half. Both are drawn at once and kept transparent by their timelines until they fade in.
-    private void Transform()
+    private void PrepareTransformation()
     {
-        var deadline = world.Events.Elapsed + 1f;
         kingThordan = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.KingThordanP5, NameId: BNpcNameId.KingThordan, Level: Level,
-            EnemyList: EnemyListMode.Never, Placement: new Placement(ThordanSpot, Facing(180f))));
-        if (kingThordan is not null) PlayOnceDrawn(kingThordan, ThordanTransforms, deadline);
+            EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.HiddenUntilPopIn, Placement: new Placement(ThordanSpot, Facing(180f))));
         dragonKing = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.DragonKingThordan, NameId: BNpcNameId.DragonKingThordan, Level: Level,
-            EnemyList: EnemyListMode.Never, Placement: new Placement(ThordanSpot, Facing(180f))));
-        if (dragonKing is not null) PlayOnceDrawn(dragonKing, DragonKingTransforms, deadline);
+            EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.HiddenUntilPopIn, Placement: new Placement(ThordanSpot, Facing(180f))));
         firstAbsorption = AbsorptionCarrier();
         secondAbsorption = AbsorptionCarrier();
+    }
+
+    private void ShowTransformation()
+    {
+        var deadline = world.Events.Elapsed + 1f;
+        void Reveal()
+        {
+            if (kingThordan is not { IsActive: true } || dragonKing is not { IsActive: true }) return;
+            if (world.Events.Elapsed < deadline && (kingThordan.Proxy is not { Exists: true, IsModelReady: true }
+                || dragonKing.Proxy is not { Exists: true, IsModelReady: true }))
+            {
+                world.Events.Add(.05f, Reveal);
+                return;
+            }
+            kingThordan.PlayActionTimeline(ThordanTransforms);
+            dragonKing.PlayActionTimeline(DragonKingTransforms);
+            kingThordan.ActorControl.PopIn(0);
+            dragonKing.ActorControl.PopIn(0);
+        }
+        Reveal();
     }
 
     private SimEnemy? AbsorptionCarrier() => world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper,
@@ -168,20 +185,25 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         });
         // After his reveal (warp_end), which the timeline would otherwise cut.
         at(eyesAt + 1.5f, () => PlayOnceDrawn(estinien, EstinienStruggles, world.Events.Elapsed + 1.5f));
-        at(eyesAt + CallEstinienAt - EyesAt, () => DragonsongZone.SayYell(world, alphinaud, AlphinaudName, NpcYellId.CallEstinien));
         at(eyesAt + EyeTethersAt - EyesAt, () => TetherEyesOnceDrawn(world.Events.Elapsed + 1f));
     }
 
     private void InterludeAfterTheDragons(Action<float, Action> at)
     {
+        at(CallEstinienAt, () => DragonsongZone.SayYell(world, alphinaud, AlphinaudName, NpcYellId.CallEstinien));
         at(EstinienCollapsesAt, () => estinien?.PlayActionTimeline(EstinienCollapses));
         at(EstinienCryAt, () => DragonsongZone.SayYell(world, estinien, EstinienName, NpcYellId.EstinienCry));
         // 29050 plays from the stage cue; the eyes end up 10y out (they stay tethered).
-        at(EyesMoveAt + 0.6f, () =>
+        // The red flash covers the eyes separating (video 2). Preserve their inward facing and tethers.
+        for (var step = 1; step <= 6; step++)
         {
-            leftEye?.SetPosition(new Placement(new Vector3(EyesFar, 0, 0), Facing(270f)));
-            rightEye?.SetPosition(new Placement(new Vector3(-EyesFar, 0, 0), Facing(90f)));
-        });
+            var radius = EyesNear + (EyesFar - EyesNear) * step / 6f;
+            at(EyesMoveAt + step * .1f, () =>
+            {
+                leftEye?.SetPosition(new Placement(new Vector3(radius, 0, 0), Facing(270f)));
+                rightEye?.SetPosition(new Placement(new Vector3(-radius, 0, 0), Facing(90f)));
+            });
+        }
         at(ThatIsThordanAt, () => DragonsongZone.SayYell(world, alphinaud, AlphinaudName, NpcYellId.ThatIsThordan));
         at(FusionPathAt, () => DragonsongZone.SayYell(world, alphinaud, AlphinaudName, NpcYellId.FusionPath));
         at(CarryEstinienAt, () => DragonsongZone.SayYell(world, alphinaud, AlphinaudName, NpcYellId.CarryEstinien));
@@ -190,6 +212,7 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             DragonsongChoreography.Stage.Hide(estinien);
             DragonsongChoreography.Stage.Hide(alphinaud);
         });
+        at(AlliesLeaveAt + 1.3f, () => { estinien?.Despawn(); alphinaud?.Despawn(); });
         at(EyesMoveAt, () => estinien?.Cast(Actions.Resentment with { SourceAuthority = resentment }));
         // Separate sources preserve the flying eyes and both halves of Thordan's transformation.
         at(AbsorbAt, () => Absorb(firstAbsorption, AbsorbFirst));
@@ -206,12 +229,14 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         at(RightEyeFliesAt + EyeFlightSeconds, () => rightEye?.Despawn());
         at(RisesAt, Rise);
         at(FloorChangesAt, () => world.Map.SetWeather(DragonKingWeather, 1f));
-        at(TransformAt, Transform);
+        at(TransformAt - 2f, PrepareTransformation);
+        at(TransformAt, ShowTransformation);
         at(ShockwaveAt - 0.4f, () => helpers.At(ThordanSpot)?.Cast(Actions.ShockwaveP7));
         at(AlternativeEndAt - 0.4f, () => helpers.At(ThordanSpot)?.Cast(Actions.AlternativeEnd));
         at(MusicFadesAt, () => { if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(MusicFadeSeconds); });
         at(193.2f, () => DragonsongZone.Talk(world, kingThordan, BattleTalkLine.Witness, BNpcNameId.KingThordan));
         at(NarrationAt, () => DragonsongZone.Narrate(world, BattleTalkLine.P7Narration));
+        at(EndAt - 1.4f, () => { kingThordan?.Despawn(); dragonKing?.Despawn(); });
         at(EndAt, () => sceneComplete = true);
     }
 

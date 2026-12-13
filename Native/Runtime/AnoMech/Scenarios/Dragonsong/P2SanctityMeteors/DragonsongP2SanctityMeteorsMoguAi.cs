@@ -31,6 +31,8 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
     private bool stormsDone;
     private bool firstTowersDone;
     private bool finalTowersDone;
+    private float zonesEnd;
+    private float firstTowerCastEnd;
 
     internal void FinishFinalTowers() => finalTowersDone = true;
     private SimEnemy? resistanceCaster;
@@ -40,6 +42,9 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
     {
         if (active) End();
         this.world = world;
+        world.Teaching.Explain(PreyAt, LastTowersAt - PreyAt, "至圣 · 陨石与塔", "可能被点陨石，也可能负责接塔。", role => state.IsPrey(role)
+            ? "陨石点名，先踩塔再沿外圈放陨石。" : "无陨石，踩塔避开陨石路线，准备击退。");
+        zonesEnd = world.Events.Elapsed + VoidzonesEndAt;
         context = world.DamageContext;
         active = true;
         stormsDone = firstTowersDone = finalTowersDone = false;
@@ -69,17 +74,23 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         var first = enemies.Where(e => Casting(e, ActionId.ConvictionMeteorAoe)).ToArray();
         // The native cast bar can disappear a frame before ActionResolved. Keep the eight observed
         // assignments so the resolution still starts both comet routes on that frame.
-        if (!firstTowersDone && firstTowers.Count != 8 && first.Length == 8) AssignFirstTowers(first);
+        if (!firstTowersDone && first.Length == 8 && firstTowers.Count != 8)
+        {
+            AssignFirstTowers(first);
+            firstTowerCastEnd = world.Events.Elapsed + first.Min(Remaining);
+        }
+        if (!firstTowersDone && first.Length != 8 && (world.Events.Elapsed < firstTowerCastEnd - .35f || world.Events.Elapsed > firstTowerCastEnd + .35f))
+            firstTowers.Clear();
         var final = enemies.Where(e => Casting(e, ActionId.ConvictionFinalAoe)).ToArray();
         ObserveResistance(enemies);
-        // The zones, not their visuals: these stay drawn to the knockback, 2.65 s after the zones stop hurting,
-        // and waiting for them left the farthest player too little time for its last tower (game, 2026-11-13).
-        var zones = state.ZonesHurt;
-        if (firstTowersDone && !zones && final.Length == 8 && finalTowers.Count == 0)
+        // Start approaching the final towers while the navigator still avoids the active ground effects.
+        if (firstTowersDone && final.Length == 8 && finalTowers.Count == 0)
             AssignFinalTowers(final.Min(Remaining));
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (world.Party.Get(role) is not { } member || !CanDrive(member)) continue;
+            if (world.Party.Get(role) is not { } member) continue;
+            bool drive = CanDrive(member);
+            if (!drive && !(member is SimPlayer && member.IsAlive() && world.Teaching.Enabled)) continue;
             Vector3? desired = null;
             var budget = float.PositiveInfinity;
             if (finalTowersDone && final.Length == 0)
@@ -104,12 +115,25 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
             {
                 desired = CometSpot(role, start, dropped.GetValueOrDefault(role));
             }
-            else if (firstTowersDone && !zones && final.Length == 8)
+            else if (firstTowersDone && final.Length == 8)
             {
                 var expected = finalTowers.GetValueOrDefault(role, LastTower(role));
                 desired = final.MinBy(e => Vector3.DistanceSquared(e.Position, expected))!.Position;
                 budget = final.Min(Remaining) - .3f;
+                if (world.Events.Elapsed < zonesEnd)
+                {
+                    // Inner soakers line up the push from the safe centre. Outer soakers stay on the rim.
+                    if (firstTowers[role].Length() < 12f) desired = Bearing(Angle(expected), 2f);
+                    else
+                    {
+                        var bearing = Angle(member.Position);
+                        var arc = Signed(Angle(expected), bearing);
+                        desired = Bearing(bearing + Math.Clamp(arc, -15f, 15f), 20.3f);
+                    }
+                }
             }
+            if (member is SimPlayer && desired is { } point) world.Teaching.Point(role, point);
+            if (!drive) continue;
             if (desired is { } at) Move(member, at, budget);
             else if (!firstTowersDone && stormsDone) Retire(member);
         }
@@ -225,8 +249,11 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         var expires = world.Events.Elapsed + 3;
         var token = new object();
         foreach (var member in world.Party.ActiveMembers().Where(CanDrive))
+        {
+            if (member is not ISimPartyMember seat || !firstTowers.TryGetValue(seat.Role, out var tower) || tower.Length() < 12) continue;
             member.RegisterKnockbackImmunity(token, () => active && world.DamageContext == context && CanDrive(member) &&
                 caster.IsActive && caster.Casting.Revision == revision && world.Events.Elapsed < expires);
+        }
     }
 
     private Vector3 CometSpot(PartyRole role, float start, int index)

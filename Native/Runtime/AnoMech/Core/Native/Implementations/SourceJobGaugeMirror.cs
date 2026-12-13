@@ -6,17 +6,219 @@ using System.Text.Json;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Implementations.Pointers;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 
 namespace AnoMech.Core.Native.Implementations;
 
 internal static unsafe class SourceJobGaugeMirror
 {
-    internal static bool TryApply(uint sourceEntityId, uint jobId, JsonElement snapshot, out string reason, string? dragoon90Profile = null, bool samuraiFollowUps = false, byte? returnPet = null)
+    private readonly record struct MirroredBuddyPetLease(
+        uint OwnerEntityId,
+        uint OriginalEntityId,
+        uint OriginalCurrentHealth,
+        uint OriginalMaxHealth,
+        byte OriginalDataId,
+        byte OriginalSynced,
+        byte OriginalOrder,
+        byte OriginalStance,
+        bool AdoptedArenaPet);
+
+    private static MirroredBuddyPetLease? mirroredBuddyPet;
+
+    internal static bool IsSummonerPetModel(uint modelCharaId) => modelCharaId is
+        411 or 1930 or 2620 or 3122 or 3123 or 3124 or 4038;
+
+    internal static bool IsMirroredArenaBuddyPet(uint ownerEntityId, uint petEntityId) =>
+        mirroredBuddyPet is { AdoptedArenaPet: true } lease &&
+        lease.OwnerEntityId == ownerEntityId && petEntityId is not (0 or 0xE0000000);
+
+    internal static byte ExpectedSummonerBuddyPetRow(JsonElement snapshot, string? localGaugeProfile = null)
+    {
+        if (!snapshot.TryGetProperty("resources", out var list) || list.ValueKind != JsonValueKind.Array) return 23;
+        foreach (var resource in list.EnumerateArray())
+        {
+            if (!resource.TryGetProperty("key", out var key) || key.GetString() != "ACTIVE_DEMI") continue;
+            if (resource.TryGetProperty("enabled", out var enabled) && !enabled.GetBoolean()) return 23;
+            if (!resource.TryGetProperty("remaining", out var remaining) || remaining.ValueKind != JsonValueKind.Number ||
+                remaining.GetDouble() <= 0) return 23;
+            var demi = (int)Math.Floor(resource.GetProperty("value").GetDouble());
+            return demi switch
+            {
+                2 => 10,
+                3 => 14,
+                1 when localGaugeProfile != null => 46,
+                _ => 23,
+            };
+        }
+        return 23;
+    }
+
+    internal static void SyncSummonerBuddyPetBuffer(
+        Buddy.BuddyMember* buddy,
+        ref byte order,
+        ref byte stance,
+        uint sourceEntityId,
+        Interfaces.CombatPetIdentity? lookupPet,
+        uint petHealth,
+        uint petMaxHealth,
+        JsonElement snapshot,
+        string? localGaugeProfile,
+        bool hasOwnedArenaSummon)
+    {
+        if (buddy == null) return;
+        var expected = ExpectedSummonerBuddyPetRow(snapshot, localGaugeProfile);
+
+        if (mirroredBuddyPet is { AdoptedArenaPet: true } arenaLease && arenaLease.OwnerEntityId == sourceEntityId)
+        {
+            if (!hasOwnedArenaSummon && lookupPet == null)
+            {
+                RestoreSummonerBuddyPetBuffer(buddy, ref order, ref stance, null);
+                return;
+            }
+            if (lookupPet is { SubKind: 2 } active && active.EntityId is not (0 or 0xE0000000) &&
+                active.OwnerEntityId == sourceEntityId && IsSummonerPetModel(active.ModelCharaId))
+            {
+                buddy->EntityId = active.EntityId;
+                buddy->CurrentHealth = Math.Max(1u, petHealth);
+                buddy->MaxHealth = Math.Max(1u, petMaxHealth);
+                buddy->Synced = 0;
+            }
+            if (buddy->DataId != expected) buddy->DataId = expected;
+            if (order == 0) order = 2;
+            if (stance == 0) stance = 5;
+            return;
+        }
+
+        if (lookupPet is not { SubKind: 2 } pet || pet.EntityId is 0 or 0xE0000000 || pet.OwnerEntityId != sourceEntityId)
+            return;
+
+        if (pet.ModelCharaId == 411 && buddy->EntityId == pet.EntityId && buddy->DataId is 23 or 10 or 14 or 46)
+        {
+            if (mirroredBuddyPet == null && expected != 23)
+            {
+                mirroredBuddyPet = new(
+                    sourceEntityId,
+                    buddy->EntityId,
+                    buddy->CurrentHealth,
+                    buddy->MaxHealth,
+                    23,
+                    buddy->Synced,
+                    order,
+                    stance,
+                    AdoptedArenaPet: false);
+            }
+            if (buddy->DataId != expected) buddy->DataId = expected;
+            if (expected == 23 && mirroredBuddyPet is { AdoptedArenaPet: false }) mirroredBuddyPet = null;
+            return;
+        }
+
+        if (hasOwnedArenaSummon && IsSummonerPetModel(pet.ModelCharaId) &&
+            (buddy->DataId == 0 || buddy->EntityId is 0 or 0xE0000000))
+        {
+            mirroredBuddyPet = new(
+                sourceEntityId,
+                buddy->EntityId,
+                buddy->CurrentHealth,
+                buddy->MaxHealth,
+                buddy->DataId,
+                buddy->Synced,
+                order,
+                stance,
+                AdoptedArenaPet: true);
+            buddy->EntityId = pet.EntityId;
+            buddy->CurrentHealth = Math.Max(1u, petHealth);
+            buddy->MaxHealth = Math.Max(1u, petMaxHealth);
+            buddy->DataId = expected;
+            buddy->Synced = 0;
+            if (order == 0) order = 2;
+            if (stance == 0) stance = 5;
+        }
+    }
+
+    internal static void RestoreSummonerBuddyPetBuffer(
+        Buddy.BuddyMember* buddy,
+        ref byte order,
+        ref byte stance,
+        Interfaces.CombatPetIdentity? lookupPet)
+    {
+        if (mirroredBuddyPet is not { } lease) return;
+        mirroredBuddyPet = null;
+        if (buddy == null) return;
+        if (lease.AdoptedArenaPet)
+        {
+            buddy->EntityId = lease.OriginalEntityId;
+            buddy->CurrentHealth = lease.OriginalCurrentHealth;
+            buddy->MaxHealth = lease.OriginalMaxHealth;
+            buddy->DataId = lease.OriginalDataId;
+            buddy->Synced = lease.OriginalSynced;
+            order = lease.OriginalOrder;
+            stance = lease.OriginalStance;
+            return;
+        }
+        if (buddy->DataId is 10 or 14 or 46 &&
+            (buddy->EntityId == lease.OriginalEntityId ||
+             lookupPet is { ModelCharaId: 411, SubKind: 2 } pet && buddy->EntityId == pet.EntityId))
+            buddy->DataId = 23;
+    }
+
+    private static void SyncSummonerBuddyPet(uint sourceEntityId, JsonElement snapshot, string? localGaugeProfile, bool hasOwnedArenaSummon)
+    {
+        var ui = UIState.Instance();
+        var manager = CharacterManager.Instance();
+        var owner = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
+        if (ui == null || manager == null || owner == null || owner->EntityId != sourceEntityId) return;
+        var pet = manager->LookupPetByOwnerObject(owner);
+        Interfaces.CombatPetIdentity? identity = pet == null
+            ? null
+            : new(pet->EntityId, pet->OwnerId, (uint)pet->ModelContainer.ModelCharaId, (byte)pet->BattleNpcSubKind);
+        SyncSummonerBuddyPetBuffer(
+            ui->Buddy.PetInfo.Pet,
+            ref ui->Buddy.PetInfo.Order,
+            ref ui->Buddy.PetInfo.Stance,
+            sourceEntityId,
+            identity,
+            pet == null ? 0u : pet->Health,
+            pet == null ? 0u : pet->MaxHealth,
+            snapshot,
+            localGaugeProfile,
+            hasOwnedArenaSummon);
+    }
+
+    internal static void RestoreSummonerBuddyPet()
+    {
+        if (mirroredBuddyPet == null) return;
+        if (!Plugin.Framework.IsInFrameworkUpdateThread || ZoneControl.Current?.IsContained != true)
+        {
+            mirroredBuddyPet = null;
+            return;
+        }
+        var ui = UIState.Instance();
+        if (ui == null)
+        {
+            mirroredBuddyPet = null;
+            return;
+        }
+        var manager = CharacterManager.Instance();
+        var owner = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
+        var pet = manager != null && owner != null ? manager->LookupPetByOwnerObject(owner) : null;
+        Interfaces.CombatPetIdentity? identity = pet == null
+            ? null
+            : new(pet->EntityId, pet->OwnerId, (uint)pet->ModelContainer.ModelCharaId, (byte)pet->BattleNpcSubKind);
+        RestoreSummonerBuddyPetBuffer(
+            ui->Buddy.PetInfo.Pet,
+            ref ui->Buddy.PetInfo.Order,
+            ref ui->Buddy.PetInfo.Stance,
+            identity);
+    }
+
+    internal static bool TryApply(uint sourceEntityId, uint jobId, JsonElement snapshot, out string reason, string? dragoon90Profile = null, bool samuraiFollowUps = false, byte? returnPet = null, string? localGaugeProfile = null, bool hasOwnedArenaSummon = false)
     {
         reason = "A live owned local-player source session is required for global job gauge presentation.";
         var player = Plugin.ObjectTable.LocalPlayer;
         var live = JobGaugeManager.Instance();
+        if (localGaugeProfile != null && player?.Level != 100) return false;
         if (!Plugin.Framework.IsInFrameworkUpdateThread || ZoneControl.Current?.IsContained != true ||
             Plugin.Game.ActiveScenario == null || Plugin.Game.LastRun is not { Ended: false } ||
             player == null || player.EntityId != sourceEntityId || player.ClassJob.RowId != jobId ||
@@ -28,11 +230,13 @@ internal static unsafe class SourceJobGaugeMirror
             using (var edit = JobGaugeEdit.Begin())
             {
                 if (edit.Gauge == null) return false;
-                Project(edit.Gauge, jobId, snapshot,PracticeJobOverride.Current?.ConfirmedMnk100,dragoon90Profile,samuraiFollowUps,returnPet);
+                Project(edit.Gauge, jobId, snapshot, localGaugeProfile == null ? PracticeJobOverride.Current?.ConfirmedMnk100 : null,dragoon90Profile,samuraiFollowUps,returnPet,localGaugeProfile);
                 expected = new ReadOnlySpan<byte>((byte*)edit.Gauge + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength).ToArray();
             }
             if (!expected.AsSpan().SequenceEqual(new ReadOnlySpan<byte>((byte*)live + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength)))
             { reason = "The source job gauge did not read back after its native packet."; return false; }
+            if (jobId == 27) SyncSummonerBuddyPet(sourceEntityId, snapshot, localGaugeProfile, hasOwnedArenaSummon);
+            else if (mirroredBuddyPet != null) RestoreSummonerBuddyPet();
             reason = "Source resource values mirrored to the owned local player's gauge; packed visual mappings require per-job client acceptance.";
             return true;
         }
@@ -40,11 +244,14 @@ internal static unsafe class SourceJobGaugeMirror
         { reason = error.Message; return false; }
     }
 
-    internal static void Project(JobGaugeManager* destination, uint jobId, JsonElement snapshot,CombatMnk100Context? mnk100=null,string? dragoon90Profile=null, bool samuraiFollowUps=false, byte? returnPet=null)
+    internal static void Project(JobGaugeManager* destination, uint jobId, JsonElement snapshot,CombatMnk100Context? mnk100=null,string? dragoon90Profile=null, bool samuraiFollowUps=false, byte? returnPet=null, string? localGaugeProfile=null)
     {
         var identity = CombatJobCatalog.Find(jobId) ?? throw new InvalidOperationException("Unsupported source job gauge.");
-        if (destination == null || snapshot.GetProperty("job").GetString() != identity.Key ||
-            (mnk100!=null?!CombatMnk100Profile.AllowsOwnedSnapshot(jobId,snapshot,mnk100):snapshot.GetProperty("level").GetInt32()!=90) ||
+        int level = snapshot.GetProperty("level").GetInt32();
+        bool levelAllowed = localGaugeProfile != null
+            ? level == 100 && mnk100 == null && localGaugeProfile == CombatJobActionPolicy.Level100GaugeProfile(identity.Key)
+            : mnk100 != null ? CombatMnk100Profile.AllowsOwnedSnapshot(jobId, snapshot, mnk100) : level == 90;
+        if (destination == null || snapshot.GetProperty("job").GetString() != identity.Key || !levelAllowed ||
             !snapshot.TryGetProperty("ruleProfile",out var ruleProfile) || ruleProfile.GetString() != "cn-2026.10.06-shell7.5-additions-v1")
             throw new InvalidOperationException("The source gauge job/level does not match its native owner.");
         if(dragoon90Profile!=null)CombatDsrDragoonNativeRules.Validate(dragoon90Profile,identity.Key,snapshot.GetProperty("level").GetInt32());
@@ -93,7 +300,8 @@ internal static unsafe class SourceJobGaugeMirror
                 break;
             case 37:
                 gauge->Gunbreaker.Ammo = (byte)Value("POWDER_GAUGE",3);
-                gauge->Gunbreaker.AmmoComboStep = (byte)Value("GNB_GNASHING_COMBO_TRACKER",2);
+                var reign = localGaugeProfile == null ? 0 : Value("GNB_REIGN_COMBO_TRACKER", 2);
+                gauge->Gunbreaker.AmmoComboStep = (byte)(reign > 0 ? 2 + reign : Value("GNB_GNASHING_COMBO_TRACKER",2));
                 break;
             case 24:
                 gauge->WhiteMage.Lily = (byte)Value("LILLIES",3);
@@ -128,7 +336,7 @@ internal static unsafe class SourceJobGaugeMirror
                 gauge->Monk.Nadi = (Value("LUNAR_NADI",1) != 0 ? NadiFlags.Lunar : 0) | (Value("SOLAR_NADI",1) != 0 ? NadiFlags.Solar : 0);
                 var beasts = new[] {gauge->Monk.BeastChakra1,gauge->Monk.BeastChakra2,gauge->Monk.BeastChakra3};
                 gauge->Monk.BeastChakraStacks = (byte)(beasts.Count(v=>v==BeastChakraType.OpoOpo) | beasts.Count(v=>v==BeastChakraType.Raptor)<<2 | beasts.Count(v=>v==BeastChakraType.Coeurl)<<4);
-                if(mnk100!=null)
+                if(mnk100!=null || localGaugeProfile != null)
                 {
                     gauge->Monk.OpoOpoStacks=Value("OPO_OPOS_FURY",1);
                     gauge->Monk.RaptorStacks=Value("RAPTORS_FURY",1);
@@ -145,7 +353,26 @@ internal static unsafe class SourceJobGaugeMirror
                 gauge->Ninja.Ninki = (byte)Value("NINKI",100); gauge->Ninja.Kazematoi = (byte)Value("KAZEMATOI",5); break;
             case 34:
                 gauge->Samurai.Kenki = (byte)Value("KENKI",100); gauge->Samurai.MeditationStacks = (byte)Value("MEDITATION",3);
-                if (samuraiFollowUps) gauge->Samurai.Kaeshi = Value("KAESHI_OGI_READY", 1) != 0 ? KaeshiAction.Namikiri : default;
+                if (localGaugeProfile == CombatJobActionPolicy.Samurai100)
+                {
+                    gauge->Samurai.Kaeshi = Value("KAESHI_OGI_READY", 1) > 0 ? KaeshiAction.Namikiri :
+                        (Value("TSUBAME_GAESHI_READY", 1), Value("KAESHI_TRACKER", 4)) switch
+                        {
+                            (1, 1 or 2) => KaeshiAction.Goken,
+                            (1, 3 or 4) => KaeshiAction.Setsugekka,
+                            _ => default,
+                        };
+                }
+                else if (samuraiFollowUps)
+                {
+                    gauge->Samurai.Kaeshi = Value("KAESHI_OGI_READY", 1) != 0 ? KaeshiAction.Namikiri :
+                        (Optional("TSUBAME_GAESHI_READY", 1), Optional("KAESHI_TRACKER", 4)) switch
+                        {
+                            (1, 1 or 2) => KaeshiAction.Goken,
+                            (1, 3 or 4) => KaeshiAction.Setsugekka,
+                            _ => default,
+                        };
+                }
                 gauge->Samurai.SenFlags = (Value("SETSU",1)>0 ? SenFlags.Setsu : 0) | (Value("GETSU",1)>0 ? SenFlags.Getsu : 0) | (Value("KA_SEN",1)>0 ? SenFlags.Ka : 0);
                 break;
             case 39:
@@ -159,7 +386,10 @@ internal static unsafe class SourceJobGaugeMirror
                 var legacy = Value("LEGACY_READY",4);
                 var tail = legacy > 0 ? (SerpentCombo)((int)SerpentCombo.FirstLegacy + legacy - 1) :
                     Value("DEATH_RATTLE_READY", 1) > 0 ? SerpentCombo.DeathRattle :
-                    Value("LAST_LASH_READY", 1) > 0 ? SerpentCombo.LastLash : 0;
+                    Value("LAST_LASH_READY", 1) > 0 ? SerpentCombo.LastLash :
+                    Optional("COIL_OGCD_READY", 2) > 0 ? (SerpentCombo)7 :
+                    Optional("DEN_OGCD_READY", 2) > 0 ? (SerpentCombo)8 :
+                    Optional("UNCOILED_OGCD_READY", 2) > 0 ? (SerpentCombo)9 : 0;
                 gauge->Viper.SerpentComboState = (byte)((gauge->Viper.SerpentComboState & 3) | ((int)tail << 2));
                 var hunterCoil = Value("HUNTERS_COIL_READY", 1) > 0;
                 var swiftCoil = Value("SWIFTSKINS_COIL_READY", 1) > 0;
@@ -205,9 +435,16 @@ internal static unsafe class SourceJobGaugeMirror
                 if (returnPet.HasValue) gauge->Summoner.ReturnSummon = returnPet.Value;
                 var flow = Value("AETHERFLOW",2);
                 var cycle = Optional("NEXT_DEMI_CYCLE",3);
+                var primed = localGaugeProfile == null ? (cycle % 2 == 1 ? AetherFlags.PhoenixPrimed : 0) : cycle switch
+                {
+                    0 => AetherFlags.SolarBahamutFirstPrimed,
+                    1 => AetherFlags.None,
+                    2 => AetherFlags.SolarBahamutSecondPrimed,
+                    _ => AetherFlags.PhoenixPrimed,
+                };
                 gauge->Summoner.AetherFlags = (flow>=1 ? AetherFlags.Aetherflow1 : 0) | (flow>=2 ? AetherFlags.Aetherflow2 : 0) |
                     (Value("RUBY_ARCANUM",1)>0 ? AetherFlags.IfritReady : 0) | (Value("TOPAZ_ARCANUM",1)>0 ? AetherFlags.TitanReady : 0) |
-                    (Value("EMERALD_ARCANUM",1)>0 ? AetherFlags.GarudaReady : 0) | (cycle%2==1 ? AetherFlags.PhoenixPrimed : 0);
+                    (Value("EMERALD_ARCANUM",1)>0 ? AetherFlags.GarudaReady : 0) | primed;
                 gauge->Summoner.SummonTimer = (ushort)Milliseconds("ACTIVE_DEMI");
                 var attunement = Value("FIRE_ATTUNEMENT",2)>0 ? "FIRE_ATTUNEMENT" : Value("EARTH_ATTUNEMENT",4)>0 ? "EARTH_ATTUNEMENT" : Value("WIND_ATTUNEMENT",4)>0 ? "WIND_ATTUNEMENT" : null;
                 gauge->Summoner.AttunementType = attunement=="FIRE_ATTUNEMENT" ? (byte)1 : attunement=="EARTH_ATTUNEMENT" ? (byte)2 : attunement=="WIND_ATTUNEMENT" ? (byte)3 : (byte)0;

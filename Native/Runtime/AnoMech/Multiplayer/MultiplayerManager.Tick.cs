@@ -16,6 +16,10 @@ public sealed partial class MultiplayerManager
     {
         running = false;
         hostRunParams = null;
+        roomCombat?.Dispose();
+        roomCombat = null;
+        currentRoomRun = null;
+        Session.RoomPhase = null;
         pendingEntered = null;
         hostStageSetFor = null;
         DebugBotControl.Enabled = false;
@@ -31,6 +35,7 @@ public sealed partial class MultiplayerManager
     private void BroadcastRunEnded(bool returnedToInn, string? reason = null)
     {
         FlushPackets(force: true);
+        SettleHostBeforeExit();
         EndHostRunLocally();
         _ = Send(LobbyMessage());
         DiagnosticLog.Info($"[Multiplayer] Run ended (ReturnedToInn={returnedToInn}) -- broadcasting EndMessage.");
@@ -74,6 +79,7 @@ public sealed partial class MultiplayerManager
         if (gameEventsSubscribed) return;
         gameEventsSubscribed = true;
         Plugin.Game.InstanceExited += OnInstanceExited;
+        Plugin.Game.LastRunReady += PublishRunReport;
         Natives.UserActions.Acted += OnActed;
         Plugin.Game.World.Announced += text =>
         {
@@ -153,6 +159,7 @@ public sealed partial class MultiplayerManager
         StampEventClock();
         SubscribeGameEventsOnce();
         DrainPendingMessages();
+        if (Plugin.Game.Mode == Core.Game.SessionMode.Local) TickBriefings(false);
         TickReconnect();
 
         // Before the IsConnected return below: the join may still be connecting or reconnecting.
@@ -172,11 +179,20 @@ public sealed partial class MultiplayerManager
         {
             DiagnosticLog.Warn($"[Multiplayer] Disconnected from the relay for over {PeerStaleTimeoutMs / 1000}s while running -- leaving the zone myself (every peer has likely already given up waiting and left on their own).");
             Plugin.Game.Leave();
+            SettleHostBeforeExit();
             EndHostRunLocally();
             disconnectedSinceMs = null;
             LobbyChanged?.Invoke();
         }
 
+        if (directRoomGuest && everHeardFromHost && disconnectedSinceMs is { } lost && NowMs - lost > PeerStaleTimeoutMs)
+        {
+            if (Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
+            LeaveSessionInternal(notifyOthers: false);
+            SessionEndReason = "已与房主断开连接。请确认房间仍然开放，再粘贴邀请码重连。";
+            LobbyChanged?.Invoke();
+            return;
+        }
         if (relay is { IsConnected: true } && !TickLink(deltaSeconds)) return;
         TickRun(deltaSeconds);
     }
@@ -272,6 +288,8 @@ public sealed partial class MultiplayerManager
                 BroadcastRunEnded(!Plugin.Game.World.Map.IsInInstance);
                 return;
             }
+            TickBriefings(true);
+            roomCombat?.Tick();
             recorder?.RecordAfflictions(Plugin.Game.World.Party);
             FlushPackets();
             if (!aiReplayStateSent) TrySendAiReplayState();

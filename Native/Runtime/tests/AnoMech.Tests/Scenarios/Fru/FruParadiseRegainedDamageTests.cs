@@ -37,7 +37,7 @@ public sealed class FruParadiseRegainedDamageTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
         game.StartScenario(scenario.CreateRun(1079));
-        fake.Frame(.04f, game.Tick);
+        FruTestPull.FinishCountdown(fake, game, scenario);
         boss = scenario.DamageTargets.Single();
         encounter = game.World.Numbers!;
         buster = Helper();

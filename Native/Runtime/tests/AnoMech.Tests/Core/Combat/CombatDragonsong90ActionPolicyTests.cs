@@ -16,7 +16,7 @@ public sealed partial class CombatJobModelBridgeTests
         playerPolicySheets = null;
     }
 
-    private CombatJobModelBridge PlayerPolicyModel(string job, ObserveTransport observed, int level = 90, string procMode = "Never")
+    private CombatJobModelBridge PlayerPolicyModel(string job, ICombatResolutionTransport observed, int level = 90, string procMode = "Never", string? rotationProfile = null)
     {
         var sqpack = Environment.GetEnvironmentVariable("MONIQI_INSTALLED_CN_SQPACK");
         if (string.IsNullOrWhiteSpace(sqpack) || !Directory.Exists(sqpack))
@@ -36,9 +36,11 @@ public sealed partial class CombatJobModelBridgeTests
             int range = row.Range == -1 ? playerPolicySheets.GetExcelSheet<Lumina.Excel.Sheets.Item>()!.GetRow(weapon).Unknown3 : row.Range;
             return known with { Range = range, AttackType = row.AttackType.RowId is >= 1 and <= 6 ? (byte)row.AttackType.RowId : (byte)1 };
         }
+        var numeric = rotationProfile == null ? preset!.Profile with { Level = level } :
+            CombatAttributeProfile.Compose(AnoMech.Tests.Core.Combat.CombatAttributeProfileTests.Request(id) with { Profile = CombatAttributeProfile.Unsynced100 }).Numeric;
         var model = new CombatJobModelBridge(engine.Dispatch, observed, Metadata, results.Add,
-            "selected-player-" + job, job, player!, preset!.Profile with { Level = level }, preset.Action.Formula,
-            new { procMode, randomSeed = "moniqi-rotation-preflight-v1" }, data, localPlayer: true);
+            "selected-player-" + job, job, player!, numeric, preset!.Action.Formula,
+            new { procMode, randomSeed = "moniqi-rotation-preflight-v1" }, data, localPlayer: true, jobRotationProfile: rotationProfile);
         model.SetFriendlyParty([player!]);
         bridges.Add(model);
         return model;

@@ -699,7 +699,7 @@ public class DragonsongP6ScenarioTests
         });
         var rows = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows;
         var births = rows.Where(r => r["kind"] == "spawn" && r["id"] == BNpcBaseId.ScarletPrice.ToString()).ToArray();
-        var rises = rows.Where(r => r["kind"] == "ac" && r["id"] == "0x197" && r["p"] == SimTimeline.Params(4561)).ToArray();
+        var rises = rows.Where(r => r["kind"] == "ac" && r["id"] == "0x197" && r["p"] == SimTimeline.Params(4562)).ToArray();
         Assert.That(births, Has.Length.EqualTo(9));
         Assert.That(rises.Select(r => r["actor"]), Is.EquivalentTo(births.Select(r => r["actor"])));
         for (var i = 0; i < births.Length; i++)

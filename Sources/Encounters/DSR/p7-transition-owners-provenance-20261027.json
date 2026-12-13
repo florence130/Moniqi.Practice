@@ -1,0 +1,528 @@
+{
+  "Scope": "P7 transition physical owner sequence and original early raidwide sources, with delayed ground DragonKing. Three absorption actions/aerial transformation are NOT implemented by this batch.",
+  "Parent": "Frozen54 AllJobsWrothArrival20261027/source-snapshot; no main/client/CU writes.",
+  "Primary": {
+    "Repository": "https://github.com/awgil/ffxiv_bossmod",
+    "Commit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Files": [
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2States.cs",
+        "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2.cs",
+        "SHA256": "9210209F1D4D0C122EED6F9AF3FEBF99426396D0330C446C42D527ADDAF2A7B5"
+      }
+    ],
+    "SourceContracts": {
+      "26810": "Estinien->self, no cast, range40 raidwide with bleed",
+      "29156": "Helper->self, no cast, range100 raidwide",
+      "29752": "Helper->self, no cast, range100 raidwide",
+      "25587": "LeftEye/RightEye->BossP5, no cast, visual absorb eye",
+      "29365": "LeftEye->BossP5, no cast, visual unknown",
+      "25588": "LeftEye->BossP5, no cast, visual unknown"
+    },
+    "ExistingAnchors": {
+      "Resentment": 10.3,
+      "Shockwave": 27.3,
+      "AlternativeEnd": 43.0,
+      "DragonKingTargetable": 52.1
+    },
+    "MissingSourceData": "Pinned observer does not schedule the three absorption actions or original actor appearance positions/times. No imported Asu P7 intro implementation is available."
+  },
+  "InstalledAssets": {
+    "EvidencePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\asset-evidence.json",
+    "SHA256": "D718326479A686D33EF809E6FD0A6CE0F62C8E6C46D851CFB05924CC13ACD65A",
+    "Actors": [
+      {
+        "Oid": 12609,
+        "ModelChara": 3140,
+        "Type": 3,
+        "Model": 105,
+        "Base": 8,
+        "Variant": 1
+      },
+      {
+        "Oid": 12610,
+        "ModelChara": 3141,
+        "Type": 3,
+        "Model": 105,
+        "Base": 8,
+        "Variant": 2
+      },
+      {
+        "Oid": 12611,
+        "ModelChara": 3269,
+        "Type": 2,
+        "Model": 1053,
+        "Base": 1,
+        "Variant": 1
+      },
+      {
+        "Oid": 12616,
+        "ModelChara": 2969,
+        "Type": 3,
+        "Model": 678,
+        "Base": 1,
+        "Variant": 1
+      },
+      {
+        "Oid": 13119,
+        "ModelChara": 3291,
+        "Type": 1,
+        "Model": 501,
+        "Base": 1,
+        "Variant": 1
+      }
+    ],
+    "TmbParserSources": [
+      {
+        "Path": "E:\\moniqi\\Tools\\vendor\\VFX-source\\VFXEditor\\Formats\\TmbFormat\\TmbItem.cs",
+        "SHA256": "56A8256EB3E4EED609691EEC9D0BB5477D6FFEDE762F578C788718A5E18F2CE6"
+      },
+      {
+        "Path": "E:\\moniqi\\Tools\\vendor\\VFX-source\\VFXEditor\\Formats\\TmbFormat\\Entries\\C012.cs",
+        "SHA256": "D6BDA3F11DB68ACD3920C0ADD14B81CB5E216967A89209173072D1DCE88A20A7"
+      }
+    ],
+    "ParsedTmb": [
+      {
+        "ActionId": 25587,
+        "Path": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\asset-probe\\bin\\Debug\\net10.0\\action-25587-End.tmb",
+        "SHA256": "43B025E82324AE66DE3DF10E5AAFCD3BEA72DA2F33D3419F606B8A5AFEFB9F1D",
+        "Entries": [
+          {
+            "Type": "TMDH",
+            "Offset": 12,
+            "Size": 16
+          },
+          {
+            "Type": "TMAL",
+            "Offset": 28,
+            "Size": 16
+          },
+          {
+            "Type": "TMAC",
+            "Offset": 44,
+            "Size": 28
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 72,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 96,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 120,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 144,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 168,
+            "Size": 24
+          },
+          {
+            "Type": "C012",
+            "Offset": 192,
+            "Size": 72,
+            "Id": 8,
+            "Time": 0,
+            "Duration": 30,
+            "Bind1": [
+              1,
+              0,
+              -1
+            ],
+            "Bind2": [
+              2,
+              0,
+              -1
+            ]
+          },
+          {
+            "Type": "C011",
+            "Offset": 264,
+            "Size": 20,
+            "Id": 9,
+            "Time": 20
+          },
+          {
+            "Type": "C094",
+            "Offset": 284,
+            "Size": 32,
+            "Id": 10,
+            "Time": 57
+          },
+          {
+            "Type": "C094",
+            "Offset": 316,
+            "Size": 32,
+            "Id": 11,
+            "Time": 63
+          },
+          {
+            "Type": "C124",
+            "Offset": 348,
+            "Size": 24,
+            "Id": 12,
+            "Time": 0
+          },
+          {
+            "Type": "C124",
+            "Offset": 372,
+            "Size": 24,
+            "Id": 13,
+            "Time": 92
+          },
+          {
+            "Type": "C010",
+            "Offset": 396,
+            "Size": 40,
+            "Id": 14,
+            "Time": 0
+          }
+        ]
+      },
+      {
+        "ActionId": 29365,
+        "Path": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\asset-probe\\bin\\Debug\\net10.0\\action-29365-End.tmb",
+        "SHA256": "6355A752472A30FBFE980E36543FA8E6C1A24DDC85852533A6DC86AF7C1D2E20",
+        "Entries": [
+          {
+            "Type": "TMDH",
+            "Offset": 12,
+            "Size": 16
+          },
+          {
+            "Type": "TMAL",
+            "Offset": 28,
+            "Size": 16
+          },
+          {
+            "Type": "TMAC",
+            "Offset": 44,
+            "Size": 28
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 72,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 96,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 120,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 144,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 168,
+            "Size": 24
+          },
+          {
+            "Type": "C012",
+            "Offset": 192,
+            "Size": 72,
+            "Id": 8,
+            "Time": 0,
+            "Duration": 30,
+            "Bind1": [
+              1,
+              0,
+              -1
+            ],
+            "Bind2": [
+              2,
+              0,
+              -1
+            ]
+          },
+          {
+            "Type": "C011",
+            "Offset": 264,
+            "Size": 20,
+            "Id": 9,
+            "Time": 20
+          },
+          {
+            "Type": "C094",
+            "Offset": 284,
+            "Size": 32,
+            "Id": 10,
+            "Time": 64
+          },
+          {
+            "Type": "C094",
+            "Offset": 316,
+            "Size": 32,
+            "Id": 11,
+            "Time": 70
+          },
+          {
+            "Type": "C124",
+            "Offset": 348,
+            "Size": 24,
+            "Id": 12,
+            "Time": 0
+          },
+          {
+            "Type": "C124",
+            "Offset": 372,
+            "Size": 24,
+            "Id": 13,
+            "Time": 99
+          },
+          {
+            "Type": "C010",
+            "Offset": 396,
+            "Size": 40,
+            "Id": 14,
+            "Time": 0
+          }
+        ]
+      },
+      {
+        "ActionId": 25588,
+        "Path": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\asset-probe\\bin\\Debug\\net10.0\\action-25588-End.tmb",
+        "SHA256": "1157C55C65C66DBAF8134C23900D8E4AE015A4675D6DF93846A4B7BBAAB2DF27",
+        "Entries": [
+          {
+            "Type": "TMDH",
+            "Offset": 12,
+            "Size": 16
+          },
+          {
+            "Type": "TMAL",
+            "Offset": 28,
+            "Size": 16
+          },
+          {
+            "Type": "TMAC",
+            "Offset": 44,
+            "Size": 28
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 72,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 96,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 120,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 144,
+            "Size": 24
+          },
+          {
+            "Type": "TMTR",
+            "Offset": 168,
+            "Size": 24
+          },
+          {
+            "Type": "C012",
+            "Offset": 192,
+            "Size": 72,
+            "Id": 8,
+            "Time": 0,
+            "Duration": 30,
+            "Bind1": [
+              1,
+              0,
+              -1
+            ],
+            "Bind2": [
+              2,
+              0,
+              -1
+            ]
+          },
+          {
+            "Type": "C011",
+            "Offset": 264,
+            "Size": 20,
+            "Id": 9,
+            "Time": 20
+          },
+          {
+            "Type": "C094",
+            "Offset": 284,
+            "Size": 32,
+            "Id": 10,
+            "Time": 64
+          },
+          {
+            "Type": "C094",
+            "Offset": 316,
+            "Size": 32,
+            "Id": 11,
+            "Time": 70
+          },
+          {
+            "Type": "C124",
+            "Offset": 348,
+            "Size": 24,
+            "Id": 12,
+            "Time": 0
+          },
+          {
+            "Type": "C124",
+            "Offset": 372,
+            "Size": 24,
+            "Id": 13,
+            "Time": 99
+          },
+          {
+            "Type": "C010",
+            "Offset": 396,
+            "Size": 40,
+            "Id": 14,
+            "Time": 0
+          }
+        ]
+      }
+    ],
+    "Limit": "Both29365 and25588 reference the same m0105_hide_sp06_c0x.avfx. C012 binds caster/target character; this does not reveal absolute action clocks. Empty AnimationStart0 is not a missing resource error. Native units are opaque; do not convert30/57/99 to seconds."
+  },
+  "Video": {
+    "URL": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+    "FullClearPath": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\momo-original-av.mp4",
+    "FullClearSHA256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+    "PairedFFLogs": "4tm6PjWzHBLxFgYn/fight3; unavailable, not decoded here.",
+    "Frames": [
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-850.png",
+        "SHA256": "DAF7F4FB8F38848DF0D4B4A575E33C6363B501CFB0D44C41BCCA8A7CB7FE9D95",
+        "SourcePTS": 850.015833,
+        "Reviewed": true,
+        "Observation": "Two eyes are already present near arena center; this sampled frame is not proven to be their first visibility frame."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-851.png",
+        "SHA256": "231720E408C097AEFCF3A4D737020C931A40AC58648C575C9703D52995A03FC8",
+        "SourcePTS": 851.00015,
+        "Reviewed": true,
+        "Observation": "Two eyes remain physically visible; used as a conservative sampled eye/Estinien presentation reference, not a measured exact birth."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-863.png",
+        "SHA256": "9643797B53440CBB524EB58A3C41D5897B65E3FD9BB2B4B96B6D5DD47054C8FC",
+        "SourcePTS": 863.01215,
+        "Reviewed": true,
+        "Observation": "Human Thordan is appearing behind the eyes; the center spear-bearing figure remains separately visible."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-864.png",
+        "SHA256": "701C44C6419DCDB4FDBDB322B523B19A5FC60CF48B6D6B5CD055B05A60990C99",
+        "SourcePTS": 864.01315,
+        "Reviewed": true,
+        "Observation": "Original human Thordan is visibly arriving with blue effects, separate from the two eyes and the spear-bearing center figure."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-887.png",
+        "SHA256": "23C0E1DA1F6E75599D618E7A3B2A5C15105A161743DDB1720C0FBF5859B32778",
+        "SourcePTS": 887.002783,
+        "Reviewed": true,
+        "Observation": "A giant aerial transition figure dominates the top of the picture; its exact retail entity identity is unresolved."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-887.5.png",
+        "SHA256": "999D23A98324334120BA024A5BD431210185E433C14F1F7182934557EDBD1D96",
+        "SourcePTS": 887.503283,
+        "Reviewed": true,
+        "Observation": "A white horizontal expanding ring beneath the giant figure. This VISUAL reference is aligned to existing practice43.0; it is not independently decoded as29752/AlternativeEnd."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-897.png",
+        "SHA256": "F65162A0292812E24BA007504EFB14F2345E43FBAF8A88BB8C29B582F621CA85",
+        "SourcePTS": 897.012783,
+        "Reviewed": true,
+        "Observation": "Ground Dragon King appears amid a bright light; target bar exists. Invalid target text can persist and cannot by itself prove current targetability."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\original-check\\pts-898.png",
+        "SHA256": "A4F3D8465D0663D8239E27305651B5A16663CEF976206843718B4C723A880230",
+        "SourcePTS": 898.013783,
+        "Reviewed": true,
+        "Observation": "Ground Dragon King is present and has already lost HP; attacks/damage text are visible."
+      },
+      {
+        "FramePath": "E:\\moniqi\\Builds\\DsrP7TransitionResearch20261027\\momo-896.png",
+        "SHA256": "7A7B48C4CAD8B87E613FE2F02BD5CDF1962111942B49583B54E24194ABF7D2F7",
+        "RequestedPTS": 896,
+        "ExactSourcePTSNotRecordedForThisLegacyExtraction": true,
+        "Reviewed": true,
+        "Observation": "Empty central ground and Invalid target text, before the ground Dragon King is seen. Does not prove no aerial native entity existed elsewhere."
+      }
+    ],
+    "GuidePath": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\tessan-guide-original-480p.mp4",
+    "GuideReview": "3055..3125 reviewed as a contact sheet. Guide begins P7 after the transformation and uses edited mechanic diagrams; it does not independently establish the transition action clocks.",
+    "VisualAlignment": [
+      {
+        "ObservedVideoReferencePTS": 851.0,
+        "PracticeAt": 6.5,
+        "Kind": "Two eyes/Estinien sampled visible state, not exact first onset"
+      },
+      {
+        "ObservedVideoReferencePTS": 864.0,
+        "PracticeAt": 19.5,
+        "Kind": "Human Thordan visibly arriving"
+      },
+      {
+        "ObservedVideoReferencePTS": 887.5,
+        "PracticeAt": 43.0,
+        "Kind": "Expanding white ring visual reference, NOT identified29752 event"
+      }
+    ],
+    "AlignmentFormula": "practiceAt=sampledVideoReferencePTS-887.5+43.0. Deliberately rounded visual reference sampling approximately0.5s; no server phase-zero or exact first-visible assertion. Conservative teardown at the existing43.0 visual cut does not recover earlier exact eye absorption/disappearance."
+  },
+  "Implementation": {
+    "PhysicalSequence": "Meshless helper is reserved fromphase0; eyes3141/3142 and Estinien333F born6.5; human3143 born19.5. All four are untargetable, non-hostile, EnemyListNever, presentation-only, not rule actors or friendly combat actors. Visual owners retire43.0; helper retires52.1.",
+    "PracticePositions": "Eyes(+/-10,0), Estinien(0,0), human(0,-8); grounded DragonKing keeps existing(0,0). These are explicit practice alignment, not measured retail coordinates.",
+    "GroundDragonKing": "Rule actor exists unchanged/untargetable atphase0, but no physical3148 is spawned until existing52.1. Early29156/29752 now use explicitly owned233C, so generic fallback cannot prematurely allocate3148. Native body/model readiness may lag52.1; no server appearance precision is claimed.",
+    "OriginalActions": "26810 uses actual prewarmed333F;29156/29752 use same actual233C with self-animation target. Original living-party hitsets, prepare/response hooks, three rule anchors, legacy damage/failure and shared0.3 scheduling remain unchanged.",
+    "FailureBoundaries": "Dead/not model-ready/pending original source at its cue is an explicit missed presentation with no replacement or replay. Owned teardown on strict phase change/jump/restart/leave. No fabricated animation/status/HP or raw visibility writes.",
+    "Deferred": "25587/29365/25588 and aerial DragonKing transformation remain open: source/target resources are known, distinct global action clocks are not. Grounded birth timing does not pretend to reproduce the aerial sequence."
+  },
+  "Tests": {
+    "FinalTRX": "E:\\moniqi\\Builds\\DsrP7Transition20261027\\results\\p7-transition-final.trx",
+    "SHA256": "D72A6C1CD6084F5B07A0185A9F8FF9AAB3FCB8B6A7CDA35371669B54C2FB7D65",
+    "Passed": 80,
+    "New": 12,
+    "Adjacent": 68,
+    "BeforeTRX": "E:\\moniqi\\Builds\\DsrP7Transition20261027\\results\\p7-transition-before.trx",
+    "ExpectedFailures": 2,
+    "Coverage": "Original untargetable actors ready/not in combat; correct sources/self targets/party hitsets; no fallback DragonKing at all early raidwides; normal/coarse frame with delayed packet arrivals;18-frame pending first arrival no replay; original source death/unready; run/phase cleanup. Existing8branch RNG hashes/interleaved hazards, sword2056, trinity hitsets, all final helper windows and identity/HP remain covered."
+  },
+  "AcceptanceLimits": "Fixture action transport is not actual native consumption. Pixel/VFX/audio onset/offset/loudness and complete cinematic absorption are unaccepted. No UI/client operations performed by this worker."
+}

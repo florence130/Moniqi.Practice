@@ -41,6 +41,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     // position delta.
     public bool MovementInputActive { get; private set; }
 
+    public ulong AutoAttackTargetId => IsAutoAttacking ? Plugin.TargetManager.Target?.GameObjectId ?? 0 : 0;
     public bool IsAutoAttacking => UIState.Instance()->WeaponState.AutoAttackState.IsAutoAttacking;
 
     // State poll: a jump is always self-initiated.

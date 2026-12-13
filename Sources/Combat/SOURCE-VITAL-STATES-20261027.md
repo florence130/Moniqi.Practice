@@ -1,0 +1,29 @@
+# Source maximum HP leases — 2026-10-27
+
+This batch adds one source-owned maximum HP and intrinsic recovery channel for WAR Thrill of Battle (40/87), SCH Protraction (25867/2710), and GNB Great Nebula (36935/3838). The source engine retains its original costs, cooldowns, resource timers and application delays. The adapter freezes one actual permitted self/party recipient and emits one original native response sequence at the original application event. Cancellation keeps spent costs/cooldowns and prevents a later vital write.
+
+The installed CN 2026.10.06 descriptions provide max-HP/recovery percentages 20/10/20. Protraction also increases received healing 10%; Thrill's received-healing 20% requires level 78. Original received-healing snapshots are recipient scoped; the source's abstract self Protraction resource cannot improve healing on another recipient. Great Nebula requires level 92; its original constructor's level-38 availability is blocked only in the owned adapter. The native practice profile remains level 90. Level-100 source tests do not establish live level-100 execution.
+
+## Numerical scope
+
+`cn-2026.10.06-source-maxhp-reference-v1` deliberately labels distinct-status product/final-floor arithmetic and latest-confirmed same-status replacement as an uncalibrated source reference. Single-effect percentages have installed/official evidence; cross-provider replacement priority and overlap rounding have not been observed on a retail server. Nominal intrinsic recovery is the pre-application current maximum times the reviewed percentage. Applied recovery is capped at the new maximum. Expiry decreases maximum and clamps excess current HP, without damage or a second ability packet. It does not claim that every server-side modifier interaction has been calibrated.
+
+Exact shields retain their absolute remaining HP. Their native percentage display is recalculated from the changed maximum, including expiry. No ratio-based shield resizing is performed.
+
+## Native ownership and restoration
+
+The typed lease binds world/run generation, actor instance/entity/GameObjectId, lease ID, baseline maximum and source job/level with an original confirmed global sequence. Every mutation compares current HP/maximum before writing the existing status/HP/MaxHP packet, then verifies HP/maximum/MP/status identities. All active leases are checked by the existing per-frame practice guard. Unknown maximum, actor/run changes and partial readback disable mutation and keep restoration blocked; they are not repaired or replayed.
+
+SimCharacter retires its own lease before death, clear-run and despawn. This includes whole-world leave after the run has already been marked Ended: only captured-identity retirement to the original baseline is allowed, with no healing or maximum increase. Practice override restoration refuses outstanding leases before changing job/attributes/weapon context. Static numeric profiles and real equipment remain unchanged.
+
+## Evidence and remaining life families
+
+Local evidence: `cn-vital-actions-20261027.json`, `cn-vital-statuses-20261027.json`; pinned source a880ff8721bc1f159bbadb1b8276b428f72a6fd7. Official descriptions: [WAR](https://na.finalfantasyxiv.com/jobguide/warrior/), [SCH](https://na.finalfantasyxiv.com/jobguide/scholar/), [GNB](https://na.finalfantasyxiv.com/jobguide/gunbreaker/), [DRK](https://na.finalfantasyxiv.com/jobguide/darkknight/).
+
+Resurrection remains unimplemented beyond original source cast/cost/application: it still needs corpse identity, raise-offer/native revival lifecycle, and confirmation. Living Dead/Walking Dead/Undead Rebirth remains an incomplete chain including actual cumulative healing, on-hit recovery and KO semantics. Hallowed Ground, Holmgang and Superbolide's exact incoming protection are separate unresolved contracts; old legacy approximations are preserved. Installed CN Superbolide says HP drops **to** 50% of maximum, while the current English official page says reduced **by** 50%; this batch does not overwrite either version with a guessed HP mutation.
+
+Native typed layout and guards compile; tests use actual embedded source plus fake native status/HP boundaries and the same typed lease. Subsequent packages52/53 accepted bounded actualSCH25867self input, native2710/provider, practiceHP/maximum53183→58501 and intrinsic5318recovery, naturalexpiry, unchanged11521absolute shield withHUD21→19→21, and corrected active-effect+shieldleave restoring originalnative57168/HUD0/no lease. Package52exposed a real olddisplay-callback cleanup defect; package53fixes it without weakening the unknownshieldcensus. Read Builds/AllJobsShieldRetirement20261027/handoff.md and preceding52handoff for raw evidence and limits. WAR40native573blocked execution without input; GNB92+stillhasno actualnativeacceptance. No NPC strategy or automatic action selection is added.
+
+## Validation
+
+Original source regression: 428/428 across 21 standard jobs, preserved JSON in the batch results. New focused native/bridge tests: 14/14 (`vitals-fixed14.trx`). Final corrected shared set: 37/37 (`vitals-corrected-final.trx`), including every conditional-healing test and the foreign field authorization edge. The preceding shared 104-test run retained 102 passing tests and two diagnosed failures. Conditional expiry with a dead caster also failed in immutable package51; its existing confirmed HP/floating path now permits the still-bound dead owner while every fresh/pet emission remains alive-only. Field authorization retained its original rejection with compatible diagnostic wording. Earlier failure artifacts remain: one test incorrectly compared the HUD percentage as absolute shield state; another declared a SCH source model while its fake local actor had job 0. Correcting those fixtures preserved the production identity checks; diagnostic traces are retained.

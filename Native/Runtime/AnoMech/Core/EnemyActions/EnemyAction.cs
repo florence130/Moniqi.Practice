@@ -16,11 +16,17 @@ public sealed record EnemyAction(uint ActionId)
     internal Action<AnoMech.Core.Game.ActionReleased>? OnNativeRelease { get; init; }
     internal ushort PlayerSourceSequence { get; init; }
     internal Func<bool>? CanRelease { get; init; }
+    internal bool AllowCasterWalk { get; init; }
+    internal Action? OnCastMoved { get; init; }
     internal AnoMech.Core.Game.ActionActorSnapshot? AlliedStatusRecipient { get; init; }
+    internal AnoMech.Core.Game.ActionActorSnapshot? DamageOwner { get; init; }
+    internal EnemyAction FromDamageOwner(SimEnemy? owner) => owner == null ? this
+        : this with { DamageOwner = AnoMech.Core.Game.ActionActorSnapshot.Capture(owner) };
     public CastSpec Cast { get; init; } = new();
     public AreaSpec Area { get; init; } = new();
     public IReadOnlyList<IEnemyActionEffect> Effects { get; init; } = [];
     public TimingSpec Timing { get; init; } = new();
+    internal bool KeepPracticeKnockback { get; init; }
     public bool CaptureActorState { get; init; }
     internal EnemyDamageSourceAuthority? SourceAuthority { get; init; }
     public EnemyActionCadence? Cadence { get; init; }

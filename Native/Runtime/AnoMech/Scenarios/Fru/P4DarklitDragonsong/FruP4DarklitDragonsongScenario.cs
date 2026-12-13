@@ -17,6 +17,7 @@ namespace AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 
 public sealed class FruP4DarklitDragonsongScenario : IScenario
 {
+    internal const float OracleTargetableAt = 12.6f;
     public string Name => "Darklit Dragonsong";
     public IPhase Phase => FruZone.P4;
 
@@ -80,6 +81,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
         world.Events.Add(0f, SpawnActors);
         world.Events.Add(1f, () => usurper?.SetTarget(Tank(PartyRole.MainTank), follow: false));
         world.Events.Add(1f, () => oracle?.SetTarget(Tank(PartyRole.OffTank), follow: false));
+        world.Events.Add(1.5f, () => BattleTalk(usurper, 5, UsurperBattleTalk));
         world.Events.Add(1.5f, () => usurper?.ActorControl.Transform(UsurperDragonBNpcState));
         world.Events.Add(1.5f, () => usurper?.AddStatusParam(TransfigurationStatus, UsurperDragonTransformation));
         world.Events.Add(1.5f, () => usurper?.SetModelState(4));
@@ -90,8 +92,8 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
         world.Events.Add(6.6f, EdgeOfOblivion);
         for (var hit = 0; hit < 10; hit++)
             world.Events.Add(9.15f + hit * 0.59f, RepeatAkhRhai);
-        world.Events.Add(12.6f, () => oracle?.PlayActionTimeline(TimelineId.OracleShow));
-        world.Events.Add(12.6f, () => oracle?.SetTargetable(true));
+        world.Events.Add(OracleTargetableAt, () => oracle?.PlayActionTimeline(TimelineId.OracleShow));
+        world.Events.Add(OracleTargetableAt, () => oracle?.SetTargetable(true));
         world.Events.Add(14.8f, () => usurper?.Cast(ActionId.Unnamed, animationLock: 1.1f));
         world.Events.Add(14.8f, () => oracle?.Face(OracleCenterSpot));
         world.Events.Add(14.8f, () => oracle?.Cast(ActionId.OracleReposition, animationLock: 1.1f));
@@ -264,7 +266,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
     private List<SimCharacter> Waters()
         => state.Waters.Select(world.Party.Get).OfType<SimCharacter>().Where(m => m.IsAlive()).ToList();
 
-    private void MarkWaters(uint lockonId) => Waters().ForEach(m => m.AttachLockonVfx(lockonId));
+    private void MarkWaters(uint lockonId) => Waters().ForEach(m => m.AttachLockonVfx(lockonId, "黑暗之水分摊"));
 
     private void AkhRhai()
     {
@@ -409,8 +411,8 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
 
     private void AkhMorn()
     {
-        CastAkhMorn(helpers[0], Actions.AkhMornUsurperHit, PartyRole.MainTank);
-        CastAkhMorn(helpers[1], Actions.AkhMornOracleHit, PartyRole.OffTank);
+        CastAkhMorn(helpers[0], Actions.AkhMornUsurperHit.FromDamageOwner(usurper), PartyRole.MainTank);
+        CastAkhMorn(helpers[1], Actions.AkhMornOracleHit.FromDamageOwner(oracle), PartyRole.OffTank);
     }
 
     private void CastAkhMorn(SimEnemy? helper, EnemyAction action, PartyRole role)

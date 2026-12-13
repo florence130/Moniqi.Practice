@@ -1,0 +1,279 @@
+{
+  "Scope": "DSR pinned source-action coverage audit",
+  "Recorded": "2026-10-27",
+  "Sources": [
+    "Sources/DSR/DSW1/DSW1Enums.cs",
+    "Sources/DSR/DSW2/DSW2Enums.cs"
+  ],
+  "RuntimeRoot": "Native/Runtime/AnoMech/Scenarios/Dsr",
+  "Rows": [
+    {
+      "ActionId": 25321,
+      "SourceContract": "SerGrinnaux->location, no cast",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25579,
+      "SourceContract": "Helper->self, no cast, range 6 ??-degree cone, ??",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25292,
+      "SourceContract": "SerAdelphel->self, 3.0s cast, enrage (heal + invuln + damage-up)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25293,
+      "SourceContract": "SerGrinnaux->self, 3.0s cast, enrage (heal + invuln + damage-up)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25580,
+      "SourceContract": "Helper->self, no cast, range ?-70 donut, prevent moving outside small range of (89,100)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25366,
+      "SourceContract": "SerAdelphel->self, no cast, range 8 ?-degree cone, ??? (applies two buffs on ser charibert)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25540,
+      "SourceContract": "BossP2->location, no cast",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25535,
+      "SourceContract": "BossP2->location, no cast",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25581,
+      "SourceContract": "BossP2->self, no cast, visual",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25559,
+      "SourceContract": "Helper->self, no cast, range 6-12 donut",
+      "Disposition": "implemented via computed Heavy Impact ring range",
+      "LiteralNumericReference": false,
+      "RuntimeRoutingEvidence": [
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrHeavyImpactScene.cs",
+          "Symbols": [
+            "Update",
+            "TrySource"
+          ],
+          "Evidence": "25558+i binds each wave hazard/action; TrySource accepts 25558..25562 and routes helper source."
+        },
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs",
+          "Symbols": [
+            "PrepareRings"
+          ],
+          "Evidence": "Computed action id 25557+ring creates ring hazards."
+        },
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrP5DeathScene.cs",
+          "Symbols": [
+            "computed ring actions"
+          ],
+          "Evidence": "P5 death scene also routes the same computed range."
+        }
+      ]
+    },
+    {
+      "ActionId": 25560,
+      "SourceContract": "Helper->self, no cast, range 12-18 donut",
+      "Disposition": "implemented via computed Heavy Impact ring range",
+      "LiteralNumericReference": false,
+      "RuntimeRoutingEvidence": [
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrHeavyImpactScene.cs",
+          "Symbols": [
+            "Update",
+            "TrySource"
+          ],
+          "Evidence": "25558+i binds each wave hazard/action; TrySource accepts 25558..25562 and routes helper source."
+        },
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs",
+          "Symbols": [
+            "PrepareRings"
+          ],
+          "Evidence": "Computed action id 25557+ring creates ring hazards."
+        },
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrP5DeathScene.cs",
+          "Symbols": [
+            "computed ring actions"
+          ],
+          "Evidence": "P5 death scene also routes the same computed range."
+        }
+      ],
+      "FullRoutingAudit": "Sources/Encounters/DSR/action-25560-routing-audit-20261027.json"
+    },
+    {
+      "ActionId": 25561,
+      "SourceContract": "Helper->self, no cast, range 18-24 donut",
+      "Disposition": "implemented via computed Heavy Impact ring range",
+      "LiteralNumericReference": false,
+      "RuntimeRoutingEvidence": [
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrHeavyImpactScene.cs",
+          "Symbols": [
+            "Update",
+            "TrySource"
+          ],
+          "Evidence": "25558+i binds each wave hazard/action; TrySource accepts 25558..25562 and routes helper source."
+        },
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs",
+          "Symbols": [
+            "PrepareRings"
+          ],
+          "Evidence": "Computed action id 25557+ring creates ring hazards."
+        },
+        {
+          "File": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrP5DeathScene.cs",
+          "Symbols": [
+            "computed ring actions"
+          ],
+          "Evidence": "P5 death scene also routes the same computed range."
+        }
+      ]
+    },
+    {
+      "ActionId": 25568,
+      "SourceContract": "Helper->self, no cast, raidwide from unsoaked towers",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25578,
+      "SourceContract": "HolyComet->self, no cast, raidwide on comet fail (link range ~5)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 26376,
+      "SourceContract": "BossP3->self, no cast, visual",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 26395,
+      "SourceContract": "Helper->self, no cast, raidwide if tower is not soaked",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25584,
+      "SourceContract": "Alphinaud->LeftEye, 2.0s cast, single-target, visual",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25585,
+      "SourceContract": "Alphinaud->LeftEye, 2.0s cast, single-target, visual",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25586,
+      "SourceContract": "Alphinaud->LeftEye, no cast, single-target, visual",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 29050,
+      "SourceContract": "RightEye/LeftEye->location, no cast, single-target, teleport",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 26823,
+      "SourceContract": "RightEye/LeftEye->Estinien, no cast, single-target, visual (enrage sequence)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 26402,
+      "SourceContract": "NidhoggP4->self, 6.0s cast, range 80 circle, enrage",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 29741,
+      "SourceContract": "Helper->self, no cast, range 100 circle two-man stack fail?",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 27968,
+      "SourceContract": "NidhoggP6/HraesvelgrP6->self, no cast, single-target, visual (proximity)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25587,
+      "SourceContract": "LeftEye/RightEye->BossP5, no cast, single-target, visual (absorb eye)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 29365,
+      "SourceContract": "LeftEye->BossP5, no cast, single-target, visual (???)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 25588,
+      "SourceContract": "LeftEye->BossP5, no cast, single-target, visual (???)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 28052,
+      "SourceContract": "DragonKingThordan->self, no cast, single-target",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 28053,
+      "SourceContract": "DragonKingThordan->self, no cast, single-target",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 28056,
+      "SourceContract": "Helper->self, no cast, range 60 circle tower fail",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 28207,
+      "SourceContract": "DragonKingThordan->self, no cast, single-target, visual (subsequent)",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    },
+    {
+      "ActionId": 28209,
+      "SourceContract": "Helper->self, no cast, range 60 circle unsoaked tower",
+      "Disposition": "unresolved after literal scan; routing/ownership/timing requires targeted source review",
+      "LiteralNumericReference": false
+    }
+  ],
+  "Priority": "25579 remains unresolved pending linkage; 25587/29365/25588 remain unresolved P7 global clocks. The previous audit disposition for 25559/25560/25561 was incorrect and is corrected here. No runtime change.",
+  "Methodology": "LiteralNumericReference is a lexical scan only. False does not mean omitted: runtime may route an action through computed ranges, symbolic constants, data tables, or shared scenes. Each row requires source-to-runtime routing review before disposition.",
+  "ScanField": "LiteralNumericReference"
+}

@@ -1,0 +1,15 @@
+{
+  "Repository": "https://github.com/awgil/ffxiv_bossmod",
+  "Commit": "11867936fd87cfe38728deeb4f987a3a249584c4",
+  "Sources": [
+    "https://github.com/awgil/ffxiv_bossmod/blob/11867936fd87cfe38728deeb4f987a3a249584c4/BossMod/ActionQueue/Healers/WHM.cs",
+    "https://github.com/awgil/ffxiv_bossmod/blob/11867936fd87cfe38728deeb4f987a3a249584c4/BossMod/ActionQueue/Healers/SCH.cs"
+  ],
+  "ObservedEnumIdentities": {
+    "WHM.Asylum": 1911,
+    "WHM.EnhancedAsylumTrait": 310,
+    "SCH.SacredSoil": 299,
+    "SCH.EnhancedSacredSoilTrait": 313
+  },
+  "Boundary": "Native recipient1912 received-healing10% identity is disambiguated by installedCN DescriptionMacro and ParamModifier10, not same-name739/1911. Soil299 is primary enum party-damage-reduction; owner-zone298/1944/2637 is not guessed."
+}

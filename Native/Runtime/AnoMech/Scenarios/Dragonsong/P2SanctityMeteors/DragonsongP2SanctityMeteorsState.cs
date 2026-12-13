@@ -19,12 +19,9 @@ public sealed class DragonsongP2SanctityMeteorsState
     public const int CometDrops = 7;
     public const float KnockbackAt = 23.75f;
     public const float LastTowersAt = 26.69f;
-    // UNVERIFIED: when the fire and ice void zones go away. All three kills soak the last towers 6y
-    // from where a void zone was, so they are gone by then.
-    public const float VoidzonesEndAt = 21.0f;
-    public const float ZoneVisualsEndAt = KnockbackAt - 0.1f;
-    // Whether the void zones still hurt; set by the scenario (they stay drawn to ZoneVisualsEndAt).
-    public bool ZonesHurt { get; internal set; }
+    // The ground effects disappear with Faith Unmoving (Moeshen, Sanctity III).
+    public const float VoidzonesEndAt = KnockbackAt;
+
 
     public const float OuterTower = 18f;
     public const float InnerTower = 6f;

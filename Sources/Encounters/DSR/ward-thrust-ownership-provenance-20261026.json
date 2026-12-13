@@ -1,0 +1,31 @@
+{
+  "Scope": "Original P2 Boss first-trio warp and three original knight warp-in/cast/release ownership, staged independently on the exact frozen WardRing snapshot.",
+  "Primary": {
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "AsuFile": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+    "Nodes": "35.82KnightsWarpOut includes original Thordan;37.06PlaceDashKnightsAndGuerrique warps in Ignasse,Paulecrain,Vellguine in that exact order and original Thordan;39.38CastSpiralThrusts uses each original knight NativeCast5.7;45.36ResolveSpiralThrusts releases each original knight;its far-side position is set0.5after release;48.83Hide retires those three.",
+    "Observer": "Sources/DSR/DSW2/P2StrengthOfTheWard1.cs identifies 0x1E43WarpEnd on each SerVellguine/SerPaulecrain/SerIgnasse and removes that same source on its25556cast event. DSW2Enums defines25556as6-second/range52/width16rect.",
+    "Local": "Builds/DsrWardThrust20261026/local-resource-proof.json: CN2026.10.06Action25556self-target,Cast100ms60,range52,XAxisModifier16. WarpEnd7747is warp/warp_end.tmb,154bytes,SHA256FD9705BAA6FF9B05842C175D46E96DF8E418E8AAA8694FF87698FEFA3A275118. Existing7737/4562assets remain unchanged."
+  },
+  "RehearsalMapping": {
+    "BossWarp": "Existing32.1untargetable +primary0.06 =32.16WarpStart. Existing35.7nextcast -(39.38-37.06)=33.38WarpEnd. These are separately rebased existing profile nodes; the0.02rounding difference from a single absolute-clock shift is not claimed server precision. No Boss position/facing/targetability change is added.",
+    "KnightWarpIn": "Reuse the actual three existing introduction SimEnemy instances and entity IDs:315B/315A/3159. At33.38replace their outgoing warp state with7747and place them on the unchanged rule25556origins Vec2.Direction(i*2.0944)*24/facing(i*2.0944+pi). This retains the fixed rehearsal bearings; it imports no new random choice.",
+    "CastAndHit": "At the existing35.7node each original caster submits only SimCast.NativeCast25556. Its bar ends existing0.3ActionEffectOffset before the existing41.7hit. No future hit list is emitted at cast start and no extra CastEnd cue is inserted. At the original Resolve cue, DsrScenario selects the same original source and the existing DsrVisualHitEffect emits that exact ResolvedHitSlots list once through the unchanged transport.",
+    "Omen": "The old author marks StrengthOmenDelay2.7unverified. This patch does not import that value; it reuses the native transport default0while leaving the existing three-second logical hazard preparation unchanged. Exact retail omen delay and visible telegraph behavior remain uncalibrated, not silently accepted.",
+    "ReturnAndRetire": "At41.7+primary0.5the presentation source moves to its opposite fixed origin, after the unchanged rule snapshot. At41.7+(48.83-45.36)=45.17the source is retired by the known authored hide event. Neither interval is presented as a measured clip duration. Known replacement/use lets the three actual entities survive outgoing-warp completion rather than despawning and recreating an actor with the same name.",
+    "LateFrames": "Already-shown sources may catch up their known warp-in state before the original impact; original intro readiness/missed-window guards remain. Source resolution uses the known unchanged origin identity rather than a fragile0.2-second native-frame assumption. Dead/unavailable known sources never allocate an impact fallback."
+  },
+  "Preserved": "No rule file, HP/damage amount, RNG, existing geometry/three hit checkpoints, player movement or controlled-player responsibility changes. The actors stay untargetable/EnemyListNever, outside Encounter.Actors/FriendlyCombatActors, and do not determine phase completion. Five non-charge introduction actors keep their previously bounded cleanup. Later guide/shield/tower actors and original Boss pose remain outside scope.",
+  "Lifecycle": "Death cancels the original raw native bar, skips its release and creates no replacement. Jump/restart/leave clear the real owners and cancel pending bars. Existing natural phase completion cleanup is retained and tested at an actually targetable P2window; the untargetable35.7cast window is not falsely forced to complete by damage. A missing original model does not cause late warp replay or new charge-source allocation.",
+  "Validation": {
+    "Artifact": "Builds/DsrWardThrust20261026/results/ward-thrust-owned-final.trx",
+    "Result": "84/84passed:8new plus76prior WardRing/P2BossVisual/UltimateEnd/knightownership/nativepresentation/persistent-tear cases",
+    "NewCases": "Three seeds with0.05/0.16/0.7steps verify same original references/entityIDs, known warp replacement, real positions/facing, once-only self cast, three original releases and exact living7recipient lists excluding a dead party member. The0.7case exercises late rule-cue timestamps without source fallback. Other cases cover death/native-bar cancellation, jump/restart/leave and models missing the original window.",
+    "Inputs": "Builds/DsrWardThrust20261026/frozen-dsr-inputs.json includes four explicit SnapshotPath/SHA256and expected package37parent hashes. Main compiled workspace and the prior frozen WardRing snapshot are unchanged."
+  },
+  "Limits": [
+    "This batch has fixture acceptance only. Actual native original-Boss7737/7747and the three retained original-knight7747/25556consumption/recipients remain pending root deployment.",
+    "Package37actual8knight4562/7737acceptance belongs to the prior introduction batch. It does not accept these newly added return/cast sources.",
+    "Exact retail omen delay, server timing calibration, visible pixels/audio and normal numerical clear remain unaccepted. No CU or live mutations were performed by this worker."
+  ]
+}

@@ -22,7 +22,7 @@ internal sealed class UwuPlumeParty : IDisposable
     private readonly IReadOnlyList<SimEnemy> satins;
     private readonly Dictionary<SimEnemy, CombatActorToken> actors = [];
     private readonly Dictionary<SimPartyNpc, CombatJobModelBridge> models = [];
-    private sealed record Cast(string Key, SimEnemy Target, float BarEnd, Vector3 Origin);
+    private sealed record Cast(string Key, SimEnemy Target, float BarEnd);
     private readonly Dictionary<SimPartyNpc, Cast> pending = [];
     private int sequence;
     private bool disposed, failed;
@@ -65,16 +65,30 @@ internal sealed class UwuPlumeParty : IDisposable
 
     private static readonly Dictionary<uint, uint[]> Attacks = new()
     {
+        [19] = [3538, 3539, 15, 9, 29, 24], [21] = [3549, 7387, 45, 42, 37, 31, 46],
         [32] = [16467, 3623, 3617, 3624], [37] = [16144, 16146, 16137, 16143],
-        [24] = [7431], [28] = [7435, 17870], [22] = [3555, 96, 92, 84, 78, 75, 90],
-        [20] = [74, 53], [38] = [15992, 15991, 15990, 15989], [35] = [7517, 7506, 7519, 7510, 7511, 7524],
+        [24] = [7431], [28] = [7435, 17870], [33] = [7442], [40] = [24283, 24304],
+        [20] = [74, 53], [22] = [3555, 96, 92, 84, 78, 75, 90],
+        [30] = [2255, 3563, 2242, 2240, 2247], [34] = [7487, 7489, 7490, 7481, 7482, 7480, 7478, 7479, 7477, 7486],
+        [39] = [24382, 24383, 24389, 24380, 24375, 24374, 24373, 24378, 24386],
+        [41] = [34621, 34622, 34620, 34634, 34610, 34611, 34612, 34613, 34608, 34609, 34606, 34607, 34632],
+        [23] = [7409, 3558, 3562, 110, 97], [31] = [16498, 2872, 7413, 7412, 7411, 2874], [38] = [15992, 15991, 15990, 15989],
+        [25] = [7422, 3577, 3576, 152, 154, 141, 142], [27] = [7426, 25820, 3579, 181, 16508],
+        [35] = [7517, 7506, 7519, 7510, 7511, 7524], [42] = [34676, 34670, 34671, 34678, 34655, 34654, 34653, 34652, 34651, 34650],
     };
 
     private static readonly Dictionary<uint, uint[]> AreaAttacks = new()
     {
-        [32] = [16466, 16468, 3621], [37] = [16144, 16149, 16141], [24] = [139], [28] = [16539],
-        [22] = [96, 3555, 7397, 86], [20] = [70, 16473, 62], [38] = [16008, 15996, 15995, 15994, 15993],
-        [35] = [7519, 16525, 16524],
+        [19] = [23, 16457, 7381], [21] = [3550, 16462, 41],
+        [32] = [16466, 16468, 3621], [37] = [16144, 16149, 16141],
+        [24] = [139], [28] = [16539], [33] = [3615], [40] = [24289, 24297],
+        [20] = [70, 16473, 62], [22] = [96, 3555, 7397, 86],
+        [30] = [7401, 16488, 2254], [34] = [7496, 7488, 7491, 7484, 7485, 7483],
+        [39] = [24384, 24392, 24381, 24377, 24376, 24379],
+        [41] = [34624, 34625, 34623, 34635, 34618, 34619, 34616, 34617, 34614, 34615],
+        [23] = [117, 36974, 100], [31] = [2890, 16497, 2870], [38] = [16008, 15996, 15995, 15994, 15993],
+        [25] = [7422, 162, 159, 147, 25793], [27] = [3582, 3578, 25821, 16511],
+        [35] = [7519, 16525, 16524], [42] = [34676, 34670, 34671, 34678, 34661, 34660, 34659, 34658, 34657, 34656],
     };
 
     private static uint MonkSingleTarget(CombatJobModelBridge model)
@@ -103,8 +117,7 @@ internal sealed class UwuPlumeParty : IDisposable
         last = now;
         foreach (var (npc, model) in models)
         {
-            if (pending.TryGetValue(npc, out var cast) && (!Valid(npc) || !Attackable(cast.Target) || now > cast.BarEnd + 1.5f ||
-                now < cast.BarEnd - .5f && Vector3.DistanceSquared(npc.Proxy!.Position, cast.Origin) > .0025f))
+            if (pending.TryGetValue(npc, out var cast) && (!Valid(npc) || !Attackable(cast.Target) || now > cast.BarEnd + 1.5f))
             {
                 pending.Remove(npc);
                 model.CancelInput(cast.Key);
@@ -124,7 +137,7 @@ internal sealed class UwuPlumeParty : IDisposable
             bool pulling = npc == tank && holder == null && Attackable(plume);
             if (!pulling && living.Length == 0 && !canHitSpiny && !returnToBoss) continue;
             var model = Model(npc);
-            if (pulling) buttons = [16143];
+            if (pulling) buttons = npc.ClassJob switch { 19 => [24u], 21 => [46u], 32 => [3624u], _ => [16143u] };
             else
             {
                 if (npc.ClassJob == 20) buttons = [MonkSingleTarget(model)];
@@ -165,13 +178,19 @@ internal sealed class UwuPlumeParty : IDisposable
                 if (area && skill.CastSeconds > 0)
                     targets = actors.Where(a => a.Key != primary && a.Key.IsAlive() && a.Key.Health > 0)
                         .Select(a => a.Value).Prepend(actors[primary]).ToArray();
-                if (!model.Press(skill.Key, key, targets, deferNative: true)) continue;
-                var cast = new Cast(key, primary, now + skill.CastSeconds, npc.Proxy!.Position);
+                if (!npc.ReadyForStationaryCast(now, skill.CastSeconds) || !model.Press(skill.Key, key, targets, deferNative: true)) continue;
+                var cast = new Cast(key, primary, now + skill.CastSeconds);
                 pending.Add(npc, cast);
                 world.Party.Act(npc, new EnemyAction(skill.ActionId)
                 {
                     Cast = new() { CastSecondsOverride = skill.CastSeconds, FaceTarget = false },
                     CompleteSourceCastAtBarEnd = skill.CastSeconds > 0,
+                    OnCastMoved = () =>
+                    {
+                        if (pending.GetValueOrDefault(npc) != cast) return;
+                        pending.Remove(npc);
+                        model.CancelInput(key);
+                    },
                     CanRelease = () => Valid(npc) && pending.GetValueOrDefault(npc) == cast && Attackable(primary) && InRange(npc, primary, row),
                     PrepareExternalResponse = ctx => ctx.RegisterExternalResponse(() =>
                     {

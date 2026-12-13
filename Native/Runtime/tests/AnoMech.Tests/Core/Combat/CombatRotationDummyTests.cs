@@ -85,7 +85,7 @@ public sealed partial class CombatJobModelBridgeTests
             if (plan != null && now >= 6 && now < 10 && remaining >= .75 && model.Actions(3557)
                 .FirstOrDefault(a => a.Key == "BATTLE_LITANY" && a.Ready) is { } litany)
             { action = litany; entry = null; }
-            action = CombatDragonsongP1Offense.SelectUtility(model, target, action,
+            action = CombatDragonsongP1Offense.SelectUtility(model, action,
                 id => P1Metadata(model, id), _ => true, _ => true, true) ?? action;
             if (action != null)
             {

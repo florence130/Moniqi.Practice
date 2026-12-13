@@ -1,0 +1,13 @@
+# Confirmed native shield feedback
+
+The shared bridge now feeds actual native depletion of SGE Eukrasian Diagnosis (2607) and Eukrasian Prognosis (2609) back into the pinned source model. This is separate from manual timeline POP actions. The source callback remains responsible for Addersting gain, cap and its existing behavior; the adapter invokes its original `onConfirm` directly without submitting a fake skill, cooldown or animation.
+
+Registration occurs after successful native healing confirmation and exact barrier commit. Its identity is original barrier execution + exact source token + exact recipient token + status. The source retains the matching accepted input, amount and expiry. A scalar source shield resource cannot authorize a break or identify a recipient.
+
+`OwnedWorldCombatTransport.ShieldBroken` supplies an immutable receipt after indexed native confirmation and final HP readback. Partial consumption, protection, expiry, dispel, replacement and failed confirmation do not emit a break. The runtime queues these receipts and delivers them to their exact current model. Receipt replay cannot grant again; a delayed old receipt cannot attach to a newer shield registration. Model teardown unsubscribes and clears queued feedback; owner reuse subscribes again.
+
+Installed CN Trait373 in `cn-sge-traits-20261026.json` admits Diagnosis on eligible recipients and Prognosis on the caster only, starting at level66. A group shield on another party member may break successfully without granting Addersting. The source adapter projects surviving independent registrations back into the original aggregate shield resource after a callback; this aggregate is display/model state, never evidence that another recipient's shield broke. Critical secondary shield2608 is not an Addersting trigger.
+
+Verification: `Builds/AllJobsBridge2/results/shield-resource-source-native.trx` executes two embedded-source/native paths, including separate Diagnosis recipients, partial/full consumption, repeat resolution, and Prognosis self/other differences. `shield-feedback-combined.trx` passes136 tests. `Tools/JobEngineTests --shield-feedback` passes32 source checks and the ordinary21-job mechanism regression passes428 checks. These are fake-native tests, not live acceptance or retail damage calibration. The pinned source checkout remains unchanged.
+
+The original SGE checkpoint did not include percentage-HP shields. Its subsequent additive integration is documented in `SOURCE-PERCENT-BARRIERS-20261026.md`, including TBN/Coat original callbacks and NIN/BLM presence retirement. Resource feedback for other shield families and confirmed party-action resource reactions remain separate contracts. No shield-loss polling is used to infer depletion.

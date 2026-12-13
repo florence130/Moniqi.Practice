@@ -1,0 +1,3261 @@
+{
+  "Source": "layout-assets.json",
+  "DiskOnly": true,
+  "Territory": 968,
+  "Cfc": 788,
+  "NativeLayerKeyJoin": "LGB LayerId low16 matches observed native keys",
+  "Layers": [
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 265031,
+      "NativeKeyLow16": 2887,
+      "Name": "c00_knights_ultimate___gmc02",
+      "TransformOriginBounds": {
+        "Y": [
+          6.5,
+          6.5
+        ],
+        "Z": [
+          60.0,
+          140.0
+        ],
+        "X": [
+          60.0,
+          140.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 8,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 2887,
+          "Instances": 8,
+          "ActiveInstances": 8
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 265032,
+      "NativeKeyLow16": 2888,
+      "Name": "e00_nidhogg___gmc07",
+      "TransformOriginBounds": {
+        "Y": [
+          -2.381405E-12,
+          -2.381405E-12
+        ],
+        "Z": [
+          231.6703,
+          231.6703
+        ],
+        "X": [
+          99.50033,
+          99.50033
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 2888,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257329,
+      "NativeKeyLow16": 60721,
+      "Name": "env_location",
+      "TransformOriginBounds": {
+        "Y": [
+          0.53,
+          0.53
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 60721,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257328,
+      "NativeKeyLow16": 60720,
+      "Name": "navimesh_point",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 60720,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257330,
+      "NativeKeyLow16": 60722,
+      "Name": "pos_marker",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 60722,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 261970,
+      "NativeKeyLow16": 65362,
+      "Name": "r1fz_collision01",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.814697E-06,
+          -3.814697E-06
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0001,
+          100.0001
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_04.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 65362,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267354,
+      "NativeKeyLow16": 5210,
+      "Name": "r1fz_collision02",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.814697E-06,
+          -3.814697E-06
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0001,
+          100.0001
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5210,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267356,
+      "NativeKeyLow16": 5212,
+      "Name": "r1fz_collision03",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.814697E-06,
+          -3.814697E-06
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0001,
+          100.0001
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5212,
+          "Instances": 1,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267751,
+      "NativeKeyLow16": 5607,
+      "Name": "r1fz_collision04___for_tharloom_camera_collision",
+      "TransformOriginBounds": {
+        "Y": [
+          0.0,
+          0.0
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 4,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5607,
+          "Instances": 4,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267788,
+      "NativeKeyLow16": 5644,
+      "Name": "r1fz_collision06",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.814697E-06,
+          -3.814697E-06
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_03.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5644,
+          "Instances": 1,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267199,
+      "NativeKeyLow16": 5055,
+      "Name": "r1fz_for_2dmap",
+      "TransformOriginBounds": {
+        "Y": [
+          -300.0,
+          -200.0
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 2,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 5055,
+          "Instances": 2,
+          "ActiveInstances": 2
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 258728,
+      "NativeKeyLow16": 62120,
+      "Name": "0r1fz_a00_light_shaft01",
+      "TransformOriginBounds": {
+        "Y": [
+          -99.99973,
+          1027.389
+        ],
+        "Z": [
+          -1055.001,
+          81.00043
+        ],
+        "X": [
+          -700.0006,
+          900.002
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 19,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_08.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 62120,
+          "Instances": 19,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257486,
+      "NativeKeyLow16": 60878,
+      "Name": "r1fz_a00_bos03_01",
+      "TransformOriginBounds": {
+        "Y": [
+          -60.00002,
+          20.0
+        ],
+        "Z": [
+          -90.0,
+          197.0
+        ],
+        "X": [
+          20.0,
+          180.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 71,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60878,
+          "Instances": 71,
+          "ActiveInstances": 6
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257490,
+      "NativeKeyLow16": 60882,
+      "Name": "r1fz_a00_dst01_01",
+      "TransformOriginBounds": {
+        "Y": [
+          -365.0,
+          0.0
+        ],
+        "Z": [
+          -1005.072,
+          2287.697
+        ],
+        "X": [
+          -2180.596,
+          1043.92
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 20,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60882,
+          "Instances": 20,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257865,
+      "NativeKeyLow16": 61257,
+      "Name": "r1fz_a00_landing",
+      "TransformOriginBounds": {
+        "Y": [
+          20.5783,
+          44.4187
+        ],
+        "Z": [
+          207.601,
+          259.9154
+        ],
+        "X": [
+          99.99994,
+          100.0002
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 10,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61257,
+          "Instances": 10,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257495,
+      "NativeKeyLow16": 60887,
+      "Name": "r1fz_a00_lig01",
+      "TransformOriginBounds": {
+        "Y": [
+          19.91483,
+          225.7136
+        ],
+        "Z": [
+          -622.2319,
+          192.6599
+        ],
+        "X": [
+          37.92509,
+          149.8382
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 15,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_08.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60887,
+          "Instances": 15,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 258998,
+      "NativeKeyLow16": 62390,
+      "Name": "r1fz_a00_lig02",
+      "TransformOriginBounds": {
+        "Y": [
+          19.91479,
+          198.8736
+        ],
+        "Z": [
+          -622.2319,
+          192.66
+        ],
+        "X": [
+          37.92509,
+          149.8381
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 15,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_09.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 62390,
+          "Instances": 15,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267345,
+      "NativeKeyLow16": 5201,
+      "Name": "r1fz_a00_lig03__105",
+      "TransformOriginBounds": {
+        "Y": [
+          19.91478,
+          92.72887
+        ],
+        "Z": [
+          60.91772,
+          192.6602
+        ],
+        "X": [
+          49.31334,
+          149.838
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 10,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_10.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5201,
+          "Instances": 10,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 258985,
+      "NativeKeyLow16": 62377,
+      "Name": "r1fz_a00_light_shaft02",
+      "TransformOriginBounds": {
+        "Y": [
+          -100.0002,
+          1027.389
+        ],
+        "Z": [
+          -1055.001,
+          80.45311
+        ],
+        "X": [
+          -700.0007,
+          900.002
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 16,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_11.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 62377,
+          "Instances": 16,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257466,
+      "NativeKeyLow16": 60858,
+      "Name": "r1fz_a00_phs03_01",
+      "TransformOriginBounds": {
+        "Y": [
+          -60.0,
+          72.0
+        ],
+        "Z": [
+          219.9995,
+          423.9998
+        ],
+        "X": [
+          0.0001146237,
+          200.0002
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 5,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60858,
+          "Instances": 5,
+          "ActiveInstances": 5
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 258780,
+      "NativeKeyLow16": 62172,
+      "Name": "r1fz_b00_a3_battle_stage03a",
+      "TransformOriginBounds": {
+        "Y": [
+          -120.4998,
+          0.0
+        ],
+        "Z": [
+          60.0,
+          140.0
+        ],
+        "X": [
+          99.99993,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 39,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 62172,
+          "Instances": 39,
+          "ActiveInstances": 39
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 258784,
+      "NativeKeyLow16": 62176,
+      "Name": "r1fz_b00_a3_battle_stage03c",
+      "TransformOriginBounds": {
+        "Y": [
+          0.0,
+          9.094947E-13
+        ],
+        "Z": [
+          75.0,
+          125.0
+        ],
+        "X": [
+          99.99995,
+          99.99998
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 3,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02_3.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 62176,
+          "Instances": 3,
+          "ActiveInstances": 3
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 266141,
+      "NativeKeyLow16": 3997,
+      "Name": "r1fz_b00_a3_battle_stage03d",
+      "TransformOriginBounds": {
+        "Y": [
+          0.0,
+          0.0
+        ],
+        "Z": [
+          70.0,
+          130.0
+        ],
+        "X": [
+          99.99995,
+          99.99998
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 12,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 3997,
+          "Instances": 12,
+          "ActiveInstances": 12
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257598,
+      "NativeKeyLow16": 60990,
+      "Name": "r1fz_b00_a3_lig03",
+      "TransformOriginBounds": {
+        "Y": [
+          -10.4085,
+          10.1818
+        ],
+        "Z": [
+          154.2974,
+          277.0746
+        ],
+        "X": [
+          8.482786,
+          103.346
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 23,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60990,
+          "Instances": 23,
+          "ActiveInstances": 23
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 267167,
+      "NativeKeyLow16": 5023,
+      "Name": "r1fz_b00_a3_light",
+      "TransformOriginBounds": {
+        "Y": [
+          -1.124253,
+          -1.124253
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02_3.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5023,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257596,
+      "NativeKeyLow16": 60988,
+      "Name": "r1fz_b00_a3_phs03",
+      "TransformOriginBounds": {
+        "Y": [
+          -155.9901,
+          39.11003
+        ],
+        "Z": [
+          141.4877,
+          279.5678
+        ],
+        "X": [
+          -9.245773,
+          177.246
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 578,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60988,
+          "Instances": 578,
+          "ActiveInstances": 578
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 258503,
+      "NativeKeyLow16": 61895,
+      "Name": "r1fz_b00_gmc01",
+      "TransformOriginBounds": {
+        "Y": [
+          0.1601257,
+          0.1601257
+        ],
+        "Z": [
+          49.44699,
+          49.44699
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61895,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257599,
+      "NativeKeyLow16": 60991,
+      "Name": "r1fz_b00_u3_phs03",
+      "TransformOriginBounds": {
+        "Y": [
+          -333.5919,
+          100.0
+        ],
+        "Z": [
+          -1760.524,
+          2045.374
+        ],
+        "X": [
+          -1944.134,
+          2105.603
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 46,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60991,
+          "Instances": 46,
+          "ActiveInstances": 46
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257600,
+      "NativeKeyLow16": 60992,
+      "Name": "r1fz_b00__a1_gmc01",
+      "TransformOriginBounds": {
+        "Y": [
+          0.04998755,
+          6.001505
+        ],
+        "Z": [
+          145.9061,
+          184.7465
+        ],
+        "X": [
+          97.592,
+          102.408
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 4,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 60992,
+          "Instances": 4,
+          "ActiveInstances": 4
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257654,
+      "NativeKeyLow16": 61046,
+      "Name": "r1fz_c00_light02",
+      "TransformOriginBounds": {
+        "Y": [
+          0.05,
+          30.0
+        ],
+        "Z": [
+          73.94212,
+          100.0
+        ],
+        "X": [
+          99.38338,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 2,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61046,
+          "Instances": 2,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257655,
+      "NativeKeyLow16": 61047,
+      "Name": "r1fz_c00_stg_02_05_shaft",
+      "TransformOriginBounds": {
+        "Y": [
+          -8.0,
+          -8.0
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 8,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61047,
+          "Instances": 8,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257656,
+      "NativeKeyLow16": 61048,
+      "Name": "r1fz_c00_stg_3456",
+      "TransformOriginBounds": {
+        "Y": [
+          0.0,
+          0.0
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61048,
+          "Instances": 1,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257658,
+      "NativeKeyLow16": 61050,
+      "Name": "r1fz_d00_light01_2",
+      "TransformOriginBounds": {
+        "Y": [
+          -2.0,
+          30.0
+        ],
+        "Z": [
+          50.00001,
+          150.0
+        ],
+        "X": [
+          50.00002,
+          150.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 19,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61050,
+          "Instances": 19,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257657,
+      "NativeKeyLow16": 61049,
+      "Name": "r1fz_d00_stg_01",
+      "TransformOriginBounds": {
+        "Y": [
+          -26.05643,
+          276.3948
+        ],
+        "Z": [
+          -240.6832,
+          517.3647
+        ],
+        "X": [
+          -286.5923,
+          506.2033
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 262,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61049,
+          "Instances": 262,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257668,
+      "NativeKeyLow16": 61060,
+      "Name": "r1fz_e00_bos01",
+      "TransformOriginBounds": {
+        "Y": [
+          -4.533335,
+          0.6720826
+        ],
+        "Z": [
+          37.9819,
+          222.8928
+        ],
+        "X": [
+          67.70564,
+          133.4078
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 53,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61060,
+          "Instances": 53,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257988,
+      "NativeKeyLow16": 61380,
+      "Name": "r1fz_e00_connect01",
+      "TransformOriginBounds": {
+        "Y": [
+          -0.000284195,
+          2.098083E-05
+        ],
+        "Z": [
+          169.0945,
+          192.1581
+        ],
+        "X": [
+          74.07953,
+          125.9208
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 6,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61380,
+          "Instances": 6,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257671,
+      "NativeKeyLow16": 61063,
+      "Name": "r1fz_e00_dst01",
+      "TransformOriginBounds": {
+        "Y": [
+          -87.55223,
+          11.34459
+        ],
+        "Z": [
+          19.80933,
+          141.0019
+        ],
+        "X": [
+          77.24139,
+          124.705
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 47,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61063,
+          "Instances": 47,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257672,
+      "NativeKeyLow16": 61064,
+      "Name": "r1fz_e00_dst02",
+      "TransformOriginBounds": {
+        "Y": [
+          5.636754E-15,
+          9.604321
+        ],
+        "Z": [
+          26.77073,
+          60.0
+        ],
+        "X": [
+          94.20052,
+          150.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 2,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61064,
+          "Instances": 2,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257673,
+      "NativeKeyLow16": 61065,
+      "Name": "r1fz_e00_dst04",
+      "TransformOriginBounds": {
+        "Y": [
+          -168.1958,
+          138.2459
+        ],
+        "Z": [
+          -637.2256,
+          817.7591
+        ],
+        "X": [
+          -609.038,
+          600.9193
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 351,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61065,
+          "Instances": 351,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257987,
+      "NativeKeyLow16": 61379,
+      "Name": "r1fz_e00_edit01",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.093119,
+          2.082039E-05
+        ],
+        "Z": [
+          76.9598,
+          192.245
+        ],
+        "X": [
+          74.08009,
+          125.9204
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 13,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61379,
+          "Instances": 13,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257676,
+      "NativeKeyLow16": 61068,
+      "Name": "r1fz_e00_ttrain01",
+      "TransformOriginBounds": {
+        "Y": [
+          -262.2314,
+          1.525878E-05
+        ],
+        "Z": [
+          -929.1445,
+          1471.959
+        ],
+        "X": [
+          -819.0054,
+          1164.13
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 6,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61068,
+          "Instances": 6,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257822,
+      "NativeKeyLow16": 61214,
+      "Name": "r1fz_f00_BG_c1_all_2",
+      "TransformOriginBounds": {
+        "Y": [
+          -152.0,
+          -152.0
+        ],
+        "Z": [
+          1008.0,
+          1008.0
+        ],
+        "X": [
+          -424.0,
+          -424.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61214,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257698,
+      "NativeKeyLow16": 61090,
+      "Name": "r1fz_f00_BG_light",
+      "TransformOriginBounds": {
+        "Y": [
+          -91.80743,
+          89.37524
+        ],
+        "Z": [
+          34.83118,
+          659.2695
+        ],
+        "X": [
+          -278.2017,
+          172.2755
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 23,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61090,
+          "Instances": 23,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257695,
+      "NativeKeyLow16": 61087,
+      "Name": "r1fz_f00_BG_p2_tree",
+      "TransformOriginBounds": {
+        "Y": [
+          -14.8193,
+          -4.254137
+        ],
+        "Z": [
+          174.1668,
+          309.3395
+        ],
+        "X": [
+          61.1181,
+          290.0798
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 5,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61087,
+          "Instances": 5,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257691,
+      "NativeKeyLow16": 61083,
+      "Name": "r1fz_f00_BG_r3_ruins",
+      "TransformOriginBounds": {
+        "Y": [
+          -15.50007,
+          168.75
+        ],
+        "Z": [
+          -58.25597,
+          348.254
+        ],
+        "X": [
+          -49.25163,
+          269.5382
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 142,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61083,
+          "Instances": 142,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257692,
+      "NativeKeyLow16": 61084,
+      "Name": "r1fz_f00_BG_t1_land",
+      "TransformOriginBounds": {
+        "Y": [
+          -53.59155,
+          117.6453
+        ],
+        "Z": [
+          -7.321716,
+          367.6996
+        ],
+        "X": [
+          -130.4589,
+          358.1262
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 14,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61084,
+          "Instances": 14,
+          "ActiveInstances": 2
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257694,
+      "NativeKeyLow16": 61086,
+      "Name": "r1fz_f00_BG_t1_parts",
+      "TransformOriginBounds": {
+        "Y": [
+          -10.07702,
+          48.59833
+        ],
+        "Z": [
+          159.4151,
+          468.8255
+        ],
+        "X": [
+          -48.74654,
+          340.2943
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 38,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61086,
+          "Instances": 38,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257693,
+      "NativeKeyLow16": 61085,
+      "Name": "r1fz_f00_BG_t1_rock",
+      "TransformOriginBounds": {
+        "Y": [
+          -27.70623,
+          58.60039
+        ],
+        "Z": [
+          56.59148,
+          458.2357
+        ],
+        "X": [
+          -17.20534,
+          350.1578
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 19,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61085,
+          "Instances": 19,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/bg.lgb",
+      "LayerId": 257699,
+      "NativeKeyLow16": 61091,
+      "Name": "r1fz_f00_trrain",
+      "TransformOriginBounds": {
+        "Y": [
+          -135.4906,
+          -135.4906
+        ],
+        "Z": [
+          784.999,
+          784.999
+        ],
+        "X": [
+          318.0,
+          318.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 61091,
+          "Instances": 1,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 265234,
+      "NativeKeyLow16": 3090,
+      "Name": "LVD_gimmick_00",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.814697E-06,
+          -3.814697E-06
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 1,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 1
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 3090,
+          "Instances": 1,
+          "ActiveInstances": 1
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 267225,
+      "NativeKeyLow16": 5081,
+      "Name": "LVD_maprange_01",
+      "TransformOriginBounds": {
+        "Y": [
+          -300.0,
+          -91.33105
+        ],
+        "Z": [
+          100.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 2,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 2
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 5081,
+          "Instances": 2,
+          "ActiveInstances": 2
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 261822,
+      "NativeKeyLow16": 65214,
+      "Name": "LVD_phase01",
+      "TransformOriginBounds": {
+        "Y": [
+          0.0,
+          1.192093E-07
+        ],
+        "Z": [
+          60.0,
+          100.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 2,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 2
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 65214,
+          "Instances": 2,
+          "ActiveInstances": 2
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 262243,
+      "NativeKeyLow16": 99,
+      "Name": "LVD_phase02",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 0
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 99,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 262389,
+      "NativeKeyLow16": 245,
+      "Name": "LVD_phase03",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 0
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 245,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 262391,
+      "NativeKeyLow16": 247,
+      "Name": "LVD_phase04",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 0
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 247,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 262392,
+      "NativeKeyLow16": 248,
+      "Name": "LVD_phase05",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 0
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 248,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 263343,
+      "NativeKeyLow16": 1199,
+      "Name": "LVD_phase06",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 0
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 1199,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 263698,
+      "NativeKeyLow16": 1554,
+      "Name": "LVD_phase07",
+      "TransformOriginBounds": {},
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 0,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 0
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 1554,
+          "Instances": 0,
+          "ActiveInstances": 0
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/planmap.lgb",
+      "LayerId": 257361,
+      "NativeKeyLow16": 60753,
+      "Name": "LVD_zone_01",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.695488E-06,
+          2.384186E-07
+        ],
+        "Z": [
+          80.0,
+          118.0
+        ],
+        "X": [
+          100.0,
+          100.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 3,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "Include",
+        "LayerSets": 12,
+        "LayerSetCount": 1
+      },
+      "LayerSets": [
+        {
+          "$type": "LayerSetReferenced",
+          "LayerSetId": 3
+        }
+      ],
+      "ObSets": [],
+      "ObservedActive": [
+        {
+          "Key": 60753,
+          "Instances": 3,
+          "ActiveInstances": 3
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/vfx.lgb",
+      "LayerId": 265139,
+      "NativeKeyLow16": 2995,
+      "Name": "VFX_001",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.33786E-06,
+          1.0
+        ],
+        "Z": [
+          40.0,
+          370.0
+        ],
+        "X": [
+          75.0,
+          130.0
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 44,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_03.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_dmg01.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_dmg02.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_dmg03.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_dmg04.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_fire01.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_riko01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 2995,
+          "Instances": 44,
+          "ActiveInstances": 7
+        }
+      ]
+    },
+    {
+      "File": "bg/ffxiv/roc_r1/fld/r1fz/level/sound.lgb",
+      "LayerId": 267395,
+      "NativeKeyLow16": 5251,
+      "Name": "Spot",
+      "TransformOriginBounds": {
+        "Y": [
+          -3.814697E-06,
+          50.0
+        ],
+        "Z": [
+          39.98417,
+          148.4975
+        ],
+        "X": [
+          81.74667,
+          124.0963
+        ]
+      },
+      "BoundsAreMeshExtents": false,
+      "InstanceCount": 7,
+      "LayerFilter": {
+        "$type": "LayerSetReferencedList",
+        "ReferencedType": "All",
+        "LayerSets": 12,
+        "LayerSetCount": 0
+      },
+      "LayerSets": [],
+      "ObSets": [
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb",
+        "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_vfx_riko01.obsb"
+      ],
+      "ObservedActive": [
+        {
+          "Key": 5251,
+          "Instances": 7,
+          "ActiveInstances": 7
+        }
+      ]
+    }
+  ],
+  "ObSetTables": [
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_04.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_01.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_02.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_03.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_08.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_11.obsb",
+      "Bytes": 873,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000002000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "690000002C0200003002000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "92000000480200004C02000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000640200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02_3.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    },
+    {
+      "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb",
+      "Bytes": 829,
+      "ObservedTableCount": 13,
+      "Rows": [
+        {
+          "Offset": 44,
+          "CandidateConditionKey": 1,
+          "RawTableRowHex": "01000000E8000000EC00000001000000"
+        },
+        {
+          "Offset": 60,
+          "CandidateConditionKey": 2,
+          "RawTableRowHex": "02000000040100000801000001000000"
+        },
+        {
+          "Offset": 76,
+          "CandidateConditionKey": 3,
+          "RawTableRowHex": "03000000200100002401000001000000"
+        },
+        {
+          "Offset": 92,
+          "CandidateConditionKey": 44,
+          "RawTableRowHex": "2C0000003C0100004001000001000000"
+        },
+        {
+          "Offset": 108,
+          "CandidateConditionKey": 45,
+          "RawTableRowHex": "2D000000580100005C01000001000000"
+        },
+        {
+          "Offset": 124,
+          "CandidateConditionKey": 46,
+          "RawTableRowHex": "2E000000740100007801000001000000"
+        },
+        {
+          "Offset": 140,
+          "CandidateConditionKey": 47,
+          "RawTableRowHex": "2F000000900100009401000001000000"
+        },
+        {
+          "Offset": 156,
+          "CandidateConditionKey": 59,
+          "RawTableRowHex": "3B000000AC010000B001000001000000"
+        },
+        {
+          "Offset": 172,
+          "CandidateConditionKey": 66,
+          "RawTableRowHex": "42000000C8010000CC01000001000000"
+        },
+        {
+          "Offset": 188,
+          "CandidateConditionKey": 67,
+          "RawTableRowHex": "43000000E4010000E801000001000000"
+        },
+        {
+          "Offset": 204,
+          "CandidateConditionKey": 105,
+          "RawTableRowHex": "69000000000200000402000001000000"
+        },
+        {
+          "Offset": 220,
+          "CandidateConditionKey": 146,
+          "RawTableRowHex": "920000001C0200002002000001000000"
+        },
+        {
+          "Offset": 236,
+          "CandidateConditionKey": 170,
+          "RawTableRowHex": "AA000000380200000C00000001000000"
+        }
+      ],
+      "Semantics": "Keys resemble weather rows; activation/phase mapping not proven; opaque payload in layout-assets.json"
+    }
+  ]
+}

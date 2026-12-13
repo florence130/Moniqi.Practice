@@ -30,16 +30,17 @@ public sealed partial class CombatJobModelBridge
         return friendlyParty.Where(t=>transport.TryRead(t,out var actor,out _)&&actor is{Alive:true,Hostile:false,PartyMember:true}&&
             System.Numerics.Vector3.Distance(caster.Position,actor.Position)<=CombatMnkEarthRules.Rule.ReplyRadius+caster.HitboxRadius+actor.HitboxRadius).ToImmutableArray();
     }
-    private bool MnkEarthEnabled=>job=="MNK"&&((profile.Level>=CombatMnkEarthRules.Rule.MinimumLevel&&profile.Level<=CombatMnkEarthRules.Rule.MaximumNativeLevel)||Mnk100Enabled)&&transport is ICombatMnkEarthTransport;
+    private readonly bool selectedMonkEarth100;
+    private bool MnkEarthEnabled=>job=="MNK"&&((profile.Level>=CombatMnkEarthRules.Rule.MinimumLevel&&profile.Level<=CombatMnkEarthRules.Rule.MaximumNativeLevel)||Mnk100Enabled||selectedMonkEarth100)&&transport is ICombatMnkEarthTransport;
     private bool ObserveMnkEarthIncoming(CombatConfirmedIncomingDamage receipt,double sourceEventTime)
     {
         if(!MnkEarthEnabled||transport is not ICombatMnkEarthTransport earth||!earth.HasOwnedMnkEarthStatus(source,"RIDDLE_OF_EARTH",CombatMnkEarthRules.Rule.RiddleStatus))return false;
         var grant=ConfirmedGrants().SingleOrDefault(g=>g.SourceKey=="RIDDLE_OF_EARTH");
         if(grant==null||!confirmedInputs.Contains(grant.Sequence)||receipt.HealthAfter==0)return false;
         ObserveReceivedHealing(sourceEventTime);
-        var result=dispatch(new{op="mnkEarthDamage",id,profile=Mnk100Enabled?CombatMnk100Profile.Rule.EarthProfile:CombatMnkEarthRules.Rule.Profile,origin=grant.Sequence,receipt=receipt.ReceiptId.ToString("N"),time=sourceEventTime,healthDamage=receipt.HealthDamage,@protected=receipt.Protected});
+        var result=dispatch(new{op="mnkEarthDamage",id,profile=profile.Level==100?CombatMnk100Profile.Rule.EarthProfile:CombatMnkEarthRules.Rule.Profile,origin=grant.Sequence,receipt=receipt.ReceiptId.ToString("N"),time=sourceEventTime,healthDamage=receipt.HealthDamage,@protected=receipt.Protected});
         friendlyEffects["EARTHS_RESOLVE"]=new[]{source};
-        friendlySequences[grant.Sequence]=System.Collections.Immutable.ImmutableArray.Create(source);
+        SetFriendlySequence(grant.Sequence, System.Collections.Immutable.ImmutableArray.Create(source));
         ReadState(result.GetProperty("state"));
         var accepted=result.GetProperty("triggered").GetBoolean()||result.TryGetProperty("queued",out var queued)&&queued.GetBoolean();
         IncomingDamageFeedbackReason=accepted?"Confirmed injury admitted on the original MNK HoT scheduler.":"The confirmed MNK Earth window was not active.";

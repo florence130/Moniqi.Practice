@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="ja" class="ja" xmlns:og="http://ogp.me/ns#" xmlns:fb="http://www.facebook.com/2008/fbml">
+<head><meta charset="utf-8">
+
+<script>
+	window.dataLayer = window.dataLayer || [];
+	function gtag(){dataLayer.push(arguments);}
+	(function() {
+		var cookie_suffix = '';
+		var get_cookie = function(name) {
+			var cookies = document.cookie ? document.cookie.split('; ') : [];
+			for ( var i = 0; i < cookies.length; i++ ) {
+				var cookie = cookies[i].split('=');
+				if ( cookie.shift() === name ) {
+					return decodeURIComponent(cookie.join('='));
+				}
+			}
+			return null;
+		};
+		var theme = get_cookie('ldst_theme' + cookie_suffix) || 'white';
+		if ( theme !== 'black' ) {
+			theme = 'white';
+		}
+		window.ldst_theme = theme;
+		window.ldst_apply_theme_switcher = function(root) {
+			if ( !root ) {
+				return;
+			}
+			var nodes = root.querySelectorAll('.sys_theme');
+			var active_theme = window.ldst_theme || 'white';
+			var has_active_theme = false;
+			for ( var i = 0; i < nodes.length; i++ ) {
+				if ( nodes[i].getAttribute('data-theme') === active_theme ) {
+					has_active_theme = true;
+					break;
+				}
+			}
+			if ( !has_active_theme ) {
+				active_theme = 'white';
+			}
+			for ( var i = 0; i < nodes.length; i++ ) {
+				nodes[i].classList.toggle('active', nodes[i].getAttribute('data-theme') === active_theme);
+			}
+		};
+		window.ldst_write_theme_link = function(options) {
+			var links = options.links || {};
+			var active_theme = window.ldst_theme || 'white';
+			if ( !links[active_theme] ) {
+				active_theme = 'white';
+			}
+			var html = '<link href="' + links[active_theme] + '" rel="stylesheet" class="sys_theme_css"';
+			if ( options.media ) {
+				html += ' media="' + options.media + '"';
+			}
+			for ( var key in links ) {
+				if ( Object.prototype.hasOwnProperty.call(links, key) ) {
+					html += ' data-theme_' + key + '="' + links[key] + '"';
+				}
+			}
+			html += '>';
+			document.write(html);
+		};
+		window.ldst_gtm_variable = {
+			'login': 'notloginuser',
+			'theme':  theme
+		};
+		
+		
+	})();
+</script>
+
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-TQ76JZP');</script>
+<!-- End Google Tag Manager -->
+
+
+
+<title>Himenyan Biwaco 日記「085.ヒーラーの回復量の推定値検証 - Part2」 | FINAL FANTASY XIV, The Lodestone</title>
+<meta name="description" content="Himenyan Biwacoの日記「085.ヒーラーの回復量の推定値検証 - Part2」ページです。">
+
+<meta name="keywords" content="FF14,FFXIV,Final Fantasy XIV,Final Fantasy 14,Lodestone,Players site,プレイヤーズサイト,ロードストーン,新生エオルゼア,A Realm Reborn,蒼天のイシュガルド,Heavensward,紅蓮のリベレーター,Stormblood,漆黒のヴィランズ,Shadowbringers,暁月のフィナーレ,Endwalker,黄金のレガシー,Dawntrail,MMORPG,オンラインゲーム">
+
+<meta name="author" content="SQUARE ENIX CO., LTD.">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="format-detection" content="telephone=no">
+
+<link rel="alternate" type="application/atom+xml" href="/lodestone/news/news.xml" title="ニュース | FINAL FANTASY XIV, The Lodestone">
+<link rel="alternate" type="application/atom+xml" href="/lodestone/news/topics.xml" title="トピックス | FINAL FANTASY XIV, The Lodestone">
+
+<link rel="shortcut icon" type="image/vnd.microsoft.icon" href="https://lds-img.finalfantasyxiv.com/pc/global/images/favicon.ico?1792043712">
+<link rel="apple-touch-icon-precomposed" href="https://lds-img.finalfantasyxiv.com/h/0/U2uGfVX4GdZgU1jASO0m9h_xLg.png">
+<meta name="msapplication-TileImage" content="https://lds-img.finalfantasyxiv.com/h/0/U2uGfVX4GdZgU1jASO0m9h_xLg.png">
+
+<meta name="msapplication-TileColor" content="#000000">
+<link rel="alternate" hreflang="en-gb" href="https://eu.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">
+<link rel="alternate" hreflang="en-us" href="https://na.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">
+<link rel="alternate" hreflang="fr" href="https://fr.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">
+<link rel="alternate" hreflang="de" href="https://de.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">
+
+
+
+
+<link rel="amphtml" href="/lodestone/amp/character/34801907/blog/5688437">
+
+
+<!--[if lt IE 9]>
+	<script src="https://lds-img.finalfantasyxiv.com/h/I/SMlNRnAvuilc1lYKBpzKWpmADs.js"></script>
+
+<![endif]-->
+<!-- ** CSS ** -->
+
+<link href="https://lds-img.finalfantasyxiv.com/h/M/gnHIH2j_-_0VBfgUjGhRVd9Jzg.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/q/JBwrsXAApGdTnITZ66OtFX75to.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/b/WXbHgaAp7JzOhVFP91E3giX79s.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/j/JgAulXN0McN_xRNcKLLbnNh4fs.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/o/knBdqVmVK_tDDdOo21wZe0hdw8.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/R/ZRK5y3At2tYcUMKEH5Ld_gFAMg.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/w/3KI7E02bylUIk1dGwOPFfJ2vOQ.css" rel="stylesheet">
+<link href="https://lds-img.finalfantasyxiv.com/h/W/6HwIxzuTy2X5uTf7zVXU40VS1c.css" rel="stylesheet">
+
+<link href="https://lds-img.finalfantasyxiv.com/h/h/QgQikFet-NquVs6tJ91-T7JcUo.css" rel="stylesheet">
+	
+	<script>
+		window.ldst_write_theme_link({
+			links: {
+			
+				'white': 'https://lds\u002dimg.finalfantasyxiv.com/h/w/\u002dm4wRVIxU3C0AXl82\u002d5gsaNQb4.css',
+			
+				'black': 'https://lds\u002dimg.finalfantasyxiv.com/h/p/vUhe5KXqjyh\u002d9cucxyapYMxW4U.css'
+			
+			}
+		});
+	</script>
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- ogp -->
+<meta property="fb:app_id" content="">
+<meta property="og:type" content="blog">
+<meta property="og:description" content="Himenyan Biwacoの日記「085.ヒーラーの回復量の推定値検証 - Part2」ページです。">
+<meta property="og:title" content="Himenyan Biwaco 日記「085.ヒーラーの回復量の推定値検証 - Part2」 | FINAL FANTASY XIV, The Lodestone">
+<meta property="og:url" content="https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">
+<meta property="og:site_name" content="FINAL FANTASY XIV, The Lodestone">
+<meta property="og:locale" content="ja_JP">
+
+	<meta property="og:image" content="https://lds-img.finalfantasyxiv.com/h/B/y8FVep6qdB_JEGEpnUDEbYnMgM.png">
+
+
+
+
+<meta name="twitter:card" content="summary_large_image">
+
+	<meta name="twitter:site" content="@ff_xiv_jp">
+
+
+
+
+<script>
+	var base_domain = 'finalfantasyxiv.com';
+	var ldst_subdomain = 'jp';
+	var ldst_subdomain_suffix = '';
+	var strftime_fmt = {
+		'dateHHMM_now': '本日 %\u002dH:%M',
+		'dateYMDHMS': '%Y/%m/%d %H:%M:%S',
+		'dateYMDHM': '%Y/%m/%d %H:%M',
+		'dateYMDHM_jp': '%Y/%m/%d %H:%M',
+		'dateHM': '%H:%M',
+		'dateYMDH': '%Y/%m/%d %H',
+		'dateYMD': '%Y/%m/%d',
+		'dateEternal': '%Y年%m月%d日',
+		'dateYMDW': '%Y/%m/%d(%a)',
+		'dateHM': '%H:%M',
+		'week.0': '日',
+		'week.1': '月',
+		'week.2': '火',
+		'week.3': '水',
+		'week.4': '木',
+		'week.5': '金',
+		'week.6': '土',
+		'ampm.0': '午前',
+		'ampm.1': '午後'
+	};
+	var base_uri   = '/lodestone/';
+	var api_uri    = '/lodestone/api/';
+	var static_uri = 'https://lds\u002dimg.finalfantasyxiv.com/';
+	var subdomain  = 'jp';
+	var csrf_token = '437ec2644102e4f49e209d4fc7c066a4e4670c22';
+	var cis_origin = 'https://secure.square\u002denix.com';
+	var ldst_max_image_size = 31457280;
+	var eorzeadb = {
+		cdn_prefix: 'https://lds\u002dimg.finalfantasyxiv.com/',
+		version: '1791873949',
+		version_js_uri:  'https://lds-img.finalfantasyxiv.com/pc/global/js/eorzeadb/version.js',
+		dynamic_tooltip: false
+	};
+	var cookie_suffix = '';
+	var ldst_is_loggedin = false;
+	var show_achievement = false;
+</script>
+<script src="https://lds-img.finalfantasyxiv.com/h/A/PknAmzDJUZCNhTGtSGGMIGi5k4.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/A/ak0dIM6d4V4mN-y_odkmGzm4fY.js"></script>
+
+
+
+
+	
+
+
+</head>
+<body id="community" class=" lang_jp">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TQ76JZP"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+
+
+
+<div class="brand"><div class="brand__section">
+	<div class="brand__logo">
+		<a href="
+				http://www.jp.square-enix.com/
+			" target="_blank"><img src="https://lds-img.finalfantasyxiv.com/h/a/1LbK-2Cqoku3zorQFR0VQ6jP0Y.png" width="130" height="14" alt="SQUARE ENIX">
+		</a>
+	</div>
+
+	
+		<div class="brand__search">
+			<form action="/lodestone/community/search/" class="brand__search__form">
+				<div class="brand__search__focus_bg"></div>
+				<div class="brand__search__base_bg"></div>
+				<input type="text" id="txt_search" class="brand__search--text" name="q" placeholder="キーワード検索">
+				<input type="submit" id="bt_search" class="brand__search--btn" value="">
+			</form>
+		</div>
+	
+
+	
+		<div class="brand__theme sys_theme_switcher">
+			<a href="javascript:void(0);"><i class="brand__theme--white sys_theme js__tooltip" data-tooltip="スキン（黒）" data-theme="white"></i></a>
+			<a href="javascript:void(0);"><i class="brand__theme--black sys_theme js__tooltip" data-tooltip="スキン（白）" data-theme="black"></i></a>
+		</div>
+		<script>
+			(function() {
+				if ( window.ldst_apply_theme_switcher ) {
+					window.ldst_apply_theme_switcher(document.currentScript.previousElementSibling);
+				}
+			})();
+		</script>
+	
+
+	<div class="brand__lang dropdown_trigger_box">
+		<a href="javascript:void(0);" class="brand__lang__btn dropdown_trigger">日本語</a>
+		<ul class="brand__lang__select dropdown">
+		
+			<li><a href="https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">日本語</a></li>
+		
+			<li><a href="https://eu.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">English (UK)</a></li>
+		
+			<li><a href="https://na.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">English (US)</a></li>
+		
+			<li><a href="https://fr.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">Français</a></li>
+		
+			<li><a href="https://de.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/">Deutsch</a></li>
+		
+		</ul>
+	</div>
+
+
+	
+</div></div>
+
+
+	
+		
+<header class="l__header">
+	<div class="l__header__inner l__header__bg_image" style="background-image: url(https://lds-img.finalfantasyxiv.com/banner/1562/headerImage_7_5_ja.jpg);">
+		<a href="/lodestone/" class="l__header__link_top"></a>
+
+		
+		<a href="/lodestone/topics/detail/072b03a01b057707a9b9b6476c898c9ed3c7c4a4/?utm_source=lodestone&amp;utm_medium=pc_header&amp;utm_campaign=jp_7_5patch" class="l__header__link_management"></a>
+
+		<div class="l__header__login clearfix"><a href="/lodestone/account/login/" class="l__header__login__btn">
+			<img src="https://lds-img.finalfantasyxiv.com/h/z/6PLTZ82M99GJ7tKOee1RSwvNrQ.png" width="40" height="40" alt="" class="l__header__login__chara_silhouette">
+			<div class="l__header__login__txt">
+				<p>マイキャラクター情報をチェック！</p>
+				<div>ログイン</div>
+			</div>
+		</a></div>
+
+	</div>
+</header>
+
+	
+
+	
+		
+
+	
+
+
+
+	
+
+<div class="global-nav">
+	<nav class="main-nav jp">
+		<ul class="main-nav__area main-nav__area__community clearfix ">
+			<li class="main-nav__news main-nav__item">
+				<a href="/lodestone/news/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_main-menu', 'ja_news-top');"><span>ニュース</span></a>
+				<nav class="sub-nav">
+					<div class="sub-nav__area ">
+
+						
+						<div class="sub-nav__list sub-nav__news">
+							<div class="sub-nav__list__inner">
+								<ul class="sub-nav__news__icon">
+									<li>
+										<a href="/lodestone/news/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_top');"><div>
+											<img src="https://lds-img.finalfantasyxiv.com/h/8/2GwuzUcvqLa-hgQeLUyd8xarI8.png" width="32" height="32" alt="最新ニュース">
+											最新ニュース
+										</div></a>
+									</li>
+									<li>
+										<a href="/lodestone/topics/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_topics');"><div>
+											<img src="https://lds-img.finalfantasyxiv.com/h/5/67ZyAIzQUaYoWBmyvFwNvGmCnQ.png" width="32" height="32" alt="トピックス">
+											トピックス
+										</div></a>
+									</li>
+									<li>
+										<a href="/lodestone/news/category/1" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_notices');"><div>
+											<img src="https://lds-img.finalfantasyxiv.com/h/-/Y5JdwnEWYfyO7OlH27eKIm91Ok.png" width="32" height="32" alt="お知らせ">
+											お知らせ
+										</div></a>
+									</li>
+									<li>
+										<a href="/lodestone/news/category/2" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_maintenance');"><div>
+											<img src="https://lds-img.finalfantasyxiv.com/h/s/-JfULvMAf26L7AaU1OGaGYwanI.png" width="32" height="32" alt="メンテナンス">
+											メンテナンス
+										</div></a>
+									</li>
+									<li>
+										<a href="/lodestone/news/category/3" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_updates');"><div>
+											<img src="https://lds-img.finalfantasyxiv.com/h/p/HPudyOQcwdv97RBwj3FQC552ps.png" width="32" height="32" alt="アップデート">
+											アップデート
+										</div></a>
+									</li>
+									<li>
+										<a href="/lodestone/news/category/4" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_Status');"><div>
+											<img src="https://lds-img.finalfantasyxiv.com/h/S/-IC2xIQhTl2ymYW7deE1fOII04.png" width="32" height="32" alt="障害情報">
+											障害情報
+										</div></a>
+									</li>
+								</ul>
+								<ul class="sub-nav__news__text">
+									<li><a href="/lodestone/special/patchnote_log/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_patch-notes_special-sites');"><div>
+										パッチノート＆パッチ特設サイト一覧
+										<span class="update">
+											<span id="datetime-47472f421e8">-</span><script>document.getElementById('datetime-47472f421e8').innerHTML = ldst_strftime(1791878400, 'YMD');</script> Updated
+										</span>
+									</div></a></li>
+									<li><a href="/lodestone/special/update_log/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_lodestone-update-notes');"><div>
+										<span class="sub_text">公式プレイヤーズサイト</span>
+										Lodestone更新情報
+										<span class="update">
+											<span id="datetime-6e586b1ecb6">-</span><script>document.getElementById('datetime-6e586b1ecb6').innerHTML = ldst_strftime(1791878400, 'YMD');</script> Updated
+										</span>
+									</div></a></li>
+									<li><a href="/lodestone/worldstatus/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_news_server-status');"><div>
+										ワールド稼働状況
+									</div></a></li>
+								</ul>
+							</div>
+						</div>
+
+
+					</div>
+				</nav>
+
+			</li>
+			<li class="main-nav__promotion main-nav__item">
+				<a href="/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_main-menu', 'ja_begin-ff14-top');"><span>FFXIVを始める</span></a>
+				<nav class="sub-nav ">
+					<div class="sub-nav__area ">
+
+						
+						<div class="sub-nav__list sub-nav__promotion">
+							<div class="sub-nav__list__inner">
+								<div class="sub-nav__promotion__inner">
+									<div class="sub-nav__promotion__link">
+										<div class="sub-nav__promotion__top">
+											<a href="/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_begin-ff14_pr');"><img src="https://lds-img.finalfantasyxiv.com/h/w/sxx2IhwyClmVCm5weOach6sQeM.jpg" width="632" height="140" alt="ファイナルファンタジーXIV: 新生エオルゼア"></a>
+										</div>
+										<ul class="sub-nav__promotion__page">
+											<li><a href="/benchmark/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_begin-ff14_benchmark');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/x/yLkmDjeDW9cU_l1mWtbQUnVIhs.png" width="64" height="40" alt="ベンチマーク">
+												<span>ベンチマーク</span>
+											</a></li>
+											<li><a href="
+												
+													https://www.finalfantasyxiv.com/freetrial/?utm_source=lodestone_lo&utm_medium=pc_gmenu&utm_campaign=jp_freetrial
+												" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_begin-ff14_freetrial');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/c/tWvZpXDc_g6yQd5YKK2k5jhuns.png" width="64" height="40" alt="無料体験プレイ">
+												<span>無料体験プレイ</span>
+											</a></li>
+											<li><a href="/product/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_begin-ff14_product');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/m/NCNLGrn3U9M85ky-NscraujvN8.png" width="64" height="40" alt="商品情報">
+												<span>商品情報</span>
+											</a></li>
+											<li><a href="/winning/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_begin-ff14_awards');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/j/udWU20sWmhYoEsQ_FtrAzVwJ3Q.png" width="64" height="40" alt="受賞・ノミネート歴">
+												<span>受賞・ノミネート歴</span>
+											</a></li>
+										</ul>
+									</div>
+									<div class="sub-nav__promotion__patch_site">
+										<a href="/dawntrail/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_begin-ff14_latest-expansion');"><span>
+											<img src="https://lds-img.finalfantasyxiv.com/h/a/3vbighaFf1Fjdbb7xzY-motFyA.png" width="296" height="232" alt="黄金のレガシー 特設サイト">
+										</span></a>
+									</div>
+								</div>
+							</div>
+						</div>
+
+					</div>
+				</nav>
+			</li>
+			<li class="main-nav__playguide main-nav__item">
+				<a href="/lodestone/playguide/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_main-menu', 'ja_playguide-top');"><span>プレイガイド</span></a>
+				<nav class="sub-nav ">
+					<div class="sub-nav__area ">
+
+						
+						<div class="sub-nav__list sub-nav__playguide">
+							<div class="sub-nav__list__inner">
+								<ul class="sub-nav__playguide__list">
+									<li><a href="/lodestone/playguide/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_playguide_playguide-top');">
+										<img src="https://lds-img.finalfantasyxiv.com/h/P/Lfl3LVb9KMPa5Ye8yxftZkelbc.png" width="40" height="40" alt="プレイガイド<br />トップ">
+										<span>プレイガイド<br />トップ</span>
+									</a></li>
+									<li><a href="/lodestone/playguide/#game_playguide" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_playguide_game-playguide');">
+										<img src="https://lds-img.finalfantasyxiv.com/h/q/qy4dUGMNkjoyVqPweYMIpOApik.png" width="40" height="40" alt="ゲームプレイガイド<br />初心者ガイド">
+										<span>ゲームプレイガイド<br />初心者ガイド</span>
+										<span class="update">
+											<span id="datetime-9f1d77edcb0">-</span><script>document.getElementById('datetime-9f1d77edcb0').innerHTML = ldst_strftime(1791878400, 'YMD');</script> Updated
+										</span>
+									</a></li>
+									<li><a href="/lodestone/playguide/db/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_playguide_databese');">
+										<img src="https://lds-img.finalfantasyxiv.com/h/N/OYPWhQVCkovUbVcMMck0O4HABU.png" width="40" height="40" alt="エオルゼアデータベース">
+										<span>エオルゼア<br />データベース</span>
+										<span class="update">
+											<span id="datetime-1d20abbab84">-</span><script>document.getElementById('datetime-1d20abbab84').innerHTML = ldst_strftime(1788854400, 'YMD');</script> Updated
+										</span>
+									</a></li>
+									<li><a href="/lodestone/playguide/#content_guide" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_playguide_contents-guide');">
+										<img src="https://lds-img.finalfantasyxiv.com/h/W/wlHP1NMpdQHcPKUG-swlv71fhE.png" width="40" height="40" alt="ゲームコンテンツガイド">
+										<span>ゲームコンテンツ<br />ガイド</span>
+										<span class="update">
+											<span id="datetime-1b10d4c6a5b">-</span><script>document.getElementById('datetime-1b10d4c6a5b').innerHTML = ldst_strftime(1788854400, 'YMD');</script> Updated
+										</span>
+									</a></li>
+									<li><a href="/lodestone/playguide/#side_storyes" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_playguide_side-story');">
+										<img src="https://lds-img.finalfantasyxiv.com/h/Z/1QWgBsVU7ZboWyMZlRjCQcDRJg.png" width="40" height="40" alt="世界設定<br />サイドストーリー">
+										<span>世界設定<br />サイドストーリー</span>
+										<span class="update">
+											<span id="datetime-4f1a3ca7f07">-</span><script>document.getElementById('datetime-4f1a3ca7f07').innerHTML = ldst_strftime(1789718400, 'YMD');</script> Updated
+										</span>
+									</a></li>
+									<li><a href="/lodestone/playguide/#option_service" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_playguide_option-service');">
+										<img src="https://lds-img.finalfantasyxiv.com/h/K/4fXwcEoJzDEmFRt-tD7PeeKvjE.png" width="40" height="40" alt="オプションサービス">
+										<span>オプションサービス</span>
+									</a></li>
+								</ul>
+							</div>
+						</div>
+
+					</div>
+				</nav>
+
+			</li>
+			<li class="main-nav__community main-nav__item">
+				<a href="/lodestone/community/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_main-menu', 'ja_community-top');"><span>コミュニティ</span></a>
+				<nav class="sub-nav">
+					<div class="sub-nav__area">
+
+						
+						<div class="sub-nav__list sub-nav__community">
+							<div class="sub-nav__list__inner sub-nav__community__flex">
+								<div class="sub-nav__community__link">
+									<div class="sub-nav__community__top">
+										<div class="sub-nav__community__top__wrapper">
+											<h2 class="sub-nav__community__title"><img src="https://lds-img.finalfantasyxiv.com/h/q/GiEpnP3oCXluFjrlPlM-mgIbS8.png" width="16" height="16" alt="コミュニティ">コミュニティ</h2>
+											<ul class="sub-nav__community__list">
+												<li><a href="/lodestone/community/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_community-top');">
+													<img src="https://lds-img.finalfantasyxiv.com/h/i/Sa5YF2-VFf4IJ1cjjFAbPf4GWg.png" width="40" height="40" alt="コミュニティ<br />ウォール">
+													<span>コミュニティ<br />ウォール</span>
+												</a></li>
+												<li><a href="/lodestone/blog/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_blog');">
+													<img src="https://lds-img.finalfantasyxiv.com/h/h/6gPbLbzUQ_omC_mdXFUA3zPy7I.png" width="40" height="40" alt="日記">
+													<span>日記</span>
+												</a></li>
+											</ul>
+										</div>
+										<div class="sub-nav__community__top__wrapper">
+											<h2 class="sub-nav__community__title"><img src="https://lds-img.finalfantasyxiv.com/h/d/in_Sbc6SzxLU--Npa7URI-_kdg.png" width="16" height="16" alt="募集">募集</h2>
+											<ul class="sub-nav__community__list">
+												<li><a href="/lodestone/community_finder/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_community-finder');">
+													<img src="https://lds-img.finalfantasyxiv.com/h/V/kHxwEjpY-Fme83ta8VIfi1kyLU.png" width="40" height="40" alt="コミュニティ<br />ファインダー">
+													<span>コミュニティ<br />ファインダー</span>
+												</a></li>
+												<li><a href="/lodestone/event/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_event-party');">
+													<img src="https://lds-img.finalfantasyxiv.com/h/0/k5jD6-BJZHwKA2CtbNcDYZR6oY.png" width="40" height="40" alt="イベント＆パーティ募集">
+													<span>イベント＆<br />パーティ募集</span>
+												</a></li>
+											</ul>
+										</div>
+									</div>
+									<div class="sub-nav__community__search">
+										<h2 class="sub-nav__community__title"><img src="https://lds-img.finalfantasyxiv.com/h/X/uQVT3DEl1xlFWHu3UZU4-RBtVk.png" width="16" height="16" alt="検索">検索</h2>
+										<ul class="sub-nav__community__list sub-nav__community__search__list">
+											<li><a href="/lodestone/character/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_chara-search');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/5/YcEF3K-5SgqU0BxZtT0D1Zsa2A.png" width="40" height="40" alt="キャラクター検索">
+												<span>キャラクター検索</span>
+											</a></li>
+											<li><a href="/lodestone/linkshell/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_ls-search');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/b/SPCgcBAk4HvMngGzk6H4MfSINg.png" width="40" height="40" alt="リンクシェル検索">
+												<span>リンクシェル検索</span>
+											</a></li>
+											<li><a href="/lodestone/crossworld_linkshell/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_cwls-search');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/L/NUGcPcy-C8jvx6oKgEXgwJ1ePE.png" width="40" height="40" alt="CWLS検索">
+												<span>CWLS検索</span>
+											</a></li>
+											<li><a href="/lodestone/freecompany/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_fc-search');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/q/GJ-lsgAtsCCDwCm9te3a5sCjpU.png" width="40" height="40" alt="フリーカンパニー検索">
+												<span>フリーカンパニー検索</span>
+											</a></li>
+											<li><a href="/lodestone/pvpteam/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_pvp-team-search');">
+												<img src="https://lds-img.finalfantasyxiv.com/h/K/vZf_pjL1HRJCDF9mxKFKb8iISc.png" width="40" height="40" alt="PvPチーム検索">
+												<span>PvPチーム検索</span>
+											</a></li>
+										</ul>
+									</div>
+								</div>
+								<div class="sub-nav__community__side">
+									<div class="sub-nav__community__forum">
+										<ul class="sub-nav__community__forum__list">
+											<li><a href="https://forum.square-enix.com/ffxiv/forum.php" target="_blank" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_forum');">
+												<div class="forum">
+													<i><img src="https://lds-img.finalfantasyxiv.com/h/r/maZ-sHaqn4PMFANUlbH4GzztFM.png" width="40" height="40" alt="フォーラム">
+													</i><span>フォーラム</span>
+												</div>
+											</a></li>
+											<li><a href="https://forum.square-enix.com/ffxiv/search.php?do=getdaily_ll&contenttype=vBForum_Post" target="_blank" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_forum-new-posts');">
+												<div>
+													<i><img src="https://lds-img.finalfantasyxiv.com/h/p/hIKumMfCocoSfxWeUUUIL78Jhg.png" width="16" height="16" alt="">
+													</i><span>新着</span>
+												</div>
+											</a></li>
+											<li><a href="
+													
+														https://forum.square-enix.com/ffxiv/search.php?do=process&search_type=1&contenttypeid=1&devtrack=1&starteronly=0&showposts=1&childforums=1&forumchoice[]=512
+													" target="_blank" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_forum-dev-tracker');">
+												<div>
+													<i><img src="https://lds-img.finalfantasyxiv.com/h/p/hIKumMfCocoSfxWeUUUIL78Jhg.png" width="16" height="16" alt="">
+													</i><span>Dev Tracker</span>
+												</div>
+											</a></li>
+										</ul>
+									</div>
+									<ul class="sub-nav__community__fankit">
+										<li><a href="/lodestone/special/fankit/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_community_fankit');">
+											<div>
+												<span>ファンキット</span>
+												<span class="update">
+													<span id="datetime-52e51929184">-</span><script>document.getElementById('datetime-52e51929184').innerHTML = ldst_strftime(1777363200, 'YMD');</script> Updated
+												</span>
+											</div>
+										</a></li>
+									</ul>
+								</div>
+							</div>
+						</div>
+
+					</div>
+				</nav>
+
+			</li>
+			<li class="main-nav__ranking main-nav__item">
+				<a href="/lodestone/ranking/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_main-menu', 'ja_ranking-top');"><span>ランキング</span></a>
+					<nav class="sub-nav ">
+						<div class="sub-nav__area ">
+
+							
+							<div class="sub-nav__list sub-nav__ranking">
+								<div class="sub-nav__list__inner">
+									<ul class="sub-nav__ranking__list">
+										<li><a href="/lodestone/ranking/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_ranking-top');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/E/NtymEFiUJfAh25ffTrADsVFkLQ.png" width="40" height="40" alt="ランキングトップ">
+											<span>ランキングトップ</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/crystallineconflict/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_feast');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/K/vZf_pjL1HRJCDF9mxKFKb8iISc.png" width="40" height="40" alt="クリスタルコンフリクト<br />ランキング">
+											<span>クリスタルコンフリクト<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/frontline/weekly/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_frontline');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/K/vZf_pjL1HRJCDF9mxKFKb8iISc.png" width="40" height="40" alt="フロントライン<br />ランキング">
+											<span>フロントライン<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/gc/weekly/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_gc');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/o/uRmujlTx4X_5c6wETNxssK1d_4.png" width="40" height="40" alt="グランドカンパニー<br />ランキング">
+											<span>グランドカンパニー<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/fc/weekly/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_fc');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/q/GJ-lsgAtsCCDwCm9te3a5sCjpU.png" width="40" height="40" alt="フリーカンパニー<br />ランキング">
+											<span>フリーカンパニー<br />ランキング</span>
+										</a></li>
+									</ul>
+									<ul class="sub-nav__ranking__list">
+										<li><a href="/lodestone/ranking/crucible/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_crucible');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/Z/3XIBWcUZ8qh46PnX58UerELjpg.png" width="40" height="40" alt="闘獣練<br />ランキング">
+											<span>闘獣練<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/deepdungeon4/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_deepdungeon4');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/_/qP22LgUoAFKDTRayb_TEYu6d7g.png" width="40" height="40" alt="ピルグリム・トラバース<br />ランキング">
+											<span>ピルグリム・トラバース<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/deepdungeon3/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_deepdungeon3');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/_/qP22LgUoAFKDTRayb_TEYu6d7g.png" width="40" height="40" alt="オルト・エウレカ<br />ランキング">
+											<span>オルト・エウレカ<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/deepdungeon2/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_deepdungeon2');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/_/qP22LgUoAFKDTRayb_TEYu6d7g.png" width="40" height="40" alt="アメノミハシラ<br />ランキング">
+											<span>アメノミハシラ<br />ランキング</span>
+										</a></li>
+										<li><a href="/lodestone/ranking/deepdungeon/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_ranking_deepdungeon');">
+											<img src="https://lds-img.finalfantasyxiv.com/h/p/op9iPrlMmYgTK3Q6NQKifyQOGA.png" width="40" height="40" alt="死者の宮殿<br />ランキング">
+											<span>死者の宮殿<br />ランキング</span>
+										</a></li>
+									</ul>
+								</div>
+							</div>
+
+						</div>
+					</nav>
+
+			</li>
+			<li class="main-nav__help main-nav__item">
+				<a href="/lodestone/help/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_main-menu', 'ja_help-support-top');"><span>ヘルプ＆サポート</span></a>
+				<nav class="sub-nav ">
+					<div class="sub-nav__area ">
+
+						
+						<div class="sub-nav__list sub-nav__help">
+							<div class="sub-nav__list__inner">
+								<ul class="sub-nav__help__list">
+									<li><a href="/lodestone/help/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_help-support-top');">
+										<span>ヘルプ＆サポートトップ</span>
+									</a></li>
+									<li><a href="/lodestone/help/about_the_lodestone/" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_about-lodestone');">
+										<span>サイトのご利用について</span>
+									</a></li>
+									<li><a href="
+										
+											https://support.jp.square-enix.com/faq.php?id=5381&la=0
+										" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_faq');">
+										<span>よくあるご質問</span>
+									</a></li>
+									<li><a href="
+										
+											https://www.jp.square-enix.com/account/
+										" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_sqex-account');">
+										<span>スクウェア・エニックス アカウントについて</span>
+									</a></li>
+								</ul>
+								<ul class="sub-nav__help__other">
+									<li><a href="
+										
+											https://support.jp.square-enix.com/rule.php?id=5381&la=0
+										" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_rule-policies');">
+										<div>
+											<i><img src="https://lds-img.finalfantasyxiv.com/h/p/hIKumMfCocoSfxWeUUUIL78Jhg.png" width="16" height="16" alt="">
+											</i><span>ルール＆ポリシー</span>
+										</div>
+									</a></li>
+									<li><a href="
+										
+											https://support.jp.square-enix.com/main.php?id=5381&la=0
+										" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_customer-service');">
+										<div>
+											<i><img src="https://lds-img.finalfantasyxiv.com/h/p/hIKumMfCocoSfxWeUUUIL78Jhg.png" width="16" height="16" alt="">
+											</i><span>お問い合わせ</span>
+										</div>
+									</a></li>
+									<li><a href="https://secure.square-enix.com/account/app/svc/mogstation/" target="_blank" onClick="ldst_ga('send', 'event', 'lodestone_lo', 'pc_sub-menu', 'ja_help-support_mogstation');">
+										<div>
+											<i class="ic_mogst"><img src="https://lds-img.finalfantasyxiv.com/h/S/6IKp0hN6xQqTYPgnPIsd2fjzSI.png" width="32" height="32" alt="">
+											</i><span>モグステーション</span>
+										</div>
+									</a></li>
+								</ul>
+							</div>
+						</div>
+
+					</div>
+				</nav>
+
+			</li>
+		</ul>
+	</nav>
+</div>
+
+	
+
+
+<div class="ldst__bg">
+	
+		<div id="breadcrumb">
+			<ul itemscope itemscope itemtype="https://schema.org/BreadcrumbList" class="clearfix">
+				<li class="breadcrumb__home" itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+					<a href="/lodestone/" itemprop="item"><span itemprop="name">HOME</span></a>
+					<meta itemprop="position" content="1" />
+				</li>
+				
+				
+					
+					
+					
+						<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+							<a href="/lodestone/community/" itemprop="item" class="breadcrumb__link"><span itemprop="name">コミュニティ</span></a>
+							<meta itemprop="position" content="2" />
+						</li>
+					
+				
+					
+					
+					
+						<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+							<a href="/lodestone/character/" itemprop="item" class="breadcrumb__link"><span itemprop="name">キャラクター</span></a>
+							<meta itemprop="position" content="3" />
+						</li>
+					
+				
+					
+					
+					
+						<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+							<a href="/lodestone/character/34801907/" itemprop="item" class="breadcrumb__link"><span itemprop="name">Himenyan Biwaco</span></a>
+							<meta itemprop="position" content="4" />
+						</li>
+					
+				
+					
+					
+					
+						<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+							<a href="/lodestone/character/34801907/blog/" itemprop="item" class="breadcrumb__link"><span itemprop="name">日記</span></a>
+							<meta itemprop="position" content="5" />
+						</li>
+					
+				
+					
+					
+					
+						<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+							<span itemprop="name">085.ヒーラーの回復量の推定値検証 - Part2</span>
+							<meta itemprop="position" content="6" />
+						</li>
+					
+				
+			</ul>
+		</div>
+	
+
+	<h1 class="heading__title">キャラクター</h1>
+
+	
+		
+<nav class="btn__corner_block">
+	<ul class="btn__corner_block--3">
+		
+			<li>
+				<a href="/lodestone/character/34801907/" class="btn__menu">プロフィール</a>
+			</li>
+			<li>
+				<a href="/lodestone/character/34801907/blog/" class="btn__menu btn__menu--active">日記</a>
+			</li>
+			<li>
+				<a href="/lodestone/character/34801907/event/" class="btn__menu">イベント</a>
+			</li>
+		
+	</ul>
+</nav>
+
+	
+
+	<div class="ldst__contents clearfix">
+	
+		<div class="ldst__main">
+
+
+
+
+
+
+<div class="ldst__window">
+
+	
+		<h2 class="heading--lg">キャラクター</h2>
+		
+
+
+<div class="frame__chara js__toggle_wrapper parts__space--reset">
+	<a href="/lodestone/character/34801907/" class="frame__chara__link state_btn">
+		<div class="frame__chara__face">
+			
+
+			
+				<img src="https://img2.finalfantasyxiv.com/f/d1546a9b02977f360a034bc8bed018e1_8f82f937943b6baf4c565020d5eba0ccfc0.jpg?1793437505" width="40" height="40" alt="">
+			
+		</div>
+		<div class="frame__chara__box">
+			<p class="frame__chara__title">Sixth Sense</p>
+			<p class="frame__chara__name">Himenyan Biwaco</p>
+			
+			<p class="frame__chara__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Gungnir [Elemental]</p>
+		</div>
+	</a>
+
+
+
+	
+</div>
+
+
+
+	
+
+	<div class="entry__blog">
+		<div class="entry__blog__view
+			
+				
+					 entry__blog__view--black
+				
+			
+			 entry__blog__view--others
+			 clearfix">
+			<div class="entry__blog__header clearfix"><time><span id="datetime-fb649cbeb3b">-</span><script>document.getElementById('datetime-fb649cbeb3b').innerHTML = ldst_strftime(1779530968, 'YMDHM');</script></time><ul><li class="entry__blog__header__rich-mode js__tooltip" data-tooltip="リッチテキスト"><i class="icon-list__rich-mode"></i></li><li class="entry__blog__header__comment js__tooltip" data-tooltip="コメント数"><i class="icon-list__comment_16"></i><span>0</span></li></ul></div><div class="entry__blog__box clearfix"><div class="entry__blog__box__area"><h2 class="entry__blog__title">085.ヒーラーの回復量の推定値検証 - Part2</h2><div class="entry__blog__tag"><i class="icon-list__tag"></i><ul><li><a href="/lodestone/character/34801907/blog/?tag=%E3%83%92%E3%83%BC%E3%83%A9%E3%83%BC">[ヒーラー]</a></li><li><a href="/lodestone/character/34801907/blog/?tag=%E9%9B%91%E8%A8%98">[雑記]</a></li><li><a href="/lodestone/character/34801907/blog/?tag=%E6%A4%9C%E8%A8%BC">[検証]</a></li><li><a href="/lodestone/character/34801907/blog/?tag=%E5%AD%A6%E8%80%85">[学者]</a></li><li><a href="/lodestone/character/34801907/blog/?tag=%E3%83%92%E3%83%BC%E3%83%AB">[ヒール]</a></li></ul></div><div class="entry__blog__status--open">公開</div></div></div>
+		</div>
+	</div>
+
+	<div class="blog__area
+		
+			 blog__area--black
+		
+	">
+
+		
+
+		<div class="txt_selfintroduction"><span style="color:#CCCCCC"><span style="font-size:14px"><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">はじめに</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />本記事では、<br />ヒーラーの回復アクションが<br />実際にどれくらいのHPを回復してくれるのか、<br />実測値と予想をもとに検証したいと思います。<br /><br />パッチ <span style="font-weight:bold"><span style="color:#88FFAA">7.50</span></span> 時点の記事です。<br /><br />Part1 → <a href="https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5678232/">084.ヒーラーの回復量の推定値検証 - Part1</a><br />Part2 → ここ<br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">ペット - 実測値のまとめ</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />学者のことなら、頼れる気まぐれな相棒の存在を忘れてはいけません。<br />そう、妖精（ペット）です。<br /><br />ペットについては、内部的にペット補正なるものが存在し、<br />表示されている値よりも効果量が全般的に低くなることが知られています。<br />学者の妖精や召喚のデミなにがし、機工士のロボとフレイ君はもちろん、<br />忍者の分身や占星のアサリまでペットという話なので、<br />このゲームはもうよく分かりません。<br /><br />資料によると、それぞれ計算方法が微妙に違うという頭の痛いことが書いていましたが、<br />現在ではどうなっているか分からないため、<br />一旦学者の妖精で検証してみることにします。<br /><br />対象アクション:<br /><span style="font-weight:bold"><span style="color:#88FFAA">光の癒し</span></span><span style="font-size:12px">（回復力<span style="font-weight:bold"><span style="color:#88FFAA">180</span></span>）</span><br /><br />他条件はフィジクのものと同一のため割愛します。<br />例によってクリティカルは除外します。<br /><br /><br />▼<span style="font-weight:bold"><span style="color:#88FFAA">検証結果</span></span><br /><br />実回復量平均: <span style="font-weight:bold"><span style="color:#88FFAA">13,431,66</span></span><br />実回復量最大値:  <span style="font-weight:bold"><span style="color:#88FFAA">13,809</span></span><br />実回復量最小値:  <span style="font-weight:bold"><span style="color:#88FFAA">13,006</span></span><br /><a href="https://docs.google.com/spreadsheets/d/1yH-ajghAlf-cGxLuPAcW8RGZ_RvICITkDRkf1q3dqEA/edit?gid=336156128#gid=336156128" class="outboundLink" rel="nofollow noopener">実測値</a><br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">ペット - 実回復量を求める計算式について</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />こちらも実測値と計算式を比較していきましょう。<br />基本は、通常アクションと同じ以下を使用するようです。<br /><br />H1 = ⌊ Potency × f(HMP) × f(DET) ⌋ /100 ⌋ /1000 ⌋<br />H2 = ⌊ H1 × f(TNC) ⌋ /1000 ⌋ × f(WD) ⌋ /100 ⌋ × Trait ⌋ /100 ⌋<br />H3 = ⌊ H2 × CRIT? ⌋ /1000 ⌋<br />H = ⌊ H3 × rand[97,103] ⌋ /100 ⌋ × buff_1 ⌋ × buff_2 ⌋<br /><br />クリティカルは除外するため、H2の式が不要となり、<br />バフもない状態ですので、<br /><br />H = ⌊ H2 × rand[97,103] ⌋ /100 ⌋<br /><br />となります。<br /><br />f(HMP) = ⌊ 207 × ( HMP - 440 ) / 508 ⌋ + 100<br />f(DET) = ( 1000 + INT( 140 * ( Det - 440 ) / 2780) )<br />f(TNC) = ( 1000 + INT( 112 * ( Ten - 420 ) / 2780) )<br />f(WD) = ⌊ ( LevelModLv, MAIN · JobModJob, Attribute / 1000 ) + WD ⌋<br /><br />資料には、<br /><br />f(HMP) = ⌊ 106 × ( HMP(Pet) - 340 ) / 304 ⌋ + 100<br /><br />とあります。<br />おそらくHMP(Pet)とは、妖精本体がもつHMP(=MND)のことですね。<br />プレイヤー本人のMNDよりも、妖精本体のMNDのほうが低いようです。<br />ただ、例によってこの式はLv.80のものなので、このままでは使えなさそうですね。<br />Part1でも使った、Lv.100の式を流用します。<br /><br />f(HMP) = ⌊ 207 × ( HMP(Pet) - 440 ) / 508 ⌋ + 100<br /><br />では、資料の記載を一つずつ読み解いていきます。<br /><br />妖精の場合、種族ステータスボーナスを受けないとあるので、<br />MNDの種族補正がなくなります。<br />今回はララフェル・プレーンフォークなので、MND +20 の補正がなくなります。<br /><br />続いて、隠しメインステータスボーナス +48 を受けないとあります。<br />これは漆黒以前にTraitとして存在していたものです。<br />現在も表記上は見えないものの、内部的には残っているもののようです。<br /><br />自分のステータスのMNDに表示されているのは、<br />これらのボーナス込みの値のはずなので、<br />ここから - ( 20 + 48 ) することにします。<br /><br />次に、パーティボーナスを受けないとありますが、<br />今回はソロなので関係ありません。<br /><br />したがって、f(HMP)の計算式は以下のようになるはずです。<br /><br />HMP(Pet) = HMP - ( 20 + 48 )<br />f(HMP) = ⌊ 207 × ( ( HMP - ( 20 + 48 ) ) ⌋  - 440 ) / 508 ⌋ + 100<br /><br />最後に、f(WD)にかかるJobModJob, AttributeはSCHの115ではなく、<br />100が使用されるとあります。<br /><br />f(WD) = ⌊ ( LevelModLv, MAIN · JobModJob, Attribute / 1000 ) + WD ⌋<br /><br />一旦この式に当てはめて計算してみることにします。<br /><br /><br />▼<span style="font-weight:bold"><span style="color:#88FFAA">計算式への代入</span></span><br /><br />先に関数部分から解決していきます。<br /><br />f(HMP) = ⌊ 207 × ( ( HMP - ( 20 + 48 ) ) ⌋  - 440 ) / 508 ⌋ + 100<br />       = 2,546<br />f(DET) = ( 1000 + INT( 140 * ( Det - 440 ) / 2780) )<br />       = 1,114<br />f(TNC) = ( 1000 + INT( 112 * ( Ten - 420 ) / 2780) )<br />       = 1,000<br />f(WD)  = ⌊ ( LevelModLv, MAIN · JobModJob, Attribute / 1000 ) + WD ⌋<br />       = 202<br /><br />続いてヒール式に代入していきます。<br /><br />H1 = ⌊ Potency × f(HMP) × f(DET) ⌋ /100 ⌋ /1000 ⌋<br />   = 5,105<br />H2 = ⌊ H1 × f(TNC) ⌋ /1000 ⌋ × f(WD) ⌋ /100 ⌋ × Trait ⌋ /100 ⌋<br />   = 13,405<br /><br />最後に最終値を出します。<br /><br />H = ⌊ H2 × rand[97,103] ⌋ /100 ⌋<br />Havg = <span style="font-weight:bold"><span style="color:#88FFAA">13,405</span></span><br />Hmax = <span style="font-weight:bold"><span style="color:#88FFAA">13,807</span></span><br />Hmin = <span style="font-weight:bold"><span style="color:#88FFAA">13,002</span></span><br /><br /><br />▼<span style="font-weight:bold"><span style="color:#88FFAA">計算式の確からしさ検証</span></span><br /><br />先程の実測値と比較します。<br /><br />実回復量平均: <span style="font-weight:bold"><span style="color:#88FFAA">13,431,66</span></span><br />Havg = <span style="font-weight:bold"><span style="color:#88FFAA">13,405</span></span><br /><br />実回復量最大値:  <span style="font-weight:bold"><span style="color:#88FFAA">13,809</span></span><br />Hmax = <span style="font-weight:bold"><span style="color:#88FFAA">13,807</span></span><br /><br />実回復量最小値:  <span style="font-weight:bold"><span style="color:#88FFAA">13,006</span></span><br />Hmin = <span style="font-weight:bold"><span style="color:#88FFAA">13,002</span></span><br /><br />最大値が2オーバーしているので、完全に正確とは言えませんが、<br />概ね合致していると言って良さそうです。<br />このゲームで回復値が1変わることによる影響はごくごく小さいため、<br />計算に使える程度の精度があるのであればよしとしましょう。<br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">ペット - 実回復量を求める計算式まとめ</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />以上のことから、ペットの回復アクションに対して使用される<br />計算式を推定すると、<br /><br />H1 = ⌊ Potency × f(HMP) × f(DET) ⌋ /100 ⌋ /1000 ⌋<br />H2 = ⌊ H1 × f(TNC) ⌋ /1000 ⌋ × f(WD) ⌋ /100 ⌋ × Trait ⌋ /100 ⌋<br />H3 = ⌊ H2 × CRIT? ⌋ /1000 ⌋<br />H = ⌊ H3 × rand[97,103] ⌋ /100 ⌋ × buff_1 ⌋ × buff_2 ⌋<br /><br />f(HMP) = ⌊ 207 × ( ( HMP - ( RacialBonus + 48 ) ) ⌋  - 440 ) / 508 ⌋ + 100<br /><br />が正しそう、といえそうです。<br />※クリティカル・バフについては未検証<br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">ペットのHoT - 実測値のまとめ</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />最後に、ペットのHoTについても検証しましょう。<br />妖精本体にHMP(=MND)が定義されている以上、<br />妖精から付与されるHoTにも影響があると判断し、検証してみることにしました。<br /><br />対象アクション:<br /><span style="font-weight:bold"><span style="color:#88FFAA">光の囁き</span></span><span style="font-size:12px">（回復力<span style="font-weight:bold"><span style="color:#88FFAA">80</span></span>）</span><br /><br />他条件はフィジクのものと同一のため割愛します。<br />例によってクリティカルは除外します。<br /><br /><br />▼<span style="font-weight:bold"><span style="color:#88FFAA">検証結果</span></span><br /><br />実回復量平均: <span style="font-weight:bold"><span style="color:#88FFAA">6,180.92</span></span><br />実回復量最大値:  <span style="font-weight:bold"><span style="color:#88FFAA">6,494</span></span><br />実回復量最小値:  <span style="font-weight:bold"><span style="color:#88FFAA">5,875</span></span><br /><a href="https://docs.google.com/spreadsheets/d/1yH-ajghAlf-cGxLuPAcW8RGZ_RvICITkDRkf1q3dqEA/edit?gid=844786434#gid=844786434" class="outboundLink" rel="nofollow noopener">実測値</a><br /><br />他条件はフィジクのものと同一のため割愛します。<br />こちらもHoTのため、戦闘ログには乗らないので、<br />ポップアップした回復量を手動でメモしていきます。<br />大きく外れた値をクリティカルと判断して計測から除外していきます。<br /><span style="font-size:10px">今回は1分に1回でよかったよかった</span><br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">ペットのHoT - 実回復量を求める計算式について</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />こちらも実測値と計算式を比較していきましょう。<br />計算式については、資料に記載がなかったのですが、<br />ベースはPart1で検証した通常のHoT計算式と同一とし、<br />HMPのみペットのものを参照すると仮定して計算してみることにします。<br /><br />H1 = ⌊ Potency × f(HMP) × f(DET) ⌋ /100 ⌋ /1000 ⌋<br />H2 = ⌊ H1 × f(TNC) ⌋ /1000 ⌋ × f(SPD) ⌋ /1000 ⌋ × f(WD) ⌋ /100 ⌋ × Trait ⌋ /100 ⌋<br />H3 = ⌊ H2 × rand[95,105] ⌋ /100 ⌋<br />H = ⌊ H3 × CRIT? ⌋ /1000 ⌋ × buff_1 ⌋ × buff_2 ⌋<br /><br />今回はCRITを除外し、バフもない状態ですので、<br /><br />H = ⌊ H2 × rand[95,105] ⌋ /100 ⌋<br /><br />となります。<br /><br />f(HMP)については、光の癒しのときと同様、<br /><br />f(HMP) = ⌊ 207 × ( ( HMP - ( 20 + 48 ) ) ⌋  - 440 ) / 508 ⌋ + 100<br /><br />を使用してみます。<br /><br /><br />▼<span style="font-weight:bold"><span style="color:#88FFAA">計算式への代入</span></span><br /><br />ヒール式に代入していきます。<br /><br />H1 = ⌊ Potency × f(HMP) × f(DET) ⌋ /100 ⌋ /1000 ⌋<br />   = 2,268<br />H2 = ⌊ H1 × f(TNC) ⌋ /1000 ⌋ × f(SPD) ⌋ /1000 ⌋ × f(WD) ⌋ /100 ⌋ × Trait ⌋ /100 ⌋<br />   = 6,181<br /><br />最終値を出します。<br /><br />H = ⌊ H2 × rand[95,105] ⌋ /100 ⌋<br />Havg = <span style="font-weight:bold"><span style="color:#88FFAA">6,181</span></span><br />Hmax = <span style="font-weight:bold"><span style="color:#88FFAA">6,490</span></span><br />Hmin = <span style="font-weight:bold"><span style="color:#88FFAA">5,871</span></span><br /><br /><br />▼<span style="font-weight:bold"><span style="color:#88FFAA">計算式の確からしさ検証</span></span><br /><br />先程の実測値と比較します。<br /><br />実回復量平均: <span style="font-weight:bold"><span style="color:#88FFAA">6,180.92</span></span><br />Havg = <span style="font-weight:bold"><span style="color:#88FFAA">6,181</span></span><br /><br />実回復量最大値:  <span style="font-weight:bold"><span style="color:#88FFAA">6,494</span></span><br />Hmax = <span style="font-weight:bold"><span style="color:#88FFAA">6,490</span></span><br /><br />実回復量最小値:  <span style="font-weight:bold"><span style="color:#88FFAA">5,875</span></span><br />Hmin = <span style="font-weight:bold"><span style="color:#88FFAA">5,871</span></span><br /><br />相変わらず最大値は少しオーバーしますが、<br />最小値～最大値の振れ幅と平均値がほぼ確からしいので、<br />この式で精度は問題ないと言えそうですね。<br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">ペットのHoT - 実回復量を求める計算式について</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />以上のことから、ペットのHoTに対して使用される<br />計算式を推定すると、<br /><br />H1 = ⌊ Potency × f(HMP) × f(DET) ⌋ /100 ⌋ /1000 ⌋<br />H2 = ⌊ H1 × f(TNC) ⌋ /1000 ⌋ × f(SPD) ⌋ /1000 ⌋ × f(WD) ⌋ /100 ⌋ × Trait ⌋ /100 ⌋<br />H3 = ⌊ H2 × rand[95,105] ⌋ /100 ⌋<br />H = ⌊ H3 × CRIT? ⌋ /1000 ⌋ × buff_1 ⌋ × buff_2 ⌋<br /><br />f(HMP) = ⌊ 207 × ( ( HMP - ( RacialBonus + 48 ) ) ⌋  - 440 ) / 508 ⌋ + 100<br /><br />が正しそう、といえそうです。<br />※クリティカル・バフについては未検証<br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">検証を終えてみて</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />以上で検証を終わります。<br />私は数学や統計学に全く明るくないので、<br />あくまで素人の検証として捉えていただければと思います。<br /><br />f(HMP) = ⌊ 207 × ( HMP - 440 ) / 508 ⌋ + 100<br />おそらくこのあたりの 207 や 508 というのは、<br />有志の方が地道に合致する数値を調べていってくださった結果判明した<br />確からしい近似値なのではないか、と思います。<br /><br />今回はこれらの情報に沿って検証していく形になりましたので、<br />こういった情報を残していただいた先人の皆さまには<br />この場を借りて心よりお礼申し上げます。<br /><br />ゲーム内部の計算式を完全に知りうるのは難しいため、<br />あくまでどの検証も近似値を推測することにとどまるのかなと思いますが、<br />今回はそれなりの回数実測値を取って検証できたので、<br />大きく結果がズレてしまうようなことはないかと思います。<br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">参考にした情報・資料等</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />検証・調査にあたって、大変貴重な情報をいただきました。<br />心よりお礼申し上げます。<br /><br />・<a href="https://docs.google.com/document/d/1OpfKYmf31FpES3IHOrl3H8phU4Np8FChH4B4lP1ZE08/edit?tab=t.0" class="outboundLink" rel="nofollow noopener">How to be a Math Wizard - Third Edition</a><br />・<a href="https://www.thebalanceffxiv.com/" class="outboundLink" rel="nofollow noopener">The Balance様</a><br />・<a href="https://www.akhmorning.com/allagan-studies/" class="outboundLink" rel="nofollow noopener">ALLAGAN STUDIES様</a><br /><br /><br /><span style="color:#AAFFCC"><span style="font-size:18px">今後の展望</span><br />￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣￣</span><br /><br />さて、今後の展望ですが、<br />もともと今回の検証に踏み込んだ経緯としては、<br />7.5の絶妖星乱舞を迎えるにあたって、<br />自分のヒール量やバリア量が実際にどれだけの効果量を発揮するのか、<br />ざっくり把握しておきたかったから、というものがあります。<br /><br />例えばヒラに対して400,000のダメージがある全体攻撃に対して、<br />軽減がリプアドル牽制陣だった場合、<br />着弾ダメージは277,020となります。<br />現在のヒラのMaxHPがPTボーナス込みで200,000ちょっとなので、<br />バリア量が80,000程度あればギリギリ受かる計算になりますね。<br /><br />しかし、80,000のバリアってどうやったら貼れるんでしょう？<br />意気だけで十分？　秘策意気？　鼓舞展開？<br />コンソレも併用する...？<br />などなど、実測値を知っていれば、<br />こういった計算にあたりがつけやすくなるかな、と思った次第です。<br /><br />というわけで、このあとは自身のステータスなどを入力すれば<br />ヒールやバリア量の予測値が出てくるスプレッドシートかなにかを<br />作ってみようかなと思います。<br /><br />長々とした記事になりましたが、<br />最後まで読んでいただきありがとうございました！<br /><br /><br /></span></span></div>
+		<div class="blog__area__like js__blog__area__like"><a data-href="/lodestone/account/login/?like=1&amp;back=%2Flodestone%2Fcharacter%2F34801907%2Fblog%2F5688437%2F" class="blog__area__like__bt_like js__tooltip js__guest_like" data-api="/lodestone/api/guest_blog_like/5688437" data-tooltip="いいね"></a><a href="#" class="blog__area__like__text js__open_like_list js__like_count_wrapper"  data-like_count="6" data-api="/lodestone/character/34801907/blog/5688437/likes"><span class="js__like_count">6</span> 件のいいね</a><span class="blog__area__like__text__zero js__like_zero"  style="display: none">0 件のいいね</span></div>
+
+		<div class="blog__area__like__list__wrapper">
+		</div>
+	</div>
+
+	<div class="l__blogsocial">
+		
+			
+
+		
+		
+<ul class="social__btn"><li><a href="http://www.facebook.com/share.php?u=https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/" target="_blank"><i class="xiv-lds xiv-lds-facebook js__tooltip" data-tooltip="シェアする"></i></a></li><li><a href="https://x.com/intent/tweet?url=https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/&text=Himenyan%20Biwaco%20%E6%97%A5%E8%A8%98%E3%80%8C085.%E3%83%92%E3%83%BC%E3%83%A9%E3%83%BC%E3%81%AE%E5%9B%9E%E5%BE%A9%E9%87%8F%E3%81%AE%E6%8E%A8%E5%AE%9A%E5%80%A4%E6%A4%9C%E8%A8%BC%20-%20Part2%E3%80%8D%20%7C%20FINAL%20FANTASY%20XIV%2C%20The%20Lodestone" target="_blank"><i class="xiv-lds xiv-lds-x js__tooltip" data-tooltip="ポストする"></i></a></li><li><a href="https://bsky.app/intent/compose?text=Himenyan%20Biwaco%20%E6%97%A5%E8%A8%98%E3%80%8C085.%E3%83%92%E3%83%BC%E3%83%A9%E3%83%BC%E3%81%AE%E5%9B%9E%E5%BE%A9%E9%87%8F%E3%81%AE%E6%8E%A8%E5%AE%9A%E5%80%A4%E6%A4%9C%E8%A8%BC%20-%20Part2%E3%80%8D%20%7C%20FINAL%20FANTASY%20XIV%2C%20The%20Lodestone%20https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/" target="_blank"><i class="xiv-lds xiv-lds-bluesky js__tooltip" data-tooltip="Blueskyへ投稿する"></i></a></li></ul>
+
+	</div>
+
+	<ul class="btn__nav parts__space--32">
+		
+			<li class="btn__nav__prev"><a href="/lodestone/character/34801907/blog/5678232">前の日記</a></li>
+		
+
+		<li class="btn__nav__center"><a href="/lodestone/character/34801907/blog/">日記一覧</a></li>
+
+		
+			<li class="btn__nav__next"><a href="/lodestone/character/34801907/blog/5690567">次の日記</a></li>
+		
+	</ul>
+
+	<div class="title__comment">コメント（0）</div>
+
+	
+
+	
+
+
+	
+</div>
+
+	<div id="spacer"></div>
+	<div class="blog__comment_box" id="commentbox">
+		<div class="blog__comment_box__wrapper" id="commentbox_in">
+			<div class="form__horizontal input_box blog__comment_box__inner">
+				<a href="javascript:void(0)" class="blog__comment_box__header" id="commentbox_trigger">コメント投稿</a>
+				
+					<div id="commentbox_logout">
+						<p class="parts__text__login">コメントを投稿するにはログインが必要です。</p>
+						<a href="/lodestone/account/login/?back=%2Flodestone%2Fcharacter%2F34801907%2Fblog%2F5688437%2F" class="btn__login">ログイン</a>
+					</div>
+				
+			</div>
+		</div>
+	</div>
+
+
+
+		</div>
+
+		<div class="ldst__side">
+			
+				
+	
+		
+			<ul class="l__rside__bnr clearfix">
+	<li>
+		<a href="https://secure.square-enix.com/account/app/svc/mogstation/?utm_source=lodestone&utm_medium=pc_banner&utm_campaign=jp_mogstation" target="_blank" class="l__rside__bnr--mog_station">
+			<img src="https://lds-img.finalfantasyxiv.com/h/1/71x9270TssyZ-BY15BGKLpQ3_U.png" width="150" height="48" alt="モグステーション">
+		</a>
+	</li>
+	<li>
+		<a href="https://store.finalfantasyxiv.com/ffxivstore/" target="_blank" class="l__rside__bnr--store">
+			<img src="https://lds-img.finalfantasyxiv.com/h/c/WT9jpRaUeWfj_sHl9O2DibFQFw.png" width="150" height="48" alt="">
+		</a>
+	</li>
+	<li>
+		<a href="https://forum.square-enix.com/ffxiv/forum.php?utm_source=lodestone&utm_medium=pc_banner&utm_campaign=jp_forum" target="_blank" class="l__rside__bnr--forums">
+			<img src="https://lds-img.finalfantasyxiv.com/h/b/Zx3IKAoWqpT8QeLJ2_SzVxCj9M.png" width="150" height="48" alt="フォーラム">
+		</a>
+	</li>
+	<li>
+		<a href="/pr/blog/?utm_source=lodestone&utm_medium=pc_banner&utm_campaign=jp_officalblog" target="_blank" class="l__rside__bnr--blog">
+			<img src="https://lds-img.finalfantasyxiv.com/h/n/dzlIJG3KqRiEbORwH2d7LzyZaI.png" width="150" height="48" alt="公式ブログ">
+		</a>
+	</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+		
+	
+		
+			
+
+	<div class="l__rside__bnr-pr">
+		<a href="https://www.finalfantasyxiv.com/freetrial/?utm_source=lodestone&amp;utm_medium=strapi-banner&amp;utm_campaign=freetrial&amp;argument=n3xyJrCq&amp;dmai=a675c206f7c27c" class="bt_sale" target="_blank">
+			
+				<img src="https://lds-img.finalfantasyxiv.com/news_image/LDST_b11a3e6ff6.jpg" width="300" height="300" alt="">
+			
+		</a>
+	</div>
+
+
+
+		
+	
+		
+			<div class="mb10"><a href="/lodestone/special/keybound_brawler/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_keybound"><img src="https://lds-img.finalfantasyxiv.com/banner/1605/LDS_KTG.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/lodestone/special/2026/All_Saints_Wake/tfrx2rkv52?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_all_saints_wake"><img src="https://lds-img.finalfantasyxiv.com/banner/1599/mnbn_守護天節2026_jp.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/evercold/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_evercold"><img src="https://lds-img.finalfantasyxiv.com/banner/1572/evercold_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="https://fanfest.finalfantasyxiv.com/2026/jp/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_fanfest"><img src="https://lds-img.finalfantasyxiv.com/banner/1522/PC_Fanfes2026_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/lodestone/crystallineconflict_region_championship_2026/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_ccrc2026"><img src="https://lds-img.finalfantasyxiv.com/banner/1532/PC_CCRC2026_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/crafting_gathering_guide/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_cgguide	"><img src="https://lds-img.finalfantasyxiv.com/banner/1127/CGguide_v60_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/jobguide/battle/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_jobguide"><img src="https://lds-img.finalfantasyxiv.com/banner/1087/jobguide_v70_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/uiguide/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_uiguide"><img src="https://lds-img.finalfantasyxiv.com/banner/669/uiguide_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/tales_of_adventure/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_tales_of_adventure"><img src="https://lds-img.finalfantasyxiv.com/banner/1077/LDS_Tales_of_Adventure_v70_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="/lodestone/special/friend_recruit/?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_friendrecruit"><img src="https://lds-img.finalfantasyxiv.com/banner/201/RFC_ja.jpg"></a></div>
+		
+	
+		
+			<div class="mb10"><a href="https://www.jp.square-enix.com/recruit/career/careerlink/index.html?utm_source=lodestone&amp;utm_medium=pc_banner&amp;utm_campaign=jp_recruit" target="_blank"><img src="https://lds-img.finalfantasyxiv.com/banner/165/Staff_Recruitment.jpg"></a></div>
+		
+	
+		
+			
+	
+		
+<div class="ldst__side__box">
+
+
+
+<div class="heading--side">
+	<h3>コミュニティウォール</h3>
+	<a href="/lodestone/community/" class="heading--side__icon icon-list__side js__tooltip" data-tooltip="もっと見る"></a>
+</div>
+<div class="heading__icon parts__space--reset js__toggle_wrapper">
+	<h4>最新アクティビティ</h4>
+	<i class="icon-btn__filter js__toggle_trigger js__tooltip" data-tooltip="絞り込む"></i>
+	<div class="parts__switch parts__switch--filter js__toggle_item">
+		<p class="parts__text">
+			表示する内容を絞り込むことができます。<br>
+			<span class="parts__text__notes">
+				※ランキング更新通知は全ワールド共通です。<br>
+				※PvPチーム結成通知は全言語共通です。<br>
+				※フリーカンパニー結成通知は全言語共通です。
+			</span>
+		</p>
+		
+			
+<div class="form__horizontal js__communitywall_filter">
+	<input type="hidden" name="order" value=""><h5 class="heading--side--lead">表示種別</h5><ul class="form__row parts__spce--8"><li><input type="checkbox" name="community_type" value="blog" class="form__checkbox" id="community_type01"><label class="form__checkbox__label" for="community_type01">日記</label></li><li><input type="checkbox" name="community_type" value="event" class="form__checkbox" id="community_type02"><label class="form__checkbox__label" for="community_type02">イベント＆パーティ募集</label></li><li><input type="checkbox" name="community_type" value="fc" class="form__checkbox" id="community_type03"><label class="form__checkbox__label" for="community_type03">フリーカンパニー</label></li><li><input type="checkbox" name="community_type" value="db" class="form__checkbox" id="community_type04"><label class="form__checkbox__label" for="community_type04">エオルゼアデータベース</label></li><li><input type="checkbox" name="community_type" value="ranking" class="form__checkbox" id="community_type05"><label class="form__checkbox__label" for="community_type05">ランキング</label></li><li><input type="checkbox" name="community_type" value="pvpteam" class="form__checkbox" id="community_type06"><label class="form__checkbox__label" for="community_type06">PvPチーム</label></li><li><input type="checkbox" name="community_type" value="community_finder" class="form__checkbox" id="community_type07"><label class="form__checkbox__label" for="community_type07">コミュニティファインダー関連</label></li></ul><h5 class="heading--side--lead">データセンター / ホームワールド</h5><div class="select-pulldown"><label class="control-label" for="world"></label><select name="community_worldname" class="select-pulldown__open"><option value="">すべて選択</option><optgroup label="データセンター"><option value="_dc_Elemental">Elemental</option><option value="_dc_Gaia">Gaia</option><option value="_dc_Mana">Mana</option><option value="_dc_Meteor">Meteor</option><option value="_dc_Aether">Aether</option><option value="_dc_Crystal">Crystal</option><option value="_dc_Dynamis">Dynamis</option><option value="_dc_Primal">Primal</option><option value="_dc_Chaos">Chaos</option><option value="_dc_Light">Light</option><option value="_dc_Materia">Materia</option></optgroup><optgroup label="ホームワールド"><option value="Adamantoise">Adamantoise</option><option value="Aegis">Aegis</option><option value="Alexander">Alexander</option><option value="Alpha">Alpha</option><option value="Anima">Anima</option><option value="Asura">Asura</option><option value="Atomos">Atomos</option><option value="Bahamut">Bahamut</option><option value="Balmung">Balmung</option><option value="Behemoth">Behemoth</option><option value="Belias">Belias</option><option value="Bismarck">Bismarck</option><option value="Brynhildr">Brynhildr</option><option value="Cactuar">Cactuar</option><option value="Carbuncle">Carbuncle</option><option value="Cerberus">Cerberus</option><option value="Chocobo">Chocobo</option><option value="Coeurl">Coeurl</option><option value="Cuchulainn">Cuchulainn</option><option value="Diabolos">Diabolos</option><option value="Durandal">Durandal</option><option value="Excalibur">Excalibur</option><option value="Exodus">Exodus</option><option value="Faerie">Faerie</option><option value="Famfrit">Famfrit</option><option value="Fenrir">Fenrir</option><option value="Garuda">Garuda</option><option value="Gilgamesh">Gilgamesh</option><option value="Goblin">Goblin</option><option value="Golem">Golem</option><option value="Gungnir">Gungnir</option><option value="Hades">Hades</option><option value="Halicarnassus">Halicarnassus</option><option value="Hyperion">Hyperion</option><option value="Ifrit">Ifrit</option><option value="Ixion">Ixion</option><option value="Jenova">Jenova</option><option value="Kraken">Kraken</option><option value="Kujata">Kujata</option><option value="Lamia">Lamia</option><option value="Leviathan">Leviathan</option><option value="Lich">Lich</option><option value="Louisoix">Louisoix</option><option value="Maduin">Maduin</option><option value="Malboro">Malboro</option><option value="Mandragora">Mandragora</option><option value="Marilith">Marilith</option><option value="Masamune">Masamune</option><option value="Mateus">Mateus</option><option value="Midgardsormr">Midgardsormr</option><option value="Moogle">Moogle</option><option value="Odin">Odin</option><option value="Omega">Omega</option><option value="Pandaemonium">Pandaemonium</option><option value="Phantom">Phantom</option><option value="Phoenix">Phoenix</option><option value="Rafflesia">Rafflesia</option><option value="Ragnarok">Ragnarok</option><option value="Raiden">Raiden</option><option value="Ramuh">Ramuh</option><option value="Ravana">Ravana</option><option value="Ridill">Ridill</option><option value="Sagittarius">Sagittarius</option><option value="Sargatanas">Sargatanas</option><option value="Sephirot">Sephirot</option><option value="Seraph">Seraph</option><option value="Shinryu">Shinryu</option><option value="Shiva">Shiva</option><option value="Siren">Siren</option><option value="Sophia">Sophia</option><option value="Spriggan">Spriggan</option><option value="Tiamat">Tiamat</option><option value="Titan">Titan</option><option value="Tonberry">Tonberry</option><option value="Twintania">Twintania</option><option value="Typhon">Typhon</option><option value="Ultima">Ultima</option><option value="Ultros">Ultros</option><option value="Unicorn">Unicorn</option><option value="Valefor">Valefor</option><option value="Yojimbo">Yojimbo</option><option value="Zalera">Zalera</option><option value="Zeromus">Zeromus</option><option value="Zodiark">Zodiark</option><option value="Zurvan">Zurvan</option></optgroup></select></div><h5 class="heading--side--lead">使用言語</h5><div class="select-pulldown"><label class="control-label" for="lang"></label><select name="community_lang" class="select-pulldown__open"><option value="">すべて選択</option><option value="ja">日本語</option><option value="en">英語</option><option value="de">ドイツ語</option><option value="fr">フランス語</option></select></div><h5 class="heading--side--lead">表示件数</h5><div class="select-pulldown"><label class="control-label" for="limit"></label><select name="community_limit" class="select-pulldown__open"><option value="10">10件</option><option value="20">20件</option><option value="30">30件</option></select></div><div class="form__submit form__submit--full"><input type="submit" value="絞り込む" class="js__bt_communitywall_filter"></div>
+</div>
+
+		
+	</div>
+</div>
+
+
+<ul class="side__list__box">
+	
+
+	<div class="entry more_"><a href="/lodestone/character/3163193/blog/5740668/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-4e3b8fb408d" class="datetime_dynamic_ymdhm" data-epoch="1793439952">-</span><script>document.getElementById('datetime-4e3b8fb408d').innerHTML = ldst_strftime_dynamic_ymdhm(1793439952);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Coolto Roideloup</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Fenrir [Gaia]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「今日の出来事」を公開しました。</p></div></div></div></a><a href="/lodestone/character/3163193/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/f8dbcc1ee19b20a644123be3de73f7f1_d384cf5ad7db803f29799f36ebbc3eadfc0.jpg?1793437722" width="40" height="40" alt=""></div></a></div>
+
+
+	<div class="entry more_"><a href="/lodestone/freecompany/9235475460853379550/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header--common clearfix"><time class="entry__activity__time"><span id="datetime-99a0e73a413" class="datetime_dynamic_ymdhm" data-epoch="1793439923">-</span><script>document.getElementById('datetime-99a0e73a413').innerHTML = ldst_strftime_dynamic_ymdhm(1793439923);</script></time></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__fc js__tooltip"data-tooltip="フリーカンパニー"></span></div><div class="entry__activity__txt--message"><p>Grand Detour(Sephirot)が結成されました。</p></div></div></div></a><div class="entry__activity__link"><img src="https://lds-img.finalfantasyxiv.com/h/9/_Huf58epDlt9vXiO8IIfPXxtXI.png" width="50" height="50" alt=""></div></div>
+
+
+	<div class="entry more_"><a href="/lodestone/freecompany/9235475460853379549/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header--common clearfix"><time class="entry__activity__time"><span id="datetime-6e54d393f03" class="datetime_dynamic_ymdhm" data-epoch="1793439866">-</span><script>document.getElementById('datetime-6e54d393f03').innerHTML = ldst_strftime_dynamic_ymdhm(1793439866);</script></time></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__fc js__tooltip"data-tooltip="フリーカンパニー"></span></div><div class="entry__activity__txt--message"><p>Devil Fruit Co(Sephirot)が結成されました。</p></div></div></div></a><div class="entry__activity__link"><img src="https://lds-img.finalfantasyxiv.com/h/9/_Huf58epDlt9vXiO8IIfPXxtXI.png" width="50" height="50" alt=""></div></div>
+
+
+	<div class="entry more_"><a href="/lodestone/character/62708385/blog/5740667/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-e086a4b329d" class="datetime_dynamic_ymdhm" data-epoch="1793439834">-</span><script>document.getElementById('datetime-e086a4b329d').innerHTML = ldst_strftime_dynamic_ymdhm(1793439834);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Mei May</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Sophia [Materia]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「Dear God」を公開しました。</p></div></div></div></a><a href="/lodestone/character/62708385/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/fe844f3bbaf73f3de687ed28fc2f6f36_ba15a18cd3a8fb567e39053022515eb6fc0.jpg?1793437078" width="40" height="40" alt=""></div></a></div>
+
+
+	<div class="entry more_"><a href="/lodestone/character/44797162/blog/5740666/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-bbec35b4eaf" class="datetime_dynamic_ymdhm" data-epoch="1793439768">-</span><script>document.getElementById('datetime-bbec35b4eaf').innerHTML = ldst_strftime_dynamic_ymdhm(1793439768);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Elinalise Dragonroad</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Ixion [Mana]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「アーリーアクセスが2/19って」を公開しました。</p></div></div></div></a><a href="/lodestone/character/44797162/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/b03ac63b2a4c6e5e867c9298e2465bbd_7126768d768f6c6c7fed3eaee98c3a8afc0.jpg?1793437934" width="40" height="40" alt=""></div></a></div>
+
+
+	<div class="entry more_"><a href="/lodestone/character/62708385/blog/5740664/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-5a2c9841aa0" class="datetime_dynamic_ymdhm" data-epoch="1793439492">-</span><script>document.getElementById('datetime-5a2c9841aa0').innerHTML = ldst_strftime_dynamic_ymdhm(1793439492);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Mei May</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Sophia [Materia]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「Most powerful technology but living among apes」を公開しました。</p></div></div></div></a><a href="/lodestone/character/62708385/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/fe844f3bbaf73f3de687ed28fc2f6f36_ba15a18cd3a8fb567e39053022515eb6fc0.jpg?1793437078" width="40" height="40" alt=""></div></a></div>
+
+
+	<div class="entry more_"><a href="/lodestone/character/56617749/blog/5740663/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-78d96d4bf40" class="datetime_dynamic_ymdhm" data-epoch="1793439336">-</span><script>document.getElementById('datetime-78d96d4bf40').innerHTML = ldst_strftime_dynamic_ymdhm(1793439336);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Mii Snow</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Zeromus [Meteor]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「ピルグリム30 ロゼッタ・チコさんへの感謝」を公開しました。</p></div></div></div></a><a href="/lodestone/character/56617749/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/44dfdc3c8e0693251b4b530c10b73a5d_c76848359d0b4d2f37aefbb9903ed97bfc0.jpg?1793438524" width="40" height="40" alt=""></div></a></div>
+
+
+	<div class="entry more_"><a href="/lodestone/character/62708385/blog/5740662/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-c7a4ba5c338" class="datetime_dynamic_ymdhm" data-epoch="1793439254">-</span><script>document.getElementById('datetime-c7a4ba5c338').innerHTML = ldst_strftime_dynamic_ymdhm(1793439254);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Mei May</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Sophia [Materia]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「Apes」を公開しました。</p></div></div></div></a><a href="/lodestone/character/62708385/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/fe844f3bbaf73f3de687ed28fc2f6f36_ba15a18cd3a8fb567e39053022515eb6fc0.jpg?1793437078" width="40" height="40" alt=""></div></a></div>
+
+
+	<div class="entry more_"><a href="/lodestone/character/26475211/blog/5740621/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header clearfix"><time class="entry__activity__time"><span id="datetime-3b5acd8b665" class="datetime_dynamic_ymdhm" data-epoch="1793439211">-</span><script>document.getElementById('datetime-3b5acd8b665').innerHTML = ldst_strftime_dynamic_ymdhm(1793439211);</script></time><div class="entry__activity__data"><p class="entry__activity__data--name">Crisp Sand</p><p class="entry__activity__data--world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Alexander [Gaia]</p></div></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__blog js__tooltip"data-tooltip="日記"></span></div><div class="entry__activity__txt--message"><p>「スローライフFCの日常その203（怪盗撮影会2026）」を公開しました。</p></div></div></div></a><a href="/lodestone/character/26475211/" class="entry__activity__link"><div class="entry__chara__face"><img src="https://img2.finalfantasyxiv.com/f/050b26e6facd102aea4392a038a0f87a_b7a71d8799cf6dd75b711a7f52de6675fc0.jpg?1793437491" width="40" height="40" alt=""></div></a></div>
+
+
+	<div data-min_id="8736777441" class="entry more_"data-has_next=""><a href="/lodestone/freecompany/9232238498621345513/" class="entry__activity"><div class="entry__activity__box"><div class="entry__activity__box__header--common clearfix"><time class="entry__activity__time"><span id="datetime-5b749a090cb" class="datetime_dynamic_ymdhm" data-epoch="1793439116">-</span><script>document.getElementById('datetime-5b749a090cb').innerHTML = ldst_strftime_dynamic_ymdhm(1793439116);</script></time></div><div class="entry__activity__txt"><div class="entry__activity__txt--icon"><span class="icon-activity__fc js__tooltip"data-tooltip="フリーカンパニー"></span></div><div class="entry__activity__txt--message"><p>Not Just A Sub FC ;3(Gilgamesh)が結成されました。</p></div></div></div></a><div class="entry__activity__link"><img src="https://lds-img.finalfantasyxiv.com/h/9/_Huf58epDlt9vXiO8IIfPXxtXI.png" width="50" height="50" alt=""></div></div>
+
+
+
+
+</ul>
+
+
+</div>
+
+
+
+<div class="ldst__side__box">
+
+
+
+
+<div class="heading--side">
+	<h3>ランキングピックアップ</h3>
+	<a href="/lodestone/ranking/" class="heading--side__icon icon-list__side js__tooltip" data-tooltip="もっと見る"></a>
+</div>
+
+
+<h4 class="heading--side--sm">クリスタルコンフリクト ランキング</h4>
+
+	<ul>
+					<li class="entry__ranking">
+				<a href="/lodestone/ranking/crystallineconflict/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						1
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Kite Free</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Kujata [Elemental]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/28865954/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/b602646591e3d050094503c65590ee4c_72c48f093f2278ac3243962d3eb6a8d7fc0.jpg?1793437173" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+					<li class="entry__ranking">
+				<a href="/lodestone/ranking/crystallineconflict/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						2
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Bakeke Bake</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Asura [Mana]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/40527195/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/2df47416611081755cf9e0cd7c586afa_53f1445a9f28799a32ea55f046319fc3fc0.jpg?1793437960" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+					<li class="entry__ranking">
+				<a href="/lodestone/ranking/crystallineconflict/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						3
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Djinn Piston</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Durandal [Gaia]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/44999217/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/f34e66517ae3b26262c9b4f09835c5a0_806ea5b45071d5cd6bf393e38462ee71fc0.jpg?1793439416" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+	</ul>
+
+
+
+
+<h4 class="heading--side--sm">グランドカンパニーランキング</h4>
+
+	<ul>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/gc/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						1
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Fransabelle Chloe</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Typhon [Elemental]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/55472143/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/cd38bf913a79bacdb4352729fefdd8d9_32d8c9c7cd5f62d62da2d31b6750a680fc0.jpg?1793436421" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/gc/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						2
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Dimi Eleshire</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Siren [Aether]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/36819355/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/6b6ab97b3c7c5be7cc71932affa15067_58a84e851e55175d22158ca97af58a1ffc0.jpg?1793438478" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/gc/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						3
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Loretta Londor</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Phoenix [Light]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/62352776/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/70e01ee1aecd8a84f6e7d6eeb5c15aff_5047bc596a4bab2dc7f7c120bb22dec5fc0.jpg?1793437886" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+	</ul>
+
+
+
+<h4 class="heading--side--sm">フリーカンパニーランキング</h4>
+
+	<ul>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/fc/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						1
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">JellyFish</p>
+
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Anima [Mana]</p>
+					</div>
+				</a>
+				<a href="/lodestone/freecompany/9229564486342570420/" class="entry__ranking__crest">
+					
+
+		
+		<img src="https://img2.finalfantasyxiv.com/c/F00_f4d64b4d75ce7d3be3ba37e24ccc7830_00_40x40.png" width="40" height="40">
+		<img src="https://img2.finalfantasyxiv.com/c/S02_e4ecc91f18ffeea79c65a3b0a101f184_00_40x40.png" width="40" height="40">
+
+
+				</a>
+			</li>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/fc/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						2
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Fleur Chloe</p>
+
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Typhon [Elemental]</p>
+					</div>
+				</a>
+				<a href="/lodestone/freecompany/9230408911272703716/" class="entry__ranking__crest">
+					
+
+		
+		<img src="https://img2.finalfantasyxiv.com/c/F00_f4d64b4d75ce7d3be3ba37e24ccc7830_00_40x40.png" width="40" height="40">
+		<img src="https://img2.finalfantasyxiv.com/c/S00_9a8096c55d9b806ba05b5626ccfa14e8_00_40x40.png" width="40" height="40">
+
+
+				</a>
+			</li>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/fc/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						3
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">The Syndicate</p>
+
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Siren [Aether]</p>
+					</div>
+				</a>
+				<a href="/lodestone/freecompany/9231394073691073564/" class="entry__ranking__crest">
+					
+
+		
+			<img src="https://img2.finalfantasyxiv.com/c/B08_de875598ba3f5ef9fe02858d29c85455_33_40x40.png" width="40" height="40">
+		
+		<img src="https://img2.finalfantasyxiv.com/c/F1e_ed8a164ee0086dc3e36d078e76126110_00_40x40.png" width="40" height="40">
+		<img src="https://img2.finalfantasyxiv.com/c/S5c_c48179b4e96cff6ed7c51da16ca90c11_04_40x40.png" width="40" height="40">
+
+
+				</a>
+			</li>
+		
+	</ul>
+
+
+
+<h4 class="heading--side--sm">フロントラインランキング</h4>
+
+	<ul>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/frontline/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						1
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Dramb Lys</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Raiden [Light]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/45602964/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/f8cdb064429b542690a748264d2f1af5_a370664d98f658f4ed4e620f378f73cdfc0.jpg?1793439854" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/frontline/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						2
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Sade Evernight</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Raiden [Light]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/57371907/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/29f1da173c5eac6b84c5a8666cde702d_a370664d98f658f4ed4e620f378f73cdfc0.jpg?1793438274" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+			<li class="entry__ranking">
+				<a href="/lodestone/ranking/frontline/weekly/" class="entry__ranking__link">
+					<p class="entry__ranking__rank">
+						3
+					</p>
+					<div class="entry__ranking__data">
+						<p class="entry__name">Mashiro Amano</p>
+						<p class="entry__world"><i class="xiv-lds xiv-lds-home-world js__tooltip" data-tooltip="ホームワールド"></i>Chocobo [Mana]</p>
+					</div>
+				</a>
+				
+					<a href="/lodestone/character/23273853/" class="entry__ranking__face">
+						<img src="https://img2.finalfantasyxiv.com/f/cbcc510ed96bbe2cd4e7007064d60a5f_781d6b3603312f6be41670afa37282e0fc0.jpg?1793438683" width="50" height="50" alt="">
+					</a>
+				
+			</li>
+		
+	</ul>
+
+
+</div>
+
+
+	
+
+
+		
+	
+
+
+			
+		</div>
+	
+	</div>
+	
+</div>
+
+
+
+	<div id="link_spsite" class="link_sp-site"><a href="javascript:void(0)">スマートフォン版へ</a><br></div><footer class="l__footer"><div class="page-top"><span class="page-top__btn"></span></div><div class="l__footer__inner"><div class="l__footer__logo"><a href="/lodestone/"><img src="https://lds-img.finalfantasyxiv.com/h/L/EbtcXqPUGzsVYdi23FpUR25oH4.png" width="320" height="32" alt=""></a></div><div class="l__footer__shop"><a href="http://store.jp.square-enix.com/item_list.html#SERIES=11" target="_blank" class="l__footer__shop__btn">関連商品</a><a href="https://store.jp.square-enix.com/estore/goods/search.aspx?seq=exp1-d&categorycodegsff04=GSFF04" target="_blank" class="l__footer__shop__btn">e-STOREで購入</a><a href="/lodestone/playguide/#returner" class="l__footer__shop__btn">ゲームダウンロード</a></div><p class="l__footer__officiel">Official Information</p><ul class="l__footer__sns"><li class="l__footer__sns--twitter"><a href="https://x.com/ff_xiv_jp" target="_blank"><i class="xiv-lds xiv-lds-x xiv-lds-3x"></i>X</a> / <a href="https://x.com/FFXIV_NEWS_JP" target="_blank">News</a></li><li><a href="http://www.youtube.com/finalfantasyxiv" target="_blank" class="l__footer__sns--link"><i class="xiv-lds xiv-lds-youtube xiv-lds-3x"></i><span>YouTube</span></a></li><li><a href="https://www.instagram.com/ffxiv/" target="_blank" class="l__footer__sns--link"><i class="xiv-lds xiv-lds-instagram xiv-lds-3x"></i><span>Instagram</span></a></li><li><a href="https://www.twitch.tv/finalfantasyxiv" target="_blank" class="l__footer__sns--link"><i class="xiv-lds xiv-lds-twitch xiv-lds-3x"></i><span>Twitch</span></a></li><li><a href="https://lin.ee/GHvscZd" target="_blank" class="l__footer__sns--link"><i class="xiv-lds xiv-lds-line xiv-lds-3x"></i><span>LINE</span></a></li><li><a href="https://bsky.app/profile/jp.finalfantasyxiv.com" target="_blank" class="l__footer__sns--link"><i class="xiv-lds xiv-lds-bluesky xiv-lds-3x"></i><span>Bluesky</span></a></li></ul><ul class="l__footer__link-list"><li><a href="https://www.jp.square-enix.com/cero/" target="_blank">レーティング制度について</a></li><li><a href="https://www.jp.square-enix.com/caution.html" target="_blank" class="caution">著作権について</a></li><li><a href="https://www.jp.square-enix.com/privacy/" target="_blank">プライバシーポリシー</a></li><li><a href="https://support.jp.square-enix.com/?n=5" target="_blank">サポートセンター</a></li><li class="link_license" id="link_license"><a href="/license/" target="_blank">ライセンス</a></li><li><a href="https://support.jp.square-enix.com/rule.php?id=5381&la=0" target="_blank">ルール＆ポリシー</a></li><li><a href="/transmission_information/" target="_blank">利用者情報の外部送信について</a></li></ul></div><div class="l__footer__legal-area"><div class="l__footer__legal-area__inner clearfix"><div class="l__footer__legal-area__box"><ul class="l__footer__legal-area__bnr-list"><li><img src="https://lds-img.finalfantasyxiv.com/h/_/45sv0DETIHyh_gl2FyLgD6kUJE.png" width="245" height="39" alt="PlayStation PS5 PS4"></li><li><img src="https://lds-img.finalfantasyxiv.com/h/M/5T9l7AE_cSDlsD4EM4rjEQRgCE.png" width="227" height="39" alt="XBOX SERIES XIS"></li><li><img src="https://lds-img.finalfantasyxiv.com/h/i/-sl3kKCt6xCALS3zfHfBvnGTjc.png" width="39" height="39" alt="Switch2"></li><li><img src="https://lds-img.finalfantasyxiv.com/h/A/yMH5ByftiG5IuGyj1wY_JAH4JU.png" width="102" height="39" alt="Windows"></li><li><img src="https://lds-img.finalfantasyxiv.com/h/v/hyXqlwktN4v0EssRTzkbMf_7OQ.png" width="30" height="39" alt="Mac"></li><li><img src="https://lds-img.finalfantasyxiv.com/h/U/15QxPO___EcPlhMI9ydNRRxEY8.png" width="90" height="39" alt="STEAM"></li></ul><ul class="l__footer__legal-area__bnr-list"><li><img src="https://lds-img.finalfantasyxiv.com/h/d/3t2l-FXW6fZTVzYER2XZk9iOB4.png" width="33" height="39" alt="CERO"></li></ul><p class="l__footer__legal-area__text">&copy;2026 Sony Interactive Entertainment LLC."PlayStation Family Mark", "PlayStation", "PS5 logo", "PS5", "PS4 logo" and "PS4" are registered trademarks or trademarks of Sony Interactive Entertainment Inc.<br />Microsoft, the XBOX Sphere mark, the Series X|S logo and XBOX Series X|S are trademarks of the Microsoft group of companies.<br />Nintendo Switch is a trademark of Nintendo.<br />Windows is either a registered trademark or trademark of Microsoft Corporation in the United States and/or other countries.<br />Mac is a trademark of Apple Inc.<br />&copy;2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.</p></div><div class="l__footer__legal-area__box"><p class="l__footer__legal-area__copyright">© SQUARE ENIX<br>LOGO ILLUSTRATION:© YOSHITAKA AMANO</p></div></div></div></footer>
+
+
+
+
+<script src="https://lds-img.finalfantasyxiv.com/pc/ja/js/i18n.js?ee0ed40569"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/7/khZLR__lS_PBs4LZm7UeFSTr9w.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/g/uQNBgvCaabd4gw5kMpaT-psp1Q.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/b/RKD_bGx738E81TyiPQN4kGf-_Y.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/Z/wqo4GxX1wALdnxx6xOv38NxFVY.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/e/TSPHxkEhdcyaPMm0rpoBtk1dZA.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/6/z0eVVJmQzwrm9wpLxwxsLqUL4Q.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/J/_A05duMMuJo4pWbmnwSWNNuRRA.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/8/b_tPmOnEw1tyr2dp2InkGxUlMA.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/Y/6WaukM6m3WFE2JXrCEb6tsknik.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/l/dmowllk61MDsDA64pZqroR5OIw.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/b/M5IszZ2CA4ytUYpG_qCcfDx1GM.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/V/6HyqXCkjgk21c-wPWUwv57Cubk.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/-/-A1gnsYCMckjdruzZT-WfgevBg.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/S/7-Q0K-ExtOpkcmgNFSIzKfeEiM.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/m/frS9tr4pNIFJN6EqyjEYY-wtbM.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/P/ZS_64NhEW6Lhy_mjuKREowBe3Y.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/R/gvHs-ADo5VulodZlJcepFeUORI.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/u/kT-Uc5bStNbLIYU4HvTpzY-UX4.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/0/f52zA7ACWvjEMB1oWe8kfyGWH0.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/l/-_ePiHXNE_1t8LnRcmRAbhRME8.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/P/MYGDtxveSuUwuhprm8oj1Hhuq8.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/F/537IFhrnUY-z_UKOewrVygH8hQ.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/n/HMQm8_JEoqrSmuv5RmmKgTldGc.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/0/j_cpIlVjAeks6y86N6Ij6c-2zw.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/L/q-GmSxTrroF35yaNEf1gCqUwCM.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/3/veLS_37UUkhI8IuX9agx6K4Yvs.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/p/2eEGABtLx3Bkkw23hcqUJU6cHw.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/W/M9PyHjK0qdXNRrc_PGluAW4jik.js"></script>
+<script src="https://lds-img.finalfantasyxiv.com/h/X/J7UcY_5xEsN6Q3Y7YuyzgUgP-U.js"></script>
+
+
+<div id="dialog_bg" style="opacity:0; visibility: hidden;"></div>
+<!-- dialog -->
+<div name="ldstDialog" class="overlay__area js__overlay" style="opacity:0; visibility: hidden; top: 0px">
+	<p class="overlay__text--icon"></p>
+
+	<div class="outbound_consent hide">
+		<input type="checkbox" name="outbound_consent" value="1" id="outbound_consent" class="form__checkbox">
+		<label for="outbound_consent" class="form__checkbox__label form__outbound">
+			外部参照に関する注意事項に同意しました。<br />今後、この画面をスキップします。
+		</label>
+	</div>
+
+	<!-- SIMPLE DIALOG -->
+	<a href="javascript:void(0);" class="js__dialog_btn btn__color--radius js__overlay_ok">OK</a>
+	<!-- //SIMPLE DIALOG -->
+	<!-- CONFIRM DIALOG -->
+	<ul class="js__dialog_btn overlay__btn js__overlay_btn">
+		<li><a href="javascript:void(0);" class="js__overlay_yes">はい</a></li>
+		<li><a href="javascript:void(0);" class="js__overlay_no">いいえ</a></li>
+	</ul>
+	<!-- //CONFIRM DIALOG -->
+</div>
+<!-- //dialog -->
+
+
+</body>
+</html>

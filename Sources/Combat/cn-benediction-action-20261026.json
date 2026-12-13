@@ -1,0 +1,17 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 140,
+      "Name": "\u5929\u8D50\u795D\u798F",
+      "Range": 30,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": true,
+      "CanTargetAlly": true,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4EE4\u76EE\u6807\u4F53\u529B\u5B8C\u5168\u6062\u590D"
+    }
+  ]
+}

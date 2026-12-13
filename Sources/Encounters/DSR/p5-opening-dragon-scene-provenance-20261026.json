@@ -1,0 +1,109 @@
+{
+  "Scope": "Restore three original P5 Incarnation dragons and their actual165beams to the owned originalBossP5. Original phase rules, geometry, current27526/27527actions, HP, targets, RNG and existing profiles remain unchanged.",
+  "Primary": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5WrathScenario.cs",
+      "SHA256": "2A6C742A454878069C8FA3F877938557A552C446B5DE14C49687B85B517206E6"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    }
+  ],
+  "PinnedAsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "Nodes": "SpawnThordanAndHisDragons; ThordanEngages; DragonsLeave; original0/4.27/4.36/14.20/14.41timeline nodes. DSW2Enums TetherID.Incarnation165 explicitly names Vedrfolnir/VidofnirVisual/DarkscaleVisual->BossP5.",
+  "Identities": [
+    {
+      "Oid": "3167",
+      "Name": "DarkscaleVisual",
+      "NameId": 3983,
+      "Position": [
+        -15,
+        0,
+        0
+      ],
+      "Facing": "pi/2"
+    },
+    {
+      "Oid": "3168",
+      "Name": "VidofnirVisual",
+      "NameId": 11314,
+      "Position": [
+        11,
+        0,
+        0
+      ],
+      "Facing": "-pi/2"
+    },
+    {
+      "Oid": "3166",
+      "Name": "Vedrfolnir",
+      "NameId": 3984,
+      "Position": [
+        0,
+        0,
+        14
+      ],
+      "Facing": "pi"
+    }
+  ],
+  "ModelReference": {
+    "Path": "E:\\moniqi\\Sources\\DSR\\actors.json",
+    "SHA256": "53DFA3EEA5D53BA53E40A1519A45D2E99988E41D221BCDBC004968F03E240A36",
+    "Rows": [
+      {
+        "id": 12646,
+        "names": [
+          "Vedrfolnir"
+        ],
+        "modelChara": 3389,
+        "skeleton": "m0060",
+        "model": "chara/monster/m0060/obj/body/b0006/model/m0060b0006.mdl",
+        "scale": 1.5
+      },
+      {
+        "id": 12647,
+        "names": [
+          "DarkscaleVisual"
+        ],
+        "modelChara": 1277,
+        "skeleton": "m0063",
+        "model": "chara/monster/m0063/obj/body/b0001/model/m0063b0001.mdl",
+        "scale": 1.4
+      },
+      {
+        "id": 12648,
+        "names": [
+          "VidofnirVisual"
+        ],
+        "modelChara": 1186,
+        "skeleton": "m0063",
+        "model": "chara/monster/m0063/obj/body/b0003/model/m0063b0003.mdl",
+        "scale": 1.2
+      }
+    ],
+    "Interpretation": "Existing mapped client-table export, not a claim that the new native models have already loaded/rendered."
+  },
+  "RehearsalMapping": {
+    "SpawnAt": 11.03,
+    "TetherStartAt": 15.39,
+    "TetherEndAt": 25.19,
+    "FadeAt": 25.29,
+    "Derivation": "Original spawn0 = existingIncarnation15.3 - author4.27; tether start =15.3+(4.36-4.27), end=start+author9.8window; fade=existingDragonsEyeCastEnd25.5+(14.20-14.41). Original author-relative scene mapping, not exact server-clock reconstruction or clip duration.",
+    "Teardown": "Original native-ready owner submits165once only within existing finite window. Delayed packet/model readiness consumes remaining time, never starts a fresh9.8swindow after arrival. Original framework FadeOut owns model retirement; its1.3sgrace is not a measured retail animation length."
+  },
+  "Ownership": "Three standalone original actors, targetablefalse/enemy-listNever; not inserted into rule enemy actors, party or friendly-combat actor sets. Only the current original3143BossP5instance may be beam target. No replacement on dead source or unavailable/deadBoss. Explicit clear retires both source models and owned native beam slots; no later revival/replay. This scene emits no27526/27527ActionEffects and does not change Boss pose/facing/targetability.",
+  "Readback": "P5OpeningSceneSnapshot: original Oid/entityId/position/targetable/modelReady, submitted and active tether metadata, actual native slot0tetherId via existing proxy interface, fixed window/fade state. No new native control or guessed render flag.",
+  "Validation": {
+    "Passed": 88,
+    "FocusedCases": 12,
+    "Audit": "E:\\moniqi\\Builds\\DsrP5Opening20261026\\test-scope-audit.json",
+    "Cases": "0.05/0.7sframes,0/1/3packet-frame arrivals, delayed model readiness, finite original tether end, no post-window resurrection, original source/Bossdeath, exact original endpoints, three originalmodels/onebeam each, no extra existing actions, unregistered nonparty actors, phase/jump/restart/leave, JSON serialization.76 relevant actual existing P5 meteor/surrender/heel, actor-source, environment/catalog/flow and rescue-natural-P5handoff cases passed on the same final assembly."
+  },
+  "NativeAcceptance": "Pending subsequent deployment; expected original models3389/1277/1186 and165beams are reference targets, not accepted native playback/pixels/audio. No numerical damage or regular-mode clear inferred.",
+  "FrozenManifestSHA256": "6E9476B8E879BB67B75CBF398125857A3A1AA83DC1EAEB0A23A7EE3917C51258"
+}

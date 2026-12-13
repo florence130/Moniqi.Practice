@@ -35,7 +35,7 @@ public sealed class FruAkhMornTests
         var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
         game.StartScenario(scenario.CreateRun(1079));
         DebugBotControl.Enabled = true;
-        fake.Frame(.04f, game.Tick);
+        FruTestPull.FinishCountdown(fake, game, scenario);
         pandora = scenario.DamageTargets.Single();
     }
 
@@ -87,6 +87,34 @@ public sealed class FruAkhMornTests
         foreach (var target in targets) target.RemoveStatus(299);
         pandora.RemoveStatus(1193);
         Assert.That(Amounts(), Is.EqualTo(bare));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot(bool iceSide)
+    {
+        var ice = game.World.SpawnEnemy(new((uint)EdenActor.JointUsurper, Level: 100))!;
+        var dark = game.World.SpawnEnemy(new((uint)EdenActor.JointOracle, Level: 100))!;
+        var action = iceSide ? FruActions.AkhMornUsurperHit.FromDamageOwner(ice)
+            : FruActions.AkhMornOracleHit.FromDamageOwner(dark);
+        var helper = Helper();
+        var targets = game.World.Party.AllMembers().Take(4).ToArray();
+        game.World.Numbers = new FruEncounterNumbers(game.World);
+        uint[] Amounts() => Snapshot(action, helper, targets).Outcomes.Select(o => o.Damage!.Value.Amount).ToArray();
+        var baseline = Amounts();
+        var owner = iceSide ? ice : dark;
+        var other = iceSide ? dark : ice;
+        other.AddStatus(1193, 15f);
+        Assert.That(Amounts(), Is.EqualTo(baseline));
+        owner.AddStatus(1193, 15f);
+        var reduced = Amounts();
+        for (int i = 0; i < targets.Length; i++)
+            Assert.That(reduced[i], Is.EqualTo(baseline[i] * .90).Within(1));
+        helper.AddStatus(1193, 15f);
+        Assert.That(Amounts(), Is.EqualTo(reduced));
+        helper.RemoveStatus(1193);
+        owner.RemoveStatus(1193);
+        Assert.That(Amounts(), Is.EqualTo(baseline));
     }
 
     [Test]

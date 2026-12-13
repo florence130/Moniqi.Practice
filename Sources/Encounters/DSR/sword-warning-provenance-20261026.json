@@ -1,0 +1,69 @@
+{
+  "Scope": "P7 original Dragon King Thordan GenericMechanic2056 sword warning, without changing the existing hit semantics or version profile.",
+  "PrimarySources": [
+    "Sources/DSR/DSW2/P7FlamesIceOfAscalon.cs: original DragonKingThordan status2056; Extra0x12B creates the8-50donut, otherwise the8circle; expected hit is FutureTime(6.2f).",
+    "Sources/DSR/DSW2/DSW2Enums.cs: GenericMechanic2056 extra0x12Afire sword/0x12Bice sword; existing helper actions28049/28050."
+  ],
+  "Implementation": {
+    "Owner": "Exact living original BossP7 object, OID0x3148, selected by its actor key and verified sourceOID. No helper or clone fallback.",
+    "State": "2056 ushortParam298for28049Flames;299for28050Ice. Existing native status pipeline carries the full ushort parameter.",
+    "WarningLeadSeconds": 6.2,
+    "OriginalHitAnchors": [
+      63.5,
+      84.3,
+      111.1,
+      142.3,
+      163.1,
+      191.0,
+      222.2,
+      243.0
+    ],
+    "Separation": "Choice and warning are prepared separately; original3-second hazard preparation, geometry, hit times, damage and actual hit sets remain unchanged. No fake action2056 or action-effect damage is emitted.",
+    "Lifetime": "The observer establishes a warning lead, not a native status countdown/removal time. The status is an explicitly owned model state with no invented countdown, retained until the next known parameter replacement or owner death/phase teardown. This is not a claim of permanent retail status duration."
+  },
+  "SeedCompatibility": {
+    "Baseline": "Sources/Encounters/DSR/sword-package24-baseline-20261026.json",
+    "FrozenAssemblySha256": "49F385E3B87AD73A613D56DEE81845AB74FEF7D5B2B93472E5FDDEF14E5CD251",
+    "Method": "Execute the real frozen package24 DLL in an independent assembly load context; retain every hazard before normal pruning. Compare ordered hashes of30geometry/source-target/resolve fields and all8sword branch choices against the new implementation.",
+    "Seeds": [
+      1,
+      7,
+      19,
+      37,
+      73
+    ],
+    "Result": "All5seeds match all269hazards, all8sword choices and interleaved random exaflare choices. Hazard Start is separately asserted to retain its original3-second preparation."
+  },
+  "Validation": {
+    "Result": "41/41passed",
+    "Artifact": "Builds/DsrP7Sword20261026/results/sword-native-role-related.trx",
+    "NewCases": 13,
+    "Coverage": "5actual-package24 compatibility cases;2all-eight-window native ushort/state-replacement cases;5owner death/jump/restart/leave cases;1wrong-sourceOID rejection. Existing role AI and Trinity suites included. Native fake readback proves2056parameters298/299, no guessed countdown, unchanged HP, no fake action and owned cleanup."
+  },
+  "Limits": [
+    "Package26accepts actual original boss status2056holder/parameter replacement/cleanup only. Sword model pixels and audible output remain unaccepted.",
+    "Native server status duration/removal and exact packet calibration remain unverified. No speculative status duration, geometry, hit timing, failure threshold, HP or BGM anchor was introduced."
+  ],
+  "MeasuredPackage26NativeAcceptance": {
+    "Artifact": "Evidence/native-online/phase-readback-P7DragonKing-20261026T0737105988035Z/sword-native-audit.json",
+    "Runtime": "e591eef8-ec95-4b59-a40c-e152cb38401f",
+    "AssemblySha256": "1C97EB965EE15F0A339871E594D948D1934C104B5502C8839ADF19BC7E852599",
+    "FrozenInputs": 982,
+    "Seed": 2026,
+    "Before": "No2056on any read holder throughsample015.",
+    "First": "Samples016-021: original Boss holder1073806856,2056Param298.",
+    "Replacement": "Samples022-024: same holder1073806856,2056Param299.",
+    "SourceEntityId": 0,
+    "RemainingTime": 0,
+    "SourceMeaning": "The holder is the original boss; native status SourceEntityId is0, not the boss entityID. Remaining0is an explicit owned model-state encoding, not a measured retail duration.",
+    "NpcModels": "Initial sample001contains3NPC models, samples002-024contain7; all observed models reportFaultedfalse.",
+    "Cleanup": {
+      "State": "Offline",
+      "OwnedActorCount": 0,
+      "Status2056Count": 0,
+      "OriginalJob": 28
+    },
+    "Music": "Native scene3BgmId/PlayingBgmId907,CalculatedMusicVolume0.209328. Sample016reportedPaused/WindowInactivetrue/background playback disabled; no audible claim.",
+    "Limits": "Status holder/ushortparameter replacement/owned cleanup only. Native sword pixels/audio and retail status duration/removal remain unaccepted."
+  }
+}

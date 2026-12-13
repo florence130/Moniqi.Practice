@@ -1,0 +1,140 @@
+{
+  "Revision": "cn-conditional-potencies-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "CnSource": "Sources/Combat/cn-all-jobs-linked-actions-v2.json",
+  "Scope": "Explicit conditional90/100 contract layered on matching numeric and base-potency contracts. Only90 corrections;100 retains its independently selected original values. Positional success remains source-model state, not native geometry acceptance.",
+  "Rules": [
+    {
+      "Job": "DRG",
+      "Key": "CHAOTIC_SPRING",
+      "ActionId": 25772,
+      "Kind": "damage",
+      "Level": 90,
+      "SourcePotency": 140,
+      "CnPotency": 100,
+      "CnDescriptionSha256": "2c34dca733a55080fb5c0c307e16cd09ec52808e5a784466324b7738481d6fac"
+    },
+    {
+      "Job": "DRG",
+      "Key": "CHAOTIC_SPRING",
+      "ActionId": 25772,
+      "Kind": "combo",
+      "Level": 90,
+      "SourcePotency": 300,
+      "CnPotency": 260,
+      "CnDescriptionSha256": "2c34dca733a55080fb5c0c307e16cd09ec52808e5a784466324b7738481d6fac"
+    },
+    {
+      "Job": "DRG",
+      "Key": "CHAOTIC_SPRING",
+      "ActionId": 25772,
+      "Kind": "positional",
+      "Level": 90,
+      "SourcePotency": 180,
+      "CnPotency": 140,
+      "CnDescriptionSha256": "2c34dca733a55080fb5c0c307e16cd09ec52808e5a784466324b7738481d6fac"
+    },
+    {
+      "Job": "DRG",
+      "Key": "CHAOTIC_SPRING",
+      "ActionId": 25772,
+      "Kind": "positional-combo",
+      "Level": 90,
+      "SourcePotency": 340,
+      "CnPotency": 300,
+      "CnDescriptionSha256": "2c34dca733a55080fb5c0c307e16cd09ec52808e5a784466324b7738481d6fac"
+    },
+    {
+      "Job": "NIN",
+      "Key": "AEOLIAN_EDGE",
+      "ActionId": 2255,
+      "Kind": "combo",
+      "Level": 90,
+      "SourcePotency": 340,
+      "CnPotency": 320,
+      "CnDescriptionSha256": "11fb19563c6cb177328ca1bad768321147e48504677aa977356efb1395d76a7c"
+    },
+    {
+      "Job": "NIN",
+      "Key": "AEOLIAN_EDGE",
+      "ActionId": 2255,
+      "Kind": "positional-combo",
+      "Level": 90,
+      "SourcePotency": 400,
+      "CnPotency": 380,
+      "CnDescriptionSha256": "11fb19563c6cb177328ca1bad768321147e48504677aa977356efb1395d76a7c"
+    },
+    {
+      "Job": "NIN",
+      "Key": "ARMOR_CRUSH",
+      "ActionId": 3563,
+      "Kind": "combo",
+      "Level": 90,
+      "SourcePotency": 360,
+      "CnPotency": 340,
+      "CnDescriptionSha256": "1556e08747627afec370cc068ded799641393bbd3ed5c3cc61ea150f531de642"
+    },
+    {
+      "Job": "NIN",
+      "Key": "ARMOR_CRUSH",
+      "ActionId": 3563,
+      "Kind": "positional-combo",
+      "Level": 90,
+      "SourcePotency": 420,
+      "CnPotency": 400,
+      "CnDescriptionSha256": "1556e08747627afec370cc068ded799641393bbd3ed5c3cc61ea150f531de642"
+    },
+    {
+      "Job": "RPR",
+      "Key": "GIBBET",
+      "ActionId": 24382,
+      "Kind": "damage",
+      "Level": 90,
+      "SourcePotency": 460,
+      "CnPotency": 400,
+      "CnDescriptionSha256": "90cdc11a393ccf84d9b782e7ee33043d197c3f48646e47a43e38149b1871084c"
+    },
+    {
+      "Job": "RPR",
+      "Key": "GIBBET",
+      "ActionId": 24382,
+      "Kind": "positional",
+      "Level": 90,
+      "SourcePotency": 520,
+      "CnPotency": 460,
+      "CnDescriptionSha256": "90cdc11a393ccf84d9b782e7ee33043d197c3f48646e47a43e38149b1871084c"
+    },
+    {
+      "Job": "RPR",
+      "Key": "GALLOWS",
+      "ActionId": 24383,
+      "Kind": "damage",
+      "Level": 90,
+      "SourcePotency": 460,
+      "CnPotency": 400,
+      "CnDescriptionSha256": "a6d5ff989dbd53d160e4704645f04bfdd2693b0ab36a4c8078989bc89b1ff376"
+    },
+    {
+      "Job": "RPR",
+      "Key": "GALLOWS",
+      "ActionId": 24383,
+      "Kind": "positional",
+      "Level": 90,
+      "SourcePotency": 520,
+      "CnPotency": 460,
+      "CnDescriptionSha256": "a6d5ff989dbd53d160e4704645f04bfdd2693b0ab36a4c8078989bc89b1ff376"
+    }
+  ],
+  "Unresolved": [
+    {
+      "Job": "NIN",
+      "ActionId": 2255,
+      "Level": 90,
+      "Kind": "positional",
+      "RetainedPotency": 200,
+      "CnTextPotency": 280,
+      "Reason": "CN standalone rear clause conflicts with pinned source and independent Ama level90 data. Preserve200 pending targeted retail evidence; combo clauses are independently corroborated."
+    }
+  ]
+}

@@ -56,6 +56,11 @@ public sealed partial class ClientCombatRuntime
 
     private void ClearP1Preparation() => p1PreparationAttempts.Clear();
 
+    private bool ManualPlayerTimedOut(SimCharacter member) =>
+        member is SimPlayer && !game.World.Party.IsBotDriven(member) &&
+        p1PreparationAttempts.Values.SelectMany(a => a).Select(a => (float?)a.ReservedAt).Min() is { } firstAt &&
+        game.World.Events.Elapsed - firstAt >= 4f;
+
     internal bool P1PreparationInputsConfirmed => p1PreparationAttempts.Values.SelectMany(attempts => attempts).All(attempt =>
         !attempt.Failed && attempt.Current() && attempt.Native?.Failed != true &&
         (attempt.Native != null ? attempt.Native.CommandConfirmed : attempt.Released && attempt.Confirmed()));
@@ -84,22 +89,22 @@ public sealed partial class ClientCombatRuntime
         }
         if (!P1PreparationInputsConfirmed || Fight.Of(world) is { Phase: "P1" } &&
             models.Any(pair => pair.Model.Snapshot.GetProperty("job").GetString() == "SMN" &&
-                !pair.Model.HasReadyCarbuncle())) return false;
+                !pair.Model.HasReadyCarbuncle() && !ManualPlayerTimedOut(pair.Actor))) return false;
         var scholars = models.Where(pair => pair.Model.Snapshot.GetProperty("job").GetString() == "SCH").ToArray();
         if (scholars.Length == 0)
         {
             var sages = models.Where(pair => pair.Model.Snapshot.GetProperty("job").GetString() == "SGE").ToArray();
-            return sages.Length == 1 && P1PreparationShieldSetReady(world, transport, sages[0].Model.SourceActor, 2609);
+            return sages.Length == 1 && P1PreparationShieldSetReady(world, transport, sages[0].Model.SourceActor, 2609, ManualPlayerTimedOut);
         }
         return scholars.Length == 1 && SettleOpeningDeployment(scholars[0].Actor, scholars[0].Model) && scholars[0].Model.Summons.Any(pet => pet.PetRow == 6 && pet.State == "ready") &&
-            P1PreparationShieldSetReady(world, transport, scholars[0].Model.SourceActor);
+            P1PreparationShieldSetReady(world, transport, scholars[0].Model.SourceActor, skipMember: ManualPlayerTimedOut);
     }
 
-    internal static bool P1PreparationShieldSetReady(SimWorld world, OwnedWorldCombatTransport transport, CombatActorToken source, ushort status = 297)
+    internal static bool P1PreparationShieldSetReady(SimWorld world, OwnedWorldCombatTransport transport, CombatActorToken source, ushort status = 297, Func<SimCharacter, bool>? skipMember = null)
     {
         var party = world.Party.AllMembers().ToArray();
         return party.Length == 8 && party.All(member => !member.Dead && transport.TryBind(member, out var target) &&
-            transport.HasConfirmedShield(source, target!, status, 11f));
+            (skipMember?.Invoke(member) == true || transport.HasConfirmedShield(source, target!, status, 11f)));
     }
 
     internal static bool OriginalP1PreparationSpell(CombatJobModelAction action)
@@ -132,7 +137,7 @@ public sealed partial class ClientCombatRuntime
             metadata.CanTargetHostile || !metadata.HasTargetPermissions) return false;
         var party = game.World.Party.AllMembers().ToArray();
         return party.Length == 8 && party.All(member => !member.Dead && member.Proxy is { Exists: true } proxy &&
-            transport.TryBind(member, out _) && (metadata.ActionId is not (3585 or 24292) ||
+            transport.TryBind(member, out _) && (metadata.ActionId is not (3585 or 24292) || ManualPlayerTimedOut(member) ||
                 float.IsFinite(metadata.EffectRange) && metadata.EffectRange > 0 &&
                 Vector3.Distance(native.Position, proxy.Position) <= metadata.EffectRange + member.HitboxRadius));
     }

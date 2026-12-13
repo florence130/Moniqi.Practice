@@ -1,0 +1,24 @@
+{
+  "Profile": "cn-2026.10.06-source-dynamic-aura-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-all-jobs-linked-actions-v2.json Action16014 DescriptionMacro: separate recipient regen100/duration15, channel15, stack3s; cn-job-bridge-data-v5.json Action16014 range8, Status1827/2695; official DNC guide",
+  "Calibration": "Original confirmation/refresh callbacks and original HoT scheduler; recipient circle plus hitbox, physical-job healing and cancellation observation time remain reference. Current native100 profiles are not synthesized.",
+  "Rules": [
+    {
+      "Job": "DNC",
+      "ActionKey": "IMPROVISATION",
+      "ActionId": 16014,
+      "MinimumLevel": 80,
+      "ChannelResource": "IMPROVISATION",
+      "PeriodicResource": "IMPROVISATION_REGEN",
+      "ChannelStatusId": 1827,
+      "RecipientStatusId": 2695,
+      "Radius": 8,
+      "Potency": 100,
+      "SpeedStat": "sks",
+      "RecipientDuration": 15,
+      "ExplicitOnly": true
+    }
+  ]
+}

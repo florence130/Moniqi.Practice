@@ -1,0 +1,33 @@
+{
+  "scope": "P4 original paired Hatebound/MirageDive and missing SteepInRage native casts",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW2/DSW2Enums.cs", "Sources/DSR/DSW2/DSW2States.cs"],
+  "clientMapping": "Sources/DSR/actions.json",
+  "facts": [
+    "The original author explicitly observes both eyes casting26814Hatebound and26819MirageDive simultaneously. Both are3-second source-self single-target visuals.",
+    "The author waits for either eye to begin26813SteepInRage, then waits6seconds for the surviving eyes' casts to finish before the raidwide checkpoint. Its original range is60; the arena-wide practice recipient policy is retained.",
+    "The practice timeline already retained79.1start/85.1raidwide observation nodes and92.3failure, but the first two were zero-AID events without native casts or actual rule raidwide events."
+  ],
+  "implementation": [
+    "Add the missing original right-eye30.0/56.2casts and their33.0/59.2ends. Add original26813casts at79.1and ends at85.1for each actual living owned eye. Keep the old observation nodes and92.3failure.",
+    "Use the actual eye as source and self animation target.26814/26819self visual recipients are taken directly from that owned source, without widening non-party friendly targeting permissions.26813uses the existing living-party raidwide recipient policy.",
+    "Each original cast retains its own CastInstanceId and submits only one native ActionEffect. Rule raidwide events preserve the corresponding original eye source and are presentation-owned so that they cannot submit another ActionEffect.",
+    "Dead eyes do not start or finish these casts. Actual source death cancels its native cast; explicit cancellation or jump cannot be resurrected by an end node. The other living eye remains independent.",
+    "No HP, incoming damage quantity, blue-eye recovery amount, geometry, phase threshold or failure time is invented or changed. Duplicate Hatebound starts still yield the original six contact orbs and four red/four blue assignments."
+  ],
+  "validation": {
+    "newCases": 19,
+    "castOwnershipRegression": "76 passed,0 failed; Builds/DsrPairedEyeCasts20261026/results/paired-eye-casts.trx",
+    "relatedRegression": "61 passed,1 pre-existing failure; Builds/DsrPairedEyeCasts20261026/results/paired-eye-related.trx",
+    "coverage": "All three paired casts, actual source OIDs/self targets/self-only visual or living-party raidwide recipients, left/right death before casting, source death during casting, independent cancellation, party death, jump cleanup, one release per living uncancelled eye, original6-second enrage cast, source-specific rule raidwides and unchanged92.3failure. Prior P1/P3 ownership and source lifetime tests also pass.",
+    "existingFailure": {
+      "test": "DsrEyeDamageObservationTests.ScheduledMechanicsChangeOnlyRedEyeResourcesAndRestartRestoresThePreset",
+      "sameFailureBeforeThisBatch": "Builds/DsrJumpOwnership20261026/results/pre-paired-eye-feedback.trx",
+      "sameFailureBeforeP1P3P4": "Builds/DsrSurrender20261026/results/before-p1-p3-p4-feedback.trx",
+      "diagnostic": "Builds/DsrPairedEyeCasts20261026/results/continuous-orb-diagnostic.trx",
+      "result": "The default continuous AI catches none of the six contact orbs: two original failure26818actions at43.10and four26816at49.07. MirageDive feedback still applies. This is an existing role-movement gap rather than swallowed orb feedback.",
+      "cause": "Assigned generic Tower goals may stop at Radius0.6inside the radius6hazard (5.4metres), while actual contact uses the source-backed growing actor radius plus1, approximately2.5to3metres at maturity. The continuous AI must enter the actual contact radius and coordinate the two gold soakers in a subsequent batch. The failure assertion is retained and only its diagnostic message was expanded."
+    },
+    "renderedAcceptance": "Pending; fake-native scheduling and source lifetime tests do not prove rendered cast/animation or a normal full-duty clear."
+  }
+}

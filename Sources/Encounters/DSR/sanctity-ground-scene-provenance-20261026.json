@@ -1,0 +1,94 @@
+{
+  "Scope": "Original second-Sanctity ground source actors, native cast bars and single releases. Existing practice geometry/timing/selection/failure rules are unchanged in both selectable route profiles.",
+  "Primary": {
+    "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP2ThordanScenario.cs",
+    "SHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6",
+    "PinnedCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Anchors": "Lines300-340; CastHeavensStake, ResolveHeavensStake, CastSanctityTowers, ResolveHiemalStorm. Author timestamps rebased independently to existing storm129.1 / firstTower133.3 / knockback143.7 / secondTower146.7 anchors; not a retail absolute-clock reconstruction."
+  },
+  "NativeSources": {
+    "RetainedOriginalBodies": {
+      "313B": "Charibert",
+      "315C": "Hermenost",
+      "315E": "Haumeric",
+      "315F": "Noudenet",
+      "313A": "Grinnaux"
+    },
+    "NoReplacementBodies": true,
+    "HelperBNpcBaseId": "233C",
+    "HelperCount": 25,
+    "HelpersByAction": {
+      "25575": 4,
+      "28591": 4,
+      "28592": 1,
+      "29564": 8,
+      "28651": 8
+    },
+    "HelperNameSource": "Original author/source actor NameId, never enemy-list or targetable party NPCs."
+  },
+  "PracticeRebasedWindows": {
+    "FourBodiesReturn7747": 117.1,
+    "GrinnauxReturn7747": 130.5,
+    "BodyCasts": {
+      "28590": [
+        121.47,
+        128.43
+      ],
+      "25574": [
+        121.52,
+        128.48
+      ],
+      "29563": [
+        121.34,
+        130.49
+      ],
+      "25576": [
+        121.39,
+        133.34
+      ],
+      "28650": [
+        135.78,
+        143.92
+      ],
+      "25308": [
+        139.73,
+        143.7
+      ]
+    },
+    "ExistingGroundHits": {
+      "25575/28591/28592": 129.1,
+      "29564": 133.3,
+      "25308": 143.7,
+      "28651": 146.7
+    },
+    "FadeRequests": {
+      "313B": 130.66,
+      "315E": 130.62,
+      "315F": 135.44,
+      "313A": 145.89,
+      "315C": 150.0
+    },
+    "AllFiveInactiveByFixtureTime": 151.5,
+    "FadeDuration": "Existing framework FadeOut lifecycle; not a measured retail clip duration."
+  },
+  "Compatibility": {
+    "LegacyAndPinnedAsuRoutes": "Same ground presentation, no route/geometry/timing/RNG edits. Five full Legacy whole-phase snapshots stay identical. All eight introduction bodies retained because five are needed for later existing cues.",
+    "SelectedTargetLead": "Helpers originate only after existing rules have selected their actual Hazard. Storm/first/second towers have about3s existing preparation; helper bars cover only actual remaining time minus existing0.3s response offset. Do not invent an earlier selection or claim original12s helper warning.",
+    "HitAuthority": "Exact AssociatedHazard object, original Resolve anchor, original ResolvedHitSlots and actual hazard world position; original Grinnaux owns25308. Body windups are self visual-only; no additional incoming damage or guessed numeric damage.",
+    "Cancellation": "Persistent-native-bar fixture verifies death and jump/restart/leave explicitly cancel owned direct native bars; no fallback generic emitter/replay after dead source."
+  },
+  "Validation": {
+    "Passed": 126,
+    "Audit": "E:\\moniqi\\Builds\\DsrSanctityGround20261026\\test-scope-audit.json",
+    "FocusedCases": 8,
+    "Cases": "0.05s/0.7s frames, immediate/1/3-frame packet arrival, exact25 helper sources/hitsets/packet positions, one actual source per release, persistent native casts, helper death, jump/restart/leave cancellation. Other118 exact-class regression cases verified on same assembly. Headless presentation/transport fixtures only."
+  },
+  "NotAccepted": [
+    "Actual native model/timeline/effect consumption pending package46 readback. No pixel/audio/normal-clear acceptance.",
+    "HolyComet312F model and never-emitted first-ready release queue are a separate next batch.",
+    "Original fire/ice puddle entities and periodic bleed are not added here.",
+    "Original author distributions/tower12s warning/retail server numeric damage are not reconstructed."
+  ],
+  "RootGlue": "Plugin Dsr.SanctityGroundSceneSnapshot = activeDsr.SanctityGroundSceneSnapshot. Apply five DSR input files only; fake HoldCastUntilResponse adapter already exists in45 and must not overwrite newer fake changes.",
+  "FrozenManifestSHA256": "995EB28ADCA13C6D472DC430E6B8E664C618DCFEF8C2C20E08899BABF10BE3CD"
+}

@@ -1,0 +1,44 @@
+{
+  "Package42": {
+    "Audit": "Evidence/native-online/phase-readback-P2Thordan-20261026T1300240910442Z/holy-bladedance-independent-audit.json",
+    "Passed": false,
+    "ActualRequests": 10,
+    "Cause": "First real61.35cue consumed during packet-pending first frame; two helpers only allocated by that resolve."
+  },
+  "Repair": {
+    "Manifest": "Builds/DsrHolyAsync20261026/frozen-dsr-inputs.json",
+    "BeforeTests": "7/7red; three deferred-packet functional fixtures reproduce10/12",
+    "FinalTests": "44/44",
+    "Delta": "Prepare native transport at existing25298windup; rule resolve retains actual geometry/hitset/timing and emits only once."
+  },
+  "Package43": {
+    "Runtime": "c377a110-8331-4129-ad47-adf2816f20f1",
+    "Audit": "Evidence/native-online/phase-readback-P2Thordan-20261026T1322449120993Z/holy-bladedance-independent-audit.json",
+    "AuditSHA256": "475F14980B9BAC49067F055B48B980EA5A0F06E1A6225FC9CDDFBA8A15F2D6D3",
+    "Passed": true,
+    "Assertions": {
+      "CompletedThisFolder": true,
+      "OneRunEpoch": true,
+      "P2SamplesOnly": true,
+      "OriginalTwoGuideIdentities": true,
+      "BothWindupRequests": true,
+      "BothActualNative3205": true,
+      "TwoDistinctNewHelpers": true,
+      "TwelveCastRequests": true,
+      "SixRequestsPerOriginalSourceLabel": true,
+      "TwelveRuntimeResolvedMemberships": true,
+      "KnownBodyAndTetherCleanup": true,
+      "OwnedZeroAfterLeave": true,
+      "RestoredOriginalJob": true,
+      "ProtectionAndSpeedRestored": true
+    },
+    "JobRestoration": {
+      "BaselineNativeJob": 28,
+      "RestoredNativeJob": 28,
+      "OverrideSnapshotPresent": false,
+      "FinalControlJob": 28
+    }
+  },
+  "VisibilityResearch": "Builds/DsrBashVisibility20261026/readonly-conclusion.json",
+  "Boundary": "Actual source labels/owned helper identities, twelve logged casts/resolved memberships, native3205 and cleanup accepted. No independent AE header/HP, pixel/audio or normalclear acceptance. Earlier42failure remains unchanged."
+}

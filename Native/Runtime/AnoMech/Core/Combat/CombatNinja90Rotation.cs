@@ -7,6 +7,31 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatNinja90Rotation
 {
+    internal const string Level100 = "cn-2026.10.06-nin-rotation100-v1";
+    // Retain a scheduled burst input across occupied mudra and weave slots. Execution still
+    // requires its own cooldown, and Phantom Kamaitachi requires the Bunshin proc.
+    internal static int BurstRetryMs(uint action) => action switch
+    {
+        3566 => 8500,
+        25774 => 14000,
+        _ => 0
+    };
+
+    // Both spenders cost 50. One reachable Spinning Edge before Bunshin earns five Ninki.
+    internal static bool CanPayForBunshinAfterSpender(decimal ninki, bool spinningEdgeBeforeBunshin) =>
+        ninki >= 100 || ninki >= 95 && spinningEdgeBeforeBunshin;
+
+    internal static bool SpendRaiju(CombatJobModelBridge model) => model.Resource("RAIJU_READY") > 0;
+
+    internal static CombatJobModelAction? EarnedRaiju(CombatJobModelBridge model, uint planned)
+    {
+        if (model.JobRotationProfile != Level100 || planned is not (2240 or 2242 or 2255 or 3563) ||
+            !SpendRaiju(model) || model.Resource("MUDRA") > 0 || model.Resource("TEN_CHI_JIN") > 0) return null;
+        return model.Actions(25778).FirstOrDefault(action => action.Ready && action.ActionId == 25778);
+    }
+
+    internal static uint ComboFinisher(decimal kazematoi) => kazematoi > 0 ? 2255u : 3563u;
+
     public const string Profile90 = "cn-2026.10.06-dragonsong-nin90-v1";
 
     public static CombatJobModelAction? Select(string profile, CombatJobModelBridge model,
@@ -103,10 +128,10 @@ public static class CombatNinja90Rotation
         if (ninki >= 80 && Ready("BHAVACAKRA") is { } overflow) return overflow;
         if (wantSuiton && Ready("TEN") is { } suiton) return suiton;
         if (kassatsu && (!shadow || Remaining("KASSATSU") <= (protectGcd ? 6 : 3)) && Ready("TEN") is { } expiry) return expiry;
-        if (raiju > 0 && Ready("FLEETING_RAIJU") is { } fleeting) return fleeting;
+        if (SpendRaiju(model) && Ready("FLEETING_RAIJU") is { } fleeting) return fleeting;
         if ((trick || Stacks("cd_MUDRA") >= 2) && !kassatsu && Ready("TEN") is { } raiton) return raiton;
         if ((trick || kazematoi == 0 || Remaining("PHANTOM_KAMAITACHI_READY") <= 5)
             && Ready("PHANTOM_KAMAITACHI") is { } phantom) return phantom;
-        return First(kazematoi == 0 ? "ARMOR_CRUSH" : "AEOLIAN_EDGE", "GUST_SLASH", "SPINNING_EDGE");
+        return First(ComboFinisher(kazematoi) == 3563 ? "ARMOR_CRUSH" : "AEOLIAN_EDGE", "GUST_SLASH", "SPINNING_EDGE");
     }
 }

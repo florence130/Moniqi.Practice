@@ -1,4 +1,6 @@
 using System.Linq;
+using AnoMech.Core.Combat.Player;
+using AnoMech.Scenarios.Fru.Encounter;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.SimObjects;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -12,8 +14,8 @@ namespace AnoMech.Core.UserActions;
 
 // The client only flips the auto-attack flag; the swings are server ActionEffects on the
 // server's own weapon-delay timer, which the sim firewall blocks. This runs that timer and
-// replays each swing at the player's target. Animation only: no damage, no flytext.
-internal sealed unsafe class AutoAttackHandler : IUserActionHandler
+// replays each swing at the player's target. Owned kit swings settle through the encounter's level contract.
+internal sealed unsafe class AutoAttackHandler(System.Func<SimWorld, SimPlayer, (double Damage, double Crit)>? kitBonuses = null) : IUserActionHandler
 {
     public const uint AttackActionId = 7;
     public const uint ShotActionId = 8;
@@ -44,33 +46,46 @@ internal sealed unsafe class AutoAttackHandler : IUserActionHandler
     {
         if (swingCooldown > 0f) swingCooldown -= deltaSeconds;
         if (swingCooldown > 0f) return;
-        if (!Natives.PlayerInput.IsAutoAttacking) return;
         // Stun and death only hold the swing; autos stay on.
         if (Plugin.Game is not { } game || game.Player is not { Dead: false, ActionsLocked: false }) return;
+        if (game.EdenParty?.OwnsAutomaticSwings(game.Player) == true) return;
+
+        if (kitBonuses != null && game.EdenParty is { } party && party.OwnsKitWeapon(game.Player))
+        {
+            if (game.Player.Proxy is not { Exists: true, IsCasting: false } owner ||
+                party.KitSwingTarget(game.Player, party.DragoonAiActive ? 0 : Natives.PlayerInput.AutoAttackTargetId) is not { } original) return;
+            var weapon = FruDragoonPlayer.Weapon;
+            var bonuses = kitBonuses(game.World, game.Player);
+            var hit = party.RollKitSwing(game.Player, original, bonuses.Damage, bonuses.Crit);
+            swingCooldown = weapon.DelayMilliseconds / 1000f;
+            if (Swing(owner, weapon.ActionId, original, PlayerActionServer.DamageEntry(hit, (byte)(0x70 | weapon.AttackType), 0)) == 0) return;
+            var applied = original.ApplyDamage(hit.Amount, weapon.ActionId, source: game.Player);
+            DiagnosticLog.Info($"[EquippedWeapon] action={weapon.ActionId} source={game.Player.EntityId:X} target={original.EntityId:X} hpLoss={applied}");
+            Swung?.Invoke(weapon.ActionId, original.GameObjectId.Id);
+            return;
+        }
+        if (!Natives.PlayerInput.IsAutoAttacking || TargetedEnemy(game) is not { } enemy) return;
 
         var player = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
         if (player == null || player->CastInfo.IsCasting) return;
-        if (TargetedEnemy(game) is not { } enemy) return;
-
         var job = PlayerJob.Current;
         if (!InReach(player, enemy, ReachOf(job))) return;
 
         var actionId = ActionIdOf(job);
         swingCooldown = WeaponDelay();
-        Swing(actionId, enemy);
+        Swing(BattleCharaProxy.LocalPlayer, actionId, enemy);
         Swung?.Invoke(actionId, (ulong)enemy.GameObjectId);
         JobActions.ApplyAutoAttack(game.Player, actionId, enemy.GameObjectId, rng);
     }
 
     // Shaped like the server's: no source sequence (it swings on its own timer), a 0.1s lock and
     // the variation cycling 0-2.
-    private void Swing(uint actionId, SimEnemy enemy)
+    private uint Swing(IBattleCharaProxy player, uint actionId, SimEnemy enemy, ActionEffectEntry? hit = null)
     {
-        var player = BattleCharaProxy.LocalPlayer;
-        player.ReceiveActionEffect(new ActionEffectData(
+        return player.ReceiveActionEffect(new ActionEffectData(
             actionId, ActionType.Action, SwingLock, (ushort)actionId, (byte)(swingCount++ % 3), 0, player.Rotation, player.Position,
             AnimationTarget: enemy.GameObjectId,
-            Targets: [new ActionEffectTarget(enemy.GameObjectId)]));
+            Targets: [hit is { } roll ? new ActionEffectTarget(enemy.GameObjectId, [roll]) : new ActionEffectTarget(enemy.GameObjectId)]));
     }
 
     // The swing is delivered to the enemy, so it must resolve through CharacterManager.

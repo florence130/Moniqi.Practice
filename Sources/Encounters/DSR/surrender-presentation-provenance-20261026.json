@@ -1,0 +1,37 @@
+{
+  "scope": "Present the existing P5Surrender26215cue once through the owned original BossP5",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW2/DSW2Enums.cs", "Sources/DSR/DSW2/DSW2.cs", "Sources/DSR/DSW2/DSW2States.cs"],
+  "facts": [
+    "The observer defines26215as BossP5-to-self instant single-target visual surrender at3percent. Its P5Surrender cast counter is a phase-end observation.",
+    "The existing practice rule already emits26215with Kind=Surrenderat3percent, rejects killing Thordan before surrender, flags attacks after surrender, and schedules the existing6second practice transition.",
+    "PresentCues previously did not dispatch the Surrender cue kind, so the rule and NPC stop-targeting state existed without the original native visual action."
+  ],
+  "localAsset": {
+    "mapping": "Sources/DSR/actions.json",
+    "actionId": 26215,
+    "sourceOid": 12611,
+    "timelineId": 3218,
+    "timelineKey": "mon_sp/[SKL_ID]/mon_sp018",
+    "resolvedPath": "chara/action/mon_sp/d1053/mon_sp018.tmb",
+    "localRaw": "Assets/LocalGameAssets/DSR/Raw/chara/action/mon_sp/d1053/mon_sp018.tmb",
+    "bytes": 377,
+    "sha256": "053BD5E8CAA5C80E1DF38409C8275A0BE4D09C1CCCF518A623DBABDDC62D9014"
+  },
+  "implementation": [
+    "Only the already-emitted Surrender26215cue is added to native presentation. Resolve its original living owned BossP5and submit the original sheet instant EnemyAction with self animation target and one self visual-hit recipient.",
+    "No helper actor, replay, resource ID guess, damage, HP write, replacement action timer or additional delayed cleanup is introduced.",
+    "The existing3percent threshold, overkill failure, post-surrender stop-attacking failure and6second practice transition remain unchanged. Existing phase/restart cleanup remains authoritative."
+  ],
+  "validation": {
+    "result": "79 passed,0 failed",
+    "artifact": "Builds/DsrSurrender20261026/results/surrender-readback-related.trx",
+    "newCases": 7,
+    "coverage": "Actual native HP readback at4percent does not surrender, crossing3percent emits one original self action, the visual adds no HP change, natural transition preserves the existing6second window, later attacks retain failure without a second action, overkill does not surrender, jump/restart cancels old transition ownership, and strict/protected failure semantics remain intact. The prior72rescue/native-structure/readback/cast regressions also pass."
+  },
+  "acceptanceLimits": [
+    "Rendered native surrender animation remains unaccepted; packet/source/recipient/lifecycle tests are not a client-rendering proof.",
+    "The existing6second transition and post-surrender practice failure policy are retained training behavior, not newly asserted retail timing. Full-duty numeric calibration remains incomplete.",
+    "This batch preserves the preceding native timeline readback correction; the earlier rescue capture did not directly prove8772playback."
+  ]
+}

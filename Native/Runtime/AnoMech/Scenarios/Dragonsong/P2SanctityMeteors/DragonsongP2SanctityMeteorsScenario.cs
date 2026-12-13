@@ -5,6 +5,7 @@ using System.Numerics;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Geometry;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -57,11 +58,11 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
     private readonly DragonsongGroundEffects zoneEffects = new();
     private readonly List<Vector3> fire = [];
     private readonly List<Vector3> ice = [];
+    private readonly List<CircleObstacle> obstacles = [];
     private readonly List<Vector3> comets = [];
     private readonly Dictionary<(int Drop, PartyRole Role), SimEnemy> cometActors = [];
     private readonly HashSet<SimCharacter> burnt = [];
-    // Shared with the AI through the state: the zones stay drawn after they stop hurting (ZoneVisualsEndAt).
-    private bool zonesUp { get => state.ZonesHurt; set => state.ZonesHurt = value; }
+    private bool zonesUp;
     private DragonsongP2SanctityMeteorsMoguAi? selectedStrategy;
 
     public static IEnumerable<Vector3> FirstTowerSpots(DragonsongP2SanctityMeteorsState s)
@@ -97,10 +98,7 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         }
         world.Events.Add(LastTowersAt - 11f, () => { foreach (var at in LastTowerSpots()) helpers.At(at)?.Cast(Actions.ConvictionFinalAoe); });
         world.Events.Add(KnockbackAt - 4f, () => stage.Actor(BNpcBaseId.SerGrinnaux)?.Cast(Actions.FaithUnmoving));
-        // Video 2 keeps the zones' visuals up to Faith Unmoving's knockback (P2 ~144); they stop hurting at
-        // VoidzonesEndAt as before.
-        world.Events.Add(VoidzonesEndAt, () => zonesUp = false);
-        world.Events.Add(ZoneVisualsEndAt, () => zoneEffects.Clear());
+        world.Events.Add(VoidzonesEndAt, () => { zonesUp = false; ClearObstacles(); zoneEffects.Clear(); });
         world.Events.Add(LastTowersAt + 0.05f, () =>
         {
             if (SoakCheck(LastTowerSpots()) && !zonesUp && DragonsongFight.Of(world) is
@@ -114,7 +112,7 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         foreach (var role in state.Prey)
             if (world.Party.Get(role) is { } member && member.IsAlive())
             {
-                member.AttachLockonVfx(LockonId.Prey);
+                member.AttachLockonVfx(LockonId.Prey, "陨石");
                 member.AddStatus(StatusId.Prey, 23f);
             }
     }
@@ -141,6 +139,8 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         // UNVERIFIED delay: the logs show every pair walking off its storm spot, so the zones form after.
         foreach (var at in fire) zoneEffects.Add(world, DragonsongGroundEffects.Fire, at, 1.6f);
         foreach (var at in ice) zoneEffects.Add(world, DragonsongGroundEffects.Ice, at, 1.6f);
+        foreach (var at in fire.Concat(ice))
+            obstacles.Add(world.Obstacles.Add(new CircleObstacle(new Vector2(at.X, at.Z), VoidzoneRadius + .15f)));
         world.Events.Add(1.6f, () => zonesUp = true);
     }
 
@@ -157,7 +157,7 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         for (var drop = 0; drop < CometDrops; drop++)
             foreach (var role in state.Prey)
                 if (world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.HolyComet, NameId: BNpcNameId.HolyComet,
-                        Level: Level, EnemyList: EnemyListMode.Never, Engaged: false,
+                        Level: Level, EnemyList: EnemyListMode.Never, Engaged: false, Visibility: SpawnVisibility.HiddenUntilPopIn,
                         Placement: new Placement(new Vector3(0, -1000, 0), 0f))) is { } actor)
                     cometActors[(drop, role)] = actor;
     }
@@ -186,9 +186,16 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
             {
                 if (actor is not { IsActive: true }) return;
                 actor.Cast(Actions.HolyCometAoe, actor);
-                if (linked) actor.Cast(Actions.HolyImpact, actor);
+                actor.ActorControl.PopIn(0);
+                if (linked) helpers.At(at)?.Cast(Actions.HolyImpact);
             });
         }
+    }
+
+    private void ClearObstacles()
+    {
+        foreach (var obstacle in obstacles) world.Obstacles.Remove(obstacle);
+        obstacles.Clear();
     }
 
     private void ClearComets()
@@ -221,6 +228,7 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         selectedStrategy?.End();
         selectedStrategy = null;
         zoneEffects.Clear();
+        ClearObstacles();
         ClearComets();
         helpers.Clear();
         stage.Clear();

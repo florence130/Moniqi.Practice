@@ -1,0 +1,62 @@
+{
+  "ActionId": 25560,
+  "SourceName": "HeavyImpactHit3",
+  "SourceCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "Contract": "Helper->self, instant,12-18 donut",
+  "Result": "Implemented via computed action ranges; lexical absence is not a gap.",
+  "Routing": [
+    "DsrEncounter.PrepareRings: ring3 constructs H(Donut,25557+ring,...,radius ring*6,inner (ring-1)*6), hence25560/outer18/inner12. It uses existing e.At without a new clock.",
+    "DsrEncounter.ResolveHazard emits cue from actual Hazard; AssociatedHazard and resolved living hit slots retain identity/recipients.",
+    "P2 DsrHeavyImpactScene.Update matches25558+i to existing timeline ring array and original(0,16)origin. Third ring i2 matches25560. Shared233C is independently allocated before first cast.",
+    "P2 TrySource admits only actual retained Hazard reference, matching cue/hazard action and25558..25562; original shared helper is reused. Dead source results null; DsrScenario.PresentCues owner-null guard prevents generic fallback.",
+    "P5 DsrP5DeathScene.Scope computes wave=h.ActionId-25558, matches ringEvents[wave].At; Bind maps25558..25562 to same ringSource; TrySource requires actual native existence/living source/not retired.",
+    "DsrScenario.PresentCues consults both original scene owners before hazard/generic fallback, preserving source-specific bindings.",
+    "Clear/phase/run transition cancels bars and despawns original helper; body/helper lifetimes remain independent."
+  ],
+  "Validation": {
+    "ExistingTrx": "Builds/DsrHeavyImpact20261026/results/heavy-impact-parent38-final-94.trx",
+    "ExistingTrxSha256": "605FFDDC191A2B4A26AC507DE84F153C7F2E03D609E713BB6CCD8ABA80243721",
+    "RecordedPassed": 94,
+    "Rerun": false,
+    "Tests": "DsrHeavyImpactSceneTests loops25558+i across5waves: original helper identity, packet recipient sets, ring dimensions/clocks; death/no fallback, strict object identity, late body model, jump/restart/leave/natural cleanup. Existing provenance includes P5 source-scene tests separately."
+  },
+  "Files": [
+    {
+      "Path": "Sources/DSR/DSW2/DSW2Enums.cs",
+      "Sha256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "Sources/DSR/DSW2/HeavyImpact.cs",
+      "Sha256": "D5453F138C60808A96E1C2A4BEBE697B69A7C6E25362FB07DBA61C8896D4E19D"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs",
+      "Sha256": "CC956B7F67598975A3D180250D4C34308D7088CD8F5295E94ED180DBC28B398F"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrHeavyImpactScene.cs",
+      "Sha256": "9B8726A4AEF97ED164B4E89B445166D82E7F3CFC82276146EC7C96B9233713E6"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrP5DeathScene.cs",
+      "Sha256": "8094EA337663D36FB88B4260B559925C651F61A9F38D469C21AA92B7AD951982"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs",
+      "Sha256": "76E0EA8528837668920F3B98AB8C4788F8EC7AF40817FF504156799368C6739E"
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrHeavyImpactSceneTests.cs",
+      "Sha256": "48721A79853A11B7FA18EB04399383C5E82D7A53859B170982FF26E87C13BBEB"
+    },
+    {
+      "Path": "Sources/Encounters/DSR/heavy-impact-scene-provenance-20261026.json",
+      "Sha256": "4F77C232F60456EF47BF18F6B4520C3B5353FEA2C6D395A582813AFE3DFEFD78"
+    },
+    {
+      "Path": "Sources/Encounters/DSR/p5-death-source-scene-provenance-20261027.json",
+      "Sha256": "4DCCB8654A7269F54F61BD82B9775489E42B5DD486BDA0A44014D0CD96C1A64B"
+    }
+  ],
+  "Limits": "No new runtime edit or fresh test claim. Existing fixture acceptance proves request ownership/geometry/lifecycle, not actual CN native TMB consumption/audio/pixels or server clocks. P2/P5 separate phase origins remain unchanged."
+}

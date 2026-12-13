@@ -20,10 +20,7 @@ internal sealed class FruSharedDamage(int referenceCount, ushort doubledBy = 0) 
     {
         if (hits.Count == 0 || ctx.Numbers?.Hit(ctx.Action, ctx.Caster) is not { } hit) return;
         var kind = DamageKinds.FromAttackType(Natives.Data.Action(ctx.Action.ActionId)?.AttackType ?? 0);
-        var debuffs = ctx.Numbers.EnemyDebuffs(ctx.Caster);
-        if (damageOwner != null)
-            debuffs = debuffs.Concat(damageOwner.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id is 1193 or 1195 or 1203));
-        var activeDebuffs = debuffs.Distinct().ToArray();
+        var activeDebuffs = ctx.OutgoingDebuffs(damageOwner).ToArray();
         foreach (var target in hits)
         {
             float scale = ctx.Numbers.HpScale(target) * referenceCount / hits.Count;

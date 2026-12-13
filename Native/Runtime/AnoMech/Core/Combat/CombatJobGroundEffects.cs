@@ -10,7 +10,12 @@ namespace AnoMech.Core.Combat;
 
 public sealed partial class CombatJobModelBridge
 {
-    private sealed record GroundPlacement(CombatGroundEffectRule Rule,string Instance,Vector3 Position,ImmutableArray<CombatActorToken> Recipients=default);
+    private sealed record GroundPlacement(CombatGroundEffectRule Rule,string Instance,string Origin,Vector3 Position,ImmutableArray<CombatActorToken> Recipients=default)
+    {
+        internal readonly HashSet<string> IncomingOrigins = [];
+        internal int LastInsideMask = -1;
+        internal int LastProjectedCount = -1;
+    }
     private readonly Dictionary<string,GroundPlacement> pendingGroundPlacements=[];
     private readonly Dictionary<string,GroundPlacement> groundPlacements=[];
     public string? GroundEffectReason{get;private set;}
@@ -23,7 +28,7 @@ public sealed partial class CombatJobModelBridge
             Vector3.Distance(caster.Position,point)>rule.PlacementRange+caster.HitboxRadius)
             throw new InvalidOperationException("A ground action requires its actual finite, in-range accepted native position.");
         if(rule.Kind=="periodic"&&NativeMetadata(skill.ActionId) is not{HasTargetPermissions:true,CastType:7})throw new InvalidOperationException("A reviewed ground field requires its actual native area action.");
-        var placement=new GroundPlacement(rule,Guid.NewGuid().ToString("N"),point,rule.Kind=="periodic"?friendlyParty:default);
+        var placement=new GroundPlacement(rule,Guid.NewGuid().ToString("N"),sequence,point,rule.Kind=="periodic"?friendlyParty:default);
         pendingGroundPlacements.Add(sequence,placement);return placement.Instance;
     }
     private Vector3 ReleasePosition(string sequence,Vector3 fallback)=>pendingGroundPlacements.TryGetValue(sequence,out var placement)?placement.Position:fallback;
@@ -58,10 +63,24 @@ public sealed partial class CombatJobModelBridge
             }
             if(Resource(pair.Key)<=0)continue;
             var recipients=GroundRecipients(placement);
-            friendlySequences["ground:"+placement.Instance]=recipients;
+            SetFriendlySequence("ground:" + placement.Instance, recipients);
+            if (placement.LastProjectedCount == recipients.Length) continue;
             dispatch(new{op="groundRecipients",id,resource=pair.Key,instance=placement.Instance,count=recipients.Length});
+            placement.LastProjectedCount = recipients.Length;
         }
     }
+    private string ContextOrigin(JsonElement emitted, string origin)
+    {
+        var payload = emitted.GetProperty("args")[0];
+        if (emitted.GetProperty("kind").ValueEquals("healing") &&
+            payload.TryGetProperty("groundEffect", out var ground) && ground.ValueKind == JsonValueKind.Object &&
+            groundPlacements.TryGetValue(ground.GetProperty("resource").GetString()!, out var placement) &&
+            ground.GetProperty("instance").ValueEquals(placement.Instance) &&
+            (placement.IncomingOrigins.Contains(origin) || origin == "ground:" + placement.Instance))
+            return placement.Origin;
+        return origin;
+    }
+
     private bool TryGroundEvent(JsonElement potency,out Vector3 position)
     {
         position=default;

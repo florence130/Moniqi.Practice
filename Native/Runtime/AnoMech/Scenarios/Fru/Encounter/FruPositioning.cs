@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
@@ -11,10 +12,15 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 // Navigation requests only. The attack still snapshots actual positions, including the human seat.
 internal sealed class FruPositioning(SimWorld world)
 {
+    internal static bool CanTimePartyCast(SimWorld world, SimCharacter member) => !member.MovementLocked &&
+        (member is SimPartyNpc { AiEnabled: true } || member is SimPlayer { PlanSteeredArrival: true } && world.Party.IsBotDriven(member)) &&
+        member.Proxy is { } actor && (actor.ClassJob is 34 or 39 || CombatJobCatalog.Find(actor.ClassJob)?.Role is "caster" or "healer");
+
     internal static bool CanTimeRecordedCast(SimWorld world, SimCharacter member)
         => world.Numbers is FruEncounterNumbers or P5ParadiseRegained.FruParadiseRegainedNumbers { Encounter: FruEncounterNumbers } &&
             world.PrepareEnemyDamageAbsorption != null && world.Party.IsBotDriven(member) &&
-            member.Proxy?.ClassJob is 24 or 28 or 35 or 39 && member is not SimPartyNpc { AiEnabled: false };
+            (member.Proxy?.ClassJob is 24 or 28 or 35 or 39 ||
+             member.Proxy is { ClassJob: 25 or 27 or 42, Level: 100 }) && member is not SimPartyNpc { AiEnabled: false };
 
     internal static Vector3 Clock(float octant, float radius)
     {
@@ -22,18 +28,29 @@ internal sealed class FruPositioning(SimWorld world)
         return new(radius * MathF.Sin(angle), 0, -radius * MathF.Cos(angle));
     }
 
-    internal void Move(Func<PartyRole, Vector3> destination, Func<PartyRole, bool>? included = null, float? arriveBy = null)
+    private static bool AtPoint(SimCharacter member, Vector3 point) =>
+        Vector2.DistanceSquared(new(member.Position.X, member.Position.Z), new(point.X, point.Z)) <= .05f * .05f;
+
+    private static bool HasActiveRoute(SimCharacter member) => member.MoveDestination is { } goal &&
+        (member is not SimPlayer || !AtPoint(member, goal));
+
+    internal void Move(Func<PartyRole, Vector3> destination, Func<PartyRole, bool>? included = null, float? arriveBy = null, bool retry = false)
     {
         foreach (var (role, member) in world.Party.FilledSlots())
         {
-            if (!member.IsAlive() || !world.Party.IsBotDriven(member) || member.MovementLocked || member is SimPartyNpc { AiEnabled: false } ||
-                included != null && !included(role)) continue;
-            member.MovePreciselyTo(destination(role), AiManager.RunSpeed);
+            if (!member.IsAlive() || member.MovementLocked || member is SimPartyNpc { AiEnabled: false }) continue;
+            var driven = world.Party.IsBotDriven(member);
+            if (!driven && (member is not SimPlayer || !world.Teaching.Enabled) || included != null && !included(role)) continue;
+            var point = destination(role);
+            if (retry && (!driven || member.IsForcedMoving || member.IsIntercepting || HasActiveRoute(member) || AtPoint(member, point))) continue;
+            if (!retry && member is SimPlayer) world.Teaching.Point(role, point, arriveBy);
+            if (!driven) continue;
+            member.MovePreciselyTo(point, AiManager.RunSpeed);
             if (arriveBy is not { } deadline || member.MoveDestination == null) continue;
             member.CastMoveDeadline = deadline;
             member.CastMoveSpeed = AiManager.RunSpeed;
-            if (member.Casting.IsCasting)
-                member.TryPauseNavigationForCast(world.Events.Elapsed, member.Casting.Total * (1 - member.Casting.Progress));
+            var remaining = world.Party.CastRemainingForNavigation(member);
+            if (remaining > 0) member.TryPauseNavigationForCast(world.Events.Elapsed, remaining);
         }
     }
 
@@ -45,6 +62,74 @@ internal sealed class FruPositioning(SimWorld world)
         new(-.10f, 0, 7.38f), new(-.13f, 0, 6.71f), new(-.40f, 0, 5.06f), new(-.13f, 0, 6.25f)
     ];
 
+    // First party samples around +1 s in 6MaK1w4hXbt3cZvQ/6, relative to the arena centre.
+    private static readonly Vector3[] FatebreakerOpeningPositions =
+    [
+        new(.50f, 0, -4.39f), new(-.01f, 0, 8.02f), new(.24f, 0, 5.58f), new(-.04f, 0, 11.91f),
+        new(.87f, 0, 1.64f), new(.24f, 0, -3.79f), new(.02f, 0, 4.78f), new(.14f, 0, 11.04f)
+    ];
+
+    private bool OpeningReaper(PartyRole role) => role == PartyRole.MeleeDpsB && world.Party.Get(role) is SimPartyNpc { ClassJob: 39 };
+
+    private bool OpeningPainter(PartyRole role) => role == PartyRole.CasterDps && world.Party.Get(role) is SimPlayer { Proxy: { ClassJob: 42, Level: 100 } };
+
+    internal void PrepareFatebreaker(float pullAt) => Move(role =>
+        OpeningReaper(role) ? new Vector3(.05f, 0, 11.23f) :
+        OpeningPainter(role) ? new Vector3(8.14f, 0, 3.96f) : FatebreakerOpeningPositions[(int)role], arriveBy: pullAt);
+
+    internal void ApproachFatebreaker() => Move(role => OpeningPainter(role) ? new Vector3(6.43f, 0, -5.87f) : FatebreakerOpeningPositions[(int)role],
+        included: role => OpeningReaper(role) || OpeningPainter(role));
+
+    internal void HoldDiamondDustFacing(Vector3 gaze, float elapsed)
+    {
+        if (elapsed >= P2DiamondDust.FruP2DiamondDustState.IceStart || world.Party.Player is not { } player ||
+            !world.Party.IsBotDriven(player) || !player.IsAlive() || player.MovementLocked ||
+            player.IsForcedMoving || player.IsIntercepting) return;
+        var away = player.Position - gaze;
+        float facing = MathF.Atan2(away.X, away.Z);
+        player.PrepareAiFacing(facing, 0, P2DiamondDust.FruP2DiamondDustState.IceStart - elapsed);
+        if (player.HoldingAiFacing) player.TurnTo(facing);
+    }
+
+    // A facing hold can outlive its walk order. Interception owns the route even without a destination.
+    internal static bool MechanicOwnsMovement(SimCharacter member) =>
+        member.MovementLocked || member.IsForcedMoving || member.IsIntercepting ||
+        member is SimPlayer { HoldingAiFacing: true } || member.HasStatus(FruConstants.StatusId.ThinIce);
+
+    // Called only between scripted assignments. Retry from the actual position after
+    // a cast, displacement or lost order, without replacing an active mechanic route.
+    internal void RecoverMelee(SimEnemy boss, SimEnemy? alternate = null)
+    {
+        if (alternate != null && !CombatAttackTarget.Available(alternate)) alternate = null;
+        if (!CombatAttackTarget.Available(boss))
+        {
+            if (alternate == null) return;
+            boss = alternate;
+            alternate = null;
+        }
+        foreach (var (_, member) in world.Party.FilledSlots())
+        {
+            if (member is not (SimPartyNpc { AiEnabled: true } or SimPlayer) || !world.Party.IsBotDriven(member) ||
+                !member.IsAlive() || MechanicOwnsMovement(member) ||
+                HasActiveRoute(member) ||
+                world.Party.IsUsingLimitBreak(member) || member.PlannedDepartureAt > world.Events.Elapsed ||
+                member.Proxy is not { Exists: true } actor || CombatJobCatalog.Find(actor.ClassJob)?.Role != "melee" ||
+                CombatAttackTarget.InRange(member, boss, 3f) || world.Party.CastRemainingForNavigation(member) > 0) continue;
+            var target = boss;
+            if (alternate != null)
+            {
+                if (CombatAttackTarget.InRange(member, alternate, 3f)) continue;
+                if (Vector3.Distance(member.Position, alternate.Position) - alternate.HitboxRadius <
+                    Vector3.Distance(member.Position, boss.Position) - boss.HitboxRadius) target = alternate;
+            }
+            var offset = member.Position - target.Position;
+            offset.Y = 0;
+            if (offset.LengthSquared() < .01f) continue;
+            var reach = target.HitboxRadius + member.HitboxRadius + 2.25f;
+            member.MovePreciselyTo(target.Position + Vector3.Normalize(offset) * reach, AiManager.RunSpeed);
+        }
+    }
+
     internal void EngagePandora() => Move(role => PandoraOpeningPositions[(int)role], arriveBy: world.Events.Elapsed + 3.8f);
 
     // The recorded roster baits E/N/W/S and SE/SW/NW/NE. Each tank or melee shares
@@ -52,15 +137,18 @@ internal sealed class FruPositioning(SimWorld world)
     private static readonly int[] CyclonicClock = [2, 0, 6, 4, 3, 5, 7, 1];
     private static readonly float[] CyclonicGap = [1.5f, 7.5f, 5.5f, 3.5f, 3.5f, 5.5f, 7.5f, 1.5f];
 
-    internal void Cyclonic(bool pairs, int wave, float? firstSnapshot = null)
+    internal void Cyclonic(bool pairs, int wave, float? arriveBy = null, bool image = false, bool retry = false)
     {
         Move(role =>
         {
             bool close = role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
+            // The image is untargetable. On spread, each healer takes the inner lane of
+            // their melee pair so both twenty-yalm heals can reach the opposite outer lane.
+            if (image && !pairs) close = role.IsTank() || role is PartyRole.RegenHealer or PartyRole.ShieldHealer;
             float radius = pairs ? 6.75f : close ? 6 : 13.5f;
             float octant = wave == 0 ? CyclonicClock[(int)role] : CyclonicGap[(int)role] + (wave - 1) * .5f;
             return Clock(octant, radius);
-        }, arriveBy: firstSnapshot);
+        }, arriveBy: arriveBy, retry: retry);
     }
 
     // First Powder Mark, 6MaK1w4hXbt3cZvQ/6. The first two waypoints are the
@@ -126,6 +214,7 @@ internal sealed class FruPositioning(SimWorld world)
 
     internal void Utopian(int safeAxis, bool stacks)
     {
+        world.Teaching.Explain(0, 6f, "乐园绝技", "四四分摊或组内分散。", _ => stacks ? "去安全轴，与本组四人集合。" : "沿安全轴到自己的分散点。");
         Move(role =>
         {
             int index = (int)role;
@@ -149,20 +238,44 @@ internal sealed class FruPositioning(SimWorld world)
         });
     }
 
+    // West column reads top to bottom, then east column in the same order.
+    private static readonly PartyRole[] FallPriority =
+        [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
+         PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
+
+    internal static Vector3 AkhMornLightParty(PartyRole role) =>
+        role is PartyRole.MainTank or PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps
+            ? new(-4.6f, 0, 0) : new(4.6f, 0, 0);
+
+    internal void LineUpForFall() => Move(role =>
+    {
+        int index = Array.IndexOf(FallPriority, role);
+        return new(index < 4 ? -3 : 3, 0, (index % 4 - 1.5f) * 2);
+    });
+
+    internal static Vector3 FallBait(int index) => new(0, 0, index % 2 == 0 ? -5 : 5);
+
     internal void Fall(SimCharacter[] marks, int active, bool fire)
     {
         if (marks.Length != 4) return;
-        var help = world.Party.AllMembers().Where(p => !marks.Contains(p)).ToList();
+        world.Teaching.Explain(0, 6f, "堕罪之囚 · 四连线", "可能持有第 1–4 根线，或无连接应。", role =>
+        {
+            var index = Array.IndexOf(marks, world.Party.Get(role));
+            return (index < 0 ? "你无线，按标点接应。" : $"你持第 {index + 1} 根线。") +
+                $"当前第 {active + 1} 根是{(fire ? "火线，队友集中接扇形" : "雷线，接应者分开引导")}。";
+        });
+        var helpers = FallPriority.Where(role => world.Party.Get(role) is { } actor && !marks.Contains(actor)).ToArray();
         Move(role =>
         {
-            var member = world.Party.Get(role)!;
-            int mark = Array.IndexOf(marks, member);
-            int aide = help.IndexOf(member);
-            int side = (mark >= 0 ? mark % 2 : aide / 2) == 0 ? -1 : 1;
-            var origin = new Vector3(side * 6, 0, 0);
-            if (side != (active % 2 == 0 ? -1 : 1) || member == marks[active]) return origin;
-            if (fire || mark >= 0) return origin + new Vector3(side * 2, 0, 0);
-            return origin + new Vector3(0, 0, aide % 2 == 0 ? -2 : 2);
+            int mark = Array.IndexOf(marks, world.Party.Get(role));
+            int helper = Array.IndexOf(helpers, role);
+            int group = mark >= 0 ? mark % 2 : helper / 2;
+            int side = group == 0 ? -1 : 1;
+            var center = FallBait(group);
+            if (mark >= 0) return mark == (active <= group ? group : group + 2) ? center : center + new Vector3(0, 0, side * 2);
+            if (group != active % 2 || fire) return center + new Vector3(0, 0, side * 2);
+            // Left and right are relative to the party facing the boss from its own side.
+            return center + new Vector3((helper % 2 == 0 ? -side : side) * 2, 0, 0);
         });
     }
 }

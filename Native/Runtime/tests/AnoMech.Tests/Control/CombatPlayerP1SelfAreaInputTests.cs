@@ -114,7 +114,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         {
             model.BossModWindow = new(Phase: "P1");
             boss.SetPosition(new Vector3(50, 0, 0));
-            var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 34650, boss.GameObjectId.Id, SourceSequence: 400);
+            var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 34650, boss.GameObjectId.Id, 1.5f, SourceSequence: 400);
             var health = boss.Health;
             Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True);
             Assert.That(runtime.CompletePlayerModelInput(input, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));

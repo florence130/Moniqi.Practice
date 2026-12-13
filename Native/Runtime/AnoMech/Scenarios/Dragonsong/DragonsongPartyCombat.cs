@@ -55,7 +55,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
     // left, so two bosses fought together (P4's eyes, P6's dragons) go down evenly.
     public static SimEnemy? Target(SimWorld world)
         => CeaseFire(world) ? null : world.Children.OfType<SimEnemy>()
-            .Where(e => e.IsActive && !e.Dead && e.Targetable && e.SpawnConfig.IsHostile && e.Proxy is { Exists: true } && e.Health > e.HealthFloor &&
+            .Where(e => CombatAttackTarget.Available(e) &&
                 DragonsongNumbers.MaxHealth(e.BNpcBaseId) != null)
             .OrderByDescending(e => e.Health / (double)Math.Max(1u, e.MaxHealth))
             .FirstOrDefault();
@@ -63,18 +63,18 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
     internal static bool MeleeOrTank(SimCharacter source)
         => CombatJobCatalog.Find(source is SimPartyNpc bot ? bot.ClassJob : source.Proxy?.ClassJob ?? 0)?.Role is "tank" or "melee";
     internal static bool InMelee(SimCharacter source, SimEnemy enemy)
-        => Vector3.Distance(source.Position, enemy.Position) <= 3f + source.HitboxRadius + enemy.HitboxRadius;
+        => CombatAttackTarget.InRange(source, enemy, 3f);
 
-    public static SimEnemy? Target(SimWorld world, SimCharacter source)
+    public static SimEnemy? Target(SimWorld world, SimCharacter source, bool requiresMeleeReach = false)
     {
         if (CeaseFire(world)) return null;
+        var melee = MeleeOrTank(source) || requiresMeleeReach;
         var candidates = world.Children.OfType<SimEnemy>()
-            .Where(e => e.IsActive && !e.Dead && e.Targetable && e.SpawnConfig.IsHostile
-                && e.Proxy is { Exists: true } && e.Health > e.HealthFloor && DragonsongNumbers.MaxHealth(e.BNpcBaseId) != null)
+            .Where(e => CombatAttackTarget.Available(e) && DragonsongNumbers.MaxHealth(e.BNpcBaseId) != null)
             .Where(e => DragonsongFight.QuoteOutgoingDamage(world, source, e, CombatDamageCategory.Direct).State
                 == CombatDamageAdmissionState.Allowed);
         if (DragonsongFight.Of(world)?.MeteorStrategy is { } strategy)
-            return strategy.Target(world, source, candidates.Where(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.MeteorCircle), MeleeOrTank(source));
+            return strategy.Target(world, source, candidates.Where(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.MeteorCircle), melee);
         if (DragonsongFight.Of(world)?.Progression?.HasSurrenderGate == true
             && candidates.Where(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.MeteorCircle)
                 .OrderBy(e => Vector3.DistanceSquared(source.Position, e.Position)).FirstOrDefault() is { } meteor)
@@ -94,7 +94,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
                 .ThenByDescending(e => e.Health / (double)Math.Max(1u, e.MaxHealth)).ToArray();
             // Melee and tanks hit the eye they stand at: the mechanics place them by one eye, and a preferred eye
             // 20 y away left both Dragoons pressing Piercing Talon all phase (23 each, no combo; game run 2026-11-14 18:56).
-            if (eyes.FirstOrDefault() is { } first && MeleeOrTank(source) && !InMelee(source, first) &&
+            if (eyes.FirstOrDefault() is { } first && melee && !InMelee(source, first) &&
                 eyes.FirstOrDefault(e => InMelee(source, e)) is { } near)
                 return near;
             return eyes.FirstOrDefault();
@@ -102,7 +102,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
         var ordered = candidates.OrderByDescending(e => e.Health / (double)Math.Max(1u, e.MaxHealth)).ToArray();
         var preferred = ordered.FirstOrDefault();
         if(preferred!=null&&DragonsongFight.Of(world) is {Phase:"P1",SourceOwnsActions:true,SourceOwnsP1Support:true} p1)
-            return p1.SelectP1OutputTarget(world, source, ordered, MeleeOrTank(source));
+            return p1.SelectP1OutputTarget(world, source, ordered, melee);
         // P6's two dragons stand far apart. The fullest one (Hraesvelgr, 45 y away with a 19 y hitbox) stays fullest
         // because nobody can reach it, so every melee, tank and the BLM declined it all phase: MeleeDpsA/tanks/BLM used
         // 15-25 GCDs against the logs' 60-70 and P6 dealt 2.7M against ~6.9M (game run 2026-11-14 21:35). Anyone who
@@ -118,14 +118,12 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
                 ordered.FirstOrDefault(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.HraesvelgrP6) is { MaxHealth: > 0 } light &&
                 light.Health / (double)light.MaxHealth + .12 > preferred.Health / (double)preferred.MaxHealth)
                 preferred = light;
-            var reach = MeleeOrTank(source) ? 3f : 22f;
-            bool InReach(SimEnemy e) => Vector3.Distance(source.Position, e.Position) <= reach + source.HitboxRadius + e.HitboxRadius;
-            if (!InReach(preferred) && ordered.FirstOrDefault(InReach) is { } reachable) return reachable;
+            var reach = melee ? 3f : 22f;
+            return CombatAttackTarget.FirstReachable(source, ordered, reach, preferred) ?? preferred;
         }
-        if (preferred != null && DragonsongFight.Of(world)?.Phase == "P1" &&
-            CombatJobCatalog.Find(source is SimPartyNpc bot ? bot.ClassJob : source.Proxy?.ClassJob ?? 0)?.Role is "tank" or "melee")
+        if (preferred != null && DragonsongFight.Of(world)?.Phase == "P1" && melee)
         {
-            bool Reachable(SimEnemy enemy) => Vector3.Distance(source.Position, enemy.Position) <= 3f + source.HitboxRadius + enemy.HitboxRadius;
+            bool Reachable(SimEnemy enemy) => CombatAttackTarget.InRange(source, enemy, 3f);
             var highest = preferred.Health / (double)Math.Max(1u, preferred.MaxHealth);
             var selected = DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true };
             if (!Reachable(preferred) && ordered.FirstOrDefault(e => Reachable(e) &&
@@ -177,6 +175,10 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
             { Phase: "P2", SourceOwnsActions: true, SourceOwnsP1Support: true, P2Preparing: false, OpeningPrecast: false } or
             { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true } or
             { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true, MeteorStrategy: null };
+        // Before the first hostile target exists, spend the first available decision on
+        // the jobs that can actually complete preparation. Keep normal admission and GCDs.
+        var preparing = fight is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
+            (fight is { Phase: "P1", P1Preparing: true, WaitingForOpeningFormation: false } or { Phase: "P2", P2Preparing: true });
         var first = ordinaryBudget == int.MaxValue ? 0 : ordinaryCursor;
         var decisions = 0;
         var allowed = ordinaryBudget;
@@ -206,7 +208,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
             // Once a GCD cannot fit a weave, polling it ahead of open weave windows starves abilities.
             // Reserve a decision before the last weave closes, even if another seat already has a ready GCD.
             order = order.OrderBy(i => due.ContainsKey(members[i]) && !pending.ContainsKey(members[i]) &&
-                    fight?.HasUrgentP1Support(world, members[i]) == true ? 0 : 1)
+                    (fight?.HasUrgentP1Support(world, members[i]) == true || preparing && members[i].ClassJob is 28 or 40 or 27) ? 0 : 1)
                 .ThenBy(i => due.TryGetValue(members[i], out var g)
                     ? (g <= .05 ? 0 : CanDecideAfterConfirmedCast(fight, members[i]) && g <= 1 ? .5 : prioritizeWeaves ? (g >= .75 ? 1 : 2) : g) : double.MaxValue)
                 .ThenBy(i => decisionAt.GetValueOrDefault(members[i])).ToArray();
@@ -231,7 +233,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
             if (support) (target, plan) = (supportPlan!.Target, supportPlan.Cast);
             else
             {
-                var boss = Target(world, source);
+                var boss = Target(world, source, resolver.RequiresMeleeTarget(source));
                 if (boss == null) { lastWhy[source] = "no boss this source may damage"; continue; }
                 if (!resolver.TryPrepare(world, source, boss, preset, out plan))
                 {
@@ -268,7 +270,8 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
                     lastWhy[source] = $"source model declined {boss.DisplayName} at {Vector3.Distance(source.Position, boss.Position):F1}y (hitboxes {source.HitboxRadius:F1}+{boss.HitboxRadius:F1})";
                     continue;
                 }
-                target = boss;
+                target = plan?.PreparedTarget ?? boss;
+                support = target is not SimEnemy;
             }
             if (plan != null) { if (Begin(world, source, target, preset, plan, support)) stats.Begun++; }
             else lastWhy[source] = "prepared no plan";
@@ -337,7 +340,8 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
     // 16:43). A move before the slide point is still caught on the frame it happens (this runs every update).
     private const float SlidecastSeconds = .5f;
     private static bool MovedBeforeSlidecast(SimWorld world, SimPartyNpc source, Pending cast)
-        => cast.Plan.CastSeconds > 0 && world.Events.Elapsed < cast.Started + cast.Plan.CastSeconds - SlidecastSeconds &&
+        => cast.Plan.CastSeconds > 0 && !CombatCastMovement.CanWalkDuringCast(source) &&
+            world.Events.Elapsed < cast.Started + cast.Plan.CastSeconds - SlidecastSeconds &&
             Vector3.DistanceSquared(source.Position, cast.Origin) > .01f;
 
     internal void CancelUnavailable(SimWorld world)
@@ -401,7 +405,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
         if (!support && CeaseFire(world) || !target.IsActive || target.Dead || target is SimEnemy { Targetable: false } ||
             !float.IsFinite(plan.CastSeconds) || plan.CastSeconds < 0 || !float.IsFinite(plan.RecastSeconds) || plan.RecastSeconds <= 0 ||
             !float.IsFinite(plan.Range) || plan.Range < 0 || !InReach(source, target, plan) ||
-            plan.CastSeconds > 0 && Moving(source) || source.Proxy is not { } proxy || proxy.Mana < plan.ManaCost ||
+            plan.CastSeconds > 0 && !CombatCastMovement.CanWalkDuringCast(source) && (Moving(source) || !source.ReadyForStationaryCast(world.Events.Elapsed, plan.CastSeconds)) || source.Proxy is not { } proxy || proxy.Mana < plan.ManaCost ||
             !resolver.BeginPrepared(world, source, preset, plan))
         {
             resolver.CancelPrepared(source, plan);
@@ -425,7 +429,12 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
                 // override adds the cast-bar release offset, which would clip a legal source weave.
                 // The source model still owns the original animation lock, cooldown and confirmation.
                 Cast = new() { CastSecondsOverride = UsesOriginalInstantAbility(world, preset, plan) ? null : plan.CastSeconds },
+                AllowCasterWalk = true,
                 CompleteSourceCastAtBarEnd = UsesOriginalSourceCast(world, preset, plan),
+                OnCastMoved = () =>
+                {
+                    if (pending.TryGetValue(source, out var active) && ReferenceEquals(active, cast)) Cancel(world, source, cast);
+                },
                 PrepareExternalResponse = ctx => ctx.RegisterExternalResponse(() => Release(world, source, preset, cast)),
             }, target);
             DragonsongFight.Of(world)?.OpeningCastStarted(world, source, plan.ActionId, plan.CastSeconds);
@@ -558,7 +567,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
         // boss is: measured against the boss it refused the Dragoon's True North at 7.3y, and the model kept
         // offering it, so the bot attacked nothing for 16s (2026-11-13).
         if (plan.Range <= 0 && plan.ActionId != 0
-            && Natives.Data.Action(plan.ActionId) is { CanTargetSelf: true, CanTargetParty: false, TargetArea: false, ActionCategory: 4 }) return true;
+            && Natives.Data.Action(plan.ActionId) is { ActionCategory: 4 } selfRow && (selfRow is { CanTargetSelf: true, CanTargetParty: false, TargetArea: false } || selfRow.TargetArea)) return true;
         var away = source.Position - target.Position;
         away.Y = 0;
         return away.Length() <= plan.Range + source.HitboxRadius + target.HitboxRadius;

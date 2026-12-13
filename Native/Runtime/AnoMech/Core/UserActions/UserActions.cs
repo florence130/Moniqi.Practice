@@ -16,6 +16,7 @@ namespace AnoMech.Core.UserActions;
 public sealed unsafe class UserActions : IUserActions
 {
     private readonly ILocalPlayerInput hooks;
+    private readonly CastInterruptHandler castMovement = new();
 
     // OnAction is the action's RESOLUTION — immediately for an instant cast, on completion for a hard
     // cast, and not at all if the cast is interrupted (a spell resolves when its cast bar finishes, not
@@ -41,8 +42,6 @@ public sealed unsafe class UserActions : IUserActions
         new NinjaStateHandler(),
         new ComboHandler(),
         new TimedGaugeHandler(),
-        new CastInterruptHandler(),
-        new AutoAttackHandler(),
     ];
 
     // A hard cast whose effects are deferred until it completes.
@@ -66,6 +65,70 @@ public sealed unsafe class UserActions : IUserActions
     // teardown and would leave the player's real gauge in the simulated state after they leave,
     // so the one the sim zone loaded with is sent back when the session ends.
     private ActorGaugePacket? gaugeSnapshot;
+    private string? gaugeIssue;
+    private (uint Owner, byte Haste)? personalHaste;
+
+    private void RestoreFuka()
+    {
+        if (personalHaste is not { } active) return;
+        if (Plugin.ObjectTable.LocalPlayer?.EntityId == active.Owner && ZoneControl.Current?.IsContained == true &&
+            LevelSync.TryChangeHaste(active.Haste, 100))
+            DiagnosticLog.Info($"[PracticeHaste] Restored personal haste from {active.Haste} to 100.");
+        personalHaste = null;
+    }
+
+    private byte DesiredPersonalHaste(uint owner)
+    {
+        if (Plugin.Game.LastRun is not { Ended: false } || !Enabled || DirectResponseResolver?.OwnsJobState != true ||
+            Plugin.Game.Player is not { Dead: false, Proxy: { Exists: true, Level: 90 or 100 } proxy } player ||
+            player.EntityId != owner) return 100;
+        return proxy.ClassJob switch
+        {
+            34 when player.FindStatus(1299, player.GameObjectId) is { RemainingTime: > 0 } => 87,
+            41 when player.FindStatus(3669, player.GameObjectId) is { RemainingTime: > 0 } => 85,
+            25 when player.FindStatus(738) is { RemainingTime: > 0 } => 85,
+            _ => 100,
+        };
+    }
+
+    private void SyncPersonalHaste(uint? candidateOwner = null)
+    {
+        var owner = candidateOwner ?? personalHaste?.Owner ?? Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
+        if (owner == 0) return;
+        var desired = DesiredPersonalHaste(owner);
+        if (personalHaste is { } active && (active.Owner != owner || active.Haste != desired))
+            RestoreFuka();
+        if (personalHaste == null && desired != 100 && ZoneControl.Current?.IsContained == true &&
+            LevelSync.TryChangeHaste(100, desired))
+        {
+            personalHaste = (owner, desired);
+            DiagnosticLog.Info($"[PracticeHaste] Applied earned personal haste from 100 to {desired}.");
+        }
+    }
+
+
+    public void RestoreSummonerBuddy() => SourceJobGaugeMirror.RestoreSummonerBuddyPet();
+
+    public void PresentJobGauge(Combat.CombatJobModelBridge model)
+    {
+        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.Mode != Game.SessionMode.Local || gaugeSnapshot is not { } original || model.LocalGaugeProfile == null) return;
+        byte? returnPet = null;
+        bool hasOwnedSummon = original.ClassJobId == 27 && model.Summons is [{ State: "pending" or "ready" }];
+        if (original.ClassJobId == 27 && (hasOwnedSummon || model.Summons is [{ State: "registered" }] ||
+            Natives.BattleCharas is ICombatPetCommandContext pets &&
+            pets.ReadPetCommandContext(model.SourceActor.EntityId).LocalSummonerBuddyListed == true))
+            returnPet = model.Summons is [{ State: "ready", Pawn: not null, PetRow: 10 or 14 or 30 or 31 or 32 or 46 }] ? (byte)23 : (byte)0;
+        if (SourceJobGaugeMirror.TryApply(model.SourceActor.EntityId, original.ClassJobId, model.Snapshot, out var reason, returnPet: returnPet, localGaugeProfile: model.LocalGaugeProfile, hasOwnedArenaSummon: hasOwnedSummon))
+        {
+            gaugeIssue = null;
+            SyncPersonalHaste(model.SourceActor.EntityId);
+        }
+        else if (gaugeIssue != reason)
+        {
+            gaugeIssue = reason;
+            DiagnosticLog.Warn($"[JobGauge] {reason}");
+        }
+    }
 
     // Answers the actions of jobs that have a kit in place of the handlers that write job state.
     private readonly Combat.Player.PlayerActionServer kitServer = new();
@@ -85,18 +148,28 @@ public sealed unsafe class UserActions : IUserActions
         this.hooks = hooks;
         hooks.ActionExecuted += OnActionExecuted;
         // The server shows a swing to the party as it would any action.
-        foreach (var autoAttacks in handlers.OfType<AutoAttackHandler>())
-            autoAttacks.Swung += (actionId, targetId) => Acted?.Invoke(new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, targetId));
+        var autoAttacks = new AutoAttackHandler(kitServer.WeaponBonuses);
+        autoAttacks.Swung += (actionId, targetId) => Acted?.Invoke(new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, targetId));
+        handlers.Add(castMovement);
+        handlers.Add(autoAttacks);
     }
 
     private bool Runs(IUserActionHandler handler) => Enabled || handler.RunsWhenDisabled;
 
     public void Enable() => Enabled = true;
-    public void Disable() => Enabled = false;
+    public void Disable()
+    {
+        RestoreFuka();
+        SourceJobGaugeMirror.RestoreSummonerBuddyPet();
+        Enabled = false;
+    }
 
     // Called by Game at scenario start.
     public void OnScenarioStart()
     {
+        RestoreFuka();
+        SourceJobGaugeMirror.RestoreSummonerBuddyPet();
+        castMovement.End();
         pendingResolve = false;
         pendingGroundPosition = null;
         inputSettlement.Clear();
@@ -119,14 +192,18 @@ public sealed unsafe class UserActions : IUserActions
     // Called by Game when the player leaves the sim zone.
     public void OnSessionEnd()
     {
+        RestoreFuka();
+        SourceJobGaugeMirror.RestoreSummonerBuddyPet();
         CancelPendingForPracticeJob();
         PracticeJobOverride.Current?.Restore();
         if (gaugeSnapshot is { } snapshot) JobGaugeEdit.Restore(snapshot);
         gaugeSnapshot = null;
+        gaugeIssue = null;
     }
 
     internal void CancelPendingForPracticeJob()
     {
+        castMovement.End();
         pendingResolve = false; pendingGroundPosition = null; pendingMax = 0;
         var manager = ActionManager.Instance();
         if (manager != null) processedSeq = manager->LastUsedActionSequence;
@@ -136,6 +213,7 @@ public sealed unsafe class UserActions : IUserActions
     public void Tick(float deltaSeconds)
     {
         if (!SimActive) return;
+        SyncPersonalHaste();
         var sourceOwnsState = Enabled && DirectResponseResolver?.OwnsJobState == true;
         var kitOwnsJob = UseKitOwner(Enabled, false, kitServer.OwnsCurrentJob, sourceOwnsState);
         foreach (var handler in handlers)
@@ -178,7 +256,7 @@ public sealed unsafe class UserActions : IUserActions
         if (Enabled && DirectResponseResolver != null)
         {
             try { DirectResponseResolver.ObserveAccepted(new(hardCast ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
-                actionType, actionId, targetId, SourceSequence: seq, GroundPosition: groundPosition)); }
+                actionType, actionId, targetId, hardCast ? bc->CastInfo.TotalCastTime : 0, seq, groundPosition)); }
             catch (Exception error) { DiagnosticLog.Warn("[UserActions] Accepted input observation failed: " + error); }
         }
         if (hardCast)
@@ -187,6 +265,7 @@ public sealed unsafe class UserActions : IUserActions
             pendingType = actionType;
             pendingAction = actionId;
             pendingNativeCast = bc->CastInfo.ActionId;
+            castMovement.Begin(pendingNativeCast, actionId, targetId, seq);
             pendingTarget = targetId;
             pendingSourceSequence = seq;
             pendingGroundPosition = groundPosition;
@@ -208,7 +287,7 @@ public sealed unsafe class UserActions : IUserActions
     {
         if (!pendingResolve) return;
         var bc = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
-        if (bc == null) { pendingResolve = false; pendingGroundPosition = null; return; }
+        if (bc == null) { castMovement.End(); pendingResolve = false; pendingGroundPosition = null; return; }
 
         if (bc->CastInfo.IsCasting && bc->CastInfo.ActionId == pendingNativeCast)
         {
@@ -217,7 +296,7 @@ public sealed unsafe class UserActions : IUserActions
         }
 
         // Cast ended: apply only if it reached the slidecast window, which an interrupt never does.
-        if (pendingMax >= pendingTotal - Plugin.Config.CastInterruptThreshold)
+        if (!castMovement.Interrupted && pendingMax >= pendingTotal - Plugin.Config.CastInterruptThreshold)
         {
             var am = ActionManager.Instance();
             if (am != null) processedSeq = am->LastUsedActionSequence; // dedup any re-entrant combo fire during dispatch
@@ -233,6 +312,7 @@ public sealed unsafe class UserActions : IUserActions
             foreach (var handler in handlers)
                 if (Runs(handler) && (!sourceOwnsAction || !WritesJobState(handler))) handler.OnCastInterrupted(pendingType, pendingAction);
         }
+        castMovement.End();
         pendingResolve = false;
         pendingGroundPosition = null;
         pendingMax = 0;

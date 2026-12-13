@@ -1,0 +1,10 @@
+{
+  "sha": "cbc865fb8a24b434db4437daa565e024e4285f7b",
+  "paths": [
+    "FFXIVClientStructs/FFXIV/Client/Sound/ISoundData.cs",
+    "FFXIVClientStructs/FFXIV/Client/Sound/SoundData.cs",
+    "FFXIVClientStructs/FFXIV/Client/Sound/SoundDataSoundController.cs",
+    "FFXIVClientStructs/FFXIV/Client/Sound/SoundLayoutOptions.cs",
+    "FFXIVClientStructs/FFXIV/Client/Sound/SoundManager.cs"
+  ]
+}

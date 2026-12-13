@@ -8,6 +8,8 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
+using static AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState;
+
 namespace AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 
 public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3DiveFromGraceState>
@@ -62,6 +64,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     {
         if (active) End();
         this.world = world;
+        world.Teaching.Explain(OrdersAt, DirectionsAt - OrdersAt, "堕天 · 跳跃顺序", "一、二或三号。", role => $"你是 {state.Order[role]} 号，等待方向标记。");
+        world.Teaching.Explain(DirectionsAt, TowersAt[2] - DirectionsAt, "堕天 · 方向与踩塔", "原地跳、前跳或后跳。", role =>
+            $"你是 {state.Order[role]} 号，{(state.Kind[role] == JumpKind.High ? "原地跳" : state.Kind[role] == JumpKind.Forward ? "前跳" : "后跳")}。按标点定位，注意面向，再按序踩塔。");
         context = world.DamageContext;
         active = true;
         assignments.Clear();
@@ -116,7 +121,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             ? NidhoggRearPosition(nidhogg.Position, nidhogg.Rotation) : (Vector3?)null;
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (world.Party.Get(role) is not { } member || !member.IsAlive() || !world.Party.IsBotDriven(member) || member is SimPartyNpc { AiEnabled: false }) continue;
+            if (world.Party.Get(role) is not { } member || !member.IsAlive() || member is SimPartyNpc { AiEnabled: false }) continue;
+            var driven = world.Party.IsBotDriven(member);
+            if (!driven && !(member is SimPlayer && world.Teaching.Enabled)) continue;
             var desired = Destination(role, member, rays, links, out var facing, out var regroup);
             if (meleeRear is { } rear && world.Party.SwapJobSeat(role) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB) desired = rear;
             var budget = float.PositiveInfinity;
@@ -160,6 +167,8 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
                     }
                 }
             }
+            if (member is SimPlayer) world.Teaching.Point(role, desired);
+            if (!driven) continue;
             var caster = sourceParty && member is SimPartyNpc npc &&
                 (world.Party.SwapJobSeat(role) is PartyRole.CasterDps or PartyRole.RegenHealer or PartyRole.ShieldHealer || npc.ClassJob == 34);
             var castDeadline = float.PositiveInfinity;
@@ -225,6 +234,18 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             visible = true;
         }
         return visible;
+    }
+
+    private const float DirectionalFacing = MathF.PI / 2;
+
+    internal void RefreshJumpFacing(int order)
+    {
+        if (!active || DragonsongFight.Of(world) is not { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true }) return;
+        // Restore the observed group before any drake samples its target rotation.
+        foreach (var (role, assignment) in assignments)
+            if (assignment.Order == order && world.Party.Get(role) is { } member &&
+                member.IsAlive() && DragonsongHelpers.CanRefreshFacing(member) && HoldingJumpFacing(member))
+                member.TurnTo(DirectionalFacing);
     }
 
     internal bool HoldingJumpFacing(SimCharacter member, float castSeconds = 0)
@@ -406,7 +427,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             var prepare = assignment.Order == 1 ? 10f : assignment.Order == 2 ? 3.4f : 8.5f;
             if (untilJump < prepare)
             {
-                if (assignment.Kind != JumpKind.High) facing = MathF.PI / 2;
+                if (assignment.Kind != JumpKind.High) facing = DirectionalFacing;
                 return assignment.Order == 2 ? Bearing(SecondLeft(role) ? 326 : 38.6f, 11.8f) : Bearing(Letter(role), assignment.Order == 3 ? 7.3f : 7.5f);
             }
         }

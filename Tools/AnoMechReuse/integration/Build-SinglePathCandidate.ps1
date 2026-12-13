@@ -1,5 +1,6 @@
 param([string]$ValidationRoot, [string]$Dotnet, [string]$DalamudPath)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '../../Use-ProjectCache.ps1')
 $integrationRoot = $PSScriptRoot
 $workspaceRoot = (Resolve-Path (Join-Path $integrationRoot '../../..')).Path
 $sourceRoot = Join-Path $workspaceRoot 'Native/Runtime'

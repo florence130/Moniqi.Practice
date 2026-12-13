@@ -27,7 +27,7 @@ public sealed class NpcOrdinaryState
     private readonly NpcBardRotation bard = new();
     private readonly NpcComboRotation combo = new();
 
-    public NpcOrdinaryPlan Prepare(NpcCombatPreset preset, int maxMana = 10000, double elapsedSeconds = 0, bool? targetFlank = null,
+    public NpcOrdinaryPlan Prepare(NpcCombatPreset preset, int maxMana = 10000, double elapsedSeconds = 0,
         CombatPeriodicDefinition? periodicAction = null, NpcHealingAction? healingAction = null)
     {
         var action = preset.Action;
@@ -58,7 +58,7 @@ public sealed class NpcOrdinaryState
         }
         if (preset.JobId is 19 or 21 or 22)
         {
-            comboPlan = combo.Preview(preset.JobId, preset.Profile.Level, elapsedSeconds, targetFlank);
+            comboPlan = combo.Preview(preset.JobId, preset.Profile.Level, elapsedSeconds);
             action = comboPlan.Action;
             if (!comboPlan.Supported) reason = comboPlan.Reason;
         }
@@ -73,8 +73,7 @@ public sealed class NpcOrdinaryState
             if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) reason = "MNK requires finite run elapsed time";
             var form = elapsedSeconds >= FormExpiresAt ? NpcMonkForm.None : MonkForm;
             var id = form switch { NpcMonkForm.Raptor => 54u, NpcMonkForm.Coeurl => 56u, _ => 74u };
-            if (id == 56 && !targetFlank.HasValue) reason = "Snap Punch requires actual target flank determination";
-            var potency = id switch { 54 => 300, 56 => targetFlank == true ? 330 : 270, _ => 280 };
+            var potency = id switch { 54 => 300, 56 => 330, _ => 280 };
             action = new(id,potency,DirectFormula.PhysicalDamage,0,2500,58,0,0,
                 "MNK90 Dragon Kick / True Strike without Raptor Fury / Snap Punch without Coeurl Fury; no forced critical action");
             nextForm = id switch { 74 => NpcMonkForm.Raptor, 54 => NpcMonkForm.Coeurl, _ => NpcMonkForm.Opo };

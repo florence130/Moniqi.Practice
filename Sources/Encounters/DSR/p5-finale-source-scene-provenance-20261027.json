@@ -1,0 +1,160 @@
+{
+  "Scope": "P5Death latertrio:3original bodies/10prewarmedhelpers, restore existing11originalhazard releases and source-backed HolyMeteor selfvisual without adding newrulemechanics.",
+  "PinnedAsu": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "StateUrl": "https://github.com/Asunnya/AsuMech/blob/901023c0e273910fa749fd49e262782fb8d38b6d/AnoMech/Scenarios/Dsr/P5Death/DsrP5DeathState.cs",
+    "StateGitBlob": "05142d0c0efb10b106c1bcc68dc29c86976d1bc2",
+    "License": "AGPL-3.0 reference retained beside existingLICENSE.md"
+  },
+  "Sources": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5DeathScenario.cs",
+      "SHA256": "A82121F24FB8936383694061DB72DBFE4EDF3E874DF80318FB905071FBE3D2A0"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5FinaleSources20261027\\source-snapshot\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5DeathState.cs",
+      "SHA256": "949E23E06A3487E8BE2377904A8C863E8C25CA2504C8EBBAF6CBF27D0CBD9189"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\P5DeathOfTheHeavens.cs",
+      "SHA256": "E5B31B011CA4B13BC92027DB3CFCDDDD889E5ED4ECEEE79E342AF1A8E4C054C3"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5FinaleSources20261027\\action-evidence.json",
+      "SHA256": "326081B0CFBE754319A6E318FD30022C4E02476AAF0B9755542F21126E83728E"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5FinaleSources20261027\\asset-probe\\Program.cs",
+      "SHA256": "0220DDCD945949B280986EADA9E678A09B5A31F753240924F831B80733153B9C"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5DeathSources20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\Rules\\DsrEncounter.cs",
+      "SHA256": "86F5F5F38E8F90DADB801465C6F41578CABAEAD44F4DFFA00A8DEED5775D6A36"
+    }
+  ],
+  "PositionMapping": "OriginalState CasterRadius9, HeavensflameBearing90, MeteorKnightBearing180; Outside adds chosenWarriorBearing, AtBearing uses(sin,-cos). Align solely the facing of existingpracticeHeavyImpactcentre(0,16) to authorWarriorBearing180; do not copy originalradius9toexistingringgeometry16. RenderCharibert(-9,0),Noudenet(0,-9),Grinnaux(0,0), all facingcentre. This fixedauthor-relativevisualpracticealignment introduces noRNG and is not a recoveredretailposition or coherentfullAsu-routeprofile.",
+  "Bodies": [
+    {
+      "Oid": "313B",
+      "Name": "Charibert",
+      "ModelChara": 3268,
+      "Position": [
+        -9,
+        0,
+        0
+      ],
+      "Appearance": 7747,
+      "NativeBarAction": 25310,
+      "CastSeconds": 7,
+      "EndTimelineReference": 3211,
+      "EndRelease": "Not added: pinnedscenario establishes onlyNativeCast, not an explicitoriginalselfAEanchor."
+    },
+    {
+      "Oid": "315F",
+      "Name": "Noudenet",
+      "ModelChara": 3268,
+      "Position": [
+        0,
+        0,
+        -9
+      ],
+      "Appearance": 7747,
+      "Action": 27543,
+      "CastSeconds": 8,
+      "EndTimelineReference": 3222
+    },
+    {
+      "Oid": "313A",
+      "Name": "Grinnaux",
+      "ModelChara": 3268,
+      "Position": [
+        0,
+        0,
+        0
+      ],
+      "Appearance": 7747,
+      "Action": 25308,
+      "CastSeconds": 4,
+      "EndTimelineReference": 3208
+    }
+  ],
+  "Carriers": {
+    "Oid": "233C",
+    "ModelChara": 480,
+    "Count": 10,
+    "Actions": {
+      "25311": 8,
+      "25553": 1,
+      "25554": 1
+    },
+    "Prewarm": 128.2,
+    "SourceContract": "PrimaryEnums describes all3helperactions; original8firehazards and2gazes each retain ownexactAssociatedHazard/cuehitset.25553 uses originalhazard0,25554 uses existingGazeEyePosition/index, with no neweyebranch. Meshlesspacketbinding, not visiblebody readiness."
+  },
+  "RehearsalMapping": {
+    "Spawn": 128.2,
+    "Appearance": 128.3,
+    "Retire": 146.7,
+    "CharibertBarStart": 130,
+    "GrinnauxBarEarliestStart": 131.1,
+    "NoudenetBarEarliestStart": 132.1,
+    "Knockback": 135.1,
+    "Gazes": 135.2,
+    "Fire": 137.7,
+    "Meteors": 140.1,
+    "Derivation": "OriginalDeath+27.5spawn/+0.1warp/+46scriptend rebased toexisting100.7. Charibert originalNativeCast andBossGaze share authorDeath+29.14, so use existing130BossGazeCast node; actualCN25310Cast7minusinherited0.3baroffset, cancelled ifstillcasting at existing137.7fire. No25310AE is invented. Grinnaux original135.1resolve\u2212actual4s; originalHolyMeteor140.1spawnnode\u2212actual8s; source-backed originalself27543release scheduled onthat140.1anchor, no additionalmeteors orpartyhit. Existing0.3EnemyActiondelivery andcoarseframeovershoot unchanged."
+  },
+  "PreparedResponseContract": "All11existingResolve cues keep unchanged originalAssociatedHazard/source/hitset and call originalPresentedAction once. ExistingEnemyActionHandler snapshots hits/context/PrepareEncounterIncoming atoriginalcue; no latequeue/numericquote/selection.25553/54and25308useoriginalcuepoint+selftarget;25311usesactualplayer animationtarget perCNCanTargetHostiletrue, retaining existing livevisualaim overdeliverygap without claimingretailnumericrefresh. Missing/dead/unboundowner skipsgenericfallback, recordsUnreadyAtOriginalResolve and neverreplays.27543is an independentoriginalself-onlyvisual; no incomingpartyresponse or meteorHP/state mutation.",
+  "Lifecycle": "3original7747requests native-model-ready once insideoriginalownerwindow.3castbarscancel ondeath/jump/restart/leave;Noudenet pendingEnemyAction cancels too. All13sceneactors directlydespawn146.7authorendanchor; no guessedfade/clipduration. Latearrival cannot invent nativebar or meteorrelease afteroriginalanchor. No renderflags arewritten.",
+  "Validation": {
+    "Passed": 164,
+    "Focused": 15,
+    "Adjacent": 149,
+    "UniqueTestIds": 164,
+    "TRX": "E:\\moniqi\\Builds\\DsrP5FinaleSources20261027\\results\\finale-final.trx",
+    "SHA256": "7D27AA6CD99C2AE87BC46D1CEE921F397F81E1ABF56EFE3A659152F752FA2775",
+    "VerifiedActualClasses": [
+      "AnoMech.Tests.DsrActorSourcesTests",
+      "AnoMech.Tests.DsrControlDutyTests",
+      "AnoMech.Tests.DsrDeathArrivalRegressionTests",
+      "AnoMech.Tests.DsrFinaleArrivalRegressionTests",
+      "AnoMech.Tests.DsrFlowTests",
+      "AnoMech.Tests.DsrHazardActorsTests",
+      "AnoMech.Tests.DsrHeavenlyHeelCastTests",
+      "AnoMech.Tests.DsrHeavyImpactSceneTests",
+      "AnoMech.Tests.DsrMeteorLifecycleTests",
+      "AnoMech.Tests.DsrNativePresentationTests",
+      "AnoMech.Tests.DsrP5DeathSceneTests",
+      "AnoMech.Tests.DsrP5FinaleSceneTests",
+      "AnoMech.Tests.DsrP5OpeningSceneTests",
+      "AnoMech.Tests.DsrP5WrathSceneTests",
+      "AnoMech.Tests.DsrPhaseEnvironmentTests",
+      "AnoMech.Tests.DsrRescueSuccessPresentationTests",
+      "AnoMech.Tests.DsrSurrenderPresentationTests",
+      "AnoMech.Tests.DsrWrathArrivalRegressionTests"
+    ],
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5FinaleSources20261027\\results\\finale-before.trx",
+      "SHA256": "B818AC4FDA314F3690B581D0906C6351CDD6756C0C92548210B2054F404B5298",
+      "Failed": 2,
+      "Scope": "Unmodified frozenDeath parent plus same standalone test: both0.05/0.7frames with3packetframes fail missing original3knights at132. Expected red is not acceptance."
+    },
+    "Cases": "15new:4wholeflow cases(normal/coarseframes,1/3packetframearrival),original3poses/10sources/bars,exact11hits/onceprepare+release,27543self-only/8unchangedrulemeteors,explicit0unsourced25310AE;lateplayer/statuschanges,3casterdeaths inclpre-hazardbar,3runboundaries,latearrivalnoreplay,earlierP1/P2sameActionIDscope.149adjacentDSR cases revalidated on sameassembly."
+  },
+  "NativeAcceptance": "Pending futurebuild/deployment. Requestflags/logicalsource records/fixtures do not prove11nativeAEcount, numericcalibration, visibleeffects or sound. Expectedactualbody clips3208/3222andnativebar;3211referenceonlybecause no25310AEadded.25553/54helper1378/4631and25311helper8721maynotshowadvancingnativeTMBslots.",
+  "RemainingGaps": [
+    "Charibert25310independentoriginalselfAEanchor remainsunproven andnotadded",
+    "OriginalHolyChain25312nativepunishment/damagedown not changed",
+    "Vidofnir27541body/sourcevisual andoriginalDoom/Thunderstruckapplication remainoutsidebatch",
+    "No claim wholeP5/normalDSRclear, retailplacement ornumbers"
+  ],
+  "FrozenManifestSHA256": "CCD937155D0FB8111803FC037AF46AC4BB43DDF61503D48E8B48F05C1379DC0F"
+}

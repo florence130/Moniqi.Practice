@@ -22,30 +22,16 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
     private readonly RuntimeGame game;
     private readonly CombatActionCatalog catalog;
     private readonly CombatActionCatalog npcCatalog;
-    private readonly HealerManaRules healerManaRules;
     private readonly Queue<CombatResolutionResult> results = new();
+    private readonly HashSet<string> reportedGaps = new();
     private CombatProfileObservation? profile;
     private CombatMnk100Context? mnk100Capture;
     private Dictionary<uint, int> globals = new();
     private ScenarioSession? owner;
     private OwnedWorldCombatTransport? transport;
-    private CombatPlayerResponseResolver? resolver;
-    private CombatAdloquiumService? adloquium;
-    private readonly Dictionary<ushort,(ulong Target,IPreparedPlayerActionResponse Response)> adloquiumResponses=new();
-    private readonly Queue<object> adloquiumResults=new();
     private CombatResolutionService? settlement;
     private CombatPeriodicResolutionService? periodic;
-    private NpcManaRecoveryController? manaRecovery;
-    private readonly Dictionary<SimPartyNpc, NpcOrdinaryPlan> activeNpcPlans = new();
-    private readonly Dictionary<ushort, PlayerActionResponseDisposition> periodicPlayerOwnership = new();
-    private double periodicPhase;
-    private readonly Dictionary<SimPartyNpc, NpcOrdinaryState> npcStates = new();
-    private readonly HashSet<string> reportedGaps = new();
-    private double previousManaTime;
     private readonly HashSet<SimPartyNpc> pendingVitals = new();
-    private PlayerManaSettlement? playerMana;
-    private readonly Dictionary<ushort, (uint ActionId, ulong TargetId, PlayerManaQuote Quote)> playerManaQuotes = new();
-    private readonly Queue<object> playerManaResults = new();
     private bool healingProbeReserved;
     private object? healingValidation;
     private object? allJobsValidation;
@@ -54,13 +40,13 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
     private bool PracticeOverrideActive => PracticeJobOverride.Current?.Active == true;
     private PracticeJobProfile? ConfirmedPracticeProfile => PracticeOverrideActive ? PracticeJobOverride.Current?.ConfirmedProfile : null;
     public bool ProfileReady => PracticeOverrideActive ? ConfirmedPracticeProfile != null||PracticeJobOverride.Current?.ConfirmedMnk100!=null : profile?.Profiles.CurrentCoverage == true;
-    public object Snapshot => new { Reason = reason, Profile = PracticeOverrideActive ? null : profile, Mnk100Capture=mnk100Capture, PracticeProfile = ConfirmedPracticeProfile, LastResults = Results, ManaRecovery = manaRecovery?.Results,
+    public object Snapshot => new { Reason = reason, Profile = PracticeOverrideActive ? null : profile, Mnk100Capture=mnk100Capture, PracticeProfile = ConfirmedPracticeProfile, LastResults = Results,
         NativePeriodicStatuses = CaptureNativePeriodicStatuses(), HealingValidation = healingValidation,
         ExactShields = transport?.CaptureExactShields(), IncomingFeedback = IncomingFeedbackSnapshot, ResurrectionFeedback = ResurrectionFeedbackSnapshot,
         EncounterIncoming = EncounterIncomingSnapshot, BossMod = BossModSnapshot,
         PartyAiStartup = PartyAiStartupSnapshot, DirectHitSettlement = DirectHitSettlementSnapshot, Attributes = AttributeSnapshot,
         PlayerInputSettlement = (Natives.UserActions as UserActions)?.InputSettlement,
-        PlayerManaSettlement = playerManaResults.ToArray(), Adloquium = adloquiumResults.ToArray(), AllJobsEngine = allJobsValidation, JobModels = JobModelSnapshot,
+        AllJobsEngine = allJobsValidation, JobModels = JobModelSnapshot,
         PlayerInputProbe=CapturePlayerInputProbeDiagnostics() };
 
     public object ValidateAllJobEngines()
@@ -263,22 +249,26 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         var mnk100=PracticeJobOverride.Current?.ConfirmedMnk100;
         var actual=PracticeJobOverride.Current?.ConfirmedActualDsr;
         var preview = !practiceActive && actual == null && mnk100 == null ? attributeCapture?.Dsr90 : null;
+        var activePreset = practiceActive && mnk100 == null && (actual?.Practice ?? practice) is { } current90 &&
+            NpcCombatPresets.TryGet(current90.JobId, out var foundPreset) ? foundPreset : null;
+        var dsrCalibrated = DragonsongFight && directHitsEnabled && activePreset != null;
         var numeric = actual?.Attributes.Numeric??mnk100?.Profile??preview?.Numeric??PlayerNumericProfile(practiceActive, practice, profile?.Profiles.ProjectedCoverage == true ? profile.Profiles.Projected605 : profile?.Profiles.Current);
         string Actor(uint entityId) => entityId == game.Player?.EntityId ? "玩家" :
             game.World.Party.AllMembers().Concat(game.World.Children.OfType<SimCharacter>()).FirstOrDefault(a => a.EntityId == entityId) switch
             { SimPartyNpc bot => bot.DisplayName, SimEnemy enemy => enemy.DisplayName, _ => entityId.ToString("X8") };
-        return new CombatSnapshot
+        var snapshot = new CombatSnapshot
         {
             jobBridgeScope="21职业源内核共用执行链；机制覆盖与实机验证范围分别记录",
             jobModels=CaptureJobModels(),
-            state = numeric == null ? "unavailable" : "reference",
-            profileScope = actual!=null?$"实际装备同步90级／装等605；{(actual.ConfiguredPartyJobs==null?"进入前的小队加成":"模拟队伍加成 "+actual.Attributes.PartyBonusPercent+"%")}，无食物药水；实机校准待完成":mnk100!=null?"武僧100当前装备与实际属性；伤害治疗数值待实机核对":practiceActive ? practice == null ? "练习职业未完成原生确认；数值不可用" : "本地90级i605练习基准；非账号装备，未校准完整职业" : preview!=null?"进入前实际装备的90／605预览；尚未启用，不代表当前游戏属性": numeric == null ? "等待进入前属性" : profile!.Profiles.ProjectedCoverage ? "i605 装备同步参考属性" : "当前装备参考属性；未完成副本同步",
+            state = numeric == null ? "unavailable" : DragonsongFight && directHitsEnabled && (actual != null || activePreset != null) ? "active" : "reference",
+            profileScope = actual!=null?dsrCalibrated?"绝龙诗 90 级／装等同步 605 实战配装（满队、含食物耐力与满镶嵌副属性校准）":$"实际装备同步90级／装等605；{(actual.ConfiguredPartyJobs==null?"进入前的小队加成":"模拟队伍加成 "+actual.Attributes.PartyBonusPercent+"%")}，无食物药水":mnk100!=null?"武僧100当前装备与实际属性；伤害治疗数值待实机核对":practiceActive ? practice == null ? "练习职业未完成原生确认；数值不可用" : dsrCalibrated ? "绝龙诗 90 级／装等同步 605 练习配装（满队、含食物耐力与满镶嵌副属性校准）" : "本地 90 级／装等 605 练习配装（开场后自动计入满队、食物耐力与爆发药）" : preview!=null?"进入前实际装备的90／605预览；尚未启用，不代表当前游戏属性": numeric == null ? "等待进入前属性" : profile!.Profiles.ProjectedCoverage ? "i605 装备同步参考属性" : "当前装备参考属性；未完成副本同步",
             reason = practiceActive ? PracticeJobOverride.Current?.Reason ?? "Practice profile unavailable." : preview!=null?attributeCaptureReason:reason, mainStat = numeric?.MainStat ?? 0, weaponDamage = numeric?.WeaponDamage ?? 0,
-            level=numeric?.Level??0,criticalHit=actual?.Attributes.HitAttributes.CriticalHit??mnk100?.Stats.CriticalHit??preview?.HitAttributes.CriticalHit??0,
-            directHit=actual?.Attributes.HitAttributes.DirectHit??mnk100?.Stats.DirectHit??preview?.HitAttributes.DirectHit??0,
+            level=numeric?.Level??0,
+            criticalHit=actual != null ? dsrCalibrated ? Math.Max(actual.Attributes.HitAttributes.CriticalHit, activePreset!.CriticalHit) : actual.Attributes.HitAttributes.CriticalHit : mnk100?.Stats.CriticalHit??activePreset?.CriticalHit??preview?.HitAttributes.CriticalHit??0,
+            directHit=actual != null ? dsrCalibrated ? Math.Max(actual.Attributes.HitAttributes.DirectHit, activePreset!.DirectHit) : actual.Attributes.HitAttributes.DirectHit : mnk100?.Stats.DirectHit??activePreset?.DirectHit??preview?.HitAttributes.DirectHit??0,
             determination=numeric?.Determination??0,tenacity=numeric?.Tenacity??0,
-            skillSpeed=actual?.Attributes.HitAttributes.SkillSpeed??mnk100?.Stats.SkillSpeed??preview?.HitAttributes.SkillSpeed??0,
-            spellSpeed=actual?.Attributes.HitAttributes.SpellSpeed??mnk100?.Stats.SpellSpeed??preview?.HitAttributes.SpellSpeed??0,
+            skillSpeed=actual?.Attributes.HitAttributes.SkillSpeed??mnk100?.Stats.SkillSpeed??activePreset?.SkillSpeed??preview?.HitAttributes.SkillSpeed??0,
+            spellSpeed=actual?.Attributes.HitAttributes.SpellSpeed??mnk100?.Stats.SpellSpeed??activePreset?.SpellSpeed??preview?.HitAttributes.SpellSpeed??0,
             numericProfile=playerModel?.NumericProfileId??"",healingProfile=playerModel?.HealingProfileId??"",
             settledDirectHits=playerModel?.SettledDirectHits??0,settledDirectHeals=playerModel?.SettledDirectHeals??0,
             periodicProfile=playerModel?.PeriodicProfileId??"",settledPeriodicDamage=playerModel?.SettledPeriodicDamage??0,settledPeriodicHealing=playerModel?.SettledPeriodicHealing??0,
@@ -302,6 +292,24 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
                 calculation=result.CalculationSteps?.Select(p=>new CombatCalculationStep{name=p.Key,value=(double)p.Value}).ToArray()??[],
             }).ToArray(),
         };
+        if (game.EdenParty is { PlayerGear: { } gear, PlayerNumeric: { } encounterStats } &&
+            game.ActiveScenario is Scenarios.Fru.Encounter.FruEncounterScenario && game.Player?.Proxy is { Exists: true, Level: 100 } actor && actor.ClassJob == gear.Job)
+        {
+            snapshot.state = "active";
+            snapshot.profileScope = "绝伊甸 100 级／装等同步 735 练习配装（满队、含食物）";
+            snapshot.reason = "显示战斗基础值，临时药效与团队增益按释放时结算。";
+            snapshot.numericProfile = encounterStats.Source;
+            snapshot.level = encounterStats.Level;
+            snapshot.weaponDamage = encounterStats.WeaponDamage;
+            snapshot.mainStat = encounterStats.MainStat;
+            snapshot.criticalHit = gear.CriticalHit;
+            snapshot.directHit = gear.DirectHit;
+            snapshot.determination = gear.Determination;
+            snapshot.tenacity = gear.Tenacity;
+            snapshot.skillSpeed = gear.SkillSpeed;
+            snapshot.spellSpeed = gear.SpellSpeed;
+        }
+        return snapshot;
     }
 
     public ClientCombatRuntime(RuntimeGame game)
@@ -312,10 +320,6 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         using var reader = new StreamReader(source);
         var json = reader.ReadToEnd();
         catalog = CombatActionCatalog.FromJson(json);
-        using var manaSource = typeof(ClientCombatRuntime).Assembly.GetManifestResourceStream("Moniqi.Combat.HealerMana.json")
-            ?? throw new InvalidOperationException("The embedded healer MP rules are unavailable.");
-        using var manaReader = new StreamReader(manaSource);
-        healerManaRules = new(manaReader.ReadToEnd());
         var definitions = System.Text.Json.JsonSerializer.Deserialize<CombatActionSpec[]>(json)!.ToDictionary(spec => spec.ActionId);
         foreach (var job in new uint[] { 19, 20, 21, 22, 23, 24, 25, 27, 28 })
             if (NpcCombatPresets.TryGet(job, out var preset) && preset != null)
@@ -336,14 +340,15 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
 
     // A Dragonsong run with the duty's numbers on (Configuration.DragonsongRealDamage): the bots fight
     // through DragonsongPartyCombat. Plan: Sources/DSR-SIM-PLAN.md.
-    private bool DragonsongFight => game.Zone == AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance && Plugin.Config.DragonsongRealDamage &&
+    private bool RoomCombatHost => game.Mode == SessionMode.Host && game.ActiveScenario is Multiplayer.RoomDragonsongCombatRun;
+    private bool DragonsongFight => RoomCombatHost || game.Zone == AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance && Plugin.Config.DragonsongRealDamage &&
         game.Mode == SessionMode.Local && game.ActiveScenario != null;
     private AnoMech.Scenarios.Dragonsong.DragonsongPartyCombat? dragonsongCombat;
 
     private void OnRunStarted(RunScenarioParams parameters, bool local)
     {
-        if (!local || parameters.Scenario is not DsrScenario&&!ActualDsrRun&&!DragonsongFight&&!BossModTrainingRun) return;
-        try { EnsureOwner(); }
+        if (!local && !RoomCombatHost || parameters.Scenario is not DsrScenario&&!ActualDsrRun&&!DragonsongFight&&!BossModTrainingRun) return;
+        try { if (EnsureOwner()) PublishDragonsongOwnership(); }
         catch (Exception error) { DiagnosticLog.Warn("[Combat] Run initialization failed: " + error); }
     }
 
@@ -372,97 +377,20 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
 
     public IPreparedPlayerActionResponse? Prepare(PlayerAction action)
     {
-        if (game.EdenParty is { } eden && eden.OwnsPlayerAction(action)) return new PreparedAdloquium(() => eden.ReleasePlayer(action));
-        if(OwnsAction(action))return PreparePlayerModel(action);
-        if (action.Step == PlayerActionStep.Resolved && action.SourceSequence != 0 && owner is { Ended: false } &&
-            ReferenceEquals(owner, game.LastRun) && game.Mode == SessionMode.Local && ZoneControl.Current?.IsContained == true &&
-            periodicPlayerOwnership.TryGetValue(action.SourceSequence, out var retained)) return new RetainedPeriodic(retained);
-        if (!EnsureOwner()) return null;
-        if(action.Step==PlayerActionStep.Resolved&&action.ActionType==ActionType.Action&&action.ActionId==185&&game.Player?.Proxy?.ClassJob==28)
-            return PreparePlayerAdloquium(action);
-        if (action.Step == PlayerActionStep.Resolved && action.ActionType == ActionType.Action && game.Player?.Proxy is { } player &&
-            CombatPeriodicDefinitions.TryGet(action.ActionId, player.ClassJob, 90, out var definition, out _))
-        {
-            var request = BuildPeriodicRequest(action, definition!);
-            if (request == null) return null;
-            var plan = periodic!.Prepare(request, out var result);
-            var selectedOwner = owner;
-            if (plan != null) return WithPlayerMana(action, new PreparedPeriodic(periodic, plan, () => game.World.Events.Elapsed, disposition =>
-            {
-                if (ReferenceEquals(owner, selectedOwner) && selectedOwner is { Ended: false })
-                    periodicPlayerOwnership[action.SourceSequence] = disposition;
-            }));
-            Retain(result);
-            return result.ResponseEmissionStarted ? new RetainedPeriodic(result.State == "applied"
-                ? PlayerActionResponseDisposition.Owned : PlayerActionResponseDisposition.Uncertain) : null;
-        }
-        var prepared = resolver?.Prepare(action);
-        return prepared == null ? null : WithPlayerMana(action, prepared);
+        if (game.EdenParty is { } eden && eden.OwnsPlayerAction(action)) return new PreparedModelResponse(() => eden.ReleasePlayer(action));
+        return OwnsAction(action) ? PreparePlayerModel(action) : null;
     }
 
     public void ObserveAccepted(PlayerAction action)
     {
         if (game.EdenParty is { } eden) { eden.AcceptPlayer(action); return; }
-        if(BeginPlayerModel(action))return;
-        if (action.ActionType != ActionType.Action || !EnsureOwner()) return;
-        if (game.Player is not { Proxy: { MaxMana: 10000 } proxy } player || transport == null ||
-            !healerManaRules.TryGet(proxy.ClassJob, action.ActionId, 90, out var rule) || rule == null ||
-            !Plugin.Framework.IsInFrameworkUpdateThread || !transport.TryBind(player, out var source) || source == null ||
-            ActionManager.Addresses.GetActionCost.Value == 0 ||
-            !Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(action.ActionId, out var row) || row.PrimaryCostType != 3 ||
-            row.PrimaryCostValue * 100u != rule.BaselineCost || !row.IsPlayerAction || row.ClassJobLevel > 90)
-            return;
-        var baseline = ActionManager.GetActionCost(ActionType.Action, action.ActionId, 1, 0, 0, 0);
-        var contextual = ActionManager.GetActionCost(ActionType.Action, action.ActionId, 1, 0, 1, 0);
-        if (!HealerManaRules.MatchesNativeCost(rule, baseline, contextual, player.HasStatus(155))) return;
-        playerMana ??= new(source);
-        var quote = playerMana.Prepare(action.SourceSequence, (uint)baseline, (uint)contextual, proxy.Mana, proxy.MaxMana, out _);
-        if (quote != null) playerManaQuotes.TryAdd(action.SourceSequence, (action.ActionId, action.TargetId, quote));
+        BeginPlayerModel(action);
     }
 
     public void ObserveInterrupted(PlayerAction action)
     {
         if (game.EdenParty is { } eden) { eden.InterruptPlayer(action); return; }
-        if(OwnsAction(action)){InterruptPlayerModel(action);return;}
-        playerManaQuotes.Remove(action.SourceSequence);
-    }
-
-    private IPreparedPlayerActionResponse WithPlayerMana(PlayerAction action, IPreparedPlayerActionResponse response,Func<bool>? responseCurrent=null)
-    {
-        if (game.Player?.Proxy is not { } sourceProxy ||
-            !healerManaRules.TryGet(sourceProxy.ClassJob, action.ActionId, 90, out var rule) || rule == null) return response;
-        if (playerMana == null || transport == null || game.Player is not { } player ||
-            !playerManaQuotes.TryGetValue(action.SourceSequence, out var accepted) || accepted.ActionId != action.ActionId || accepted.TargetId != action.TargetId)
-        {
-            Retain(new(Guid.NewGuid(), "unsupported", "No matching accepted native MP quote was retained.", ActionId: action.ActionId,
-                SourceEntityId: game.Player?.EntityId ?? 0));
-            return new RetainedPeriodic(PlayerActionResponseDisposition.Owned);
-        }
-        var ledger = playerMana;
-        var quote = accepted.Quote;
-        var selectedOwner = owner;
-        var baseline = ActionManager.GetActionCost(ActionType.Action, action.ActionId, 1, 0, 0, 0);
-        var contextual = ActionManager.GetActionCost(ActionType.Action, action.ActionId, 1, 0, 1, 0);
-        var costConfirmed = HealerManaRules.MatchesNativeCost(rule, baseline, contextual, player.HasStatus(155));
-        return new PreparedPlayerMana(() =>
-        {
-            if(responseCurrent!=null&&!responseCurrent())return PlayerActionResponseDisposition.Fallback;
-            var ready = ReferenceEquals(owner, selectedOwner) && ReferenceEquals(owner, game.LastRun) && transport.Ready &&
-                ReferenceEquals(playerMana, ledger) && transport.TryBind(player, out var current) && current == quote.Source &&
-                costConfirmed && player.Proxy is { } liveProxy && liveProxy.ClassJob == rule.JobId;
-            var native = player.Proxy;
-            var result = ledger.Commit(quote, new(quote.Source, native?.Mana ?? 0, native?.MaxMana ?? 0, ready,
-                    costConfirmed ? (uint)contextual : null),
-                q => new(true, player.TrySpendMana(q.Cost), "Owned native MP write/readback through the existing status delivery."));
-            if (playerManaResults.Count == 64) playerManaResults.Dequeue();
-            playerManaResults.Enqueue(new { action.ActionId, action.SourceSequence, NativeBaselineCost = quote.BaselineCost,
-                NativeContextualCost = contextual, AcceptedNativeContextualCost = quote.Cost, Result = result,
-                Scope = "Pinned XIV in the Shell healer cost rules with installed CN baselines; supported direct/periodic responses only. Cost rechecked before status handlers at resolution; passive player recovery and unadapted modifiers remain separate." });
-            if (result.State != "applied") return PlayerActionResponseDisposition.Uncertain;
-            var disposition = response.Commit();
-            return disposition == PlayerActionResponseDisposition.Fallback ? PlayerActionResponseDisposition.Uncertain : disposition;
-        });
-
+        if (OwnsAction(action)) InterruptPlayerModel(action);
     }
 
     private bool EnsureOwner()
@@ -471,16 +399,14 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         if (!ReferenceEquals(owner, run))
         {
             ClearModels(); previousModelTime = game.World.Events.Elapsed;
-            periodic?.Dispose(); manaRecovery?.Dispose(); transport?.ClearExactShields();
+            periodic?.Dispose(); transport?.ClearExactShields();
             owner = run;
             ActivateDirectHitSettlement();
             healingProbeReserved = false; healingValidation = null;
             encounterIncomingArm = null; encounterIncomingValidation = null; encounterIncomingBridge = null;
-            playerMana = null; playerManaQuotes.Clear(); playerManaResults.Clear();
-            npcStates.Clear(); activeNpcPlans.Clear(); periodicPlayerOwnership.Clear(); reportedGaps.Clear(); pendingVitals.Clear(); previousManaTime = game.World.Events.Elapsed;
-            adloquiumResponses.Clear();adloquiumResults.Clear();
+            reportedGaps.Clear(); pendingVitals.Clear();
             transport = new(game.World, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread,
-                () => ReferenceEquals(owner, game.LastRun) && !run.Ended && !run.Paused && game.Mode == SessionMode.Local &&
+                () => ReferenceEquals(owner, game.LastRun) && !run.Ended && !run.Paused && (game.Mode == SessionMode.Local || RoomCombatHost) &&
                     (ZoneControl.Current?.IsContained == true || Natives.Zone?.IsActive == true))
             {
                 ObserveRegisteredSummonerPet = DragonsongFight,
@@ -503,11 +429,7 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
             ConfigureResurrectionFeedback(transport);
             settlement = new(npcCatalog, transport);
             periodic = new(transport, Retain);
-            periodicPhase = game.World.Rng.NextDouble() * CombatPeriodicDefinitions.ReferenceTickIntervalSeconds;
             dragonsongCombat = DragonsongFight ? new(this, ordinaryDecisionBudget: 1) : null;
-            manaRecovery = game.ActiveScenario is DsrScenario||DragonsongFight?new(game.World, bot => !liveJobModels.ContainsKey(bot) && !activeNpcPlans.ContainsKey(bot) && transport.TryBind(bot, out _)):null;
-            resolver = new(new CombatResolutionService(catalog, transport), BuildRequest, Retain);
-            adloquium = new(catalog,transport);
             if(game.ActiveScenario is DsrScenario||DragonsongFight)
                 foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())pendingVitals.Add(bot);
         }
@@ -518,6 +440,20 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         return true;
     }
 
+    // RunStarted precedes the first scheduled formation and player input. Publish both
+    // sides of ownership together, and refresh them if the transport becomes ready later.
+    private void PublishDragonsongOwnership()
+    {
+        if (AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { } fight)
+        {
+            var selected = DragonsongFight && directHitsEnabled && ConfirmedPracticeProfile is { Level: 90 };
+            if (selected && dragonsongCombat != null) fight.SourceOwnsActions = OwnsRequiredActions;
+            fight.SourceOwnsP6Healing = selected;
+            fight.SourceOwnsP1Support = selected;
+            fight.BenchmarkPlayer = selected ? game.Player : null;
+        }
+    }
+
     public void Tick()
     {
         if (game.EdenParty is { } eden)
@@ -525,24 +461,24 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
             eden.RequestPlayerInput = PlayerAiEnabled && !game.Paused && game.Mode == SessionMode.Local &&
                 ZoneControl.Current?.IsContained == true && Natives.UserActions.Enabled ?
                 (action, player, target, _) => SubmitPlayerPartyAbility(action, player, target)?.Accepted == true : null;
+            eden.OwnsSteeredRequest = eden.RequestPlayerInput == null ? null : OwnsSteeredRequest;
+            eden.ReadPlayerGcdRemaining = eden.RequestPlayerInput == null ? null : ReadPlayerGcdRemaining;
+            eden.RequestPlayerField = eden.RequestPlayerInput == null ? null : SubmitEdenPlayerField;
+            eden.DragoonAiActive = eden.RequestPlayerInput != null && game.Player?.Proxy?.ClassJob == 22 &&
+                Plugin.ObjectTable.LocalPlayer is { Level: 100 } local && local.ClassJob.RowId == 22;
+            if (eden.DragoonAiActive) TickEdenDragoon(eden);
             return;
         }
         if (!EnsureOwner())
         {
             if (owner == null || owner.Ended || !ReferenceEquals(owner, game.LastRun))
-            { ClearModels(); periodic?.Dispose(); manaRecovery?.Dispose(); transport?.ClearExactShields(); }
+            { ClearModels(); periodic?.Dispose(); transport?.ClearExactShields(); }
             // Standalone Eden mechanics own their navigation without a party combat model.
             if (PlayerAiEnabled && !(game.Mode == SessionMode.Local && game.Zone == Scenarios.Fru.FruZone.Instance &&
                 game.ActiveScenario != null && !game.Paused)) game.Player?.StopMoving();
             return;
         }
-        if (AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { } fight)
-        {
-            var selected = DragonsongFight && directHitsEnabled && ConfirmedPracticeProfile is { Level: 90 };
-            fight.SourceOwnsP6Healing = selected;
-            fight.SourceOwnsP1Support = selected;
-            fight.BenchmarkPlayer = selected && PracticeJobOverride.Current is { OwnsActualDsr: false } ? game.Player : null;
-        }
+        PublishDragonsongOwnership();
         // The run can seat its NPC party after RunStarted (the fake host does this one frame later,
         // and the live client can replace a late doppel). Keep newly visible seats in the vitals
         // queue so the source model is initialized instead of remaining permanently idle.
@@ -559,6 +495,8 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
             {
                 var party = game.World.Party.AllMembers().Select(member =>
                 {
+                    if (RoomCombatHost && member is SimNetworkPuppet puppet)
+                        return Plugin.Multiplayer.RemoteJobModel(puppet) ?? throw new InvalidOperationException($"No room job session for {puppet.DisplayName}.");
                     var model = member is SimPartyNpc bot ? liveJobModels.GetValueOrDefault(bot) :
                         ReferenceEquals(member, playerModelActor) ? playerModel : null;
                     if (model == null || !transport!.TryBind(member, out var token) || token != model.SourceActor)
@@ -580,24 +518,16 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         var inputsStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         TickPlayerAi(now);
         periodic!.Tick(now);
-        manaRecovery?.Tick();
         var decisionsStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         // An ordinary decision can query a job's action rows (17-33ms in the interpreted engine); keep it off
         // the frame that advanced every model, and to one a frame (in-game timings, 2026-11-13).
-        if (DragonsongFight) dragonsongCombat?.Update(game.World, ordinaryDecisions: !modelsAdvancedThisFrame);
+        if (DragonsongFight) dragonsongCombat?.Update(game.World, ordinaryDecisions: !modelsAdvancedThisFrame || IsP1Preparing);
         var finished = System.Diagnostics.Stopwatch.GetTimestamp();
         if (System.Diagnostics.Stopwatch.GetElapsedTime(modelsStarted, finished).TotalMilliseconds >= 16 && Environment.TickCount64 >= nextCombatTimingReport)
         {
             nextCombatTimingReport = Environment.TickCount64 + 5000;
             DiagnosticLog.Warn($"[CombatTick] Models {System.Diagnostics.Stopwatch.GetElapsedTime(modelsStarted, inputsStarted).TotalMilliseconds:F2}ms; player/periodic {System.Diagnostics.Stopwatch.GetElapsedTime(inputsStarted, decisionsStarted).TotalMilliseconds:F2}ms; NPC decisions {System.Diagnostics.Stopwatch.GetElapsedTime(decisionsStarted, finished).TotalMilliseconds:F2}ms.");
         }
-        if(game.ActiveScenario is not DsrScenario&&!DragonsongFight)return;
-        var ticks = NpcOrdinaryState.SharedManaTicks(previousManaTime, now, 3);
-        previousManaTime = now;
-        if (ticks <= 0) return;
-        foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())
-            if (!bot.Dead && !liveJobModels.ContainsKey(bot) && NpcCombatPresets.TryGet(bot.ClassJob, out var preset) && preset != null)
-                bot.RestoreMana(checked((uint)(ticks * NpcOrdinaryState.ManaPerCombatTick(preset))));
     }
 
     private long nextCombatTimingReport;
@@ -609,9 +539,12 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
             if (!NpcCombatPresets.TryGet(bot.ClassJob, out var preset) || preset is not { MaxHealth: > 0 })
             { pendingVitals.Remove(bot); continue; }
             if (CurrentNpcPartyPreset(preset) is not { } composed) continue;
+            var targetMaxHealth = DragonsongFight && directHitsEnabled
+                ? CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset, composed)
+                : composed.MaxHealth;
             preset = composed;
-            var state = TryInitializeNpcVitals(bot, preset.MaxHealth, transport!.TryBind(bot, out _), maximum =>
-                bot.Proxy is BattleCharaProxy native && native.ConfigurePracticeMaxHealth(maximum));
+            var state = TryInitializeNpcVitals(bot, targetMaxHealth, transport!.TryBind(bot, out _), maximum =>
+                bot.Proxy?.ConfigurePracticeMaxHealth(maximum) == true);
             if (state == NpcVitalsInitialization.Pending) continue;
             pendingVitals.Remove(bot);
             if (state == NpcVitalsInitialization.SkippedAfterDamage)
@@ -633,12 +566,6 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         return configure(maximum) ? NpcVitalsInitialization.Complete : NpcVitalsInitialization.Pending;
     }
 
-    private NpcOrdinaryState State(SimPartyNpc source)
-    {
-        if (!npcStates.TryGetValue(source, out var state)) npcStates.Add(source, state = new());
-        return state;
-    }
-
     private void ReportNpcGap(SimPartyNpc source, SimCharacter target, uint actionId, string gap)
     {
         if (!reportedGaps.Add(source.EntityId + ":" + actionId + ":" + gap)) return;
@@ -655,191 +582,44 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
 
     private static byte DeliveryAttackType(uint sheetType, bool magic) => sheetType is >= 1 and <= 6 ? (byte)sheetType : magic ? (byte)5 : (byte)1;
 
-    private NpcOrdinaryPlan PrepareNpcState(SimPartyNpc source, SimCharacter target, NpcCombatPreset preset,
-        CombatPeriodicDefinition? periodicAction = null, NpcHealingAction? healingAction = null)
-    {
-        var relative = source.Position - target.Position;
-        bool? flank = null;
-        if (relative.X * relative.X + relative.Z * relative.Z > .0001f)
-        {
-            var facing = MathF.Abs(MathF.IEEERemainder(MathF.Atan2(relative.X, relative.Z) - target.Rotation, MathF.PI * 2));
-            flank = facing >= MathF.PI / 4 && facing <= MathF.PI * .75f;
-        }
-        return State(source).Prepare(preset, checked((int)source.Proxy!.MaxMana), game.World.Events.Elapsed, flank, periodicAction, healingAction);
-    }
-
     public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
     {
         plan = null;
-        if(ReferenceEquals(world,game.World)&&EnsureOwner()&&CombatJobCatalog.Find(source.ClassJob)!=null)
-            return TryPrepareModelSupport(source,preset,out plan);
-        if (!ReferenceEquals(world, game.World) || !EnsureOwner() || source.ClassJob != preset.JobId || source.Proxy is not { MaxMana: 10000 } ||
-            preset.JobId is not (24 or 28) || manaRecovery?.IsBusy(source) == true || activeNpcPlans.ContainsKey(source) ||
-            !transport!.TryBind(source, out var from)) return false;
-        var targets = new List<NpcHealingTarget<SimCharacter>>();
-        foreach (var member in world.Party.AllMembers())
-            if (member.Proxy is { } proxy && transport.TryBind(member, out var to))
-                targets.Add(new(member, proxy.Health, proxy.MaxHealth, !member.Dead, true, true,
-                    periodic!.NeedsRefresh(from!, to!, 158, world.Events.Elapsed)));
-        var decision = NpcHealingPolicy.Select(preset.JobId, preset.Profile.Level, true, targets, new(.6m, 1000));
-        if (decision.Target is not { } target || !KnownModifiers(source, target) || !transport.TryBind(target, out var targetToken)) return false;
-        NpcHealingAction? heal = null;
-        CombatPeriodicDefinition? hot = null;
-        if (decision.Kind == NpcHealingKind.Direct)
-        {
-            if (!NpcHealingPolicy.TryGet(preset.JobId, preset.Profile.Level, out heal)) return false;
-        }
-        else if (decision.Kind != NpcHealingKind.Periodic ||
-            !CombatPeriodicDefinitions.TryGet(decision.ActionId, preset.JobId, preset.Profile.Level, out hot, out _)) return false;
-        var ordinary = PrepareNpcState(source, target, preset, hot, heal);
-        if (!ordinary.Supported || !Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(ordinary.ActionId, out var row)) return false;
-        var range = NpcActionRange(source,row.Range);
-        if (range == null) return false;
-        if (System.Numerics.Vector3.Distance(source.Position, target.Position) <= range + source.HitboxRadius + target.HitboxRadius)
-        {
-            CombatResolutionResult result;
-            var accepted = hot != null
-                ? periodic!.Prepare(NpcPeriodicRequest(from!, targetToken!, source, target, preset, ordinary, Guid.NewGuid()), out result) != null
-                : settlement!.Prepare(NpcRequest(from!, targetToken!, source, target, preset, ordinary, Guid.NewGuid(), row), out result) != null;
-            if (!accepted) { ReportNpcGap(source, target, ordinary.ActionId, result.Reason); return false; }
-        }
-        plan = new(target, new(ordinary.CastMilliseconds / 1000f, ordinary.RecastMilliseconds / 1000f,
-            checked((uint)ordinary.ManaCost), range.Value, ordinary.ActionId, ordinary));
-        return true;
+        return ReferenceEquals(world, game.World) && EnsureOwner() && CombatJobCatalog.Find(source.ClassJob) != null &&
+            TryPrepareModelSupport(source, preset, out plan);
     }
 
     public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
     {
         plan = null;
-        if (!ReferenceEquals(world, game.World) || !EnsureOwner() || source.ClassJob != preset.JobId || source.Proxy == null ||
-            manaRecovery?.IsBusy(source) == true || activeNpcPlans.ContainsKey(source)) return false;
-        if (CombatJobCatalog.Find(source.ClassJob)!=null) return TryPrepareModel(source, target, preset, out plan);
-        if (!transport!.TryBind(source, out var sourceToken) || !transport.TryBind(target, out var targetToken) || source.Proxy.MaxMana != 10000) return false;
-        CombatPeriodicDefinition? dot = null;
-        var dotAction = preset.JobId switch { 24 => 16532u, 28 => 16540u, _ => 0u };
-        if (CombatPeriodicDefinitions.TryGet(dotAction, preset.JobId, 90, out var candidate, out _) &&
-            periodic!.NeedsRefresh(sourceToken!, targetToken!, candidate!.StatusId, world.Events.Elapsed)) dot = candidate;
-        var ordinary = PrepareNpcState(source, target, preset, dot);
-        if (!ordinary.Supported)
-        {
-            if (ordinary.BardPlan?.Reason != "Neither BRD lane is ready.") ReportNpcGap(source, target, ordinary.ActionId, ordinary.Reason);
-            return false;
-        }
-        if (dot == null)
-        {
-            NpcOrdinaryState.TryGetFallbackSpec(ordinary, out var spec, out _);
-            if (spec == null) npcCatalog.TryGet(ordinary.ActionId, out spec);
-            if (spec is not { Effects.Length: 1 } || spec.Effects[0].Kind != CombatEffectKind.Damage)
-            { ReportNpcGap(source, target, ordinary.ActionId, "No source-backed ordinary NPC damage definition is available."); return false; }
-        }
-        if (!Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(ordinary.ActionId, out var row)) return false;
-        if (!KnownModifiers(source, target)) return false;
-        var range = NpcActionRange(source,row.Range);
-        if (range == null) return false;
-        if (System.Numerics.Vector3.Distance(source.Position, target.Position) <= range + source.HitboxRadius + target.HitboxRadius)
-        {
-            CombatResolutionResult result;
-            var supported = dot == null
-                ? settlement!.Prepare(NpcRequest(sourceToken!, targetToken!, source, target, preset, ordinary, Guid.NewGuid(), row), out result) != null
-                : periodic!.Prepare(NpcPeriodicRequest(sourceToken!, targetToken!, source, target, preset, ordinary, Guid.NewGuid()), out result) != null;
-            if (!supported)
-            { ReportNpcGap(source, target, ordinary.ActionId, result.Reason); return false; }
-        }
-        plan = new(ordinary.CastMilliseconds / 1000f, ordinary.RecastMilliseconds / 1000f, checked((uint)ordinary.ManaCost), range.Value, ordinary.ActionId, ordinary);
-        return true;
+        return ReferenceEquals(world, game.World) && EnsureOwner() && source.ClassJob == preset.JobId && source.Proxy != null &&
+            CombatJobCatalog.Find(source.ClassJob) != null && TryPrepareModel(source, target, preset, out plan);
     }
 
     public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
-    {
-        if (modelPlans.TryGetValue(plan, out var model))
-            return ReferenceEquals(world, game.World) && EnsureOwner() && model.Source == source && source.ClassJob == preset.JobId && BeginModel(source,plan);
-        if (!ReferenceEquals(world, game.World) || !EnsureOwner() || source.ClassJob != preset.JobId ||
-            activeNpcPlans.ContainsKey(source) || manaRecovery?.IsBusy(source) == true ||
-            plan.NumericPlan is not { } numeric || numeric.ActionId != plan.ActionId || !State(source).MarkStarted(numeric)) return false;
-        activeNpcPlans[source] = numeric;
-        return true;
-    }
+        => modelPlans.TryGetValue(plan, out var model) && ReferenceEquals(world, game.World) && EnsureOwner() &&
+           model.Source == source && source.ClassJob == preset.JobId && BeginModel(source, plan);
 
     public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan)
     {
-        if (modelPlans.ContainsKey(plan)) { CancelModel(source,plan); return; }
-        if (plan.NumericPlan is { } numeric && npcStates.TryGetValue(source, out var state)) state.CancelStarted(numeric);
-        if (activeNpcPlans.TryGetValue(source, out var current) && ReferenceEquals(current, plan.NumericPlan)) activeNpcPlans.Remove(source);
+        if (modelPlans.ContainsKey(plan)) CancelModel(source, plan);
     }
 
     public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
-    {
-        if (modelPlans.ContainsKey(plan))
-            return ReferenceEquals(world, game.World) && EnsureOwner() && source.ClassJob == preset.JobId && ResolveModel(source, target, plan);
-        if (plan.NumericPlan is not { Supported: true } numeric || numeric.ActionId != plan.ActionId) return false;
-        try { return ResolveNpc(world, source, target, preset, executionId, numeric); }
-        finally { if (activeNpcPlans.TryGetValue(source, out var current) && ReferenceEquals(current, numeric)) activeNpcPlans.Remove(source); }
-    }
+        => modelPlans.ContainsKey(plan) && ReferenceEquals(world, game.World) && EnsureOwner() &&
+           source.ClassJob == preset.JobId && ResolveModel(source, target, plan);
 
     public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
-    {
-        if(modelPlans.ContainsKey(plan))return ReferenceEquals(world,game.World)&&EnsureOwner()&&source.ClassJob==preset.JobId&&ResolveModel(source,target,plan);
-        if (!world.Party.AllMembers().Any(member => ReferenceEquals(member, target)) ||
-            plan.NumericPlan is not { Supported: true } numeric || numeric.ActionId != plan.ActionId ||
-            numeric.HealingAction == null && numeric.PeriodicAction?.Kind != CombatPeriodicKind.Healing) return false;
-        try { return ResolveNpc(world, source, target, preset, executionId, numeric); }
-        finally { if (activeNpcPlans.TryGetValue(source, out var current) && ReferenceEquals(current, numeric)) activeNpcPlans.Remove(source); }
-    }
+        => modelPlans.ContainsKey(plan) && ReferenceEquals(world, game.World) && EnsureOwner() &&
+           source.ClassJob == preset.JobId && ResolveModel(source, target, plan);
 
-    public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
-        => source.Proxy != null && ResolveNpc(world, source, target, preset, executionId, PrepareNpcState(source, target, preset));
-
-    private bool ResolveNpc(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, NpcOrdinaryPlan ordinary)
-    {
-        if (!ReferenceEquals(world, game.World) || !EnsureOwner() || source.ClassJob != preset.JobId ||
-            !transport!.TryBind(source, out var sourceToken) || !transport.TryBind(target, out var targetToken) ||
-            source.Proxy == null) return false;
-        var state = State(source);
-        if (!ordinary.Supported || ordinary.JobId != preset.JobId || ordinary.Revision != state.Revision ||
-            !Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(ordinary.ActionId, out var row)) return false;
-        CombatResolutionResult result;
-        if (ordinary.PeriodicAction != null)
-        {
-            var request = NpcPeriodicRequest(sourceToken!, targetToken!, source, target, preset, ordinary, executionId);
-            var plan = periodic!.Prepare(request, out result);
-            if (plan != null) result = periodic.Apply(plan, world.Events.Elapsed);
-            else Retain(result);
-        }
-        else
-        {
-            result = settlement!.Resolve(NpcRequest(sourceToken!, targetToken!, source, target, preset, ordinary, executionId, row));
-            Retain(result);
-        }
-        var committed = result.State == "applied" && state.Commit(ordinary, world.Events.Elapsed);
-        if (committed && ordinary.ManaOnApplication > 0)
-            source.RestoreMana(checked((uint)ordinary.ManaOnApplication));
-        if (!committed) state.CancelStarted(ordinary);
-        return committed;
-    }
-
-    private CombatResolutionRequest NpcRequest(CombatActorToken sourceToken, CombatActorToken targetToken,
-        SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, NpcOrdinaryPlan ordinary, Guid executionId, Lumina.Excel.Sheets.Action row)
-    {
-        var formula = ordinary.HealingAction != null ? CombatResolutionFormula.Level90DirectHealing :
-            preset.Action.Formula == DirectFormula.PhysicalDamage ? CombatResolutionFormula.PhysicalDamage : CombatResolutionFormula.CasterDamage;
-        var modifiers = KnownModifiers(source, target);
-        NpcOrdinaryState.TryGetFallbackSpec(ordinary, out var definition, out _);
-        return new(executionId, sourceToken, targetToken, ordinary.ActionId, ordinary.Profile,
-            new Dictionary<uint, int> { [68] = (int)preset.JobId, [72] = 90 }, formula,
-            new(modifiers, (ordinary.ActionOverride?.Scope ?? preset.Action.Scope) + "; only reviewed neutral statuses; no random critical/direct-hit model",
-                ExtraDamageMultiplier: ordinary.DamageMultiplier, ExtraDamageMultiplierSource: NpcOrdinaryState.SourceRevision),
-            new((ushort)row.RowId, 0, 0, 0, ordinary.HealingAction != null ? (byte)0 : DeliveryAttackType(row.AttackType.RowId, preset.Action.Formula == DirectFormula.CasterDamage),
-                "Reference NPC single-target delivery; inherited weapon subtype uses physical/magic classification, exact subtype and timing uncalibrated",
-                ordinary.ActiveComboActionId != 0 ? CombatComboMarker.Continuation : CombatComboMarker.Starter),
-            new(row.CanTargetAlly, NpcActionRange(source,row.Range), "Installed CN Action plus actual source NPC preset Item range"),
-            ExclusiveResponseOwnership: true, ActiveComboActionId: ordinary.ActiveComboActionId, NpcActionDefinition: definition);
-    }
+    public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => false;
 
     private CombatNumericProfile? PlayerNumericProfile(bool practiceActive, PracticeJobProfile? confirmed, CombatNumericProfile? captured)
     {
         if (practiceActive && directHitsEnabled && DragonsongFight && confirmed is { Level: 90 })
         {
-            if (OwnsJobState && playerModelJob == confirmed.JobId) return playerModel!.BaseNumericProfile;
+            if (OwnsDsrPlayerModel && playerModelJob == confirmed.JobId) return playerModel!.BaseNumericProfile;
             return SelectNumericProfile(true, confirmed, null, CurrentNpcPartyPreset);
         }
         return SelectNumericProfile(practiceActive, confirmed, captured);
@@ -881,107 +661,6 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         return numeric != null;
     }
 
-    private CombatResolutionRequest? BuildRequest(PlayerAction action)
-    {
-        if (transport == null || game.Player is not { } player || player.Proxy == null ||
-            !TryPlayerNumericContext(player, out var numeric, out var selectedGlobals, out var selectedJob, out _)) return null;
-        catalog.TryGet(action.ActionId, out var spec);
-        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>();
-        if (!sheet.TryGetRow(action.ActionId, out var row)) return null;
-        var definition = CombatHealerJobs.Find(player.Proxy.ClassJob);
-        var category = row.ClassJobCategory.Value;
-        var member = definition != null && category.GetType().GetProperty(definition.Category)?.GetValue(category) is true;
-        var secondaryCoverage = JobActions.CoveredSecondaryEffects(action.ActionId, player.Proxy.ClassJob, 90);
-        var rejection = CombatHealerJobs.ActionRejection(player.Proxy.ClassJob, selectedJob, 90,
-            row.IsPlayerAction, member, row.ClassJobLevel, spec, selectedGlobals, secondaryCoverage);
-        if (rejection != null)
-        {
-            if (reportedGaps.Add("player:" + action.ActionId + ":" + rejection))
-                Retain(new(Guid.NewGuid(), "unsupported", rejection, ActionId: action.ActionId, SourceEntityId: player.EntityId));
-            return null;
-        }
-        var target = game.World.Party.AllMembers().Concat(game.World.Children.OfType<SimCharacter>())
-            .FirstOrDefault(actor => actor.GameObjectId.Id == action.TargetId);
-        if (target == null || !transport.TryBind(player, out var sourceToken) || !transport.TryBind(target, out var targetToken)) return null;
-        var kind = spec!.Effects[0].Kind;
-        var formula = kind == CombatEffectKind.Heal ? CombatResolutionFormula.Level90DirectHealing : CombatResolutionFormula.CasterDamage;
-        var role = PlayerCombo.RoleOf(action.ActionId);
-        var marker = role == ComboRole.Continuation ? CombatComboMarker.Continuation : CombatComboMarker.Starter;
-        var unmodified = KnownModifiers(player, target);
-        return new(Guid.NewGuid(), sourceToken!, targetToken!, action.ActionId, numeric, selectedGlobals, formula,
-            new(unmodified, "Explicit ordinary baseline with reviewed numeric-neutral statuses; no critical/direct-hit/random roll model."),
-            new((ushort)action.ActionId, action.ActionId == 190 ? .1f : 0, 0, 0, kind == CombatEffectKind.Heal ? (byte)0 : DeliveryAttackType(row.AttackType.RowId, true),
-                action.ActionId == 190 ? "Observed CN Physick190 ordinary response header" : "Reference single-target client delivery; action/spell id from installed CN Action row", marker),
-            new(row.CanTargetAlly, Range(row.RowId, row.Range), "Installed CN Action target permissions and typed dynamic range"),
-            SourceSequence: action.SourceSequence, ExclusiveResponseOwnership: true, CoveredSecondaryEffects: secondaryCoverage);
-    }
-
-    private static bool KnownModifiers(SimCharacter source, SimCharacter target) =>
-        DsrCombatModifiers.OrdinaryOutgoingContextKnown(source.ActiveStatuses.Select(status => status.StatusId)) &&
-        (target is ISimPartyMember
-            ? DsrCombatModifiers.FriendlyHealingTargetContextKnown(target.ActiveStatuses.Select(status => status.StatusId))
-            : DsrCombatModifiers.OrdinaryTargetContextKnown(target.ActiveStatuses.Select(status => status.StatusId)));
-
-    private CombatPeriodicRequest NpcPeriodicRequest(CombatActorToken sourceToken, CombatActorToken targetToken,
-        SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, NpcOrdinaryPlan ordinary, Guid executionId) =>
-        new(executionId, sourceToken, targetToken, ordinary.PeriodicAction!, ordinary.Profile, preset.SpellSpeed, preset.JobId,
-            new(KnownModifiers(source, target), "Reviewed neutral source/target statuses; reference noncritical periodic snapshot."),
-            new((ushort)ordinary.ActionId, 0, 0, 0, ordinary.PeriodicAction!.Kind == CombatPeriodicKind.Healing ? (byte)0 : (byte)5,
-                "Installed CN periodic action; reference application response and independent periodic presentation."),
-            periodicPhase);
-
-    private CombatPeriodicRequest? BuildPeriodicRequest(PlayerAction action, CombatPeriodicDefinition definition)
-    {
-        if (game.Player is not { Proxy: { } proxy } player ||
-            !TryPlayerNumericContext(player, out var numeric, out var selectedGlobals, out var selectedJob, out var speed) ||
-            selectedJob != proxy.ClassJob || definition.JobId != proxy.ClassJob ||
-            !selectedGlobals.TryGetValue(68, out var job) || job != proxy.ClassJob || !selectedGlobals.TryGetValue(72, out var level) || level != 90 ||
-            action.SourceSequence == 0 || transport == null) return null;
-        if (!Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(action.ActionId, out var row) ||
-            !row.IsPlayerAction || row.ClassJobLevel > 90) return null;
-        var healer = CombatHealerJobs.Find(proxy.ClassJob);
-        var category = row.ClassJobCategory.Value;
-        if (healer == null || category.GetType().GetProperty(healer.Category)?.GetValue(category) is not true) return null;
-        var target = game.World.Party.AllMembers().Concat(game.World.Children.OfType<SimCharacter>())
-            .FirstOrDefault(actor => actor.GameObjectId.Id == action.TargetId);
-        if (target == null || !KnownModifiers(player, target) || !transport.TryBind(player, out var from) || !transport.TryBind(target, out var to)) return null;
-        if (numeric == null || speed == null) return null;
-        return new(Guid.NewGuid(), from!, to!, definition, numeric, speed.Value, proxy.ClassJob,
-            new(true, PracticeOverrideActive ? "Explicit local practice benchmark job90/SPS; not original account equipment; reviewed neutral periodic snapshot." : "Actual captured healer job/level/SPS and reviewed neutral statuses; reference periodic snapshot."),
-            new((ushort)action.ActionId, 0, 0, 0, definition.Kind == CombatPeriodicKind.Healing ? (byte)0 : (byte)5,
-                "Installed CN periodic action and actual player SourceSequence; application timing remains reference."),
-            periodicPhase, action.SourceSequence);
-    }
-
-    private sealed class PreparedPeriodic(CombatPeriodicResolutionService service, CombatPeriodicApplicationPlan plan,
-        Func<double> now, Action<PlayerActionResponseDisposition> retain) : IPreparedPlayerActionResponse
-    {
-        private PlayerActionResponseDisposition? result;
-        public PlayerActionResponseDisposition Commit()
-        {
-            if (result is { } previous) return previous;
-            var applied = service.Apply(plan, now());
-            result = applied.ResponseEmissionStarted ? applied.State == "applied" ? PlayerActionResponseDisposition.Owned : PlayerActionResponseDisposition.Uncertain
-                : PlayerActionResponseDisposition.Fallback;
-            if (applied.ResponseEmissionStarted) retain(result.Value);
-            return result.Value;
-        }
-    }
-
-    private sealed class RetainedPeriodic(PlayerActionResponseDisposition disposition) : IPreparedPlayerActionResponse
-    { public PlayerActionResponseDisposition Commit() => disposition; }
-
-    private sealed class PreparedPlayerMana(Func<PlayerActionResponseDisposition> commit) : IPreparedPlayerActionResponse
-    {
-        private PlayerActionResponseDisposition? result;
-        public PlayerActionResponseDisposition Commit()
-        {
-            if (result is { } retained) return retained;
-            result = PlayerActionResponseDisposition.Uncertain;
-            return (result = commit()).Value;
-        }
-    }
-
     private void Retain(CombatResolutionResult result)
     {
         if (results.Count == 64) results.Dequeue();
@@ -992,7 +671,7 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
     public void Dispose()
     {
         ClearModels();
-            periodic?.Dispose(); manaRecovery?.Dispose(); transport?.ClearExactShields();
+        periodic?.Dispose(); transport?.ClearExactShields();
         game.RunStarting -= ConfigureDragonsongPreparation;
         game.RunStarted -= OnRunStarted;
         game.InstanceExited -= ClearNextRunNpcAi;
@@ -1005,8 +684,7 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
         ClearNextRunNpcAi();
         if (Natives.UserActions is UserActions actions && ReferenceEquals(actions.DirectResponseResolver, this)) actions.DirectResponseResolver = null;
         game.World.PrepareEnemyDamageAbsorption = null;
-        owner = null; transport = null; resolver = null; settlement = null; profile = null; globals.Clear(); npcStates.Clear(); activeNpcPlans.Clear(); periodicPlayerOwnership.Clear(); reportedGaps.Clear(); pendingVitals.Clear();
-        adloquium=null;adloquiumResponses.Clear();adloquiumResults.Clear();
+        owner = null; transport = null; settlement = null; profile = null; globals.Clear(); reportedGaps.Clear(); pendingVitals.Clear();
     }
 }
 

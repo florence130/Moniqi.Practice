@@ -1,0 +1,58 @@
+[
+  {
+    "Path": "upstream\\LICENSE.md",
+    "Sha256": "8D56B405468AAD11F87AB5763F901E276E08D9646FF5C8481B1762B6B789E9ED"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Core\\Game\\EventScheduler.cs",
+    "Sha256": "7358AF6B067977B6F6021C3823751E4FB088A5515D056A6653BE81443B5879D5"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Core\\Game\\ScenarioSession.cs",
+    "Sha256": "BAE8B1EEBA4DB978182C4601AC9659A3ED7084FB24884823E01F0F9E5FCD12DC"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Core\\Game\\Ai\\AiManager.cs",
+    "Sha256": "8E9D0A1A285AA53704752A1F9BA9102C725076F31A676EE3579C0A2EF7951681"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Core\\Map\\MapController.cs",
+    "Sha256": "F9CB4053903C8210676D2988A006518B3F0DCCEDF5EE7885A299E6BA8DA5CF38"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Scenarios\\ScenarioCatalog.cs",
+    "Sha256": "F118B0113420BAD2F06E5EA398A589875DEFF8C782D46AE39D812FC1E24E38EC"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Scenarios\\Fru\\P2DiamondDust\\FruP2DiamondDustScenario.cs",
+    "Sha256": "29BCA6535FD4B75F2539DBB7D43E1A17C7340DB736DDA0DB172483F79C830AB6"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Scenarios\\Ucob\\P5Exaflares\\UcobP5ExaflaresAi.cs",
+    "Sha256": "8845950FEC7028E0CCC82574BC979460133EE73E8B03A88E8B655DCEF7DEA320"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Scenarios\\Ucob\\P5Exaflares\\UcobP5ExaflaresScenario.cs",
+    "Sha256": "59AF403E536F1E3BE7FB7DCECE2C3C9292B5C187D94CFC9C2AC762D288CF7A66"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Scenarios\\Umad\\UmadP5ForsakenNull.cs",
+    "Sha256": "C465CD3075C057BD954C9B5C1768E678AD6D42B32E670E1D3BE17D7F667753FC"
+  },
+  {
+    "Path": "upstream\\AnoMech\\Scenarios\\Umad\\UmadZone.cs",
+    "Sha256": "539E4A521E5FD1ABDC5932E022E98D95E596121A548895E0C01639FCDF54B5DD"
+  },
+  {
+    "Path": "upstream\\tests\\AnoMech.Tests\\AnoMech.Tests.csproj",
+    "Sha256": "AE9F886FC511E356901FB7A39C35030996A8EE4678643D2BB03EE9FD6D369C94"
+  },
+  {
+    "Path": "upstream\\tests\\AnoMech.Tests\\Scenarios\\Ucob\\P5Exaflares\\UcobP5ExaflaresScenarioTests.cs",
+    "Sha256": "A17126187472363BA997CDA7BD39FB1D85E2CAE19FE22D5A6973C5BDDF5C7260"
+  },
+  {
+    "Path": "upstream\\tests\\AnoMech.Tests\\Support\\ScenarioRun.cs",
+    "Sha256": "2F75D454C5D5880F5837DDA9599578BFA401AD6B5713F5A10408740EB16D3B70"
+  }
+]

@@ -1,0 +1,115 @@
+{
+  "AstrologianCard": {
+    "None": 0,
+    "Balance": 1,
+    "Bole": 2,
+    "Arrow": 3,
+    "Spear": 4,
+    "Ewer": 5,
+    "Spire": 6,
+    "Lord": 7,
+    "Lady": 8
+  },
+  "AstrologianDraw": {
+    "Astral": 0,
+    "Umbral": 1
+  },
+  "DanceStep": {
+    "Finish": 0,
+    "Emboite": 1,
+    "Entrechat": 2,
+    "Jete": 3,
+    "Pirouette": 4
+  },
+  "EnochianFlags": {
+    "None": 0,
+    "Enochian": 1,
+    "Paradox": 2
+  },
+  "KaeshiAction": {
+    "Higanbana": 1,
+    "Goken": 2,
+    "Setsugekka": 3,
+    "Namikiri": 4
+  },
+  "SenFlags": {
+    "None": 0,
+    "Setsu": 1,
+    "Getsu": 2,
+    "Ka": 4
+  },
+  "SongFlags": {
+    "None": 0,
+    "MagesBallad": 1,
+    "ArmysPaeon": 2,
+    "WanderersMinuet": 3,
+    "MagesBalladLastPlayed": 4,
+    "ArmysPaeonLastPlayed": 8,
+    "WanderersMinuetLastPlayed": 12,
+    "MagesBalladCoda": 16,
+    "ArmysPaeonCoda": 32,
+    "WanderersMinuetCoda": 64
+  },
+  "AetherFlags": {
+    "None": 0,
+    "Aetherflow1": 1,
+    "Aetherflow2": 2,
+    "Aetherflow": 3,
+    "PhoenixPrimed": 4,
+    "SolarBahamutFirstPrimed": 8,
+    "SolarBahamutSecondPrimed": 12,
+    "IfritReady": 32,
+    "TitanReady": 64,
+    "GarudaReady": 128
+  },
+  "BeastChakraType": {
+    "None": 0,
+    "OpoOpo": 1,
+    "Raptor": 2,
+    "Coeurl": 3
+  },
+  "NadiFlags": {
+    "Lunar": 1,
+    "Solar": 2
+  },
+  "CanvasFlags": {
+    "Pom": 1,
+    "Wing": 2,
+    "Claw": 4,
+    "Maw": 8,
+    "Weapon": 16,
+    "Landscape": 32
+  },
+  "CreatureFlags": {
+    "Pom": 1,
+    "Wings": 2,
+    "Claw": 4,
+    "MooglePortait": 16,
+    "MadeenPortrait": 32
+  },
+  "DreadCombo": {
+    "Dreadwinder": 1,
+    "HuntersCoil": 2,
+    "SwiftskinsCoil": 3,
+    "PitOfDread": 4,
+    "HuntersDen": 5,
+    "SwiftskinsDen": 6
+  },
+  "SerpentCombo": {
+    "DeathRattle": 1,
+    "LastLash": 2,
+    "FirstLegacy": 3,
+    "SecondLegacy": 4,
+    "ThirdLegacy": 5,
+    "FourthLegacy": 6
+  },
+  "BeastmasterAffinity": {
+    "None": 0,
+    "Volant": 1,
+    "Rampant": 2,
+    "Durant": 3,
+    "Eldritch": 4,
+    "Sunstrider": 5,
+    "Moonstalker": 6
+  }
+}

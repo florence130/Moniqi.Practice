@@ -12,6 +12,16 @@ internal sealed partial class FruPartyCombat
 {
     private float nextFairyScan, nextFairyCast, nextEosRequest;
     private bool enteredWithFairy;
+    private (SimCharacter Target, SimEnemy Pet, DamageEventContext Context, float Due, uint Amount)? pendingFairyHeal;
+
+    private ulong ExpectedStackHealth(SimCharacter actor, float snapshot)
+    {
+        ulong health = actor.Health;
+        if (pendingFairyHeal is { } heal && ReferenceEquals(actor, heal.Target) && heal.Due <= snapshot &&
+            heal.Context == world.DamageContext && heal.Pet.IsActive && heal.Pet.IsAlive())
+            health = Math.Min((ulong)actor.MaxHealth, health + heal.Amount);
+        return health + actor.ConfirmedShieldHp;
+    }
 
     private void TickScholarFairy(float now)
     {
@@ -38,12 +48,15 @@ internal sealed partial class FruPartyCombat
         {
             var rng = world.Stream("fru100.scholar.fairy.healing");
             var rolls = CombatHealingRolls.Draw(rng.NextDouble);
-            var finish = transport.ReleaseEdenFairyHeal(model.SourceActor, pet, recipient!, action, rolls);
+            var finish = transport.ReleaseEdenFairyHeal(model.SourceActor, pet, recipient!, action, rolls, out var amount);
             if (finish == null) return;
             nextFairyCast = now + 3f;
             // 6MaK1w4hXbt3cZvQ/6, cast -> heal median of 152 Embraces and 27 Seraphic Veils.
-            world.Events.AddUnowned(action == 802 ? .624f : 1.026f, () =>
+            var delay = action == 802 ? .624f : 1.026f;
+            pendingFairyHeal = (target, pet, context, now + delay, amount);
+            world.Events.AddUnowned(delay, () =>
             {
+                pendingFairyHeal = null;
                 if (disposed || !current() || context != world.DamageContext ||
                     encounter.CombatPhase is EdenPhase.Clear or EdenPhase.Wipe or EdenPhase.StagePracticeComplete) return;
                 var receipt = finish();

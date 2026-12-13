@@ -1,0 +1,101 @@
+{
+  "Scope": "P2 Strength of the Ward first eight-knight arrival and warp presentation. Independent package35 snapshot only; no main compiled inputs changed.",
+  "Primary": {
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "File": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+    "Nodes": "27.62 SpawnKnightRing;28.73 Strength cast;35.76 untargetable;35.82 KnightsWarpOut. SpawnKnightRing uses radius8 and the eight exact identities/bearings below, playing KnightAppear4562. KnightsWarpOut plays WarpStart7737 on those original actors.",
+    "Lineup": [
+      {
+        "Oid": "315A",
+        "NameId": 3637,
+        "Bearing": 0
+      },
+      {
+        "Oid": "315B",
+        "NameId": 3638,
+        "Bearing": 45
+      },
+      {
+        "Oid": "3158",
+        "NameId": 3635,
+        "Bearing": 90
+      },
+      {
+        "Oid": "315D",
+        "NameId": 3641,
+        "Bearing": 135
+      },
+      {
+        "Oid": "313A",
+        "NameId": 3639,
+        "Bearing": 180
+      },
+      {
+        "Oid": "315C",
+        "NameId": 3640,
+        "Bearing": 225
+      },
+      {
+        "Oid": "3139",
+        "NameId": 3634,
+        "Bearing": 270
+      },
+      {
+        "Oid": "3159",
+        "NameId": 3636,
+        "Bearing": 315
+      }
+    ]
+  },
+  "LocalResources": {
+    "Evidence": "Builds/DsrWardRing20261026/local-resource-proof.json",
+    "Version": "CN2026.10.06.0000.0000",
+    "Models": "All eight original BNpcBase rows map to ModelChara3268/type2/model1054. Existing reviewed native appearance/equipment handling is reused.",
+    "Appear": {
+      "Id": 4562,
+      "Path": "chara/action/mon_sp/d1054/show/mon_sp002.tmb",
+      "Bytes": 754,
+      "Sha256": "E48D6E308E154438361C6BE705E3059A2E12A4EE7DF3DA11A7128911E56CDCD7"
+    },
+    "Warp": {
+      "Id": 7737,
+      "Path": "chara/action/warp/warp_start.tmb",
+      "Bytes": 154,
+      "Sha256": "0865159C15BEB1AC0B4D544233A9B0543FE59A7881557EAAA7A9E4EDF3535554"
+    }
+  },
+  "RehearsalMapping": {
+    "ShowAt": "Existing25555cast25.0 minus primary1.11lead =23.89.",
+    "WarpAt": "Existing same-group untargetable32.1 plus primary0.06 =32.16.",
+    "Lifetime": "Each already-shown original actor receives7737once. Finite readable native playback must first be observed present, then absent, to establish completion. Unknown/unreadable/NaN/not-yet-started playback is not treated as finished. At existing same-group LightningStorm35.7 the introduction hands off and retires remaining introduction owners. This is an explicit known mechanic boundary, not a measured retail warp duration.",
+    "NotImported": "The source's0.8scheduled visibility write is not copied or claimed a measured TMB length. No new timer, arbitrary hidden flag, pose relocation or retail absolute clock is introduced."
+  },
+  "Ownership": {
+    "Actors": "Eight untargetable EnemyListNever presentation actors. Creation requires the existing live original BossP2; once-only allocation and each actor's native model readiness precede4562. Offscreen readiness is allowed. An actor not shown before warp is retired without a late pop-in. A dead actor is not replaced or given a later warp.",
+    "Isolation": "The ring is excluded from Encounter.Actors, FriendlyCombatActors and party recipients. It emits no damage action, modifies no HP, target, geometry, failure rule, RNG or original Boss position/facing, and does not affect phase completion. Later charge/tower sources are not silently substituted with these presentation actors.",
+    "Cleanup": "Natural phase completion, jump, restart and leave clear every owned actor and reset submission/observation state. Missing the entire appearance window cannot spawn an old ring. WardSceneSnapshot is pure logical readback; it submits nothing."
+  },
+  "Validation": {
+    "Snapshot": "Builds/DsrWardRing20261026/source-snapshot",
+    "Tests": "12new Ward scene cases cover two seeds/exact identities/positions/facing/once-only requests, async/offscreen readiness, unavailable/NaN/not-started readback, observed completion, dead-owner no replacement, four run boundaries and an entirely skipped window.",
+    "Compatibility": "The separate previously frozen P2BossVisuals three-file batch is overlaid only into this isolated test snapshot. The UltimateEnd scene fixture scopes4562rows to its own156.13window, preserving its one-per-original-knight assertion across early-ring entity-ID reuse. No prior frozen original is modified.",
+    "Artifact": "Builds/DsrWardRing20261026/results/ward-ring-boss-compatible-final-76.trx",
+    "Manifest": "Builds/DsrWardRing20261026/frozen-dsr-inputs.json",
+    "Result": "76/76passed:12new Ward +64existing P2BossVisual/UltimateEnd/knightownership/nativepresentation/persistent-tear"
+  },
+  "Limits": [
+    "Actual native eight original3268/r8models,4562/7737consumption and owned cleanup are now measured package37. Fake rows and Submitted flags alone remain requests; pixels/audio and next-batch warp-in/cast ownership remain separate acceptance work.",
+    "No rendered-pixel or audible acceptance is claimed; computer use remains stopped.",
+    "Original Boss first-trio warp and later eight-knight charge/placement/warp-in actor ownership are outside this bounded introduction batch. Existing later mechanics and geometry remain unchanged."
+  ],
+  "MeasuredPackage37": {
+    "Runtime": "b58b3302-b0e2-4a0c-9be9-b08cdfbc6391",
+    "Evidence": "Evidence/native-online/phase-readback-P2Thordan-20261026T1054236823549Z",
+    "Audits": [
+      "ward-ring-native-audit.json",
+      "ward-ring-summary-audit.json"
+    ],
+    "Scope": "Protected1xP2presentation, not a normal clear",
+    "Observation": "Sample015t24.77975all8original3268/r8actors have actual4562timeline;sample025-027t32.71/33.39/34.11all8have actual7737and productionObservedWarpStart8;sample028t34.92all8inactive/native0beforeknown35.7handoff. NoNPCsourcefault. Root normal leave restoresoriginalSCH28/protectionfalse/speed1/pendingfalse. This measures native holders/playback/cleanup; pixels/audio remain unaccepted."
+  }
+}

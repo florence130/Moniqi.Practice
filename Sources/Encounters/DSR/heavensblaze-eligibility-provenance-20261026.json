@@ -1,0 +1,26 @@
+{
+  "Scope": "Restore the original P1 HolyShieldBash-target exclusion from Heavensblaze, within the unchanged fixed-target rehearsal profile.",
+  "PrimarySource": "Sources/DSR/DSW1/Heavensblaze.cs: Heavensblaze.OnEventCast observes HolyShieldBash.MainTargetID and sets that exact party slot in every stack's ForbiddenPlayers. The same source identifies the original caster-targeted radius4stack with seven required players.",
+  "Defect": "The existing rule creates a seven-person25309stack with AllowedMask255. A group containing the existing bash targetMT0but omitting another player therefore satisfied the numerical requirement with no role failure. Generic AI also waited too late to regroup after six HolyBladedance hits.",
+  "Implementation": {
+    "Rule": "At original25309preparation, read the previous actual rule25297Resolve.TargetSlot and remove that slot from the existing stack AllowedMask. No separate hardcoded excluded-MT state is stored; existing resolution applies the role failure.",
+    "NativeRecipients": "AllowedMask is a practice eligibility rule. The forbidden actor is not removed from the actual collision set, native animation target or native action-effect recipients. Original Charibert still owns one25309release.",
+    "Preserved": "Original fixed bashMT0, stackH1/slot2, radius4, RequiredCount7, MaxCount8and27.5hit remain unchanged, as do80by8bash geometry, existing mitigation requirements, damage profile, RNG and all legacy mechanisms.",
+    "Roles": "During the original25309cast22.5to27.5, seven eligible NPCs move normally toward the existing actual H1position. The bash holder retains independent responsibilities. No new meeting coordinate, teleport, movement speed, target override or mechanic timer is added; controlled participants are not moved."
+  },
+  "Validation": {
+    "Before": "Builds/DsrHeavensblazeEligibility20261026/results/before-stack-permission.trx",
+    "BeforeResult": "Missing forbidden role was reproduced: both protected/normal-labelled fixture groups with MTsubstituted among seven had no eligibility failure and retained AllowedMask255. Final normal-mode checks explicitly disable TrainingAssist.",
+    "Intermediate": "Builds/DsrHeavensblazeEligibility20261026/results/stack-permission-related.trx",
+    "IntermediateResult": "84pass/4fail: one TrainingAssist fixture issue and three real continuous role runs reaching the stack with only four players. Neither failure was hidden by reducing count or changing the hit anchor.",
+    "Final": "Builds/DsrHeavensblazeEligibility20261026/results/stack-permission-roles-related.trx",
+    "FinalResult": "90/90passed",
+    "NewCases": 11,
+    "Coverage": "4legal/illegal seven-player groups across normal/protected semantics;2native original-source single releases retaining every actual recipient including the forbidden actor;3seed continuous phase-start6m/sruns;2controlledMT/DPSnon-movement cases. Existing P1cast ownership/tether, role AI, native presentation and actual-package24P7seed regressions included.",
+    "Protection": "Protected mode records the same real eligibility failure without killing or pausing. Normal mode fails and kills the actual forbidden recipient through the existing pipeline. Legal seven-person groups retain all original rule fields and pass."
+  },
+  "Limits": [
+    "The original initial random bash target and passable-tether interception remain unimplemented in the fixed-target profile; this patch does not pretend to restore them.",
+    "Continuous protected movement tests establish the specific regrouping responsibility, not an ordinary numerical full-duty clear. Actual live seven-person success/failure and rendered stack presentation remain pending."
+  ]
+}

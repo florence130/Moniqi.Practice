@@ -1,0 +1,70 @@
+{
+  "knV1CQpTrF9xZRP7-9": {
+    "duration": 1115.76,
+    "phaseStarts": [
+      [
+        1,
+        0.0
+      ],
+      [
+        2,
+        156.62
+      ],
+      [
+        3,
+        434.293
+      ],
+      [
+        4,
+        600.784
+      ],
+      [
+        5,
+        843.401
+      ]
+    ],
+    "entries": {
+      "1": 127,
+      "2": 283,
+      "3": 193,
+      "4": 230,
+      "5": 404
+    },
+    "sha256": "2a919cff205916736b1e7412b0771a6e36c7b5cf97449b03d76fd3e56be394d0",
+    "source": "FF Logs public API, encounter 1079, hostile Casts"
+  },
+  "myfVqxtHD17QAbBz-8": {
+    "duration": 1104.505,
+    "phaseStarts": [
+      [
+        1,
+        0.0
+      ],
+      [
+        2,
+        152.422
+      ],
+      [
+        3,
+        429.867
+      ],
+      [
+        4,
+        596.783
+      ],
+      [
+        5,
+        839.595
+      ]
+    ],
+    "entries": {
+      "1": 130,
+      "2": 289,
+      "3": 193,
+      "4": 233,
+      "5": 403
+    },
+    "sha256": "e8bdcbd36def1f013bb2e7fbba67b9ce867f4fca4fe7c6c6f609fa3f6c9e1cda",
+    "source": "FF Logs public API, encounter 1079, hostile Casts"
+  }
+}

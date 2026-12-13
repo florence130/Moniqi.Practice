@@ -58,6 +58,31 @@ public sealed class DragonsongConsoleFlowTests
     }
     private SimEnemy Boss(uint type) => game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == type && e.IsActive);
 
+    [Test]
+    public void OrdinaryDragonsongTeachingFollowsBothLiveSlashMarks()
+    {
+        game.GodMode = true;
+        game.World.Teaching.Enabled = true;
+        Start(nameof(DragonsongRun));
+        var frames = new List<object>();
+        var truth = new Dictionary<string, bool>();
+        for (int step = 0; step < 2000; step++)
+        {
+            Frame();
+            if (step % 5 != 0 || game.World.Teaching.Read() is not { } cue || !cue.title.StartsWith("多维空间斩")) continue;
+            truth[cue.title] = cue.instruction.Contains("你有点名");
+            Assert.That(cue.hasPoint, Is.True);
+            var actors = game.World.Party.FilledSlots().Select(s => new { role = (int)s.role, you = s.member == game.Player,
+                name = "", x = s.member.Position.X, z = s.member.Position.Z }).Concat(game.World.Children.OfType<SimEnemy>()
+                .Where(e => e.Targetable && e.IsAlive()).Select(e => new { role = -1, you = false, name = e.DisplayName, x = e.Position.X, z = e.Position.Z })).ToArray();
+            frames.Add(new { t = game.Events.Elapsed, cue.title, cue.instruction, cue.possible, cue.hasPoint, cue.x, cue.z, actors });
+        }
+        Assert.That(truth.Count, Is.EqualTo(2));
+        Assert.That(truth.Values, Is.EquivalentTo(new[] { true, false }));
+        if (Environment.GetEnvironmentVariable("MONIQI_TEACHING_PREVIEW") is { Length: > 0 } path)
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(frames));
+    }
+
     [TestCase(nameof(DragonsongRun), BNpcBaseId.SerGrinnaux)]
     [TestCase(nameof(DragonsongThordanCheckpoint), BNpcBaseId.KingThordan)]
     public void OpeningCountsDownWithoutDamageOrPassiveGauge(string entry, uint bossId)

@@ -73,19 +73,19 @@ public sealed class EmbeddedJobEngine : IDisposable
         }
         else globalRevision = dispatchRevision;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var requestJson = payload.GetRawText();
         var responseBytes = 0;
         try
         {
-            var json = (string)dispatch!.Invoke(session, [payload.GetRawText()])!;
+            var json = (string)dispatch!.Invoke(session, [requestJson])!;
             responseBytes = json.Length;
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.Clone();
+            return JsonElement.Parse(json);
         }
         catch (TargetInvocationException error) when (error.InnerException != null)
         { throw new InvalidOperationException("Job engine request failed: " + error.InnerException.Message, error.InnerException); }
         finally
         {
-            Timing.Record(op ?? "?", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, payload.GetRawText().Length, responseBytes);
+            Timing.Record(op ?? "?", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, requestJson.Length, responseBytes);
         }
     }
 

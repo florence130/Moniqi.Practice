@@ -1,0 +1,218 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "ExecutableSha256": "958B78E278AD896493C484EB313FF605AB41EDEFEF74F92B0EE078E69B281BF9",
+  "RawActionSource": {
+    "Path": "Sources/Combat/cn-job-bridge-data-v5.json",
+    "Sha256": "39BC3DCB6FFB5B641868EA3F1C8580E9A187943F7018863C4B9632F0FF870F82"
+  },
+  "PetModelPrimary": {
+    "Repository": "Kurochi51/PetScale",
+    "Commit": "646dbb284be77e2f2763573e83a9f43414adc285",
+    "Path": "PetScale/Enums/PetEnums.cs",
+    "Sha256": "63CB80E126956A7F8D4C974449885E0CCD3806FE577013E95B5C6552901CAEAC",
+    "Url": "https://github.com/Kurochi51/PetScale/blob/646dbb284be77e2f2763573e83a9f43414adc285/PetScale/Enums/PetEnums.cs"
+  },
+  "ChosenBindings": [
+    {
+      "Job": "SMN",
+      "JobId": 27,
+      "Resource": "ACTIVE_DEMI",
+      "Value": 2,
+      "PetRow": 10,
+      "ModelCharaId": 1930,
+      "BNpcBaseId": 6982,
+      "NameId": 6566,
+      "FollowTarget": false,
+      "Helpers": [
+        {
+          "Key": "WYRMWAVE",
+          "ActionId": 7428
+        },
+        {
+          "Key": "AKH_MORN",
+          "ActionId": 7449
+        }
+      ]
+    },
+    {
+      "Job": "SMN",
+      "JobId": 27,
+      "Resource": "ACTIVE_DEMI",
+      "Value": 3,
+      "PetRow": 14,
+      "ModelCharaId": 2620,
+      "BNpcBaseId": 10488,
+      "NameId": 8228,
+      "FollowTarget": false,
+      "Helpers": [
+        {
+          "Key": "SCARLET_FLAME",
+          "ActionId": 16519
+        },
+        {
+          "Key": "REVELATION",
+          "ActionId": 16518
+        }
+      ]
+    },
+    {
+      "Job": "MCH",
+      "JobId": 31,
+      "Resource": "QUEEN",
+      "Value": 0,
+      "PetRow": 18,
+      "ModelCharaId": 2618,
+      "BNpcBaseId": 10490,
+      "NameId": 8230,
+      "FollowTarget": true,
+      "Helpers": [
+        {
+          "Key": "ARM_PUNCH",
+          "ActionId": 16504
+        },
+        {
+          "Key": "PILE_BUNKER",
+          "ActionId": 16503
+        },
+        {
+          "Key": "CROWNED_COLLIDER",
+          "ActionId": 25787
+        }
+      ]
+    },
+    {
+      "Job": "SCH",
+      "JobId": 28,
+      "Resource": "SERAPH_SUMMON_TIMER",
+      "Value": 1,
+      "PetRow": 15,
+      "ModelCharaId": 2619,
+      "BNpcBaseId": 10487,
+      "NameId": 8227,
+      "FollowTarget": false,
+      "Helpers": []
+    }
+  ],
+  "Actions": [
+    {
+      "Id": 7428,
+      "Name": "真龙波",
+      "EnglishName": null,
+      "Range": 50,
+      "CastType": 1,
+      "EffectRange": 0,
+      "AttackType": 5,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 7449,
+      "Name": "死亡轮回",
+      "EnglishName": null,
+      "Range": 50,
+      "CastType": 2,
+      "EffectRange": 5,
+      "AttackType": 5,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 16503,
+      "Name": "打桩枪",
+      "EnglishName": null,
+      "Range": 3,
+      "CastType": 1,
+      "EffectRange": 0,
+      "AttackType": 3,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 16504,
+      "Name": "铁臂拳",
+      "EnglishName": null,
+      "Range": 3,
+      "CastType": 1,
+      "EffectRange": 0,
+      "AttackType": 3,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 1.5
+    },
+    {
+      "Id": 16518,
+      "Name": "天启",
+      "EnglishName": null,
+      "Range": 50,
+      "CastType": 2,
+      "EffectRange": 5,
+      "AttackType": 5,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 16519,
+      "Name": "赤焰",
+      "EnglishName": null,
+      "Range": 50,
+      "CastType": 1,
+      "EffectRange": 0,
+      "AttackType": 5,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 25787,
+      "Name": "王室对撞机",
+      "EnglishName": null,
+      "Range": 3,
+      "CastType": 1,
+      "EffectRange": 0,
+      "AttackType": 3,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    }
+  ],
+  "Scope": "Actual installed model rows and explicit primary model identity; native rendering, pet UI/availability and pet-specific retail numerical calibration are not claimed."
+}

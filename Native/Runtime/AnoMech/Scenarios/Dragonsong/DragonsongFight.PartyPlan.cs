@@ -98,11 +98,11 @@ public sealed partial class DragonsongFight
         if (LogTime(world) is not { } now || TwinBurnHealingCanWait(world)) return null;
         if (EyeRecoverySlot(now, action) is { } eye && now + castSeconds + 1f < eye &&
             (castSeconds == 0 || source.MoveDestination == null &&
-                (source.PlannedDepartureAt is not { } move || world.Events.Elapsed + castSeconds - .5f <= move)) &&
+                source.CastFitsBeforeDeparture(world.Events.Elapsed, castSeconds)) &&
             !completedGroupHeals.Contains((source, Phase, action, eye)) && AtRiskEyeRecipient(world, source, eye, radius) != null) return eye;
         // Leave the later Plenary/Rapture weave intact. Confirm this extra GCD only on successful release.
         if (UltimateEndMedicaWindow(action, now) && source.MoveDestination == null && radius > 0 &&
-            (source.PlannedDepartureAt is not { } departure || world.Events.Elapsed + castSeconds - .5f <= departure) &&
+            source.CastFitsBeforeDeparture(world.Events.Elapsed, castSeconds) &&
             !completedGroupHeals.Contains((source, Phase, action, 153f)) &&
             DragonsongNumbers.Unmitigated("P2", DragonsongConstants.ActionId.UltimateEndAoe) is { } hit &&
             world.Party.ActiveMembers().Count(member => member.IsAlive() && member.Health < member.MaxHealth &&
@@ -123,7 +123,7 @@ public sealed partial class DragonsongFight
             !(job == 28 && action == 186 || job == 24 && action == 133) ||
             LogTime(world) is not (>= 27f and < 64f) || !GroupHealApproaching(world, source, action) ||
             castSeconds > 0 && (source.MoveDestination != null || source is SimPlayer { IsMoving: true } ||
-                source.PlannedDepartureAt is { } departure && world.Events.Elapsed + castSeconds - .5f > departure)) return null;
+                !source.CastFitsBeforeDeparture(world.Events.Elapsed, castSeconds))) return null;
         if (!world.Party.ActiveMembers().Any(member => member.IsAlive() &&
             System.Numerics.Vector3.Distance(source.Position, member.Position) <= radius &&
             (member.Health < member.MaxHealth || action == 186 && member.ConfirmedShieldHp == 0))) return null;

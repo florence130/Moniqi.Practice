@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>练习 · ACT DPS</title>
+<style>
+main[hidden],iframe[hidden]{display:none!important}
+html,body,iframe{margin:0;width:100%;height:100%;background:transparent;border:0;overflow:hidden}
+body{display:flex;flex-direction:column}iframe{flex:1;min-height:0}main{flex:none}body{font:14px/1.6 "Microsoft YaHei",sans-serif;color:white;font-variant-numeric:tabular-nums}
+main.preview{max-height:35%;overflow:auto}main{background:#101927df;padding:5px 8px;border-radius:6px}header{color:#83edda}aside{color:#ffdf90;font-size:12px}
+section{display:grid;grid-template-columns:3em 1fr auto;gap:6px;padding:0 5px;margin:2px 0}span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}b{text-align:right}
+</style><body><main><aside></aside><article></article></main>
+<script>
+(() => {
+  const params = new URL(location.href).searchParams;
+  // ACTCAFE OverlayPlugin resources/presets.json. Kagerou retains its existing upstream origin.
+  const remote = new Map([
+    ['kagerou','https://hibiyasleep.github.io/kagerou/overlay/'],
+    ['faceroll','faceroll.html'],
+    ['本地精简悬浮窗','miniparse.html'],
+    ['Cactbot Xephero DPS','ui/dps/xephero/xephero-cactbot.html'],
+    ['Cactbot Rdmty DPS','ui/dps/rdmty/dps.html'],
+    ['horizoverlay','https://overlays.ffcafe.cn/horizoverlay/'],
+    ['CMSkin','https://overlays.ffcafe.cn/canisminor/'],
+    ['MopiMopi2','https://overlays.ffcafe.cn/mopimopi2/'],
+    ['MopiMopi','https://overlays.ffcafe.cn/mopimopi/'],
+    ['Ikegami','https://overlays.ffcafe.cn/ikegami/'],
+    ['Ember','https://overlays.ffcafe.cn/ember/'],
+    ['Amethyst','https://overlays.ffcafe.cn/amethyst/'],
+    ['Skyline','https://overlays.ffcafe.cn/skyline/'],
+    ['ZeffUI','https://overlays.ffcafe.cn/zeffui/']
+  ]);
+  const modern = new Set(['Ember','Skyline','ZeffUI']);
+  const presets = ['bars','compact',...remote.keys()];
+  const requested = params.get('style') || 'bars';
+  const initial = requested.replace(/^moniqi-(compact|bars)-v1$/, '$1');
+  const main = document.querySelector('main'), rows = document.querySelector('article'), note = document.querySelector('aside');
+  let style, live, practice, timeout, frame, target, port, ready, loaded, error = '', socket;
+  let rendered = false, count = 0;
+  function detach() {
+    const old = frame;
+    frame = target = port = undefined;
+    loaded = ready = false;
+    old?.remove();
+  }
+  function mount(url, local = false) {
+    target = new URL(url);
+    if ((!local && target.protocol !== 'https:') || target.username || target.password) throw Error('HTTPS required');
+    const child = document.createElement('iframe');
+    child.referrerPolicy = 'no-referrer';
+    child.setAttribute?.('sandbox','allow-scripts allow-same-origin');
+    child.title = 'ACT DPS'; child.hidden = true;
+    child.addEventListener('load', () => { if (frame === child) { loaded = true; draw(); } });
+    child.src = target.href; frame = child; document.body.append(child);
+  }
+  function select(next) {
+    if (style === next) return;
+    detach(); error = ''; style = next;
+    try {
+      if (style === 'custom') {
+        const url = new URL(requested);
+        if (requested.length > 4096 || url.port === '0' || !url.hostname.includes('.') ||
+            /(^|\.)localhost\.?$|^[\d.]+$/i.test(url.hostname) || /[\\\r\n\t]/.test(requested)) throw Error();
+        mount(requested);
+      }
+    } catch { detach(); style = 'bars'; error = '样式地址无效，显示本地统计'; }
+  }
+  function draw() {
+    rendered = false; count = 0;
+    const data = practice || live || {Encounter:{title:'等待战斗',duration:'00:00',encdps:'0'},Combatant:{},isActive:false};
+    const mini = remote.has(style);
+    // Frame load alone does not confirm delivery or rendering.
+    main.hidden = !!(mini && loaded && ready);
+    if (frame) frame.hidden = !loaded || (mini ? !ready && port !== undefined && style !== 'ZeffUI' : !practice);
+    main.className = frame && !frame.hidden ? 'preview' : '';
+    if (main.hidden) { rows.replaceChildren(); return; }
+    note.textContent = error || (style.startsWith('Cactbot ') && practice && (practice.isActive === false || !(Number(data.Encounter.encdps) > 0)) ? '等待有效战斗输出，显示本地统计' : style === 'ZeffUI' && practice ? 'ZeffUI 为监控窗，未订阅 DPS 时显示本地统计' : mini ? `${style} ${practice ? "未连接" : "仅用于练习"}，显示本地统计` : '');
+    const header = document.createElement('header');
+    header.textContent = `${data.Encounter.duration}　${data.Encounter.title || '战斗'}　${data.Encounter.encdps} DPS`;
+    rows.replaceChildren(header);
+    const members = Object.values(data.Combatant).sort((a,b) => Number(b.encdps)-Number(a.encdps));
+    const peak = Math.max(1,...members.map(m => Number(m.encdps)||0));
+    for (const m of members) {
+      const row = document.createElement('section');
+      if (style !== 'compact') row.style.background = `linear-gradient(90deg,#216775 ${100*(Number(m.encdps)||0)/peak}%,transparent 0)`;
+      for (const value of [m.Job,m.name,m.encdps]) { const el = document.createElement('span'); el.textContent = value; row.append(el); }
+      rows.append(row);
+    }
+    count = members.length; rendered = !!(practice || live);
+    if (loaded && practice && (style === 'custom' || (style === 'horizoverlay' && port === undefined))) {
+      frame.contentWindow.postMessage({type:'onOverlayDataUpdate',detail:data}, target.origin);
+      frame.contentWindow.postMessage({...data,type:'CombatData'}, target.origin);
+    }
+  }
+  function updateMini(next, connected) {
+    if (!remote.has(style)) return;
+    const valid = Number.isInteger(next) && next > 0 && next <= 65535;
+    if (next !== port || (!frame && practice && style === 'horizoverlay' && next === undefined)) {
+      detach(); port = next;
+      if (valid) {
+        // common.min.js reads the literal value with a regex, without percent decoding.
+        const ws = `ws://127.0.0.1:${port}`;
+        const page = remote.get(style);
+        if (!page.startsWith('https://')) {
+          mount(`http://127.0.0.1:${port}/${page}?OVERLAY_WS=${ws}/ws`, true);
+        } else if (modern.has(style)) {
+          // Ember's HTTPS client redirects plain ws unless the endpoint ends in its "fake" marker.
+          mount(`${page}?OVERLAY_WS=${ws}/ws${style === 'Ember' ? '?fake' : ''}`);
+        } else {
+          const slash = style === 'horizoverlay' || style === 'Amethyst' ? '/' : '';
+          mount(`${page}?HOST_PORT=${ws}${slash}`);
+        }
+      } else if (practice && style === 'horizoverlay' && next === undefined) {
+        mount(remote.get(style)); // Older consoles only supplied a postMessage preview.
+      }
+    }
+    const waiting = style.startsWith('Cactbot ') && (practice?.isActive === false || !(Number(practice?.Encounter.encdps) > 0));
+    ready = valid && connected === true && !!frame && !waiting;
+  }
+  function applySelection(key, page) {
+    if (presets.includes(key)) select(key);
+    else if (key === 'custom') select(page && page === params.get('page') && /^https:\/\//i.test(initial) ? 'custom' : 'bars');
+  }
+  function receipt(id) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return;
+    const packet = JSON.stringify({call:'broadcast',source:'Moniqi.Practice.Receipt.v1',
+      msg:{id,kind:'meter',version:2,style,rows:count,rendered,...(main.hidden ? {streaming:true} : {})}});
+    if (socket) socket.send(packet);
+    else window.OverlayPluginApi.callHandler(packet, () => {});
+  }
+  const sessions = new Map();
+  let latestSession;
+  select(presets.includes(initial) ? initial : 'custom');
+  draw();
+  function event(data) {
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }
+    if (data?.type === 'CombatData' && data.Encounter && data.Combatant) { live = data; if (!practice) draw(); return; }
+    if (data?.type !== 'BroadcastMessage' || data.source !== 'Moniqi.Practice.v1' || !data.msg) return;
+    const msg = data.msg;
+    if (typeof msg.active !== 'boolean') {
+      if (!('probe' in msg) && presets.includes(msg.style)) { select(msg.style); draw(); }
+      receipt(msg.probe); return;
+    }
+    const feed = msg.active && msg.raidboss;
+    if (feed?.session && Number.isSafeInteger(feed.last)) {
+      if (sessions.has(feed.session) && (latestSession !== feed.session || feed.last < sessions.get(feed.session))) {
+        receipt(msg.probe); return;
+      }
+      latestSession = feed.session;
+      sessions.set(latestSession,feed.last);
+      if (sessions.size > 16) sessions.delete(sessions.keys().next().value);
+    }
+    applySelection(msg.style, msg.page);
+    practice = msg.active && msg.meter?.Encounter && msg.meter.Combatant ? msg.meter : null;
+    updateMini(practice ? msg.miniPort : 0, msg.miniReady);
+    clearTimeout(timeout); timeout = undefined;
+    if (practice) {
+      const token = timeout = setTimeout(() => {
+        if (timeout !== token) return;
+        practice = null; updateMini(0,false); draw();
+      }, 4000);
+    }
+    draw(); receipt(msg.probe);
+  }
+  const endpoint = params.get('OVERLAY_WS');
+  const subscription = JSON.stringify({call:'subscribe',events:['CombatData','BroadcastMessage']});
+  if (endpoint) {
+    const connect = () => {
+      const current = socket = new WebSocket(endpoint);
+      current.onopen = () => current.send(subscription);
+      current.onmessage = e => { if (current === socket) event(e.data); };
+      current.onclose = () => { if (current === socket) { socket = null; setTimeout(connect, 1000); } };
+    };
+    connect();
+  } else {
+    const attach = () => {
+      if (!window.OverlayPluginApi?.ready) { setTimeout(attach, 300); return; }
+      window.__OverlayCallback = event;
+      window.OverlayPluginApi.callHandler(subscription, () => {});
+    };
+    attach();
+  }
+})();
+</script></body></html>

@@ -37,6 +37,7 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
     public GameObjectId GameObjectId => Actor?.GameObjectId ?? default;
     public string Name => Actor?.Name ?? "";
     public byte ClassJob => Actor?.ClassJob ?? 0;
+    public byte Level => Actor?.Level ?? 0;
     public bool TimelineReadbackAvailable { get; set; } = true;
     public Dictionary<ushort, float> PlayingTimelines { get; } = new();
     public bool TryReadActionTimeline(ushort timelineId, out ActionTimelinePlayback playback)
@@ -277,6 +278,15 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
     public uint Health => Actor?.Health ?? 0;
 
     public uint MaxHealth => Actor?.MaxHealth ?? 0;
+    public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum)
+    {
+        if (slot != -1 || Actor is not { } actor || actor.EntityId != entity || actor.MaxHealth != expected || maximum == 0) return false;
+        actor.MaxHealth = actor.Health = maximum;
+        return true;
+    }
+
+    public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
+        TrySetEdenPlayerMaxHealth(entity, expected, maximum);
 
     public uint Mana => Actor?.Mana ?? 0;
     public uint MaxMana => Actor?.MaxMana ?? 0;

@@ -1,0 +1,167 @@
+{
+  "Scope": "P5Death original warrior/three static dive actors, shared five-wave source and eight lightning sources; restore source ownership and readiness for existing16rulehits.",
+  "PinnedAsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "Sources": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5DeathScenario.cs",
+      "SHA256": "A82121F24FB8936383694061DB72DBFE4EDF3E874DF80318FB905071FBE3D2A0"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\HeavyImpact.cs",
+      "SHA256": "D5453F138C60808A96E1C2A4BEBE697B69A7C6E25362FB07DBA61C8896D4E19D"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\P5DeathOfTheHeavens.cs",
+      "SHA256": "E5B31B011CA4B13BC92027DB3CFCDDDD889E5ED4ECEEE79E342AF1A8E4C054C3"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5DeathSources20261027\\action-evidence.json",
+      "SHA256": "5DCD5B427A26B4B3F1A572BBDB86A70EB5CE7EEB6ACCCDC87D0A0CB7EC4898DA"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5DeathSources20261027\\asset-probe\\Program.cs",
+      "SHA256": "FEBA428FC5AB8FD583CF86FD61AF95C71E90644F7ED0DEF27FA37FEAA7F27672"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\AllJobsHealingWindowsWrath20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\Rules\\DsrEncounter.cs",
+      "SHA256": "86F5F5F38E8F90DADB801465C6F41578CABAEAD44F4DFFA00A8DEED5775D6A36"
+    }
+  ],
+  "PrimarySemantics": "Pinned Asu SpawnWarriorAndDiveTeam/CastStaticDives/Earthquake/LightningStorm and explicit8.6/9.1appearance/46.0teardown nodes; primaryBossModHeavyImpact counts fivewaves on one original source andobserved6mringwidth; originalDSW2Enums defines each staticdive source/self and Helper->player25549. LocalCN verifies exactmodel/action/target/cast/TMB contracts. No damage/duration guessed.",
+  "OriginalBodies": [
+    {
+      "Oid": "315D",
+      "Name": "Guerrique",
+      "ModelChara": 3268,
+      "PracticePosition": [
+        0,
+        0,
+        16
+      ],
+      "VisualAction": 25557,
+      "ReleaseTimeline": 3217
+    },
+    {
+      "Oid": "3166",
+      "Name": "Vedrfolnir",
+      "ModelChara": 3389,
+      "PracticePosition": [
+        0,
+        0,
+        -30
+      ],
+      "Action": 27531,
+      "ReleaseTimeline": 4574
+    },
+    {
+      "Oid": "3156",
+      "Name": "Darkscale",
+      "ModelChara": 3647,
+      "PracticePosition": [
+        -30,
+        0,
+        0
+      ],
+      "Action": 27533,
+      "ReleaseTimeline": 4576
+    },
+    {
+      "Oid": "3130",
+      "Name": "Zephirin",
+      "ModelChara": 3268,
+      "PracticePosition": [
+        30,
+        0,
+        10
+      ],
+      "Action": 27539,
+      "ReleaseTimeline": 3225
+    }
+  ],
+  "Helpers": {
+    "Oid": "233C",
+    "ModelChara": 480,
+    "Count": 9,
+    "SharedHeavyImpactSource": 1,
+    "LightningSources": 8,
+    "WaveActions": [
+      25558,
+      25559,
+      25560,
+      25561,
+      25562
+    ],
+    "LightningAction": 25549,
+    "Ownership": "Unselected/not-targetable/enemy-listNever presentation actors, not inserted in rule enemies, party or friendlycombatsets. One actualhelper retained for all5waves,8separateplayer-targeted25549sources; no freshoriginalframe allocation."
+  },
+  "RehearsalMapping": {
+    "ExistingDeathCast": 100.7,
+    "Spawn": 109.3,
+    "Appear": 109.8,
+    "Retire": 146.7,
+    "GuerriqueWindupCast": 113.93,
+    "GuerriqueWindupRelease": 118.21,
+    "OriginalRingResolve": [
+      119.9,
+      121.9,
+      123.7,
+      125.6,
+      127.5
+    ],
+    "OriginalStaticDiveResolve": 121.8,
+    "OriginalLightningResolve": 122,
+    "Derivation": "Spawn/appearance/retire use pinnedDeath-relative8.6/9.1/46.0 rebased to existing100.7cast. Four bodypositions/facings copy explicit existingPrepareRings/P5TwistingDivepractice geometry; they do not import retailrandomplacements. Heavywindup rebases pinned13.14and17.42relative to primary19.11firstwave onto existing119.9firstwave. 25558and3dives use actual installed6scast, originalresolve\u22126 as earliest nativebarstart, retaining existing0.3cast/releaseoffset. No extra omen delay/unknown clock/clip duration is invented.",
+    "Targets": "27531/27533/27539andall5waves use originalcuepoint and actualnative self target;25549installedCanTargetHostiletrue/CanTargetSelffalse retains originalplayer animation target. Existing player-targeted release visualposition can follow that character over the inherited0.3deliverygap; actualhitset/contextprepare remains at originalcue. No claim that nativevisualpoint is an independently calibrated retaildamage snapshot."
+  },
+  "ResponseContract": "Original Resolve only calls existingPresentedAction once with originalAssociatedHazard; EnemyActionHandler synchronously adjusts hits and prepares incoming once before its unchanged release. No late readiness queue or resampling numeric/status/positions; unavailable/dead/unbound owner gets explicitUnreadyAtOriginalResolve and no genericfallback/replay. Added25557is originalself-onlyvisual windup, neverparty damage or originalrule failure alteration. Source death cancels both pending EnemyActionwindup and native-onlybars, including before hazard exists.",
+  "Validation": {
+    "Passed": 149,
+    "Focused": 15,
+    "Adjacent": 134,
+    "UniqueTestIds": 149,
+    "TRX": "E:\\moniqi\\Builds\\DsrP5DeathSources20261027\\results\\death-final.trx",
+    "SHA256": "4367BA43940AA7A966EBADAFFE9DCB136D03669AB8ADF24772B655441A40E68F",
+    "VerifiedActualClasses": [
+      "AnoMech.Tests.DsrActorSourcesTests",
+      "AnoMech.Tests.DsrControlDutyTests",
+      "AnoMech.Tests.DsrDeathArrivalRegressionTests",
+      "AnoMech.Tests.DsrFlowTests",
+      "AnoMech.Tests.DsrHazardActorsTests",
+      "AnoMech.Tests.DsrHeavenlyHeelCastTests",
+      "AnoMech.Tests.DsrHeavyImpactSceneTests",
+      "AnoMech.Tests.DsrMeteorLifecycleTests",
+      "AnoMech.Tests.DsrNativePresentationTests",
+      "AnoMech.Tests.DsrP5DeathSceneTests",
+      "AnoMech.Tests.DsrP5OpeningSceneTests",
+      "AnoMech.Tests.DsrP5WrathSceneTests",
+      "AnoMech.Tests.DsrPhaseEnvironmentTests",
+      "AnoMech.Tests.DsrRescueSuccessPresentationTests",
+      "AnoMech.Tests.DsrSurrenderPresentationTests",
+      "AnoMech.Tests.DsrWrathArrivalRegressionTests"
+    ],
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5DeathSources20261027\\results\\death-before.trx",
+      "SHA256": "59234892DFB65896EBC29C31C2A6EB3E7D98AD69258A598402BAA45BE83E457A",
+      "Failed": 2,
+      "Passed": 0,
+      "Scope": "Frozen49parent plus identical standalone test; both0.05/0.7s with3packetframes fail missing original four-body team at112. Expected red is not acceptance."
+    },
+    "Cases": "WholeP5start-through148s;0.05/0.7sframes,1/3packetframe delay; original4body/9carrier identities,16once-onlyResolve/prepared/release contexts plus1self-onlywindup, native6s/5ringbar requests; player move/status change after snapshot; source death including pending25557windup and pre-hazard6sdives; phasejump/restart/leave cancels native-onlybars;600frame latearrival does not replay; same27533firstWrath not claimed. ExistingP5opening/Wrath/meteor/heel/surrender, actor-source/hazard/P2heavyimpact, phaseflow/catalog/environment and rescuehandoff remain green."
+  },
+  "NativeAcceptance": "Pending actualdeployment. Expectedbody models3268/3389/3647/3268, once7747/7748, actualcasting flags and bodyreleaseclips3217/4574/4576/3225; helpergimmickslots may remain insufficient like priornative39/46/49. Code-packet requests and recordedlogicalhazards are not17actualnativeAEreceiptproof.",
+  "RemainingGaps": [
+    "VidofnirWingsOfSalvation body placement/visual and exactnative cleansingstatusremain outsidebatch",
+    "DarkscaleDeathstormapplication and originalDoommetadata not changed",
+    "LaterplaystationCharibert/Noudenet/Grinnaux bodies and25570-stylefollowups remain separate",
+    "No retaildamage/periodicnumbers/normalP5orfullDSRclear inferred"
+  ],
+  "FrozenManifestSHA256": "EB6CD98126E68ADBCE9879E6B4AFD7991E7A3AB85A40087FA8BB1D73AE845D0C"
+}

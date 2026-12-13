@@ -1,0 +1,1018 @@
+[
+  {
+    "Name": "CurrentGauge",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge*",
+    "Fields": [],
+    "Properties": []
+  },
+  {
+    "Name": "EmptyGauge",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+    "Fields": [
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge\u002BJobGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "WhiteMage",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.WhiteMageGauge",
+    "Fields": [
+      {
+        "Name": "LilyTimer",
+        "Type": "System.Int16",
+        "Offset": 10
+      },
+      {
+        "Name": "Lily",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "BloodLily",
+        "Type": "System.Byte",
+        "Offset": 13
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.WhiteMageGauge\u002BWhiteMageGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Scholar",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.ScholarGauge",
+    "Fields": [
+      {
+        "Name": "Aetherflow",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "FairyGauge",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "SeraphTimer",
+        "Type": "System.Int16",
+        "Offset": 10
+      },
+      {
+        "Name": "DismissedFairy",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.ScholarGauge\u002BScholarGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Astrologian",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianGauge",
+    "Fields": [
+      {
+        "Name": "Cards",
+        "Type": "System.Int16",
+        "Offset": 8
+      },
+      {
+        "Name": "CurrentDraw",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianDraw",
+        "Offset": 10
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianGauge\u002BAstrologianGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "CurrentCards",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianCard[]",
+        "CanWrite": false
+      },
+      {
+        "Name": "Card1",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianCard",
+        "CanWrite": true
+      },
+      {
+        "Name": "Card2",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianCard",
+        "CanWrite": true
+      },
+      {
+        "Name": "Card3",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianCard",
+        "CanWrite": true
+      },
+      {
+        "Name": "CurrentArcana",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianCard",
+        "CanWrite": true
+      }
+    ]
+  },
+  {
+    "Name": "Sage",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SageGauge",
+    "Fields": [
+      {
+        "Name": "AddersgallTimer",
+        "Type": "System.Int16",
+        "Offset": 8
+      },
+      {
+        "Name": "Addersgall",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "Addersting",
+        "Type": "System.Byte",
+        "Offset": 11
+      },
+      {
+        "Name": "Eukrasia",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SageGauge\u002BSageGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "EukrasiaActive",
+        "Type": "System.Boolean",
+        "CanWrite": false
+      }
+    ]
+  },
+  {
+    "Name": "Bard",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BardGauge",
+    "Fields": [
+      {
+        "Name": "SongTimer",
+        "Type": "System.UInt16",
+        "Offset": 8
+      },
+      {
+        "Name": "Repertoire",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "SoulVoice",
+        "Type": "System.Byte",
+        "Offset": 13
+      },
+      {
+        "Name": "RadiantFinaleCoda",
+        "Type": "System.Byte",
+        "Offset": 14
+      },
+      {
+        "Name": "SongFlags",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SongFlags",
+        "Offset": 15
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BardGauge\u002BBardGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Machinist",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.MachinistGauge",
+    "Fields": [
+      {
+        "Name": "OverheatTimeRemaining",
+        "Type": "System.Int16",
+        "Offset": 8
+      },
+      {
+        "Name": "SummonTimeRemaining",
+        "Type": "System.Int16",
+        "Offset": 10
+      },
+      {
+        "Name": "Heat",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "Battery",
+        "Type": "System.Byte",
+        "Offset": 13
+      },
+      {
+        "Name": "LastSummonBatteryPower",
+        "Type": "System.Byte",
+        "Offset": 14
+      },
+      {
+        "Name": "TimerActive",
+        "Type": "System.Byte",
+        "Offset": 15
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.MachinistGauge\u002BMachinistGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Dancer",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DancerGauge",
+    "Fields": [
+      {
+        "Name": "Feathers",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "Esprit",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "StepIndex",
+        "Type": "System.Byte",
+        "Offset": 14
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DancerGauge\u002BDancerGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "CurrentStep",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DanceStep",
+        "CanWrite": false
+      },
+      {
+        "Name": "DanceSteps",
+        "Type": "System.Span\u00601[System.Byte]",
+        "CanWrite": false
+      }
+    ]
+  },
+  {
+    "Name": "BlackMage",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BlackMageGauge",
+    "Fields": [
+      {
+        "Name": "EnochianTimer",
+        "Type": "System.Int16",
+        "Offset": 8
+      },
+      {
+        "Name": "ElementStance",
+        "Type": "System.SByte",
+        "Offset": 10
+      },
+      {
+        "Name": "UmbralHearts",
+        "Type": "System.Byte",
+        "Offset": 11
+      },
+      {
+        "Name": "PolyglotStacks",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "EnochianFlags",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.EnochianFlags",
+        "Offset": 13
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BlackMageGauge\u002BBlackMageGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "UmbralStacks",
+        "Type": "System.Int32",
+        "CanWrite": false
+      },
+      {
+        "Name": "AstralStacks",
+        "Type": "System.Int32",
+        "CanWrite": false
+      },
+      {
+        "Name": "EnochianActive",
+        "Type": "System.Boolean",
+        "CanWrite": true
+      },
+      {
+        "Name": "ParadoxActive",
+        "Type": "System.Boolean",
+        "CanWrite": true
+      },
+      {
+        "Name": "AstralSoulStacks",
+        "Type": "System.Int32",
+        "CanWrite": true
+      }
+    ]
+  },
+  {
+    "Name": "Summoner",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SummonerGauge",
+    "Fields": [
+      {
+        "Name": "SummonTimer",
+        "Type": "System.UInt16",
+        "Offset": 8
+      },
+      {
+        "Name": "AttunementTimer",
+        "Type": "System.UInt16",
+        "Offset": 10
+      },
+      {
+        "Name": "ReturnSummon",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "ReturnSummonGlam",
+        "Type": "System.Byte",
+        "Offset": 13
+      },
+      {
+        "Name": "Attunement",
+        "Type": "System.Byte",
+        "Offset": 14
+      },
+      {
+        "Name": "AetherFlags",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.AetherFlags",
+        "Offset": 15
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SummonerGauge\u002BSummonerGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "AttunementType",
+        "Type": "System.Byte",
+        "CanWrite": true
+      },
+      {
+        "Name": "AttunementCount",
+        "Type": "System.Byte",
+        "CanWrite": true
+      }
+    ]
+  },
+  {
+    "Name": "RedMage",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.RedMageGauge",
+    "Fields": [
+      {
+        "Name": "WhiteMana",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "BlackMana",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "ManaStacks",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.RedMageGauge\u002BRedMageGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Pictomancer",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.PictomancerGauge",
+    "Fields": [
+      {
+        "Name": "PalleteGauge",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "Paint",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "CanvasFlags",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.CanvasFlags",
+        "Offset": 11
+      },
+      {
+        "Name": "CreatureFlags",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.CreatureFlags",
+        "Offset": 12
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.PictomancerGauge\u002BPictomancerGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "CreatureMotifDrawn",
+        "Type": "System.Boolean",
+        "CanWrite": false
+      },
+      {
+        "Name": "WeaponMotifDrawn",
+        "Type": "System.Boolean",
+        "CanWrite": false
+      },
+      {
+        "Name": "LandscapeMotifDrawn",
+        "Type": "System.Boolean",
+        "CanWrite": false
+      },
+      {
+        "Name": "MooglePortraitReady",
+        "Type": "System.Boolean",
+        "CanWrite": false
+      },
+      {
+        "Name": "MadeenPortraitReady",
+        "Type": "System.Boolean",
+        "CanWrite": false
+      }
+    ]
+  },
+  {
+    "Name": "Monk",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.MonkGauge",
+    "Fields": [
+      {
+        "Name": "Chakra",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "BeastChakra1",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastChakraType",
+        "Offset": 9
+      },
+      {
+        "Name": "BeastChakra2",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastChakraType",
+        "Offset": 10
+      },
+      {
+        "Name": "BeastChakra3",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastChakraType",
+        "Offset": 11
+      },
+      {
+        "Name": "BeastChakraStacks",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "Nadi",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.NadiFlags",
+        "Offset": 13
+      },
+      {
+        "Name": "BlitzTimeRemaining",
+        "Type": "System.UInt16",
+        "Offset": 14
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.MonkGauge\u002BMonkGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "BeastChakra",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastChakraType[]",
+        "CanWrite": false
+      },
+      {
+        "Name": "OpoOpoStacks",
+        "Type": "System.Int32",
+        "CanWrite": true
+      },
+      {
+        "Name": "RaptorStacks",
+        "Type": "System.Int32",
+        "CanWrite": true
+      },
+      {
+        "Name": "CoeurlStacks",
+        "Type": "System.Int32",
+        "CanWrite": true
+      }
+    ]
+  },
+  {
+    "Name": "Dragoon",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DragoonGauge",
+    "Fields": [
+      {
+        "Name": "LotdTimer",
+        "Type": "System.Int16",
+        "Offset": 8
+      },
+      {
+        "Name": "LotdState",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "EyeCount",
+        "Type": "System.Byte",
+        "Offset": 11
+      },
+      {
+        "Name": "FirstmindsFocusCount",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DragoonGauge\u002BDragoonGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Ninja",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.NinjaGauge",
+    "Fields": [
+      {
+        "Name": "Ninki",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "Kazematoi",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.NinjaGauge\u002BNinjaGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Samurai",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SamuraiGauge",
+    "Fields": [
+      {
+        "Name": "Kaeshi",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.KaeshiAction",
+        "Offset": 10
+      },
+      {
+        "Name": "Kenki",
+        "Type": "System.Byte",
+        "Offset": 11
+      },
+      {
+        "Name": "MeditationStacks",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "SenFlags",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SenFlags",
+        "Offset": 13
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SamuraiGauge\u002BSamuraiGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Reaper",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.ReaperGauge",
+    "Fields": [
+      {
+        "Name": "Soul",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "Shroud",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "EnshroudedTimeRemaining",
+        "Type": "System.UInt16",
+        "Offset": 10
+      },
+      {
+        "Name": "LemureShroud",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "VoidShroud",
+        "Type": "System.Byte",
+        "Offset": 13
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.ReaperGauge\u002BReaperGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Viper",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.ViperGauge",
+    "Fields": [
+      {
+        "Name": "RattlingCoilStacks",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "AnguineTribute",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "SerpentOffering",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "DreadCombo",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DreadCombo",
+        "Offset": 11
+      },
+      {
+        "Name": "ReawakenedTimer",
+        "Type": "System.UInt16",
+        "Offset": 14
+      },
+      {
+        "Name": "SerpentComboState",
+        "Type": "System.Byte",
+        "Offset": 16
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.ViperGauge\u002BViperGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "SerpentCombo",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.SerpentCombo",
+        "CanWrite": true
+      }
+    ]
+  },
+  {
+    "Name": "Beastmaster",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastmasterGauge",
+    "Fields": [
+      {
+        "Name": "TPGauge",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "PetTPGauge",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "PetTPAtLastUse",
+        "Type": "System.Byte",
+        "Offset": 10
+      },
+      {
+        "Name": "ActiveBattlehorn",
+        "Type": "System.Byte",
+        "Offset": 11
+      },
+      {
+        "Name": "InstinctualComboState",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "CurrentAffinity",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastmasterAffinity",
+        "Offset": 13
+      },
+      {
+        "Name": "ChainCount",
+        "Type": "System.Byte",
+        "Offset": 14
+      },
+      {
+        "Name": "KinshipState",
+        "Type": "System.Byte",
+        "Offset": 15
+      },
+      {
+        "Name": "InstinctState",
+        "Type": "System.Byte",
+        "Offset": 16
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastmasterGauge\u002BBeastmasterGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": [
+      {
+        "Name": "KinshipBattlehorn",
+        "Type": "System.Byte",
+        "CanWrite": true
+      },
+      {
+        "Name": "KinshipClassification",
+        "Type": "System.Byte",
+        "CanWrite": true
+      },
+      {
+        "Name": "NaturalInstinct",
+        "Type": "System.Byte",
+        "CanWrite": true
+      },
+      {
+        "Name": "MasteredInstinct",
+        "Type": "System.Byte",
+        "CanWrite": true
+      }
+    ]
+  },
+  {
+    "Name": "DarkKnight",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DarkKnightGauge",
+    "Fields": [
+      {
+        "Name": "Blood",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "DarkArtsState",
+        "Type": "System.Byte",
+        "Offset": 9
+      },
+      {
+        "Name": "DarksideTimer",
+        "Type": "System.UInt16",
+        "Offset": 10
+      },
+      {
+        "Name": "ShadowTimer",
+        "Type": "System.UInt16",
+        "Offset": 12
+      },
+      {
+        "Name": "DeliriumStep",
+        "Type": "System.UInt16",
+        "Offset": 16
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.DarkKnightGauge\u002BDarkKnightGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Paladin",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.PaladinGauge",
+    "Fields": [
+      {
+        "Name": "OathGauge",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "ConfiteorComboTimer",
+        "Type": "System.UInt16",
+        "Offset": 10
+      },
+      {
+        "Name": "ConfiteorComboStep",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.PaladinGauge\u002BPaladinGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Warrior",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.WarriorGauge",
+    "Fields": [
+      {
+        "Name": "BeastGauge",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.WarriorGauge\u002BWarriorGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  },
+  {
+    "Name": "Gunbreaker",
+    "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.GunbreakerGauge",
+    "Fields": [
+      {
+        "Name": "Ammo",
+        "Type": "System.Byte",
+        "Offset": 8
+      },
+      {
+        "Name": "MaxTimerDuration",
+        "Type": "System.Int16",
+        "Offset": 10
+      },
+      {
+        "Name": "AmmoComboStep",
+        "Type": "System.Byte",
+        "Offset": 12
+      },
+      {
+        "Name": "JobGauge",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge",
+        "Offset": 0
+      },
+      {
+        "Name": "VirtualTable",
+        "Type": "FFXIVClientStructs.FFXIV.Client.Game.Gauge.GunbreakerGauge\u002BGunbreakerGaugeVirtualTable*",
+        "Offset": 0
+      }
+    ],
+    "Properties": []
+  }
+]

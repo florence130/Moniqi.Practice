@@ -1,0 +1,22 @@
+{
+  "Profile": "cn-2026.10.06-source-multicenter-healing-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "Sources/Combat/cn-curing-waltz-actions.json",
+  "EvidenceSha256": "B3AC38DB8C16380C20CEE044BBF1072BED39B2720B7A398A62E77A3C6925C69F",
+  "Geometry": "application-center-to-recipient-hitbox-reference",
+  "Snapshot": "original-source-confirmation",
+  "Delivery": "primary-original-response-secondary-hp-floating-reference",
+  "Normalization": "Original Potency expected healing critical normalization and existing physical-job main-stat healing reference; retail DEX scaling/critical rolls and partner helper packet are uncalibrated.",
+  "Rules": [
+    {
+      "Job": "DNC",
+      "ActionKey": "CURING_WALTZ",
+      "ActionId": 16015,
+      "MinimumLevel": 52,
+      "Potency": 300,
+      "Radius": 5,
+      "SecondaryCenter": "confirmed-dance-partner"
+    }
+  ]
+}

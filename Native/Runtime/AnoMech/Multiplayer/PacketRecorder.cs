@@ -332,8 +332,12 @@ internal sealed class PacketRecorder
 
     // ── The recording natives ────────────────────────────────────────────────
 
-    private sealed class RecordingBattleCharas(PacketRecorder recorder) : IBattleCharas
+    private sealed class RecordingBattleCharas(PacketRecorder recorder) : IBattleCharas, ICombatPetRegistry, ICombatPetCommandContext
     {
+        public IReadOnlyList<CombatPetIdentity>? ReadOwnedPets(uint ownerEntityId) => (recorder.realCharas as ICombatPetRegistry)?.ReadOwnedPets(ownerEntityId);
+        public CombatPetCommandContext ReadPetCommandContext(uint ownerEntityId) => (recorder.realCharas as ICombatPetCommandContext)?.ReadPetCommandContext(ownerEntityId)
+            ?? new(ownerEntityId, null, false, null, null, null, null, "Pet observation unavailable.");
+
         public IBattleCharaProxy LocalPlayer => recorder.localPlayer;
 
         public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
@@ -349,14 +353,27 @@ internal sealed class PacketRecorder
 
     // spawnedEntityId: the spawn packet's, for a despawn before the actor arrived; 0 for the local
     // player.
-    private sealed class RecordingBattleChara(IBattleCharaProxy inner, PacketRecorder recorder, uint spawnedEntityId) : IBattleCharaProxy
+    private sealed class RecordingBattleChara(IBattleCharaProxy inner, PacketRecorder recorder, uint spawnedEntityId) : IBattleCharaProxy, ICombatStatusReadback, ICombatShieldReadback, ICombatPetReadback, ICombatLifeReadback
     {
+        public IReadOnlyList<CombatStatusReadback>? ReadCombatStatuses() => (inner as ICombatStatusReadback)?.ReadCombatStatuses();
+        public byte? ReadCombatShieldPercent() => (inner as ICombatShieldReadback)?.ReadCombatShieldPercent();
+        public CombatPetIdentity? ReadPetIdentity() => (inner as ICombatPetReadback)?.ReadPetIdentity();
+        public bool TryReadCombatLife(out CombatNativeLifeReadback state)
+        {
+            if (inner is ICombatLifeReadback reader) return reader.TryReadCombatLife(out state);
+            state = null!;
+            return false;
+        }
+        public bool ConfigurePracticeMaxHealth(uint maximum) => inner.ConfigurePracticeMaxHealth(maximum);
+        public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) => inner.TrySetEdenPlayerMaxHealth(entity, expected, maximum);
+        public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) => inner.TrySetDragonsongPlayerMaxHealth(entity, expected, maximum);
         public bool Exists => inner.Exists;
         public int Slot => inner.Slot;
         public uint EntityId => inner.EntityId;
         public GameObjectId GameObjectId => inner.GameObjectId;
         public string Name => inner.Name;
         public byte ClassJob => inner.ClassJob;
+        public byte Level => inner.Level;
         public Vector3 Position => inner.Position;
         public float Rotation => inner.Rotation;
         public float HitboxRadius => inner.HitboxRadius;
@@ -547,6 +564,8 @@ internal sealed class PacketRecorder
         public string? StartBlockedReason(out string? settling) => Real.StartBlockedReason(out settling);
         public void EndSpeedBuffs() => Real.EndSpeedBuffs();
         public bool IsActive => Real.IsActive;
+        public bool IsReady(uint territoryId) => Real.IsReady(territoryId);
+        public bool IsReadyForEntry(uint territoryId, bool needsMapEffects) => Real.IsReadyForEntry(territoryId, needsMapEffects);
         public void TickGuard() => Real.TickGuard();
         public bool Enter(uint territoryId, Vector3 playerSpawn, bool dutySync = true) => Real.Enter(territoryId, playerSpawn, dutySync);
         public void InitializeArenaView(Vector3 worldCenter) => Real.InitializeArenaView(worldCenter);

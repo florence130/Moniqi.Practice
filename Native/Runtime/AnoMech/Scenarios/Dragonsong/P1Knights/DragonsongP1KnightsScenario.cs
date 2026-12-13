@@ -144,18 +144,38 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
     // the north wall.
     private void SpawnActors()
     {
-        adelphel = Spawn(BNpcBaseId.SerAdelphel, BNpcNameId.SerAdelphel, new Placement(new Vector3(-5, 0, 0), MathF.PI), targetable: true);
-        grinnaux = Spawn(BNpcBaseId.SerGrinnaux, BNpcNameId.SerGrinnaux, new Placement(new Vector3(5, 0, 0), MathF.PI), targetable: true);
-        charibert = Spawn(BNpcBaseId.SerCharibert, BNpcNameId.SerCharibert, new Placement(new Vector3(0, 0, -24), 0f), targetable: false);
+        SpawnKnights(true);
+        FinishSpawn();
+    }
+
+    private void SpawnKnights(bool active)
+    {
+        adelphel = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerAdelphel, NameId: BNpcNameId.SerAdelphel, Level: Level,
+            Targetable: active, Engaged: active, Placement: new Placement(new Vector3(-5, 0, 0), MathF.PI)));
+        grinnaux = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerGrinnaux, NameId: BNpcNameId.SerGrinnaux, Level: Level,
+            Targetable: active, Engaged: active, Placement: new Placement(new Vector3(5, 0, 0), MathF.PI)));
+    }
+
+    internal static void ActivateOpeningBoss(SimEnemy? actor)
+    {
+        if (actor == null) return;
+        actor.WhenSpawned(() =>
+        {
+            actor.SetTargetable(true);
+            actor.ActorControl.SetWeaponDrawn(true);
+            actor.ActorControl.SetInCombat(true);
+        });
+    }
+
+    private void FinishSpawn()
+    {
+        charibert = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerCharibert, NameId: BNpcNameId.SerCharibert, Level: Level,
+            EnemyList: EnemyListMode.Never, Placement: new Placement(new Vector3(0, 0, -24), 0f)));
         adelphel?.SetTarget(world.Party.Get(PartyRole.MainTank), follow: false);
         grinnaux?.SetTarget(world.Party.Get(PartyRole.OffTank), follow: false);
         // Heavensflame needs one per player plus one per chain end.
         helpers.Spawn(world, 16);
     }
-
-    private SimEnemy? Spawn(uint baseId, uint nameId, Placement placement, bool targetable)
-        => world.SpawnEnemy(new EnemySpawnConfig(baseId, NameId: nameId, Level: Level, Targetable: targetable,
-            EnemyList: targetable ? EnemyListMode.Always : EnemyListMode.Never, Placement: placement));
 
     private SimEnemy? Helper(Vector3 at, float rotation = 0f) => helpers.At(at, rotation);
 
@@ -226,7 +246,7 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
 
     private void Mark(IEnumerable<PartyRole> roles, uint lockon)
     {
-        foreach (var member in Alive(roles)) member.AttachLockonVfx(lockon);
+        foreach (var member in Alive(roles)) member.AttachLockonVfx(lockon, "天穹超维斩，直线");
     }
 
     // The tether starts on a non-tank; standing in the beam between them and Ser Adelphel takes it.
@@ -393,7 +413,7 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
     private void MarkPlaystation()
     {
         foreach (var entry in state.Playstation)
-            world.Party.Get(entry.Key)?.AttachLockonVfx(PlaystationLockons[entry.Value]);
+            world.Party.Get(entry.Key)?.AttachLockonVfx(PlaystationLockons[entry.Value], entry.Value switch { PlaystationShape.Circle => "圆圈", PlaystationShape.Triangle => "三角", PlaystationShape.Square => "方块", _ => "叉号" });
     }
 
     private void LinkPlaystation()

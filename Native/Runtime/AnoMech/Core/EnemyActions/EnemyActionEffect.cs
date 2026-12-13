@@ -136,19 +136,21 @@ internal sealed class FilteredEffect(IEnemyActionEffect[] effect, Func<EnemyActi
 }
 
 // A hit on someone an earlier hit already kills still shows its own number.
-internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distribution split, DamageKind? kindOverride) : IEnemyActionEffect
+internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distribution split, DamageKind? kindOverride,
+    Func<int, SimCharacter, IncomingHit>? rankedHit = null) : IEnemyActionEffect
 {
     public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
     {
         var kind = kindOverride ?? DamageKinds.FromAttackType(Natives.Data.Action(ctx.Action.ActionId)?.AttackType ?? 0);
         var numbers = ctx.Numbers?.Hit(ctx.Action, ctx.Caster);
+        var ownedDebuffs = numbers != null && ctx.Action.DamageOwner != null ? ctx.OutgoingDebuffs().ToArray() : null;
         for (var i = 0; i < hits.Count; i++)
         {
             var target = hits[i];
             var (hit, reason) = split.Assign(ctx, hits, i, target);
             var hitSeverity = hit?.Severity ?? severity;
             // With a number, HP decides who lives through an ordinary hit; failing the mechanic still kills.
-            var number = hitSeverity.Kind != SeverityKind.Harmless ? numbers : null;
+            var number = hitSeverity.Kind != SeverityKind.Harmless ? rankedHit?.Invoke(i, target) ?? numbers : null;
             var cause = DamageCheck.LethalCause(target, hit?.Vulns ?? vulns, hitSeverity, kind, ctx.Party, checkMitigation: number == null);
             if (!target.PracticeProtected && cause != null && number != null && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null &&
                 vulns.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
@@ -161,8 +163,8 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
             if (cause == null && number is { } real)
             {
                 var confirmed = ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null;
-                var taken = IncomingDamage.Taken(target, real, kind, ctx.DamageRng, out var beforeDefense, ctx.Numbers?.EnemyDebuffs(ctx.Caster),
-                    ctx.Numbers?.HpScale(target) ?? 1f, includeShields: !confirmed, numbers: ctx.Numbers, deferHpFloor: ctx.ResolvesProtectionAtImpact);
+                var taken = IncomingDamage.Taken(target, real, kind, ctx.DamageRng, out var beforeDefense, ownedDebuffs ?? ctx.Numbers?.EnemyDebuffs(ctx.Caster),
+                    (ctx.Numbers?.HpScale(target) ?? 1f) * real.ShareScale(hits.Count), includeShields: !confirmed, numbers: ctx.Numbers, deferHpFloor: ctx.ResolvesProtectionAtImpact);
                 ctx.ShowDamage(target, taken, kind);
                 if (confirmed && !target.PracticeProtected) ctx.TakeConfirmedHealth(ctx.World!, target, taken, kind, beforeDefense);
                 else ctx.TakeHealth(target, taken, kind);

@@ -1,0 +1,94 @@
+{
+  "Scope": "P6 actual owned Wyrmsbreath tether distance feedback, preserving the existing rehearsal rule and both original windows.",
+  "PrimaryEvidence": [
+    "Sources/DSR/DSW2/P6Wyrmsbreath.cs: OnTethered accepts FlameBreath,IceBreath,FlameIceBreathNear; the latter sets tooClose and produces the Stretch the tether hint.",
+    "Sources/DSR/DSW2/DSW2Enums.cs: TetherID194FlameBreath/player->NidhoggP6;195IceBreath/player->HraesvelgrP6;196FlameIceBreathNear/player->dragon.",
+    "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs: UpdateBreathTethers replaces the actual member-to-dragon tether when its taut state changes. The fixed reference uses21m, whereas the current rule already uses20m as an explicitly uncalibrated practice threshold."
+  ],
+  "Implementation": {
+    "Geometry": "No new server threshold is claimed. Existing strict distance<20 failure and distance>=20 success remain shared through WyrmsbreathRules.PracticeTetherDistance/Stretched. Original cone geometry, targeting, schedules, RNG and failure outcomes are retained.",
+    "NativeState": "DsrPresentation reads the actual living member and original owned dragon's current planar positions. Distance<20uses196; distance>=20uses the existing elemental194or195. Height is ignored consistently with the rule.",
+    "Ownership": "Same actual member-to-original-dragon endpoints are retained. State changes retire the old owned tether then use the existing SimWorld.Tether API. An unchanged state retains the same SimTether rather than replaying each frame. No movement, control flag, native signature or source action is added.",
+    "Lifecycle": "A dead holder or original dragon cannot retain or recreate the tether; jump/restart/leave use existing owner teardown. Both original announcement/resolution windows remain unchanged."
+  },
+  "Validation": {
+    "Before": "Builds/DsrBreathTether20261026/results/before-near-feedback.trx",
+    "BeforeResult": "8/12pass,4/12fail: each wave's fire and ice holder at19.99m incorrectly retained194/195instead of196.",
+    "Final": "Builds/DsrBreathTether20261026/results/breath-feedback-final-npc-related.trx",
+    "FinalResult": "50/50passed",
+    "NewCases": 20,
+    "Coverage": "12two-wave/element/boundary19.99,20,20.01cases including planar height;4normal6m/sNPCround trips with native slot0readback, exact endpoints and no stable-state replay;4holder/source death,jump,leave cases. Existing paired native breath releases,5seed202-second continuous6m/sprotected positioning audits, native presentation and actual-package24P7seed regressions included.",
+    "FixtureCorrections": "The first fixture attempted damage while GodModeprotected and attempted to MoveTo the observed controlled player. The final death case explicitly uses normal incoming semantics, while the normal-motion case selects an actual SimPartyNpc. No production controls, locks or movement semantics were bypassed to satisfy those fixtures."
+  },
+  "Limits": [
+    "20m is the retained practice threshold, not a measured retail threshold. The fixed reference's21m is not imported.",
+    "Package28accepts actual normal-AI196to194native slot0replacement and owned cleanup. Rendered tether pixels, native endpoint independent readback and server stretch threshold remain unaccepted.",
+    "The continuous protected audit isolates unknown incoming numerical balance and does not establish an ordinary-mode clear."
+  ],
+  "MeasuredPackage28NativeAcceptance": {
+    "Artifact": "Evidence/native-online/phase-readback-P6Dragons-20261026T0805131499632Z/breath-tether-native-audit.json",
+    "Runtime": "a9d811e3-e359-4168-997c-c620c7304901",
+    "AssemblySha256": "DD56503DC2920E847DCD1059C370A9076C2540B26F337204C93329DBC3ED8129",
+    "Protected": true,
+    "Speed": 1,
+    "ActualMovement": [
+      {
+        "Sample": "008",
+        "Actor": 285212165,
+        "ClassJob": 20,
+        "Position": {
+          "X": -2.120455,
+          "Y": 0,
+          "Z": 2.0205345
+        },
+        "NativeTetherId": 196,
+        "OriginalDragon": 1073806856,
+        "DragonPosition": {
+          "X": -21,
+          "Y": 0,
+          "Z": 0
+        },
+        "HorizontalDistance": 18.98735840165017,
+        "TetherCount": 6,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "009",
+        "Actor": 285212165,
+        "ClassJob": 20,
+        "Position": {
+          "X": -5.1,
+          "Y": 0,
+          "Z": 18.3
+        },
+        "NativeTetherId": 194,
+        "OriginalDragon": 1073806856,
+        "DragonPosition": {
+          "X": -21,
+          "Y": 0,
+          "Z": 0
+        },
+        "HorizontalDistance": 24.242524621004307,
+        "TetherCount": 6,
+        "FaultedModels": 0
+      }
+    ],
+    "Restoration": {
+      "FinalState": "offline",
+      "OriginalJob": 28,
+      "RestorationPending": false,
+      "Invincible": false,
+      "Speed": 1,
+      "Evidence": "E:/moniqi/Evidence/native-online/phase-readback-P6Dragons-20261026T0805131499632Z",
+      "Scope": "Protected phase source/native state and presentation readback; no ordinary clear or audible/visual proof from native IDs alone"
+    },
+    "Acceptance": "Actual normal-AI MNK285212165 moves18.987m/196to24.243m/194from the original dragon. Six native slot0tether IDs and zero model faults are observed. Clean leave removes all owned actors. Logical endpoints are owned bindings, not independent native endpoint reads.",
+    "Limits": [
+      "20m is the unchanged reference training threshold, not measured retail server threshold.",
+      "Slot0 tether IDs are native readbacks; endpoints are the owned logical binding, not an independent native-endpoint readback.",
+      "No screenshot, exact rendered line shape or audible BGM acceptance.",
+      "Music926 is requested/playing at nonzero mix; this is not audible verification.",
+      "Known camera-yaw restore drift remains separate and unresolved."
+    ]
+  }
+}

@@ -5,6 +5,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using Dalamud.Game.Text;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Core.Game;
 
@@ -37,6 +38,17 @@ public sealed class Game : IDisposable
     public SessionStatus Status => run?.Status ?? (instance is null ? SessionStatus.Offline : SessionStatus.InZone);
     // The current run, else the one that ended last, so its result outlives a Stop.
     public ScenarioSession? LastRun => run ?? endedRun;
+    private readonly LastRunHistory history = new();
+    internal LastRunSnapshot? CaptureLastRun() => history.Capture();
+    internal void AcceptLastRun(LastRunSnapshot snapshot) => history.Store(snapshot);
+    internal event Action<LastRunSnapshot>? LastRunReady;
+
+    private void PublishLastRun(LastRunSnapshot snapshot)
+    {
+        history.Store(snapshot);
+        try { LastRunReady?.Invoke(snapshot); }
+        catch (Exception e) { DiagnosticLog.Warn($"[Game] Last run notification failed: {e}"); }
+    }
     
     // bool: a local run, not a multiplayer one.
     public event Action<RunScenarioParams, bool>? RunStarting;
@@ -48,8 +60,20 @@ public sealed class Game : IDisposable
     internal event Action? UnplannedPartyDeath;
     // Back in the inn: a Leave, or the native zone going away under the stay.
     public event Action? InstanceExited;
+    internal event Action<IZone, SessionMode>? InstanceEntered;
+    internal event Action? ResetRequested;
+    internal Func<bool>? EncounterScenePlaying;
+
 
     private InstanceSession? instance;
+    private Action<string?>? entryResolved;
+    private float zoneLoadSeconds;
+    private const float ZoneLoadTimeoutSeconds = 15f;
+    private (RunScenarioParams Run, Action<string?>? Resolved)? stagedStart;
+    private float stageSecondsRemaining;
+    private bool resetDuringEntry;
+    private bool disposed;
+    internal bool ZoneReady => instance is { IsInitialized: true } stay && Natives.Zone.IsReady(stay.Zone.TerritoryId);
     private Scenarios.Fru.Encounter.FruPartyCombat? edenParty;
     internal Scenarios.Fru.Encounter.FruPartyCombat? EdenParty => edenParty;
     private ScenarioSession? run;
@@ -99,16 +123,23 @@ public sealed class Game : IDisposable
 
 
     public void ZoneIn(IZone zone, SessionMode mode, Action<string?>? resolved = null)
-        => Deferred(() => ZoneInNow(zone, mode), resolved);
+        => Deferred(() => ZoneInNow(zone, mode), refusal =>
+        {
+            if (refusal != null) { resolved?.Invoke(refusal); return; }
+            entryResolved = resolved;
+            zoneLoadSeconds = 0;
+            resetDuringEntry = false;
+            AdvanceZoneEntry(0);
+        });
 
     public void StartScenario(RunScenarioParams p, Action<string?>? resolved = null)
-        => Deferred(() => StartScenarioNow(p), resolved);
+        => DeferredForStay(() => StartScenarioNow(p), resolved);
 
-    private static readonly TimeSpan ZoneInStartDelay = TimeSpan.FromSeconds(2);
+    private const float PartySettleSeconds = 2f;
 
     // Zones in first unless already staying in the run's zone in `mode`; a stay entered in another
-    // mode refuses the run rather than playing it there. A fresh zone-in prepares the run at once
-    // and waits ZoneInStartDelay before it starts.
+    // mode refuses the run rather than playing it there. A fresh stay seats the party on the loaded map
+    // and gives the spawned actors two seconds before starting the timeline.
     public void EnterAndStart(RunScenarioParams p, SessionMode mode, Action<string?>? resolved = null)
     {
         var zone = p.Scenario.Phase.Zone;
@@ -125,8 +156,15 @@ public sealed class Game : IDisposable
                 resolved?.Invoke(refusal);
                 return;
             }
-            PrepareRunNow(p);
-            Plugin.Framework.RunOnTick(() => StartScenario(p, resolved), ZoneInStartDelay);
+            if (resetDuringEntry) { resolved?.Invoke("the requested run was cancelled"); return; }
+            try { PrepareRunNow(p); }
+            catch (Exception error)
+            {
+                resolved?.Invoke($"could not prepare the party: {error.Message}");
+                throw;
+            }
+            stagedStart = (p, resolved);
+            stageSecondsRemaining = PartySettleSeconds;
         });
     }
 
@@ -135,9 +173,10 @@ public sealed class Game : IDisposable
     // the StartScenario that follows: the run reseeds to the stream the party was seated from, and
     // its bots keep their ring spots.
     public void PrepareRun(RunScenarioParams p, Action<string?>? resolved = null)
-        => Deferred(() =>
+        => DeferredForStay(() =>
         {
             if (instance is null || instance.Zone != p.Scenario.Phase.Zone) return $"not in {p.Scenario.Phase.Zone.Name}";
+            if (!ZoneReady) return $"{instance.Zone.Name} is still loading";
             PrepareRunNow(p);
             return null;
         }, resolved);
@@ -153,9 +192,13 @@ public sealed class Game : IDisposable
 
     public void Reset() => Plugin.Framework.Run(() =>
     {
+        ResetRequested?.Invoke();
+        if (instance is { IsInitialized: false }) resetDuringEntry = true;
+        CancelStagedStart();
         if (ActiveScenario is not null)
             instance?.ReturnPlayerIfOutsideArena();
         EndRun();
+        if (instance is { IsInitialized: true }) instance.ShowEntranceEnemy();
     });
 
     public void Leave()
@@ -164,19 +207,19 @@ public sealed class Game : IDisposable
         DiagnosticLog.RotateNow();
         Plugin.Framework.Run(() =>
         {
-            EndRun();
+            EndRun(exited: true);
             ExitInstance();
         });
     }
 
 
-    // Null once in the zone, else why not.
+    // Admits the request. AdvanceZoneEntry resolves it after the target map is usable.
     private string? ZoneInNow(IZone zone, SessionMode mode)
     {
         if (instance is not null)
         {
             Plugin.Log.Warning($"Game: refusing to enter {zone.Name} -- already in {instance.Zone.Name}.");
-            return $"already in {instance.Zone.Name}";
+            return instance.IsInitialized ? $"already in {instance.Zone.Name}" : $"{instance.Zone.Name} is still loading";
         }
         instance = InstanceSession.Enter(World, zone, mode, out var refusal);
         if (refusal is not null) Plugin.Log.Warning($"InstanceSession: not entering {zone.Name} -- {refusal}.");
@@ -191,10 +234,13 @@ public sealed class Game : IDisposable
             Plugin.Log.Warning($"Game: refusing to start {p.Scenario.Name} -- not in a zone.");
             return "not in a zone";
         }
+        if (!ZoneReady) return $"{instance.Zone.Name} is still loading";
         if (ScenarioSession.Create(World, instance, p, out var refusal) is not { } next) return refusal;
 
+        CancelStagedStart();
         EndRun();
         run = next;
+        run.Settled += PublishLastRun;
         run.Finished += OnRunFinished;
         run.MechanicFailed += OnMechanicFailed;
         RunStarting?.Invoke(p, instance.Mode == SessionMode.Local);
@@ -208,10 +254,12 @@ public sealed class Game : IDisposable
         return null;
     }
     
-    private void EndRun()
+    private void EndRun(bool exited = false)
     {
         if (run is { } ending)
         {
+            ending.Settle(exited);
+            ending.Settled -= PublishLastRun;
             edenParty?.Dispose();
             edenParty = null;
             run = null;
@@ -223,26 +271,79 @@ public sealed class Game : IDisposable
         }
     }
 
-    private void ExitInstance()
+    private void CancelStagedStart()
     {
-        if (instance is null) return;
-        instance.Exit();
-        instance = null;
-        InstanceExited?.Invoke();
+        var cancelled = stagedStart;
+        stagedStart = null;
+        cancelled?.Resolved?.Invoke("the requested run was cancelled");
     }
-    
+
+    private void ExitInstance(string reason = "left the zone before it finished loading")
+    {
+        if (instance is not { } stay) return;
+        var resolved = entryResolved;
+        entryResolved = null;
+        var cancelled = stagedStart;
+        stagedStart = null;
+        try { stay.Exit(); }
+        finally
+        {
+            instance = null;
+            try { InstanceExited?.Invoke(); }
+            finally
+            {
+                try { resolved?.Invoke(reason); }
+                finally { cancelled?.Resolved?.Invoke(reason); }
+            }
+        }
+    }
+
+    private void AdvanceZoneEntry(float deltaSeconds)
+    {
+        if (instance is not { IsInitialized: false } stay) return;
+        bool ready;
+        try { ready = stay.TryFinishEntry(); }
+        catch (Exception error)
+        {
+            ExitInstance($"could not initialize {stay.Zone.Name}: {error.Message}");
+            throw;
+        }
+        if (ready)
+        {
+            var resolved = entryResolved;
+            entryResolved = null;
+            InstanceEntered?.Invoke(stay.Zone, stay.Mode);
+            resolved?.Invoke(null);
+        }
+        else if ((zoneLoadSeconds += deltaSeconds) >= ZoneLoadTimeoutSeconds)
+            ExitInstance($"{stay.Zone.Name} did not finish loading within {ZoneLoadTimeoutSeconds} seconds");
+    }
+
     public void Tick(float deltaSeconds)
     {
-        // The native zone can go away under a live stay.
+        if (disposed) return;
         if (instance is { IsLoaded: false })
         {
             Plugin.Log.Warning($"Game: {instance.Zone.Name} is no longer loaded; ending the stay.");
-            EndRun();
-            ExitInstance();
+            EndRun(exited: true);
+            ExitInstance("the native zone closed before it finished loading");
+        }
+        if (instance is { IsInitialized: false })
+        {
+            AdvanceZoneEntry(deltaSeconds);
+            return;
+        }
+        // A console start or an automatic repeat can arm a pull during a movie.
+        // Keep its countdown and combat clock still until the movie ends or is skipped.
+        if (EncounterScenePlaying?.Invoke() == true) return;
+        if (stagedStart is { } staged && (stageSecondsRemaining -= deltaSeconds) <= 0f)
+        {
+            stagedStart = null;
+            Resolve(() => StartScenarioNow(staged.Run), staged.Resolved);
         }
         instance?.Tick(deltaSeconds);
         if (instance?.CatchFall() == true && run is not null)
-            World.Party.Player?.Die(SimCharacterDeathExtensions.Environment, "Fell off the arena");
+            World.Party.Player?.Die(SimCharacterDeathExtensions.Environment, "跌落场外");
         if (Paused)
         {
             lock (playerActionGate) playerActions.Clear();
@@ -253,6 +354,7 @@ public sealed class Game : IDisposable
         if (Status is SessionStatus.Running or SessionStatus.RunningWithMistake) edenParty?.Tick();
         World.Tick(deltaSeconds * EventTimeScale);
         run?.Tick(deltaSeconds * EventTimeScale);
+        if (World.SimEvents.Meter.Finished) run?.Settle();
     }
 
     // Reports the death even in godmode, so the user learns what would have killed them; only the
@@ -265,8 +367,13 @@ public sealed class Game : IDisposable
 
         DiagnosticLog.Warn(
             $"[Game] Kill: {target.Role} died at ({(target as IPositioned)?.Position.X:F1},{(target as IPositioned)?.Position.Z:F1}) -- {cause}");
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[AnoMech] {DescribeName(target)} died: {cause}" });
-        if (!requiredSacrifice) run?.OnDeathReported(DescribeName(target), cause);
+        var deathMessage = $"{DescribeName(target)}因「{cause}」倒下了。";
+        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] {deathMessage}" });
+        if (!requiredSacrifice)
+        {
+            run?.RecordDeath(target.Role, cause, GodMode);
+            run?.OnDeathReported(deathMessage);
+        }
 
         if (GodMode)
         {
@@ -288,7 +395,14 @@ public sealed class Game : IDisposable
     // Framework.Run wrapper would never fire.
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
+        var resolved = entryResolved;
+        entryResolved = null;
+        var cancelled = stagedStart;
+        stagedStart = null;
         userActionSource.Acted -= QueuePlayerAction;
+        run?.Settle(exited: true);
         lock (playerActionGate) playerActions.Clear();
         edenParty?.Dispose();
         edenParty = null;
@@ -297,6 +411,8 @@ public sealed class Game : IDisposable
         instance?.Dispose();
         instance = null;
         World.Dispose();
+        try { resolved?.Invoke("practice was unloaded before the zone finished loading"); }
+        finally { cancelled?.Resolved?.Invoke("practice was unloaded before the run started"); }
     }
     
     private void OnRunFinished(bool clean) => RunFinished?.Invoke(clean);
@@ -305,30 +421,33 @@ public sealed class Game : IDisposable
 
     private static string DescribeName(ISimPartyMember target) => target switch
     {
-        SimPlayer => "You",
+        SimPlayer => "你",
         SimPartyNpc pm => pm.DisplayName,
         SimNetworkPuppet pm => pm.DisplayName,
-        _ => "Character",
+        _ => "角色",
     };
     
     // `resolved` runs in the same deferred callback, with why it was refused, or null once done;
     // an exception counts as a refusal.
-    private static void Deferred(Func<string?> action, Action<string?>? resolved)
+    private void DeferredForStay(Func<string?> action, Action<string?>? resolved)
     {
-        Plugin.Framework.Run(() =>
+        var stay = instance;
+        Deferred(() => stay != null && stay != instance ? "the original zone session ended" : action(), resolved);
+    }
+
+    private void Deferred(Func<string?> action, Action<string?>? resolved)
+        => Plugin.Framework.Run(() => Resolve(() => disposed ? "practice was unloaded" : action(), resolved));
+
+    private static void Resolve(Func<string?> action, Action<string?>? resolved)
+    {
+        string? refusal;
+        try { refusal = action(); }
+        catch (Exception e)
         {
-            string? refusal;
-            try
-            {
-                refusal = action();
-            }
-            catch (Exception e)
-            {
-                resolved?.Invoke($"the scenario threw {e.GetType().Name} while loading");
-                throw;
-            }
-            resolved?.Invoke(refusal);
-        });
+            resolved?.Invoke($"the scenario threw {e.GetType().Name} while loading");
+            throw;
+        }
+        resolved?.Invoke(refusal);
     }
 }
 

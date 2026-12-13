@@ -11,8 +11,8 @@ namespace AnoMech.Scenarios.Fru.P2LightRampant;
 
 public sealed class FruP2LightRampantAi : IScenarioAi<FruP2LightRampantState>
 {
-    public string Name => "NA · Conga";
-    public string Group => "NA";
+    public string Name => "国服 · 田园郡六芒星";
+    public string Group => "CN";
 
     private const float S = 1f / 2.358f;
 
@@ -24,6 +24,9 @@ public sealed class FruP2LightRampantAi : IScenarioAi<FruP2LightRampantState>
         state = stateParam;
         world = worldParam;
         var ai = new AiManager(world);
+        world.Teaching.Explain(8.75f, 16f, "光之失控 · 六芒星", "六人连线踩塔，两人引导连续地火。", role => state.BaitsHammer(role)
+            ? "引地火，每次落地再移动，最后回组。" : "有线，按六芒星踩塔后回组。");
+        world.Teaching.Explain(33.85f, 3.3f, "光之失控 · 强放逐", "两人分摊或八人分散。", _ => state.Pairs ? "与搭档在标点分摊。" : "去自己的分散点。");
         ai.Move(3f, () => ByRole(Preposition), arrivalTime: 8.75f);
         ai.Move(9.75f, () => ByRole(role => state.BaitsHammer(role) ? Lineup(role) : null), arrivalTime: HammerSnapshotAt(0));
         ai.Move(10.75f, () => ByRole(role => state.BaitsHammer(role) ? null : Lineup(role)), arrivalTime: 12.3f);
@@ -65,12 +68,12 @@ public sealed class FruP2LightRampantAi : IScenarioAi<FruP2LightRampantState>
 
     private Vector3? Lineup(PartyRole role) => state.Index(role) switch
     {
-        0 => FromSim(7, 13.7f),
+        0 => FromSim(7, -13.7f),
         1 => FromSim(16.1f, 0),
-        2 => FromSim(7, -13.7f),
-        3 => FromSim(-7, -13.7f),
+        2 => FromSim(7, 13.7f),
+        3 => FromSim(-7, 13.7f),
         4 => FromSim(-16.1f, 0),
-        5 => FromSim(-7, 13.7f),
+        5 => FromSim(-7, -13.7f),
         6 => FromSim(0, -45),
         _ => FromSim(0, 45),
     };

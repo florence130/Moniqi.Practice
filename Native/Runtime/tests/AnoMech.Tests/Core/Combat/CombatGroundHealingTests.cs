@@ -75,6 +75,21 @@ public sealed class CombatGroundHealingTests
         Assert.That(other.Health,Is.GreaterThan(30000));Assert.That(caster.Health,Is.EqualTo(28623));
         Assert.That(model.ObserveIncomingDamage(receipt,.3),Is.False);Assert.That(transport.Effects.Count(e=>e.ActionId==25863),Is.EqualTo(1));
     }
+    [TestCase(true)]
+    [TestCase(false)]
+    public void BellPulseUsesTheOriginalPlacementsEncounterContext(bool stillCurrent)
+    {
+        bool active = true;
+        model.InputContextCurrent = origin => active && origin == "bell";
+        Place();
+        active = stillCurrent;
+        Assert.That(Hit().State, Is.EqualTo("applied"));
+        model.ObserveConfirmedDamage(incoming.Single(), .2);
+        model.Advance(.3);
+        Assert.That(transport.Effects.Count(e => e.ActionId == 25863), Is.EqualTo(stillCurrent ? 1 : 0));
+        Assert.That(other.Health > 30000, Is.EqualTo(stillCurrent));
+    }
+
     [Test]public void ManualDismissalSeparatesRealInputMarkerFromDerivedHealingAndConsumesOnce()
     {
         Place();model.Advance(1);

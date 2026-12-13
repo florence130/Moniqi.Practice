@@ -12,7 +12,7 @@ using RuntimeGame = AnoMech.Core.Game.Game;
 
 namespace AnoMech.Control;
 
-public sealed class NpcControlService
+public sealed partial class NpcControlService
 {
     private static readonly ConditionalWeakTable<RuntimeGame, NpcControlService> Services = new();
     private static readonly string[] PresetIds = AllJobPartyPresets.All.Select(p => p.Id).ToArray();
@@ -25,10 +25,12 @@ public sealed class NpcControlService
         PracticeJobOverride.Current is { Active: true, EffectiveLevel: 90 };
     internal bool FixedDpsPractice => IsDragonsong90 && LocalPartyProvider.IsPracticeDps(Natives.BattleCharas.LocalPlayer.ClassJob);
     public int PlayerRoleOverride => requestedRole is >= 0 and < (int)PartyRole.MeleeDpsA && FixedDpsPractice ? -1 : requestedRole;
-    public IPartyProvider CreateLocalParty(bool selectedDsr90 = false) => Wrap(new LocalPartyProvider
+    public IPartyProvider CreateLocalParty(bool selectedDsr90 = false) => ConfigureRun(Wrap(LocalRoster(selectedDsr90)), eden: false);
+
+    private LocalPartyProvider LocalRoster(bool selectedDsr90 = false) => new()
         { RoleOverride = PlayerRoleOverride < 0 ? null : (PartyRole)PlayerRoleOverride,
             FixedDpsParty = game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance &&
-                (selectedDsr90 || IsDragonsong90) });
+                (selectedDsr90 || IsDragonsong90) };
 
     public void ConfigurePlayerRole(int role)
     {
@@ -46,6 +48,8 @@ public sealed class NpcControlService
     internal NpcControlService(RuntimeGame game, Func<bool> onFramework) { this.game = game; this.onFramework = onFramework; }
     public static NpcControlService For(RuntimeGame game) => Services.GetValue(game, g => new(g));
 
+    internal byte EdenRangedPartner => selected.TryGetValue(PartyRole.PhysRangedDps, out var index) ? Presets[index].ClassJob : (byte)38;
+
     public NpcPresetInfo[] Describe()
     {
         var fixedParty = FixedDpsPractice ? CreateLocalParty().Roster(Natives.BattleCharas.LocalPlayer.ClassJob) : null;
@@ -55,7 +59,9 @@ public sealed class NpcControlService
             appearance = AllJobPartyPresets.All[index].Appearance,
             selectedRoles = Enum.GetValues<PartyRole>().Where(role => fixedParty != null
                 ? fixedParty[(int)role] is BotSlot bot && bot.Preset == preset
-                : selected.GetValueOrDefault(role, (int)role) == index).Select(role => (int)role).ToArray(),
+                : game.Zone == Scenarios.Fru.FruZone.Instance && role == PartyRole.PhysRangedDps
+                    ? preset.ClassJob == EdenRangedPartner && PartyPresets.SkipRoleForJob(Natives.BattleCharas.LocalPlayer.ClassJob) != role
+                    : selected.GetValueOrDefault(role, (int)role) == index).Select(role => (int)role).ToArray(),
         }).ToArray();
     }
 

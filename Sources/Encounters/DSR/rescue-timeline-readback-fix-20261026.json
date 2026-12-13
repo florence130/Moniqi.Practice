@@ -1,0 +1,27 @@
+{
+  "scope": "Do not reject a valid native action-timeline scheduler merely because its outer resource handle is null",
+  "nativeEvidence": {
+    "directory": "Evidence/native-online/dsr-rescue-presentation-20261026T0217",
+    "log": "Tools/NativeHostCN/Profile/logs/dalamud-moniqi-native.log",
+    "entityId": 1073806858,
+    "entityHex": "4000FE0A",
+    "facts": [
+      "The original Haurchefant's spawn checkpoints at11:16:04.759,11:16:08.551and11:16:16.118show slot0=34, battle/idle, scheduler state5, timestamp advancing32.13to70.00, and resource handle=none.",
+      "25367Cast andResolve were logged at11:17:36.478. Resolve's zero party-area targets do not mean zero per-target outcomes: DsrVisualHitEffect separately marks Haurchefant.",
+      "native-0062at11:17:37.250andnative-0063at11:17:38.288report unreadable playback. native-0064at11:17:39.305reports readable/absent. Haurchefant remains active, untargetable and outside both combat actor queries throughout.",
+      "There is no actual8772slot/key line in this capture. It did not enable the optional timeline watcher. The false-to-absent sequence is consistent with the invalid resource-handle guard rejecting a short playback window, but does not prove that8772rendered."
+    ]
+  },
+  "change": [
+    "The real native sequencer still selects the requested timeline ID. Its selected SchedulerTimeline must be non-null with a finite CurrentTimestamp. A missing outer SchedulerResource/ResourceHandle is not treated as proof that no valid scheduler exists.",
+    "The same production native sampler is tested against actual FFXIVClientStructs SchedulerTimeline and SchedulerResource memory with Resource=null. Null scheduler and nonfinite timestamps remain unknown.",
+    "Rescue capture includes the existing proxy DescribeActionTimeline and DescribeDrawState strings so the next observation records actual slot ID/key/resource and model visibility, without replaying or mutating anything.",
+    "No action timing, actor retirement contract, HP, success condition or queued player input is changed. Unknown/unobserved playback still remains safely owned until explicit cleanup."
+  ],
+  "validation": {
+    "result": "72 passed,0 failed",
+    "artifact": "Builds/DsrTimelineReadback20261026/results/timeline-readback-related.trx",
+    "newCases": 6,
+    "limits": "Native pointer-field sampling and the existing scripted lifecycle regressions pass. The game's GetSlotTimeline dispatch and actual8772playback remain a separate real-client acceptance step."
+  }
+}

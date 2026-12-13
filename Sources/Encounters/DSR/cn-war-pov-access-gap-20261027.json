@@ -1,0 +1,34 @@
+{
+  "Scope": "CN Warrior POV access check for DSR audiovisual timing; no runtime timing change",
+  "RecordedOn": "2026-10-27",
+  "Reference": {
+    "Url": "https://www.bilibili.com/video/BV1he4y1C7ym/",
+    "Title": "[FF14] CN Dragonsong's Reprise clear, Warrior MT POV",
+    "BilibiliViewApi": "https://api.bilibili.com/x/web-interface/view?bvid=BV1he4y1C7ym",
+    "BilibiliPlayApi": "https://api.bilibili.com/x/player/playurl?bvid=BV1he4y1C7ym&cid=828554100&qn=80&fnval=4048&fourk=1"
+  },
+  "MetadataActuallyRead": {
+    "ViewApiStatus": 200,
+    "ViewApiCode": 0,
+    "Cid": 828554100,
+    "DurationSeconds": 1142,
+    "Dimension": "3440x1440",
+    "Pages": 1,
+    "PlayApiStatus": 200,
+    "PlayApiCode": 0,
+    "ReturnedVideoProfile": "id 32, 1146x480, 29.412 fps, avc1.64001F"
+  },
+  "MediaAccessAttempt": {
+    "RequestedProfile": "id 32 video only",
+    "LocalPath": "Builds/DsrAudiovisualReference20261027/cn-war-pov-480.m4s",
+    "Result": "HTTP 403 Forbidden from bilivideo OpenResty",
+    "ResponseBytes": 150,
+    "FrameReviewPerformed": false,
+    "AudioReviewPerformed": false
+  },
+  "Decision": {
+    "UsableAsTimingEvidence": false,
+    "RuntimeChanged": false,
+    "Reason": "Only metadata and an inaccessible signed media URL were obtained. No frame or continuous original-speed segment was inspected."
+  }
+}

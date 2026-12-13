@@ -1,0 +1,20 @@
+{
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFile": "Sources/DSR/DSW2/P6WrothFlames.cs",
+  "referenceCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "referenceFile": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs",
+  "facts": [
+    "The reference schedules WrothFlames at66.08 and MarkWrothFlames at70.09. MarkWrothFlames adds original SpreadingFlames2758 to four targets and EntangledFlames2759 to two targets.",
+    "The observer retains the Akh Morn stack through all four hits and resolves spreading/entangled flames after the HotWing/Tail event.",
+    "The observer's safe-spot guidance separates spread targets to the west and two pair stacks to the east. The original hazards already contain unique permitted partner masks."
+  ],
+  "rehearsalMapping": [
+    "Map the reference's4.01-second cast-to-marker interval onto the existing79.8 cast: markers appear at83.81, with the existing106.9 resolution unchanged. The23.09 preparation interval is a rebase, not a recovered server timestamp.",
+    "Original four-spread/two-pair random assignment and hit rules are retained. Early hazards also drive the existing native status display, now with countdown to their actual unchanged resolution.",
+    "Role positions use west/east grouping with sufficient actual spacing and the current rehearsal wing/tail geometry. They are practice positions, not a claim of original retail safe coordinates.",
+    "Akh Morn grouping overrides spread goals until its final hit. Cross avoidance predicts position at the existing hit time using the existing movement speed, rather than judging only an unreachable endpoint.",
+    "Mortal Vow2 retains each player's pending spread/pair duty, then moves the two eligible participants to their mutual midpoint before the existing expiration. Controlled-player positions and Pyretic still take precedence."
+  ],
+  "unchanged": ["all original resolution anchors", "hazard geometry and failure conditions", "boss HP and damage amounts", "actual source selection and player control"],
+  "notClaimed": ["normal numerical clear", "rendered client acceptance", "exact retail debuff snapshot timestamp"]
+}

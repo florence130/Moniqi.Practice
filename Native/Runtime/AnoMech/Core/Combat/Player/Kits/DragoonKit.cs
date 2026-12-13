@@ -80,22 +80,22 @@ public sealed class DragoonKit : JobKit
         { ComboFrom = Starters, Grants = [Self(PowerSurge, 30, 1.36, 10, combo: true)] },
         Gcd(88, 50, 1.65, (50, new(100, 220, 140, 260))) with
         {
-            ComboFrom = ChaosFirst, Positional = Positional.Rear,
+            ComboFrom = ChaosFirst,
             Grants = [new(ChaosThrustDot, 24, GrantShape.OnTarget, 1.65, ComboOnly: true)],
         },
         Gcd(25772, 86, 0.45, (86, new(140, 300, 180, 340))) with
         {
-            ComboFrom = ChaosFirst, Positional = Positional.Rear,
+            ComboFrom = ChaosFirst,
             Grants = [new(ChaoticSpringDot, 24, GrantShape.OnTarget, 0.46, ComboOnly: true)],
         },
         Gcd(3556, 58, 0.67, (58, new(100, 260, 140, 300)), (94, new(140, 300, 180, 340))) with
-        { ComboFrom = [88, 25772], Positional = Positional.Rear },
+        { ComboFrom = [88, 25772] },
         Gcd(78, 4, 1.02, (4, new(100, 250)), (76, new(130, 280))) with { ComboFrom = Starters },
         Gcd(36954, 96, 0.94, (96, new(130, 340))) with { ComboFrom = Starters },
         Gcd(84, 26, 1.12, (26, new(100, 380))) with { ComboFrom = HeavensFirst },
         Gcd(25771, 86, 0.71, (86, new(100, 400)), (94, new(160, 460))) with { ComboFrom = HeavensFirst },
         Gcd(3554, 56, 0.62, (56, new(100, 260, 140, 300)), (94, new(140, 300, 180, 340))) with
-        { ComboFrom = [84, 25771], Positional = Positional.Flank },
+        { ComboFrom = [84, 25771] },
         Gcd(36952, 64, 1.0, (64, new(380)), (86, new(400)), (94, new(460))) with
         { ComboFrom = [3554, 3556], Grants = [Self(DraconianFire, 30, 1.7, combo: true)] },
 

@@ -86,7 +86,7 @@ public sealed class FruJointEntryTests
     }
 
     [Test]
-    public void CrystallizeMovesBothOriginalsAndReturnsMeleeInRangeBeforeTheSevenOneStack()
+    public void CrystallizeMovesBothOriginalsAndReturnsMeleeInRangeBeforeBothLightPartyStacks()
     {
         var previous = DebugBotControl.Enabled;
         try
@@ -106,7 +106,7 @@ public sealed class FruJointEntryTests
             Assert.That(ice.Position, Is.EqualTo(new Vector3(0, 0, 5)));
             Assert.That(dark.Position, Is.EqualTo(Vector3.Zero));
             Assert.That(pull.Scenario.DamageTargets, Is.EquivalentTo(new[] { ice, dark }));
-            pull.Step(64.3f); // +149.8, after both targetability updates and before the solo tank separates.
+            pull.Step(64.3f); // +149.8, after both targetability updates and before the two light parties separate.
             Assert.That(pull.Scenario.DamageTargets, Is.EquivalentTo(new[] { ice, dark }));
             var melee = new[] { PartyRole.MainTank, PartyRole.OffTank, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB };
             void AssertReachable()
@@ -128,14 +128,14 @@ public sealed class FruJointEntryTests
             before = pull.Fake.Timeline.Rows.Count;
             pull.Step(3.8f);
             var stacks = pull.Fake.Timeline.Rows.Skip(before).Where(r => r["kind"] == "ability").ToArray();
-            Assert.That(stacks.Count(r => r["id"] == "40248" && r["target"] == main.EntityId.ToString("X8") && r["detail"].StartsWith("hits=1 [")), Is.EqualTo(4));
-            Assert.That(stacks.Count(r => r["id"] == "40303" && r["target"] == off.EntityId.ToString("X8") && r["detail"].StartsWith("hits=7 [")), Is.EqualTo(4));
+            Assert.That(stacks.Count(r => r["id"] == "40248" && r["target"] == main.EntityId.ToString("X8") && r["detail"].StartsWith("hits=4 [")), Is.EqualTo(4));
+            Assert.That(stacks.Count(r => r["id"] == "40303" && r["target"] == off.EntityId.ToString("X8") && r["detail"].StartsWith("hits=4 [")), Is.EqualTo(4));
         }
         finally { DebugBotControl.Enabled = previous; }
     }
 
     [Test]
-    public void DarklitScholarHitsBothOriginalsAfterTheNearBaitAndRejoinsTheSevenStack()
+    public void DarklitScholarHitsBothOriginalsAfterTheNearBaitAndRejoinsItsFourPersonStack()
     {
         var previous = DebugBotControl.Enabled;
         try
@@ -170,8 +170,8 @@ public sealed class FruJointEntryTests
             var baits = rows.Where(row => row["actor"] == dark.EntityId.ToString("X8") && row["id"] is "40284" or "40285").ToArray();
             Assert.That(baits.Select(row => row["id"]), Is.EqualTo(new[] { "40284", "40285" }));
             Assert.That(baits.All(row => row["target"] == main.EntityId.ToString("X8") && row["detail"].StartsWith("hits=1 [")), Is.True);
-            Assert.That(rows.Count(row => row["id"] == "40248" && row["target"] == main.EntityId.ToString("X8") && row["detail"].StartsWith("hits=1 [")), Is.EqualTo(4));
-            Assert.That(rows.Count(row => row["id"] == "40303" && row["target"] == off.EntityId.ToString("X8") && row["detail"].StartsWith("hits=7 [")), Is.EqualTo(4));
+            Assert.That(rows.Count(row => row["id"] == "40248" && row["target"] == main.EntityId.ToString("X8") && row["detail"].StartsWith("hits=4 [")), Is.EqualTo(4));
+            Assert.That(rows.Count(row => row["id"] == "40303" && row["target"] == off.EntityId.ToString("X8") && row["detail"].StartsWith("hits=4 [")), Is.EqualTo(4));
         }
         finally { DebugBotControl.Enabled = previous; }
     }
@@ -235,6 +235,30 @@ public sealed class FruJointEntryTests
         Assert.That(pull.Scenario.OnNpcProvokeReleased(knight, dark, context, Guid.NewGuid(), 19), Is.False);
     }
 
+    [Test]
+    public void DragoonChoosesAMeleeTargetBeforeBalancingTheTwoBosses()
+    {
+        using var pull = new Pull(recordedInputs: false);
+        pull.Step(26.2f);
+        var party = pull.Game.EdenParty!;
+        var player = pull.World.Party.Player!;
+        party.DragoonAiActive = true;
+        var ice = pull.Usurper;
+        var dark = pull.Oracle;
+        player.SetPosition(Vector3.Zero);
+        ice.SetPosition(Vector3.UnitX);
+        dark.SetPosition(new Vector3(18, 0, 0));
+        ice.ApplyDamage(1_000_000, 4243, source: player);
+        Assert.That(ice.Health, Is.LessThan(dark.Health));
+        Assert.That(party.DragoonTarget(player), Is.SameAs(ice));
+        dark.SetPosition(-Vector3.UnitX);
+        Assert.That(party.DragoonTarget(player), Is.SameAs(dark));
+        dark.SetTargetable(false);
+        Assert.That(party.DragoonTarget(player), Is.SameAs(ice));
+        ice.SetTargetable(false);
+        Assert.That(party.DragoonTarget(player), Is.Null);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void EarlyUsurperDeathKeepsTheOriginalBodyForExitUnlessRemoved(bool replaceBody)
@@ -270,7 +294,20 @@ public sealed class FruJointEntryTests
         Assert.That(exit.Select(p => p.Effect.ActionId), Is.EqualTo(new[] { 40231u, 40232u }));
         Assert.That(exit[0].Source, Is.EqualTo(original.EntityId));
         Assert.That(exit[0].Effect.AnimationTarget?.Id, Is.EqualTo(original.GameObjectId));
-        pull.Step(67.5f);
+        pull.Step(9f);
+        var cues = pull.Fake.Timeline.Rows;
+        bool Cue(string id, string flags) => cues.Any(r => r["kind"] == "map_effect" && r["id"] == id && r["detail"].EndsWith(flags));
+        Assert.That(Cue("46", "flags=0x100004"), Is.False);
+        Assert.That(Cue("47", "flags=0x20001"), Is.False);
+        pull.Step(4f);
+        Assert.That(Cue("46", "flags=0x100004"), Is.True);
+        Assert.That(Cue("47", "flags=0x20001"), Is.False);
+        pull.Step(17f);
+        Assert.That(Cue("47", "flags=0x20001"), Is.True);
+        var reveal = pull.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == (uint)EdenActor.Pandora);
+        Assert.That(reveal.Targetable, Is.False);
+        pull.Step(37.5f);
+        Assert.That(pull.Scenario.DamageTargets.Single(), Is.SameAs(reveal));
         Assert.That(pull.Scenario.CombatPhase, Is.EqualTo(EdenPhase.Pandora));
         Assert.That(first.IsActive, Is.False);
         Assert.That(pull.Scenario.CanComplete, Is.False);

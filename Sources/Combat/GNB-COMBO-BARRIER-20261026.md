@@ -1,0 +1,30 @@
+# GNB combo healing and barrier checkpoint
+
+Brutal Shell's successful original combo confirmation now supplies a versioned200-potency self heal and, from trait258 at52, a barrier equal to100% of nominal healing including overheal. Installed-CN evidence is in `cn-gnb-combo-barriers-20261026.json`. Original source damage, combo progression, cooldown and1.07-second application remain unchanged. The source checkout remains pinned and clean; unowned standalone operation retains its original behavior.
+
+The additive `combo-healing.ts` adapter samples healing modifiers and one original source-seeded critical result at confirmation. Damage carries that frozen recovery quote. The common composite native executor emits enemy damage and self healing in one action16139 response with the player's original request sequence. The same confirmed healing amount registers status1898 through the existing `CombatHealerBarrierEffects` and exact shield ledger. A separate combo profile retains the original eight healer rules and their profile unchanged. Successful native registration projects the original scalar resource onto the confirmed instance's30-second lease. Confirmed native depletion retires that instance without inventing a POP skill, replaying healing or granting another resource.
+
+The native executor requires resolved range/attack-type metadata, an owned living source and its original living hostile target. It rechecks application range. A missing/dead/out-of-range target cancels the entire composite. Cancellation before native completion suppresses pending composite output; it does not refund already confirmed source cooldown/resource operations. A partial native failure stops without replay and cannot register a shield. Existing shields refuse the new barrier while preserving the already confirmed healing and existing barrier. Partial multi-shield absorption priorities remain explicitly unsupported.
+
+## Shield-copy boundary
+
+Heart of Stone16161 and Heart of Corundum25758 descriptions confirm a30-second Brutal Shell shield on the selected party member. They do not establish whether the copied amount is the original shield or its remaining HP after absorption; the pinned source implements neither quantity. Both current-CN transfer rows therefore use `unsupported-initial-versus-remaining`. No copied shield is emitted or registered by default.
+
+`AssessShieldCopy` is a read-only contract for a current source-owned shield execution and distinct owned living party recipient. It verifies native/logical exact census and the actual30m action scope, preserves conflicting recipient shields, and exposes the original execution plus initial/remaining HP for later evidence. It does not use a global source flag as an individual shield instance. `ShieldCopyAssessment`/`BarrierReason` retain the refusal. Corundum's separate selected-target mitigation and conditional healing remain active. This is not completed retail shield transfer.
+
+Primary status identity1898 is also recorded by [pinned BossMod GNB definitions](https://github.com/awgil/ffxiv_bossmod/blob/11867936fd87cfe38728deeb4f987a3a249584c4/BossMod/ActionQueue/Tanks/GNB.cs#L110) and [pinned XIVAnalysis GNB statuses](https://github.com/xivanalysis/xivanalysis/blob/f532855e635bdfb4211cec8128d582dadfdc6a75/src/data/STATUSES/root/GNB.ts#L10). Same-name1997 is not selected by name alone.
+
+## Verification and remaining acceptance
+
+- `Builds/BrutalShell20261026/results/brutal-healer-conditional.trx`:85/85, including15 new combo/native cases, old healer-barrier rules, native healer shields, shield feedback and22 conditional-healing cases.
+- Original source regression:428/428 in `Builds/BrutalShell20261026/Builds/JobMechanisms/engine-tests.json`.
+- New source checks:28 in `Builds/BrutalShell20261026/results/source-combo.json`.
+- Bundle SHA256:`94A94F08F540339E8037282214CC7656BDBD240524B015D9E18ABA4AF77068A6`.
+
+The new native fixtures explicitly resolve synthetic3m physical-weapon metadata; they do not hardcode production range or bypass native input gates. They cover normal/forced critical healing, single response/player sequence, full overheal, noncombo exclusion, delayed completion/cancellation, stale enemy, failures at both native target confirmations, existing shield refusal, partial/full native depletion, expiry and disabled transfer scope/census. Real-client dual-effect presentation, application-range behavior and numerical calibration remain pending. Existing physical-job main-stat/tenacity healing normalization remains a reference. A live check should use Keen Edge16137, wait its source GCD, then Brutal Shell16139 and compare the single request sequence, two native effect targets, HP and exact1898 registration. Transfer acceptance remains blocked on amount evidence.
+
+## Shared WAR and DRK extension
+
+The same executor now admits heal-only combo rows for WAR Storm's Path42 (250) and DRK Souleater3632 (300), verified against `cn-tank-combo-healing-20261026.json`. Their original combo resources,20-point gauge grants, cooldowns and1.52/0.62-second application times remain authoritative. Neither row creates a shield. The source adapter samples the same source critical path; no job-specific C# service or new healing arithmetic was added. Standalone source behavior and the original GNB barrier rule are retained.
+
+Final shared regression is89/89 in `Builds/TankComboRecovery20261026/results/tank-combo-final.trx`, including21 combo-native cases (the original15 plus six WAR/DRK normal/critical/noncombo cases), old healer barriers and conditional healing. Original source428/428 is in `Builds/TankComboRecovery20261026/Builds/JobMechanisms/engine-tests.json`;58 new source checks cover combo/noncombo, original resource timing, exact added potencies, source critical mode and standalone preservation. The GNB28 source checks also pass on this bundle. SHA256:`DF58067B96DFF233E5E26A73B76D627A82A21C219A4EC25AAD5D6FDA77537653`. Native player acceptance and physical-job numerical calibration remain separate from these fixtures.

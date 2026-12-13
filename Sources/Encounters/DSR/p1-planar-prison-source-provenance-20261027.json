@@ -1,0 +1,250 @@
+{
+  "Scope": "PinnedDevelopment P1PureHeart original Planar Prison interaction and owned source presentation. Existing Legacy, P4 rescue, seven25315 pulses, action clocks, RNG, existing cone dimensions and shared native/quote code are preserved. This is not a complete Haurchefant protection or retail numeric/audiovisual implementation.",
+  "ParentSnapshot": "E:\\moniqi\\Builds\\AllJobsAuraSkyblind20261027\\source-snapshot",
+  "ParentCheckpointSHA256": "1B8F97082FDE56243BFD05371DAEE94D6A2FF143C23ACBDC1BB3936683CB7C34",
+  "CompiledInputs": [
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrPlanarPrisonScene.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\DsrPlanarPrisonScene.cs",
+      "SHA256": "6121CC8675AC151B96B6CEFAC8F0A9F8F4FF27915ACF8D62433FD13D915E8A15",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\DsrScenario.cs",
+      "SHA256": "0658305EBB0D4AB9A6F6D6652F38B5A380F24A000599DF3C6D2A0FF3152D7CF7",
+      "ExpectedParentSHA256": "4612AEB406AF597FE61B8A591A89B3F66475551BA71B44171ABC36926525DD09"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrSkyblindScene.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\DsrSkyblindScene.cs",
+      "SHA256": "EF296F8DA3E80316FC6911A6E549DB1A26FDF4CFCFE80146E69E00CD1E498ACC",
+      "ExpectedParentSHA256": "E36C657E87E53ECC13864315D8E805D648BEB11EC3455CCCFAF8B56A21F0CD27"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\Rules\\DsrEncounter.cs",
+      "SHA256": "D5A073CC523C4DB38FF2D9520254CE558F20ECE161975F1943CF161CC843CEB2",
+      "ExpectedParentSHA256": "64E6F317C99C6496B1D466433CBFE26DA28279C1E6FFFABF02EC7A41273969DD"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrPlanarPrison.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\Rules\\DsrPlanarPrison.cs",
+      "SHA256": "D4B06B554B5B8824AE841830124DED2D1C0EC658BE0B7C4FF6D6C453FFBD007F",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrPlanarPrisonRulesTests.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\tests\\AnoMech.Tests\\Scenarios\\Dsr\\DsrPlanarPrisonRulesTests.cs",
+      "SHA256": "C9327A0E1B8286E0C0A5510AB381D979442BFD584BA029C9ADED227415C1D0BC",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrPlanarPrisonSourceTests.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\tests\\AnoMech.Tests\\Scenarios\\Dsr\\DsrPlanarPrisonSourceTests.cs",
+      "SHA256": "8CC516514F4E809796FF60CE4A61EBC616587F310F640234B06CF585E2E3A96A",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrPureHeartSpearRulesTests.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\tests\\AnoMech.Tests\\Scenarios\\Dsr\\DsrPureHeartSpearRulesTests.cs",
+      "SHA256": "5DE17193345A70BF2E4AC1286B8817396242EC1C59FE9CE7C6746B54C4EB8DD5",
+      "ExpectedParentSHA256": "698AA68D958238534AA18083E0FEB19995D0CFA7B3FF22E20F762A3C1D9348DC"
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrSkyblindSourceTests.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\source-snapshot\\Native\\Runtime\\tests\\AnoMech.Tests\\Scenarios\\Dsr\\DsrSkyblindSourceTests.cs",
+      "SHA256": "22B08E8272DB7AE63496E828208CA2372FDFE8377718A7EE701F7DBA673B22C5",
+      "ExpectedParentSHA256": "4218552AA7E771A998FD060474567418A480E574D7FB567FAB2DEDD78BA1878E"
+    }
+  ],
+  "Primary": {
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "AsuStateURL": "https://raw.githubusercontent.com/Asunnya/AsuMech/901023c0e273910fa749fd49e262782fb8d38b6d/AnoMech/Scenarios/Dsr/P1Knights/DsrP1KnightsState.cs",
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "NewState": {
+      "Path": "Sources/Encounters/DSR/asumech-prison-reference/DsrP1KnightsState.cs",
+      "SHA256": "8D351D5DEABD1A659F028FBB3412062F6E4E3995E7B30B03D8C20F62528A3AB2"
+    },
+    "ExistingInputs": [
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP1KnightsScenario.cs",
+        "SHA256": "1012DF5FAC650C4D5FBB256ED4E2C07B0F040C846F341893B1C9BE4EEBCA337A"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/DSW1Enums.cs",
+        "SHA256": "C182FECE14A6CA80214B9819FB81B644AD4272506C2D7C8D4C1B0C4B0472CE58"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/DSW1States.cs",
+        "SHA256": "5892E71A1800529D06B1DFB0712FF8D73C57CB8ED9ED558D519E5736882ECF88"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/PureOfHeart.cs",
+        "SHA256": "E0873D43621F2523BD817C3B95317E6CC905B7DA7CDA5B0F9DFD9749A11F0660"
+      },
+      {
+        "Path": "Sources/DSR/actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      },
+      {
+        "Path": "Native/Runtime/AnoMech/Core/Native/Interfaces/CastType.cs",
+        "SHA256": "AF1C7772765B5F1CF5CEFC6443BB1A458C68EE0BC55CE8B80E5FF2F59D040158"
+      },
+      {
+        "Path": "Native/Runtime/AnoMech/Core/Game/CharacterFind.cs",
+        "SHA256": "F91361A418CD00A4A3A1CE25E3C5072906CD4310F5E70FEA625B8E6AE251E2B1"
+      }
+    ]
+  },
+  "SourceClock": {
+    "Method": "Asu absolute event minus112.84 plus existing Pure4.1. All are authored practice alignment, not independently measured retail packet times. Existing Pure bar/hit and41.6 body cue/42.77 map handoff remain unchanged.",
+    "Relative": {
+      "Return": 1.34,
+      "CaptureAndZephirinBar": 3.57,
+      "CircleSpawn": 3.88,
+      "Imprison": 3.97,
+      "EmpowerCharibert": 4.37,
+      "EscapeBoundaryActive": 5.52,
+      "CircleState1": 6.54,
+      "HaurchefantSpawn": 12.65,
+      "SpearRelease": 13.54,
+      "HaurchefantRetire": 28.08,
+      "PrisonRelease": 36.58,
+      "CircleState0": 38.9,
+      "CircleRetire": 39.4
+    }
+  },
+  "ActualSources": [
+    {
+      "OID": "313A",
+      "Role": "Grinnaux",
+      "Position": [
+        -11,
+        0,
+        0
+      ],
+      "Model": 3268,
+      "NativeAction": 25313,
+      "Timeline": 3209,
+      "Shape": "CN Circle70; actual living frozen party"
+    },
+    {
+      "OID": "313B",
+      "Role": "Charibert existing original combat actor",
+      "Position": [
+        -11,
+        0,
+        5
+      ],
+      "Model": 3268,
+      "Statuses": [
+        2660,
+        2664
+      ],
+      "Note": "Source-backed development-only spot changes the actual cone origin and nearest targets. Legacy remains[-11,0,0]; cone18/15deg and all original clocks unchanged. No copied damage multipliers."
+    },
+    {
+      "OID": "3130",
+      "Role": "Zephirin",
+      "Position": [
+        22,
+        0,
+        0
+      ],
+      "Rotation": -1.5707963267948966,
+      "Model": 3268,
+      "NativeAction": 25314,
+      "NativeBarSeconds": 9.7,
+      "Timeline": 3212,
+      "Shape": "CN CastType12 Rectangle, EffectRange22, XAxisModifier10. Existing typed query uses fixed full22 x10 and no added hitbox. World facing west yields X[0,22] and Z[-5,5]; the H target atX2 does not shorten it. This shape is not calibrated protection/blocking or a damage formula."
+    },
+    {
+      "OID": "333D",
+      "Role": "Haurchefant P1 scripted sacrifice only",
+      "Position": [
+        2,
+        0,
+        0
+      ],
+      "Model": 3289,
+      "NativeTarget": "Original25314 animation and actual effect target; independent nonparty actor, friendly/unattackable, excluded from FriendlyCombatActors and P4 rescue. No fabricated HP, player-healable success or forced death animation."
+    }
+  ],
+  "Interaction": {
+    "Prison": "Original313A bound/alive owner: actual tether53 for remaining original2s, native/logical Stun149 for remaining original1s, exact owned PlanarImprisonment2662 until release. Original CarryTo is applied only beyond authored radius minus2. Existing core control/protection semantics are reused; no teleports/new policy.",
+    "Boundary": "Author marks9m as UNVERIFIED. It is explicitly a practice spatial failure rule, not a verified retail radius or fabricated native25580 repeated stream. Strict uses existing Fail/stop/death, protection records without killing/pausing. Released or Legacy has no new constraint.",
+    "Tokens": "Exact cached SimStatus instances, shown actual source identities and revisions are retained; release/phase/restart/leave clears only owned tokens/tethers. Foreign same-ID replacement remains.",
+    "Environment": "Existing P1PureHeart director/layout0 remains unchanged. Original1EB681 circle spawns separately and uses typed state1/state0/retire lifecycle. No renderer flags, new signatures or broad framework changes.",
+    "Delivery": "Original native self/source and H animation target, frozen actual recipient references. Existing TryResolveAndReleaseNow and incoming response preparation reused. HandlerEntered means entry, not acknowledgement or native consumption. Source/target unready/dead, busy or uncertain is recorded and never queued/replayed or borrowed.",
+    "Coarse": "2.5s frame crossing H birth12.65 and spear13.54 cannot magically bind the just-spawned H; records unready/no25314 and no later replay. Actual still-independent seven25315 pulses continue. Fine/.7 with prebound actualH submit once. No early actor appearance was invented."
+  },
+  "ReadOnly": {
+    "Getter": "DsrScenario.PlanarPrisonSceneSnapshot",
+    "Fields": "Actual actors OID/entity/life/targetability/friendly; circle/state requests; unverified boundary; exact source/token revisions; original per-cue targets/delivery outcome; Zephirin native-bar planned/submitted/delay. SkyblindScene.Marks additionally exposes BarSubmittedAt and BarSubmissionDelay vs DropAt. Readback does not change scheduling.",
+    "NativeBarLimit": "Late framework bar request retains original fixed9.7/2.5 total; original release may cut late bar short. Actual submit clocks are now explicit, not claimed audiovisual calibration."
+  },
+  "Video": {
+    "URL": "https://www.youtube.com/watch?v=Tmbe_FcFkf8",
+    "Title": "MTQ P1 PLD successful rawP1 toP2, release-era2022-04-27",
+    "OriginalSHA256": "D64A3C6BC73C7B02BE8259BA428FFF5B7B074248DCF4DAF43A2F0B7407626FF8",
+    "MeasuredFiles": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\timing-measurement\\zephirin-original\\enemy-bars.jpg",
+        "SHA256": "EB3BFA5FF6C5BE62FE4E8F6B41E86166A8FE48DC656D911470F7FA49D379C4E4"
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\timing-measurement\\zephirin-original\\frames.json",
+        "SHA256": "C042269B8597BC35B21B142EB30CFD5E2EB18BE90170993863D153B394D638DB"
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\timing-measurement\\zephirin-original\\root-measurement.json",
+        "SHA256": "98A33BE065778A864B4E34D70859161A91211149A6A220E64ACFD69831678FA6"
+      }
+    ],
+    "ActuallyViewed": "Root and DSR agent inspected original60fps enemy-list crops. Zepbar absent144.0/present144.2; present153.6/absent153.8. UI9.4..9.8 and lead.3...6 beforePure144.5..144.6 are consistent with authored9.7 and.53 lead. No hit/actor birth/target/animation/SFX retiming follows from UI bounds.",
+    "Guide": "Tessan actual edited guide P1 frames400/420/440/460 identify prison/Pure responsibilities, not raw cadence/audio. Momo1204s clear beginsP2 and does NOT coverP1.",
+    "FFLogs": "No paired rawP1 FFLogs report obtained. Full source+guide+rawclear+same-fight log+local audiovisual acceptance remains open."
+  },
+  "ExplicitGaps": [
+    "Original Asu KnightsFall clears adelphel; later ResolvePlanarPrison passes that null source for25366. CN names3139 and timeline3224 but exact original body pose/lifecycle is not established. No guessed Adelphel body is spawned; full25366 body animation remains missing.",
+    "Haurchefant P1 protection/blocking, received damage/HP/death animation and exact arrival/impact video bounds are not established. No5% party damage or P4 rescue formula imported.",
+    "No numeric incoming calibration, native consumption, pixels, sound or audiovisual synchronization acceptance. Status/control requests are not confirmed damage acknowledgements. Strict derived recovery for unknown2661 context remains unsupported as before; new2660/2664 have no invented damage/healing multipliers.",
+    "Asu ArenaDirector.Music0x80000004 and1AF3(6899) share currentLockoutTime category, not an established BGM921 event. Prior32.84 early-switch inference is rejected. This batch adds no music change.",
+    "9m author boundary, cone angle15deg and phase request/replacement delays remain explicitly unverified/current practice values. Source fade request and actual model disappearance are distinct."
+  ],
+  "Verification": {
+    "FinalTRX": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\results\\prison-final.trx",
+    "SHA256": "9719082E84F9854AF87E6440A60FDEEB09B2F2D4088B54D536A4ED7928DBA4FE",
+    "Passed": 140,
+    "Failed": 0,
+    "Skipped": 0,
+    "NewPrisonCases": 22,
+    "PriorRelatedCases": 118,
+    "Classes": {
+      "AnoMech.Tests.DsrBrightwingTests": 4,
+      "AnoMech.Tests.DsrControlDutyTests": 6,
+      "AnoMech.Tests.DsrFlowTests": 5,
+      "AnoMech.Tests.DsrPinnedDevelopmentRouteTests": 31,
+      "AnoMech.Tests.DsrPlanarPrisonRulesTests": 10,
+      "AnoMech.Tests.DsrPlanarPrisonSourceTests": 12,
+      "AnoMech.Tests.DsrPureHeartReleaseTests": 11,
+      "AnoMech.Tests.DsrPureHeartSpearRulesTests": 9,
+      "AnoMech.Tests.DsrPureHeartSpearSourceTests": 17,
+      "AnoMech.Tests.DsrRescueShockwaveTests": 10,
+      "AnoMech.Tests.DsrSkyblindSourceRulesTests": 7,
+      "AnoMech.Tests.DsrSkyblindSourceTests": 18
+    },
+    "RedEvidence": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\results\\before.trx",
+        "SHA256": "48384DDFADC4ED8982BCF669DB3D9D79CB54A19FF4FEDB957F816F157834D214"
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP1Prison20261027\\results\\legacy-comparison-red.trx",
+        "SHA256": "64A32EC8CCDC23623E4EFFBA11612AB2BCC1A503DFF55D9457FD2C64850B1160"
+      }
+    ],
+    "RedExplanation": "Original66 failed missing source position and missing prison escape rule. Initial implemented run137/138 had old cross-profile comparison assuming identical cone origin/nearest; reviewed correction preserves Legacy position plus dimensions/clocks and independently proves source origin/nearest differ. Original red evidence retained. Rectangle beyondH/exact edge/dead/frozen hitset fixtures are included."
+  }
+}

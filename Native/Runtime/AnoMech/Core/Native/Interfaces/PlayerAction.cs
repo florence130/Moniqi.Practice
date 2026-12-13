@@ -13,6 +13,7 @@ public interface IPlayerActionResponseResolver
 {
     bool OwnsJobState => false;
     bool OwnsAction(PlayerAction action) => false;
+    bool PermitsSteeredCast(uint action, ulong target, ushort sequence) => false;
     void ObserveAccepted(PlayerAction action) { }
     void ObserveInterrupted(PlayerAction action) { }
     IPreparedPlayerActionResponse? Prepare(PlayerAction action);

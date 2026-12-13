@@ -1,0 +1,492 @@
+{
+  "DiskOnly": true,
+  "Territory": {
+    "$type": "TerritoryType",
+    "RowId": 968,
+    "Name": "r1fz",
+    "Bg": "ffxiv/roc_r1/fld/r1fz/level/r1fz",
+    "ArrayEventHandler": {
+      "RowId": 0
+    },
+    "PlaceNameRegionIcon": 122004,
+    "PlaceNameIcon": 124320,
+    "Aetheryte": {
+      "RowId": 0
+    },
+    "FixedTime": -1,
+    "PlaceNameRegion": {
+      "RowId": 25
+    },
+    "PlaceNameZone": {
+      "RowId": 508
+    },
+    "PlaceName": {
+      "RowId": 4098
+    },
+    "Map": {
+      "RowId": 758
+    },
+    "ContentFinderCondition": {
+      "RowId": 788
+    },
+    "BGM": {
+      "RowId": 1001
+    },
+    "QuestBattle": {
+      "RowId": 0
+    },
+    "Resident": 582,
+    "NotoriousMonsterTerritory": {
+      "RowId": 0
+    },
+    "BattalionMode": 1,
+    "LoadingImage": {
+      "RowId": 5
+    },
+    "ExclusiveType": 2,
+    "TerritoryIntendedUse": {
+      "RowId": 17
+    },
+    "WeatherRate": {
+      "RowId": 0
+    },
+    "Unknown1": 0,
+    "ExVersion": {
+      "RowId": 4
+    },
+    "Unknown2": 0,
+    "ZoneSharedGroup": {
+      "RowId": 0
+    },
+    "AetherCurrentCompFlgSet": {
+      "RowId": 0
+    },
+    "MountSpeed": {
+      "RowId": 0
+    },
+    "IndividualWeather": {
+      "RowId": 0
+    },
+    "AchievementIndex": -1,
+    "Unknown6": false,
+    "Unknown7": false,
+    "PCSearch": true,
+    "Stealth": false,
+    "Mount": false,
+    "Unknown8": false,
+    "IsPvpZone": false,
+    "Unknown9": false,
+    "IsInUse": true,
+    "Unknown11": false,
+    "Unknown12": false,
+    "Unknown13": true,
+    "Unknown14": false,
+    "Unknown15": true,
+    "Unknown16": true,
+    "Unknown17": false,
+    "Unknown18": false
+  },
+  "ContentFinderCondition": {
+    "$type": "ContentFinderCondition",
+    "RowId": 788,
+    "Name": "\u5E7B\u60F3\u9F99\u8BD7\u7EDD\u5883\u6218",
+    "NameShort": "",
+    "LevelingRoulette": false,
+    "HighLevelRoulette": false,
+    "MSQRoulette": false,
+    "GuildHestRoulette": false,
+    "ExpertRoulette": false,
+    "TrialRoulette": false,
+    "DailyFrontlineChallenge": false,
+    "LevelCapRoulette": false,
+    "MentorRoulette": false,
+    "Unknown0": false,
+    "Unknown1": false,
+    "Unknown2": false,
+    "Unknown3": false,
+    "Unknown4": false,
+    "AllianceRoulette": false,
+    "FeastTeamRoulette": false,
+    "NormalRaidRoulette": false,
+    "Unknown5": false,
+    "Unknown6": false,
+    "Unknown7": false,
+    "Unknown8": false,
+    "Unknown9": false,
+    "Unknown10": false,
+    "Unknown11": false,
+    "Unknown12": false,
+    "Unknown13": false,
+    "Unknown14": false,
+    "Unknown15": false,
+    "Unknown16": false,
+    "Unknown17": false,
+    "Unknown18": false,
+    "Unknown19": false,
+    "Unknown20": false,
+    "Unknown21": false,
+    "Unknown22": false,
+    "Unknown23": false,
+    "Unknown24": false,
+    "Unknown25": false,
+    "Unknown26": false,
+    "CrystallineConflictCasualRoulette": false,
+    "CrystallineConflictRankedRoulette": false,
+    "ShortCode": "r1fz",
+    "Unknown29": 0,
+    "ContentCloseCycle": {
+      "RowId": 0
+    },
+    "UnlockCriteria": {
+      "RowId": 0
+    },
+    "UnlockCriteria2": {
+      "RowId": 0
+    },
+    "JournalGenre": {
+      "RowId": 303
+    },
+    "Transient": {
+      "RowId": 3105
+    },
+    "Image": 112469,
+    "Icon": 0,
+    "Unknown32": 0,
+    "Unknown58": 0,
+    "TerritoryType": {
+      "RowId": 968
+    },
+    "Content": {
+      "RowId": 30106
+    },
+    "ItemLevelRequired": 0,
+    "ItemLevelSync": 605,
+    "SortKey": 1004,
+    "ContentLinkType": 1,
+    "RequiredExVersion": {
+      "RowId": 4
+    },
+    "AcceptClassJobCategory": {
+      "RowId": 142
+    },
+    "ContentMemberType": {
+      "RowId": 3
+    },
+    "Unknown34": 1,
+    "QueueMaxPlayers": 0,
+    "UnlockType": 0,
+    "UnlockType2": 0,
+    "ClassJobLevelRequired": 90,
+    "ClassJobLevelSync": 90,
+    "LootModeType": {
+      "RowId": 0
+    },
+    "RaidFinderParam": {
+      "RowId": 3
+    },
+    "ContentType": {
+      "RowId": 28
+    },
+    "ContentUICategory": {
+      "RowId": 0
+    },
+    "PenaltyTimestampArrayIndex": 0,
+    "Unknown41": -1,
+    "PvP": false,
+    "Unknown_70_2": false,
+    "FixedItemLevelSync": false,
+    "AllowUndersized": false,
+    "NeedsMemberInEveryParty": false,
+    "Unknown57": false,
+    "AllowReplacement": false,
+    "AllowMinimumIL": false,
+    "AllowExplorerMode": false,
+    "RatedMatch": false,
+    "Rated": false,
+    "Unknown47": true,
+    "IsInDutyFinder": false,
+    "HighEndDuty": true,
+    "Unknown49": true,
+    "HasOnePlayerPerJobDetails": false,
+    "Unknown51": false,
+    "DutyRecorderAllowed": false,
+    "Unknown52": true,
+    "IsRegistrationHomeWorldLimited": false,
+    "Unknown54": false,
+    "Unknown55": false,
+    "Unknown56": true,
+    "IsRegistrationAllowedFromAnyDataCenter": true
+  },
+  "InstanceContent": {
+    "$type": "InstanceContent",
+    "RowId": 30106,
+    "NewPlayerBonusGil": 0,
+    "NewPlayerBonusExp": 0,
+    "FinalBossExp": 0,
+    "Unknown0": 0,
+    "BossExp": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "InstanceClearExp": 0,
+    "InstanceClearGil": 0,
+    "InstanceContentRewardItem": {
+      "RowId": 268
+    },
+    "NewPlayerBonusA": 100,
+    "NewPlayerBonusB": 0,
+    "FinalBossCurrencyA": 100,
+    "FinalBossCurrencyB": 0,
+    "FinalBossCurrencyC": 0,
+    "BossCurrencyA": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "BossCurrencyB": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "BossCurrencyC": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "Unknown1": 100,
+    "Unknown8": 0,
+    "LimitedTimeBonus": false,
+    "Cutscene": {
+      "RowId": 2866
+    },
+    "LGBEventRange": 0,
+    "InstanceContentTextDataBossStart": {
+      "RowId": 0
+    },
+    "InstanceContentTextDataBossEnd": {
+      "RowId": 0
+    },
+    "BNpcBaseBoss": {
+      "RowId": 0
+    },
+    "InstanceContentTextDataObjectiveStart": {
+      "RowId": 32600
+    },
+    "InstanceContentTextDataObjectiveEnd": {
+      "RowId": 32628
+    },
+    "Unknown2": 0,
+    "ReqInstance": {
+      "RowId": 0
+    },
+    "InstanceContentBuff": {
+      "RowId": 0
+    },
+    "TimeLimitmin": 120,
+    "BGM": {
+      "RowId": 920
+    },
+    "WinBGM": {
+      "RowId": 18
+    },
+    "ContentFinderCondition": {
+      "RowId": 788
+    },
+    "SortKey": 0,
+    "ContentRoute": {
+      "RowId": 0
+    },
+    "ContentDirectorManagedSG": {
+      "RowId": 76
+    },
+    "ContentTodo": {
+      "RowId": 43
+    },
+    "Unknown6": 0,
+    "LookupIndex": 0,
+    "ContentEventItem": {
+      "RowId": 0
+    },
+    "ContentDirectorBattleTalk": {
+      "RowId": 0
+    },
+    "PartyCondition": -1,
+    "InstanceContentType": {
+      "RowId": 1
+    },
+    "WeekRestriction": 0,
+    "Unknown9": 0,
+    "QTE1": {
+      "RowId": 0
+    },
+    "QTE2": {
+      "RowId": 0
+    },
+    "Unknown12": 53,
+    "ContentAttributeRect": {
+      "RowId": 0
+    },
+    "Unknown13": 0,
+    "Unknown14": false,
+    "Unknown15": false,
+    "Unknown16": false,
+    "Unknown17": true,
+    "Unknown18": false,
+    "AllowPhoenixDown": false
+  },
+  "CandidateWeatherRows": [
+    {
+      "$type": "Weather",
+      "RowId": 1,
+      "Name": "\u78A7\u7A7A",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60201
+    },
+    {
+      "$type": "Weather",
+      "RowId": 2,
+      "Name": "\u6674\u6717",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60202
+    },
+    {
+      "$type": "Weather",
+      "RowId": 3,
+      "Name": "\u9634\u4E91",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60203
+    },
+    {
+      "$type": "Weather",
+      "RowId": 44,
+      "Name": "\u795E\u610F",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60264
+    },
+    {
+      "$type": "Weather",
+      "RowId": 45,
+      "Name": "\u795E\u610F",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60264
+    },
+    {
+      "$type": "Weather",
+      "RowId": 46,
+      "Name": "\u795E\u610F",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60264
+    },
+    {
+      "$type": "Weather",
+      "RowId": 47,
+      "Name": "\u795E\u610F",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60264
+    },
+    {
+      "$type": "Weather",
+      "RowId": 59,
+      "Name": "",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 0
+    },
+    {
+      "$type": "Weather",
+      "RowId": 66,
+      "Name": "\u90AA\u5929",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60266
+    },
+    {
+      "$type": "Weather",
+      "RowId": 67,
+      "Name": "\u90AA\u5929",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60266
+    },
+    {
+      "$type": "Weather",
+      "RowId": 105,
+      "Name": "\u6674\u6717",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60202
+    },
+    {
+      "$type": "Weather",
+      "RowId": 146,
+      "Name": "",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 0
+    },
+    {
+      "$type": "Weather",
+      "RowId": 170,
+      "Name": "\u90AA\u5929",
+      "Description": "",
+      "Unknown0": "",
+      "Unknown1": "",
+      "Unknown2": "",
+      "Unknown3": "",
+      "Icon": 60266
+    }
+  ],
+  "Caution": "Weather row existence does not assign it to a battle phase."
+}

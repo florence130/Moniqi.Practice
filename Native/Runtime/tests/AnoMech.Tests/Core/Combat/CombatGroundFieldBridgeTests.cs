@@ -3,15 +3,49 @@ namespace AnoMech.Tests;
 public sealed class CombatGroundFieldBridgeTests
 {
     private FakeGame fake=null!;private Game game=null!;private OwnedWorldCombatTransport owned=null!;private EmbeddedJobEngine engine=null!;private CombatJobModelBridge model=null!;private CombatJobNativeData data=null!;private SimPartyNpc caster=null!;private CombatActorToken source=null!;private readonly List<CombatActorToken> party=[];private readonly List<CombatResolutionResult> results=[];
-    private void Create(int job=24,int level=90)
+    private void Create(int job=24,int level=90,bool eden=false, Action<object>? observeRequest = null)
     {
         fake=FakeGame.Install();game=new();DalamudServices.Install(nameof(Plugin.Log),TraceLog.Create(()=>game.Events.Elapsed));DalamudServices.Install(nameof(Plugin.Config),new Configuration());DalamudServices.Install(nameof(Plugin.Game),game);game.ZoneIn(DsrZone.Instance,SessionMode.Local);fake.Frame(.1f,game.Tick);game.StartScenario(new(new DsrScenario(DsrStart.P1Knights),new LocalPartyProvider(),null,0,7));fake.Frame(.1f,game.Tick);
-        foreach(var a in game.World.Party.AllMembers().OfType<SimPartyNpc>()){a.AiEnabled=false;a.SetPosition(Vector3.Zero);}caster=game.World.Party.AllMembers().OfType<SimPartyNpc>().First(a=>a.ClassJob==job);owned=new(game.World,Guid.NewGuid(),()=>1,()=>true,()=>true);data=CombatJobNativeData.LoadEmbedded();engine=new();foreach(var a in game.World.Party.AllMembers()){owned.TryBind(a,out var t);party.Add(t!);if(a==caster)source=t!;}NpcCombatPresets.TryGet((uint)job,out var preset);model=new(engine.Dispatch,owned,data.Action,results.Add,"field",job==24?"WHM":"SCH",source,preset!.Profile with{Level=level},preset.Action.Formula,nativeData:data);model.SetFriendlyParty(party);
+        foreach(var a in game.World.Party.AllMembers().OfType<SimPartyNpc>()){a.AiEnabled=false;a.SetPosition(Vector3.Zero);}caster=game.World.Party.AllMembers().OfType<SimPartyNpc>().First(a=>a.ClassJob==job);owned=new(game.World,Guid.NewGuid(),()=>1,()=>true,()=>true){ EdenPartyBarriers = eden };data=CombatJobNativeData.LoadEmbedded();engine=new();foreach(var a in game.World.Party.AllMembers()){owned.TryBind(a,out var t);party.Add(t!);if(a==caster)source=t!;}NpcCombatPresets.TryGet((uint)job,out var preset);
+        var numeric = level == 100 ? CombatAttributeProfile.Compose(Core.Combat.CombatAttributeProfileTests.Request((uint)job)
+            with { Profile = CombatAttributeProfile.Unsynced100 }).Numeric : preset!.Profile with { Level = level };
+        model=new(request => { observeRequest?.Invoke(request); return engine.Dispatch(request); },owned,data.Action,results.Add,"field",job==24?"WHM":"SCH",source,numeric,preset!.Action.Formula,nativeData:data);model.SetFriendlyParty(party);
     }
     [TearDown]public void Stop(){model?.Dispose();game?.Dispose();if(fake!=null)for(var i=0;i<22;i++)fake.Frame(.016f,_=>Natives.Tick(.016f));engine?.Dispose();party.Clear();results.Clear();}
     private FakeCharacter Native(CombatActorToken t)=>fake.BattleCharas.Find(t.EntityId)!;
     private void Step(double seconds){for(var time=0d;time<seconds-1e-6;time+=.1){var dt=Math.Min(.1,seconds-time);fake.Frame((float)dt,game.World.Tick);model.Advance(dt);}fake.Frame(0f,game.World.Tick);}
     private void Press(string key,string seq,CombatActorToken? target=null,Vector3? point=null,bool healing=true){Assert.That(model.Press(key,seq,[target??source],healing,true,model.Actions().Single(a=>a.Key==key).AoeHeal?party:new[]{target??source},groundPosition:point),Is.True);Assert.That(model.CompleteInput(seq),Is.True);}
+    [Test]
+    public void AFieldUpdatesTheSourceOnceUntilARecipientActuallyMovesAcrossItsBoundary()
+    {
+        var updates = new List<int[]>();
+        Create(24, 100, true, request =>
+        {
+            var row = System.Text.Json.JsonSerializer.SerializeToElement(request);
+            if (row.GetProperty("op").ValueEquals("fieldGeometry"))
+                updates.Add(row.GetProperty("inside").EnumerateArray().Select(i => i.GetInt32()).ToArray());
+        });
+        var first = party.First(t => t != source);
+        var second = party.First(t => t != source && t != first);
+        var centre = Native(source).Position;
+        var outside = centre + new Vector3(50, 0, 0);
+        Native(first).Position = centre;
+        Native(second).Position = outside;
+        Press("ASYLUM", "field", point: centre);
+        Step(1.5);
+        var before = updates.Count;
+        Assert.That(before, Is.Positive);
+        Step(.15);
+        Step(.15);
+        Assert.That(updates, Has.Count.EqualTo(before));
+        Native(first).Position = outside;
+        Native(second).Position = centre;
+        Step(.15);
+        Assert.That(updates, Has.Count.EqualTo(before + 1));
+        Assert.That(updates[^1], Does.Not.Contain(party.IndexOf(first) + 1));
+        Assert.That(updates[^1], Does.Contain(party.IndexOf(second) + 1));
+    }
+
     [Test]public void AsylumUsesAcceptedWorldPointAndDynamicPartyGeometryWithOneRelease()
     {
         Create();var point=Native(source).Position+new Vector3(10,0,0);var outside=party.First(t=>t!=source);Native(outside).Position=point+new Vector3(20,0,0);foreach(var t in party)Native(t).Health=Native(t).MaxHealth/2;
@@ -21,6 +55,23 @@ public sealed class CombatGroundFieldBridgeTests
     [Test]public void SacredSoilOriginalResourceRefreshAndExpiryReachActualRecipients()
     {
         Create(28);var enemy=game.World.Children.OfType<SimEnemy>().First(e=>e.SpawnConfig.IsHostile);enemy.SetPosition(Vector3.Zero);owned.TryBind(enemy,out var target);Press("BROIL_IV","combat",target,healing:false);Step(4);Press("AETHERFLOW","flow");Step(1);Press("SACRED_SOIL","soil",point:Native(source).Position);Step(5);Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.Resource("AETHERFLOW"),Is.EqualTo(2));Assert.That(results.Any(r=>r.ActionId==188&&r.NominalAmount>0),Is.True);Assert.That(Native(source).Statuses.Values.Any(s=>s.StatusId==299),Is.True);Step(20);Assert.That(Native(source).Statuses.Values.Any(s=>s.StatusId==299),Is.False);
+    }
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ReceivedHealingAtNativeExpiry(bool eden)
+    {
+        Create(level: eden ? 100 : 90, eden: eden);
+        Press("ASYLUM", "expiry", point: Native(source).Position);
+        Step(1.2);
+        var rows = Native(source).Statuses;
+        var key = rows.Keys.Single(key => key.StatusId == 1912);
+        var active = rows[key];
+        Assert.That(owned.ReadReceivedHealingEffects(source).Any(effect => effect.StatusId == 1912), Is.True);
+        rows[key] = active with { RemainingTime = 0 };
+        if (eden) Assert.That(owned.ReadReceivedHealingEffects(source), Is.Empty);
+        else Assert.Throws<InvalidOperationException>(() => owned.ReadReceivedHealingEffects(source));
+        rows[key] = active with { RemainingTime = 0, SourceEntityId = 0 };
+        Assert.Throws<InvalidOperationException>(() => owned.ReadReceivedHealingEffects(source));
     }
     [Test]public void AsylumReceivedHealingUsesOriginalModifierForOnlyTheActualFieldRecipient()
     {

@@ -1,0 +1,100 @@
+{
+  "Scope": "P1 original Adelphel-to-existing-fixed-MT Holy Shield Bash warning only, preserving the current version profile.",
+  "PrimaryEvidence": [
+    "Sources/DSR/DSW1/DSW1Enums.cs: HolyBladedance tether84is SerAdelphel->player; HolyShieldBash25297is SerAdelphel->tethered player with the original rect charge.",
+    "Sources/DSR/DSW1/DSW1States.cs: Heavensblaze activates HolyShieldBash at the existing EmptyDimension cast start and deactivates it at cast end.",
+    "Sources/DSR/DSW1/Heavensblaze.cs: HolyShieldBash uses84with a rect80byhalfwidth4and disallows non-tanks; HolyBladedance follows the original bash's actual target."
+  ],
+  "Implementation": {
+    "Source": "Actual original actors[SerAdelphel], verified BNpcBase0x3139, NameId3634; no helper, clone or fallback allocation.",
+    "Target": "The existing rehearsal charge already targets MT/party slot0. This presentation retains that exact living actor. It does not reconstruct original initial random targeting or beam interception.",
+    "Window": "Read the original Heavensblaze EmptyDimension CastStart/CastEnd nodes, currently17.4to22.4. These are the existing observation-profile anchors, not newly calibrated server timing. No duration/timer guess or independent RNG is added.",
+    "Native": "The original boss hosts one owned SimWorld.Tether(source,target,84). Slot0ActorControl0x23contains target's actual GameObjectId. The party endpoint does not host a reversed beam. Stable frames retain the same tether.",
+    "Cleanup": "Existing original endpoint death, natural phase transition, explicit jump, restart and leave remove the owned tether. A dead original endpoint cannot trigger a stand-in or replay.",
+    "Preserved": "Original22.4bash hit, fixedMTtarget, rect80/halfwidth4, six follow-up cones, original cast/release ownership and actual hit recipients remain unchanged. This helper emits no action or damage."
+  },
+  "Validation": {
+    "Before": "Builds/DsrShieldBashTether20261026/results/before-shield-warning.trx",
+    "BeforeResult": "Original profile had no84tether at17.5; the new native warning case failed before production changes.",
+    "Final": "Builds/DsrShieldBashTether20261026/results/shield-warning-knight-final.trx",
+    "FinalResult": "71/71passed",
+    "NewCases": 9,
+    "Coverage": "One complete warning window with exact native source/recipient/control payload, same object/no repeated writes, original geometry and one original25297native release/actual hit set; four endpoint-death cases before/after warning; four jump/restart/leave/natural-transition cases. Original20KnightOwnership,9NativePresentation,20P6distance-tether and13P7warning/actual24seed checks included."
+  },
+  "Limits": [
+    "The current fixed MT charge profile remains explicit. Original random non-tank marking, interception width/transfer behavior and related AI responsibilities are not completed or silently substituted.",
+    "Package29accepts actual native84on the original boss during its existing window, before/after0and clean restoration. Logical target endpoint, rendered beam pixels and audio remain separately unaccepted."
+  ],
+  "MeasuredPackage29NativeAcceptance": {
+    "Artifact": "Evidence/native-online/phase-readback-P1Knights-20261026T0820169762270Z/shield-tether-native-audit.json",
+    "Runtime": "00f31864-ec67-451e-8388-1cd3433a2172",
+    "AssemblySha256": "EE489D1F58AAFA8AE07DD29FFC83A4F3B0750721466DD209E98A1236F432C242",
+    "Protected": true,
+    "Speed": 1,
+    "Samples": [
+      {
+        "Sample": "sample-001",
+        "OriginalBoss": null,
+        "NativeTetherId": null,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "sample-002",
+        "OriginalBoss": 1073806856,
+        "NativeTetherId": 0,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "sample-003",
+        "OriginalBoss": 1073806856,
+        "NativeTetherId": 0,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "sample-004",
+        "OriginalBoss": 1073806856,
+        "NativeTetherId": 0,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "sample-005",
+        "OriginalBoss": 1073806856,
+        "NativeTetherId": 84,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "sample-006",
+        "OriginalBoss": 1073806856,
+        "NativeTetherId": 84,
+        "FaultedModels": 0
+      },
+      {
+        "Sample": "sample-007",
+        "OriginalBoss": 1073806856,
+        "NativeTetherId": 0,
+        "FaultedModels": 0
+      }
+    ],
+    "Restoration": {
+      "FinalState": "offline",
+      "OriginalJob": 28,
+      "RestorationPending": false,
+      "Invincible": false,
+      "Speed": 1,
+      "Evidence": "E:/moniqi/Evidence/native-online/phase-readback-P1Knights-20261026T0820169762270Z",
+      "Scope": "Protected phase source/native state and presentation readback; no ordinary clear or audible/visual proof from native IDs alone"
+    },
+    "Acceptance": "Original Adelphel1073806856slot0ID84in samples005/006at18.43/22.10,0before and after. All observed models unfaulted; clean leave. Logical MT endpoint is not an independent native endpoint readback.",
+    "Limits": [
+      "Native slot0 ID84 on original boss confirmed; logical MT endpoint not independently read native endpoint.",
+      "Existing fixedMT/17.4→22.4 profile remains; retail random/passable initial-target mechanic is not implemented by this warning.",
+      "No rendered beam, audible music or numeric acceptance."
+    ],
+    "InitialReadOnlyFailure": {
+      "Folder": "Evidence/native-online/phase-readback-P1Knights-20261026T0815259668045Z",
+      "Cause": "Native log shows transient sharing refusal opening unread inbox; no consumed/queued entry and no world mutation. A distinct later read-only baseline succeeds; failed nonce was not replayed.",
+      "Stage": "Baseline observe before any enter/settings command",
+      "Nonce": "ec660dd8-32ef-4d93-b568-7fedb415ebef"
+    }
+  }
+}

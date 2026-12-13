@@ -39,7 +39,8 @@ public sealed unsafe class CombatMnk100Reader
             var local=Plugin.ObjectTable.LocalPlayer;
             if(local==null||local.Address==0||local.EntityId!=stats.EntityId||local.ClassJob.RowId!=20||local.Level!=100)return false;
             var native=(BattleChara*)local.Address;var statuses=new List<uint>();
-            foreach(var status in native->StatusManager.Status)if(status.StatusId!=0)statuses.Add(status.StatusId);
+            foreach(var status in native->StatusManager.Status)
+                if(status.StatusId!=0&&!CombatAttributeReader.NonCombatStatus(status.StatusId,status.Param))statuses.Add(status.StatusId);
             if(!CombatMnk100Profile.TryBuild(stats,CombatMnk100Profile.Rule.GameVersion,statuses,out context,out reason))return false;
             if(Plugin.ObjectTable.LocalPlayer?.Address!=local.Address||native->EntityId!=stats.EntityId||native->ClassJob!=20||native->Level!=100)
             {context=null;reason="MNK100 owner changed during capture.";return false;}

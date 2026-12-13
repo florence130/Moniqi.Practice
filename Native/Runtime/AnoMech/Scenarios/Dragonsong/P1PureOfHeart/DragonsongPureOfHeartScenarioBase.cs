@@ -73,6 +73,8 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
         world.Events.Add(0f, SpawnActors);
         world.Events.Add(1.34f, () => grinnaux = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerGrinnaux, NameId: BNpcNameId.SerGrinnaux,
             Level: Level, Targetable: false, EnemyList: EnemyListMode.Never, Engaged: false, Placement: new(PrisonCenter, MathF.PI / 2))));
+        world.Events.Add(1.34f, () => world.Voice(grinnaux, VoiceLineId.GrinnauxPrison));
+        world.Events.Add(5.58f, () => world.Voice(charibert, VoiceLineId.CharibertPrison));
         world.Events.Add(PrisonAt, Imprison);
         world.Events.Add(3.88f, () => circle = world.SpawnEventObject(new EventObjectSpawnConfig
         {

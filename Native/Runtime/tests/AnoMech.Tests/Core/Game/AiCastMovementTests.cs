@@ -56,6 +56,17 @@ public sealed class AiCastMovementTests
     }
 
     [Test]
+    public void StationaryCastUsesOnlyTheTimeBeforeActualDeparture()
+    {
+        var now = game.Events.Elapsed;
+        Assert.That(caster.CastFitsBeforeDeparture(now, 2), Is.True);
+        caster.PlannedDepartureAt = now + 1.5f;
+        Assert.That(caster.CastFitsBeforeDeparture(now, 2), Is.True);
+        Assert.That(caster.CastFitsBeforeDeparture(now, 2.1f), Is.False);
+        Assert.That(caster.CastFitsBeforeDeparture(now + 1.5f, .5f), Is.True);
+    }
+
+    [Test]
     public void CastPauseRefusesToMissMechanicDeadlineAndDoesNotFreezeForcedMovement()
     {
         caster.MovePreciselyTo(new Vector3(13, 0, 0), 6.5f);
@@ -282,6 +293,27 @@ public sealed class AiCastMovementTests
         finally { DebugBotControl.Enabled = previous; }
     }
 
+    [TestCase(true, true, 0.94f)]
+    [TestCase(false, true, 2.41f)]
+    [TestCase(true, false, 2.41f)]
+    public void SteeredPlayerArrivalAllowsTimeForTheWholeBaitApproach(bool selected, bool driven, float departure)
+    {
+        var previous = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = driven;
+            var player = game.World.Party.Player!;
+            player.PlanSteeredArrival = selected;
+            player.SetPosition(Vector3.Zero);
+            var began = game.Events.Elapsed;
+            new AiManager(game.World).Move(0, () => AiMove.Single(player.Role, new Vector2(8.7f, 0)),
+                jitter: 0, arrivalTime: 4f);
+            Step(.1f, .02f);
+            Assert.That(player.PlannedDepartureAt - began, Is.EqualTo(departure).Within(.04f));
+        }
+        finally { DebugBotControl.Enabled = previous; }
+    }
+
     [Test]
     public void ScheduledDepartureRemainsVisibleUntilTheMoveStarts()
     {
@@ -294,5 +326,90 @@ public sealed class AiCastMovementTests
         Step(2.8f, .02f);
         Assert.That(caster.PlannedDepartureAt, Is.Null);
         Assert.That(Vector3.Distance(caster.Position, new Vector3(6.5f, 0, 0)), Is.LessThan(.06f));
+    }
+
+    [Test]
+    public void CasterMobileCastToggleControlsAllLevelsWithoutAffectingNonCastersOrForcedMovement()
+    {
+        var previousBot = DebugBotControl.Enabled;
+        var previousMobile = Plugin.Config.CasterAiMobileCast;
+        try
+        {
+            var roster = new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }.Roster(35).ToArray();
+            roster[(int)PartyRole.CasterDps] = new BotSlot(AllJobPartyPresets.All.First(p => p.Member.ClassJob == 42).Member);
+            game.World.SeatParty(roster);
+            Step(.2f, .05f);
+
+            fake.BattleCharas.Player.ClassJob = 35;
+            fake.BattleCharas.Player.Level = 90;
+            var player = game.World.Party.Player!;
+            var pctNpc = (SimPartyNpc)game.World.Party.Get(PartyRole.CasterDps)!;
+            var healerNpc = (SimPartyNpc)game.World.Party.Get(PartyRole.RegenHealer)!;
+
+            Plugin.Config.CasterAiMobileCast = true;
+            DebugBotControl.Enabled = true;
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(pctNpc), Is.True);
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.True);
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(healerNpc), Is.False, "Healers remain governed by slidecast.");
+
+            fake.BattleCharas.Player.Level = 100;
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.True);
+
+            DebugBotControl.Enabled = false;
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.False, "Manual player input keeps normal cast-movement interruption.");
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(pctNpc), Is.True);
+
+            DebugBotControl.Enabled = true;
+            Plugin.Config.CasterAiMobileCast = false;
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(pctNpc), Is.False);
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.False);
+
+            Plugin.Config.CasterAiMobileCast = true;
+            pctNpc.Push(0, 5, 1f);
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(pctNpc), Is.False, "Knockback/forced movement still interrupts casts.");
+        }
+        finally
+        {
+            DebugBotControl.Enabled = previousBot;
+            Plugin.Config.CasterAiMobileCast = previousMobile;
+        }
+    }
+
+    [Test]
+    public void DragonsongP6TargetKeepsMeleeBoundCasterOnNearbyDragonDuringHraesvelgrLeadWindow()
+    {
+        var roster = new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }.Roster(22).ToArray();
+        roster[(int)PartyRole.CasterDps] = new BotSlot(AllJobPartyPresets.All.First(p => p.Member.ClassJob == 35).Member);
+        game.World.SeatParty(roster);
+        Step(.1f, .05f);
+
+        var rdm = (SimPartyNpc)game.World.Party.Get(PartyRole.CasterDps)!;
+        rdm.SetPosition(Vector3.Zero);
+
+        foreach (var existing in game.World.Children.OfType<SimEnemy>()) existing.SetTargetable(false);
+        game.World.Numbers = DragonsongNumbers.For("P6");
+        var fight = DragonsongFight.Of(game.World)!;
+        fight.SourceOwnsActions = true;
+        fight.SourceOwnsP6Healing = true;
+        var nidhogg = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.NidhoggP6, Level: 90,
+            Targetable: true, Placement: new Placement(new Vector3(10f, 0, 0), 0f)))!;
+        var hraesvelgr = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.HraesvelgrP6, Level: 90,
+            Targetable: true, Placement: new Placement(new Vector3(-30f, 0, 0), 0f)))!;
+        Step(.1f, .05f);
+        Assert.That(nidhogg.MaxHealth, Is.GreaterThan(100_000));
+        nidhogg.SetPosition(new Vector3(nidhogg.HitboxRadius + rdm.HitboxRadius + 2.0f, 0, 0));
+        hraesvelgr.SetPosition(new Vector3(-(hraesvelgr.HitboxRadius + rdm.HitboxRadius + 15.0f), 0, 0));
+        DragonsongFight.Clock(game.World, 40f);
+        Step(.1f, .05f);
+
+        var maxHp = nidhogg.MaxHealth;
+        nidhogg.ApplyDamage((uint)(maxHp * 0.10), 7, source: game.Player);
+        hraesvelgr.ApplyDamage((uint)(maxHp * 0.15), 7, source: game.Player);
+
+        var spellTarget = DragonsongPartyCombat.Target(game.World, rdm, requiresMeleeReach: false);
+        var swordTarget = DragonsongPartyCombat.Target(game.World, rdm, requiresMeleeReach: true);
+
+        Assert.That(spellTarget, Is.SameAs(hraesvelgr), "25y spells/finishers honor the P6 Hraesvelgr lead window.");
+        Assert.That(swordTarget, Is.SameAs(nidhogg), "Active 3y RDM sword steps stay on the nearby dragon instead of failing range on Hraesvelgr.");
     }
 }

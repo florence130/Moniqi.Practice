@@ -7,6 +7,7 @@ public interface IBgm : IDisposable
 {
     // Idempotent for the track already playing.
     void Play(ushort bgmId, float secondsIn = 0f);
+    void PlayPhase(ushort bgmId, float secondsIn = 0f) => Play(bgmId, secondsIn);
     void Sync(float secondsIn);
 
     // Turns the track down to nothing over `seconds`, then leaves the scene silent.

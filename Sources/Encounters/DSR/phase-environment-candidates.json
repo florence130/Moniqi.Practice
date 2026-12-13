@@ -1,0 +1,150 @@
+{
+  "Repository": "https://github.com/Asunnya/AsuMech",
+  "Evidence": "Original simulator implementation, not captured raw packet logs or CN native validation",
+  "License": "AGPL-3.0; retained LICENSE.md",
+  "AdditionalEvents": [
+    "P1:108.70 Layout(0,0x14);141.58 Music(0x1AF3);151.51 Layout(0,0x1E),Map765,Weather45",
+    "P2:23.29 Layout(0,0x25);92.01 Layout(0,0x2F);154.11 Layout(0,0x39)",
+    "P3:5.13 MapEffect(slot8,0x00020001)",
+    "P6:134.85 Layout(1,0x3C)"
+  ],
+  "NativeValidated": false,
+  "InterpretationErrata": [
+    "The reference's Music Director category0x80000004 is lockout-time synchronization, per https://gist.github.com/quisquous/250001cbce232a48e6a9ce772a56675a; 0x1AF3 means6899seconds and is not a BGM identifier. The retained AdditionalEvents labels preserve the source author's wording only.",
+    "Native dispatcher invocation is not confirmation that a layout/sky transition applied. P1 visible scenery remains unresolved after weather2 readback."
+  ],
+  "Phases": [
+    {
+      "Bgm": 920,
+      "At": 0,
+      "Weather": 2,
+      "LayoutArg1": 0,
+      "LayoutArg2": 1,
+      "Phase": "P1",
+      "Map": 758
+    },
+    {
+      "Bgm": 921,
+      "At": 0,
+      "Weather": 45,
+      "LayoutArg1": 0,
+      "LayoutArg2": 30,
+      "Phase": "P2",
+      "Map": 765
+    },
+    {
+      "Bgm": 922,
+      "LayoutArg1": 0,
+      "Phase": "P3",
+      "Map": 758,
+      "MapAt": 4.1,
+      "At": 0.09,
+      "Weather": 3,
+      "LayoutArg2": 72
+    },
+    {
+      "Weather": 3,
+      "Map": 758,
+      "LayoutArg1": 0,
+      "At": 0.07,
+      "MapAt": 0.1,
+      "Bgm": 923,
+      "WeatherAuthorUnverified": true,
+      "Phase": "P4",
+      "LayoutArg2": 90
+    },
+    {
+      "Bgm": 925,
+      "At": 0.2,
+      "Weather": 46,
+      "LayoutArg1": 0,
+      "LayoutArg2": 100,
+      "Phase": "P5",
+      "Map": 765
+    },
+    {
+      "Bgm": 926,
+      "At": 0.21,
+      "Weather": 3,
+      "LayoutArg1": 1,
+      "LayoutArg2": 45,
+      "Phase": "P6",
+      "Map": 758
+    },
+    {
+      "Bgm": null,
+      "Map": null,
+      "Phase": "P7",
+      "Reason": "Absent from pinned source",
+      "Weather": null
+    }
+  ],
+  "Files": [
+    {
+      "Name": "DsrConstants.cs",
+      "Sha256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Name": "DsrP1KnightsScenario.cs",
+      "Sha256": "1012DF5FAC650C4D5FBB256ED4E2C07B0F040C846F341893B1C9BE4EEBCA337A"
+    },
+    {
+      "Name": "DsrP2MeteorsScenario.cs",
+      "Sha256": "22CD0A9FF9FC30F7F5AB9DB6E67F84238A1EF97B1E32784474CD6322B6E7C698"
+    },
+    {
+      "Name": "DsrP2ThordanScenario.cs",
+      "Sha256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6"
+    },
+    {
+      "Name": "DsrP3NidhoggScenario.cs",
+      "Sha256": "9D727C6F824F841729B001D58D65313D55F61989CC90EBBB81A13D7EC68010FF"
+    },
+    {
+      "Name": "DsrP4EyesScenario.cs",
+      "Sha256": "3EA00A81F346F32A3EAD51F16448C1CEB9A5774B6148B748396F9DFA92D73B4D"
+    },
+    {
+      "Name": "DsrP5DeathScenario.cs",
+      "Sha256": "A82121F24FB8936383694061DB72DBFE4EDF3E874DF80318FB905071FBE3D2A0"
+    },
+    {
+      "Name": "DsrP5WrathScenario.cs",
+      "Sha256": "2A6C742A454878069C8FA3F877938557A552C446B5DE14C49687B85B517206E6"
+    },
+    {
+      "Name": "DsrP6CauterizeScenario.cs",
+      "Sha256": "36F3C9BA5A5E2BEF1D7D6C33A7606F039EFE59506EF516408FA58B3858692827"
+    },
+    {
+      "Name": "DsrP6DoubleDragonsScenario.cs",
+      "Sha256": "8E85EC478853312607256F6FD65B57CBC30C15896E060D7E54F5631CDD85EB92"
+    },
+    {
+      "Name": "DsrZone.cs",
+      "Sha256": "8C6A37BB18983E4267EE281836991E44B9EDD094D2DDC923CD2CED5A7B36EA67"
+    },
+    {
+      "Name": "InstanceSession.cs",
+      "Sha256": "45822241B9B837528524CCDC3C9764FE2DDA2B644B922891682DC48AD24D0642"
+    },
+    {
+      "Name": "IPhase.cs",
+      "Sha256": "AB09C74C8884F0F005BE01AA25BC58B6B19CF78AAC07CC377A6FD8ACF6E836CF"
+    },
+    {
+      "Name": "LICENSE.md",
+      "Sha256": "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF"
+    },
+    {
+      "Name": "MapController.cs",
+      "Sha256": "608D14F2383DA425D85ED932F135169D620FA3A4CCF68F89484EADF021266831"
+    }
+  ],
+  "DirectorCategories": {
+    "MapChange": "0x8000001F",
+    "Layout": "0x80000016",
+    "Music": "0x80000004"
+  },
+  "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d"
+}

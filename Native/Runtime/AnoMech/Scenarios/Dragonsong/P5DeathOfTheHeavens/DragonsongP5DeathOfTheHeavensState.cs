@@ -1,19 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using AnoMech.Core.Game.Party;
 
 namespace AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 
 public enum PlaystationShape { Circle, Triangle, Square, Cross }
 
-// The second trio from three FFLogs kills (block 0 = P5 80.0s; times are the logs' minus 80). Fixed in
-// all three: Ser Zephirin's spear from 5 o'clock, Vedrfolnir's dive from 7, Darkscale's Cauterize from
-// 3, all through the centre, so the eight Lightning Storm spots are the north/south axis (12.6y and 20y
-// out) and the four intercardinals. Rolled: Ser Guerrique 9y east or west (Heavy Impact), King Thordan's
-// edge spot (east, south-east or south in the logs), the four cleanses' side, which of them carries
-// the eye, the four Dooms and the playstation shapes, which follow one rule in every kill: circles are
-// two Dooms, crosses two others, triangles and squares one of each. Bearings clockwise from north.
+// The logged trio starts 80s into P5. In Moeshen's Death I diagram Guerrique is twelve:
+// Darkscale is on his diameter and the spear and dive cross on the two other line axes.
+// Circle goes to two Dooms, cross to two unmarked players, and square and triangle to one of each.
 public sealed class DragonsongP5DeathOfTheHeavensState
 {
     public const float KnightsOfTheRoundAt = 1.89f;
@@ -77,27 +74,43 @@ public sealed class DragonsongP5DeathOfTheHeavensState
     public const float NextPhaseAt = P6ZeroAt - P6Dragons.DragonsongP6State.DescentLead;
 
     public const float GuerriqueOffset = 9f;
-    public const float CleanseRadius = 13f;
     public const float ThordanRadius = 25f;
 
-    // Ser Guerrique's side: -1 west, +1 east.
+    // Side of the canonical east/west strategy, before turning it for a north/south pull.
     public int GuerriqueSide { get; }
+    public bool NorthSouth { get; }
+    public float GuerriqueBearing => ((GuerriqueSide > 0 ? 90 : 270) + (NorthSouth ? 90 : 0)) % 360;
+    public float SpearBearing { get; }
+    public float DiveBearing { get; }
+    public float DarkscaleBearing { get; }
+    public float VidofnirBearing { get; }
+    internal Vector3 Orient(Vector3 at) => NorthSouth ? new(-at.Z, at.Y, at.X) : at;
+    internal Vector3 Unorient(Vector3 at) => NorthSouth ? new(at.Z, at.Y, -at.X) : at;
     public float ThordanBearing { get; }
-    // The cleanses lie on this side (BossMod's "relative south"): at ±45° and ±90° from it.
-    public float CleanseSouth { get; }
-    public int EyeCleanse { get; }
+    public float EyeBearing { get; }
     public IReadOnlySet<PartyRole> Dooms { get; }
     public IReadOnlyDictionary<PartyRole, PlaystationShape> Shapes { get; }
 
-    public IEnumerable<float> CleanseBearings => [CleanseSouth - 90f, CleanseSouth - 45f, CleanseSouth + 45f, CleanseSouth + 90f];
 
     public DragonsongP5DeathOfTheHeavensState(Rng rng, DragonsongP5DeathOfTheHeavensStateOverrides? overrides = null)
     {
         overrides ??= new();
         GuerriqueSide = (overrides.GuerriqueEast ?? rng.NextBool()) ? 1 : -1;
-        ThordanBearing = overrides.ThordanBearing ?? new[] { 90f, 135f, 180f }[rng.Next(3)];
-        CleanseSouth = overrides.CleanseSouth ?? rng.Next(8) * 45f;
-        EyeCleanse = overrides.EyeCleanse ?? rng.Next(4);
+        NorthSouth = !overrides.GuerriqueEast.HasValue && rng.NextBool();
+        float Bearing(float offset) => (GuerriqueBearing + offset) % 360f;
+        float[] lanes = [60, 120, 240, 300];
+        var spear = rng.Next(lanes.Length);
+        SpearBearing = Bearing(lanes[spear]);
+        DiveBearing = Bearing(lanes[(spear + (rng.NextBool() ? 1 : 3)) % lanes.Length]);
+        DarkscaleBearing = Bearing(rng.NextBool() ? 180 : 0);
+        var markers = Enumerable.Range(0, 8).Select(i => i * 45f).Where(a => a != DarkscaleBearing).ToArray();
+        var vidofnir = markers.Where(a => a != overrides.ThordanBearing && a != overrides.EyeBearing).ToArray();
+        VidofnirBearing = vidofnir[rng.Next(vidofnir.Length)];
+        var thordan = markers.Where(a => a != VidofnirBearing && a != overrides.EyeBearing).ToArray();
+        ThordanBearing = overrides.ThordanBearing ?? thordan[rng.Next(thordan.Length)];
+        var eyes = new[] { 135f, 180f, 225f }.Select(a => (ThordanBearing + a) % 360f)
+            .Where(a => a != VidofnirBearing && a != DarkscaleBearing).ToArray();
+        EyeBearing = overrides.EyeBearing ?? eyes[rng.Next(eyes.Length)];
         var roles = Enum.GetValues<PartyRole>().OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
         Dooms = (overrides.Dooms is { Count: 4 } d ? d : roles.Take(4)).ToHashSet();
         if (overrides.Shapes is { Count: 8 } s)

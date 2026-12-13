@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Tests.cs" />
+    <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Control/PracticeCompatibilityConnectionTests.cs" />
+    <Compile Include="../ControlBridgeCli/Program.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Control/ControlRuntime.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Control/ControlPipeServer.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Control/DutyRegistry.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/LocalPipeSecurity.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/CombatJobCatalog.cs" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using NAudio.Wave;
 using NVorbis;
 
@@ -8,7 +9,8 @@ namespace AnoMech.Core.Game;
 // Volume scales the samples: the output device's own volume would change the game's.
 internal sealed class MusicPlayer : IDisposable
 {
-    private readonly VorbisReader reader;
+    private VorbisReader reader;
+    private readonly byte[] ogg;
     private readonly WaveOutEvent output;
     // A track without LoopStart/LoopEnd tags plays once, as its SCD loop is empty too.
     private readonly bool loops;
@@ -17,6 +19,9 @@ internal sealed class MusicPlayer : IDisposable
     private const float FadeInSeconds = 1f;
     private readonly long fadeInFrames;
     private long framesPlayed;
+    private long publishedFrame;
+    private readonly int sampleRate;
+    private readonly float sourceGain;
     private float[] samples = [];
     private readonly object gate = new();
     private volatile float volume;
@@ -28,9 +33,38 @@ internal sealed class MusicPlayer : IDisposable
         set => volume = Math.Clamp(value, 0f, 1f);
     }
 
-    public double PositionSeconds
+    public double PositionSeconds => (double)Volatile.Read(ref publishedFrame) / sampleRate;
+
+    internal static void SeekFrame(ref VorbisReader reader, byte[] ogg, long frame)
     {
-        get { lock (gate) return disposed ? 0d : (double)reader.SamplePosition / reader.SampleRate; }
+        // Seeking inside the opening Vorbis block can stall the next read. Consume that prefix
+        // sequentially. The largest permitted Vorbis block has 8192 frames.
+        if (frame >= 8192)
+        {
+            _ = reader.TotalSamples; // Build the page index for a reopened stream before seeking.
+            reader.SamplePosition = frame;
+            return;
+        }
+        if (frame < reader.SamplePosition || reader.IsEndOfStream)
+        {
+            // NVorbis can report position zero after a rewind while returning different audio.
+            var fresh = new VorbisReader(new MemoryStream(ogg, writable: false), true);
+            reader.Dispose();
+            reader = fresh;
+        }
+        var remaining = checked((int)(frame - reader.SamplePosition) * reader.Channels);
+        if (remaining == 0) return;
+        var scratch = System.Buffers.ArrayPool<float>.Shared.Rent(remaining);
+        try
+        {
+            while (remaining > 0)
+            {
+                var read = reader.ReadSamples(scratch, 0, remaining);
+                if (read == 0) throw new EndOfStreamException();
+                remaining -= read;
+            }
+        }
+        finally { System.Buffers.ArrayPool<float>.Shared.Return(scratch); }
     }
 
     // Back by `seconds` of the track (not before its start; across the loop point back to its end), so a
@@ -43,13 +77,17 @@ internal sealed class MusicPlayer : IDisposable
             var target = reader.SamplePosition - (long)(seconds * reader.SampleRate);
             if (loops && reader.SamplePosition >= loopStart && target < loopStart)
                 target = loopEnd - (loopStart - target) % (loopEnd - loopStart);
-            reader.SamplePosition = Math.Max(0L, target);
+            SeekFrame(ref reader, ogg, Math.Max(0L, target));
+            Volatile.Write(ref publishedFrame, reader.SamplePosition);
         }
     }
 
-    private MusicPlayer(VorbisReader reader, float initialVolume)
+    private MusicPlayer(VorbisReader reader, byte[] ogg, float initialVolume, float sourceGain)
     {
+        this.sourceGain = sourceGain;
         this.reader = reader;
+        this.ogg = ogg;
+        sampleRate = reader.SampleRate;
         var hasStart = long.TryParse(reader.Tags.GetTagSingle("LoopStart", false), out var start);
         var hasEnd = long.TryParse(reader.Tags.GetTagSingle("LoopEnd", false), out var end);
         loops = hasStart && hasEnd && start >= 0 && end > start;
@@ -61,14 +99,14 @@ internal sealed class MusicPlayer : IDisposable
         output.Init(new RawSourceWaveStream(new PcmStream(this), new WaveFormat(reader.SampleRate, 16, reader.Channels)));
     }
 
-    public static MusicPlayer? Start(byte[] ogg, double seconds, float initialVolume, out string error)
+    public static MusicPlayer? Start(byte[] ogg, double seconds, float initialVolume, out string error, float sourceGain = 1f)
     {
         error = "";
         MusicPlayer? player = null;
         try
         {
             var reader = new VorbisReader(new MemoryStream(ogg, writable: false), true);
-            try { player = new MusicPlayer(reader, initialVolume); }
+            try { player = new MusicPlayer(reader, ogg, initialVolume, sourceGain); }
             catch { reader.Dispose(); throw; }
             var target = Math.Max(0L, (long)(seconds * reader.SampleRate));
             if (player.loops && target >= player.loopEnd)
@@ -79,7 +117,8 @@ internal sealed class MusicPlayer : IDisposable
                 player.Dispose();
                 return null;
             }
-            reader.SamplePosition = target;
+            SeekFrame(ref player.reader, ogg, target);
+            Volatile.Write(ref player.publishedFrame, player.reader.SamplePosition);
             player.output.Play();
             return player;
         }
@@ -131,16 +170,25 @@ internal sealed class MusicPlayer : IDisposable
                     Array.Clear(buffer, written, count - written);
                     break;
                 }
-                reader.SamplePosition = loopStart;
+                SeekFrame(ref reader, ogg, loopStart);
             }
+            Volatile.Write(ref publishedFrame, reader.SamplePosition);
             var v = volume;
             for (var i = 0; i < count; i++)
             {
                 var frame = framesPlayed + i / channels;
-                buffer[i] *= frame < fadeInFrames ? v * frame / fadeInFrames : v;
+                var sample = buffer[i];
+                if (sourceGain != 1f) sample = BoostSample(sample, sourceGain);
+                buffer[i] = sample * (frame < fadeInFrames ? v * frame / fadeInFrames : v);
             }
             framesPlayed += count / channels;
         }
+    }
+
+    internal static float BoostSample(float sample, float gain)
+    {
+        // Smoothly compress peaks so a louder phase retains detail at full player volume.
+        return sample * gain / (1f + (gain - 1f) * MathF.Abs(sample));
     }
 
     public void Dispose()

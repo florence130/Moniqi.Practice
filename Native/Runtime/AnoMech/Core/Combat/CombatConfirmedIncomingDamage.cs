@@ -52,7 +52,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatIncomingDamageFeedb
         var receipt=new CombatConfirmedIncomingDamage(Guid.NewGuid(),executionId,source,target,actionId,globalSequence,targetIndex,healthBefore,healthAfter,
             nominalHealthDamage,shieldAbsorbed,protectedTarget,world.Events.Elapsed,recipient.MaxHealth,damageType,shieldAbsorbedKnown,damageBasis);
         incomingDamageReceipts.Add(key,receipt);
-        ApplyArmsLengthRetaliation(receipt);
+        if (damageBasis != PeriodicHealthDamageBasis) ApplyArmsLengthRetaliation(receipt);
         IncomingDamageConfirmed?.Invoke(receipt);
     }
 }

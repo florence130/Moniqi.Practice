@@ -1,0 +1,3349 @@
+{
+  "report": "6MaK1w4hXbt3cZvQ",
+  "fightId": 6,
+  "encounterId": 1079,
+  "kill": true,
+  "startTime": 4121889,
+  "endTime": 5244796,
+  "maxHP": {
+    "17819": 22289071,
+    "17823": 25151231,
+    "17827": 1628795,
+    "17828": 625156,
+    "17829": 2513805,
+    "17831": 30909445,
+    "17833": 11943869,
+    "17835": 11943869,
+    "17841": 201481,
+    "17839": 48541857
+  },
+  "casts": [
+    {
+      "ms": 7980,
+      "type": "begincast",
+      "action": 40148,
+      "reportActor": 13
+    },
+    {
+      "ms": 14479,
+      "type": "cast",
+      "action": 40148,
+      "reportActor": 13,
+      "sourceHP": 19105978
+    },
+    {
+      "ms": 19964,
+      "type": "begincast",
+      "action": 40168,
+      "reportActor": 13
+    },
+    {
+      "ms": 24946,
+      "type": "cast",
+      "action": 40168,
+      "reportActor": 13,
+      "sourceHP": 15322874
+    },
+    {
+      "ms": 29040,
+      "type": "cast",
+      "action": 40173,
+      "reportActor": 13,
+      "sourceHP": 14299899
+    },
+    {
+      "ms": 31576,
+      "type": "begincast",
+      "action": 40154,
+      "reportActor": 13
+    },
+    {
+      "ms": 35542,
+      "type": "cast",
+      "action": 40154,
+      "reportActor": 13,
+      "sourceHP": 13403209
+    },
+    {
+      "ms": 81936,
+      "type": "begincast",
+      "action": 40170,
+      "reportActor": 13
+    },
+    {
+      "ms": 86920,
+      "type": "cast",
+      "action": 40170,
+      "reportActor": 13,
+      "sourceHP": 12189100
+    },
+    {
+      "ms": 93465,
+      "type": "begincast",
+      "action": 40137,
+      "reportActor": 13
+    },
+    {
+      "ms": 102426,
+      "type": "cast",
+      "action": 40137,
+      "reportActor": 13,
+      "sourceHP": 9780923
+    },
+    {
+      "ms": 103142,
+      "type": "cast",
+      "action": 40171,
+      "reportActor": 13,
+      "sourceHP": 9748223
+    },
+    {
+      "ms": 105194,
+      "type": "cast",
+      "action": 40138,
+      "reportActor": 13,
+      "sourceHP": 9580885
+    },
+    {
+      "ms": 117351,
+      "type": "begincast",
+      "action": 40170,
+      "reportActor": 13
+    },
+    {
+      "ms": 122345,
+      "type": "cast",
+      "action": 40170,
+      "reportActor": 13,
+      "sourceHP": 7557941
+    },
+    {
+      "ms": 125860,
+      "type": "begincast",
+      "action": 40168,
+      "reportActor": 13
+    },
+    {
+      "ms": 130851,
+      "type": "cast",
+      "action": 40168,
+      "reportActor": 13,
+      "sourceHP": 5866418
+    },
+    {
+      "ms": 133350,
+      "type": "cast",
+      "action": 40173,
+      "reportActor": 13,
+      "sourceHP": 5046992
+    },
+    {
+      "ms": 135978,
+      "type": "begincast",
+      "action": 40133,
+      "reportActor": 13
+    },
+    {
+      "ms": 142445,
+      "type": "cast",
+      "action": 40133,
+      "reportActor": 13,
+      "sourceHP": 1891085
+    },
+    {
+      "ms": 151618,
+      "type": "begincast",
+      "action": 40128,
+      "reportActor": 13
+    },
+    {
+      "ms": 169626,
+      "type": "begincast",
+      "action": 40191,
+      "reportActor": 26
+    },
+    {
+      "ms": 174587,
+      "type": "cast",
+      "action": 40191,
+      "reportActor": 26,
+      "sourceHP": 23409578
+    },
+    {
+      "ms": 176239,
+      "type": "begincast",
+      "action": 40192,
+      "reportActor": 26
+    },
+    {
+      "ms": 178698,
+      "type": "cast",
+      "action": 40192,
+      "reportActor": 26,
+      "sourceHP": 22835500
+    },
+    {
+      "ms": 181774,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 22235999
+    },
+    {
+      "ms": 183873,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 26,
+      "sourceHP": 21929592
+    },
+    {
+      "ms": 184808,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 21810819
+    },
+    {
+      "ms": 185209,
+      "type": "begincast",
+      "action": 40180,
+      "reportActor": 26
+    },
+    {
+      "ms": 188198,
+      "type": "cast",
+      "action": 40180,
+      "reportActor": 26,
+      "sourceHP": 21388873
+    },
+    {
+      "ms": 190338,
+      "type": "begincast",
+      "action": 40197,
+      "reportActor": 26
+    },
+    {
+      "ms": 195334,
+      "type": "cast",
+      "action": 40197,
+      "reportActor": 26,
+      "sourceHP": 20244422
+    },
+    {
+      "ms": 210860,
+      "type": "cast",
+      "action": 40207,
+      "reportActor": 26,
+      "sourceHP": 19744815
+    },
+    {
+      "ms": 237549,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 19502091
+    },
+    {
+      "ms": 237638,
+      "type": "begincast",
+      "action": 40210,
+      "reportActor": 26
+    },
+    {
+      "ms": 242631,
+      "type": "cast",
+      "action": 40210,
+      "reportActor": 26,
+      "sourceHP": 18799678
+    },
+    {
+      "ms": 243076,
+      "type": "cast",
+      "action": 40211,
+      "reportActor": 26,
+      "sourceHP": 18740449
+    },
+    {
+      "ms": 245622,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 18482259
+    },
+    {
+      "ms": 248661,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 18117033
+    },
+    {
+      "ms": 249242,
+      "type": "begincast",
+      "action": 40179,
+      "reportActor": 26
+    },
+    {
+      "ms": 252225,
+      "type": "cast",
+      "action": 40179,
+      "reportActor": 26,
+      "sourceHP": 16887627
+    },
+    {
+      "ms": 254721,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 15895460
+    },
+    {
+      "ms": 257760,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 14792150
+    },
+    {
+      "ms": 260390,
+      "type": "begincast",
+      "action": 40203,
+      "reportActor": 26
+    },
+    {
+      "ms": 266359,
+      "type": "cast",
+      "action": 40203,
+      "reportActor": 26,
+      "sourceHP": 12027748
+    },
+    {
+      "ms": 266803,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 11816241
+    },
+    {
+      "ms": 269832,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 11070257
+    },
+    {
+      "ms": 272859,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 10637529
+    },
+    {
+      "ms": 275891,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 10228626
+    },
+    {
+      "ms": 277499,
+      "type": "begincast",
+      "action": 40221,
+      "reportActor": 26
+    },
+    {
+      "ms": 282461,
+      "type": "cast",
+      "action": 40221,
+      "reportActor": 26,
+      "sourceHP": 9347265
+    },
+    {
+      "ms": 283937,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 9156502
+    },
+    {
+      "ms": 285683,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 26,
+      "sourceHP": 8981988
+    },
+    {
+      "ms": 286889,
+      "type": "begincast",
+      "action": 40212,
+      "reportActor": 26
+    },
+    {
+      "ms": 291885,
+      "type": "cast",
+      "action": 40212,
+      "reportActor": 26,
+      "sourceHP": 8067049
+    },
+    {
+      "ms": 292019,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 8023210
+    },
+    {
+      "ms": 315890,
+      "type": "begincast",
+      "action": 40221,
+      "reportActor": 26
+    },
+    {
+      "ms": 320883,
+      "type": "cast",
+      "action": 40221,
+      "reportActor": 26,
+      "sourceHP": 7660693
+    },
+    {
+      "ms": 323960,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 7660693
+    },
+    {
+      "ms": 324049,
+      "type": "begincast",
+      "action": 40189,
+      "reportActor": 26
+    },
+    {
+      "ms": 329032,
+      "type": "cast",
+      "action": 40189,
+      "reportActor": 26,
+      "sourceHP": 6652213
+    },
+    {
+      "ms": 332012,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 6294393
+    },
+    {
+      "ms": 335040,
+      "type": "cast",
+      "action": 40176,
+      "reportActor": 26,
+      "sourceHP": 5776804
+    },
+    {
+      "ms": 335397,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 26,
+      "sourceHP": 5705073
+    },
+    {
+      "ms": 338339,
+      "type": "begincast",
+      "action": 40224,
+      "reportActor": 26
+    },
+    {
+      "ms": 348336,
+      "type": "cast",
+      "action": 40224,
+      "reportActor": 26,
+      "sourceHP": 4287214
+    },
+    {
+      "ms": 349226,
+      "type": "cast",
+      "action": 40333,
+      "reportActor": 27
+    },
+    {
+      "ms": 375147,
+      "type": "begincast",
+      "action": 40259,
+      "reportActor": 35
+    },
+    {
+      "ms": 411298,
+      "type": "cast",
+      "action": 40121,
+      "reportActor": 36
+    },
+    {
+      "ms": 441002,
+      "type": "begincast",
+      "action": 40265,
+      "reportActor": 40
+    },
+    {
+      "ms": 444979,
+      "type": "cast",
+      "action": 40265,
+      "reportActor": 40,
+      "sourceHP": 30129162
+    },
+    {
+      "ms": 448153,
+      "type": "cast",
+      "action": 40117,
+      "reportActor": 40,
+      "sourceHP": 29564695
+    },
+    {
+      "ms": 449268,
+      "type": "begincast",
+      "action": 40266,
+      "reportActor": 40
+    },
+    {
+      "ms": 459233,
+      "type": "cast",
+      "action": 40266,
+      "reportActor": 40,
+      "sourceHP": 27371779
+    },
+    {
+      "ms": 463388,
+      "type": "begincast",
+      "action": 40293,
+      "reportActor": 40
+    },
+    {
+      "ms": 468886,
+      "type": "cast",
+      "action": 40293,
+      "reportActor": 40,
+      "sourceHP": 25919814
+    },
+    {
+      "ms": 504091,
+      "type": "begincast",
+      "action": 40286,
+      "reportActor": 40
+    },
+    {
+      "ms": 507060,
+      "type": "cast",
+      "action": 40286,
+      "reportActor": 40,
+      "sourceHP": 21829385
+    },
+    {
+      "ms": 507342,
+      "type": "cast",
+      "action": 40287,
+      "reportActor": 40,
+      "sourceHP": 21694335
+    },
+    {
+      "ms": 510361,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 20918684
+    },
+    {
+      "ms": 510465,
+      "type": "begincast",
+      "action": 40282,
+      "reportActor": 40
+    },
+    {
+      "ms": 515415,
+      "type": "cast",
+      "action": 40282,
+      "reportActor": 40,
+      "sourceHP": 19557171
+    },
+    {
+      "ms": 518384,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 18289830
+    },
+    {
+      "ms": 518576,
+      "type": "begincast",
+      "action": 40290,
+      "reportActor": 40
+    },
+    {
+      "ms": 523698,
+      "type": "cast",
+      "action": 40290,
+      "reportActor": 40,
+      "sourceHP": 16963455
+    },
+    {
+      "ms": 526457,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 16295898
+    },
+    {
+      "ms": 529481,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 15615908
+    },
+    {
+      "ms": 530869,
+      "type": "begincast",
+      "action": 40269,
+      "reportActor": 40
+    },
+    {
+      "ms": 532823,
+      "type": "cast",
+      "action": 40269,
+      "reportActor": 40,
+      "sourceHP": 15106487
+    },
+    {
+      "ms": 534532,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 14888074
+    },
+    {
+      "ms": 535943,
+      "type": "begincast",
+      "action": 40270,
+      "reportActor": 40
+    },
+    {
+      "ms": 540947,
+      "type": "cast",
+      "action": 40270,
+      "reportActor": 40,
+      "sourceHP": 13244415
+    },
+    {
+      "ms": 542598,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 13049982
+    },
+    {
+      "ms": 544107,
+      "type": "begincast",
+      "action": 40296,
+      "reportActor": 40
+    },
+    {
+      "ms": 548062,
+      "type": "cast",
+      "action": 40296,
+      "reportActor": 40,
+      "sourceHP": 12563845
+    },
+    {
+      "ms": 549631,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 12358777
+    },
+    {
+      "ms": 550217,
+      "type": "begincast",
+      "action": 40288,
+      "reportActor": 40
+    },
+    {
+      "ms": 553190,
+      "type": "cast",
+      "action": 40288,
+      "reportActor": 40,
+      "sourceHP": 11945057
+    },
+    {
+      "ms": 553643,
+      "type": "cast",
+      "action": 40289,
+      "reportActor": 40,
+      "sourceHP": 11879374
+    },
+    {
+      "ms": 556451,
+      "type": "cast",
+      "action": 40117,
+      "reportActor": 40,
+      "sourceHP": 11628311
+    },
+    {
+      "ms": 559800,
+      "type": "begincast",
+      "action": 40273,
+      "reportActor": 40
+    },
+    {
+      "ms": 563762,
+      "type": "cast",
+      "action": 40273,
+      "reportActor": 40,
+      "sourceHP": 10740054
+    },
+    {
+      "ms": 567467,
+      "type": "begincast",
+      "action": 40181,
+      "reportActor": 40
+    },
+    {
+      "ms": 572447,
+      "type": "cast",
+      "action": 40181,
+      "reportActor": 40,
+      "sourceHP": 9771753
+    },
+    {
+      "ms": 572849,
+      "type": "cast",
+      "action": 40182,
+      "reportActor": 40,
+      "sourceHP": 9633101
+    },
+    {
+      "ms": 575653,
+      "type": "cast",
+      "action": 40183,
+      "reportActor": 40,
+      "sourceHP": 9047621
+    },
+    {
+      "ms": 578866,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 8450661
+    },
+    {
+      "ms": 579996,
+      "type": "begincast",
+      "action": 40282,
+      "reportActor": 40
+    },
+    {
+      "ms": 584973,
+      "type": "cast",
+      "action": 40282,
+      "reportActor": 40,
+      "sourceHP": 7633400
+    },
+    {
+      "ms": 586938,
+      "type": "cast",
+      "action": 40264,
+      "reportActor": 40,
+      "sourceHP": 7282274
+    },
+    {
+      "ms": 588634,
+      "type": "begincast",
+      "action": 40300,
+      "reportActor": 40
+    },
+    {
+      "ms": 598606,
+      "type": "cast",
+      "action": 40300,
+      "reportActor": 40,
+      "sourceHP": 5957591
+    },
+    {
+      "ms": 598709,
+      "type": "cast",
+      "action": 40335,
+      "reportActor": 42
+    },
+    {
+      "ms": 612794,
+      "type": "begincast",
+      "action": 40246,
+      "reportActor": 44
+    },
+    {
+      "ms": 615762,
+      "type": "cast",
+      "action": 40246,
+      "reportActor": 44,
+      "sourceHP": 11161024
+    },
+    {
+      "ms": 629894,
+      "type": "cast",
+      "action": 40177,
+      "reportActor": 44,
+      "sourceHP": 9347012
+    },
+    {
+      "ms": 632940,
+      "type": "cast",
+      "action": 40177,
+      "reportActor": 44,
+      "sourceHP": 8960327
+    },
+    {
+      "ms": 635161,
+      "type": "cast",
+      "action": 40117,
+      "reportActor": 47,
+      "sourceHP": 11726562
+    },
+    {
+      "ms": 635161,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 8701235
+    },
+    {
+      "ms": 635964,
+      "type": "cast",
+      "action": 40177,
+      "reportActor": 44,
+      "sourceHP": 8512106
+    },
+    {
+      "ms": 636553,
+      "type": "begincast",
+      "action": 40301,
+      "reportActor": 47
+    },
+    {
+      "ms": 636553,
+      "type": "begincast",
+      "action": 40239,
+      "reportActor": 44
+    },
+    {
+      "ms": 641527,
+      "type": "cast",
+      "action": 40301,
+      "reportActor": 47,
+      "sourceHP": 9741810
+    },
+    {
+      "ms": 641527,
+      "type": "cast",
+      "action": 40239,
+      "reportActor": 44,
+      "sourceHP": 7338333
+    },
+    {
+      "ms": 644696,
+      "type": "begincast",
+      "action": 40187,
+      "reportActor": 44
+    },
+    {
+      "ms": 652667,
+      "type": "cast",
+      "action": 40187,
+      "reportActor": 44,
+      "sourceHP": 5931757
+    },
+    {
+      "ms": 652718,
+      "type": "begincast",
+      "action": 40288,
+      "reportActor": 47
+    },
+    {
+      "ms": 655709,
+      "type": "cast",
+      "action": 40288,
+      "reportActor": 47,
+      "sourceHP": 5688800
+    },
+    {
+      "ms": 655799,
+      "type": "begincast",
+      "action": 40227,
+      "reportActor": 44
+    },
+    {
+      "ms": 656015,
+      "type": "cast",
+      "action": 40289,
+      "reportActor": 47,
+      "sourceHP": 5649683
+    },
+    {
+      "ms": 658874,
+      "type": "begincast",
+      "action": 40283,
+      "reportActor": 47
+    },
+    {
+      "ms": 660774,
+      "type": "cast",
+      "action": 40227,
+      "reportActor": 44,
+      "sourceHP": 5182063
+    },
+    {
+      "ms": 663848,
+      "type": "cast",
+      "action": 40283,
+      "reportActor": 47,
+      "sourceHP": 4720086
+    },
+    {
+      "ms": 664132,
+      "type": "cast",
+      "action": 40284,
+      "reportActor": 47,
+      "sourceHP": 4712391
+    },
+    {
+      "ms": 667429,
+      "type": "cast",
+      "action": 40285,
+      "reportActor": 47,
+      "sourceHP": 4483777
+    },
+    {
+      "ms": 670902,
+      "type": "cast",
+      "action": 40177,
+      "reportActor": 44,
+      "sourceHP": 4650745
+    },
+    {
+      "ms": 672002,
+      "type": "cast",
+      "action": 40117,
+      "reportActor": 47,
+      "sourceHP": 4290166
+    },
+    {
+      "ms": 672002,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 4457293
+    },
+    {
+      "ms": 673353,
+      "type": "begincast",
+      "action": 40302,
+      "reportActor": 47
+    },
+    {
+      "ms": 673353,
+      "type": "begincast",
+      "action": 40247,
+      "reportActor": 44
+    },
+    {
+      "ms": 677327,
+      "type": "cast",
+      "action": 40302,
+      "reportActor": 47,
+      "sourceHP": 4102479
+    },
+    {
+      "ms": 677327,
+      "type": "cast",
+      "action": 40247,
+      "reportActor": 44,
+      "sourceHP": 3988869
+    },
+    {
+      "ms": 681500,
+      "type": "begincast",
+      "action": 40304,
+      "reportActor": 47
+    },
+    {
+      "ms": 681500,
+      "type": "begincast",
+      "action": 40249,
+      "reportActor": 44
+    },
+    {
+      "ms": 687487,
+      "type": "cast",
+      "action": 40304,
+      "reportActor": 47,
+      "sourceHP": 3046140
+    },
+    {
+      "ms": 687487,
+      "type": "cast",
+      "action": 40249,
+      "reportActor": 44,
+      "sourceHP": 3235523
+    },
+    {
+      "ms": 691808,
+      "type": "cast",
+      "action": 40117,
+      "reportActor": 47,
+      "sourceHP": 2766693
+    },
+    {
+      "ms": 691808,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 2953113
+    },
+    {
+      "ms": 693057,
+      "type": "begincast",
+      "action": 40298,
+      "reportActor": 47
+    },
+    {
+      "ms": 693057,
+      "type": "begincast",
+      "action": 40240,
+      "reportActor": 44
+    },
+    {
+      "ms": 703022,
+      "type": "cast",
+      "action": 40298,
+      "reportActor": 47,
+      "sourceHP": 1857530
+    },
+    {
+      "ms": 703022,
+      "type": "cast",
+      "action": 40240,
+      "reportActor": 44,
+      "sourceHP": 2138614
+    },
+    {
+      "ms": 707253,
+      "type": "begincast",
+      "action": 40293,
+      "reportActor": 47
+    },
+    {
+      "ms": 712732,
+      "type": "cast",
+      "action": 40293,
+      "reportActor": 47,
+      "sourceHP": 1398327
+    },
+    {
+      "ms": 720029,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 721363,
+      "type": "begincast",
+      "action": 40251,
+      "reportActor": 44
+    },
+    {
+      "ms": 724346,
+      "type": "cast",
+      "action": 40251,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 726438,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 727730,
+      "type": "begincast",
+      "action": 40251,
+      "reportActor": 44
+    },
+    {
+      "ms": 730714,
+      "type": "cast",
+      "action": 40251,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 737178,
+      "type": "begincast",
+      "action": 40288,
+      "reportActor": 47
+    },
+    {
+      "ms": 738247,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 739406,
+      "type": "begincast",
+      "action": 40229,
+      "reportActor": 44
+    },
+    {
+      "ms": 740162,
+      "type": "cast",
+      "action": 40288,
+      "reportActor": 47,
+      "sourceHP": 1398327
+    },
+    {
+      "ms": 740474,
+      "type": "cast",
+      "action": 40289,
+      "reportActor": 47,
+      "sourceHP": 1398327
+    },
+    {
+      "ms": 744085,
+      "type": "cast",
+      "action": 40229,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 745512,
+      "type": "begincast",
+      "action": 40332,
+      "reportActor": 44
+    },
+    {
+      "ms": 746004,
+      "type": "cast",
+      "action": 40332,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 748096,
+      "type": "begincast",
+      "action": 40230,
+      "reportActor": 44
+    },
+    {
+      "ms": 748588,
+      "type": "cast",
+      "action": 40230,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 750012,
+      "type": "begincast",
+      "action": 40332,
+      "reportActor": 44
+    },
+    {
+      "ms": 750505,
+      "type": "cast",
+      "action": 40332,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 754513,
+      "type": "cast",
+      "action": 40117,
+      "reportActor": 47,
+      "sourceHP": 1398327
+    },
+    {
+      "ms": 754513,
+      "type": "cast",
+      "action": 40175,
+      "reportActor": 44,
+      "sourceHP": 1984702
+    },
+    {
+      "ms": 755852,
+      "type": "begincast",
+      "action": 40302,
+      "reportActor": 47
+    },
+    {
+      "ms": 755852,
+      "type": "begincast",
+      "action": 40247,
+      "reportActor": 44
+    },
+    {
+      "ms": 759818,
+      "type": "cast",
+      "action": 40302,
+      "reportActor": 47,
+      "sourceHP": 1065653
+    },
+    {
+      "ms": 759818,
+      "type": "cast",
+      "action": 40247,
+      "reportActor": 44,
+      "sourceHP": 1683992
+    },
+    {
+      "ms": 764005,
+      "type": "begincast",
+      "action": 40304,
+      "reportActor": 47
+    },
+    {
+      "ms": 764005,
+      "type": "begincast",
+      "action": 40249,
+      "reportActor": 44
+    },
+    {
+      "ms": 769974,
+      "type": "cast",
+      "action": 40304,
+      "reportActor": 47,
+      "sourceHP": 466662
+    },
+    {
+      "ms": 769974,
+      "type": "cast",
+      "action": 40249,
+      "reportActor": 44,
+      "sourceHP": 461559
+    },
+    {
+      "ms": 773183,
+      "type": "begincast",
+      "action": 40305,
+      "reportActor": 47
+    },
+    {
+      "ms": 773183,
+      "type": "begincast",
+      "action": 40245,
+      "reportActor": 44
+    },
+    {
+      "ms": 784326,
+      "type": "cast",
+      "action": 40231,
+      "reportActor": 44,
+      "sourceHP": 0
+    },
+    {
+      "ms": 857942,
+      "type": "begincast",
+      "action": 40306,
+      "reportActor": 51
+    },
+    {
+      "ms": 863916,
+      "type": "cast",
+      "action": 40306,
+      "reportActor": 51,
+      "sourceHP": 46418801
+    },
+    {
+      "ms": 882897,
+      "type": "begincast",
+      "action": 40310,
+      "reportActor": 51
+    },
+    {
+      "ms": 890870,
+      "type": "cast",
+      "action": 40310,
+      "reportActor": 51,
+      "sourceHP": 39089189
+    },
+    {
+      "ms": 895191,
+      "type": "begincast",
+      "action": 40319,
+      "reportActor": 51
+    },
+    {
+      "ms": 899157,
+      "type": "cast",
+      "action": 40319,
+      "reportActor": 51,
+      "sourceHP": 37852712
+    },
+    {
+      "ms": 902321,
+      "type": "begincast",
+      "action": 40313,
+      "reportActor": 51
+    },
+    {
+      "ms": 909177,
+      "type": "cast",
+      "action": 40313,
+      "reportActor": 51,
+      "sourceHP": 36616265
+    },
+    {
+      "ms": 909445,
+      "type": "cast",
+      "action": 40314,
+      "reportActor": 51,
+      "sourceHP": 36616264
+    },
+    {
+      "ms": 913189,
+      "type": "cast",
+      "action": 40315,
+      "reportActor": 51,
+      "sourceHP": 36186162
+    },
+    {
+      "ms": 924109,
+      "type": "begincast",
+      "action": 40316,
+      "reportActor": 51
+    },
+    {
+      "ms": 930571,
+      "type": "cast",
+      "action": 40316,
+      "reportActor": 51,
+      "sourceHP": 33346364
+    },
+    {
+      "ms": 932708,
+      "type": "begincast",
+      "action": 40234,
+      "reportActor": 51
+    },
+    {
+      "ms": 935204,
+      "type": "cast",
+      "action": 40234,
+      "reportActor": 51,
+      "sourceHP": 32777292
+    },
+    {
+      "ms": 937344,
+      "type": "begincast",
+      "action": 40234,
+      "reportActor": 51
+    },
+    {
+      "ms": 939839,
+      "type": "cast",
+      "action": 40234,
+      "reportActor": 51,
+      "sourceHP": 32183922
+    },
+    {
+      "ms": 941978,
+      "type": "begincast",
+      "action": 40234,
+      "reportActor": 51
+    },
+    {
+      "ms": 944476,
+      "type": "cast",
+      "action": 40234,
+      "reportActor": 51,
+      "sourceHP": 31589618
+    },
+    {
+      "ms": 952946,
+      "type": "begincast",
+      "action": 40326,
+      "reportActor": 51
+    },
+    {
+      "ms": 964927,
+      "type": "cast",
+      "action": 40326,
+      "reportActor": 51,
+      "sourceHP": 29025045
+    },
+    {
+      "ms": 971115,
+      "type": "begincast",
+      "action": 40306,
+      "reportActor": 51
+    },
+    {
+      "ms": 977090,
+      "type": "cast",
+      "action": 40306,
+      "reportActor": 51,
+      "sourceHP": 27378711
+    },
+    {
+      "ms": 996032,
+      "type": "begincast",
+      "action": 40310,
+      "reportActor": 51
+    },
+    {
+      "ms": 1004008,
+      "type": "cast",
+      "action": 40310,
+      "reportActor": 51,
+      "sourceHP": 19251368
+    },
+    {
+      "ms": 1012475,
+      "type": "begincast",
+      "action": 40319,
+      "reportActor": 51
+    },
+    {
+      "ms": 1016446,
+      "type": "cast",
+      "action": 40319,
+      "reportActor": 51,
+      "sourceHP": 17929993
+    },
+    {
+      "ms": 1019607,
+      "type": "begincast",
+      "action": 40233,
+      "reportActor": 51
+    },
+    {
+      "ms": 1026471,
+      "type": "cast",
+      "action": 40233,
+      "reportActor": 51,
+      "sourceHP": 16623767
+    },
+    {
+      "ms": 1026959,
+      "type": "cast",
+      "action": 40315,
+      "reportActor": 51,
+      "sourceHP": 16623767
+    },
+    {
+      "ms": 1030700,
+      "type": "cast",
+      "action": 40314,
+      "reportActor": 51,
+      "sourceHP": 16168539
+    },
+    {
+      "ms": 1036314,
+      "type": "begincast",
+      "action": 40316,
+      "reportActor": 51
+    },
+    {
+      "ms": 1042778,
+      "type": "cast",
+      "action": 40316,
+      "reportActor": 51,
+      "sourceHP": 14738739
+    },
+    {
+      "ms": 1044914,
+      "type": "begincast",
+      "action": 40234,
+      "reportActor": 51
+    },
+    {
+      "ms": 1047408,
+      "type": "cast",
+      "action": 40234,
+      "reportActor": 51,
+      "sourceHP": 13664279
+    },
+    {
+      "ms": 1049546,
+      "type": "begincast",
+      "action": 40234,
+      "reportActor": 51
+    },
+    {
+      "ms": 1052043,
+      "type": "cast",
+      "action": 40234,
+      "reportActor": 51,
+      "sourceHP": 12970902
+    },
+    {
+      "ms": 1054182,
+      "type": "begincast",
+      "action": 40234,
+      "reportActor": 51
+    },
+    {
+      "ms": 1056675,
+      "type": "cast",
+      "action": 40234,
+      "reportActor": 51,
+      "sourceHP": 12333460
+    },
+    {
+      "ms": 1061934,
+      "type": "begincast",
+      "action": 40306,
+      "reportActor": 51
+    },
+    {
+      "ms": 1067899,
+      "type": "cast",
+      "action": 40306,
+      "reportActor": 51,
+      "sourceHP": 11033485
+    },
+    {
+      "ms": 1086871,
+      "type": "begincast",
+      "action": 40310,
+      "reportActor": 51
+    },
+    {
+      "ms": 1094841,
+      "type": "cast",
+      "action": 40310,
+      "reportActor": 51,
+      "sourceHP": 7840088
+    },
+    {
+      "ms": 1103312,
+      "type": "begincast",
+      "action": 40327,
+      "reportActor": 51
+    },
+    {
+      "ms": 1103312,
+      "type": "begincast",
+      "action": 40328,
+      "reportActor": 52
+    },
+    {
+      "ms": 1115291,
+      "type": "cast",
+      "action": 40327,
+      "reportActor": 51,
+      "sourceHP": 2110865
+    }
+  ],
+  "crystals": [
+    {
+      "base": 17827,
+      "instance": 1,
+      "x100": 11500,
+      "z100": 10000,
+      "minHPObserved": 0
+    },
+    {
+      "base": 17827,
+      "instance": 2,
+      "x100": 10000,
+      "z100": 11500,
+      "minHPObserved": 0
+    },
+    {
+      "base": 17827,
+      "instance": 3,
+      "x100": 8500,
+      "z100": 10000,
+      "minHPObserved": 0
+    },
+    {
+      "base": 17827,
+      "instance": 4,
+      "x100": 10000,
+      "z100": 8500,
+      "minHPObserved": 0
+    },
+    {
+      "base": 17828,
+      "instance": 1,
+      "x100": 9434,
+      "z100": 10566,
+      "minHPObserved": 574247
+    },
+    {
+      "base": 17828,
+      "instance": 2,
+      "x100": 10566,
+      "z100": 10566,
+      "minHPObserved": 590283
+    },
+    {
+      "base": 17828,
+      "instance": 3,
+      "x100": 9434,
+      "z100": 9434,
+      "minHPObserved": 460248
+    },
+    {
+      "base": 17828,
+      "instance": 4,
+      "x100": 10566,
+      "z100": 9434,
+      "minHPObserved": 365223
+    }
+  ],
+  "fragmentDamage": [
+    {
+      "ms": 642780,
+      "action": 40239,
+      "amount": 16118,
+      "hpAfter": 185363
+    },
+    {
+      "ms": 662243,
+      "action": 40227,
+      "amount": 16118,
+      "hpAfter": 169245
+    },
+    {
+      "ms": 704275,
+      "action": 40298,
+      "amount": 16118,
+      "hpAfter": 153127
+    },
+    {
+      "ms": 715668,
+      "action": 40299,
+      "amount": 16118,
+      "hpAfter": 137009
+    },
+    {
+      "ms": 721141,
+      "action": 40299,
+      "amount": 16118,
+      "hpAfter": 120891
+    },
+    {
+      "ms": 726171,
+      "action": 40299,
+      "amount": 16118,
+      "hpAfter": 104773
+    },
+    {
+      "ms": 727061,
+      "action": 40253,
+      "amount": 16118,
+      "hpAfter": 88655
+    },
+    {
+      "ms": 729110,
+      "action": 40253,
+      "amount": 16118,
+      "hpAfter": 72537
+    },
+    {
+      "ms": 731384,
+      "action": 40252,
+      "amount": 16118,
+      "hpAfter": 56419
+    },
+    {
+      "ms": 735931,
+      "action": 40281,
+      "amount": 6044,
+      "hpAfter": 50375
+    },
+    {
+      "ms": 735931,
+      "action": 40281,
+      "amount": 6044,
+      "hpAfter": 44331
+    },
+    {
+      "ms": 735931,
+      "action": 40281,
+      "amount": 6044,
+      "hpAfter": 38287
+    },
+    {
+      "ms": 747740,
+      "action": 40332,
+      "amount": 16118,
+      "hpAfter": 22169
+    },
+    {
+      "ms": 751975,
+      "action": 40332,
+      "amount": 16118,
+      "hpAfter": 6051
+    }
+  ],
+  "finalHit": {
+    "ms": 1122858,
+    "action": 4243,
+    "amount": 589988,
+    "hpAfter": 0,
+    "sourceReportActor": 53,
+    "sourceSubType": "LimitBreak"
+  },
+  "failureSamples": [
+    {
+      "report": "BRAkgaGWn19zH2x4",
+      "fightId": 35,
+      "kill": false,
+      "action": 40305,
+      "castMs": 784128,
+      "firstZeroHpMs": 785018,
+      "zeroHpTargets": 4
+    },
+    {
+      "report": "BRAkgaGWn19zH2x4",
+      "fightId": 35,
+      "kill": false,
+      "action": 40245,
+      "castMs": 784128,
+      "firstZeroHpMs": 785018,
+      "zeroHpTargets": 5
+    },
+    {
+      "report": "FLbVjtvJk1hHzyDp",
+      "fightId": 9,
+      "kill": false,
+      "action": 40128,
+      "castMs": 161562,
+      "firstZeroHpMs": 162361,
+      "zeroHpTargets": 2
+    },
+    {
+      "report": "vwHZR1aLt2yqcnjC",
+      "fightId": 28,
+      "kill": false,
+      "action": 40336,
+      "castMs": 597253,
+      "firstZeroHpMs": 597433,
+      "zeroHpTargets": 5
+    },
+    {
+      "report": "vwHZR1aLt2yqcnjC",
+      "fightId": 36,
+      "kill": false,
+      "action": 40259,
+      "castMs": 406129,
+      "firstZeroHpMs": 410286,
+      "zeroHpTargets": 8
+    },
+    {
+      "report": "VrF7xnjTqGafNY6H",
+      "fightId": 21,
+      "kill": false,
+      "action": 40328,
+      "castMs": 1117529,
+      "firstZeroHpMs": 1118066,
+      "zeroHpTargets": 8
+    }
+  ],
+  "mirrorLayouts": [
+    {
+      "fightId": 1,
+      "positions": [
+        {
+          "action": 40204,
+          "x100": 11412,
+          "z100": 11412
+        },
+        {
+          "action": 40205,
+          "x100": 7997,
+          "z100": 9999
+        },
+        {
+          "action": 40205,
+          "x100": 9999,
+          "z100": 11998
+        }
+      ]
+    },
+    {
+      "fightId": 2,
+      "positions": [
+        {
+          "action": 40204,
+          "x100": 11412,
+          "z100": 8583
+        },
+        {
+          "action": 40205,
+          "x100": 8583,
+          "z100": 8583
+        },
+        {
+          "action": 40205,
+          "x100": 8583,
+          "z100": 11412
+        }
+      ]
+    },
+    {
+      "fightId": 3,
+      "positions": [
+        {
+          "action": 40204,
+          "x100": 9999,
+          "z100": 7997
+        },
+        {
+          "action": 40205,
+          "x100": 11412,
+          "z100": 11412
+        },
+        {
+          "action": 40205,
+          "x100": 11412,
+          "z100": 8583
+        }
+      ]
+    },
+    {
+      "fightId": 4,
+      "positions": [
+        {
+          "action": 40204,
+          "x100": 8583,
+          "z100": 11412
+        },
+        {
+          "action": 40205,
+          "x100": 9999,
+          "z100": 11998
+        },
+        {
+          "action": 40205,
+          "x100": 11998,
+          "z100": 9999
+        }
+      ]
+    },
+    {
+      "fightId": 5,
+      "positions": [
+        {
+          "action": 40204,
+          "x100": 11412,
+          "z100": 11412
+        },
+        {
+          "action": 40205,
+          "x100": 8583,
+          "z100": 11412
+        },
+        {
+          "action": 40205,
+          "x100": 8583,
+          "z100": 8583
+        }
+      ]
+    },
+    {
+      "fightId": 6,
+      "positions": [
+        {
+          "action": 40204,
+          "x100": 11412,
+          "z100": 8583
+        },
+        {
+          "action": 40205,
+          "x100": 8583,
+          "z100": 11412
+        },
+        {
+          "action": 40205,
+          "x100": 11412,
+          "z100": 11412
+        }
+      ]
+    }
+  ],
+  "icecrusher": {
+    "ms": 413299,
+    "action": 40121,
+    "applied": 874588,
+    "overkill": 382314,
+    "unmitigated": 1256902,
+    "hpAfter": 0
+  },
+  "incomingDamage": {
+    "method": "Median of positive unmitigatedAmount on damage events to observed party seats; floor for even samples. Values include target defence. Snapshot of a single kill.",
+    "tanks": [
+      5,
+      6
+    ],
+    "otherPartyMembers": [
+      3,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "actions": {
+      "40116": {
+        "tanks": {
+          "count": 9,
+          "median": 60292,
+          "minimum": 58708,
+          "maximum": 133308
+        },
+        "otherPartyMembers": {
+          "count": 1,
+          "median": 104160,
+          "minimum": 104160,
+          "maximum": 104160
+        }
+      },
+      "40145": {
+        "tanks": {
+          "count": 3,
+          "median": 54122,
+          "minimum": 53153,
+          "maximum": 55345
+        },
+        "otherPartyMembers": {
+          "count": 7,
+          "median": 89099,
+          "minimum": 79769,
+          "maximum": 95935
+        }
+      },
+      "40147": {
+        "tanks": {
+          "count": 2,
+          "median": 57648,
+          "minimum": 56531,
+          "maximum": 58765
+        },
+        "otherPartyMembers": {
+          "count": 6,
+          "median": 88374,
+          "minimum": 85925,
+          "maximum": 94457
+        }
+      },
+      "40149": {
+        "tanks": {
+          "count": 2,
+          "median": 69271,
+          "minimum": 58082,
+          "maximum": 80460
+        },
+        "otherPartyMembers": {
+          "count": 6,
+          "median": 138895,
+          "minimum": 87248,
+          "maximum": 147524
+        }
+      },
+      "40159": {
+        "tanks": {
+          "count": 2,
+          "median": 76422,
+          "minimum": 72933,
+          "maximum": 79912
+        },
+        "otherPartyMembers": {
+          "count": 6,
+          "median": 114931,
+          "minimum": 109474,
+          "maximum": 125239
+        }
+      },
+      "40206": {
+        "tanks": {
+          "count": 6,
+          "median": 75581,
+          "minimum": 55270,
+          "maximum": 78927
+        },
+        "otherPartyMembers": {
+          "count": 14,
+          "median": 119162,
+          "minimum": 108890,
+          "maximum": 131305
+        }
+      },
+      "40223": {
+        "tanks": {
+          "count": 4,
+          "median": 52560,
+          "minimum": 48215,
+          "maximum": 57028
+        },
+        "otherPartyMembers": {
+          "count": 12,
+          "median": 79011,
+          "minimum": 72581,
+          "maximum": 94115
+        }
+      },
+      "40115": {
+        "tanks": {
+          "count": 48,
+          "median": 61006,
+          "minimum": 38962,
+          "maximum": 157499
+        },
+        "otherPartyMembers": {
+          "count": 2,
+          "median": 97694,
+          "minimum": 94823,
+          "maximum": 100566
+        }
+      },
+      "40306": {
+        "tanks": {
+          "count": 4,
+          "median": 118064,
+          "minimum": 116448,
+          "maximum": 118510
+        },
+        "otherPartyMembers": {
+          "count": 15,
+          "median": 182587,
+          "minimum": 161074,
+          "maximum": 195029
+        }
+      },
+      "40311": {
+        "tanks": {
+          "count": 3,
+          "median": 127419,
+          "minimum": 123107,
+          "maximum": 128986
+        },
+        "otherPartyMembers": {
+          "count": 9,
+          "median": 184834,
+          "minimum": 177297,
+          "maximum": 193934
+        }
+      },
+      "40312": {
+        "tanks": {
+          "count": 3,
+          "median": 122815,
+          "minimum": 116263,
+          "maximum": 1489674
+        },
+        "otherPartyMembers": {
+          "count": 9,
+          "median": 191710,
+          "minimum": 177282,
+          "maximum": 201946
+        }
+      },
+      "40317": {
+        "tanks": {
+          "count": 7,
+          "median": 74391,
+          "minimum": 70166,
+          "maximum": 80197
+        },
+        "otherPartyMembers": {
+          "count": 24,
+          "median": 112772,
+          "minimum": 102730,
+          "maximum": 133369
+        }
+      },
+      "40318": {
+        "tanks": {
+          "count": 8,
+          "median": 72580,
+          "minimum": 69738,
+          "maximum": 76228
+        },
+        "otherPartyMembers": {
+          "count": 24,
+          "median": 110162,
+          "minimum": 102621,
+          "maximum": 118947
+        }
+      },
+      "40326": {
+        "tanks": {
+          "count": 1,
+          "median": 484793,
+          "minimum": 484793,
+          "maximum": 484793
+        },
+        "otherPartyMembers": {
+          "count": 5,
+          "median": 752329,
+          "minimum": 746874,
+          "maximum": 794458
+        }
+      }
+    }
+  },
+  "branchSamples": [
+    {
+      "report": "yz4rJjqBQmfwHPRL",
+      "fightId": 139,
+      "kill": false,
+      "durationMs": 356256,
+      "events": [
+        {
+          "ms": 350633,
+          "type": "cast",
+          "action": 40224,
+          "sourceReportId": 40,
+          "sourceGameId": 17823,
+          "targetReportId": 40,
+          "hpAtCast": 5561415,
+          "maxHP": 25151231
+        },
+        {
+          "ms": 351527,
+          "type": "cast",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": -1
+        },
+        {
+          "ms": 351707,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 15,
+          "amount": 226218,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 351751,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 17,
+          "amount": 142359,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 351796,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 18,
+          "amount": 158200,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 351840,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 20,
+          "amount": 226018,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 351885,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 39,
+          "amount": 142389,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 351930,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 67,
+          "amount": 157287,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 351974,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 64,
+          "amount": 142328,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 352018,
+          "type": "damage",
+          "action": 40334,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 22,
+          "amount": 154741,
+          "hpAfter": 0,
+          "raw": 9999999
+        }
+      ]
+    },
+    {
+      "report": "yz4rJjqBQmfwHPRL",
+      "fightId": 142,
+      "kill": false,
+      "durationMs": 486592,
+      "events": [
+        {
+          "ms": 351296,
+          "type": "cast",
+          "action": 40224,
+          "sourceReportId": 40,
+          "sourceGameId": 17823,
+          "targetReportId": 40,
+          "hpAtCast": 4731127,
+          "maxHP": 25151231
+        },
+        {
+          "ms": 352190,
+          "type": "cast",
+          "action": 40333,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": -1
+        },
+        {
+          "ms": 382163,
+          "type": "damage",
+          "action": 34867,
+          "sourceReportId": 43,
+          "sourceGameId": 1000043,
+          "targetReportId": 71,
+          "targetInstance": 2,
+          "amount": 625156,
+          "hpAfter": 0,
+          "raw": 651052
+        },
+        {
+          "ms": 382297,
+          "type": "damage",
+          "action": 34867,
+          "sourceReportId": 43,
+          "sourceGameId": 1000043,
+          "targetReportId": 71,
+          "targetInstance": 3,
+          "amount": 625156,
+          "hpAfter": 0,
+          "raw": 654937
+        },
+        {
+          "ms": 382430,
+          "type": "damage",
+          "action": 34867,
+          "sourceReportId": 43,
+          "sourceGameId": 1000043,
+          "targetReportId": 71,
+          "targetInstance": 1,
+          "amount": 599116,
+          "hpAfter": 0,
+          "raw": 651506
+        },
+        {
+          "ms": 382563,
+          "type": "damage",
+          "action": 34867,
+          "sourceReportId": 43,
+          "sourceGameId": 1000043,
+          "targetReportId": 71,
+          "targetInstance": 4,
+          "amount": 625156,
+          "hpAfter": 0,
+          "raw": 655930
+        },
+        {
+          "ms": 413057,
+          "type": "damage",
+          "action": 16496,
+          "sourceReportId": 22,
+          "sourceGameId": 1000022,
+          "targetReportId": 69,
+          "amount": 18771,
+          "hpAfter": 0,
+          "raw": 40903
+        }
+      ]
+    },
+    {
+      "report": "yz4rJjqBQmfwHPRL",
+      "fightId": 370,
+      "kill": false,
+      "durationMs": 812616,
+      "events": [
+        {
+          "ms": 346033,
+          "type": "cast",
+          "action": 40224,
+          "sourceReportId": 40,
+          "sourceGameId": 17823,
+          "targetReportId": 40,
+          "hpAtCast": 3833205,
+          "maxHP": 25151231
+        },
+        {
+          "ms": 346923,
+          "type": "cast",
+          "action": 40333,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": -1
+        },
+        {
+          "ms": 408989,
+          "type": "cast",
+          "action": 40121,
+          "sourceReportId": 70,
+          "sourceGameId": 17830,
+          "targetReportId": 69
+        },
+        {
+          "ms": 410993,
+          "type": "damage",
+          "action": 40121,
+          "sourceReportId": 70,
+          "sourceGameId": 17830,
+          "targetReportId": 69,
+          "amount": 849880,
+          "hpAfter": 0,
+          "raw": 1256902
+        },
+        {
+          "ms": 640919,
+          "type": "damage",
+          "action": 40239,
+          "sourceReportId": 96,
+          "sourceGameId": 17833,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 185363,
+          "raw": 16118
+        },
+        {
+          "ms": 660397,
+          "type": "damage",
+          "action": 40228,
+          "sourceReportId": 96,
+          "sourceGameId": 17833,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 169245,
+          "raw": 16118
+        },
+        {
+          "ms": 702379,
+          "type": "damage",
+          "action": 40298,
+          "sourceReportId": 99,
+          "sourceGameId": 17835,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 153127,
+          "raw": 16118
+        },
+        {
+          "ms": 713757,
+          "type": "damage",
+          "action": 40299,
+          "sourceReportId": 128,
+          "sourceGameId": 17837,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 137009,
+          "raw": 16118
+        },
+        {
+          "ms": 716698,
+          "type": "damage",
+          "action": 40274,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 44799,
+          "hpAfter": 92210,
+          "raw": 44799
+        },
+        {
+          "ms": 719283,
+          "type": "damage",
+          "action": 40299,
+          "sourceReportId": 128,
+          "sourceGameId": 17837,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 76092,
+          "raw": 16118
+        },
+        {
+          "ms": 724227,
+          "type": "damage",
+          "action": 40299,
+          "sourceReportId": 128,
+          "sourceGameId": 17837,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 59974,
+          "raw": 16118
+        },
+        {
+          "ms": 725162,
+          "type": "damage",
+          "action": 40253,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 43856,
+          "raw": 16118
+        },
+        {
+          "ms": 727207,
+          "type": "damage",
+          "action": 40253,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 27738,
+          "raw": 16118
+        },
+        {
+          "ms": 729476,
+          "type": "damage",
+          "action": 40252,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 11620,
+          "raw": 16118
+        },
+        {
+          "ms": 733744,
+          "type": "damage",
+          "action": 40281,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 6044,
+          "hpAfter": 5576,
+          "raw": 6044
+        },
+        {
+          "ms": 733921,
+          "type": "damage",
+          "action": 40281,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 5576,
+          "hpAfter": 0,
+          "raw": 6044
+        },
+        {
+          "ms": 807631,
+          "type": "cast",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": -1
+        },
+        {
+          "ms": 808167,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 22,
+          "amount": 157047,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 808212,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 131,
+          "amount": 226218,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 808256,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 132,
+          "amount": 142389,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 808301,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 133,
+          "amount": 142389,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 808345,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 20,
+          "amount": 226018,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 808390,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 18,
+          "amount": 158200,
+          "hpAfter": 0,
+          "raw": 9999999
+        }
+      ]
+    },
+    {
+      "report": "yz4rJjqBQmfwHPRL",
+      "fightId": 382,
+      "kill": false,
+      "durationMs": 826108,
+      "events": [
+        {
+          "ms": 350585,
+          "type": "cast",
+          "action": 40224,
+          "sourceReportId": 40,
+          "sourceGameId": 17823,
+          "targetReportId": 40,
+          "hpAtCast": 4154920,
+          "maxHP": 25151231
+        },
+        {
+          "ms": 351477,
+          "type": "cast",
+          "action": 40333,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": -1
+        },
+        {
+          "ms": 413558,
+          "type": "cast",
+          "action": 40121,
+          "sourceReportId": 70,
+          "sourceGameId": 17830,
+          "targetReportId": 69
+        },
+        {
+          "ms": 415566,
+          "type": "damage",
+          "action": 40121,
+          "sourceReportId": 70,
+          "sourceGameId": 17830,
+          "targetReportId": 69,
+          "amount": 971528,
+          "hpAfter": 0,
+          "raw": 1256902
+        },
+        {
+          "ms": 644905,
+          "type": "damage",
+          "action": 40239,
+          "sourceReportId": 96,
+          "sourceGameId": 17833,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 185363,
+          "raw": 16118
+        },
+        {
+          "ms": 664373,
+          "type": "damage",
+          "action": 40228,
+          "sourceReportId": 96,
+          "sourceGameId": 17833,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 169245,
+          "raw": 16118
+        },
+        {
+          "ms": 706299,
+          "type": "damage",
+          "action": 40298,
+          "sourceReportId": 99,
+          "sourceGameId": 17835,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 153127,
+          "raw": 16118
+        },
+        {
+          "ms": 717654,
+          "type": "damage",
+          "action": 40299,
+          "sourceReportId": 128,
+          "sourceGameId": 17837,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 137009,
+          "raw": 16118
+        },
+        {
+          "ms": 720642,
+          "type": "damage",
+          "action": 40274,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 41650,
+          "hpAfter": 95359,
+          "raw": 46278
+        },
+        {
+          "ms": 723218,
+          "type": "damage",
+          "action": 40299,
+          "sourceReportId": 128,
+          "sourceGameId": 17837,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 79241,
+          "raw": 16118
+        },
+        {
+          "ms": 728156,
+          "type": "damage",
+          "action": 40299,
+          "sourceReportId": 128,
+          "sourceGameId": 17837,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 63123,
+          "raw": 16118
+        },
+        {
+          "ms": 729138,
+          "type": "damage",
+          "action": 40253,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 47005,
+          "raw": 16118
+        },
+        {
+          "ms": 731141,
+          "type": "damage",
+          "action": 40253,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 97,
+          "amount": 16118,
+          "hpAfter": 30887,
+          "raw": 16118
+        },
+        {
+          "ms": 737763,
+          "type": "damage",
+          "action": 40281,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 6044,
+          "hpAfter": 24843,
+          "raw": 6044
+        },
+        {
+          "ms": 737763,
+          "type": "damage",
+          "action": 40281,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 6044,
+          "hpAfter": 18799,
+          "raw": 6044
+        },
+        {
+          "ms": 737763,
+          "type": "damage",
+          "action": 40281,
+          "sourceReportId": 77,
+          "sourceGameId": 2000077,
+          "targetReportId": 97,
+          "amount": 6044,
+          "hpAfter": 12755,
+          "raw": 6044
+        },
+        {
+          "ms": 739590,
+          "type": "damage",
+          "action": 40253,
+          "sourceReportId": 42,
+          "sourceGameId": 2000042,
+          "targetReportId": 97,
+          "amount": 12755,
+          "hpAfter": 0,
+          "raw": 16118
+        },
+        {
+          "ms": 821203,
+          "type": "cast",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": -1
+        },
+        {
+          "ms": 821740,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 133,
+          "amount": 142389,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 821784,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 22,
+          "amount": 157047,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 821829,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 144,
+          "amount": 142359,
+          "hpAfter": 0,
+          "raw": 9999999
+        },
+        {
+          "ms": 821873,
+          "type": "damage",
+          "action": 40263,
+          "sourceReportId": 137,
+          "sourceGameId": 2000137,
+          "targetReportId": 132,
+          "amount": 142389,
+          "hpAfter": 0,
+          "raw": 9999999
+        }
+      ]
+    }
+  ],
+  "fragmentHitSamples": {
+    "report": "yz4rJjqBQmfwHPRL",
+    "targetGameId": 17841,
+    "fightIdsWithHits": [
+      230,
+      281,
+      289,
+      315,
+      321,
+      328,
+      330,
+      338,
+      339,
+      341,
+      351,
+      364,
+      368,
+      370,
+      374,
+      378,
+      381,
+      382,
+      389,
+      392,
+      395,
+      396,
+      397,
+      399,
+      401,
+      403,
+      408,
+      411,
+      412,
+      413,
+      414,
+      415,
+      417,
+      418,
+      423,
+      427,
+      428,
+      430,
+      431,
+      434,
+      435,
+      438,
+      443,
+      444,
+      445,
+      448,
+      454,
+      457,
+      460
+    ],
+    "sha256OfEventArray": "129f74d5c419defe9de4fa345de638918af2b748d52aa9b6219230b6923c86cb",
+    "eventCount": 475,
+    "selection": "Enemy damage events to NPC template 17841, positive unmitigatedAmount and observed max HP 201481. No absorbed or overkill adjustment to raw damage.",
+    "byAction": {
+      "40190": {
+        "count": 2,
+        "minimum": 68479,
+        "median": 69578,
+        "maximum": 70678
+      },
+      "40215": {
+        "count": 24,
+        "minimum": 80336,
+        "median": 83535,
+        "maximum": 88232
+      },
+      "40216": {
+        "count": 9,
+        "minimum": 80084,
+        "median": 84084,
+        "maximum": 88150
+      },
+      "40227": {
+        "count": 12,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40228": {
+        "count": 25,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40238": {
+        "count": 3,
+        "minimum": 80293,
+        "median": 84447,
+        "maximum": 85770
+      },
+      "40239": {
+        "count": 48,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40252": {
+        "count": 10,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40253": {
+        "count": 75,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40271": {
+        "count": 1,
+        "minimum": 46696,
+        "median": 46696,
+        "maximum": 46696
+      },
+      "40274": {
+        "count": 5,
+        "minimum": 39868,
+        "median": 45227,
+        "maximum": 46393
+      },
+      "40277": {
+        "count": 4,
+        "minimum": 59526,
+        "median": 88725,
+        "maximum": 119032
+      },
+      "40281": {
+        "count": 80,
+        "minimum": 6044,
+        "median": 6044,
+        "maximum": 6044
+      },
+      "40298": {
+        "count": 31,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40299": {
+        "count": 93,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      },
+      "40303": {
+        "count": 3,
+        "minimum": 78612,
+        "median": 79562,
+        "maximum": 83540
+      },
+      "40305": {
+        "count": 5,
+        "minimum": 9999999,
+        "median": 9999999,
+        "maximum": 9999999
+      },
+      "40332": {
+        "count": 45,
+        "minimum": 16118,
+        "median": 16118,
+        "maximum": 16118
+      }
+    }
+  },
+  "openingUnshieldedHits": {
+    "reports": {
+      "6MaK1w4hXbt3cZvQ": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "BRAkgaGWn19zH2x4": [
+        2,
+        3,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ],
+      "FLbVjtvJk1hHzyDp": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "knV1CQpTrF9xZRP7": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "myfVqxtHD17QAbBz": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "vwHZR1aLt2yqcnjC": [
+        13,
+        14,
+        15,
+        24,
+        25,
+        26,
+        28,
+        29,
+        30,
+        36,
+        37,
+        38,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        232,
+        233,
+        234,
+        235
+      ]
+    },
+    "sourceSha256": "3bd4504eecea34d9ad36cf4793ffd5f9eecb895c42ca4b0f29d57d6d163daaba",
+    "filter": "FFLogs DamageTaken, landed normal hits on player jobs, no absorbed, no overkill, positive unmitigatedAmount. Count all damage recipients per (fight, action, packetID, source ID and instance) before filtering. Cyclonic cones and spread require one recipient, Sinsmoke two, Sinbound Fire four. Tank group is PLD/WAR/DRK/GNB. No pooling of shield absorption into the base hit.",
+    "sample": {
+      "40145": {
+        "other": {
+          "n": 20,
+          "min": 82743,
+          "median": 88180.5,
+          "max": 94479
+        },
+        "tank": {
+          "n": 41,
+          "min": 50043,
+          "median": 53709,
+          "max": 56823
+        }
+      },
+      "40146": {
+        "other": {
+          "n": 3,
+          "min": 87619,
+          "median": 88565,
+          "max": 90826
+        }
+      },
+      "40147": {
+        "other": {
+          "n": 194,
+          "min": 79508,
+          "median": 87514.5,
+          "max": 95115
+        },
+        "tank": {
+          "n": 57,
+          "min": 5289,
+          "median": 56050,
+          "max": 60169
+        }
+      },
+      "40149": {
+        "other": {
+          "n": 176,
+          "min": 79714,
+          "median": 87570.0,
+          "max": 95101
+        },
+        "tank": {
+          "n": 53,
+          "min": 22359,
+          "median": 55524,
+          "max": 59839
+        }
+      },
+      "40159": {
+        "other": {
+          "n": 1,
+          "min": 118466,
+          "median": 118466,
+          "max": 118466
+        },
+        "tank": {
+          "n": 38,
+          "min": 69256,
+          "median": 74575.5,
+          "max": 80023
+        }
+      },
+      "40160": {
+        "other": {
+          "n": 2,
+          "min": 116270,
+          "median": 119582.0,
+          "max": 122894
+        },
+        "tank": {
+          "n": 37,
+          "min": 45589,
+          "median": 75950,
+          "max": 79821
+        }
+      },
+      "40168": {
+        "tank": {
+          "n": 7,
+          "min": 103068,
+          "median": 681539,
+          "max": 713057
+        }
+      },
+      "40169": {
+        "tank": {
+          "n": 33,
+          "min": 59021,
+          "median": 264201,
+          "max": 295262
+        }
+      }
+    },
+    "damageDown": {
+      "status": 2911,
+      "applyOnDamage": 40146,
+      "examples": [
+        "FLbVjtvJk1hHzyDp/9",
+        "knV1CQpTrF9xZRP7/1",
+        "knV1CQpTrF9xZRP7/2"
+      ],
+      "observedRemoval": "Affected targets died before natural expiration in these samples."
+    }
+  },
+  "stageVerification": {
+    "jointOriginals": {
+      "primaryReport": "6MaK1w4hXbt3cZvQ/6",
+      "targetableP4Seconds": 607.575,
+      "provokes": [
+        {
+          "reportPacketId": 48425,
+          "pullSeconds": 611.091,
+          "sourceJob": "Dark Knight",
+          "reportSource": 6,
+          "targetBase": 17833,
+          "reportTarget": 44
+        },
+        {
+          "reportPacketId": 48697,
+          "pullSeconds": 635.02,
+          "sourceJob": "Paladin",
+          "reportSource": 5,
+          "targetBase": 17835,
+          "reportTarget": 47
+        }
+      ],
+      "earlyBodySample": {
+        "report": "myfVqxtHD17QAbBz/8",
+        "firstObservedZeroHpSeconds": 757.452,
+        "releaseAction": 40231,
+        "sameOriginalReleaseSeconds": 771.297,
+        "minimumObservedSecondsAtZeroBeforeRelease": 13.845,
+        "releaseSourceBase": 17833,
+        "scope": "The first zero is an HP observation. The cast establishes a lower bound on instance lifetime. The despawn time and visual fade are unknown."
+      }
+    },
+    "timingOrigin": "Seconds from report pull unless marked stage-relative. The continuous simulator adds 15 seconds of party preparation.",
+    "independentKills": [
+      {
+        "sample": "knV1CQpTrF9xZRP7-9",
+        "killSeconds": 1115.76,
+        "phaseStartSeconds": [
+          0.0,
+          156.62,
+          434.293,
+          600.784,
+          843.401
+        ],
+        "hostileCastRowsByPhase": {
+          "1": 127,
+          "2": 283,
+          "3": 193,
+          "4": 230,
+          "5": 404
+        },
+        "compressedEventFileSha256": "2a919cff205916736b1e7412b0771a6e36c7b5cf97449b03d76fd3e56be394d0"
+      },
+      {
+        "sample": "myfVqxtHD17QAbBz-8",
+        "killSeconds": 1104.505,
+        "phaseStartSeconds": [
+          0.0,
+          152.422,
+          429.867,
+          596.783,
+          839.595
+        ],
+        "hostileCastRowsByPhase": {
+          "1": 130,
+          "2": 289,
+          "3": 193,
+          "4": 233,
+          "5": 403
+        },
+        "compressedEventFileSha256": "e8bdcbd36def1f013bb2e7fbba67b9ce867f4fca4fe7c6c6f609fa3f6c9e1cda"
+      }
+    ],
+    "firstPowderMark": {
+      "sample": "6MaK1w4hXbt3cZvQ/6",
+      "localCoordinateOrigin": [
+        100,
+        100
+      ],
+      "concitation": {
+        "second": 36.965,
+        "action": 37013,
+        "status": 297,
+        "recipientCount": 8,
+        "scholarXZ": [
+          -0.07,
+          3.01
+        ],
+        "paladinXZ": [
+          1.24,
+          -13.34
+        ],
+        "darkKnightXZ": [
+          7.45,
+          -8.46
+        ]
+      },
+      "burnMark": {
+        "second": 41.056,
+        "action": 40169,
+        "paladinXZ": [
+          1.03,
+          -18.23
+        ],
+        "darkKnightXZ": [
+          12.05,
+          -13.41
+        ]
+      },
+      "scholarBaitSamples": [
+        {
+          "second": 9.14,
+          "xz": [
+            -0.01,
+            8.48
+          ]
+        },
+        {
+          "second": 15.104,
+          "xz": [
+            -0.04,
+            13.88
+          ]
+        }
+      ]
+    },
+    "powderTowers": {
+      "report": "yz4rJjqBQmfwHPRL",
+      "distinctPullsWithTowerReleases": 115,
+      "individualTowerCasts": 345,
+      "order": "One, two, three, four required occupants.",
+      "fire": [
+        40131,
+        40122,
+        40123,
+        40124
+      ],
+      "lightning": [
+        40135,
+        40125,
+        40126,
+        40127
+      ],
+      "underfillActions": [
+        40132,
+        40136
+      ],
+      "observedDelaySeconds": 2.095,
+      "overfillWithoutPenaltyExampleFightIds": [
+        170,
+        271
+      ],
+      "numberAssumptions": "Tower tank columns use the observed tank/non-tank ratio for the same element raidwide. Narrow swords use the lightning image tank sample. Sword centreline geometry still needs independent validation."
+    },
+    "oracleBlackHalo": {
+      "sample": "6MaK1w4hXbt3cZvQ/6",
+      "action": 40290,
+      "sourceReportActor": 40,
+      "provokeSeconds": 517.448,
+      "barTarget": 6,
+      "barSeconds": 518.576,
+      "barTargetDeathSeconds": 521.19,
+      "releaseTarget": 5,
+      "releaseSeconds": 523.698,
+      "hpLossSeconds": 524.502,
+      "hpLoss": 121442,
+      "independentBarToReleaseSeconds": [
+        5.119,
+        5.232
+      ]
+    },
+    "mornAfah": {
+      "barActions": [
+        40249,
+        40304
+      ],
+      "impactAction": 40250,
+      "pullsWithBothBars": "yz4rJjqBQmfwHPRL/364,395,415; both rounds of all three pulls.",
+      "example": "6MaK1w4hXbt3cZvQ/6",
+      "firstRoundSeconds": [
+        681.5,
+        687.487,
+        688.362
+      ],
+      "secondRoundSeconds": [
+        764.005,
+        769.974,
+        770.865
+      ],
+      "pairedBarReleaseAfterLethalDamage": "myfVqxtHD17QAbBz/8"
+    },
+    "pandoraSecondaryTarget": {
+      "sample": "6MaK1w4hXbt3cZvQ/6",
+      "paladinDeathSeconds": 1006.59,
+      "bossReleasesSeconds": [
+        1007.17,
+        1010.335
+      ],
+      "pairedHelperReleasesSeconds": [
+        1007.883,
+        1011.048
+      ],
+      "reportTargets": [
+        6,
+        12
+      ],
+      "jobs": [
+        "Dark Knight",
+        "Ninja"
+      ],
+      "scope": "The alternate target is observed. Relative enmity for arbitrary rosters and deaths has not been reconstructed."
+    }
+  }
+}

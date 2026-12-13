@@ -23,7 +23,7 @@ public sealed partial class CombatJobModelBridge
         {
             if (!transport.TryRead(target, out var enemy, out _) || enemy is not { Alive: true, Hostile: true, Targetable: true } ||
                 Vector3.Distance(field.Centre, enemy.Position) > helper.EffectRange + enemy.HitboxRadius) continue;
-            var index = AssignEnemyNumber(target, recycleInactive: true);
+            var index = AssignEnemyNumber(target);
             if (index.HasValue) targets.Add(index.Value, target);
         }
         return new(field.Centre, targets);

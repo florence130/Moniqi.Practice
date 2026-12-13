@@ -1,0 +1,222 @@
+{
+  "Kind": "ActualReferenceVideoStatusIconObservation",
+  "SourceUrl": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+  "Uploader": "FFXIVMomo",
+  "OriginalDescriptionPairedLog": "https://www.fflogs.com/reports/4tm6PjWzHBLxFgYn#fight=3&type=damage-done",
+  "LocalClip": "Builds/DsrAudiovisualReference20261027/momo-clear-430-660.mp4",
+  "ClipSha256": "d29645edc0bf478b37b822cbbbab1de4877d7cab3237272e0b06b0fc8851df39",
+  "OriginalSectionRequest": [
+    430,
+    660
+  ],
+  "Clock": "Original fullvideo presentation timestamp; accurate seek offset plus decodedshowinfoPTS. Original playback speed unchanged. No phaseorigin/server event clock inferred.",
+  "OriginalAsset": {
+    "StatusId": 2833,
+    "IconId": 215597,
+    "GamePath": "ui/icon/215000/215597.tex",
+    "Sha256": "65B79525A76C571C6DDEE1C76A0896B3617E3B87E3E0789FE3C0B9F6E9EC4650"
+  },
+  "FrameContinuityWithinMeasuredWindow": {
+    "From": 91,
+    "To": 109,
+    "Intervals": 1079,
+    "MaxIntervalSeconds": 0.01668900000001372,
+    "AnyGapOver50msOrReversal": false
+  },
+  "Method": "Manual before/after inspection of native-pinkThunderstruck glyph in losslessPNGparty-row crops of the complete original720p stream. Samples approximately0.1001s apart; per-row edges retained separately. PreviousJPEGtemplate thresholds are discovery only.",
+  "Scope": "Roughly15s visibleThunderstruckUIwindow in one2022clear. Two recipients differ at sampledUIedges; do not infer exactserverapply/duration/order or simultaneousapplication.",
+  "ManualInspection": [
+    "Full P5 frames and contact sheet",
+    "Before/after two target application/removal boundary crops",
+    "Current local Thunderstruck icon"
+  ],
+  "EvidenceFiles": [
+    "Builds/DsrAudiovisualReference20261027/thunder-boundary-frames/icon-observations.json",
+    "Builds/DsrAudiovisualReference20261027/thunder-boundary-frames/boundary-review.jpg",
+    "Builds/DsrAudiovisualReference20261027/momo-first-section-integrity.json"
+  ],
+  "LegacyComparison": {
+    "WarningSelectedAt": 60.4,
+    "RuleBurstAt": 68.6,
+    "RuleWarningWindowSeconds": 8.2,
+    "Boundary": "Rule-level warning window, not an already verified native2833UI window. Current legacy also lacked the complete native application chain."
+  },
+  "Limits": [
+    "This does not establish exact server status-event times or cross-report actor identity.",
+    "One recording/version; guide and further clear comparison still required.",
+    "Original section video has a final83ms discontinuity outside the measured window; audio was truncated. It is not a clean audiovisual reference.",
+    "No sound/VFX synchronization, full-phase absolute alignment, allDSR or normal-clear acceptance."
+  ],
+  "SupersededClipThresholdMeasurements": [
+    {
+      "RecipientRow": "NIN",
+      "Threshold": 0.7,
+      "ApplicationDisplayBracket": [
+        93.209778,
+        93.309878
+      ],
+      "RemovalDisplayBracket": [
+        108.2081,
+        108.3082
+      ],
+      "NominalDisplayWindowSeconds": 14.998322000000002,
+      "WindowBoundsSeconds": [
+        14.898222000000004,
+        15.098422
+      ],
+      "BoundaryFrames": [
+        "boundary-023.jpg",
+        "boundary-024.jpg",
+        "boundary-073.jpg",
+        "boundary-074.jpg"
+      ]
+    },
+    {
+      "RecipientRow": "NIN",
+      "Threshold": 0.72,
+      "ApplicationDisplayBracket": [
+        93.209778,
+        93.309878
+      ],
+      "RemovalDisplayBracket": [
+        108.2081,
+        108.3082
+      ],
+      "NominalDisplayWindowSeconds": 14.998322000000002,
+      "WindowBoundsSeconds": [
+        14.898222000000004,
+        15.098422
+      ],
+      "BoundaryFrames": [
+        "boundary-023.jpg",
+        "boundary-024.jpg",
+        "boundary-073.jpg",
+        "boundary-074.jpg"
+      ]
+    },
+    {
+      "RecipientRow": "DNC",
+      "Threshold": 0.7,
+      "ApplicationDisplayBracket": [
+        93.009578,
+        93.109678
+      ],
+      "RemovalDisplayBracket": [
+        108.0079,
+        108.108
+      ],
+      "NominalDisplayWindowSeconds": 14.998322000000002,
+      "WindowBoundsSeconds": [
+        14.898222000000004,
+        15.098422
+      ],
+      "BoundaryFrames": [
+        "boundary-021.jpg",
+        "boundary-022.jpg",
+        "boundary-071.jpg",
+        "boundary-072.jpg"
+      ]
+    },
+    {
+      "RecipientRow": "DNC",
+      "Threshold": 0.72,
+      "ApplicationDisplayBracket": [
+        93.009578,
+        93.109678
+      ],
+      "RemovalDisplayBracket": [
+        108.0079,
+        108.108
+      ],
+      "NominalDisplayWindowSeconds": 14.998322000000002,
+      "WindowBoundsSeconds": [
+        14.898222000000004,
+        15.098422
+      ],
+      "BoundaryFrames": [
+        "boundary-021.jpg",
+        "boundary-022.jpg",
+        "boundary-071.jpg",
+        "boundary-072.jpg"
+      ]
+    }
+  ],
+  "SupersededClipThresholdMeasurementsReason": "The earlier low-thresholdJPEGDNC application detection preceded a clearly visible pink icon. Both recipients cannot be assigned identical14.9983s windows or an exact0.2s stagger from that detector. Raw scores/frames remain as discovery evidence.",
+  "LocalOriginalVideo": "Builds/DsrAudiovisualReference20261027/momo-original-720p.mp4",
+  "OriginalVideoSHA256": "7fba3c069ca6681887450527d58a9b799f6a13f020867ac7576c2ee113691673",
+  "Measurements": [
+    {
+      "RecipientRow": "NIN",
+      "ApplicationDisplayBracket": [
+        523.206017,
+        523.306117
+      ],
+      "RemovalDisplayBracket": [
+        538.204333,
+        538.304433
+      ],
+      "NominalDisplayWindowSeconds": 14.998316,
+      "WindowBoundsSeconds": [
+        14.898216,
+        15.098416
+      ],
+      "ApplicationFrames": [
+        "frame-013.png",
+        "frame-014.png"
+      ],
+      "RemovalFrames": [
+        "frame-013.png",
+        "frame-014.png"
+      ]
+    },
+    {
+      "RecipientRow": "DNC",
+      "ApplicationDisplayBracket": [
+        523.105917,
+        523.206017
+      ],
+      "RemovalDisplayBracket": [
+        538.004133,
+        538.104233
+      ],
+      "NominalDisplayWindowSeconds": 14.898216,
+      "WindowBoundsSeconds": [
+        14.798116,
+        14.998316
+      ],
+      "ApplicationFrames": [
+        "frame-012.png",
+        "frame-013.png"
+      ],
+      "RemovalFrames": [
+        "frame-011.png",
+        "frame-012.png"
+      ]
+    }
+  ],
+  "OriginalFullVideoEvidence": [
+    "Builds/DsrAudiovisualReference20261027/original-thunder-apply/frame-times.json",
+    "Builds/DsrAudiovisualReference20261027/original-thunder-apply/contact.jpg",
+    "Builds/DsrAudiovisualReference20261027/original-thunder-removal/frame-times.json",
+    "Builds/DsrAudiovisualReference20261027/original-thunder-removal/contact.jpg"
+  ],
+  "WrathCastDisplayObservation": {
+    "CastDisplayFirstBracket": [
+      508.508,
+      509.0085
+    ],
+    "CastDisplayRemovalBracket": [
+      512.0115,
+      512.512
+    ],
+    "Evidence": "Builds/DsrAudiovisualReference20261027/momo-wrath-cast-boundary-contact.jpg",
+    "SamplingSeconds": 0.5005,
+    "Scope": "Coarse actual namedWrathcastbar appearance/removal; notnativeAE,animationimpact or soundclock. Compare with actual simulator visiblebar before changing logicalanchors.",
+    "ReferenceCastRemovalToDncIconAppearanceBounds": [
+      10.593917000000033,
+      11.194517000000019
+    ],
+    "SourceLogicalCastEndToLightningNode": 9.5,
+    "BoundaryMismatch": "Logical44.2→53.7 is notthe same observedbar→UI boundary. This is a calibration item, not authorization to shift a node bythe apparentdifference."
+  }
+}

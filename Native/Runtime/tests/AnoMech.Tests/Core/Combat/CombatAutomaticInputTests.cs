@@ -7,6 +7,79 @@ namespace AnoMech.Tests.Core.Combat;
 public class CombatAutomaticInputTests
 {
     [Test]
+    public void RefusedWeaponskillKeepsItsSlotAndRejectedWeaveYieldsIt()
+    {
+        var input = new CombatRotationInput();
+        var shot = new CombatJobModelAction("shot", 1, true, 0, 2.5f, 0, default);
+        var weave = shot with { Key = "weave", ActionId = 2, Kind = "ability" };
+        int attempts = 0;
+        Assert.That(input.DecisionDue(0), Is.True);
+        Assert.That(input.TrySubmit(0, held => held(shot) ? weave : shot, a => { attempts++; return false; }), Is.False);
+        Assert.That(attempts, Is.EqualTo(1));
+        Assert.That(input.DecisionDue(.05f), Is.False);
+        Assert.That(input.DecisionDue(.1f), Is.True);
+        Assert.That(input.TrySubmit(.1f, held => held(shot) ? weave : shot, a => a == shot), Is.True);
+        Assert.That(input.TrySubmit(.2f, held => held(weave) ? shot : weave, a => a == shot), Is.True);
+    }
+
+    [TestCase(.04, .04f)]
+    [TestCase(.4, .1f)]
+    [TestCase(0, .1f)]
+    [TestCase(null, .1f)]
+    public void NextDecisionRespectsObservedRecoveryWithoutSubmittingEarly(double? remaining, float expected)
+    {
+        var input = new CombatRotationInput();
+        Assert.That(input.DecisionDue(2), Is.True);
+        Assert.That(input.TrySubmit(2, _ => null, _ => throw new AssertionException("No action was ready"), remaining), Is.False);
+        Assert.That(input.DecisionDue(2 + expected - .001f), Is.False);
+        Assert.That(input.DecisionDue(2 + expected), Is.True);
+    }
+
+    [Test]
+    public void ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave()
+    {
+        var input = new CombatRotationInput();
+        var ability = new CombatJobModelAction("AMPLIFIER", 25796, true, 0, 120, 0, default, Kind: "ability");
+        Assert.That(input.DecisionDue(2), Is.True);
+        Assert.That(input.TrySubmit(2, held => held(ability) ? null : ability, _ => true, modelRecovery: .035), Is.True);
+        Assert.That(input.DecisionDue(2.034f), Is.False);
+        Assert.That(input.DecisionDue(2.036f), Is.True);
+    }
+
+    [TestCase(0d, null, true)]
+    [TestCase(.1d, null, false)]
+    [TestCase(null, null, false)]
+    [TestCase(null, -.02d, true)]
+    [TestCase(null, .1d, false)]
+    [TestCase(.1d, -.02d, false)]
+    public void ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady(double? remaining, double? modelRecovery, bool canFill)
+    {
+        var input = new CombatRotationInput();
+        var proc = new CombatJobModelAction("REFULGENT_ARROW", 7409, true, 0, 2.5f, 0, default);
+        var filler = proc with { Key = "BURST_SHOT", ActionId = 16495 };
+        var weave = proc with { Key = "EMYPREAL_ARROW", ActionId = 3558, Kind = "ability" };
+        var attempts = new System.Collections.Generic.List<uint>();
+        CombatJobModelAction Choose(Func<CombatJobModelAction, bool> held) => !held(proc) ? proc : !held(weave) ? weave : filler;
+        bool Submit(CombatJobModelAction action) { attempts.Add(action.ActionId); return action == filler; }
+        Assert.That(input.TrySubmit(1, Choose, Submit, remaining, modelRecovery), Is.EqualTo(canFill));
+        Assert.That(attempts, Is.EqualTo(canFill ? new uint[] { 7409, 16495 } : new uint[] { 7409 }));
+    }
+
+    [TestCase(.30, false)]
+    [TestCase(.74, false)]
+    [TestCase(.75, true)]
+    [TestCase(1.60, true)]
+    public void LiveWeavesFitTheSameLockAsDragonsong(double seconds, bool fits)
+    {
+        var input = new CombatRotationInput();
+        var ability = new CombatJobModelAction("EMYPREAL_ARROW", 3558, true, 0, 15, 0, default, Kind: "ability");
+        CombatJobModelAction? Choose(Func<CombatJobModelAction, bool> held) => held(ability) ? null : ability;
+        Assert.That(input.TrySubmit(0, Choose, a => true, seconds), Is.EqualTo(fits));
+        Assert.That(CombatDragonsongP1Offense.OriginalAbilityFits("BRD", ability.Key, seconds), Is.EqualTo(fits));
+        Assert.That(input.TrySubmit(.1f, Choose, a => true), Is.True, "A downtime song can use a free slot");
+    }
+
+    [Test]
     public void Pending_manual_input_or_pause_prevents_submission_and_decisions_are_bounded()
     {
         var input = new CombatAutomaticInput(); var submissions = 0;

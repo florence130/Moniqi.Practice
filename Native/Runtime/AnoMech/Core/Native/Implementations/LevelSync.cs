@@ -230,6 +230,19 @@ internal sealed unsafe class LevelSync
         PacketDispatcherPointers.HandleStatusEffectListDoublePacket(player->EntityId, &packet, 0);
     }
 
+    // Re-read the whole current packet so a personal haste change preserves every other attribute.
+    internal static bool TryChangeHaste(int expected, int next)
+    {
+        if (UIState.Instance() == null || PacketDispatcherPointers.HandlePlayerStatsPacket == null ||
+            PacketIndex((uint)PlayerAttribute.Haste) is not { } index) return false;
+        var state = &UIState.Instance()->PlayerState;
+        if (state->Attributes[(int)PlayerAttribute.Haste] != expected) return false;
+        var stats = ReadPlayerStats();
+        stats.Attributes[index] = next;
+        PacketDispatcherPointers.HandlePlayerStatsPacket(0, &stats);
+        return state->Attributes[(int)PlayerAttribute.Haste] == next;
+    }
+
     private static PlayerStatsPacket ReadPlayerStats()
     {
         var packet = new PlayerStatsPacket();

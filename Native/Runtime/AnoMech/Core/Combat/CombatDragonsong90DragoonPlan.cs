@@ -192,11 +192,7 @@ public sealed class CombatDragonsong90DragoonPlan
         entry.LastSlot = $"next={next?.Key ?? "unreachable-or-unknown"}; chaos={model.Resource("DRG_CHAOS_COMBO_TRACKER")}; heavens={model.Resource("DRG_HEAVENS_COMBO_TRACKER")}; gcd={CombatDragonsongP1Offense.GcdRemaining(model):F3}; source={model.Snapshot.GetProperty("time").GetDouble():F3}";
         bool Active(string key) => model.Snapshot.GetProperty("resources").EnumerateArray().Any(r =>
             r.GetProperty("key").GetString() == key && r.GetProperty("value").GetDecimal() > 0 && r.GetProperty("enabled").GetBoolean());
-        var sustainedRanged = entry.Step.Key == "LANCE_CHARGE" && entry.Step.Id != "lance_charge-1" &&
-            planTime >= entry.Step.ReferenceAt && futureGcdAdmission != null &&
-            model.Actions(90).Any(a => a.Key == "PIERCING_TALON" && a.ComboReady && a.DamagePotency > 0 &&
-                metadata(a.ActionId) != null && held?.Invoke(a) != true && futureGcdAdmission(a));
-        if (entry.Step.Key is "LANCE_CHARGE" or "GEIRSKOGUL" && ((next == null && !sustainedRanged) || !Active("POWER_SURGE")))
+        if (entry.Step.Key is "LANCE_CHARGE" or "GEIRSKOGUL" && (next == null || !Active("POWER_SURGE")))
         { entry.Reason = "Awaiting original Power Surge and reachable original damage"; return null; }
         if (entry.Step.Key == "GEIRSKOGUL" && planTime <= entry.Step.Until && !Active("LANCE_CHARGE"))
         { entry.Reason = "Awaiting original planned Lance Charge application"; return null; }

@@ -1,0 +1,5943 @@
+[
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_04.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "9965042AD40824058DEAA8861E080FE093A02BCBB6C4C97043AD9E8414B7A7B9",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 41400,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00B8214732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 41400,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00B8214732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_01.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "2B7C24206D11C7F560BF196371BC26B680FDB9FAF29B12A5FD87D649B097FDF3",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_02.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "BDEED0361A8869E21100E12255B0471F6C26C15E836BE79F3AF1064F97A92DEB",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "29383E15BD4F0FBF7378910A39B85F567D67C1F088937F77922518E01EF059B6",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_03.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "41CC910A510B7F6237CEF6CB06E2E65FCF8B91928BCD4DD78E8028750DEF7084",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_08.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "F684BC45B9EE8FC7E3AC89A8064A0DBE7809A24610D25DD8B83DBD23CEE76AFF",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "6C750D48FCDCC195C6E32AD3CC40D204463C497DCAB74FA288D91E8416C773CC",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_11.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 841,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "1CAF4C65B85258AD60AD250A51E684EE83BD8891ECD0B65637F67A19C468DB75",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F5002000050020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E801000002000000690000002C020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "18000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 712,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            },
+            {
+              "Offset": 696,
+              "Type": 34,
+              "TypeName": "Unknown",
+              "KeyCount": 1,
+              "RawHeader": "180000000100000022000000",
+              "Frames": [
+                {
+                  "Offset": 724,
+                  "Interpretation": "Unsupported timeline element; full file raw retained"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "30020000010000009200000048020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "4C02000001000000AA00000064020000",
+          "TimelineOffset": 816,
+          "Timelines": [
+            {
+              "Offset": 816,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 832,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 840,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "D1A8A449941B867092E94C6D19CEC9F4549D8ECBF30BDAED1636ED775F18BB38",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02_3.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "CC2F8E8261AECE121199EDDE19B7C5A080A185BA0B6FD733D32AE351FE38CA38",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "72611932D79A146293970545CB0DDA3303749B5EE253AE5FECE8E1C8428B234A",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "41CC910A510B7F6237CEF6CB06E2E65FCF8B91928BCD4DD78E8028750DEF7084",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  },
+  {
+    "Path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb",
+    "Parsed": {
+      "Version": 4,
+      "EnvsHeaderSize": 24,
+      "SectionCount": 13,
+      "TableOffset": 36,
+      "AuxiliaryRelative": 797,
+      "AuxiliaryMeaning": "unparsed",
+      "Sha256": "4F75D502C5A1AEC3C91C6DACFF9AE58FC0817A8C3D5017A4837CDBDFBC969013",
+      "Sections": [
+        {
+          "EntryOffset": 36,
+          "OwnerId": 1,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "D00000000100000001000000E8000000",
+          "TimelineOffset": 244,
+          "Timelines": [
+            {
+              "Offset": 244,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 260,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 268,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F2402000024020000"
+        },
+        {
+          "EntryOffset": 52,
+          "OwnerId": 2,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "EC000000010000000200000004010000",
+          "TimelineOffset": 288,
+          "Timelines": [
+            {
+              "Offset": 288,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 304,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 312,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF8010000F8010000"
+        },
+        {
+          "EntryOffset": 68,
+          "OwnerId": 3,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "08010000010000000300000020010000",
+          "TimelineOffset": 332,
+          "Timelines": [
+            {
+              "Offset": 332,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 348,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 356,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FCC010000CC010000"
+        },
+        {
+          "EntryOffset": 84,
+          "OwnerId": 44,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "24010000010000002C0000003C010000",
+          "TimelineOffset": 376,
+          "Timelines": [
+            {
+              "Offset": 376,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 392,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 400,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FA0010000A0010000"
+        },
+        {
+          "EntryOffset": 100,
+          "OwnerId": 45,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "40010000010000002D00000058010000",
+          "TimelineOffset": 420,
+          "Timelines": [
+            {
+              "Offset": 420,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 436,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 444,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F7401000074010000"
+        },
+        {
+          "EntryOffset": 116,
+          "OwnerId": 46,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "5C010000010000002E00000074010000",
+          "TimelineOffset": 464,
+          "Timelines": [
+            {
+              "Offset": 464,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 480,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 488,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4801000048010000"
+        },
+        {
+          "EntryOffset": 132,
+          "OwnerId": 47,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "78010000010000002F00000090010000",
+          "TimelineOffset": 508,
+          "Timelines": [
+            {
+              "Offset": 508,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 524,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 532,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1C0100001C010000"
+        },
+        {
+          "EntryOffset": 148,
+          "OwnerId": 59,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "94010000010000003B000000AC010000",
+          "TimelineOffset": 552,
+          "Timelines": [
+            {
+              "Offset": 552,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 568,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 576,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FF0000000F0000000"
+        },
+        {
+          "EntryOffset": 164,
+          "OwnerId": 66,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "B00100000100000042000000C8010000",
+          "TimelineOffset": 596,
+          "Timelines": [
+            {
+              "Offset": 596,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 612,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 620,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803FC4000000C4000000"
+        },
+        {
+          "EntryOffset": 180,
+          "OwnerId": 67,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "CC0100000100000043000000E4010000",
+          "TimelineOffset": 640,
+          "Timelines": [
+            {
+              "Offset": 640,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 656,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 664,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F9800000098000000"
+        },
+        {
+          "EntryOffset": 196,
+          "OwnerId": 105,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "E8010000010000006900000000020000",
+          "TimelineOffset": 684,
+          "Timelines": [
+            {
+              "Offset": 684,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 700,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 708,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F6C0000006C000000"
+        },
+        {
+          "EntryOffset": 212,
+          "OwnerId": 146,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "0402000001000000920000001C020000",
+          "TimelineOffset": 728,
+          "Timelines": [
+            {
+              "Offset": 728,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 744,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 0,
+                  "Visible": false,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000000"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 752,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F4000000040000000"
+        },
+        {
+          "EntryOffset": 228,
+          "OwnerId": 170,
+          "OwnerMeaning": "weather candidate; no battle phase assignment",
+          "RawEntry": "2002000001000000AA00000038020000",
+          "TimelineOffset": 772,
+          "Timelines": [
+            {
+              "Offset": 772,
+              "Type": 29,
+              "TypeName": "ObjectVisibility",
+              "KeyCount": 1,
+              "RawHeader": "0C000000010000001D000000",
+              "Frames": [
+                {
+                  "Offset": 788,
+                  "TimeSeconds": 43200,
+                  "TransitionCentiseconds": 50,
+                  "VisibilityByte": 1,
+                  "Visible": true,
+                  "UnknownPadding": 0,
+                  "RawHex": "00C0284732000100"
+                }
+              ]
+            }
+          ],
+          "FooterOffset": 796,
+          "CycleLengthSeconds": 86400,
+          "SectionParameter": 0,
+          "SectionWeight": 1,
+          "ResourcePath0": "",
+          "ResourcePath1": "",
+          "RawFooter": "00C0A847000000000000803F1400000014000000"
+        }
+      ]
+    }
+  }
+]

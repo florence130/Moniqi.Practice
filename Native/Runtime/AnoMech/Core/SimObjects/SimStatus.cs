@@ -20,6 +20,7 @@ public sealed class SimStatus : ISimObject
     public StatusLossReason? LastLossReason { get; private set; }
     public ushort Stacks { get; private set; }
     public long Revision { get; private set; }
+    internal EnemyActions.ConfirmedStatusDamage? DamageOrigin { get; set; }
 
     // The StatusManager slot the client shows it in; -1 for a status the client never sees.
     internal int Slot { get; }
@@ -90,6 +91,7 @@ public sealed class SimStatus : ISimObject
             target.StatusListChanged();
             target.ActorControl.LoseEffect(StatusId, Stacks, SourceObject);
         }
+        if (reason.HasValue && target.SimEvents?.Raidboss is { Enabled: true } log) log.Status(target, this, false, null);
         if (reason is { } why) target.SimEvents?.Raise(new StatusLost(target, StatusId, Stacks, why));
         Ended?.Invoke(this);
     }

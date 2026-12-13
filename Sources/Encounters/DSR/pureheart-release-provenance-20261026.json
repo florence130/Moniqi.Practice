@@ -1,0 +1,27 @@
+{
+  "scope": "P1 PureHeart and P4 rescue original25316cast ownership and living native hit recipients",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW1/DSW1Enums.cs", "Sources/DSR/DSW1/DSW1States.cs", "Sources/DSR/DSW2/DSW2Enums.cs", "Sources/DSR/DSW2/DSW2States.cs"],
+  "facts": [
+    "Both retained observer enums identify25316as SerCharibert-to-self,35.5second cast, raidwide. Damage scaling with caster HP remains uncertain in those sources.",
+    "The existing nominal P1cast runs4.1to39.5and rescue cast20.0to55.3. These observer-derived practice anchors are retained, rather than replaced with a different nominal35.5second duration.",
+    "The previous end handler already reconstructed25316and its original CastInstanceId, which native submission tracking consumed, but then separately emitted an untracked Raidwide25316. That second cue submitted another native instant release.",
+    "The original CastStart used the actor's default MTslot and the visual-hit selector did not classify25316as a raidwide. This created a separate MT-only release before the redundant raidwide release."
+  ],
+  "implementation": [
+    "Keep the original owned SerCharibert cast and existing CastInstanceId lifecycle; target the source instead of its MTslot.",
+    "Resolve the original cast through the existing raidwide visual-hit query at the cast's actual snapshot, selecting living party members then. In rescue, include Haurchefant through the existing separate owned non-party friendly actor-key path.",
+    "Keep the terminal training rule event and20percent Charibert HP check. Mark its derived Raidwide cue as already presented, so it cannot submit a second action or resurrect a cancelled cast.",
+    "Use the existing original-cast release offset and cancellation/phase cleanup. No new action timing, damage, HP scaling or healing permission is introduced."
+  ],
+  "validation": {
+    "result": "60 passed,0 failed",
+    "artifact": "Builds/DsrPureHeart20261026/results/pureheart-full-related.trx",
+    "newCases": 11,
+    "coverage": "Both phase anchors, cast-to-self/source identity, one native release, living party selection after a mid-cast death, rescue Haurchefant presence/death, interrupted cast and phase-jump cancellation, preserved training pass/fail threshold; the prior49rescue/permission/native/Brightwing/elemental/cast regressions also pass."
+  },
+  "acceptanceLimits": [
+    "Incoming numerical damage, Haurchefant maximum HP and PureOfHeart HP scaling remain uncalibrated. No inferred damage quantity is added.",
+    "The native-fake regression confirms original source/action/recipient/lifecycle behavior, not rendered-client acceptance or a normal full-duty clear."
+  ]
+}

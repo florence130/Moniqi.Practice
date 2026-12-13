@@ -84,13 +84,15 @@ public sealed class AiManager
                 var member = world.Party.Get(i);
                 if (member == null || !member.IsAlive()) continue;
                 var scheduledArrival = useArrivalTime?.Invoke(member) == false ? null : arrivalTime;
-                var target = Jitter(new Vector3(local.X, 0f, local.Y), jitter);
+                var planned = new Vector3(local.X, 0f, local.Y);
+                if (member is SimPlayer controlled) world.Teaching.Point(controlled.Role, planned, requestedAt + scheduledArrival);
+                var target = Jitter(planned, jitter);
                 var partyMember = member as ISimPartyMember;
                 var role = partyMember?.Role.ToString() ?? $"slot{i}";
                 var dist = Vector2.Distance(new Vector2(member.Position.X, member.Position.Z), new Vector2(target.X, target.Z));
                 var fight = DragonsongFight.Of(world);
-                var steered = member is SimPlayer && world.Party.IsBotDriven(member) &&
-                    (fight is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } or
+                var steered = member is SimPlayer player && world.Party.IsBotDriven(player) &&
+                    (player.PlanSteeredArrival || fight is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } or
                         { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true });
                 var (sprinting, delay) = scheduledArrival is { } arrival
                     ? steered ? PlanArrival(dist, requestedAt + arrival - world.Events.Elapsed - .5f, SteeredRunSpeed)
@@ -127,9 +129,11 @@ public sealed class AiManager
                     if (remaining is not { } duration || member.MoveDestination == null) return;
                     member.CastMoveDeadline = safeUntil ?? (world.Events.Elapsed + casterDeadline - time);
                     // A cast can outlast Sprint. Only promise the speed available through the deadline.
-                    member.CastMoveSpeed = member.LimitSprintSpeed && member.FindStatus(50)?.RemainingTime < duration ? RunSpeed : speed;
-                    if (member.Casting.IsCasting)
-                        member.TryPauseNavigationForCast(world.Events.Elapsed, member.Casting.Total * (1 - member.Casting.Progress));
+                    member.CastMoveSpeed = steered && safeUntil.HasValue ? SteeredRunSpeed :
+                        member.LimitSprintSpeed && member.FindStatus(50)?.RemainingTime < duration ? RunSpeed : speed;
+                    var castRemaining = safeUntil.HasValue ? world.Party.CastRemainingForNavigation(member)
+                        : member.Casting.IsCasting ? member.Casting.Total * (1 - member.Casting.Progress) : 0f;
+                    if (castRemaining > 0) member.TryPauseNavigationForCast(world.Events.Elapsed, castRemaining);
                 }
                 if (delay > 0f)
                 {

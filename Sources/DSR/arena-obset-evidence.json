@@ -1,0 +1,1665 @@
+{
+  "source": "Original OBSB ENVS parameter 29 byte at value+10; weather keys cross-checked with original Weather sheet",
+  "groups": [
+    {
+      "group": "OBSET_bg_01",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_02",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_02_3",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02_3.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_03",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_04",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_05",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_07",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_08",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_08.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_09",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_09.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7c0200007c020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f5002000050020000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 532,
+          "trackCount": 2,
+          "rawPayload": "18000000010000001d0000001800000001000000220000000400000000c02847320001000400000000c02847"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 196,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 212,
+          "payloadOffset": 772,
+          "valueOffset": 796,
+          "trackCount": 2,
+          "rawPayload": "18000000010000001d0000001800000001000000220000000400000000c02847320001000400000000c02847"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 860,
+          "valueOffset": 872,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_10",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_10.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f9800000098000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 696,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f6c0000006c000000"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 212,
+          "payloadOffset": 728,
+          "valueOffset": 740,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    },
+    {
+      "group": "OBSET_bg_11",
+      "path": "bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_11.obsb",
+      "records": [
+        {
+          "weatherId": 1,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 36,
+          "payloadOffset": 244,
+          "valueOffset": 256,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f5002000050020000"
+        },
+        {
+          "weatherId": 2,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 52,
+          "payloadOffset": 288,
+          "valueOffset": 300,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f2402000024020000"
+        },
+        {
+          "weatherId": 3,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 68,
+          "payloadOffset": 332,
+          "valueOffset": 344,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff8010000f8010000"
+        },
+        {
+          "weatherId": 44,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 84,
+          "payloadOffset": 376,
+          "valueOffset": 388,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fcc010000cc010000"
+        },
+        {
+          "weatherId": 45,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 100,
+          "payloadOffset": 420,
+          "valueOffset": 432,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fa0010000a0010000"
+        },
+        {
+          "weatherId": 46,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 116,
+          "payloadOffset": 464,
+          "valueOffset": 476,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f7401000074010000"
+        },
+        {
+          "weatherId": 47,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 132,
+          "payloadOffset": 508,
+          "valueOffset": 520,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f4801000048010000"
+        },
+        {
+          "weatherId": 59,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 148,
+          "payloadOffset": 552,
+          "valueOffset": 564,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1c0100001c010000"
+        },
+        {
+          "weatherId": 66,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 164,
+          "payloadOffset": 596,
+          "valueOffset": 608,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803ff0000000f0000000"
+        },
+        {
+          "weatherId": 67,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 180,
+          "payloadOffset": 640,
+          "valueOffset": 652,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803fc4000000c4000000"
+        },
+        {
+          "weatherId": 105,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 196,
+          "payloadOffset": 684,
+          "valueOffset": 708,
+          "trackCount": 2,
+          "rawPayload": "18000000010000001d0000001800000001000000220000000400000000c02847320001000400000000c02847"
+        },
+        {
+          "weatherId": 146,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 1,
+          "recordOffset": 212,
+          "payloadOffset": 772,
+          "valueOffset": 784,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200010000c0a847000000000000803f4000000040000000"
+        },
+        {
+          "weatherId": 170,
+          "parameter": 29,
+          "valueType": 4,
+          "visibilityFlag": 0,
+          "recordOffset": 228,
+          "payloadOffset": 816,
+          "valueOffset": 828,
+          "trackCount": 1,
+          "rawPayload": "0c000000010000001d0000000400000000c028473200000000c0a847000000000000803f1400000014000000"
+        }
+      ]
+    }
+  ],
+  "unresolvedDirectorRenderers": [
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 1/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 1/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 2/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 2/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 3/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 3/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 4/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 4/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 5/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 5/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 6/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 6/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 7/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_0",
+    "c00_knights_ultimate___gmc02/sgbg_r1fz_a2_gimk2 7/sgbg_r1fz_a2_gimk2 0/sgbg_r1fz_a2_gimk2/r1fz_g0_eye1a (1)/r1fz_g0_eye1a_1",
+    "e00_nidhogg___gmc07/sgbg_r1fz_e0_hreas01/sgbg_r1fz_e0_hreas01 0/sgbg_r1fz_e0_hreas01/r1fz_z1_fre01 (1)/r1fz_z1_fre01_0",
+    "e00_nidhogg___gmc07/sgbg_r1fz_e0_hreas01/sgbg_r1fz_e0_hreas01 0/sgbg_r1fz_e0_hreas01/r1fz_z1_fre01 (1)/r1fz_z1_fre01_1"
+  ],
+  "note": "No phase-to-weather mapping or native lighting simulation is asserted."
+}

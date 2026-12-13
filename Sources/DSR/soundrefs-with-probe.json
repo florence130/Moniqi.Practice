@@ -1,0 +1,807 @@
+[
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 86
+  },
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 91
+  },
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 102
+  },
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 104
+  },
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 141
+  },
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 143
+  },
+  {
+    "path": "sound/vfx/ability/SE_VFX_Abi_EnergyDrain_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/ability/SE_VFX_Abi_EnergyDrain_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/lbk/SE_VFX_LBK_Melee_Hatsudo.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/magic/SE_VFX_Magic_Brizard_Lv1_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/magic/SE_Vfx_Magic_Hajyutsu_eisyou_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/magic/SE_Vfx_Magic_Rnira_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/magic/SE_Vfx_Magic_Rnira_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/magic/SE_Vfx_Magic_Ruin_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/magic/SE_Vfx_Magic_Ruin_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster/SE_Vfx_Monster_Ifrito_Kouki_hashira.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster/SE_Vfx_Monster_Waibarn_PartsBreak_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster/SE_Vfx_Monster_Waibarn_UtiageTornade_Wibarn_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster/SE_Vfx_Monster_Waibarn_YouganBall_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_BNael_BunshinJump_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_ColorDragon_ChainLKakusan_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_Comet_HahenYubaku_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_Comet_InsekiRakka_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_EntityBhmt_SphereExp_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_EntityBhmt_SphereStat_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_Phoenix_FushiKakusan_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster2/SE_Vfx_Monster_Xande_MeteorHit_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_AcUnite_Dimension_pop.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_ETC_GTMove_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_ETC_GazeCast_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Nidhogg_FireBallPose_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Nidhogg_Roaring_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Nidhogg_ZenryokuBreathCast_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_ProtoUltima_FlareStar_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Ravana_TokiBallExp_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_AA_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_EyeRelease_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_GeneralPose_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_Petrifaction_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_Quaga_c1.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_Quaga_c2.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_SummonRounds_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_SwordAppear_c1.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_SwordAppear_c2.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_UltimateEnd_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Arthur_Yakekuso_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_DiffusionAtkPose_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_DiffusionAtk_L_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_DiffusionAtk_S_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_Dimension_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_HeavyStrike_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_IceMagic_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_LightBallExp_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_SummonMeteor_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_Rounds_TunderStorm_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster3/SE_Vfx_Monster_ScaleLiz_IceGTAE_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_Cauterize_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_DarkAkhMorn_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_DarkAkhMorn_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstDDiveRaid_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstFrontCone_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstGeirskogul_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstGeneralPose_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstHmgLaser_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstHmgLaser_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstShareAE_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_EstShareAE_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_Fball2XLaserOmen_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_Fball2XLaser_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_Fball2pop_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_GeneralPose_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Nidhogg_Touchdown_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Ozma_BallExp_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Rounds_Arthur_Trample_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Rounds_Arthur_Trample_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Rounds_BlackFire_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Rounds_BlackFire_maint.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_Monster_Rounds_PiercingLaserCast_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster4/SE_Vfx_RoboLeg_Doubledrill_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster5/SE_Vfx_Monster_CDragon_Black_FlyCauterize_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster5/SE_Vfx_Monster_CDragon_Black_RaidDoom_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster5/SE_Vfx_Monster_CDragon_Blue_FlyCauterize_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster5/SE_Vfx_Monster_CDragon_White_FlyCauterize_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster6/SE_Vfx_Monster_OIIBOSS_TowerExp_S_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster6/SE_Vfx_Monster_OIIIBoss1_Fire_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_ETC_LBK_Cast_Melee.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_Ranjit_Thunder_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_Siegfried_Actmove_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0105_cst01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0105_cst02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0105_cst03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0105_sp03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0410_gim05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0667_gim10_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0676_mon02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster7/SE_Vfx_Monster_m0684_gim05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_c0501_hide_sp07_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_c0501_hide_sp07_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_c0501_sp130.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_c0501_sp131.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1053_gim10.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1053_gim34.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1053_sp07.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1053_sp11.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1053_sp14.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1053_sp18.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim11.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim12.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim13.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim14.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim15.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim18.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim19.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim31.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim32.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_gim33.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_hide_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_hide_sp03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_show_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_show_sp03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp04_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp04_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp06.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp07.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp08.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp09.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp10_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp10_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp11.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp12.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp13_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp13_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp14.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp15.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp20_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp20_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_d1054_sp25.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0060_hide_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_hide_sp04.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_hide_sp05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_hide_sp06.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_sp24.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_sp25_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_sp25_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_sp27.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0105_sp30.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0163_gim20.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0163_sp14.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_gim04.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_gim05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_gim06.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_gim07.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_gim08.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_gim09.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_sp03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_sp04.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0678_sp05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0708_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0708_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_hide_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_hide_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_show_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_show_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_show_sp03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_show_sp04.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_show_sp05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_sp05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_sp07.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_sp09.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0711_sp10.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_cst01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_cst02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_cst03.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim21.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim22.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim23.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim24.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim25.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim26.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim27.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim28.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_gim29.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp01.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp02.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp03_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp03_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp04.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp05.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp06_c.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp06_t.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/monster8/SE_Vfx_Monster_m0755_sp10.scd",
+    "index": 0
+  },
+  {
+    "path": "sound/vfx/SE_VFX_common.scd",
+    "index": 48,
+    "purpose": "Original simultaneous-multitrack isolation probe; not an added encounter event"
+  }
+]

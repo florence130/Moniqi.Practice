@@ -13,7 +13,10 @@ namespace AnoMech.Scenarios.Dsr;
 
 // SourceOwnedAbility is opt-in proof of an original instant ability with no primary or secondary GCD cooldown.
 public sealed record DsrNpcCastPlan(float CastSeconds, float RecastSeconds, uint ManaCost, float Range, uint ActionId = 0,
-    NpcOrdinaryPlan? NumericPlan = null, bool SourceOwnedMana = false, bool SourceOwnedCadence = false, bool SourceOwnedAbility = false, bool SourceOwnedP1DragoonPlan = false, bool SourceOwnedDsrTiming90 = false);
+    NpcOrdinaryPlan? NumericPlan = null, bool SourceOwnedMana = false, bool SourceOwnedCadence = false, bool SourceOwnedAbility = false, bool SourceOwnedP1DragoonPlan = false, bool SourceOwnedDsrTiming90 = false)
+{
+    public SimCharacter? PreparedTarget { get; init; }
+}
 public sealed record DsrNpcSupportPlan(SimCharacter Target, DsrNpcCastPlan Cast);
 public enum DsrNpcActionKind { Explicit, UniversalMitigation }
 public sealed record DsrNpcActionIntent(uint ActionId, SimCharacter Target, string Reason, DsrNpcActionKind Kind = DsrNpcActionKind.Explicit);
@@ -34,6 +37,7 @@ public interface IDsrNpcCombatResolver
     // Scheduling only: DragonsongPartyCombat spends its decision budget on the bots nearest their GCD.
     double? GcdRemaining(SimPartyNpc source) => null;
     bool CanQueryOrdinaryActions(SimPartyNpc source) => true;
+    bool RequiresMeleeTarget(SimPartyNpc source) => false;
     // Seconds until the bot's next ability is ready: 0 when one is ready now (declined for its weave fit, a plan hold
     // or range), else the soonest cooldown, or null when none is cooling down or there is no live model. Scheduling only.
     double? NextAbilityReady(SimPartyNpc source) => null;
@@ -140,7 +144,8 @@ internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCha
                     targetKey = SelectTarget(encounter, slot);
                     if (targetKey == null || !actors.TryGetValue(targetKey, out var enemy) ||
                         !resolver.TryPrepare(world, source, enemy, preset, out plan)) continue;
-                    target = enemy;
+                    target = plan?.PreparedTarget ?? enemy;
+                    support = target is not SimEnemy;
                 }
             }
             if (!target.IsActive || target.Dead || plan == null ||

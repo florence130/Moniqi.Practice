@@ -1,0 +1,49 @@
+{
+  "Scope": "P4 Alphinaud/Ysayle/Haurchefant staging, Soul of Friendship/Devotion native releases and real five-metre recipients; attack permission enforcement deliberately remains separate.",
+  "Reference": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "License": "AGPL-3.0; retained LICENSE.md",
+    "Scenario": "Sources/Encounters/DSR/asumech-environment-reference/DsrP4EyesScenario.cs",
+    "Constants": "Sources/Encounters/DSR/asumech-environment-reference/DsrConstants.cs",
+    "Observer": "Sources/DSR/DSW2/DSW2States.cs P4SoulOfFriendshipDevotion: eye targetable17.3 and soul actions about0.2seconds later",
+    "Identity": "Sources/DSR/DSW2/DSW2Enums.cs actions26821Haurchefant->players,26822Ysayle->Alphinaud; radius5; icon286/287; tether12",
+    "LocalSheets": "Pinned Action.csv26821/26822 identify original actions/range5; Status.csv2748permits attacking right eye,2749left eye. These descriptions do not justify an instant-death punishment."
+  },
+  "Implementation": {
+    "Actors": "Alphinaud35C9 local(0,10),rotationpi at6.0,appearance1E4C at6.3; Ysayle333E local(3,2),Haurchefant333D local(-3,2) at11.9,appearance1E4C at12.45. Untargetable/nonhostile/never enemy-list, outside rule boss HP and friendly-combat lists.",
+    "Markers": "At12.36, one living party slot selected from Rng(Encounter.Seed).Fork(DSR.P4.SoulMarked). Haurchefant->marked and Ysayle->Alphinaud use original tether12for5.2seconds; icon286onmarked,287onAlphinaud. This seeded practice selection does not claim recovered server random distribution.",
+    "Buffs": "At17.49, living party centres within inclusive5metres of actual marked-player snapshot receive2748from26821; living party within inclusive5metres of(0,10) receive2749from26822, with original Alphinaud also a real animation/hit target. Existing EnemyActionEffects.ApplyStatus emits the status gain and preserves original native source. Dead/missing original sources or Alphinaud cause no substitute release.",
+    "StatusState": "StatusAdded/StatusLost mirror only these real party status events into DsrEncounter. A removed status is not recreated.89.96seconds is the fixed reference rehearsal duration, not measured server duration.",
+    "Roles": "From12.36until17.49NPC roles walk to Alphinaud using normal6m/s. The controlled player remains unmoved; a controlled marked player outside the second circle can miss Devotion while NPCs miss Friendship. Neither protection mode gifts missing buffs or introduces an immediate-death penalty.",
+    "Lifecycle": "At19.3Ysayle/Haurchefant use existing native FadeOut lifecycle. All owned allies and tethers clear on jump/restart/leave/natural transition. Party soul statuses and rule entries clear BEFORE ContinuePhasePreservingParty copies state to rescue; unrelated state remains retained.",
+    "SeedCompatibility": "Independent named stream leaves the pre-existing eye colour/orb random sequence and geometry unchanged.",
+    "Readback": "DsrScenario.EyeSceneSnapshot returns Estinien identity and chain logical endpoints plus existing native slot0tether ID. It is a pure read; native target endpoints and rendered pixels are not independently proven by it."
+  },
+  "Validation": {
+    "Trx": "Builds/DsrSoulScene20261026/results/souls-final-native-related.trx",
+    "Result": "95/95passed",
+    "NewCases": 26,
+    "Coverage": "Five-seed native NPC collection; five-seed eight-role continuous6m/s collection; exact5metre versus5.05boundary; dead recipient; normal/protected controlled marked-player responsibility; dead native sources/Alphinaud; original two releases and nonparty target; status loss; jump/restart/leave/natural phase cleanup; independent seed colour/orb equality. Existing contact-orb, eye damage-feedback, hazard/source, paired cast and eye-scene suites remain passing."
+  },
+  "Limitations": [
+    "Actual native models, Soul tether mesh, appearance/fade animations and status-source playback remain to be accepted in a deployed client.",
+    "No rule says missing one buff kills the player: that reference simulator simplification was not copied.",
+    "Eye-specific outgoing damage admission is explicitly not enforced yet. A post-emit ApplyDamage-only guard would create damage/HP mismatch and fault. See soul-damage-admission-design-20261026.md.",
+    "17.49/89.96 and target selection remain explicit rehearsal mappings; original17.3targetability and24.6Resentment anchors stay unchanged.",
+    "No automatic HP kills from the reference were imported. Blue-eye healing/other damage feedback remains on its original route."
+  ],
+  "MeasuredPackage22Acceptance": {
+    "Package": 22,
+    "DllSha256": "4989239A4B3FFA63346E2A7BE3E93E8E360270E33B44CFF5C8A3AE6246A58553",
+    "Runtime": "a63c4490-3d5c-42b3-baf3-e73ff47e2449",
+    "Evidence": "Evidence/native-online/phase-readback-P4Eyes-20261026T0638559867813Z/soul-native-audit.json",
+    "Observed": "Before17.33no2748/2749; after21.19all seven actual party NPCs carry both native statuses with exact Haurchefant source1073806861and Ysayle source1073806860. Alphinaud1073806859has2749fromYsayle. Controlled player remains local(0,18), outside both circles, with neither status. All three original eye-scene actors have native history7750, ModelReadytrue and DrawObjectvisible. Zero model faults. Normal leave restores offline originalSCH28, protectionfalse/speed1and zero soul statuses.",
+    "Scope": "Measured native state/source/recipient/history and clean leave are accepted. No pixels/audio or normal-clear claim. Native history does not independently measure the appearance clip start/duration. Eye-specific outgoing permission remains separate; prior unimplemented-gap wording describes this package."
+  },
+  "OutgoingPermissionFollowup": {
+    "Supersedes": "Earlier implementation-stage unenforced-direct-permission limitation; package22 measured-native record remains historical and unchanged.",
+    "Current": "Direct/AutoAttack/Ground exact original-eye permission is implemented through DsrScenario.QuoteOutgoingDamage and root shared pre-emission quotes. Periodic categories explicitlyUnresolved. See eye-damage-admission-provenance-20261026.json, scenario API84passing cases and affected SoulScene suite.",
+    "Native": "Live native immunity has not yet been accepted."
+  }
+}

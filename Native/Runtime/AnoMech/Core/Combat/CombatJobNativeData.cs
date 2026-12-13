@@ -13,7 +13,8 @@ public sealed class CombatJobNativeData
     private readonly Dictionary<(string Job,string Resource),ushort> statuses=[];
     internal const string EdenPartyInputs100 = "fru-100-il735-party-inputs-v2";
     internal string? EdenInputProfile { get; private set; }
-    internal bool DsrSummoner90 { get; private set; }
+    internal bool ProjectSummonerFavors { get; private set; }
+    internal bool Samurai100 { get; private set; }
     public int MappedStatuses=>statuses.Count;
     public string? DsrDragoonStatusProfile { get; private set; }
     public string? BossModBlmStatusProfile { get; private set; }
@@ -40,13 +41,19 @@ public sealed class CombatJobNativeData
     }
     internal static readonly (string Job,string Key,ushort Id)[] PveHostileStatuses=
         [("BRD","CAUSTIC_BITE",1200),("BRD","STORMBITE",1201),("AST","COMBUST_III",1881)];
+    internal static uint? GrantActionId(JsonElement grant) =>
+        grant.ValueKind == JsonValueKind.Object && grant.TryGetProperty("actionId", out var id) &&
+        id.ValueKind == JsonValueKind.Number && id.TryGetUInt32(out var action) ? action : null;
+
     internal static string GrantedStatusKey(string job, string key, JsonElement grant)
     {
         if (job != "SAM" || key != "TSUBAME_GAESHI_READY" || grant.ValueKind != JsonValueKind.Object) return key;
-        return grant.GetProperty("actionId").GetUInt32() switch
+        return GrantActionId(grant) switch
         {
             7487 => "KAESHI_SETSUGEKKA",
             7488 => "KAESHI_GOKEN",
+            36965 => "TENDO_KAESHI_GOKEN",
+            36966 => "TENDO_KAESHI_SETSUGEKKA",
             _ => key,
         };
     }
@@ -60,7 +67,8 @@ public sealed class CombatJobNativeData
     public CombatJobActionMetadata? Action(uint id)=>actions.GetValueOrDefault(id);
     private CombatJobNativeData(CombatJobNativeData original,bool earth,bool melee)
     {
-        DsrSummoner90 = original.DsrSummoner90;
+        ProjectSummonerFavors = original.ProjectSummonerFavors;
+        Samurai100 = original.Samurai100;
         EdenInputProfile = original.EdenInputProfile;
         DsrDragoonStatusProfile=original.DsrDragoonStatusProfile;
         BossModBlmStatusProfile=original.BossModBlmStatusProfile;
@@ -74,40 +82,84 @@ public sealed class CombatJobNativeData
     }
     public CombatJobNativeData WithMnkEarth()=>new(this,true,false);
     public CombatJobNativeData WithMeleeUtilities()=>new(this,false,true);
-    public CombatJobNativeData WithRoleResistance90()
+    public CombatJobNativeData WithRoleResistance90() => WithRoleResistance(90);
+    internal CombatJobNativeData WithRoleResistance(int level)
     {
         var copy=new CombatJobNativeData(this,false,false);
         foreach(var job in CombatJobCatalog.Jobs)
-            if(CombatRoleResistance.For(job.Key,90) is{} rule)copy.statuses[(job.Key,rule.Resource)]=rule.StatusId;
+            if(CombatRoleResistance.For(job.Key,level) is{} rule)copy.statuses[(job.Key,rule.Resource)]=rule.StatusId;
         return copy;
     }
-    internal CombatJobNativeData WithDsrRoleDebuff90(string job, string resource, ushort status)
+    internal CombatJobNativeData WithJobStatus(string job, string resource, ushort status)
     {
         var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[(job, resource)] = status;
         return copy;
     }
-    internal CombatJobNativeData WithDsrFollowUps90(string job)
+    internal CombatJobNativeData WithSelectedCastStatuses100(string job)
+    {
+        var copy = new CombatJobNativeData(this, false, false);
+        if (job is "WHM" or "SCH" or "AST" or "SGE" or "SMN") copy.statuses[(job, "SWIFTCAST")] = 167;
+        switch (job)
+        {
+            case "WHM": copy.statuses[(job, "SACRED_SIGHT")] = 3879; break;
+            case "AST":
+                copy.statuses[(job, "LIGHTSPEED")] = 841;
+                copy.statuses[(job, "DIVINING")] = 3893;
+                break;
+            case "MCH":
+                copy.statuses[(job, "REASSEMBLED")] = 851;
+                copy.statuses[(job, "WILDFIRE_SELF")] = 1946;
+                break;
+            case "PCT": copy.statuses[(job, "STARSTRUCK")] = 3681; break;
+        }
+        return copy;
+    }
+    internal CombatJobNativeData WithMachinistOverheated()
+    {
+        var copy = new CombatJobNativeData(this, false, false);
+        copy.statuses[("MCH", "OVERHEATED")] = 2688;
+        return copy;
+    }
+    internal CombatJobNativeData WithDancerFans()
+    {
+        var copy = new CombatJobNativeData(this, false, false);
+        copy.statuses[("DNC", "THREEFOLD_FAN_DANCE")] = 1820;
+        copy.statuses[("DNC", "FOURFOLD_FAN_DANCE")] = 2699;
+        return copy;
+    }
+    internal CombatJobNativeData WithNinjaMudra()
+    {
+        var copy = new CombatJobNativeData(this, false, false);
+        copy.statuses[("NIN", "MUDRA")] = 496;
+        return copy;
+    }
+    internal CombatJobNativeData WithJobFollowUps(string job)
     {
         var copy = new CombatJobNativeData(this, false, false);
         (string Key, ushort Id)[] statuses = job switch
         {
-            "SAM" => [("HIGANBANA_DOT", 1228), ("KAESHI_GOKEN", 3852), ("KAESHI_SETSUGEKKA", 4216)],
-            "NIN" => [("MUDRA", 496)],
-            "RDM" => [("DUALCAST", 1249), ("SWIFTCAST", 167)],
-            "MCH" => [("OVERHEATED", 2688)],
+            "SAM" => [("MEIKYO_SHISUI", 1233), ("FUGETSU", 1298), ("FUKA", 1299), ("HIGANBANA_DOT", 1228), ("KAESHI_GOKEN", 3852), ("KAESHI_SETSUGEKKA", 4216)],
             "SMN" => [("FURTHER_RUIN", 2701), ("IFRITS_FAVOR", 2724), ("GARUDAS_FAVOR", 2725),
                       ("TITANS_FAVOR", 2853), ("CRIMSON_STRIKE_READY", 4403)],
-            "RPR" => [("SOUL_REAVER", 2587), ("ENHANCED_GIBBET", 2588), ("ENHANCED_VOID_REAPING", 2590), ("ENSHROUDED", 2593), ("IMMORTAL_SACRIFICE", 2592)],
-            "DNC" => [("THREEFOLD_FAN_DANCE", 1820), ("FOURFOLD_FAN_DANCE", 2699)],
-            "VPR" => [("HUNTERS_VENOM", 3657)],
+            "RPR" => [("SOUL_REAVER", 2587), ("ENHANCED_GIBBET", 2588), ("ENHANCED_VOID_REAPING", 2590), ("ENSHROUDED", 2593), ("IMMORTAL_SACRIFICE", 2592), ("SOULSOW", 2594), ("THRESHOLD", 2595), ("ENHANCED_HARPE", 2845), ("CIRCLE_OF_SACRIFICE", 2600)],
+            "VPR" => [("HUNTERS_VENOM", 3657), ("HUNTERS_INSTINCT", 3668), ("SWIFTSCALED", 3669), ("REAWAKENED", 3670)],
             _ => throw new ArgumentOutOfRangeException(nameof(job))
         };
-        if (job == "SMN") copy.DsrSummoner90 = true;
+        if (job == "SMN") copy.ProjectSummonerFavors = true;
         foreach (var (key, id) in statuses) copy.statuses[(job, key)] = id;
         return copy;
     }
-    internal CombatJobNativeData WithPictomancerColors90()
+    internal CombatJobNativeData WithSamurai100()
+    {
+        var copy = new CombatJobNativeData(this, false, false) { Samurai100 = true };
+        (string Key, ushort Id)[] statuses = [("MEIKYO_SHISUI", 1233), ("FUGETSU", 1298), ("FUKA", 1299),
+            ("HIGANBANA_DOT", 1228), ("ZANSHIN_READY", 3855), ("KAESHI_GOKEN", 3852), ("KAESHI_SETSUGEKKA", 4216),
+            ("TENDO_KAESHI_GOKEN", 4217), ("TENDO_KAESHI_SETSUGEKKA", 4218)];
+        foreach (var (key, id) in statuses) copy.statuses[("SAM", key)] = id;
+        return copy;
+    }
+    internal CombatJobNativeData WithPictomancerColors()
     {
         var copy = new CombatJobNativeData(this,false,false);
         copy.statuses[("PCT", "SWIFTCAST")] = 167;
@@ -117,19 +169,30 @@ public sealed class CombatJobNativeData
         copy.statuses[("PCT", "MONOCHROME_TONES")] = 3691;
         return copy;
     }
-    public CombatJobNativeData WithBarrage90()
+    public CombatJobNativeData WithBarrage90() => WithBardStatuses(90);
+
+    internal CombatJobNativeData WithBardStatuses(int level)
     {
+        if (level is not (90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
         var copy=new CombatJobNativeData(this,false,false);
         copy.statuses[("BRD","BARRAGE")]=128;
         copy.statuses[("BRD","HAWKS_EYE")]=3861;
         copy.statuses[("BRD","BLAST_ARROW_READY")]=2692;
+        if (level == 100) copy.statuses[("BRD", "RADIANT_ENCORE_READY")] = 3863;
         return copy;
     }
     public CombatJobNativeData WithBossModBlm90(string job,int level,string profile)
     {
         if(job!="BLM"||level!=90||profile!=CombatBossModBlm90.NativeStateProfile90)
             throw new InvalidOperationException("BossMod BLM native state requires its independent selected90 contract.");
-        var copy=new CombatJobNativeData(this,false,false){BossModBlmStatusProfile=profile};
+        var copy = WithBlackMageCastStatuses();
+        copy.BossModBlmStatusProfile = profile;
+        return copy;
+    }
+    internal CombatJobNativeData WithBlackMageCastStatuses()
+    {
+        const string job = "BLM";
+        var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[(job,"THUNDERHEAD")]=3870;
         copy.statuses[(job,"FIRESTARTER")]=165;
         copy.statuses[(job,"TRIPLECAST")]=1211;
@@ -187,16 +250,37 @@ public sealed class CombatJobNativeData
     internal CombatJobNativeData WithEdenRecordedParty100()
     {
         var copy = WithEdenPartyBarriers();
+        // The generated bridge leaves 3860 and 4309 ambiguous. PvE Communio grants 3860 for Perfectio.
+        copy.statuses[("RPR", "PERFECTIO_PARATA")] = 3860;
         copy.EdenInputProfile = EdenPartyInputs100;
         copy.actions[25756] = new(25756, 100, 5, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, EffectRange: 5, HasTargetPermissions: true);
+        copy.AddRedMageSwords100();
+        return copy;
+    }
+    internal CombatJobNativeData WithRedMageStatuses(int level)
+    {
+        if (level is not (90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
+        var copy = new CombatJobNativeData(this, false, false);
+        copy.statuses[("RDM", "DUALCAST")] = 1249;
+        copy.statuses[("RDM", "SWIFTCAST")] = 167;
+        if (level == 100)
+        {
+            // PvE follow-up actions 37005 and 37007 require these status IDs in the action sheet.
+            copy.statuses[("RDM", "THORNED_FLOURISH")] = 3876;
+            copy.statuses[("RDM", "PREFULGENCE_READY")] = 3878;
+            if (copy.Action(45960) == null) copy.AddRedMageSwords100();
+        }
+        return copy;
+    }
+    private void AddRedMageSwords100()
+    {
         // Installed CN Action 45960-62 match 7527-29 except range, action timeline
         // and the 1971 status cost. Keep the legacy catalog untouched.
         for (uint source = 7527; source <= 7529; source++)
         {
             uint extended = source - 7527 + 45960;
-            copy.actions[extended] = copy.actions[source] with { ActionId = extended, Range = 25 };
+            actions[extended] = actions[source] with { ActionId = extended, Range = 25 };
         }
-        return copy;
     }
     public ushort? Status(string job,string resource)=>statuses.TryGetValue((job,resource),out var id)?id:null;
     public static CombatJobNativeData LoadEmbedded()

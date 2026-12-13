@@ -257,7 +257,7 @@ public sealed class CharacterFind<T> where T : IPositioned
         var forward = new Placement(target.Position, target.Rotation + omenRotate);
         var hits = castType switch
         {
-            CastType.Circle or CastType.Circle2 or CastType.Custom
+            CastType.Circle or CastType.Circle2 or CastType.GroundCircle or CastType.Custom
                   => InsideCircle(target.Position, range),
             CastType.Cone2 or CastType.Cone
                   => InsideCone(forward, size ?? MathF.PI / 6f, range),
@@ -378,7 +378,7 @@ public readonly struct AoeQuery(uint actionId, Placement source,
         var dist = MathF.Sqrt(dx * dx + dz * dz);
         return castType switch
         {
-            CastType.Circle or CastType.Circle2 or CastType.Custom => dist - range,
+            CastType.Circle or CastType.Circle2 or CastType.GroundCircle or CastType.Custom => dist - range,
             CastType.Cone2 or CastType.Cone => ConeDistance(fwd, side, dist, Size ?? MathF.PI / 6f, range),
             CastType.Charge => BoxDistance(fwd - (Size ?? 100f) / 2f, side, (Size ?? 100f) / 2f, halfWidth),
             CastType.Rectangle2 or CastType.Rectangle => BoxDistance(fwd - range / 2f, side, range / 2f, halfWidth),

@@ -1,0 +1,14 @@
+{
+  "fru": {
+    "entry": "FruEncounterScenario",
+    "level": 100,
+    "arenaRadius": 20,
+    "fieldHold": "Eden field testing is on hold. A clear was required within 50 cumulative ordinary starts. The retained inventory contains 72 starts without a completion. Use existing field evidence and offline checks.",
+    "phases": ["Fatebreaker", "Usurper", "Ice", "Oracle", "Both", "Pandora"]
+  },
+  "dragonsong": {
+    "entry": "DragonsongP1KnightsScenario",
+    "level": 90,
+    "phases": ["P1", "P1.5", "P2", "P3", "P4", "P4.5", "P5", "P6", "P7"]
+  }
+}

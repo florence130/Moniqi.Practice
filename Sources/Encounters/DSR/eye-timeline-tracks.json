@@ -1,0 +1,348 @@
+{
+  "Timelines": [
+    {
+      "SubId": 4,
+      "Actors": [
+        {
+          "ActorKey": 103,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C058",
+              "Offset": 420,
+              "RawHex": "43303538200000000D00000001000000AA9F4B00000000000000000000000000"
+            }
+          ],
+          "InstanceId": 14
+        },
+        {
+          "ActorKey": 104,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 396,
+              "RawHex": "43303139180000000C000000010000008ACB4B0001010000"
+            }
+          ],
+          "InstanceId": 16
+        },
+        {
+          "ActorKey": 101,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 372,
+              "RawHex": "43303139180000000B0000000100000015E0160001010000"
+            }
+          ],
+          "InstanceId": 2
+        },
+        {
+          "ActorKey": 100,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 348,
+              "RawHex": "43303139180000000A0000000100000011E0160001010000"
+            }
+          ],
+          "InstanceId": 1
+        }
+      ]
+    },
+    {
+      "SubId": 5,
+      "Actors": [
+        {
+          "ActorKey": 103,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C056",
+              "Offset": 888,
+              "RawHex": "433035361C000000100000000100000011EF16000000000000000000"
+            },
+            {
+              "Frame": 124,
+              "Magic": "C057",
+              "Offset": 916,
+              "RawHex": "433035371C00000011007C000100000012EF16000000000000000000"
+            }
+          ],
+          "InstanceId": 11
+        },
+        {
+          "ActorKey": 104,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C058",
+              "Offset": 856,
+              "RawHex": "43303538200000000F00000001000000AE9F4B000000F0410000000000000000"
+            }
+          ],
+          "InstanceId": 14
+        },
+        {
+          "ActorKey": 105,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 832,
+              "RawHex": "43303139180000000E000000010000008ECB4B0001010000"
+            }
+          ],
+          "InstanceId": 16
+        },
+        {
+          "ActorKey": 101,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 808,
+              "RawHex": "43303139180000000D000000010000001EE0160001010000"
+            }
+          ],
+          "InstanceId": 2
+        },
+        {
+          "ActorKey": 100,
+          "Entries": [
+            {
+              "Frame": 15,
+              "Magic": "C104",
+              "Offset": 784,
+              "RawHex": "43313034180000000C000F000F00000019E0160001000000"
+            }
+          ],
+          "InstanceId": 1
+        }
+      ]
+    },
+    {
+      "SubId": 3,
+      "Actors": [
+        {
+          "ActorKey": 104,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1300,
+              "RawHex": "43303139180000000D00000001000000B39F4B0000010000"
+            }
+          ],
+          "InstanceId": 14
+        },
+        {
+          "ActorKey": 105,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1276,
+              "RawHex": "43303139180000000C0000000100000092CB4B0000010000"
+            }
+          ],
+          "InstanceId": 16
+        },
+        {
+          "ActorKey": 101,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1252,
+              "RawHex": "43303139180000000B000000010000000DE0160000010000"
+            }
+          ],
+          "InstanceId": 2
+        },
+        {
+          "ActorKey": 100,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1228,
+              "RawHex": "43303139180000000A0000000100000009E0160000010000"
+            }
+          ],
+          "InstanceId": 1
+        }
+      ]
+    },
+    {
+      "SubId": 6,
+      "Actors": [
+        {
+          "ActorKey": 101,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C056",
+              "Offset": 1592,
+              "RawHex": "433035361C000000090000000100000035EF16000000000000000000"
+            },
+            {
+              "Frame": 88,
+              "Magic": "C057",
+              "Offset": 1620,
+              "RawHex": "433035371C0000000A0058000100000036EF16000000000000000000"
+            }
+          ],
+          "InstanceId": 12
+        },
+        {
+          "ActorKey": 102,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C058",
+              "Offset": 1532,
+              "RawHex": "43303538200000000700000001000000B69F4B00000000000000000000000000"
+            },
+            {
+              "Frame": 0,
+              "Magic": "C059",
+              "Offset": 1564,
+              "RawHex": "433035391C0000000800000001000000BA9F4B000100000000000000"
+            }
+          ],
+          "InstanceId": 15
+        }
+      ]
+    },
+    {
+      "SubId": 7,
+      "Actors": [
+        {
+          "ActorKey": 103,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C059",
+              "Offset": 2004,
+              "RawHex": "433035391C0000000D00000001000000BE9F4B000100000000000000"
+            }
+          ],
+          "InstanceId": 14
+        },
+        {
+          "ActorKey": 104,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1980,
+              "RawHex": "43303139180000000C0000000100000096CB4B0000010000"
+            }
+          ],
+          "InstanceId": 16
+        },
+        {
+          "ActorKey": 101,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1956,
+              "RawHex": "43303139180000000B0000000100000025E0160000010000"
+            }
+          ],
+          "InstanceId": 2
+        },
+        {
+          "ActorKey": 100,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C019",
+              "Offset": 1932,
+              "RawHex": "43303139180000000A0000000100000021E0160000010000"
+            }
+          ],
+          "InstanceId": 1
+        }
+      ]
+    },
+    {
+      "SubId": 8,
+      "Actors": [
+        {
+          "ActorKey": 103,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C056",
+              "Offset": 2468,
+              "RawHex": "433035361C000000100000000100000075EF16000000000000000000"
+            },
+            {
+              "Frame": 90,
+              "Magic": "C057",
+              "Offset": 2496,
+              "RawHex": "433035371C00000011005A000100000076EF16000000000000000000"
+            }
+          ],
+          "InstanceId": 13
+        },
+        {
+          "ActorKey": 104,
+          "Entries": [
+            {
+              "Frame": 15,
+              "Magic": "C059",
+              "Offset": 2440,
+              "RawHex": "433035391C0000000F000F0001000000C69F4B000200000000000000"
+            }
+          ],
+          "InstanceId": 14
+        },
+        {
+          "ActorKey": 105,
+          "Entries": [
+            {
+              "Frame": 30,
+              "Magic": "C019",
+              "Offset": 2416,
+              "RawHex": "43303139180000000E001E00010000009ACB4B0000010000"
+            }
+          ],
+          "InstanceId": 16
+        },
+        {
+          "ActorKey": 101,
+          "Entries": [
+            {
+              "Frame": 30,
+              "Magic": "C019",
+              "Offset": 2392,
+              "RawHex": "43303139180000000D001E00010000002DE0160000010000"
+            }
+          ],
+          "InstanceId": 2
+        },
+        {
+          "ActorKey": 100,
+          "Entries": [
+            {
+              "Frame": 0,
+              "Magic": "C104",
+              "Offset": 2368,
+              "RawHex": "43313034180000000C0000000F00000029E0160000000000"
+            }
+          ],
+          "InstanceId": 1
+        }
+      ]
+    }
+  ],
+  "SourceSha256": "4C6B398A2E4476D9E85BD2FD6155976C2C49FA75EC6ECF0D1CF80827B26314DC",
+  "Scope": "Track identity and raw entries only; C019/C059 payload semantics not inferred"
+}

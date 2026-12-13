@@ -1,0 +1,15 @@
+{
+  "Scope": "P2 AscalonsMercyConcealedAOE25545 helper preparation, fixed cast-facing and once-only original source delivery",
+  "PrimaryCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "Sources": [
+    "Sources/DSR/DSW2/DSW2Enums.cs",
+    "Sources/DSR/DSW2/DSW2.cs",
+    "BossMod/Components/GenericAOEs.cs (same pinned commit; retained under Builds/DsrResume20261028/mercy-source-evidence/)"
+  ],
+  "Contract": "25545 Helper->self,1.5s cast,range50 30degree cone. P2 component uses StandardAOEs; its ActiveAOEs reads caster.CastInfo.LocXZ and caster.CastInfo.Rotation, not a live bait target.",
+  "PriorGap": "25545 was absent from DsrHazardActors.Oid/IsPrecast, so source allocated only when its Resolve cue arrived; no native helper cast preparation.",
+  "Change": "Register25545 as233C invisible helper +precast action. Existing sheet-derived prewarm and PresentHazardCasts submit one self-target cast; NativeCastAlreadyPresented owns the release. In explicit SourcePureHeart/PinnedDevelopment only, SnapshotSourceMercy freezes the logical cone direction at retained impact minus1.5s; readiness cannot change its logical snapshot. The original Resolve cue is consumed by PresentMercy, which never borrows a boss/new helper or replays a source that is unbound/dead at the original cue. A ready source that missed a bar releases once immediately with a self animation target. Legacy logical FollowFacing remains unchanged.",
+  "Clocks": "Retained impacts13.0 and48.4 seconds; no offset/phase clock edit. Native cast uses shared existing0.3ActionEffect scheduler convention. This is source-profile request timing, not measured retail/native audiovisual timing.",
+  "Validation": "DsrResume20261028 candidate2:18/18 Mercy cases pass (helper9+facing9), 28/28 combined P1/P2 focus. Exact121-class DSR regression1249/1251 passed,2 protected numerical progression failures,0 skipped. Snapshot/output identities checked by verify-closure.ps1; no deployment or live audiovisual acceptance.",
+  "Limits": "Observer cast-facing semantics and retained practice clocks are not independently measured retail timing. Original-speed video cadence, CN live rendered/audio synchronization and incoming numerical calibration remain unaccepted. Shared cast scheduler and legacy profiles are preserved."
+}

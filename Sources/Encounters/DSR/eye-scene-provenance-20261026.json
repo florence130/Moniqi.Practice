@@ -1,0 +1,31 @@
+{
+  "Scope": "P4 persistent presentation-only Estinien and the two original eye chains; no battle rules, damage values, eye geometry or completion checks changed.",
+  "Reference": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "License": "AGPL-3.0, retained in asumech-environment-reference/LICENSE.md",
+    "Scenario": "Sources/Encounters/DSR/asumech-environment-reference/DsrP4EyesScenario.cs",
+    "ScenarioSha256": "3EA00A81F346F32A3EAD51F16448C1CEB9A5774B6148B748396F9DFA92D73B4D",
+    "Constants": "Sources/Encounters/DSR/asumech-environment-reference/DsrConstants.cs",
+    "ConstantsSha256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886",
+    "Events": "4.85 SpawnEyesAndEstinien, Estinien at local Vector3.Zero facing0;5.10 TetherEyesToEstinien. Constants BNpcBase13119/Name11312, leftB2/rightB3. This is a fixed reference implementation, not independently captured retail timing."
+  },
+  "Implementation": {
+    "Helper": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrEyeScene.cs",
+    "Lifecycle": "One visible, untargetable, nonhostile, never-enemy-list Estinien spawns at reference4.85. Original living eye sources each create one persistent native SimTether to the same entity at5.10. Endpoint death clears the original chain via existing SimTether lifecycle. Run/restart/jump/natural phase transition/leave clears the presentation actor and both chains.",
+    "Separation": "The ally is not added to DsrEncounter.Actors, observed boss HP, NPC combat target lists or FriendlyCombatActors; both-eye death still completes the phase. Existing eye positions +/-10 and targetable17.3 remain unchanged despite the reference using +/-2.",
+    "SourceOwnership": "The existing24.6 action26810 sourceOID333F resolves to this persistent entity. It is not replaced by an eye or a new temporary10-second emitter. The existing party hit list and timing remain unchanged.",
+    "Assets": "Existing BNpcBase/NpcEquip/BNpcCustomize spawn appearance pipeline supplies the body/weapons; no guessed raw resource IDs or render flags."
+  },
+  "Validation": {
+    "Trx": "Builds/DsrEyeScene20261026/results/eye-scene-source-lifecycle.trx",
+    "Result": "55/55 passed",
+    "Coverage": "Nine new cases: five complete real-scenario seeds verify spawn/chain timing, endpoints and exact nativeActorControl parameters, single26810 source/release and original hit list; four cases verify endpoint death, natural double-eye completion, restart and leave. Existing hazard/source, paired-eye cast, eye damage-feedback/restart suites remain passing.",
+    "ChangedHistoricalAssertion": "DsrHazardActorsTests now requires Estinien to remain through the eye phase and retire on jump, replacing its old temporary-source expiry expectation.",
+    "Unverified": "Rendered native Estinien appearance, chain mesh and exact server-time calibration remain unaccepted. Existing missing Soul-of-Friendship/Devotion ally staging and broader environment gaps remain outside this batch."
+  },
+  "MeasuredPackage21Acceptance": {
+    "Evidence": "Evidence/native-online/phase-readback-P4Eyes-20261026T0632146951148Z",
+    "Observed": "Original Estinien native identity13119/name11312/model3291and native tether slotIDs178/179are present; the three soul allies are loaded with visible draw results at17.96. No independent pixel proof."
+  }
+}

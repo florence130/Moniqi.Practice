@@ -33,6 +33,10 @@ public sealed class SimParty : ISimObject
         LimitBreak = new LimitBreakGauge(() => Player?.ActorControl);
     }
 
+    internal int DancePartnerSeat { get; set; } = -1;
+    internal SimCharacter? ChosenDancePartner() => DancePartnerSeat == -2 ? Player :
+        DancePartnerSeat is >= 0 and < 8 ? Get(DancePartnerSeat) : null;
+
     internal byte? ActionLevelCap { get; set; }
     internal bool AllowsActionLevel(uint actionId) => ActionLevelCap is not { } level ||
         Natives.Data.Action(actionId) is { } row && row.ClassJobLevel <= level;
@@ -251,12 +255,14 @@ public sealed class SimParty : ISimObject
             }
             // The player only changes seats.
             if (slots[i] is { } leaving) actionHandlers.Remove(leaving);
-            if (slots[i] is not SimPlayer) slots[i]?.Despawn();
+            if (slots[i] is SimPlayer leavingPlayer) leavingPlayer.ClearAiFacing();
+            else slots[i]?.Despawn();
             slots[i] = null;
             seated[i] = slot;
             if (slot is PlayerSlot)
             {
                 player ??= new SimPlayer(world.Coordinates, world.Obstacles);
+                player.Teaching = world.Teaching;
                 SetSlot(role, player);
             }
             else if (slot is not null && PartyCreator.Spawn(slot, world, role, placement) is { } member)
@@ -285,6 +291,11 @@ public sealed class SimParty : ISimObject
         }
         handler.Start(action, target, 0);
     }
+
+    // Navigation and the source job use the same bar deadline, even before the client draws it.
+    internal float CastRemainingForNavigation(SimCharacter member) =>
+        actionHandlers.TryGetValue(member, out var handler) && handler.OwnedCastRemaining > 0
+            ? handler.OwnedCastRemaining : member.Casting.IsCasting ? member.Casting.Total * (1 - member.Casting.Progress) : 0f;
 
     public void CancelAction(SimCharacter member, CastCancelReason reason)
     {
@@ -396,6 +407,7 @@ public sealed class SimParty : ISimObject
         {
             if (slots[i] is null) continue;
             slots[i]!.Tick(deltaSeconds);
+            if (actionHandlers.TryGetValue(slots[i]!, out var active)) active.CheckCastMovement();
             // Reap a slot only if its member is fully gone (handle released).
             // A KO'd doppel keeps IsActive == true, so this is a safety net,
             // not the normal-path death behaviour.

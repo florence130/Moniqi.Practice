@@ -1,0 +1,27 @@
+{
+  "scope": "P3 DiveFromGrace original jump variant native ownership and source placement",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW2/DSW2Enums.cs", "Sources/DSR/DSW2/P3DiveFromGrace.cs", "Sources/DSR/DSW2/DSW2States.cs"],
+  "facts": [
+    "26382 DarkHighJump,26383 DarkSpineshatterDive and26384 DarkElusiveJump are original no-cast NidhoggDrake actions aimed at a player, with radius5.",
+    "The fixed observer predicts each future tower from the player's direction status and facing using14metres. Its OnEventCast separately observes a jump at caster.Position, then predicts the future directional tower at caster.Position plus14times caster.Rotation.ToDirection().",
+    "The previous practice code created a26382spread for every assigned jumper, then separately emitted the actual26382/3/4variant at the future tower point. Both paths submitted native actions. This gave each neutral jump two identical actions and each directional jump an additional incorrect neutral action."
+  ],
+  "implementation": [
+    "Keep one existing radius5follow-target hazard for each jumper, but assign its actual direction variant. Preserve its spread-overlap failures, preparation window and original37.1/47.2/58.2hit anchors.",
+    "The original scheduled jump cue owns native presentation, refers to that hazard's frozen actual hit list and keeps its assigned player animation target. The separate hazard rule Resolve remains but cannot submit a second native action.",
+    "Spawn the original0x313ENidhoggDrake source at the actual player/hazard jump origin instead of its later predicted tower point. Its direction follows the existing tower vector: player facing for forward and neutral, plusPIfor backward. No damage geometry is moved to the tower.",
+    "Keep the original14metre tower prediction, facing-based placement, occupancy rules, seed rolls and tower/hit times. Expand the existing role-goal filter from26382to all three original variants, without replacing the role strategy."
+  ],
+  "validation": {
+    "newCases": 8,
+    "result": "85 passed,0 failed",
+    "artifact": "Builds/DsrJumpOwnership20261026/results/jump-ownership.trx",
+    "coverage": "Five seeds execute all three original jump waves, producing exactly8native jump actions with the correct assigned variant/player target, actual affected party recipients, original source identity/position/facing, frozen snapshot after movement and no invented damage. A dead bystander is excluded. Jumping before the event or between snapshot and ActionEffect cancels old source/release ownership. Each predicted tower still equals original player origin plus facing times signed14metres. Existing spread-overlap failure remains asserted. Existing three-seed all-wave role movement at6m/s, P1 cast ownership, native cast identity and hazard/source regressions also pass.",
+    "renderedAcceptance": "Pending; native packet scheduling and source pose are checked against fakes, not client-rendered animations or a normal whole-duty numerical clear."
+  },
+  "remaining": [
+    "Retail primary-target death behavior is not inferred from dead-bystander tests; it remains governed by the common EnemyAction primary-target contract.",
+    "Native client movement/animation and exact captured-server snapshots still require acceptance. The original rehearsal hit times and geometry are retained rather than claimed server calibration."
+  ]
+}

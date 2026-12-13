@@ -31,16 +31,16 @@ public sealed class DragonsongP2UltimateEndState
     // before the raidwide with their show/mon_sp002 and leave 1.2s after it, in its white-out.
     public static readonly (uint BaseId, uint NameId, float Bearing)[] Knights =
     [
-        (BNpcBaseId.SerVellguine, BNpcNameId.SerVellguine, 27f), (BNpcBaseId.SerGrinnaux, BNpcNameId.SerGrinnaux, 54f),
-        (BNpcBaseId.SerPaulecrain, BNpcNameId.SerPaulecrain, 81f), (BNpcBaseId.SerGuerrique, BNpcNameId.SerGuerrique, 108f),
-        (BNpcBaseId.SerNoudenet, BNpcNameId.SerNoudenet, 135f), (BNpcBaseId.SerIgnasse, BNpcNameId.SerIgnasse, 162f),
-        (BNpcBaseId.SerJanlenoux, BNpcNameId.SerJanlenoux, 198f), (BNpcBaseId.SerHermenost, BNpcNameId.SerHermenost, 225f),
-        (BNpcBaseId.SerHaumeric, BNpcNameId.SerHaumeric, 252f), (BNpcBaseId.SerAdelphel, BNpcNameId.SerAdelphel, 279f),
-        (BNpcBaseId.SerCharibert, BNpcNameId.SerCharibert, 306f), (BNpcBaseId.SerZephirin, BNpcNameId.SerZephirin, 333f),
+        (BNpcBaseId.SerVellguine, BNpcNameId.SerVellguine, 27f), (BNpcBaseId.SerGuerrique, BNpcNameId.SerGuerrique, 108f),
+        (BNpcBaseId.SerAdelphel, BNpcNameId.SerAdelphel, 279f), (BNpcBaseId.SerHermenost, BNpcNameId.SerHermenost, 225f),
+        (BNpcBaseId.SerGrinnaux, BNpcNameId.SerGrinnaux, 54f), (BNpcBaseId.SerJanlenoux, BNpcNameId.SerJanlenoux, 198f),
+        (BNpcBaseId.SerZephirin, BNpcNameId.SerZephirin, 333f), (BNpcBaseId.SerCharibert, BNpcNameId.SerCharibert, 306f),
+        (BNpcBaseId.SerPaulecrain, BNpcNameId.SerPaulecrain, 81f), (BNpcBaseId.SerNoudenet, BNpcNameId.SerNoudenet, 135f),
+        (BNpcBaseId.SerIgnasse, BNpcNameId.SerIgnasse, 162f), (BNpcBaseId.SerHaumeric, BNpcNameId.SerHaumeric, 252f),
     ];
     public const float KnightRadius = 19f;
     public const float RaidwideAt = 16.1f;
-    public const float KnightsAppearAt = RaidwideAt - 8.57f;
+    public const float KnightsAppearAt = SpaceAt;
     public const float KnightsLeaveAt = RaidwideAt + 1.2f;
     public const float KnightsGoneAfter = 3f;
     public const ushort KnightShow = 4562;
@@ -95,6 +95,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
     private long ultimateCastRevision;
     private bool discomposedQueued;
     private bool arrivalShown, swordShown;
+    private readonly Dictionary<SimEnemy, long> pendingKnightSalutes = [];
     private long thordanLife;
 
     // The three cones' bearings, relative to the faced bearing (helper rotation = faced rotation minus
@@ -109,6 +110,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         startedAt = world.Events.Elapsed;
         active = true;
         arrivalShown = swordShown = false;
+        pendingKnightSalutes.Clear();
         thordan = null;
         fullPhase = DragonsongFight.Of(world)?.Progression is { IsCurrent: true };
         ultimateCaster=null;ultimateExecution=null;discomposedQueued=false;
@@ -134,9 +136,17 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         world.Events.Add(2.5f, () => thordan?.SetTargetable(true));
         world.Events.Add(DragonsongP2UltimateEndState.RaidwideAt, StartUltimateEnd);
         world.Events.Add(DragonsongP2UltimateEndState.KnightsAppearAt - 2f, KnightsAppear);
-        world.Events.Add(DragonsongP2UltimateEndState.ArrivalAt + 1f, () => world.Voice(thordan, VoiceLineId.ThordanSummonsKnights));
-        world.Events.Add(DragonsongP2UltimateEndState.SwordAt + 1.9f, () => world.Voice(thordan, VoiceLineId.ThordanUltimateEnd));
-        world.Events.Add(DragonsongP2UltimateEndState.KnightsLeaveAt, () => { foreach (var k in knights) DragonsongChoreography.Stage.Hide(k); });
+        world.Events.Add(DragonsongP2UltimateEndState.ArrivalAt + 1f, () =>
+        {
+            DragonsongZone.SayYell(world, thordan, BNpcNameId.KingThordan, NpcYellId.SummonRoundTable);
+            world.Voice(thordan, VoiceLineId.ThordanSummonsKnights);
+        });
+        world.Events.Add(DragonsongP2UltimateEndState.SwordAt + 1.9f, () =>
+        {
+            DragonsongZone.SayYell(world, thordan, BNpcNameId.KingThordan, NpcYellId.AscalonDragonEye);
+            world.Voice(thordan, VoiceLineId.ThordanUltimateEnd);
+        });
+        world.Events.Add(DragonsongP2UltimateEndState.KnightsLeaveAt, () => { foreach (var k in knights) { k.SetVisibleInEnemyList(false); DragonsongChoreography.Stage.Hide(k); } });
         world.Events.Add(DragonsongP2UltimateEndState.KnightsLeaveAt + DragonsongP2UltimateEndState.KnightsGoneAfter, () => { foreach (var k in knights) k.Despawn(); knights.Clear(); });
         if (!fullPhase) world.Events.Add(DragonsongP2UltimateEndState.P3FloorAt, () =>
         {
@@ -226,8 +236,8 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         foreach (var (baseId, nameId, bearing) in DragonsongP2UltimateEndState.Knights)
         {
             var at = Bearing(bearing, DragonsongP2UltimateEndState.KnightRadius);
-            if (world.SpawnEnemy(new EnemySpawnConfig(baseId, NameId: nameId, Level: Level, EnemyList: EnemyListMode.Never,
-                    Visibility: SpawnVisibility.HiddenUntilShown, Placement: new Placement(at, MathF.Atan2(-at.X, -at.Z)))) is not { } knight) continue;
+            if (world.SpawnEnemy(new EnemySpawnConfig(baseId, NameId: nameId, Level: Level, EnemyList: EnemyListMode.Manual,
+                    Targetable: false, Engaged: false, Visibility: SpawnVisibility.HiddenUntilPopIn, Placement: new Placement(at, MathF.Atan2(-at.X, -at.Z)))) is not { } knight) continue;
             knights.Add(knight);
             pendingKnightShows.Add(knight, knight.LifeRevision);
         }
@@ -256,6 +266,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         if (world.Events.Elapsed >= startedAt + DragonsongP2UltimateEndState.KnightsLeaveAt)
         {
             pendingKnightShows.Clear();
+            pendingKnightSalutes.Clear();
             return;
         }
         foreach (var (knight, life) in pendingKnightShows.ToArray())
@@ -267,8 +278,16 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
             }
             if (knight.Proxy is not { Exists: true, IsModelReady: true }) continue;
             pendingKnightShows.Remove(knight);
-            knight.PlayActionTimeline(DragonsongP2UltimateEndState.KnightShow);
+            pendingKnightSalutes.Add(knight, life);
+            knight.SetVisibleInEnemyList(true);
+            knight.ActorControl.PopIn(0);
+            knight.ActorControl.SetWeaponDrawn(true);
         }
+        if (sceneTime < DragonsongP2UltimateEndState.SwordAt) return;
+        foreach (var (knight, life) in pendingKnightSalutes)
+            if (knight.IsActive && knight.IsAlive() && knight.LifeRevision == life)
+                knight.PlayActionTimeline(DragonsongP2UltimateEndState.KnightShow);
+        pendingKnightSalutes.Clear();
     }
 
     public void OnActionResolved(ActionResolved resolved) => selectedStrategy?.Observe(resolved);
@@ -326,6 +345,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         selectedStrategy?.End();
         selectedStrategy = null;
         pendingKnightShows.Clear();
+        pendingKnightSalutes.Clear();
         foreach (var knight in knights) knight.Despawn();
         knights.Clear();
         helpers.Clear();

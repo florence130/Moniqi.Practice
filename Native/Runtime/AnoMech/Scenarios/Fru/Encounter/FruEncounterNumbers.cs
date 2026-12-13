@@ -15,8 +15,9 @@ internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
     // Fixed i735 group, report 6MaK/6. Both Chimatsuri damage packets retain their
     // original pre-overkill value; the live target supplies its own remaining HP.
     public uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) =>
-        world != null && ReferenceEquals(world.Party.Get(PartyRole.MeleeDpsA), user) && world.Children.Contains(target) &&
-        actionId == 4243 && user.Proxy?.ClassJob == 30 && target.Targetable && target.IsAlive()
+        world != null && user is ISimPartyMember member && world.Party.Get(member.Role) == user && world.Children.Contains(target) &&
+        AnoMech.Core.UserActions.LimitBreakHandler.IsMeleeThree(actionId) && user.Proxy is { } proxy &&
+        AnoMech.Core.UserActions.LimitBreakHandler.ActionId(proxy.ClassJob, 3) == actionId && target.Targetable && target.IsAlive()
             ? (EdenActor)target.BNpcBaseId switch { EdenActor.Oracle => 1_093_122u, EdenActor.Pandora => 1_090_421u, _ => null }
             : null;
 
@@ -53,7 +54,8 @@ internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
 
     public float? PartyDamageReduction(ushort status) => world?.PrepareEnemyDamageAbsorption == null ? null : status switch
     {
-        1826 => CombatPartyMitigationRules.Embedded.ByStatus(status)!.ReductionAt(100) / 100f,
+        1826 or 1934 or 1951 => CombatPartyMitigationRules.Embedded.ByStatus(status)!.ReductionAt(100) / 100f,
+        1179 => CombatMnkEarthRules.Rule.ReductionPercent / 100f,
         1176 => .15f, // Recipient of Passage of Arms.
         _ => null
     };
@@ -135,8 +137,50 @@ internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
         40317 => Raw(74_391, 112_772),
         40318 => Raw(72_580, 110_162),
         40326 => Raw(484_793, 752_329),
+        // Four CN clears, median positive unmitigated hit by role. Shared rows are per
+        // recipient at the listed count. Split each over the group actually hit.
+        // The 40199, 40207 and 40320 tank columns use the 40197 defense ratio.
+        40142 => Raw(77_404, 115_412), // Sinsmite
+        40182 => Raw(655_368, 655_368), // Darkest Dance
+        40183 => Raw(9_488, 14_990), // Darkest Dance
+        40188 => Raw(74_420, 117_793), // The House of Light
+        40190 => Raw(77_254, 114_340), // The Path of Light
+        40199 => Raw(76_719, 116_713), // Frigid Stone
+        40207 => Raw(18_148, 27_609), // Heavenly Strike
+        40209 => Raw(44_430, 69_532, 4), // Sinbound Holy
+        40217 => Raw(74_832, 117_146, 4), // Powerful Light
+        40218 => Raw(13_448, 21_947), // Luminous Hammer
+        40222 => Raw(55_964, 88_063, 2), // Banish III
+        40235 => Raw(75_095, 116_529), // Sinbound Meltdown
+        40239 => Raw(116_700, 187_665), // Darklit Dragonsong
+        40241 => Raw(64_375, 100_472), // Longing of the Lost
+        40248 => Raw(43_832, 66_173, 4), // Akh Morn
+        40274 => Raw(46_610, 73_624), // Dark Eruption
+        40276 => Raw(94_401, 145_586), // Dark Fire III
+        40277 => Raw(74_567, 114_934, 5), // Unholy Darkness
+        40280 => Raw(16_585, 25_699), // Dark Aero III
+        40282 => Raw(98_139, 151_630), // Shockwave Pulsar
+        40284 => Raw(287_544, 287_544), // Somber Dance
+        40287 => Raw(77_970, 116_524, 8), // Shell Crusher
+        40289 => Raw(43_026, 69_369), // Spirit Taker
+        40303 => Raw(41_606, 66_745, 4), // Akh Morn
+        40320 => Raw(29_107, 44_281, 2), // Explosion
         _ => null
     };
 
-    private static IncomingHit Raw(uint tank, uint other) => new(tank, other, tank, other);
+    // CN P4 probe packets, grouped by position in the line and prior magic vulnerability.
+    // The lead is a tank buster. A repeat front hit is survivable through sufficient defenses.
+    internal static IncomingHit HallowedWingHit(int rank, SimCharacter target)
+    {
+        bool vulnerable = target.HasStatus(FruConstants.StatusId.MagicVulnerabilityUp);
+        return rank switch
+        {
+            0 => vulnerable ? Raw(452_668, 452_668) : Raw(105_726, 105_726),
+            < 4 => vulnerable ? Raw(181_098, 218_116) : Raw(45_283, 54_612),
+            _ => vulnerable ? Raw(134_719, 70_735) : Raw(7_297, 41_702)
+        };
+    }
+
+    private static IncomingHit Raw(uint tank, uint other, int recipients = 0) =>
+        new(tank, other, tank, other) { ReferenceRecipients = recipients };
 }

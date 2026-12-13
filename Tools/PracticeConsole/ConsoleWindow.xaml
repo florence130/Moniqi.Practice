@@ -1,23 +1,969 @@
-<Window x:Class="Moniqi.Desktop.ConsoleWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="副本练习控制台" Width="1000" Height="740" MinWidth="760" MinHeight="530" WindowStartupLocation="CenterScreen" FontFamily="Inter, Microsoft YaHei UI, Segoe UI" FontSize="14" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" UseLayoutRounding="True">
+<Window x:Class="Moniqi.Desktop.ConsoleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+
+        Title="塔塔露帮手"
+        Icon="pack://application:,,,/MoniqiConsole;component/TataruHelper.ico"
+        Width="1140" Height="760" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13.5"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        SizeChanged="WindowSizeChanged">
  <Window.Resources>
-  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-  <Style x:Key="Head" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
-  <Style x:Key="Caption" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Margin" Value="0,5,0,5"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-  <Style x:Key="PanelCard" TargetType="Border"><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="20,16"/><Setter Property="Margin" Value="0,0,0,12"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/></Style>
-  <Style TargetType="Button"><Setter Property="Background" Value="{DynamicResource Soft}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="15,8"/><Setter Property="Margin" Value="0,4,8,4"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="B" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.80"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.48"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType="ComboBox"><Setter Property="MinHeight" Value="32"/><Setter Property="Padding" Value="7,3"/><Setter Property="MaxDropDownHeight" Value="360"/></Style>
-  <Style TargetType="TextBox"><Setter Property="MinHeight" Value="32"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="7,2"/></Style>
+  <DataTemplate x:Key="FormationJob">
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Image Width="19" Height="19" Source="{Binding Icon}" Margin="0,0,7,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+   </StackPanel>
+  </DataTemplate>
+  <DataTemplate x:Key="JobOptionTemplate">
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Image Width="20" Height="20" Source="{Binding Icon}" Visibility="{Binding IconVisibility}" Margin="0,0,7,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+   </StackPanel>
+  </DataTemplate>
+
+  <Style TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style x:Key="Head" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style x:Key="Caption" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="Margin" Value="0,2,0,3"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style x:Key="StatLabel" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+   <Setter Property="FontSize" Value="11"/>
+  </Style>
+  <Style x:Key="StatValue" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="FontFamily" Value="Consolas, Microsoft YaHei UI"/>
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="TextWrapping" Value="NoWrap"/>
+   <Setter Property="Margin" Value="0,2,0,0"/>
+  </Style>
+
+  <Style x:Key="PanelCard" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource Card}"/>
+   <Setter Property="CornerRadius" Value="10"/>
+   <Setter Property="Padding" Value="15,13"/>
+   <Setter Property="Margin" Value="0,0,0,11"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+
+  <Style x:Key="StatChip" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource Soft}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CornerRadius" Value="6"/>
+   <Setter Property="Padding" Value="7,5"/>
+   <Setter Property="Margin" Value="0,0,5,5"/>
+  </Style>
+
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="{DynamicResource Soft}"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Padding" Value="11,6"/>
+   <Setter Property="Margin" Value="0,2,6,2"/>
+   <Setter Property="FontWeight" Value="Normal"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="6">
+       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Gold}"/>
+        <Setter TargetName="B" Property="Opacity" Value="0.93"/>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="B" Property="Opacity" Value="0.76"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="B" Property="Opacity" Value="0.42"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{DynamicResource Accent}"/>
+   <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Gold}"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Padding" Value="13,6"/>
+  </Style>
+
+  <Style x:Key="PillButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Padding" Value="8,3"/>
+   <Setter Property="Margin" Value="0,2,5,2"/>
+   <Setter Property="FontSize" Value="11.5"/>
+  </Style>
+
+  <Style x:Key="NavButton" TargetType="Button">
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Foreground" Value="#CFD6E2"/>
+   <Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Margin" Value="0,2"/>
+   <Setter Property="Padding" Value="10,8"/>
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+       <Grid>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="3.5"/>
+         <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border x:Name="Bar" Width="3.5" CornerRadius="1.75" Background="{TemplateBinding BorderBrush}" Margin="0,1,0,1"/>
+        <ContentPresenter Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="B" Property="Background" Value="#1EFFFFFF"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <ControlTemplate x:Key="TrackFill" TargetType="RepeatButton">
+   <Border Height="5" CornerRadius="2.5" Background="{TemplateBinding Background}"/>
+  </ControlTemplate>
+  <Style x:Key="TacticalSlider" TargetType="Slider">
+   <Setter Property="Height" Value="20"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="IsMoveToPointEnabled" Value="True"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Slider">
+      <Border Background="Transparent">
+       <Track x:Name="PART_Track">
+        <Track.DecreaseRepeatButton>
+         <RepeatButton Focusable="False" Command="Slider.DecreaseLarge" Background="{DynamicResource Accent}" Template="{StaticResource TrackFill}"/>
+        </Track.DecreaseRepeatButton>
+        <Track.Thumb>
+         <Thumb Width="14" Height="14">
+          <Thumb.Template>
+           <ControlTemplate TargetType="Thumb">
+            <Ellipse Width="13" Height="13" Fill="{DynamicResource Gold}" Stroke="{DynamicResource Card}" StrokeThickness="2"/>
+           </ControlTemplate>
+          </Thumb.Template>
+         </Thumb>
+        </Track.Thumb>
+        <Track.IncreaseRepeatButton>
+         <RepeatButton Focusable="False" Command="Slider.IncreaseLarge" Background="{DynamicResource Line}" Template="{StaticResource TrackFill}"/>
+        </Track.IncreaseRepeatButton>
+       </Track>
+      </Border>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <Style TargetType="ComboBox">
+   <Setter Property="MinHeight" Value="32"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="Background" Value="{DynamicResource Soft}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="MaxDropDownHeight" Value="380"/>
+   <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+   <Setter Property="ItemContainerStyle">
+    <Setter.Value>
+     <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Padding" Value="9,6"/>
+      <Setter Property="Template">
+       <Setter.Value>
+        <ControlTemplate TargetType="ComboBoxItem">
+         <Border x:Name="Row" CornerRadius="4" Padding="{TemplateBinding Padding}" Background="Transparent">
+          <ContentPresenter/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsHighlighted" Value="True">
+           <Setter TargetName="Row" Property="Background" Value="{DynamicResource Soft}"/>
+          </Trigger>
+          <Trigger Property="IsSelected" Value="True">
+           <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Gold}"/>
+           <Setter TargetName="Row" Property="BorderThickness" Value="2,0,0,0"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+           <Setter Property="Opacity" Value="0.45"/>
+          </Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Setter.Value>
+      </Setter>
+     </Style>
+    </Setter.Value>
+   </Setter>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ComboBox">
+      <Grid>
+       <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+        <ToggleButton.Template>
+         <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Field" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6"/>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True">
+            <Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Gold}"/>
+           </Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </ToggleButton.Template>
+       </ToggleButton>
+       <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="6,1,28,1" MinHeight="0" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center"/>
+       <ContentPresenter x:Name="SelectionDisplay" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}" Margin="10,0,26,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+       <Path Margin="0,0,10,0" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M 0 0 L 4 4 L 8 0" Stroke="{DynamicResource Gold}" StrokeThickness="1.5" IsHitTestVisible="False"/>
+       <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+        <Border Margin="0,3,0,0" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Padding="4" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Gold}" BorderThickness="1" CornerRadius="6">
+         <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+         </ScrollViewer>
+        </Border>
+       </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsEditable" Value="True">
+        <Setter TargetName="SelectionDisplay" Property="Visibility" Value="Collapsed"/>
+        <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Opacity" Value="0.48"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <Style TargetType="TextBox">
+   <Setter Property="MinHeight" Value="32"/>
+   <Setter Property="Background" Value="{DynamicResource Soft}"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Padding" Value="9,3"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="TextBox">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+       <ScrollViewer x:Name="PART_ContentHost" Margin="2,0"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Gold}"/>
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Cursor" Value="Hand"/>
+  </Style>
  </Window.Resources>
- <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
- <Border Background="{DynamicResource Rail}"><DockPanel Margin="16,28,12,18" LastChildFill="False"><StackPanel DockPanel.Dock="Top"><TextBlock Text="副本练习室" Foreground="White" FontWeight="Bold" FontSize="20" Margin="5,0,0,28"/><Button x:Name="PracticeTab" Content="练习控制" Click="Navigate" Tag="0"/><Button x:Name="MeterTab" Content="伤害统计" Click="Navigate" Tag="1"/><Button x:Name="SetupTab" Content="安装与设置" Click="Navigate" Tag="2"/></StackPanel><StackPanel DockPanel.Dock="Bottom"><TextBlock Text="界面配色" Foreground="#D8E1EA" Margin="4,0,0,6"/><ComboBox x:Name="Theme" SelectionChanged="ThemeChanged"><ComboBoxItem>深海青</ComboBoxItem><ComboBoxItem>晨雾白</ComboBoxItem><ComboBoxItem>暮紫</ComboBoxItem></ComboBox></StackPanel></DockPanel></Border>
- <DockPanel Grid.Column="1" Margin="24,18,24,14"><Grid DockPanel.Dock="Top" Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="TitleText" Text="练习控制" FontSize="29" FontWeight="Bold"/><Button Grid.Column="1" x:Name="Connection" Click="Reconnect" ToolTip="重新检查与游戏插件的连接"/></Grid>
- <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="1,9,1,0"><TextBlock x:Name="Notice" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis"/></Border>
- <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Grid Margin="0,0,7,2">
- <StackPanel x:Name="Practice"><Border Style="{StaticResource PanelCard}"><StackPanel><TextBlock Text="副本与阶段" Style="{StaticResource Head}"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.35*"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="副本" Style="{StaticResource Caption}"/><ComboBox x:Name="Duty" SelectionChanged="DutyChanged"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="起始阶段" Style="{StaticResource Caption}"/><ComboBox x:Name="Phase"/></StackPanel></Grid><TextBlock x:Name="RunState" Style="{StaticResource Caption}"/><WrapPanel><Button x:Name="Enter" Content="进入场地" Tag="enter" Click="Command"/><Button x:Name="Start" Content="开始练习" Tag="start" Click="Command" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/><Button x:Name="Jump" Content="跳至阶段" Tag="jump" Click="Command"/><Button x:Name="Restart" Content="重开本段" Tag="restart" Click="Command"/><Button x:Name="Leave" Content="退出练习" Tag="leave" Click="Command"/></WrapPanel></StackPanel></Border>
- <Border Style="{StaticResource PanelCard}"><StackPanel><TextBlock Text="主控角色" Style="{StaticResource Head}"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="练习职业" Style="{StaticResource Caption}"/><ComboBox x:Name="Job"/><Button x:Name="SetJob" Content="切换职业" Tag="setPracticeJob" Click="Command" HorizontalAlignment="Left"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="小队位置" Style="{StaticResource Caption}"/><ComboBox x:Name="Role"/><Button x:Name="SetRole" Content="应用位置" Tag="setPlayerRole" Click="Command" HorizontalAlignment="Left"/></StackPanel></Grid><TextBlock x:Name="SummonerEntryHint" Style="{StaticResource Caption}" Visibility="Collapsed"/><Separator Margin="0,8"/><TextBlock Text="练习显示名" Style="{StaticResource Caption}"/><TextBox x:Name="Alias" MaxLength="31"/><WrapPanel><CheckBox x:Name="Outfit" Content="拉拉菲尔职业装" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="0,0,16,0"/><Button x:Name="ApplyLook" Content="应用角色显示" Tag="setPresentation" Click="Command"/></WrapPanel><TextBlock x:Name="LookState" Style="{StaticResource Caption}"/></StackPanel></Border>
- <Border Style="{StaticResource PanelCard}"><StackPanel><TextBlock Text="练习选项" Style="{StaticResource Head}"/><WrapPanel><Button x:Name="God" Tag="setInvincible" Click="Command"/><Button x:Name="Autoplay" Tag="setPlayerAi" Click="Command"/><Button Content="打开 DPS 悬浮窗" Click="ShowOverlay"/></WrapPanel></StackPanel></Border></StackPanel>
- <StackPanel x:Name="MeterPage" Visibility="Collapsed"><Border Style="{StaticResource PanelCard}"><StackPanel><DockPanel><Button DockPanel.Dock="Right" Content="悬浮显示" Click="ShowOverlay"/><TextBlock Text="小队伤害" Style="{StaticResource Head}"/></DockPanel><TextBlock x:Name="MeterSummary" FontSize="22" Margin="0,5"/><TextBlock Text="按当前阶段实际扣血统计。秒伤从首次有效伤害计时，极限技单列。" Style="{StaticResource Caption}"/><StackPanel x:Name="Rows"/></StackPanel></Border></StackPanel>
- <StackPanel x:Name="SetupPage" Visibility="Collapsed"><Border Style="{StaticResource PanelCard}"><StackPanel><TextBlock Text="安装练习环境" Style="{StaticResource Head}"/><TextBlock Text="选择客户端 game 文件夹中的 ffxiv_dx11.exe。控制台按游戏版本查找适配包，校验并安装练习插件和缺少的卫月组件。" Style="{StaticResource Caption}"/><TextBlock Text="国服游戏客户端" Style="{StaticResource Caption}"/><DockPanel><Button DockPanel.Dock="Right" Content="选择文件" Click="BrowseGame"/><TextBox x:Name="GamePath" VerticalAlignment="Center"/></DockPanel><TextBlock Text="发布者更新源（HTTPS 目录，留空使用默认源）" Style="{StaticResource Caption}"/><TextBox x:Name="UpdateSource"/><TextBlock Text="配套插件包下载地址（可留空）" Style="{StaticResource Caption}"/><TextBox x:Name="PluginUrl"/><CheckBox x:Name="InstallLooks" IsChecked="True" Foreground="{DynamicResource Ink}" Margin="0,8" Content="安装职业装支持（Glamourer 和 Penumbra）"/><WrapPanel><Button x:Name="Install" Content="一键检查并更新" Click="InstallClicked" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/><Button Content="打开练习登录" Click="PracticeLogin"/><Button Content="创建桌面练习入口" Click="CreateLoginShortcut"/><Button Content="复制国服启动器官网" Click="OpenLauncher"/></WrapPanel><TextBlock x:Name="InstallStatus" Style="{StaticResource Caption}"/><TextBlock Text="国服启动器需要 x64 .NET 10 桌面运行时。首次登录请启用卫月。职业装需要启用 Glamourer 和 Penumbra。请从桌面练习入口登录，它会选择已安装的匹配版本。" Style="{StaticResource Caption}"/></StackPanel></Border></StackPanel>
- </Grid></ScrollViewer></DockPanel></Grid></Window>
+
+ <Grid>
+  <Grid.ColumnDefinitions>
+   <ColumnDefinition Width="184"/>
+   <ColumnDefinition Width="*"/>
+  </Grid.ColumnDefinitions>
+
+  <!-- Left Navigation Rail -->
+  <Border Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+   <DockPanel Margin="13,16,13,14" LastChildFill="False">
+    <StackPanel DockPanel.Dock="Top">
+     <Grid Margin="2,0,0,12">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <Grid Width="40" Height="40" Margin="0,0,9,0">
+       <Border CornerRadius="10" BorderBrush="#E5C072" BorderThickness="1.5">
+        <Border.Background>
+         <ImageBrush ImageSource="/MoniqiConsole;component/UiIcons/tataru_avatar.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Border.Background>
+       </Border>
+       <Ellipse x:Name="TataruOnlineDot" Width="10" Height="10" Fill="#7D8696" Stroke="#11100E" StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1"/>
+      </Grid>
+      <TextBlock Grid.Column="1" Text="塔塔露帮手" Foreground="#F9F4EB" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+     </Grid>
+
+     <Border Height="1" Background="#2EEAC374" Margin="2,0,2,10"/>
+
+     <Button x:Name="PracticeTab" Style="{StaticResource NavButton}" Click="Navigate" Tag="0"/>
+     <Button x:Name="MeterTab" Style="{StaticResource NavButton}" Click="Navigate" Tag="1"/>
+     <Button x:Name="RoomsTab" Style="{StaticResource NavButton}" Click="Navigate" Tag="3"/>
+     <Button x:Name="SetupTab" Style="{StaticResource NavButton}" Click="Navigate" Tag="2"/>
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom">
+     <Border Background="#19FFFFFF" BorderBrush="#33EAC374" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,10">
+      <Grid>
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+       </Grid.ColumnDefinitions>
+       <Image x:Name="RailJobIcon" Width="24" Height="24" Margin="0,0,8,0" Visibility="Collapsed" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <TextBlock x:Name="RailSummary" Text="未连接" Foreground="#F3EFE8" FontSize="12.5" FontWeight="SemiBold"/>
+        <TextBlock x:Name="RailSubSummary" Text="进入旅馆后自动连接" Foreground="#B3A795" FontSize="11" Margin="0,1,0,0"/>
+       </StackPanel>
+      </Grid>
+     </Border>
+
+     <TextBlock Text="配色主题" Foreground="#BDB2A1" FontSize="11.5" FontWeight="SemiBold" Margin="2,0,0,4"/>
+     <ComboBox x:Name="Theme" SelectionChanged="ThemeChanged" MinHeight="30">
+      <ComboBoxItem>暖金</ComboBoxItem>
+      <ComboBoxItem>黑金</ComboBoxItem>
+      <ComboBoxItem>深蓝</ComboBoxItem>
+      <ComboBoxItem>浅色</ComboBoxItem>
+     </ComboBox>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+
+  <!-- Main Content Shell -->
+  <DockPanel Grid.Column="1" Margin="16,12,16,10">
+   <!-- Top Header -->
+   <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="13,7" Margin="0,0,0,11">
+    <Grid>
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+     </Grid.ColumnDefinitions>
+     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Image x:Name="TitleIcon" Width="20" Height="20" Source="/MoniqiConsole;component/UiIcons/nav_cockpit.png" Margin="0,0,7,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <TextBlock x:Name="TitleText" Text="副本练习" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+
+      <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center">
+       <TextBlock x:Name="HudBadge" Text="等待连接" FontSize="12" Foreground="{DynamicResource Gold}" FontWeight="SemiBold"/>
+      </Border>
+
+      <Border x:Name="HudLbBorder" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Image Width="13" Height="13" Source="/MoniqiConsole;component/UiIcons/nav_meter.png" Margin="0,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <TextBlock x:Name="HudLb" Text="LB 0/3" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,6,0"/>
+        <ProgressBar x:Name="LbBar1" Width="22" Height="5" Minimum="0" Maximum="10000" BorderThickness="0" Background="#25FFFFFF" Foreground="#E6BE6A" Margin="0,0,2,0"/>
+        <ProgressBar x:Name="LbBar2" Width="22" Height="5" Minimum="0" Maximum="10000" BorderThickness="0" Background="#25FFFFFF" Foreground="#E6BE6A" Margin="0,0,2,0"/>
+        <ProgressBar x:Name="LbBar3" Width="22" Height="5" Minimum="0" Maximum="10000" BorderThickness="0" Background="#25FFFFFF" Foreground="#F5D376"/>
+       </StackPanel>
+      </Border>
+
+      <Button x:Name="HudSpeedButton" Style="{StaticResource PillButton}" Margin="8,0,0,0" Padding="8,3" Click="ResetSpeedClicked" ToolTip="点击恢复 1.0x 原速">
+       <StackPanel Orientation="Horizontal">
+        <Image Width="13" Height="13" Source="/MoniqiConsole;component/UiIcons/ic_speed.png" Margin="0,0,4,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <TextBlock x:Name="HudSpeedText" Text="1.00x" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" FontWeight="SemiBold"/>
+       </StackPanel>
+      </Button>
+     </WrapPanel>
+
+     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+      <ComboBox x:Name="GameInstance" MinWidth="130" Margin="0,0,7,0" ToolTip="选择游戏进程" SelectionChanged="GameSelected"/>
+      <Button x:Name="Connection" Margin="0" Padding="10,5" Click="Reconnect" ToolTip="点击重新连接"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+
+   <!-- Bottom Status Ribbon -->
+   <Border DockPanel.Dock="Bottom" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12,5" Margin="0,8,0,0">
+    <Grid>
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+     </Grid.ColumnDefinitions>
+     <TextBlock x:Name="Notice" Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+    </Grid>
+   </Border>
+
+   <!-- Page Viewport -->
+   <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="0,0,4,2">
+
+     <!-- PAGE 0: Practice -->
+     <Grid x:Name="Practice">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition x:Name="CockpitLeftColumn" Width="1.12*"/>
+       <ColumnDefinition x:Name="CockpitGapColumn" Width="13"/>
+       <ColumnDefinition x:Name="CockpitRightColumn" Width="1*"/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto"/>
+       <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <!-- Left Column: Duty Entry + Switches -->
+      <StackPanel x:Name="CockpitLeft" Grid.Column="0" Grid.Row="0">
+
+       <!-- Card 1: Duty & Stage -->
+       <Border Style="{StaticResource PanelCard}" Padding="14">
+        <StackPanel>
+         <!-- Raid Banner -->
+         <Border Height="74" CornerRadius="8" BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="0,0,0,11">
+          <Border.Background>
+           <ImageBrush x:Name="DutyBannerBrush" ImageSource="/MoniqiConsole;component/UiIcons/banner_dsr.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+          </Border.Background>
+          <Border CornerRadius="7">
+           <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.2">
+             <GradientStop Color="#DF0B0A09" Offset="0.0"/>
+             <GradientStop Color="#A40F0E0D" Offset="0.55"/>
+             <GradientStop Color="#5E0F0E0D" Offset="1.0"/>
+            </LinearGradientBrush>
+           </Border.Background>
+           <DockPanel Margin="13,9">
+            <StackPanel VerticalAlignment="Center">
+             <TextBlock x:Name="DutyBannerTitle" Text="幻想龙诗绝境战" Foreground="#FFFFFF" FontSize="18.5" FontWeight="Bold" Margin="0,0,0,4"/>
+             <Border Background="#AA1A1510" BorderBrush="#66EAC374" BorderThickness="1" CornerRadius="4" Padding="7,1.5" HorizontalAlignment="Left">
+              <TextBlock x:Name="DutySyncBadge" Text="Lv.90 · i605 同步" Foreground="#F2DEC0" FontSize="11"/>
+             </Border>
+            </StackPanel>
+           </DockPanel>
+          </Border>
+         </Border>
+
+         <!-- Duty & Entry Group -->
+         <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="1.05*"/>
+           <ColumnDefinition Width="10"/>
+           <ColumnDefinition Width="1*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+           <TextBlock Text="副本" Style="{StaticResource Caption}"/>
+           <ComboBox x:Name="Duty" SelectionChanged="DutyChanged"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="入口分组" Style="{StaticResource Caption}"/>
+           <ComboBox x:Name="PhaseGroup" SelectionChanged="DutyChanged" AutomationProperties.Name="入口类型"/>
+          </StackPanel>
+         </Grid>
+
+         <!-- Continuous Practice Option -->
+         <Border x:Name="EdenFullRow" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="9,5" Margin="0,0,0,8" Visibility="Collapsed">
+          <CheckBox x:Name="EdenFullCheck" Content="连续练习" Click="PracticeOptionClicked" ToolTip="启用绝伊甸 P1–P5 连续与分阶段练习"/>
+         </Border>
+
+         <!-- Phase & Strategy -->
+         <Grid Margin="0,0,0,9">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="1.3*"/>
+           <ColumnDefinition Width="10"/>
+           <ColumnDefinition Width="1*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+           <TextBlock Text="起始阶段" Style="{StaticResource Caption}"/>
+           <ComboBox x:Name="Phase" SelectionChanged="PhaseChanged"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="打法" Style="{StaticResource Caption}"/>
+           <ComboBox x:Name="Strategy"/>
+          </StackPanel>
+         </Grid>
+
+         <!-- Run Status -->
+         <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,9">
+          <TextBlock x:Name="RunState" Foreground="{DynamicResource Ink}" FontSize="12.5"/>
+         </Border>
+
+         <!-- Primary Duty Commands -->
+         <WrapPanel Margin="0,0,0,4">
+          <Button x:Name="Enter" Content="进入场地" Padding="11,6" Margin="0,2,5,2" Tag="enter" Click="Command"/>
+          <Button x:Name="Start" Style="{StaticResource PrimaryButton}" Content="▶ 开始" Padding="13,6" Margin="0,2,5,2" Tag="start" Click="Command"/>
+          <Button x:Name="Jump" Content="切阶段" Padding="10,6" Margin="0,2,5,2" Tag="jump" Click="Command"/>
+          <Button x:Name="Restart" Content="重开" Padding="10,6" Margin="0,2,5,2" Tag="restart" Click="Command"/>
+          <Button x:Name="ResetRun" Content="返回准备" Padding="10,6" Margin="0,2,5,2" Tag="reset" Click="Command" ToolTip="结束本轮并返回场地准备状态"/>
+          <Button x:Name="Leave" Content="退出" Padding="10,6" Margin="0,2,0,2" Tag="leave" Click="Command" ToolTip="退出模拟场地并返回旅馆"/>
+         </WrapPanel>
+
+         <!-- Folded Optional Seed Control -->
+         <Expander Header="固定种子（选填）" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,4,0,0" IsExpanded="False">
+          <Grid Margin="0,6,0,0">
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="110"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+           </Grid.ColumnDefinitions>
+           <CheckBox x:Name="FixedSeedCheck" Content="固定种子" Margin="0,0,8,0" Click="SeedModeChanged"/>
+           <TextBox x:Name="SeedInput" Grid.Column="1" FontFamily="Consolas, Microsoft YaHei UI" MaxLength="10" Text="2026" TextChanged="SeedInputChanged"/>
+           <Button x:Name="LockLastSeedBtn" Grid.Column="2" Margin="6,0,0,0" Padding="9,5" Content="锁定本轮" Click="LockLastSeedClicked" ToolTip="锁定当前轮次的随机种子"/>
+          </Grid>
+         </Expander>
+        </StackPanel>
+       </Border>
+
+       <!-- Card 2: Essential Switches & Speed -->
+       <Border Style="{StaticResource PanelCard}">
+        <StackPanel>
+         <DockPanel Margin="0,0,0,8">
+          <TextBlock Text="辅助开关" Style="{StaticResource Head}"/>
+         </DockPanel>
+
+         <UniformGrid Columns="2" Margin="0,0,0,10">
+          <Button x:Name="Autoplay" Tag="setPlayerAi" Click="Command" HorizontalContentAlignment="Stretch" Padding="10,7" ToolTip="由 AI 接管主控角色走位与输出"/>
+          <Button x:Name="CasterMobileCast" Tag="setCasterMobileCast" Click="Command" HorizontalContentAlignment="Stretch" Padding="10,7" ToolTip="允许法系 AI 移动期间继续读条施法"/>
+          <Button x:Name="God" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="10,7" ToolTip="致死伤害免死"/>
+          <Button x:Name="Teaching" Tag="setTeaching" Click="Command" HorizontalContentAlignment="Stretch" Padding="10,7" ToolTip="场地内显示安全点与机制指引"/>
+          <Button x:Name="Briefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="10,7" ToolTip="仅已编写机制简述的场景会在聊天栏打印提示，不影响场地指引。"/>
+          <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" Text="仅已编写机制简述的场景会在聊天栏打印提示。"/>
+         </UniformGrid>
+
+         <DockPanel Margin="0,0,0,4">
+          <TextBlock x:Name="SpeedValueText" DockPanel.Dock="Right" Text="1.00x" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Gold}"/>
+          <StackPanel Orientation="Horizontal">
+           <TextBlock Text="练习倍速" FontSize="13" FontWeight="SemiBold" Margin="0,0,8,0"/>
+           <Button Style="{StaticResource PillButton}" Content="0.5x" Tag="0.5" Click="SpeedPresetClicked"/>
+           <Button Style="{StaticResource PillButton}" Content="0.75x" Tag="0.75" Click="SpeedPresetClicked"/>
+           <Button Style="{StaticResource PillButton}" Content="1.0x" Tag="1.0" Click="SpeedPresetClicked"/>
+           <Button Style="{StaticResource PillButton}" Content="1.5x" Tag="1.5" Click="SpeedPresetClicked"/>
+           <Button Style="{StaticResource PillButton}" Content="2.0x" Tag="2.0" Click="SpeedPresetClicked"/>
+          </StackPanel>
+         </DockPanel>
+         <Slider x:Name="SpeedSlider" Style="{StaticResource TacticalSlider}" Minimum="0.20" Maximum="3.00" Value="1.00" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedSliderValueChanged" PreviewMouseLeftButtonUp="SpeedSliderCommitted" LostKeyboardFocus="SpeedSliderCommitted"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+
+      <!-- Right Column: Player Role + Party -->
+      <StackPanel x:Name="CockpitRight" Grid.Column="2" Grid.Row="0">
+
+       <!-- Card 3: Player Job & Seat -->
+       <Border Style="{StaticResource PanelCard}">
+        <StackPanel>
+         <TextBlock Text="角色与站位" Style="{StaticResource Head}" Margin="0,0,0,8"/>
+
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="1.25*"/>
+           <ColumnDefinition Width="10"/>
+           <ColumnDefinition Width="1*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+           <TextBlock Text="职业" Style="{StaticResource Caption}"/>
+           <ComboBox x:Name="Job" ItemTemplate="{StaticResource JobOptionTemplate}"/>
+           <Button x:Name="SetJob" Content="切换职业" Tag="setPracticeJob" Click="Command" HorizontalAlignment="Stretch" Margin="0,6,0,0"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="站位" Style="{StaticResource Caption}"/>
+           <ComboBox x:Name="Role"/>
+           <Button x:Name="SetRole" Content="应用站位" Tag="setPlayerRole" Click="Command" HorizontalAlignment="Stretch" Margin="0,6,0,0"/>
+          </StackPanel>
+         </Grid>
+
+         <TextBlock x:Name="EdenJobHint" Style="{StaticResource Caption}" Visibility="Collapsed" Margin="0,7,0,0"
+                    Text="绝伊甸需使用 100 级职业进场。"/>
+         <TextBlock x:Name="SummonerEntryHint" Style="{StaticResource Caption}" Foreground="{DynamicResource Gold}" Visibility="Collapsed" Margin="0,5,0,0"/>
+
+         <Border Height="1" Background="{DynamicResource Line}" Margin="0,10,0,6"/>
+
+         <Expander Header="同步属性" Foreground="{DynamicResource Muted}" FontSize="12" IsExpanded="False">
+          <StackPanel Margin="0,7,0,0">
+           <TextBlock x:Name="ProfileScopeText" Text="进场后显示同步属性" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+           <UniformGrid Columns="4">
+            <Border Style="{StaticResource StatChip}">
+             <StackPanel>
+              <TextBlock Text="等级/武器" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatLevelWd" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}">
+             <StackPanel>
+              <TextBlock Text="主属性" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatMain" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}">
+             <StackPanel>
+              <TextBlock Text="体力" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatHp" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}" Margin="0,0,0,5">
+             <StackPanel>
+              <TextBlock Text="暴击" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatCrit" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}" Margin="0,0,5,0">
+             <StackPanel>
+              <TextBlock Text="直击" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatDh" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}" Margin="0,0,5,0">
+             <StackPanel>
+              <TextBlock Text="信念" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatDet" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}" Margin="0,0,5,0">
+             <StackPanel>
+              <TextBlock Text="技速/咏速" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatSpeed" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatChip}" Margin="0">
+             <StackPanel>
+              <TextBlock Text="坚韧" Style="{StaticResource StatLabel}" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="StatTenacity" Text="—" Style="{StaticResource StatValue}"/>
+             </StackPanel>
+            </Border>
+           </UniformGrid>
+          </StackPanel>
+         </Expander>
+
+         <Expander Header="角色外观" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,5,0,0" IsExpanded="False">
+          <StackPanel Margin="0,7,0,0">
+           <Grid>
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="*"/>
+             <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="Alias" MaxLength="31" ToolTip="本地显示名"/>
+            <Button x:Name="ApplyLook" Grid.Column="1" Content="应用" Tag="setPresentation" Click="Command" Margin="8,0,0,0"/>
+           </Grid>
+           <CheckBox x:Name="Outfit" Margin="0,7,0,3"><TextBlock Text="本地职业装（仅练习期间替换五件防具外观，保留种族和武器）" TextWrapping="Wrap"/></CheckBox>
+           <TextBlock Text="练习名同步头顶和小队列表" Style="{StaticResource Caption}"/>
+           <TextBlock x:Name="LookState" Style="{StaticResource Caption}"/>
+          </StackPanel>
+         </Expander>
+        </StackPanel>
+       </Border>
+
+       <!-- Card 4: 8-Person Party Formation -->
+       <Border x:Name="FormationCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+        <StackPanel>
+         <DockPanel Margin="0,0,0,7">
+          <TextBlock Text="小队阵容" Style="{StaticResource Head}"/>
+          <Button x:Name="ApplyFormation" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="保存阵容" Padding="11,5" Margin="0" Click="SaveFormation"/>
+         </DockPanel>
+
+         <WrapPanel Margin="0,0,0,7">
+          <TextBlock Text="预设：" Style="{StaticResource StatLabel}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <Button x:Name="PresetStandardBtn" Style="{StaticResource PillButton}" Content="标准野队" Tag="standard" Click="ApplyFormationPreset"/>
+          <Button x:Name="PresetDualCasterBtn" Style="{StaticResource PillButton}" Content="双法系" Tag="dualcaster" Click="ApplyFormationPreset"/>
+          <Button x:Name="PresetHighMobilityBtn" Style="{StaticResource PillButton}" Content="高机动" Tag="mobility" Click="ApplyFormationPreset"/>
+         </WrapPanel>
+
+         <UniformGrid x:Name="FormationSeats" Columns="2"/>
+
+         <Grid Margin="0,3,0,0">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="Auto"/>
+           <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="舞伴：" Style="{StaticResource Caption}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+          <ComboBox x:Name="FormationPartner" Grid.Column="1" VerticalAlignment="Center"/>
+         </Grid>
+        </StackPanel>
+       </Border>
+
+       <!-- Card 5: Live Party Vitals & Bot AI -->
+       <Border x:Name="LivePartyCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+        <StackPanel>
+         <DockPanel Margin="0,0,0,8">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+           <Button x:Name="AllBotsAiOnBtn" Style="{StaticResource PillButton}" Content="全开 AI" Tag="on" Click="SetAllBotsAiClicked"/>
+           <Button x:Name="AllBotsAiOffBtn" Style="{StaticResource PillButton}" Margin="0,2,0,2" Content="暂停 AI" Tag="off" Click="SetAllBotsAiClicked"/>
+          </StackPanel>
+          <TextBlock Text="队员状态" Style="{StaticResource Head}"/>
+         </DockPanel>
+         <StackPanel x:Name="LivePartyRows"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+     </Grid>
 
 
+     <!-- PAGE 3: Multiplayer Rooms -->
+     <StackPanel x:Name="RoomsPage" Visibility="Collapsed">
+      <Border Style="{StaticResource PanelCard}">
+       <StackPanel>
+        <TextBlock x:Name="RoomStatus" Style="{StaticResource Head}" Margin="0,0,0,4"/>
+        <TextBlock x:Name="RoomDetail" Style="{StaticResource Caption}"/>
+        <DockPanel Margin="0,6,0,0">
+         <Button x:Name="RoomBriefing" Width="184" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="10,7"/>
+         <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0" Text="仅对本人生效。只有已编写机制简述的场景会在聊天栏打印提示。"/>
+        </DockPanel>
+        <DockPanel Margin="0,6,0,4">
+         <Button DockPanel.Dock="Right" Content="查看上局统计" Click="Navigate" Tag="1" Margin="8,0,0,0"/>
+         <TextBlock x:Name="RoomLastRun" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <Grid x:Name="RoomSetup" Margin="0,8,0,0">
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="12"/>
+          <ColumnDefinition Width="*"/>
+         </Grid.ColumnDefinitions>
+         <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="13,11">
+          <StackPanel>
+           <TextBlock Text="创建房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,8"/>
+           <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="1.6*"/>
+             <ColumnDefinition Width="8"/>
+             <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+             <TextBlock Text="IP 地址" Style="{StaticResource Caption}"/>
+             <TextBox x:Name="RoomAddress" MaxLength="32"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+             <TextBlock Text="端口" Style="{StaticResource Caption}"/>
+             <TextBox x:Name="RoomPort" MaxLength="5"/>
+            </StackPanel>
+           </Grid>
+           <Button x:Name="CreateRoom" Style="{StaticResource PrimaryButton}" Content="创建房间" Tag="createRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+          </StackPanel>
+         </Border>
+
+         <Border Grid.Column="2" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="13,11">
+          <StackPanel>
+           <TextBlock Text="加入房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,8"/>
+           <TextBlock Text="邀请码" Style="{StaticResource Caption}"/>
+           <TextBox x:Name="PeerInvite" MaxLength="96" Margin="0,0,0,10"/>
+           <Button x:Name="JoinRoom" Content="加入房间" Tag="joinRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+          </StackPanel>
+         </Border>
+        </Grid>
+
+        <StackPanel x:Name="HostInvitation" Margin="0,10,0,0">
+         <TextBlock Text="房间邀请码" Style="{StaticResource Caption}"/>
+         <DockPanel>
+          <Button DockPanel.Dock="Right" x:Name="CopyInvite" Style="{StaticResource PrimaryButton}" Content="复制" Click="CopyRoomInvite" Margin="8,0,0,0"/>
+          <TextBox x:Name="FullInvite" IsReadOnly="True" FontFamily="Consolas, Microsoft YaHei UI"/>
+         </DockPanel>
+        </StackPanel>
+
+        <TextBlock x:Name="RoomMembers" Margin="0,10,0,6" FontWeight="SemiBold"/>
+        <StackPanel x:Name="RoomPartyActions">
+         <WrapPanel Margin="0,4">
+          <ComboBox x:Name="RoomJob" MinWidth="160" Margin="0,0,8,0"/>
+          <Button x:Name="ApplyRoomJob" Content="确定职业" Tag="roomJob" Click="RoomCommand"/>
+          <TextBlock x:Name="RoomJobLabel" Style="{StaticResource Caption}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+         </WrapPanel>
+         <WrapPanel Margin="0,4">
+          <TextBlock Text="站位：" Style="{StaticResource Caption}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+          <ComboBox x:Name="RoomSeat" MinWidth="140" Margin="0,0,8,0"/>
+          <Button x:Name="TakeSeat" Content="锁定位置" Tag="roomSeat" Click="RoomCommand"/>
+         </WrapPanel>
+         <WrapPanel x:Name="RoomHostActions" Margin="0,6,0,4">
+          <ComboBox x:Name="RoomScenario" MinWidth="220" MaxWidth="380" Margin="0,0,8,0"/>
+          <Button x:Name="RoomStart" Style="{StaticResource PrimaryButton}" Content="▶ 开始" Tag="roomStart" Click="RoomCommand"/>
+          <Button x:Name="RoomStop" Content="停止" Tag="roomStop" Click="RoomCommand"/>
+         </WrapPanel>
+        </StackPanel>
+        <WrapPanel Margin="0,8,0,0">
+         <Button x:Name="LeaveRoom" Tag="leaveRoom" Click="RoomCommand"/>
+         <Button x:Name="Rooms" Content="游戏内房间面板" Tag="openRooms" Click="Command"/>
+        </WrapPanel>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+
+     <!-- Last completed attempt -->
+     <StackPanel x:Name="MeterPage" Visibility="Collapsed">
+      <Border Style="{StaticResource PanelCard}">
+       <StackPanel>
+        <DockPanel>
+         <Button DockPanel.Dock="Right" x:Name="LogToggle" Style="{StaticResource PrimaryButton}" Content="Logs · 战斗记录" Click="ToggleRunLogs" Margin="8,0,0,0" VerticalAlignment="Top"/>
+         <TextBlock x:Name="RunTitle" Style="{StaticResource Head}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock x:Name="RunSummary" Foreground="{DynamicResource Gold}" FontWeight="Bold" FontSize="16" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <TextBlock x:Name="RunAdvice" Margin="0,4,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="RunTotals" Style="{StaticResource Caption}" Margin="0,6,0,0"/>
+       </StackPanel>
+      </Border>
+      <Border x:Name="RunLogPanel" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+       <StackPanel>
+        <TextBlock Text="Logs · 本次练习近期记录" Style="{StaticResource Head}"/>
+        <TextBlock x:Name="LogCount" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
+        <Grid Margin="0,6,0,6">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <ComboBox x:Name="LogSource" AutomationProperties.Name="筛选来源" SelectionChanged="FilterRunLogs"/>
+         <TextBox Grid.Column="1" x:Name="LogSearch" Margin="6,0" AutomationProperties.Name="搜索时间、技能、来源、目标或伤害" ToolTip="搜索时间、技能、来源、目标或伤害" TextChanged="FilterRunLogs"/>
+         <Button Grid.Column="2" Content="清空" Click="ClearLogFilters" Margin="0"/>
+        </Grid>
+        <TextBlock Text="时间 · 类型 · 来源 → 目标 · 技能 · 伤害　可搜索，点击查看详情。" Style="{StaticResource Caption}"/>
+        <TextBlock x:Name="LogDetail" TextWrapping="Wrap" Foreground="{DynamicResource Gold}" Margin="0,6,0,0"/>
+        <StackPanel x:Name="LogLines"/>
+        <WrapPanel x:Name="LogPaging" HorizontalAlignment="Center">
+         <Button x:Name="LogPrev" Content="上一页" Click="ChangeLogPage"/>
+         <TextBlock x:Name="LogPageLabel" VerticalAlignment="Center" Margin="6,0,12,0"/>
+         <Button x:Name="LogNext" Content="下一页" Click="ChangeLogPage"/>
+        </WrapPanel>
+       </StackPanel>
+      </Border>
+      <Border x:Name="RunSeatPanel" Style="{StaticResource PanelCard}">
+       <StackPanel>
+        <TextBlock Text="八席 Logs · 输出与改进" Style="{StaticResource Head}"/>
+        <TextBlock Text="本地参考（非官方 FFLogs）· 最多保留 256 局匿名结算。同副本、同起止阶段、同职业、同结局、时长 ±5%，本人和其他席分组，历史同组重复职业排除。首局显示 DPS，1–4 局对比中位数，满 5 局显示本地百分位。色条相对最高总伤，贡献为伤害占比。" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
+        <StackPanel x:Name="Rows" Margin="0,6,0,0"/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+     <!-- PAGE 2: Environment & Settings -->
+     <StackPanel x:Name="SetupPage" Visibility="Collapsed">
+      <!-- Card 1: Client Deployment -->
+      <Border Style="{StaticResource PanelCard}">
+       <StackPanel>
+        <Grid Margin="0,0,0,10">
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+         </Grid.ColumnDefinitions>
+         <Image Width="50" Height="62" Source="/MoniqiConsole;component/UiIcons/tataru_portrait.png" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+         <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="客户端与组件部署" Style="{StaticResource Head}" Margin="0,0,0,3"/>
+          <TextBlock Text="选择国服 ffxiv_dx11.exe，自动安装卫月与练习插件。" Style="{StaticResource Caption}"/>
+         </StackPanel>
+        </Grid>
+
+        <TextBlock Text="游戏路径 (ffxiv_dx11.exe)" Style="{StaticResource Caption}"/>
+        <DockPanel Margin="0,0,0,8">
+         <Button DockPanel.Dock="Right" Content="浏览…" Click="BrowseGame" Margin="8,0,0,0"/>
+         <TextBox x:Name="GamePath"/>
+        </DockPanel>
+
+
+        <WrapPanel>
+         <Button x:Name="Install" Style="{StaticResource PrimaryButton}" Content="一键检查更新" Click="InstallClicked"/>
+         <Button Content="练习登录" Click="PracticeLogin"/>
+         <Button x:Name="LocalLogin" Content="免登录启动" Click="LocalLoginClicked"/>
+         <Button Content="桌面快捷方式" Click="CreateLoginShortcut"/>
+         <Button Content="启动器官网" Click="OpenLauncher"/>
+        </WrapPanel>
+
+        <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,10,0,6">
+         <TextBlock x:Name="InstallStatus" Foreground="{DynamicResource Ink}" FontSize="12.5"/>
+        </Border>
+
+        <Expander Header="自定义更新源（选填）" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0" IsExpanded="False">
+         <Grid Margin="0,7,0,0">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*"/>
+           <ColumnDefinition Width="10"/>
+           <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+           <TextBlock Text="更新源（留空默认）" Style="{StaticResource Caption}"/>
+           <TextBox x:Name="UpdateSource"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="插件包地址（选填）" Style="{StaticResource Caption}"/>
+           <TextBox x:Name="PluginUrl"/>
+          </StackPanel>
+         </Grid>
+        </Expander>
+       </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource PanelCard}">
+       <StackPanel>
+        <DockPanel>
+         <Button x:Name="ReloadCactbotButton" DockPanel.Dock="Right" Content="重载 cactbot" Click="ReloadCactbot" Padding="8,3" Margin="6,0,0,0" FontSize="12"/>
+         <TextBlock Text="ACT / Cactbot 联动" Style="{StaticResource Head}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+        <TextBlock Text="安装后请重载 cactbot，并在 raidboss 开启音频和语音。" Style="{StaticResource Caption}"/>
+        <TextBlock x:Name="ReloadCactbotStatus" Style="{StaticResource Caption}" Visibility="Collapsed"/>
+        <WrapPanel>
+         <CheckBox x:Name="SpeakLive" Content="Cactbot 语音播报" Click="ActChanged" Margin="0,0,16,6"/>
+         <CheckBox x:Name="ActTimeline" Content="同步时间轴" Click="ActChanged" Margin="0,0,16,6"/>
+         <CheckBox x:Name="ActMeter" Content="同步练习 DPS" Click="ActChanged"/>
+        </WrapPanel>
+        <TextBlock Text="ACT WebSocket 地址" Style="{StaticResource Caption}"/>
+        <TextBox x:Name="VoiceAddress" LostFocus="ActChanged"/>
+        <TextBlock Text="练习 DPS 使用独立悬浮窗，不写入 ACT 主表。" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,2"/>
+        <DockPanel>
+         <Button DockPanel.Dock="Right" Content="复制练习页地址" Click="CopyMeterAddress" Margin="8,0,0,0"/>
+         <ComboBox x:Name="ActStyle" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="440"
+                   AutomationProperties.Name="DPS 网页样式或自定义 HTTPS 地址" SelectionChanged="ActStyleSelected"
+                   LostKeyboardFocus="ActStyleCommitted" PreviewKeyDown="ActStyleKeyDown">
+          <ComboBox.ItemTemplate>
+           <DataTemplate>
+            <TextBlock>
+             <TextBlock.Style>
+              <Style TargetType="TextBlock">
+               <Setter Property="Text" Value="{Binding}"/>
+               <Style.Triggers>
+                <DataTrigger Binding="{Binding}" Value="ZeffUI"><Setter Property="Text" Value="ZeffUI（监控 · 无 DPS 订阅时回退）"/></DataTrigger>
+                <DataTrigger Binding="{Binding}" Value="kagerou"><Setter Property="Text" Value="Kagerou（实验 · 仅练习）"/></DataTrigger>
+                <DataTrigger Binding="{Binding}" Value="compact"><Setter Property="Text" Value="compact（紧凑列表 · 本地）"/></DataTrigger>
+                <DataTrigger Binding="{Binding}" Value="bars"><Setter Property="Text" Value="bars（本地条形 · 默认）"/></DataTrigger>
+                <DataTrigger Binding="{Binding}" Value="horizoverlay"><Setter Property="Text" Value="horizoverlay（在线）"/></DataTrigger>
+               </Style.Triggers>
+              </Style>
+             </TextBlock.Style>
+            </TextBlock>
+           </DataTemplate>
+          </ComboBox.ItemTemplate>
+         </ComboBox>
+        </DockPanel>
+        <TextBlock Text="首次使用请复制地址到 ACT 悬浮窗。练习中直接切换预设，无需重复复制。" Style="{StaticResource Caption}"/>
+        <TextBlock Text="仅粘贴可信 HTTPS 网页，按回车后重新复制地址。自定义页仅接收练习消息。" Style="{StaticResource Caption}"/>
+        <TextBlock Text="在线预设仅接收练习战斗统计，未连接时显示本地表。" Style="{StaticResource Caption}"/>
+        <TextBlock x:Name="CopyStatus" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="VoiceMode" Foreground="{DynamicResource Gold}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="OverlayStatus" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+       </StackPanel>
+      </Border>
+      <!-- Card 2: Simplified Advanced Runtime Options -->
+      <Border Style="{StaticResource PanelCard}">
+       <StackPanel>
+        <DockPanel Margin="0,0,0,8">
+         <TextBlock x:Name="AdvancedOptionsHint" DockPanel.Dock="Right" FontSize="11.5" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+         <TextBlock Text="高级运行选项" Style="{StaticResource Head}"/>
+        </DockPanel>
+
+        <StackPanel>
+         <CheckBox x:Name="SafeModeCheck" IsChecked="True" Margin="0,0,0,8" Click="PracticeOptionClicked"
+                   Content="屏蔽外部网络干扰包（推荐）"
+                   ToolTip="在练习场地内屏蔽正式服排本与小队变更干扰包；出站流量始终阻断"/>
+         <CheckBox x:Name="OpenOnInnCheck" IsChecked="True" Margin="0,0,0,8" Click="PracticeOptionClicked"
+                   Content="进入旅馆自动打开连接小窗"
+                   ToolTip="角色进入旅馆房间时自动弹出游戏内练习连接状态窗口"/>
+         <CheckBox x:Name="EventLoggingCheck" Margin="0,0,0,2" Click="PracticeOptionClicked"
+                   Content="记录本地诊断日志"
+                   ToolTip="输出机制与战斗结算日志，排查问题时开启"/>
+        </StackPanel>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+
+    </Grid>
+   </ScrollViewer>
+  </DockPanel>
+ </Grid>
+</Window>

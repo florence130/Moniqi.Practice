@@ -1,0 +1,49 @@
+{
+  "Scope": "P2 Ultimate End twelve original knight presentation identities and the original Helper25534release, preserving the existing rehearsal timeline and Boss geometry.",
+  "Reference": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "File": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+    "Facts": "UltimateEndLineup lists all12original BNpcBase/Name identities and bearings27,54,81,108,135,162,198,225,252,279,306,333at radius19, facing centre. SpawnUltimateEndKnights plays KnightAppear0x11D2on each. Source spawn159.24, raidwide167.81and retirement169.01establish relative offsets-8.57/+1.20.",
+    "SourceCorrection": "Sources/DSR/DSW2/DSW2Enums.cs distinguishes BossP225533visual from Helper25534raidwide. The old default BossKey on25534was wrong; the existing actual living party hit set and164.7hit remain, now owned by an actual233CHelper rather than a presentation knight or Thordan."
+  },
+  "LocalAssets": {
+    "Artifact": "Builds/DsrUltimateKnights20261026/local-asset-proof.json",
+    "GameVersion": "2026.10.06.0000.0000",
+    "Identities": "All12primary BNpc/name rows exist in current CNdata, ModelChara3268Type2/model1054.",
+    "Appearance": { "RowId": 4562, "Key": "mon_sp/[SKL_ID]/show/mon_sp002", "Path": "chara/action/mon_sp/d1054/show/mon_sp002.tmb", "Bytes": 754, "Sha256": "E48D6E308E154438361C6BE705E3059A2E12A4EE7DF3DA11A7128911E56CDCD7" },
+    "Limit": "Data/resource identity only, not native execution or pixels. The initial unexpanded SKL_ID path correctly returned absent; the actual typed model1054determines d1054."
+  },
+  "Implementation": {
+    "Rebase": "The current164.7raidwide anchor is unchanged. Only presentation spawn156.13and retirement165.90are derived from the fixed reference offsets. These are explicit rehearsal mappings, not measured server timestamps.",
+    "Ownership": "Twelve untargetable, EnemyListNever owned actors appear once. Each original entity now waits for Exists and IsModelReady before receiving its own4562timeline once; visibility is not a readiness requirement. No window extension or dead/expired/jumped owner replay occurs. They never enter Encounter.Actors, FriendlyCombatActors or the party hit set, and do not affect phase completion. Death does not allocate a replacement.",
+    "Preserved": "Actual original Thordan position, HP, targetability, cast choices and all rule geometry/RNG remain unchanged. Boss25532arrival/25533visual and its original north-side pose are not guessed or added.",
+    "Cleanup": "Known relative retirement, natural stage completion, jump, restart and leave despawn owned actors. Pure UltimateEndSceneSnapshot joins their entity/OID/name identities to existing generic native draw/timeline readbacks without replaying presentation.",
+    "ChainReadback": "DsrScenario.ChainSnapshot is a separate pure existing-state read: reference seed/time/phase, observed cached entity IDs, actual Pair/ChainBearing/position and pair distance. It adds no native call, goal calculation, movement or timer."
+  },
+  "Validation": {
+    "Artifact": "Builds/DsrUltimateKnights20261026/results/ultimate-knights-readonly-final.trx",
+    "Result": "70/70passed",
+    "NewCases": 13,
+    "Coverage": "11scene cases: two seeds for12identities/positions/facing/native4562single submissions, original233CHelper25534single release to living party only, untouched Boss state;8before/after jump/restart/leave/natural-transition cases;1dead-knight no replacement case.2pure active P1/P5chain snapshot identity/distance/no-control cases.57existing terminal-chain,eligibility,nativepresentation and actual-package24P7seed cases included."
+  },
+  "MeasuredPackage32Native": {
+    "Artifact": "Evidence/native-online/phase-readback-P2Thordan-20261026T0921348555745Z",
+    "Actors": "Sample044at156.41489 has12scene/native actors butReady0. Samples045at157.83382through051at165.75858 haveReady12/Model3268/radius19, with9visible and3hidden. Sample052at167.3044 has all retired. These are typed native actor/readiness states, not pixel acceptance.",
+    "Failure": "No4562appears in the actual native timeline/history. The former spawn-frame PlayActionTimeline occurred before asynchronous model readiness; actor allocation and native models do not prove the appearance animation played.",
+    "FixValidation": "Builds/DsrChainNavigation20261026/results/route-ready-movement-final.trx includes4new async-ready/offscreen-ready/expired/dead/jump cases alongside the original11scene cases. New native4562playback remains pending package33. Snapshot AppearanceSubmitted records a request, not actual playback."
+  },
+  "MeasuredPackage33NativePlayback": {
+    "Artifact": "Evidence/native-online/phase-readback-P2Thordan-20261026T0934155744043Z/ultimate-end-native-audit.json",
+    "Assembly": "606717A5E695906F2E1EE476804A36249081108554E56DF860DEA34FEA0BC5E7",
+    "Observation": "At160.74478all12original actors are ready withModel3268/radius19. Every original actor independently reports native timeline history34/4562/34 and AppearanceSubmittedtrue, including the three offscreen/hidden actors. This accepts native timeline submission/acceptance after the asynchronous-ready repair, not rendered pixels or an audible effect.",
+    "Speed": "Only the lead-in to142.7used3x. The actual156.13appearance window was observed at1x, not an entirely1xphase traversal.",
+    "Cleanup": "At sample026 after165.90all12owned actors are inactive and absent from native OwnedActors, with no retained4562native slots; scene records keep AppearanceSubmittedtrue as history. The recorded summary restoresoffline/SCH28/protectionfalse/speed1/no pending restoration. No worker drove the live client."
+  },
+  "Limits": [
+    "Twelve native identities/readiness and owned retirement are measured package32. Original appearance playback failed there; package33now independently reads4562history on all12after readiness. Rendered pixels/audio remain separate acceptance work; package33typed cleanup is recorded in its audit.",
+    "Full original Ultimate End Boss arrival/visual/pose sequence and exact retail clocks remain incomplete. No source-backed permission is inferred to move the current rule Boss or replace current geometry.",
+    "ChainSnapshot is diagnostic only. Package31actual NPC movement did not establish32m before the chain deadline; no early native chain success is claimed by this scene batch."
+  ]
+}
+

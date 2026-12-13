@@ -1,0 +1,114 @@
+{
+  "Scope": "Explicit P3Nidhogg:PinnedSoulTether profile: initial two distinct non-tanks, two original sources84, physical tank takeover and final original26396/native target/hitsets. Existing P3Nidhogg/default is unchanged LegacyPractice. No NPC action or rotation policy added.",
+  "ParentSnapshot": "E:/moniqi/Builds/AllJobsDeathP7Intro20261027/source-snapshot",
+  "FrozenManifest": {
+    "Path": "E:\\moniqi\\Builds\\DsrP3SoulTether20261027\\frozen-dsr-inputs.json",
+    "SHA256": "9DA183DBAC3FC9A87AD72682AC14CAA0D7DCF373EEBEF35C34EB66086257FDFC",
+    "CompiledInputs": 9,
+    "AdditionalSourceDependency": "Sources/Encounters/DSR/asumech-environment-reference/DsrP3NidhoggState.cs"
+  },
+  "PrimaryReferences": {
+    "AsuRepository": "https://github.com/Asunnya/AsuMech",
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Files": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTether20261027\\source-snapshot\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP3NidhoggState.cs",
+        "SHA256": "43E38052A6F097507C7161890160C7961A4B7BCC8717F2AC852B86FCCF4A99AD",
+        "FetchedVia": "GitHub connector fetch_file at exact ref",
+        "GitBlobSHA": "a6be7bf04025e6af8ec165276299e6266424e719",
+        "GitBlobLocallyVerified": true
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP3NidhoggScenario.cs",
+        "SHA256": "9D727C6F824F841729B001D58D65313D55F61989CC90EBBB81A13D7EC68010FF"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2.cs",
+        "SHA256": "9210209F1D4D0C122EED6F9AF3FEBF99426396D0330C446C42D527ADDAF2A7B5"
+      },
+      {
+        "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2States.cs",
+        "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+      }
+    ],
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Contracts": [
+      "DSW2 defines26396 BossP3/NidhoggDrake->player, no cast, radius5 tankbuster; P3SoulTether is TankbusterTether with ID84 and radius5.",
+      "Pinned Asu state selects one quiet tower among four, then two distinct roles from the six non-tanks. Nidhogg pulls one line, the quiet tower original diver pulls the other.",
+      "Pinned Asu TetherSoulTethers83.96 and ResolveSoulTethers91.10 give7.14seconds reveal-to-hit; original towers resolve84.05.",
+      "PassSoulTether uses a holder-to-source rectangle half-width0.5, length flatdistance minus2m source clearance; only living tanks may take it, excluding the holder and the other active tether holder; nearest to the old holder wins, requiring separation>0.5. Each tether locks after one takeover.",
+      "The original actual holder is the26396animation target; every living member within5m is hit. Author applies an unverified nominal50%maxHP to tanks and kills non-tanks. This implementation does not import the uncalibrated50%HP.",
+      "Original quiet diver remains after towers and withdraws only after the tether burst; the source author applies delayed warp/hidden events. This batch reuses the actual tower body and keeps it through hit+3seconds without inventing a native warp animation clock."
+    ]
+  },
+  "VideoCrosscheck": {
+    "FullClear": "E:/moniqi/Builds/DsrAudiovisualReference20261027/momo-original-av.mp4",
+    "FullClearSHA256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+    "Frames": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-273.png",
+        "SourcePTS": 273.006067,
+        "SHA256": "7A1366CE3E15454C49FF13EF2108BA9F39C70F8FD967F1A80184E8C030DB14EA",
+        "Reviewed": true,
+        "Observation": "Counter towers/dragon bodies and impacts occupy the arena; heavy occlusion prevents independent identification of every source/target."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-277.png",
+        "SourcePTS": 277.010067,
+        "SHA256": "279B3428C33FEF0EB442CC334A1DA5DFBC83F396871474970CF3CE3BBBEC173C",
+        "Reviewed": true,
+        "Observation": "Several actual Nidhogg bodies remain. Enemy list shows three Geirskogul cast bars, corroborating the associated three-line mechanic that is still missing from this bounded implementation."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-281.png",
+        "SourcePTS": 281.014067,
+        "SHA256": "6E396A22E2F8824CAD89E863E4E18AAF2EC655B0E996ED553CC0EDAB547CDE22",
+        "Reviewed": true,
+        "Observation": "Large purple/red burst at the end of the tower/tether sequence; exact action/source identity is not inferred from pixels alone."
+      }
+    ],
+    "CoarseOverview": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\momo-soul\\contact.jpg",
+    "GuideFrame": {
+      "Path": "E:\\moniqi\\Builds\\DsrP3SoulTetherResearch20261027\\guide-1450.png",
+      "SHA256": "9F157F0FF44DF5E6A263B0DC7F7F4E1954FEB847B1CF2703A57ECB87040EF538",
+      "RequestedSourcePTS": 1450,
+      "ExactFramePTSNotRecorded": true,
+      "Reviewed": true,
+      "Observation": "Tessan explains four intercardinal towers requiring1..4soakers, three later closest-target line casts, and the remaining clone plus Nidhogg tethering random recipients for tanks to pick up. T1 boss/T2 clone is a strategy diagram, not an enforced server role assignment."
+    },
+    "Guide": "E:/moniqi/Builds/DsrAudiovisualReference20261027/tessan-guide-original-480p.mp4",
+    "Limits": "Guide edited diagrams are not retail timestamps. Gameplay occlusion and resolution do not independently identify every initial role/native84channel or exact handover frame. No color-to-ID claim, exact retail cadence, audio/SFX onset or full native/pixel acceptance."
+  },
+  "Implementation": {
+    "Selection": "New named fork DSR.P3.PinnedSoulTether selects quiet current-tower index and two distinct non-tank slots. It is reproducible practice source selection, not the complete original Asu random stream or recovered server distribution.",
+    "Clocks": "The unchanged current Soul hit91.2 minus original7.14lead gives84.06reveal. Existing four-tower84.1 clock, radius12positions, counts/rolls and current5mSoul hit radius are retained. Original Asu tower84.05 andradius11.31 are not silently substituted. The current tower list order/rotation differs from the original named bearing order; quiet index refers to the retained current tower identity.",
+    "PhysicalSources": "Source0 is the existing actual BossP3/313D. Source1 is the chosen actual four-counter-tower313E from DsrHazardActors, retained by exact Hazard object identity until91.2+3; no duplicate/replacement drake. Both native slot0 ID84tethers are despawned/rebound to the actual current holder when rule takeover occurs. Original retained drake is untargetable and never joins enemy list/combat target rules.",
+    "Rules": "Targets update at actual observed positions. Only tanks crossing the original author corridor can take a line, once, and one tank cannot host both lines. No automatic tank takeover or movement/action AI policy. Normal6m/sMoveTo and.05/.7frame tests exercise real movement into the beam. No continuous swept/subframe interception claim when a frame never observes corridor contact.",
+    "Release": "Each real original source emits26396to the actual final holder with frozen actual living5mhitset. Both simultaneous hit sets freeze before any strict failure mutates rule Alive. CastSecondsOverride is intentionally cleared to use the real instant/no-cast action path inline before world.Fail can pause delayed events; shared global0.3constants are unchanged. Existing incoming PrepareExternalResponse is invoked once on the original cue, no later re-quote/hit resampling.",
+    "Damage": "Legacy retains its exact existing fixedMT/OT geometry, original targets and training failures. New profile uses actual tank/non-tank hit recipients, retains the current training mitigation requirement for tank hits and never adds an unknown native50%HP amount, buff or resistance formula. Non-tank failure is explicit; native numerical damage remains shared-core calibration work.",
+    "Cleanup": "Original source or current holder death cancels only its own line, with no reselection. Pending/not model-ready original native source at resolve records an unsubmitted miss and never creates fallback/replay after binding. Retire/jump/restart/leave/direct phase changes clear owned84tethers and retained quiet source. The main Boss remains under normal scenario ownership.",
+    "SelectionGlue": "DsrDuty.Starts adds only P3Nidhogg:PinnedSoulTether. Full preset parser, existing Control Describe/Start/Restart/Jump preserve it; older parser overloads reject unsupported-profile alias instead of silently running Legacy. Original ids and defaults unchanged. No new UI/protocol/Plugin/Core/Control namespace changes."
+  },
+  "Validation": {
+    "TRX": "E:\\moniqi\\Builds\\DsrP3SoulTether20261027\\results\\soul-final.trx",
+    "SHA256": "069278D68B23729CC757816C9F53171FD4FE83A4D68F8B725728120C6754D4A5",
+    "Passed": 104,
+    "New": 34,
+    "Adjacent": 70,
+    "LegacyBaselinePath": "E:\\moniqi\\Builds\\DsrP3SoulTether20261027\\legacy56-baseline.txt",
+    "LegacyBaselineSHA256": "29E9D7FDB8248DEA30086ECC88B3D8E28EAAF412F2A06D9F4C2EAC6C03394168",
+    "OriginalAssemblySHA256": "E56D6F5E6233F6A4CFB44D4852D4BE04491B9EAD0A8E187D7B30F2939D994208",
+    "LegacyProof": "Six original56DLL whole-P3 signatures contain40hazards each, including original two fixed0/1targets. Independently compare every other interleaved hazard under the new profile against Legacy; same retry selection. Prior jump ownership/hazard actors/alias profiles/P7intro also pass.",
+    "NativeAcceptance": "Not yet run; fixture native-interface ActionEffects/slot84 calls are not live native consumption/endpoints/pixels/audio or a normal clear."
+  },
+  "OpenGaps": [
+    "The three associated post-tower Geirskogul lines are actually present in the clear video and original source but missing from both current Legacy and this bounded Soul profile; next coherent batch can add them with explicit source-profile semantics.",
+    "Original counter-tower configurations beyond retained1/2/2/3 andradius11.31/bearings are not imported; current geometry/RNG retained.",
+    "Exact retail tank damage/mitigation/resistance, server target distribution and transfer geometry remain uncalibrated.",
+    "Live native original source/model84/26396consumption, pixel/VFX/audio timing and full normal-clear behavior still require acceptance."
+  ]
+}

@@ -11,7 +11,7 @@ namespace AnoMech.Scenarios.Fru.P5ParadiseRegained;
 
 public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedState>
 {
-    public string Name => "H first / M1-R1 NW / M2-R2 NE; lines T-M-R-H";
+    public string Name => "H first / M1-R1 NW / M2-R2 NE; lines T-M-R-T";
 
     private FruP5ParadiseRegainedState state = null!;
 
@@ -21,6 +21,13 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
     {
         state = stateParam;
         var ai = new AiManager(world);
+        world.Teaching.Explain(30f + lineShift, EchoAt(3) - 29f, "极化打击 · 直线与回响", "按机制位依次引导，其余人随组躲回响。", role => BaitOrder(role) switch
+        {
+            0 => "引第 1、4 轮，锁定后横穿躲回响。",
+            1 => "你引导第二轮。到前排接线，判定后换边。",
+            2 => "你引导第三轮。到前排接线，判定后换边。",
+            _ => "你留在组内，跟随标点躲直线与回响。"
+        });
         // The fixed party's Paladin takes the first cone. The Dark Knight baits the first
         // tether, then Provokes for the second cone. Only their two wing positions exchange.
         PartyRole WingSlot(PartyRole role) => recordedTanks ? role switch
@@ -29,23 +36,25 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
             PartyRole.OffTank => PartyRole.MainTank,
             _ => role
         } : role;
-        void MoveWithCastWindow(float opens, Func<IAiMove> positions, float deadline)
+        void MoveWithCastWindow(float opens, Func<IAiMove> positions, float deadline, bool dodgeEcho = false, bool polarizing = false)
             => ai.Move(opens, positions, jitter: 0f, arrivalTime: deadline,
-                castWindowEnd: member => recordedTanks && FruPositioning.CanTimeRecordedCast(world, member) ? deadline : null);
+                useArrivalTime: member => !dodgeEcho || member is not SimPlayer,
+                castWindowEnd: member => recordedTanks && (FruPositioning.CanTimeRecordedCast(world, member) ||
+                    polarizing && FruPositioning.CanTimePartyCast(world, member)) ? deadline : null);
         MoveWithCastWindow(2f, () => ByRole(StackUnderFirstTower), 8.3f);
         ai.Move(10f, () => ByRole(role => state.Rotate(FirstWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: firstCleaveAt);
         ai.Move(16.5f, () => ByRole(role => state.Rotate(SecondWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: TowerHitAt(1));
         MoveWithCastWindow(MathF.Max(TowerHitAt(2) + .1f, 25.5f + lineShift), () => ByRole(PolarizingPreposition), 30f + lineShift);
-        MoveWithCastWindow(30f + lineShift, () => ByRole(role => LineSpot(role, 0, dodged: false)), LinesAimedAt(0) + lineShift);
+        MoveWithCastWindow(30f + lineShift, () => ByRole(role => LineSpot(role, 0, dodged: false)), LinesAimedAt(0) + lineShift, polarizing: true);
         for (var round = 0; round < 4; round++)
         {
             var r = round;
             // The line snapshots before its damage lands. Leave the resolved line, then wait
             // for the stationary echo to snapshot before returning to the next stack.
             if (r > 0) MoveWithCastWindow(LinesAt(r) - (recordedTanks ? 1.8f : 1.4f) + lineShift,
-                () => ByRole(role => LineSpot(role, r, dodged: false)), LinesAimedAt(r) + lineShift);
+                () => ByRole(role => LineSpot(role, r, dodged: false)), LinesAimedAt(r) + lineShift, polarizing: true);
             MoveWithCastWindow(LinesAt(r) + (recordedTanks ? .68f : 1.2f) + lineShift,
-                () => ByRole(role => LineSpot(role, r, dodged: true)), EchoAt(r) + lineShift);
+                () => ByRole(role => LineSpot(role, r, dodged: true)), EchoAt(r) + lineShift, dodgeEcho: true, polarizing: true);
         }
     }
 
@@ -82,7 +91,7 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
         PartyRole.MainTank or PartyRole.OffTank => 0,
         PartyRole.MeleeDpsA or PartyRole.MeleeDpsB => 1,
         PartyRole.PhysRangedDps or PartyRole.CasterDps => 2,
-        _ => 3,
+        _ => -1,
     };
 
     private static bool StartsWest(PartyRole role)
@@ -94,14 +103,17 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
     private static Vector3? LineSpot(PartyRole role, int round, bool dodged)
     {
         var order = BaitOrder(role);
-        var crossed = dodged ? order <= round : order < round;
+        // Only the two front players change sides after a bait. Tanks return for round four.
+        int resolved = dodged ? round + 1 : round;
+        bool crossed = order >= 0 && order < resolved && !(order == 0 && resolved == 4);
+        bool Baits(int wave) => order == wave % 3;
         var sign = StartsWest(role) != crossed ? -1f : 1f;
         if (!dodged)
         {
-            var depth = order == round ? 4f : 6f;
+            var depth = Baits(round) ? 4f : 6f;
             return new Vector3(sign * depth, 0f, depth);
         }
-        var next = order == Math.Min(round + 1, 3);
+        var next = Baits(Math.Min(round + 1, 3));
         return new Vector3(sign * (next ? 0.6f : 1.8f), 0f, next ? 6.2f : 8.5f);
     }
 

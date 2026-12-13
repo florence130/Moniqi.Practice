@@ -96,10 +96,12 @@ public sealed class Blm90Session
         RotationCandidate Convert(ActionQueue.Entry e) => new(e.Action.ID, e.Target?.InstanceID ?? 0,
             e.Priority, e.CastTime, e.Delay, frame.Actions.First(a => a.Id == e.Action.ID).Ground);
         var candidates = entries.Select(Convert).ToArray();
+        entries.RemoveAll(e => e.Action.ID == 0 ||
+            frame.Actions.FirstOrDefault(a => a.Id == e.Action.ID)?.Ready != true ||
+            !frame.Admitted(e.Action.ID, e.Target?.InstanceID ?? 0));
         var best = manager.Hints.ActionsToExecute.FindBest(manager.WorldState, player,
             [], frame.SourceLock, manager.Hints, 0, false);
-        var selected = best.Action.ID != 0 && frame.Actions.First(a => a.Id == best.Action.ID).Ready &&
-            frame.Admitted(best.Action.ID, best.Target?.InstanceID ?? 0) ? Convert(best) : null;
+        var selected = best.Action.ID != 0 ? Convert(best) : null;
         return new(selected, candidates);
     }
 

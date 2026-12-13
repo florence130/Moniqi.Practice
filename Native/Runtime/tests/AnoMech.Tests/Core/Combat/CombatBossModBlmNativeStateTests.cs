@@ -66,6 +66,32 @@ public sealed partial class CombatDsrLeyLinesTests
         Assert.That(NativeBlmStatus(status), Is.False);
     }
 
+    [TestCase("SWIFTCAST", (ushort)167, 1)]
+    [TestCase("TRIPLECAST", (ushort)1211, 3)]
+    public void EquippedBlackMage100SpendsOnlyConfirmedInstants(string key, ushort status, int charges)
+    {
+        var model = Model(CombatDsrLeyLinesRules.Profile100, 100, local: true, rotation: CombatJobActionPolicy.BlackMage100);
+        var enemy = game.World.Children.OfType<SimEnemy>().First(e => e.SpawnConfig.IsHostile);
+        Assert.That(owned.TryBind(enemy, out var target), Is.True);
+        Assert.That(model.Press(key, "grant-instant", [source], true, true, nativeSequence: 51), Is.True);
+        Step(model, 1);
+        Assert.That(NativeBlmStatus(status), Is.False);
+        Assert.That(model.CompleteInput("grant-instant"), Is.True);
+        for (int remaining = charges; remaining > 0; remaining--)
+        {
+            fake.Frame(0, game.World.Tick);
+            Assert.That(NativeBlmStatus(status), Is.True);
+            Assert.That(caster.FindStatus(status, caster.GameObjectId)!.Stacks, Is.EqualTo(remaining));
+            Assert.That(Fire(model).CastSeconds, Is.Zero);
+            var sequence = $"instant-fire-{remaining}";
+            Assert.That(model.Press("FIRE", sequence, [target!], deferNative: true, nativeSequence: (ushort)(52 + charges - remaining)), Is.True);
+            Assert.That(model.CompleteInput(sequence), Is.True);
+            Step(model, 2.6);
+        }
+        Assert.That(NativeBlmStatus(status), Is.False);
+        Assert.That(Fire(model).CastSeconds, Is.Positive);
+    }
+
     [TestCase(70)] [TestCase(80)] [TestCase(100)]
     public void BossModNativeStateRejectsUnselectedLevels(int level) => Assert.Throws<InvalidOperationException>(() =>
         data.WithBossModBlm90("BLM", level, CombatBossModBlm90.NativeStateProfile90));

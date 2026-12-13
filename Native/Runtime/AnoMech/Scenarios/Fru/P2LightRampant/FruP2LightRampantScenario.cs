@@ -16,6 +16,8 @@ namespace AnoMech.Scenarios.Fru.P2LightRampant;
 
 public sealed class FruP2LightRampantScenario : IScenario
 {
+    internal const float HideOriginalAt = 11f;
+    internal const float ShowOriginalAt = 40.08f;
     public string Name => "Light Rampant";
     public IPhase Phase => FruZone.P2;
 
@@ -86,7 +88,7 @@ public sealed class FruP2LightRampantScenario : IScenario
         world.Events.Add(3f, () => usurper?.VoiceLine(VoiceLineId.LightRampant));
         world.Events.Add(8.75f, AssignDebuffs);
         world.Events.Add(8.75f, () => Chain(StatusId.ChainsOfEverlastingLight, TetherId.ChainsOfEverlastingLight, CursesAt - 8.75f));
-        world.Events.Add(11f, () => usurper?.SetTargetable(false));
+        world.Events.Add(HideOriginalAt, () => usurper?.SetTargetable(false));
         world.Events.Add(11f, ShowTowers);
         world.Events.Add(11.1f, () => usurper?.PlayActionTimeline(TimelineId.UsurperHide));
         for (var wave = 0; wave < HammerWaves; wave++)
@@ -115,7 +117,7 @@ public sealed class FruP2LightRampantScenario : IScenario
         world.Events.Add(32.76f, () => RemoveOrbs(first: false));
         world.Events.Add(33.8f, CenterTower);
         world.Events.Add(37.1f, Banish);
-        world.Events.Add(40.08f, () => usurper?.SetTargetable(true));
+        world.Events.Add(ShowOriginalAt, () => usurper?.SetTargetable(true));
         world.Events.Add(40.23f, () => usurper?.Cast(ActionId.HouseOfLightCast, animationLock: 3.1f));
         world.Events.Add(45.95f, HouseOfLight);
     }
@@ -162,7 +164,7 @@ public sealed class FruP2LightRampantScenario : IScenario
             if (world.Party.Get(role) is not { } member || !member.IsAlive()) continue;
             if (state.InitialStacks(role) is > 0 and var stacks && usurper is not null)
                 member.AddStatus(StatusId.Lightsteeped, 36f, stacks, overrideStacks: true)?.ShownAsFrom(usurper);
-            if (state.BaitsHammer(role)) member.AttachLockonVfx(LockonId.LuminousHammer);
+            if (state.BaitsHammer(role)) member.AttachLockonVfx(LockonId.LuminousHammer, "光锤，连续地火");
         }
         foreach (var role in state.Weights)
             world.Party.Get(role)?.AddStatus(StatusId.WeightOfLight, 16f);

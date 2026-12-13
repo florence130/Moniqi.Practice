@@ -8,6 +8,28 @@ namespace AnoMech.Tests;
 
 public sealed class FruEncounterEntryTests
 {
+    [TestCase(EdenPhase.Usurper, EdenActor.Usurper)]
+    [TestCase(EdenPhase.Both, EdenActor.JointUsurper)]
+    [TestCase(EdenPhase.Pandora, EdenActor.Pandora)]
+    public void DirectOpeningProvidesTheOriginalBeforeCombat(EdenPhase phase, EdenActor actor)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        fake.Frame(.04f, game.Tick);
+        var scenario = FruEncounterScenario.FromStage(phase);
+        game.StartScenario(scenario.CreateRun(1079));
+        fake.Frame(.04f, game.Tick);
+        Assert.That(scenario.CountdownRemaining, Is.InRange(14f, 15f));
+        Assert.That(scenario.DamageTargets, Is.Empty);
+        Assert.That(scenario.CountdownTarget!.BNpcBaseId, Is.EqualTo((uint)actor));
+        Assert.That(scenario.CountdownTarget.SpawnConfig.Engaged, Is.False);
+        Assert.That(scenario.CountdownTarget.Health, Is.EqualTo(scenario.CountdownTarget.MaxHealth));
+    }
+
     [TestCase(1079, 40149u, 1)]
     [TestCase(1077, 40147u, 2)]
     public void FirstCyclonicSnapshotsEachSeatOnceAndMissesTheTurningCones(int seed, uint circle, int share)
@@ -45,8 +67,9 @@ public sealed class FruEncounterEntryTests
         finally { DebugBotControl.Enabled = previousControl; }
     }
 
-    [Test]
-    public void ScholarCompletesSelfAdloAndReachesTheFirstCyclonicBait()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ScholarCompletesSelfAdloAndReachesTheFirstCyclonicBait(bool lateVisibleBar)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
@@ -62,7 +85,13 @@ public sealed class FruEncounterEntryTests
             game.ZoneIn(FruZone.Instance, SessionMode.Local);
             game.StartScenario(new FruEncounterScenario().CreateRun(1079));
             var packets = fake.BattleCharas.ActionEffects;
-            for (int frame = 0; frame < 580; frame++) fake.Frame(.04f, game.Tick);
+            for (int frame = 0; frame < 580; frame++)
+            {
+                if (lateVisibleBar && game.World.Party.Get(PartyRole.ShieldHealer) is { Proxy: { } proxy } actor &&
+                    actor.Casting.ActionId == 185 && game.Events.Elapsed > 22)
+                    fake.BattleCharas.ActorAt(proxy.Slot)!.IsCasting = false;
+                fake.Frame(.04f, game.Tick);
+            }
             var scholar = game.World.Party.Get(PartyRole.ShieldHealer)!;
             var self = scholar.GameObjectId;
             Assert.That(scholar.Casting.ActionId, Is.EqualTo(185u));

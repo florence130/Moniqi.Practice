@@ -21,8 +21,30 @@ public sealed unsafe class CombatAttributeReader
     // 4209 (慢跑, Jog; parameter 20) is the client's walk/jog movement-speed status: it appeared on the real player after
     // a protected run was left (game run 2026-11-14 22:51, duration 0, never removed) and every scenario start was then
     // refused as "Unresolved active status context", with no way for the control CLI to clear it.
-    internal static bool NonCombatStatus(ushort id,ushort parameter) =>
-        id==1086&&parameter==0||id==365&&parameter==10||id==364&&parameter==30||id==368&&parameter==10||id==4209&&parameter==20;
+    internal static bool NonCombatStatus(ushort id, ushort parameter) => id switch
+    {
+        // Commercial Engineering / Survival Manuals
+        45 or 46 => parameter is 0 or 50 or 100 or 150,
+        // Free Company Actions (I / II / III / IV): food duration, spiritbond, gear wear,
+        // teleport rates, battle/companion/gathering/crafting EXP, Wolf Marks, seals, MGP.
+        360 => parameter is 5 or 10 or 15 or 20,
+        361 => parameter is 1 or 2 or 3 or 4 or 10 or 20 or 30,
+        362 => parameter is 10 or 20 or 30 or 40,
+        364 => parameter is 20 or 30 or 40 or 50,
+        365 or 366 or 367 or 368 or 413 or 414 or 902 => parameter is 5 or 10 or 15 or 20,
+        // Companion / Party / Preferred-World EXP bonuses
+        536 or 537 or 1050 => parameter == 0,
+        1411 => parameter is 0 or 80 or 90,
+        // Squadron / Grand Company Manuals and Priority Passes
+        1061 => parameter is 40 or 50,
+        1078 or 1079 or 1080 or 1081 or 1082 or 1084 => parameter is 15 or 20,
+        1083 => parameter is 3 or 4 or 15 or 20,
+        1085 => parameter is 30 or 40,
+        1086 => parameter == 0,
+        // Client walk/jog out-of-combat movement speed
+        4209 => parameter == 20,
+        _ => false,
+    };
 
     internal static string? StatusContextRejection(IReadOnlyList<(ushort Id,ushort Param)> statuses,
         Func<ushort,string> name)

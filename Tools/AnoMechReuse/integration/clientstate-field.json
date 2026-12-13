@@ -1,0 +1,57 @@
+{
+  "DiskOnly": true,
+  "DalamudSha256": "C3721900B70755DACCE9A36F64F6C0D71E969D0C3D6DA7A62B92EA62586711F6",
+  "Types": [
+    {
+      "Type": "Dalamud.Plugin.Services.IClientState",
+      "Fields": [],
+      "TerritoryProperty": [
+        {
+          "Name": "TerritoryType",
+          "CanWrite": false,
+          "Setter": null
+        }
+      ]
+    },
+    {
+      "Type": "Dalamud.Game.ClientState.ClientState",
+      "Fields": [
+        {
+          "Name": "TerritoryChanged",
+          "Type": "System.Action\u00601[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+        },
+        {
+          "Name": "\u003CTerritoryType\u003Ek__BackingField",
+          "Type": "System.UInt32"
+        }
+      ],
+      "TerritoryProperty": [
+        {
+          "Name": "TerritoryType",
+          "CanWrite": true,
+          "Setter": "System.Void set_TerritoryType(System.UInt32)"
+        }
+      ]
+    },
+    {
+      "Type": "Dalamud.Game.ClientState.ClientStatePluginScoped",
+      "Fields": [
+        {
+          "Name": "clientStateService",
+          "Type": "Dalamud.Game.ClientState.ClientState"
+        },
+        {
+          "Name": "TerritoryChanged",
+          "Type": "System.Action\u00601[[System.UInt32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+        }
+      ],
+      "TerritoryProperty": [
+        {
+          "Name": "TerritoryType",
+          "CanWrite": false,
+          "Setter": null
+        }
+      ]
+    }
+  ]
+}

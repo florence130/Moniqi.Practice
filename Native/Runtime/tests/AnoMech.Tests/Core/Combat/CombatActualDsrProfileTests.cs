@@ -17,8 +17,10 @@ public class CombatActualDsrProfileTests
             Assert.That(profile.Practice.SkillSpeed,Is.EqualTo(expected.SkillSpeed));
             Assert.That(profile.Practice.SpellSpeed,Is.EqualTo(expected.SpellSpeed));
             Assert.That(profile.AutoAttack,Is.EqualTo(CombatAutoAttackProfiles.Find(job)));
-            Assert.That(profile.NativeAttributes[27],Is.EqualTo(expected.CriticalHit));
-            Assert.That(profile.NativeAttributes[22],Is.EqualTo(expected.DirectHit));
+            Assert.That(profile.NativeAttributes[27],Is.EqualTo(profile.Attributes.HitAttributes.CriticalHit));
+            Assert.That(profile.NativeAttributes[22],Is.EqualTo(profile.Attributes.HitAttributes.DirectHit));
+            Assert.That(expected.CriticalHit,Is.GreaterThanOrEqualTo(profile.NativeAttributes[27]));
+            Assert.That(expected.DirectHit,Is.GreaterThanOrEqualTo(profile.NativeAttributes[22]));
             Assert.That(profile.NativeAttributes[20],Is.EqualTo(profile.AutoAttack.MainStat));
             Assert.That(profile.NativeAttributes[34],Is.EqualTo(profile.Attributes.Attributes[5]));
             Assert.That(profile.Practice.Globals[72],Is.EqualTo(90));

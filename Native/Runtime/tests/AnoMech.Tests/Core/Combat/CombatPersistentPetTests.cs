@@ -47,11 +47,14 @@ public sealed class CombatPersistentPetTests
             Assert.That(owned.TryBind(enemy, out var target), Is.True);
             Assert.That(model.Press("SUMMON_BAHAMUT", "demi", [target!], false, true, nativeSequence: 2), Is.True, model.Failure);
             Assert.That(model.CompleteInput("demi"), Is.True);
+            fake.BattleCharas.PetContext = fake.BattleCharas.PetContext! with { BuddyPetRow = 10 };
             Advance(1);
             var demi = model.Summons.Single();
             Assert.That(demi.State, Is.EqualTo("ready"), demi.Reason);
             Assert.That(demi.Pawn!.EntityId, Is.Not.EqualTo(real.EntityId));
             Advance(17);
+            fake.BattleCharas.PetContext = fake.BattleCharas.PetContext! with { BuddyPetRow = 23 };
+            Advance(.2);
             Assert.That(model.HasReadyCarbuncle(), Is.True);
             fake.BattleCharas.PetContext = null;
             Advance(.2);

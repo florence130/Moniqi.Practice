@@ -16,6 +16,7 @@ namespace AnoMech.Scenarios.Fru.P4CrystallizeTime;
 
 public sealed class FruP4CrystallizeTimeScenario : IScenario
 {
+    internal const float OriginalsReturnAt = 64f;
     public string Name => "Crystallize Time";
     public IPhase Phase => FruZone.P4;
 
@@ -25,6 +26,10 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
     public void DrawSettings() => settingsWindow.Draw();
     public object SettingsOverrides => settingsWindow.Overrides;
     private readonly FruP4CrystallizeTimeSettingsWindow settingsWindow = new();
+
+    // The route uses both knockbacks and the saved Return to place the party for the next hit.
+    private static readonly EnemyAction Aero = Actions.DarkAero with { KeepPracticeKnockback = true };
+    private static readonly EnemyAction Wings = Actions.HallowedWingsKnockback with { KeepPracticeKnockback = true };
 
     private const float PuddleLifetime = 17.8f;
     private const float PuddleGrace = 1f;
@@ -57,7 +62,8 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
     private readonly SimEnemy?[] tidalHelpers = new SimEnemy?[8];
     private readonly List<SimTether> speedTethers = [];
     private readonly Dictionary<PartyRole, (float DroppedAt, SimEventObject? Visual)> puddles = new();
-    private readonly Dictionary<PartyRole, Vector3> returns = new();
+    private readonly List<ActionActorSnapshot> returnCarriers = [];
+    private readonly Dictionary<ActionActorSnapshot, Vector3> returns = new();
     private bool fragmentBroken;
 
     private readonly List<SimEventObject> blockVisuals = [];
@@ -85,6 +91,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         Array.Fill(dragonReadyAt, DragonsMoveAt + DragonHitCooldown);
         speedTethers.Clear();
         puddles.Clear();
+        returnCarriers.Clear();
         returns.Clear();
         ai = selectedAi is { } idx && idx < AiStrats.Count ? (FruP4CrystallizeTimeAi)AiStrats[idx] : null;
         ai?.Run(state, world, sharedActors);
@@ -153,10 +160,10 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         world.Events.Add(StunAt, () => world.Party.ActiveMembers().ToList().ForEach(m => m.AddStatus(StatusId.Stun, StunEndsAt - StunAt)));
         world.Events.Add(52.8f, Rewind);
         world.Events.Add(53.6f, () => PositionUsurperForWaves(second: false));
-        world.Events.Add(53.7f, () => usurper?.Cast(Actions.HallowedWingsKnockback));
+        world.Events.Add(53.7f, () => usurper?.Cast(Wings));
         world.Events.Add(56.3f, () => usurper?.Cast(Actions.HallowedWingsSwap));
         world.Events.Add(58.1f, () => PositionUsurperForWaves(second: true));
-        world.Events.Add(58.3f, () => usurper?.Cast(Actions.HallowedWingsKnockback));
+        world.Events.Add(58.3f, () => usurper?.Cast(Wings));
         world.Events.Add(62.5f, () => world.Map.SetWeather(WeatherId.Oracle, 0f));
         world.Events.Add(62.5f, () => world.Map.AddEffect(MapEffect.ThawFloor, MapEffect.OracleStage));
         world.Events.Add(62.5f, () => SetHourglassScenery(MapEffect.HourglassHide, 0, 1, 2, 3, 4, 5));
@@ -169,8 +176,8 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         world.Events.Add(63.3f, () => MoveFacingTravel(oracle, new Vector3(3.53f, 0, 0)));
         world.Events.Add(63.8f, () => oracle?.SetRotation(MathF.PI / 4));
         world.Events.Add(63.9f, () => usurper?.SetRotation(-MathF.PI / 4));
-        world.Events.Add(64f, () => usurper?.SetTargetable(true));
-        world.Events.Add(64f, () => oracle?.SetTargetable(true));
+        world.Events.Add(OriginalsReturnAt, () => usurper?.SetTargetable(true));
+        world.Events.Add(OriginalsReturnAt, () => oracle?.SetTargetable(true));
         world.Events.Add(64f, () => usurper?.Cast(ActionId.AkhMornUsurper, animationLock: 4.1f));
         world.Events.Add(64f, () => usurper?.VoiceLine(VoiceLineId.AkhMorn));
         world.Events.Add(64f, () => oracle?.Cast(ActionId.AkhMornOracle, animationLock: 4.1f));
@@ -276,13 +283,11 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         Visibility: SpawnVisibility.InvisibleHelper,
         Placement: new Placement(Vector3.Zero, MathF.PI)));
 
-    // TODO: retail also shows an actor-bound clock (VFX 1001, d1049_stlp_b0k1) over each player
-    // until their Return is saved; there's no way to attach a VFX sheet row to an actor.
     private void AssignDebuffs()
     {
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (world.Party.Get(role) is not { } member || !member.IsAlive()) continue;
+            if (world.Party.Get(role) is not { } member || ActionActorSnapshot.Capture(member) is not { } carrier) continue;
             var debuff = state.Debuff(role);
             var cleanseBy = debuff == CrystallizeDebuff.RedIce ? RedIceCleanseBy : CleanseBy;
             member.AddStatus(IsRed(debuff) ? StatusId.Wyrmclaw : StatusId.Wyrmfang, cleanseBy - DebuffsAt);
@@ -296,7 +301,9 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
             };
             member.AddStatus(spell, at - DebuffsAt);
             member.AddStatus(StatusId.CrystallizeReturnWaiting, ReturnSavedAt - DebuffsAt);
-            member.AddStatus(StatusId.RelativityClock, 37f);
+            // Status 2459 drives the actor clock through StatusLoopVFX 251 / VFX 1001.
+            member.AddStatus(StatusId.RelativityClock, ReturnSavedAt - DebuffsAt);
+            returnCarriers.Add(carrier);
         }
         foreach (var role in state.Quietus)
             world.Party.Get(role)?.AddStatus(StatusId.QuietusWaiting, 42.9f - DebuffsAt);
@@ -376,7 +383,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
 
     private void Fireworks()
     {
-        CastOnHolders(CrystallizeDebuff.RedAero, Actions.DarkAero, firstHelper: 0);
+        CastOnHolders(CrystallizeDebuff.RedAero, Aero, firstHelper: 0);
         CastOnHolders(CrystallizeDebuff.BlueEruption, Actions.DarkEruption, firstHelper: 2);
         CastOnHolders(CrystallizeDebuff.RedIce, Actions.DarkBlizzard, firstHelper: 3);
         CastOnHolders(CrystallizeDebuff.BlueIce, Actions.DarkBlizzard, firstHelper: 5);
@@ -448,10 +455,11 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
 
     private void SaveReturns()
     {
-        foreach (var member in world.Party.ActiveMembers().ToList())
+        foreach (var carrier in returnCarriers)
         {
-            if (member is not ISimPartyMember slot) continue;
-            returns[slot.Role] = member.Position;
+            if (!IsReturnCarrier(carrier)) continue;
+            var member = carrier.Actor;
+            returns[carrier] = member.Position;
             member.AddStatus(StatusId.Return, StunAt - ReturnSavedAt);
             world.PlaceGroundVfx(VfxId.ReturnMarker, member.Position);
         }
@@ -466,19 +474,22 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         world.Events.Add(0.7f, () => boss.SetPosition(landing));
     }
 
+    private bool IsReturnCarrier(ActionActorSnapshot carrier) => carrier.IsCurrent
+        && carrier.Actor is ISimPartyMember seat && world.Party.Get(seat.Role) == carrier.Actor;
+
     private void Rewind()
     {
-        foreach (var (role, position) in returns)
-            if (world.Party.Get(role) is { } member && member.IsAlive())
-                member.CarryTo(position, TimelineId.Rewind);
+        foreach (var (carrier, position) in returns)
+            if (IsReturnCarrier(carrier))
+                carrier.Actor.RewindTo(position, TimelineId.Rewind);
     }
 
     private void AkhMorn()
     {
         if (Tank(PartyRole.MainTank) is { } mainTank && mainTank.IsAlive())
-            CastAt(tidalHelpers[0], Actions.AkhMornUsurperHit, mainTank);
+            CastAt(tidalHelpers[0], Actions.AkhMornUsurperHit.FromDamageOwner(usurper), mainTank);
         if (Tank(PartyRole.OffTank) is { } offTank && offTank.IsAlive())
-            CastAt(helpers[1], Actions.AkhMornOracleHit, offTank);
+            CastAt(helpers[1], Actions.AkhMornOracleHit.FromDamageOwner(oracle), offTank);
     }
 
     private void SpawnDragons()

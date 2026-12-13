@@ -218,17 +218,39 @@ public sealed partial class MultiplayerManager : IDisposable
     private readonly Queue<string> hostFallbacks = new();
     // Already sent on by a relay once (RelayWire.MovedTo); a second time, the group's relays disagree.
     private bool joinRedirected;
+    private bool directRoomGuest;
     // Why the session ended, when it wasn't this client's own Leave.
     public string? SessionEndReason { get; private set; }
 
     public PartyRole? MyClaimedRole => Session.RoleOf(MyPeerId);
 
-    // ScenarioIndex comes off the wire; every read goes through here rather than indexing
-    // Scenarios directly.
-    internal IScenario? TryResolveScenario()
+    // Lobby choices stay stable while each pull gets a separate scenario instance.
+    private readonly Dictionary<ProjectRoomDuty, IScenario> roomChoices = new();
+    internal IScenario RoomChoice(ProjectRoomDuty duty)
+    {
+        if (!roomChoices.TryGetValue(duty, out var scenario)) roomChoices[duty] = scenario = duty.Create();
+        return scenario;
+    }
+
+    private ProjectRoomDuty? ChoiceDuty(IScenario scenario) => roomChoices.FirstOrDefault(kv => ReferenceEquals(kv.Value, scenario)).Key;
+    internal bool CanHost(IScenario scenario) => ChoiceDuty(scenario) != null || !Embedded.IsRunning && scenario.SupportsMultiplayer;
+    private int WireIndex(IScenario scenario) => ChoiceDuty(scenario)?.WireId ?? Plugin.Game.Catalog.Scenarios.ToList().IndexOf(scenario);
+    private IScenario? currentRoomRun;
+    private int currentRoomWireId = -1;
+    internal IScenario? TryResolveScenario(bool entering = false)
     {
         var scenarios = Plugin.Game.Catalog.Scenarios;
-        if (Session.ScenarioIndex < 0) return null; // nothing chosen yet
+        if (ProjectRoomDuty.FromWire(Session.ScenarioIndex) is { } duty)
+        {
+            if (entering)
+            {
+                currentRoomWireId = duty.WireId;
+                return currentRoomRun = duty.Create();
+            }
+            if (Session.Started && currentRoomWireId == duty.WireId && currentRoomRun != null) return currentRoomRun;
+            return RoomChoice(duty);
+        }
+        if (Session.ScenarioIndex < 0 || directRoomGuest || Embedded.IsRunning) return null; // Invite rooms only resolve project duties.
         if (NetGuard.InRange(Session.ScenarioIndex, scenarios.Count)) return scenarios[Session.ScenarioIndex];
         if (warnedBadScenarioIndex == Session.ScenarioIndex) return null;
         warnedBadScenarioIndex = Session.ScenarioIndex;
@@ -271,11 +293,27 @@ public sealed partial class MultiplayerManager : IDisposable
     }
 
     // Null on success, otherwise why the server couldn't start.
+    private string? suggestedAddress;
+    internal string SuggestedAddress => suggestedAddress ??= RoomInvite.DefaultAddress();
+    private System.Net.IPAddress? roomAddress;
+    internal string? FullInvite => IsHost && Embedded.IsRunning && SessionCode is { } code && roomAddress != null
+        ? new RoomInvite(roomAddress, (ushort)Embedded.Port, code).ToString() : null;
+
+    internal string? CreateRoom(string? address, int port)
+    {
+        if (InSession) return "请先离开当前房间。";
+        if (!System.Net.IPAddress.TryParse(address, out var ip) || !RoomInvite.Usable(ip)) return "请输入队友可访问的 IPv4 地址。";
+        var error = HostEmbeddedSession(port);
+        if (error == null) roomAddress = ip;
+        return error;
+    }
+
     public string? HostEmbeddedSession(int port)
     {
         LeaveSession();
         if (Embedded.Start(port) is { } error) return error;
-        HostSessionCore(Embedded.LocalUrl);
+        try { HostSessionCore(Embedded.LocalUrl); }
+        catch { LeaveSessionInternal(notifyOthers: false); throw; }
         return null;
     }
 
@@ -286,8 +324,8 @@ public sealed partial class MultiplayerManager : IDisposable
         MyPeerId = RelayWire.PeerId(peerSecret);
         IsHost = true;
         RelayUrl = relayUrl;
-        relayAccessToken = Plugin.Config.TokenForRelay(relayUrl);
-        Session = new MultiplayerSession { HostId = MyPeerId };
+        relayAccessToken = Embedded.IsRunning ? null : Plugin.Config.TokenForRelay(relayUrl);
+        Session = new MultiplayerSession { HostId = MyPeerId, ScenarioIndex = Embedded.IsRunning ? ProjectRoomDuty.All[0].WireId : -1 };
         OpenStream(host: true);
         Session.Names[MyPeerId] = DisplayName;
         Session.Jobs[MyPeerId] = LocalClassJob;
@@ -317,7 +355,9 @@ public sealed partial class MultiplayerManager : IDisposable
 
     public void JoinSession(string relayUrl, string code) => JoinSessionCore(relayUrl, code, redirected: false);
 
-    private void JoinSessionCore(string relayUrl, string code, bool redirected)
+    internal void JoinRoom(RoomInvite invite) => JoinSessionCore(invite.RelayUrl, invite.Code, redirected: false, directRoom: true);
+
+    private void JoinSessionCore(string relayUrl, string code, bool redirected, bool directRoom = false)
     {
         var normalized = code.Trim().ToUpperInvariant();
         // Rejoining the session we are already on must not announce a leave first: that message
@@ -326,12 +366,13 @@ public sealed partial class MultiplayerManager : IDisposable
                         && Configuration.OriginOf(RelayUrl) == Configuration.OriginOf(relayUrl);
         LeaveSessionInternal(notifyOthers: !rejoining);
         joinRedirected = redirected;
+        directRoomGuest = directRoom;
         ConnectionError = null;
         peerSecret = RelayWire.RelayCredential(Plugin.Config.EnsurePeerSecret(), relayUrl);
         MyPeerId = RelayWire.PeerId(peerSecret);
         IsHost = false;
         RelayUrl = relayUrl;
-        relayAccessToken = Plugin.Config.TokenForRelay(relayUrl);
+        relayAccessToken = directRoom ? null : Plugin.Config.TokenForRelay(relayUrl);
         SessionCode = normalized;
         Session = new MultiplayerSession();
         OpenStream(host: false);
@@ -404,6 +445,8 @@ public sealed partial class MultiplayerManager : IDisposable
         disconnectedSinceMs = null;
         hostFallbacks.Clear();
         joinRedirected = false;
+        directRoomGuest = false;
+        SettleHostBeforeExit();
         if (IsHost) Plugin.Game.PartyMemberKilled -= OnPartyMemberKilledHost;
 
         // Dispose only after the SessionEnded send completes, or it usually aborts before
@@ -420,6 +463,7 @@ public sealed partial class MultiplayerManager : IDisposable
         relay = null;
         stream = null;
         Embedded.Stop();
+        roomAddress = null;
 
         running = false;
         peerEntryQueued = false;
@@ -429,6 +473,12 @@ public sealed partial class MultiplayerManager : IDisposable
         ConnectionError = null;
         SessionEndReason = null;
         RunEndReason = null;
+        roomCombat?.Dispose();
+        roomCombat = null;
+        remoteMeter = null;
+        peerBriefings.Clear();
+        RoomJob = 0;
+        currentRoomRun = null;
         warnedBadScenarioIndex = null;
         peerConnectionIds.Clear();
         bannedPeers.Clear();
@@ -470,7 +520,11 @@ public sealed partial class MultiplayerManager : IDisposable
         StopDebugBotReplay();
     }
 
-    public void Dispose() => LeaveSession();
+    public void Dispose()
+    {
+        LeaveSession();
+        if (gameEventsSubscribed) Plugin.Game.LastRunReady -= PublishRunReport;
+    }
 
     // ---- Reconnection ---------------------------------------------------
 
@@ -757,7 +811,7 @@ public sealed partial class MultiplayerManager : IDisposable
     public void PublishSelectedScenario(IScenario? scenario)
     {
         if (!IsHost || Session.Started || scenario == null) return;
-        var index = Plugin.Game.Catalog.Scenarios.ToList().IndexOf(scenario);
+        var index = WireIndex(scenario);
         if (index < 0 || index == Session.ScenarioIndex) return;
         Session.ScenarioIndex = index;
         BroadcastLobbyState();
@@ -801,7 +855,7 @@ public sealed partial class MultiplayerManager : IDisposable
     private void AnnounceOwnJobIfChanged()
     {
         var job = LocalClassJob;
-        if (job == 0 || job == announcedClassJob) return;
+        if (Session.Started || job == 0 || job == announcedClassJob) return;
         announcedClassJob = job;
         if (IsHost)
         {
@@ -809,6 +863,8 @@ public sealed partial class MultiplayerManager : IDisposable
             BroadcastLobbyState();
             return;
         }
+        helloAcknowledged = false;
+        helloRetryTimer = 0;
         Transmit(NewHello(job));
     }
 
@@ -832,7 +888,8 @@ public sealed partial class MultiplayerManager : IDisposable
     // acknowledgement.
     private void NoteHelloAcknowledged()
     {
-        if (helloAcknowledged || !Session.Names.ContainsKey(MyPeerId) || Session.DebugBots.Contains(MyPeerId) != debugBotControlled) return;
+        if (helloAcknowledged || !Session.Names.ContainsKey(MyPeerId) || Session.JobOf(MyPeerId) != LocalClassJob ||
+            Session.DebugBots.Contains(MyPeerId) != debugBotControlled) return;
         helloAcknowledged = true;
         DiagnosticLog.Info("[Multiplayer] Host's lobby state now names us -- Hello acknowledged.");
     }
@@ -851,7 +908,7 @@ public sealed partial class MultiplayerManager : IDisposable
     private RunClockState? HostRunClock()
     {
         if (!IsHost || !running || !hostScenarioStarted || Plugin.Game.ActiveScenario is null) return null;
-        return new RunClockState(EventClockNow(), averageFrameSeconds);
+        return new RunClockState(EventClockNow(), averageFrameSeconds, Plugin.Game.World.Teaching.RunId);
     }
 
     private float EventClockNow()
@@ -880,7 +937,7 @@ public sealed partial class MultiplayerManager : IDisposable
     {
         RunEndReason = reason;
         DiagnosticLog.Warn($"[Multiplayer] Run ended: {reason}");
-        Plugin.ChatGui.PrintError($"[AnoMech] Run ended -- {reason}");
+        Core.DiagnosticLog.Warn($"Run ended -- {reason}");
         LobbyChanged?.Invoke();
     }
 
@@ -899,9 +956,11 @@ public sealed partial class MultiplayerManager : IDisposable
     private string? CheckOwnStartReadiness(out string? settling)
     {
         if (Natives.Zone.StartBlockedReason(out settling) is { } blocked) return blocked;
+        if (RoomJob > 0 && TryResolveScenario() is not RoomDragonsongRun)
+            return "房间切职目前支持龙诗 90 级练习。其他练习请选择使用当前职业。";
         if (MyClaimedRole is { } role && role.IsTank())
         {
-            var jobId = Natives.BattleCharas.LocalPlayer.ClassJob;
+            var jobId = LocalClassJob;
             if (!PartyPresets.SkipRoleForJob(jobId).IsTank())
                 return "queued as a tank role but not on a tank job";
         }
@@ -924,7 +983,7 @@ public sealed partial class MultiplayerManager : IDisposable
             DiagnosticLog.Warn("[Multiplayer] Cannot start: host has not claimed a role.");
             return;
         }
-        if (selection is not { Scenario: { SupportsMultiplayer: true } selectedScenario })
+        if (selection is not { Scenario: { } selectedScenario } || !CanHost(selectedScenario))
         {
             DiagnosticLog.Warn("[Multiplayer] Cannot start: no multiplayer-supported scenario is selected in the main window.");
             return;
@@ -943,7 +1002,8 @@ public sealed partial class MultiplayerManager : IDisposable
                 DiagnosticLog.Warn($"[Multiplayer] Cannot start: {conflict}");
             return;
         }
-        var scenarioIndex = Plugin.Game.Catalog.Scenarios.ToList().IndexOf(selectedScenario);
+        var scenarioIndex = WireIndex(selectedScenario);
+        if (scenarioIndex < 0) return;
         Session.ScenarioIndex = scenarioIndex;
         Session.SelectedAi = strat;
         Session.SelectedWaymark = selection.Waymark;
@@ -988,6 +1048,7 @@ public sealed partial class MultiplayerManager : IDisposable
             pendingStartResponses.Remove(peerId);
         }
         DiagnosticLog.Info($"[Multiplayer] Start requested -- waiting on readiness from: {string.Join(", ", pendingStartResponses.Select(Session.NameOf))}.");
+        BroadcastLobbyState();
         _ = Send(new StartCheckMessage());
         LobbyChanged?.Invoke();
 
@@ -1029,12 +1090,22 @@ public sealed partial class MultiplayerManager : IDisposable
     {
         if (MyClaimedRole is not { } myRole) return;
 
-        if (TryResolveScenario() is not { } scenario) return;
+        if (TryResolveScenario(entering: true) is not { } scenario) return;
         var networkRoles = Session.ClaimedBy.Where(kv => kv.Value != MyPeerId).Select(kv => kv.Key).ToHashSet();
         DiagnosticLog.Info($"[Multiplayer] Host starting '{scenario.Name}' as {myRole}. Network roles: {string.Join(", ", networkRoles.Select(r => $"{r}={Session.NameOf(Session.ClaimedBy[r])}"))}.");
 
         // Locks the lobby, and gives the peers the run's scenario, strat and waymark before they enter.
+        Session.PullId = Guid.NewGuid();
         Session.Started = true;
+        if (scenario is RoomDragonsongRun dragonsong)
+        {
+            Session.RoomPhase = dragonsong.Phase.Name;
+            dragonsong.PhaseReached += phase =>
+            {
+                Session.RoomPhase = phase.Name;
+                BroadcastLobbyState();
+            };
+        }
         _ = Send(LobbyMessage());
 
         warnedStalePeers.Clear();
@@ -1063,12 +1134,12 @@ public sealed partial class MultiplayerManager : IDisposable
         _ = Send(new EnterMessage());
         var zone = scenario.Phase.Zone;
         if (Plugin.Game.Zone == zone && Plugin.Game.Mode == SessionMode.Host)
-            Plugin.Game.PrepareRun(p, OnHostStageSet);
+            PrepareRoomRun(p, OnHostStageSet);
         else
             Plugin.Game.ZoneIn(zone, SessionMode.Host, refusal =>
             {
                 if (refusal != null) OnHostStartResolved(refusal);
-                else Plugin.Game.PrepareRun(p, OnHostStageSet);
+                else PrepareRoomRun(p, OnHostStageSet);
             });
         LobbyChanged?.Invoke();
     }
@@ -1177,6 +1248,34 @@ public sealed partial class MultiplayerManager : IDisposable
                 puppet.BotDriven = Session.ClaimedBy.TryGetValue(role, out var player) ? Session.DebugBots.Contains(player) : !IsHost;
     }
 
-    private static byte LocalClassJob => Natives.BattleCharas.LocalPlayer.ClassJob;
+    internal int RoomJob { get; private set; }
+    private byte LocalClassJob => RoomJob > 0 ? (byte)RoomJob : PracticeJobOverride.Current is { Active: true, OriginalJob: > 0 } original
+        ? (byte)original.OriginalJob : Natives.BattleCharas.LocalPlayer.ClassJob;
+    internal void SelectRoomJob(int job)
+    {
+        if (!InSession || running || Session.Started || IsStartCheckPending || StartWaitingOn != null ||
+            job < 0 || job != 0 && !Core.Combat.PracticeJobProfile.TryGet((uint)job, 90, out _))
+            throw new InvalidOperationException("请在房间准备期间选择可用的 90 级练习职业。");
+        RoomJob = job;
+        if (!IsHost) { helloAcknowledged = false; helloRetryTimer = 0; }
+        AnnounceOwnJobIfChanged();
+    }
+
+    internal Action<byte, Action<string?>>? PrepareCombatJob { get; set; }
+    private void PrepareRoomRun(RunScenarioParams parameters, Action<string?> ready)
+    {
+        var numbers = parameters.Scenario is RoomDragonsongCombatRun;
+        if (!numbers && RoomJob == 0 && PracticeJobOverride.Current?.Active != true) { Plugin.Game.PrepareRun(parameters, ready); return; }
+        var session = Session;
+        var job = session.JobOf(MyPeerId);
+        if (PrepareCombatJob == null || job == 0 || job != LocalClassJob)
+        { ready("房间职业尚未同步，请重新确认职业后开始。"); return; }
+        PrepareCombatJob(!numbers && RoomJob == 0 ? (byte)0 : job, error =>
+        {
+            if (!running || !ReferenceEquals(Session, session) || !ReferenceEquals(currentRoomRun, parameters.Scenario)) return;
+            if (error != null) ready(error);
+            else Plugin.Game.PrepareRun(parameters, ready);
+        });
+    }
 
 }

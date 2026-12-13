@@ -1,0 +1,56 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 7438,
+      "Name": "\u5F02\u60F3\u7684\u878D\u5149",
+      "EnglishName": null,
+      "Range": 37,
+      "CastType": 1,
+      "EffectRange": 0,
+      "AttackType": 0,
+      "CanTargetSelf": false,
+      "CanTargetParty": true,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 16550,
+      "Name": "\u5929\u4F7F\u7684\u4F4E\u8BED",
+      "EnglishName": null,
+      "Range": 0,
+      "CastType": 2,
+      "EffectRange": 20,
+      "AttackType": 0,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
+      "Id": 16551,
+      "Name": "\u70BD\u5929\u7684\u5E7B\u5149",
+      "EnglishName": null,
+      "Range": 0,
+      "CastType": 2,
+      "EffectRange": 30,
+      "AttackType": 0,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    }
+  ]
+}

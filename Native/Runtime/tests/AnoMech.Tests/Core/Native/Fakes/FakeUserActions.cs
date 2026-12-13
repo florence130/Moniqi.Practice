@@ -12,6 +12,8 @@ internal sealed class FakeUserActions : IUserActions
     public void Act(PlayerAction action) => Acted?.Invoke(action);
     public void Enable() => Enabled = true;
     public void Disable() => Enabled = false;
+    internal Action<AnoMech.Core.Combat.CombatJobModelBridge>? GaugePresented { get; set; }
+    public void PresentJobGauge(AnoMech.Core.Combat.CombatJobModelBridge model) => GaugePresented?.Invoke(model);
     public int SessionStarts { get; private set; }
     public int ScenarioStarts { get; private set; }
     public int SessionEnds { get; private set; }

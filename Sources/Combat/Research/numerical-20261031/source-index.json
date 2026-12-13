@@ -1,0 +1,2379 @@
+{
+  "repositories": [
+    {
+      "name": "xivgear",
+      "repository": "xiv-gear-planner/gear-planner",
+      "commit": "3391e719f3cf68d1479c060d1f6bc6135445102d",
+      "archive": {
+        "url": "https://codeload.github.com/xiv-gear-planner/gear-planner/zip/3391e719f3cf68d1479c060d1f6bc6135445102d",
+        "fetchedAt": "2026-10-31T09:32:55.415233+00:00",
+        "bytes": 2252757,
+        "sha256": "4e624671aa22a343664990ce539cc194c79cb28f8b0a46fcf17a599d693c297f",
+        "path": "Sources/Combat/Research/numerical-20261031/archives/xivgear.zip"
+      },
+      "files": [
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/README.md",
+          "sha256": "0841eb4caff7bf3b8abc3b9165796b159763abe32c5ebddb0386da3aa0202158"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/package.json",
+          "sha256": "574e94110fc6ea97cb07d9999779b633bc5074d94d18f90bd00262a42ee99660"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/package.json",
+          "sha256": "3b4aebd80368ef1b5fe96e78c6496d5dab30dafcb2766648d5ec54afe6883d02"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/deviation.ts",
+          "sha256": "2cbbb72f5738ec2fd140bff00c8f69c4c0cf217fd9e8920c46eb5ec7318247fd"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/geartypes.ts",
+          "sha256": "fb037d21f6c3cfa9646ae04d5e130d5244cc482eeabcf0348a4ab4aa6cac3b4d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/general_types.ts",
+          "sha256": "57b23ec06ffd627c73dedad27e22dbc9807f4244d3c151a21740b91cbafe3c4f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/test/gcd_comparison_tests.ts",
+          "sha256": "c7318892690913ce00bed81067355ec1de84b0240a696506aaf14c269ec9ac5c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/test/rounding_tests.ts",
+          "sha256": "0c13f1e1956e65e1da67846a8f6a900d7adddea40479e347e307f76fc34c45e2"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/test/std_dev_tests.ts",
+          "sha256": "faec3e0adb6716956e22ba5dfe21f6ddc0ba3c7fa501345426f29fa0149e0196"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/xivconstants.ts",
+          "sha256": "f576b50be858e1abeccf175d80a1670d30f0d055001628e51b9cd136f1f64d6f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/xivmath.ts",
+          "sha256": "c1f8fafeae4d0769e4cb1638e2de72abdbc6ad84299a32a1b37331f95919f427"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/src/xivstats.ts",
+          "sha256": "17b6a816b215e9726f55c8027040a2a0b62d85a98fc21ec26632f2d71b3b45dd"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/tsconfig.json",
+          "sha256": "f322a3c46ba1968f838cf0d2ffc0d4d7476fdbe64df00973af41f4fad9eb5b96"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/tsconfig.typedoc.json",
+          "sha256": "56bcc42b9cedc7661908ad28ebefb4985c4abc8097b6e4ed586c14b51b5e8d59"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/xivgear/packages/xivmath/typedoc.json",
+          "sha256": "305134715a7d91c8a43011961170dfb93da5f8d33ed44625296e97855503015e"
+        }
+      ],
+      "role": "Independent research source, not a runtime dependency update"
+    },
+    {
+      "name": "ama",
+      "repository": "Amarantine-xiv/Amas-FF14-Combat-Sim_source",
+      "commit": "a176df9360a4a15bb2bd3aad744138c76c2a4622",
+      "archive": {
+        "url": "https://codeload.github.com/Amarantine-xiv/Amas-FF14-Combat-Sim_source/zip/a176df9360a4a15bb2bd3aad744138c76c2a4622",
+        "fetchedAt": "2026-10-31T09:32:56.174782+00:00",
+        "bytes": 361060,
+        "sha256": "64f2877feb396d1729c0d82c0af7dc3849f970315c001e5bbcfb54d4f8d56f23",
+        "path": "Sources/Combat/Research/numerical-20261031/archives/ama.zip"
+      },
+      "files": [
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/README.md",
+          "sha256": "971f8da0b98f7763b6b3e295fb02a9caebfe8f0bbfb3ffd8422fbecdc98d1d18"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/add_caster_rotations_to_rotation_library.py",
+          "sha256": "0294854b747a18fb2294c5673f30fcb292ad9daffe29453840073acc91ff30b9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/add_healer_rotations_to_rotation_library.py",
+          "sha256": "a4a24dcfb595d22a625b76f58877a557755d8341e5dbb2418ed2c6c14081070b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/add_melee_rotations_to_rotation_library.py",
+          "sha256": "ed638c7e400b9aefc68b32dd895a6427d62ca1d6f4d93f2cdabcdf4bda385e60"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/add_ranged_rotations_to_rotation_library.py",
+          "sha256": "e46390415c701f0e1bff90ee1918a0976068f75377351522d8603bc16c93dc61"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/add_rotation_to_rotation_library.py",
+          "sha256": "934cbe4807847a5057939d7c9d315eef11a787449aa469dacc85ead9e3498c73"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/add_tank_rotations_to_rotation_library.py",
+          "sha256": "ab9e5f61bb825b230551eb7942a333c016b73c227247f3c2a30ad54f4211a973"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/blm.py",
+          "sha256": "17412dd46bffe1c60888f445e19f239276fe02a32ab8b97eeec2b0f395fa31c8"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/blm_data.py",
+          "sha256": "d41e16df3aeb2b33ce8c6f9814267b4a9a0041a9503c4a30274908f5bbc20b41"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/pct.py",
+          "sha256": "250a1ba66cf2edce6c31cf8f0290596c4dd70276ed7ad2259fa31990d931b186"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/pct_data.py",
+          "sha256": "26b192d9199998545c4d725c949e8cfc31cb9deccea015faf7ed712727df90ba"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/rdm.py",
+          "sha256": "55fc0b9c0ef971ea619420ef0bf440a05960744be19a397afa460ef0d606ee57"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/rdm_data.py",
+          "sha256": "a25a74d619d685fb28564f1bddee98455a721ac481eececbc75ed173c9476275"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/smn.py",
+          "sha256": "b8107a71365b4bb5ba6373fbb946073b080f3cc2d7bc2b3b9a619cbcdf2f41e2"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/caster/smn_data.py",
+          "sha256": "45613c4f0220ffca9e40c0e28b1cb4afab94a31dc74d8166548914ae5837b4d6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/example_rotation_utils.py",
+          "sha256": "287255c53fcc6e41b48c747f998abf716e8b2f5fdfbea916ef881db21a6bbf50"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/get_example_rotations.py",
+          "sha256": "5f5267e8f7c123bff955211c3c46a7fec5da053e5fff58e078d56c7bf202094f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/ast.py",
+          "sha256": "0d987eb62067874fbf0e98a1f3e66840f7a0555418ca14c37f58da022249685d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/ast_data.py",
+          "sha256": "72d69b0393490d1033c54380bc7461f6ab681dcef032935eeb8a543b830bd997"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/sch.py",
+          "sha256": "f200d2acd96acf48dd95f9fab007b8d45d4bc7296d9a9f0adc41ebace598bcd3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/sch_data.py",
+          "sha256": "44840ff2e8861f7d5b261f18f08d62e32b610a161ccc440e37d82c894a5b9b8b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/sge.py",
+          "sha256": "a732082464b60044b8ba500f31dd137b67b280fd70ebb2ca651daf8ba21afec2"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/sge_data.py",
+          "sha256": "281d9c2f2ecb4923e20db951b672620bc8b11446850c83cf6b71b9617449d7e6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/whm.py",
+          "sha256": "0ec65124fc4c3b79f117529852b1c54a30c834939f103766b5ff61fb22ba0142"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/healer/whm_data.py",
+          "sha256": "4679c0fc2016e8f9da902db9bdb6e1a1ef9e05d9c0ec4e1c9f4b9b0c9e18553d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/drg.py",
+          "sha256": "909fe5b91235df52580320f1b35f922f1cd4808d051b5527bf66c2aafce5b49f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/drg_data.py",
+          "sha256": "a8cefa6b0a9ccc74e6a6d6acfc17e4899e1ddba40898b0522e72f0d3e4099456"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/mnk.py",
+          "sha256": "5c87c8e77c03a9f08eb5a16085b5b803bd2fa7866092b867fb812d47bc4c290a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/mnk_data.py",
+          "sha256": "162a78c5ed439738c8ba5615b01e58f77f4be5b1ed4776884df4754d5f8b69c2"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/nin.py",
+          "sha256": "63adf0b01191a9661d3736d8caca819e3fa9b84d6f4d3d8605b694e88c8477ab"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/nin_data.py",
+          "sha256": "1c421e3a178f5e41c9b8f4a14955418901d696976aa919596e48ff93e80b91e1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/rpr.py",
+          "sha256": "6a46a1f4cb33f8fa1e9ca6f7a7795b25df3212ab827dd19384c9aef9d35e767f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/rpr_data.py",
+          "sha256": "1d9aa97fbec3f6f073f856eaf7aa52cb033de1f46034ee13fe7f4c04a9a578f4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/sam.py",
+          "sha256": "6b21506b4af69d7a40bf76f661684e9fc5e9272bbe5c5f0ac97c1c84ef3efeac"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/sam_data.py",
+          "sha256": "9baceb48eb650013115bf5ade8bb138abd48f8cc560295ae42fc4415be08f531"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/vpr.py",
+          "sha256": "b435c3c08765d6b06f21b4516420f2129c19d24ad0caf3b8cca5505d76e49565"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/melee/vpr_data.py",
+          "sha256": "0c53a5a677b2ac8f545717f5bdcf3c52c141fdbce5f80afa050882a19489e01f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/ranged/brd.py",
+          "sha256": "dc53b052ad19d9a637d49f85c9154ce7756b19462ad245a0a13e22c70f9d8efe"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/ranged/brd_data.py",
+          "sha256": "8eea5abe728f9e7ba78de5da2f2feb942b539def6f4d1312a849c2bd4de8cd3a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/ranged/dnc.py",
+          "sha256": "6efa9fa0d8378c9e8cbd71215915c0315007c96d536e42ab5d126f2e744c93a3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/ranged/dnc_data.py",
+          "sha256": "8adc28cc57ac9b0bac279137e4c1f56df5de3ccb2763ccad249cf5aa92d1a8da"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/ranged/mch.py",
+          "sha256": "76e0bd098f22a664fbe4202b61fa88d4b6543228ea457a6fc57169c1e18925bd"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/ranged/mch_data.py",
+          "sha256": "63bf73bb6b60a20c2662ee2232bd344fbdd2740590fa245105a5d675cb299a34"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/specific_rotations.py",
+          "sha256": "d9bea06e1e6cc3889658c3c38038da659d0a66d6d96b1c5e8730aa6a9e931eca"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/drk.py",
+          "sha256": "92a45d9499023bd14333a30a7334143d82706691527534b85815756ffa8b1a60"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/drk_data.py",
+          "sha256": "80698012f1a47bc01d652223e54736532b90be2cb6917cfc4bef384279764b2a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/gnb.py",
+          "sha256": "9adfa7a6a08f637655b15fa19e60509dfa98b259ec6424d887f79d57c53aad3b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/gnb_data.py",
+          "sha256": "a34552b57375eb454b2da8f3422f32e655948fb22b246be0487665ce340a0663"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/pld.py",
+          "sha256": "747e8902ac1dd191722fa697fd78201b8de16e759b96996251758682967f041e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/pld_data.py",
+          "sha256": "2f9d22307d90186f395d4bc9ee2a2de44d28940a3188512518c9480ae76b1551"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/war.py",
+          "sha256": "79fd039a86e8a39825b92f2fe0b6268f3ee10069f732d8844af1fdffbf80f6de"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/example_rotations/tank/war_data.py",
+          "sha256": "223563936479d36351b376a285300ac11b18d022950c3a4bc5d84c6f55649105"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/kill_time_estimator/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/kill_time_estimator/kill_time_estimator.py",
+          "sha256": "2d5bc5816f28802e9802609167209c1a4acc79925a35cc2dccf329008d96a948"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/kill_time_estimator/test_kill_time_estimator.py",
+          "sha256": "7718eafe4d64bbb1e25d2e82d4b45376bc22bf6940a941caa85a88e4db8709c7"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/rotation_analysis/rotation_analysis_utils.py",
+          "sha256": "4d8826875260e301690801ac475c2c65e8b3664825285dcba8163777bd748fc1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/compute_damage_utils.py",
+          "sha256": "46d549169af27abef346ca81d71ab30e786be66d6866cfb99f5a85defb25f09b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/damage_class.py",
+          "sha256": "94d5e0dc60e7e7aff7d5c156d2516431b43e8bbc53723ab8ec87d235533b6e09"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/damage_instance_class.py",
+          "sha256": "72bff78a314b145802684eb88e72e1c313c920a2057e8ead0e7684c27bbeb53f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/forced_crit_or_dh.py",
+          "sha256": "c186b918e81d6d82146e71a5403e0f200cc5cc8f04517dff0a71fca3896affac"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/stat_fns.py",
+          "sha256": "b971d242e498db672d7e8c37af49c955d85511def1c86b4d4b13644328e389e3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/test_compute_damage_utils.py",
+          "sha256": "37284ab975d70a559e2fd5d561f6d08502a347f7700dd0b71a5ee8096b8bc22a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/calcs/test_stat_fns.py",
+          "sha256": "ce3baeb16956ade0236fb728b24dcaed1d77ce97d4d35dfd575d48a7c4d29a37"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/damage_simulator.py",
+          "sha256": "3f57b803708c3b614d4e99276f956cef50d2cd921d3c53f86f5ef6fbcc80b04e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/blm.py",
+          "sha256": "643e92ba4fd7e1fa8ca96e0984d7f3a1c8ba5280a65468c159a63b63dc0de5ea"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/blm_data.py",
+          "sha256": "e9e210c824cf93055ee3248005ccd6b9e82189620e338af0ad58ee4ce5843613"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/pct.py",
+          "sha256": "0bd622c2999901c747eb8903e1f0014897c26b47174b84a15132af1554359145"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/pct_data.py",
+          "sha256": "2ec9604a1d491a556377a85c44478653c99ccebced4e18c922485fcbc1d45542"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/rdm.py",
+          "sha256": "6bd99a61c3f2b2eeee4cb5ac76d56596fa7aa086e4f307a868108a1de1efa803"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/rdm_data.py",
+          "sha256": "4e0047fb126faff9c0a979e4d98481f01db7586f0ceaf9c7a46b28e51186a4f8"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/smn.py",
+          "sha256": "c3d04c6e6340c9a91a907052d43bc64d1572a1cb38b68028eac7227fe009bea5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/caster/smn_data.py",
+          "sha256": "2828fffefc481124b7979e8e311baac9c9c37c7fefc47ea07f97cce463a9cca6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/ast.py",
+          "sha256": "086aa3ed885ed0d03aad685d50b943bc2a4521b0ee2dbeb2727743c1aa2916e5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/ast_data.py",
+          "sha256": "a0ba7b6bd84bdd90a0fa2bd4e8a14bf4290e9adecc4ff3cd8fa5a54316d4e0fe"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/sch.py",
+          "sha256": "172aabffc3edb553a918cb56d724eafa884ac84e8c6e4b506bd88d0ae6c4d8b1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/sch_data.py",
+          "sha256": "33fc94956f279ca912dafed2132d1473d497d1b43acaed4709e4448fd7784d77"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/sge.py",
+          "sha256": "4e5e67e68db30283088a48227767ba9725d0aec06f014be1c321fc1ce1f5624c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/sge_data.py",
+          "sha256": "0ba5629173ad3e23a9cbee3e1ecfc4b5e4e833519083732e0b91cefe4187ca34"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/whm.py",
+          "sha256": "7263cd8114528b15ad4746bc4aea8a7a8aa2ae4309a8d3aa606db771c3fbfda0"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/healer/whm_data.py",
+          "sha256": "78b38890545da697782cab2b971837c7cd873787a454a6df5ecf333c0c80c29f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/drg.py",
+          "sha256": "1781289fda201990f0dc810182f39d4d4e8907d64de02739071cb66f575571a9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/drg_data.py",
+          "sha256": "4480ffcad6125742997c4bcbaaf9113d47ddb87f51d356059198f8084dd5d321"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/mnk.py",
+          "sha256": "6da5c202204f96efdf908db53f04538bb543791d4f6ce96cb6de78226ee0420a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/mnk_data.py",
+          "sha256": "e85802fd2c346ad38f5668152deb6dd1ea59e9f10868c7ea804e876ab08ac44c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/nin.py",
+          "sha256": "4e85b4e2b7b46a64f4b60b355c2a3f72934c545d7f724a9a66793ba3e1359f6c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/nin_data.py",
+          "sha256": "cab5fa77d49c1e10312d8af45f4a1b7a9f5642ed717b91b9b4b310cb6bc06006"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/rpr.py",
+          "sha256": "3ce5354381fdce65e7fa1cf64b635077ae3c261771062462c4e88c52c2b2d6f1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/rpr_data.py",
+          "sha256": "383210e35935fb53f7099e67a6a8a0110bc5df7c2686819e7a17fc1382ef038e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/sam.py",
+          "sha256": "96fcba088905b432206b415147263fe2d9665d060a75ce82f0be593156d9dc97"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/sam_data.py",
+          "sha256": "a008987137c4a316a9a5a02fcaece64b405def7fdf43eb5123815ad1910d6ed0"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/vpr.py",
+          "sha256": "6c443350d718d713e50b451ad5298fde37229da91acbd7f456d2e0a0c6e4ae40"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/vpr_data.py",
+          "sha256": "dc087ed473c4a6796f10aae39b6d4b40adf2b8770f079a37a9f54d312a8b38b7"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/brd.py",
+          "sha256": "adcdc3d791104dfaf51afbf5fce28857406a4f1d0965c289fb478e07d63f35d7"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/brd_data.py",
+          "sha256": "ec1c66955761758991ffd710f53452202a50818707aff3f2960ace52afaa094f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/dnc.py",
+          "sha256": "1fe1c58d4fad97ca448cb87e813c06129e088ef625e0bb7f41a84782fec31b57"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/dnc_data.py",
+          "sha256": "d9bf8a55b2d145a4c2db83ddb56a86e47f1620de84c104ba156763c98ae0eba9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/mch.py",
+          "sha256": "f0a941986d30ed04fbef9cce1cd33fc612fe76693f795504b84f578e77b00d03"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/ranged/mch_data.py",
+          "sha256": "5b3d18edb8d59532f0695f12e6e0c8b170cc9c07b5e8741069b84b4d2e8739be"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/drk.py",
+          "sha256": "9183bf0559cf2128ef7e40fda1bfd6abd295e5c9c9d2888c411a33172cd2d183"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/drk_data.py",
+          "sha256": "4a0d19171b74b036319ce39de5815d71d59cd329de66b369096663b66ed41c86"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/gnb.py",
+          "sha256": "86afd59d2caefc568a1fe6b414896e428866604ffa7bed6bd2b07b40e9a9e662"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/gnb_data.py",
+          "sha256": "530039e364324771d3b3ca2a67ec32ac8cc664ba8af3cf65c592858ac110c109"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/pld.py",
+          "sha256": "575339ca832221cb783d8d29b88ba38964b9a841bb23d3380cd55f9038a922b4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/pld_data.py",
+          "sha256": "ef9ae1e368bcf5869117989d02afce3d9c9121773bd5a8569c6a0dcd4275ee27"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/war.py",
+          "sha256": "7e42eda5a98e9a7c064cf928e917cb95fc031353bf62af2d4b700c6d40b9db71"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/class_skills/tank/war_data.py",
+          "sha256": "ce693feb7a0d9ed47cdb9cb436c0597b99277a71e30d54b5808608d8d5a0032a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/convenience_timings.py",
+          "sha256": "46816a525a2ffb3fbc42b06026aab5c4abdf3a6f9d63b4d78ae3724cd333681f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/game_consts.py",
+          "sha256": "a8fcba532df5dd19487b743572088fc169cb49133a865d0df3dad5825e534d70"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/generic_job_class.py",
+          "sha256": "6920a0d4410aec8f1998814606bd96511ee04789b1c3d3b64faac19fe9744e44"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/generic_skills/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/generic_skills/add_generic_skills_to_library.py",
+          "sha256": "2d398aeb5affcf7e1b5290db7bde062145b60698d92221db85cdae3a8a865a63"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/generic_skills/generic_skills_data.py",
+          "sha256": "e74572e5616732215fda56b6cce50ff5138596e7ecac9c7d55e8fea3eeec1b66"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/get_job_class_fns.py",
+          "sha256": "1e341777cb88b62f7e60e2dd2547e4b535818c1489e684ddfa737fe256953c4f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/job_class_fns.py",
+          "sha256": "5697bdeba07859ab8cd4572937f934087b279ae3a882253cfea0df7e9d6354ad"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/job_class_fns_data.py",
+          "sha256": "07c91962d6bdc7e4f209581cd659bc96d007bea98cc84bacedbb903b7b3d4a74"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/job_class_tester_util.py",
+          "sha256": "d087ef793831f45fc7227638415f36295221c847fe7e9f085c491312b1cd0585"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/lb_skills/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/lb_skills/add_lbs_to_skill_library.py",
+          "sha256": "9213942e0c3bac15b31c4585612817becd32ac786d20d917c9e6dfe7a22f6a3f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/skill_type.py",
+          "sha256": "9f0a060cf401c1118480575adf53f753f4258d03aec979c380ef375c18c3ac73"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/specific_skills.py",
+          "sha256": "e9cbf70c2eaef36819351bc2ab53d44741d4ada579b1ff2bd2d0bedac9efefa1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/caster/test_blm.py",
+          "sha256": "8ab05751917d3376360a20d45adcba978db87667e3c1bf5e19d02c6f4ee205c0"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/caster/test_pct.py",
+          "sha256": "552ffef5b880453d1b6604c3cb26add463090d30f1407f6c9990b00315fa5040"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/caster/test_rdm.py",
+          "sha256": "d02799c4684d6b969a85defcc78bca4fc744bbce88a383424829080092dc14d5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/caster/test_smn.py",
+          "sha256": "71ec130b77ed93026de240f707c772476f6bb9a0007969981b03c3c422fd08ca"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/job_class_fns.py",
+          "sha256": "09cf2fdc2cce1c8275ff541a041259104ac22b4569802f367969f8b3bd039fac"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_655/test_jobs_655.py",
+          "sha256": "c534c7d54b7f076965672c5d8552b14fd897f0a9bebb5081316e566ceb4b08f4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_70/test_jobs_70.py",
+          "sha256": "51550f59dac06e6b5bed5101e7bab3d32af87b99682564accb4c62459f820430"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_70/test_jobs_multi_70.py",
+          "sha256": "cadae90411a02b64ab9be50ef096d30980f6848fc4e7848fc4a909f15e52740e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_701/test_jobs_701.py",
+          "sha256": "2ed2df4c9afe07db8bf489aceea64c8a6683a1c979c4f260dddeb35380e2b778"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_701/test_jobs_multi_701.py",
+          "sha256": "226dee9ec9c07f77faa6b19dc14101c867015ff1233ab71af591ded6468fb299"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_705/test_jobs_705.py",
+          "sha256": "fd79057b3c507dcab559fed0ec8fb960310522f09c50b5874a72056c050d8d51"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_705/test_jobs_multi_705.py",
+          "sha256": "b5847c306ec0eb263a272f52b647bbe0e1030fb989e1eef820bfbcf0b73ab885"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_71/test_jobs_71.py",
+          "sha256": "c46291c747145219527cc8e74826832a6080c7f3b5474da62ad1ea24fad8f342"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_71/test_jobs_multi_71.py",
+          "sha256": "5579413f7acf9a2e42993b37b634aea9e41231085134db9f99bc57c1e094971e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_72/test_jobs_72.py",
+          "sha256": "1a70a532b0a7e75984055abb265617e62daed548686dae74b9ba6b1ce1bbe22e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/game_data/testing/patch_72/test_jobs_multi_72.py",
+          "sha256": "ad94244f7892fe774cd2a07ab4ace639fbfc02e3696b1581af21bb1705bab024"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/processed_stats.py",
+          "sha256": "3f031aa4ef7e3c31e9f8b0f908e68f345ef68e9722094088724f26e790005884"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/rotation_import_utils/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/rotation_import_utils/csv_utils.py",
+          "sha256": "907f359439bbd758e8890250f15c560ec492e546a1c9668de554fc5553575f2c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/rotation_import_utils/special_csv_proc_fns.py",
+          "sha256": "6ba2f7ec51fdb9fe3eaa008d96dc2bbf51518c6044f75edc5087d6d1db9c38f9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/rotation_import_utils/test_csv_utils.py",
+          "sha256": "743fe8f7955cf2d42e4acabd53c3c32753a207bddf1493f8ed3c7adb93b62fe3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/rotation_import_utils/test_csv_utils_job_class.py",
+          "sha256": "4769cdb406f115d9d4fd98985ef03b3383c17777de6905165cbd74338ab299f7"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/sim_consts.py",
+          "sha256": "f2d3302ee2c397ac48e4153e2718b9fc0f6a1b63abab7d71e3cc210fdbe57a9d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/__init__.py",
+          "sha256": "6bf3100d1859428f2c5ed2a1cb72a1b147a92a5ee9e399f8ca68ecbb5520fbd9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/add_caster_skills_to_skill_library.py",
+          "sha256": "1908d9ac1930c09cee1c325b3afd44e48843acebe1278b7c9a582cc631f8a544"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/add_healer_skills_to_skill_library.py",
+          "sha256": "5cedd1316078fc91e1fb532b4bbebd89e0596cab6c00b0f965f9cdc1cd0035d8"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/add_melee_skills_to_skill_library.py",
+          "sha256": "45e8dd38469b85f5f2a4b41ac5699647c115acb8a02e62838ad80093ed875842"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/add_ranged_skills_to_skill_library.py",
+          "sha256": "b13512314766618c890b4af4b7a355639d96bee5f706bf222d53c906addb21ca"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/add_tank_skills_to_skill_library.py",
+          "sha256": "54471f7fa39a1cbb49811da89c2a2d91a06afb8f56dbd9620e50712cb2297665"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/create_skill_library.py",
+          "sha256": "6d49c869de21d0a0b27942f9aae7d34670dd0a5080737b17affbeb83673dd5c1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/external_skills.py",
+          "sha256": "bdee1a4357317148b22527bd0d1873fea57617fca9df81f4db06f57f34d551cf"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/skill.py",
+          "sha256": "47736128c0ec30d3bd980c28d662cfbe9916989b730a578f76ba15011771f31d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/skill_library.py",
+          "sha256": "69e98a9775949b48be83a8d58cc09044a83ccf5b3e0f8686fd66e909fa8a2cb3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/skill_modifier.py",
+          "sha256": "9f23513dcae4fa33c6e9c42d45407dc5011b4bb54f134bf58b248e3172ad8949"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/skills/test_skill.py",
+          "sha256": "aadf2e34e8aac504fc808c0b0be62f3af1c947d90f3c318065d36062058a4c0e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/channeling_spec.py",
+          "sha256": "ebc3dd69869f96d9c2554ba4d36dafb486f998ed026d284e14d17766035f865c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/combo_spec.py",
+          "sha256": "79c73381e1227b1e8bf59935003425c0bf57472a0a0663e43da48e409e996f47"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/damage_spec.py",
+          "sha256": "83afa599b25b430eb5089d2680ac9e3dc190d34aa6c5a48bccbbf1a36b1732bf"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/defensive_status_effect_spec.py",
+          "sha256": "9a68bd1aee048b258d9e16a22168da796dcf8cc2839c1224289595c39d3b32e3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/follow_up.py",
+          "sha256": "8e030f8d509684a34abadcde4872ce0a3d26afeb087268678ce02c96d5c45d2f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/heal_spec.py",
+          "sha256": "26a44f942a91e79eb0ef0d74b9e19178e78ca42a42a1cc0cba07f027f8c44203"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/job_resource_settings.py",
+          "sha256": "08bfe427bc5faa0befc537dba9b61830b33560d92dbba3d586df4a35c0c46141"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/job_resource_spec.py",
+          "sha256": "fae459e044d4587f22c86fb17b623d2d1ed54e384085da49f63c31e2bd95dea7"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/offensive_status_effect_spec.py",
+          "sha256": "54e2bfe6368529673d6471ba45568f2c23d793fc6741772d1f7af1d4c9d713dc"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/shield_spec.py",
+          "sha256": "8dde32dd7a0c4786cb6e1d52a1316a9969a5b6d75b57127ba62bd611c8ac3d5b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/status_effect_spec.py",
+          "sha256": "491b17e2662bf4883ece9c352c5c71404b0f50a5c8c0463dc081dd117f017422"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/test_defensive_status_effect_spec.py",
+          "sha256": "60018e44b26e41781a4eac9ef3db3f5891f67eb6b66070eecbdd331d6ea25823"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/test_timing_spec.py",
+          "sha256": "5cd0ef52f46d0dee51cda9e8596291cc1b62b9935951d47dd4a2a0b75c716543"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/timing_spec.py",
+          "sha256": "9ffdb79940a4a997bdc73c37c3a9d25e086988607b4428e7ceea68979f89d445"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/specs/trigger_spec.py",
+          "sha256": "81d5f2334b178bd8fcbbe308b54d5f3b2fa9859bdc2e980ac15b986f76d04285"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/stats.py",
+          "sha256": "676e5b27d9a1e351637fbbba4fa6108b62674ec41b60635ecd627d06805c767e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/test_damage_simulator.py",
+          "sha256": "79a4d8c0df1ae6f09f805e2d7cbdcbff1dbcf928795b0a5043fd4abf467660fe"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/test_end_to_end.py",
+          "sha256": "e2787288f8df12036183c995c79437f4ecdc930eb4a0621e0318af89cdd2113f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/test_utils.py",
+          "sha256": "b79512bc0134a87a6ca1f623045d47af4b85b4e1f102d9bcb3998133f62c0416"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/testing/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/testing/all_test.py",
+          "sha256": "2a52bb32c5692215c23b65425811de5812619bdfb427475144a52a49d0fbaca9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/testing/create_test_skill_library.py",
+          "sha256": "fc75fae8860e6aade763b859cd2996db14c42ca02267af0d7af96a52c28bc1d5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/testing/test_add_lbs_to_skill_library.py",
+          "sha256": "26c37e93d7f522a80c9e349de30bfa50b22be37c51b86e24f4676d745efbda7a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/testing/test_class.py",
+          "sha256": "5aa045cd4d7a81806e9caa94368227f728f2addef07a52c69aaed5d8ea416cd9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/damage_builder.py",
+          "sha256": "c0d140690947e2130fa2f8b425d0dcb54b8d8f24c139c9efed8543081a48cea3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/mit_builder.py",
+          "sha256": "4edfc53605e8952a8aa8d278eb0aa03f91cdaed8fdac30a3b83d83dc9b799cbc"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/rotation_builder.py",
+          "sha256": "ea14fe831d912ee5c7babc6657e7043efa40e677a818a647af3bcc3076e8ba9f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/skill_timing_info.py",
+          "sha256": "8a8df915288a2a0e72cdf01e7920d169f8463431e827c08eaae5b60498fd12dc"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/snapshot_and_application_events.py",
+          "sha256": "5b4baeab60d94bb1977f3ba468741b09ca723acb9d8bbc058fe46ed6cc9aa96f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/test_damage_builder.py",
+          "sha256": "7625d3f32bf88b14d7a52f154ead559bb3650060cb2be02dd97d5a0213c47e41"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/test_mit_builder.py",
+          "sha256": "45bf7ca40c35da5743b13b47f75d13370c8ac276afd1f2d12dbbb8aeabbca448"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/test_rotation_builder.py",
+          "sha256": "dd68e978756cc42df9fd5ded4ff48d266f0f6e17a604bfa9414d68b671c7db9e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/test_rotation_builder_and_damage_builder_integration_test.py",
+          "sha256": "4fbdc01c7df3e5df5e0d4224b0bab9e4df8fa9d95c2b92477879e710a911472f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/test_rotation_builder_multi.py",
+          "sha256": "0ed4b4acc8189dec3cccef9dd78bdb990530acea255713268712122d31fc1dbb"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/test_snapshot_and_application_events.py",
+          "sha256": "4445a891214336ffb739648ceb9f49352f35a53ca85e64658815be038d4ec824"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/timeline_builders/timeline_utils.py",
+          "sha256": "672eb0612ec2e67613afa29b8ac377319252e809048e3de5a37de6d84402e345"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/channeling_tracker.py",
+          "sha256": "fc816c17a46c3d39acd088afbe856763239273d4bc750bfec75ff34b703aae51"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/combo_tracker.py",
+          "sha256": "33c7b63705b45f0d881caa852910b1771cf230907a46441ab7a20e7b0f1ebdd4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/damage_tracker.py",
+          "sha256": "b11209019912eaafbefccd2a84a3469c38a4afe61c809fb0cd9187d112cecd73"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/job_resource_tracker.py",
+          "sha256": "7791cd28dd861443b5166e02821712b824d924ef5bb63999edf83c7ec1528cb2"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/offensive_status_effect_info.py",
+          "sha256": "66b235b3ce69ce043acc7c9013ded2e023490ff3bc4f60965fc8b565c4f1394d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/offensive_status_effects.py",
+          "sha256": "ae46b159d0fad2aa7c05093c207c0de59921fd6d6dacd58de5c7a9fdb9fac6ce"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/status_effect_tracker.py",
+          "sha256": "f0ca7501cf42ac9ba6cb8429423edeca90addc384844954e77ed420ba323cb0d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/test_channeling_tracker.py",
+          "sha256": "34efc28efc0210eedc9c7bacf468473cce086e5e4096438946c65c5a209921ed"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/test_combo_tracker.py",
+          "sha256": "1c554ff25514476de5c0126feb9abbee0ec29888c0bc3a833a20c77cd527951b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/test_job_resource_tracker.py",
+          "sha256": "59f1359eb336235c01f4d70490020ff5c73b7734ff53a24c89ec0619b3a38d41"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/test_offensive_status_effect_spec.py",
+          "sha256": "8d7cab036bc6decab6956c7a336130d1368f1994fa8654cdefdc50e050348b78"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/trackers/test_status_effect_tracker.py",
+          "sha256": "b02b2090af8b1ef9f4329484a3666205221508be2a98e20e3ba575897bf1834a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ama/ama_xiv_combat_sim/simulator/utils.py",
+          "sha256": "7a86e7858abadf4f906c48640773ff79229d45deb4674683a0ddf2281e6e8d72"
+        }
+      ],
+      "role": "Independent research source, not a runtime dependency update"
+    },
+    {
+      "name": "ffxiv-stats",
+      "repository": "ffxiv-acerola/ffxiv_stats",
+      "commit": "1c2cf777ecbc1951ad7e4be52e745fbd922f987e",
+      "archive": {
+        "url": "https://codeload.github.com/ffxiv-acerola/ffxiv_stats/zip/1c2cf777ecbc1951ad7e4be52e745fbd922f987e",
+        "fetchedAt": "2026-10-31T09:32:58.527790+00:00",
+        "bytes": 1877999,
+        "sha256": "e0a7b4336acfb4648dd0b597066a0f7a01eadafad40c0eb3e801cbe9a8d5b747",
+        "path": "Sources/Combat/Research/numerical-20261031/archives/ffxiv-stats.zip"
+      },
+      "files": [
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/README.md",
+          "sha256": "961af9614a308ba2d3c16bf0037c6b1b0c4ffe8725b38f4705853108cace1be5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/ffxiv_stats/__init__.py",
+          "sha256": "c5d08cb7a9bb6f730e18d121da8e52039cfdb3cc3bc69d113ffe912fdff37fe6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/ffxiv_stats/jobs.py",
+          "sha256": "a8555684c909dbca9f1b2b6145babc7e407544e6c8df63795270d495183fbb96"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/ffxiv_stats/modifiers.py",
+          "sha256": "35c1e1b61e41c411ed9eb713e859cbadcdbd5f406f2e20bbe9568137c6739f50"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/ffxiv_stats/moments.py",
+          "sha256": "466bcc76f1a5b2ecf5b4bffe354a79c06b92212d0e0ee07d4366d5763deddbfd"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/ffxiv_stats/rate.py",
+          "sha256": "6eb4031fa9ec9d38baa06b6452e3b21fb9a81c490264a3253cdda46ab289f3f6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/pyproject.toml",
+          "sha256": "f39a1e8d18a6b52d9a7e872eb5c5ff0fd3c6060d4167733153edfe83112a38d3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/data/dawntrail/drk_auto_90p.csv",
+          "sha256": "4c9c6ff99d9a25ac9a9cd541739ee75d132b86f757b86ac00f8a65c47b5f46f5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/data/dawntrail/drk_pet_420p.csv",
+          "sha256": "fe4a5aba4a2f563982f509d3f8087afcc8957ad4448d051ea71b63de84d495c5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/data/dawntrail/drk_pet_570p.csv",
+          "sha256": "34a331bf469cc52565f45381cba42c5e3813f3c7d074c341f421651e954e15be"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/data/dawntrail/drk_pet_620p.csv",
+          "sha256": "309a05a3c233689c72724ecd802869938dfebe7aba091c97ac37b0813f537c34"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/data/dawntrail/smn_pet_150p.csv",
+          "sha256": "35fd7083c143c2199c2933c54741f1032722c459933621cd2636104515f5a5b1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/data/dawntrail/smn_pet_160p.csv",
+          "sha256": "52b777c78e1079c9f3cd124b2675824375a5dd14d8c0038fb47bada05bceb617"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/test_jobs.py",
+          "sha256": "5d680bdd3763e1b62be8d6dc10062f2fdd2ce333b4b0eed642db60aff1313883"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/ffxiv-stats/tests/test_rate.py",
+          "sha256": "14043e188506e00b6fa5db66980f3490918cb6b992bd99a1feea70926651fc7a"
+        }
+      ],
+      "role": "Independent research source, not a runtime dependency update"
+    },
+    {
+      "name": "bis-registry",
+      "repository": "xiv-gear-planner/static-bis-sets",
+      "commit": "337c9c0a27d7095ec8c83fe69b817d0564cea893",
+      "archive": {
+        "url": "https://codeload.github.com/xiv-gear-planner/static-bis-sets/zip/337c9c0a27d7095ec8c83fe69b817d0564cea893",
+        "fetchedAt": "2026-10-31T09:32:59.607076+00:00",
+        "bytes": 338420,
+        "sha256": "1e1a03b4ec7db2a9aeb8ce3006a48d9f4145447cbec888392c955e478ceecbe8",
+        "path": "Sources/Combat/Research/numerical-20261031/archives/bis-registry.zip"
+      },
+      "files": [
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/README.md",
+          "sha256": "2d61026b5b99c0d8cb5e88be31138b4befc421293c0af150a0da188bda6b6398"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/_indexer/package-lock.json",
+          "sha256": "259f9bb2ab606bc3b6d4441095092951e5d3a6aa4c46985c764ecc082a9a06f1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/_indexer/package.json",
+          "sha256": "dcdb083daa7ee541c31ef6b8d99b1ec4a0b1f17002cd6b4c396f538443fc6db7"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/_indexer/tsconfig.json",
+          "sha256": "2498c06c7901cc4a69f017707840e0d1231ffad74cd8b4fcb7b22c425b51e814"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/ast/archive/anabaseios.json",
+          "sha256": "ad0b63628e87af035774cd28d1f21b7af82a9b8dc1044c4553dafb6a2d05bcca"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/brd/current.json",
+          "sha256": "7d8ba34b6aed75ceab776e9edeaf8070742b3185cd309f26f0235ae9a674c7b0"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/brd/ultimate/fru.json",
+          "sha256": "1f8c06b1e2a5be1a914369866b54dc6eacbad3c666707457a0289b835da53761"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/baseline.json",
+          "sha256": "1b97f6b00927449d4cbe294c85dd7844b0f570e5e70903acf1d8a28de1f983aa"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/baseline/770.json",
+          "sha256": "91b82ca88f32815661ce8ad5bf4cabed96c3ae8c23e2e6bfcef9e85fc0c6de6f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/current.json",
+          "sha256": "edda503d6742cdb6090736e77879f98863a9267d086d16f3590b61a314752086"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/misc/665.json",
+          "sha256": "3671a6c4595e18ffa754aaf4d232e277931d9c11e095f6b0ea90040c1fbaaa26"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/ultimate/dsr.json",
+          "sha256": "a3a5acfedf908bd4299434adee8db948bc60afd121a20fad59b0f52ff1258f58"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/ultimate/fru.json",
+          "sha256": "4401bd1ee3a714e482cda2e2f2d84a93ddf647538ad9a5f9d1cd0fa31618dc75"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/ultimate/tea.json",
+          "sha256": "a7cec12ceb148365e6dbcfa33a67c7e31fece2fbd00b22e7eb66a2fa668c1595"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/ultimate/top.json",
+          "sha256": "c81f35059dbf3f0a40ee5173f46e625db7a0ae6b95d1dfa81915ad2159d3448c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/ultimate/ucob.json",
+          "sha256": "1a1150152e74e6e9c1bd059c969a642e34732f5873db7bd758a35acd5c463bc5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/dnc/ultimate/uwu.json",
+          "sha256": "d92b3b9c996dd82b17b67cefbf1c5b2ed32501d15363ef6d727d564e53cd0618"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drg/current.json",
+          "sha256": "4c2977d8a6d37c008d71261940f18aa487683a73ccdbffeb30df614b4d0dc144"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drg/prog.json",
+          "sha256": "7e8be03a2c8f914aefd5815f72de577f870bf3d255b3a66be8dac1d164d32e65"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drg/ultimate/fru.json",
+          "sha256": "3011ddc806d57f368b65ad2a1179a2d8ad89455ca183c4701d7e8be48d185463"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/archive/7.0-pre-savage-bis.json",
+          "sha256": "dbc4987342bbfbce0368b1908c5a529ff16bc62d86efb526044295b798ef8854"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/archive/7.05-prog.json",
+          "sha256": "a44807ad8e66bbd092f78babc25eda7546a4884eba20d3c2eb89a9db48082684"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/archive/7.15.json",
+          "sha256": "932a91d349d9f30912d34acc3fb10ac4d7038fd2bed784db3bc5d68aa6f24c3a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/archive/7.2-prog.json",
+          "sha256": "2d6c5474cded09ca29c90f997cbfbb5652e83a3ab276a5f922624547fa4f65cf"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/archive/7.2.json",
+          "sha256": "17cb74ffcdfc8a28e08ffde14b673237d2c78d828e5fb2cf7b4950074ec6a0a9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/current.json",
+          "sha256": "b43e0e1bd964d179d535d35a0f6b880c4c24dbb1ab9197464e2a94c3f5918887"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/prog.json",
+          "sha256": "a1f6ecc852e78e9112d97d3077f902ca70bb4337025012c545428ea6333e33c4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/starter-gear.json",
+          "sha256": "23480997a7f1174497cf6dae8b5eb5c57668be307a728413a5af775ceb143e34"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/dmu.json",
+          "sha256": "9d958843ffd9dad92ace6215bf6daa376b470b886fe86f049f7875e30348cf4c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/dsr.json",
+          "sha256": "5388d9f4c888fd60dbefe56dd37793903301d0939c6b86bced9c6070a7168855"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/fru.json",
+          "sha256": "7d416939cc9a860324aa3a52c0b667953f44d9a66fed368d2c5e65be280b9609"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/tea.json",
+          "sha256": "2d9dfdeca3e10696b9b70d10d7184e43e0a471dccb6407058a4ae1cf6583c7f3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/top.json",
+          "sha256": "8432f99c827e3226e7ed4041d99da8511240ab33f0adc36a17182fd3ffd0fc3b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/ucob.json",
+          "sha256": "e22b7d9b6be86d7ef7d5cbdc72ed85d22de25fdde5a1cf23d20a677f6c5d9677"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/drk/ultimate/uwu.json",
+          "sha256": "47d6ec697c94ecc57d5c710ce49de277c128c04c0bd36db8731be80059e133e6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/current.json",
+          "sha256": "fe9dd4c9dadc46bd5b357098c20aab965aad45818a15c6bf63ef19929932b420"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/prog/budget.json",
+          "sha256": "8fac35a3e287160aab848a6e3e112b9a8a9550f590c1bdfc174df128cd424fc4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/prog/offpatch.json",
+          "sha256": "f1cd3d40bf7ce6afc83df8e8ccf5503c70c7ac411f620fdd8090c228bc662f3f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/prog/penta.json",
+          "sha256": "6df6722bd799da1182edc986e4124b41ca1e6212969d5ea873ea4b493b328a8e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/ultimate/dsr.json",
+          "sha256": "14bec8846d2fa55765b9eaf16c13b790e14a239331a29ef2106fa6c0125bd495"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/ultimate/fru.json",
+          "sha256": "26653e0a32ec6844edd5a9c7bc859d44170614482522de9a7b7d55dc471ef61e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/ultimate/tea.json",
+          "sha256": "f6d3515917be493c3cd4ea1bb520e256dc2d8b8c83d6a34cb7e3dac7a4bd08c4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/ultimate/top.json",
+          "sha256": "b27598ef20fffbd6759b593cd875a595aff9777dbcf9d3eff4c922efe67358e9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/ultimate/ucob.json",
+          "sha256": "88c35f61a6c86c4f640433393dd35b86a866aa0d125b7f8c0d1930bbec5ee30e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/gnb/ultimate/uwu.json",
+          "sha256": "1c17ef80f0407bc2e4fca477858926819db4ec299c64e8c0aff462e41e5ca7db"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mch/current.json",
+          "sha256": "6607e4c99890cb12164a2a9727004a5446e65774eaef7ba1a21d2984a9a6b41f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mch/prog.json",
+          "sha256": "cb48f9e7f5b31d5548e62f8da21bf7889b282b0ed251ffd5e87e028c041a3d35"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mch/ultimate/dsr.json",
+          "sha256": "77bcc0980a9ee437a59ee91db368f8cb47a543736c578b8a8928ee064d32a68f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mch/ultimate/fru.json",
+          "sha256": "9b22df00d6631835166355e5adc2d0ba1b71bba9ba7bf90e67e8a0e24525cc71"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mch/ultimate/top.json",
+          "sha256": "f1af9dc62628a29df864d90982830dce4bfbfa1bea3eb4f39ba9a53b0a0981a4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/current.json",
+          "sha256": "4b6227d06026bcd50302bfa396025cbfb61da5885d72655229d5afa480bd41f6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/prog.json",
+          "sha256": "48b26e9c987257ebc631cbb72b615a4cc854fe24adb247d71e055bd22142196a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/dmu.json",
+          "sha256": "4c6028ccd665e10c12550828a59c521d62d112231558d0dff8f6e16a04815b1d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/dsr.json",
+          "sha256": "453e863549f1d1d8cd2ac482f0746e8559a1957cb0096bb427a177805ce42f50"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/fru.json",
+          "sha256": "c3a701e9327d2e2b90a1641ec27a4ea555f3eddd54dae577f9479b6881f9e063"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/tea.json",
+          "sha256": "ff66903d125e440e2542e22f33f352aa4e511c3122b1c3441c083e3f77df3ad5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/top.json",
+          "sha256": "fc95ee3799777189d231db1f4a23ab5a238126525f74bcb3a24b2d27c3c4ee2b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/ucob.json",
+          "sha256": "8d6e4e3e8257ab34b4ce7408fecd59f461d9a10f570af962f930e0c9543a07ef"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/mnk/ultimate/uwu.json",
+          "sha256": "e54a18602840fa4125110e475393a4ccb95eb5a047e05e9289c67ea31c08c4dd"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/archive/7.2-prog.json",
+          "sha256": "8a886b54252eff5468d6966e74207893afe98b56f2b1e849626948f527d82f1e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/archive/7.2.json",
+          "sha256": "f5579fda4fe42bb0062711704dbd89d05859f8eeb372088ef4b91250da0f5072"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/current.json",
+          "sha256": "c7bb8e66ce0044d2f95db6f6de435ec5efecdc36e19f1572c2a509d2a34c9ec1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/prog.json",
+          "sha256": "c63eefc164a5ede4c63747c0da0cd455a44bc4b0c6fb2d30d9e7ad0f644860ba"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/dmu.json",
+          "sha256": "e8acf6d647c8bf4900163ffd3307d445481a3d2cfd20d6fc1e560c3e97a9eb69"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/dsr.json",
+          "sha256": "6ce3956b088ff4701a977d47a26833699066b047de166ca5ff2eceff38be5174"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/fru.json",
+          "sha256": "7515ea6e71c5c45070e8ea8ee9a100356403d359855da7e032d91bcc6821c058"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/tea.json",
+          "sha256": "99ec710efac749541377b188216fa16aa81d738fb42581f2ecbf35a0f69fa632"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/top.json",
+          "sha256": "16deda23429c49161c1768bc61f8073f9f07f94e222b44854c105fbbc7207e50"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/ucob.json",
+          "sha256": "7c1b9e7cc2dd5c7461ca5a301660d85e723d06825a22b243b1ec0c530794436e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/nin/ultimate/uwu.json",
+          "sha256": "978e49447c7c2846c21fbefaed0e41f0ee039da0c9b443e850aa78ef9450f60c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/criterion.json",
+          "sha256": "63306bf72eada93eb303a669177a40ed1ef29b494801d05fb72eba7267efc853"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/current.json",
+          "sha256": "5051d354b6726460374c1875305b835876940b6b6bcdb1d734504099ba6b9977"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/oc.json",
+          "sha256": "9f178e6dddc5b26e06f99c08cdf26f8686f3c17a02a5c0c660fc1abd70365000"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/ultimate/dsr.json",
+          "sha256": "7f1b3124ac826db345c20efadc0c0fdf6f5e7dbad136dc76b72f61ecc26c3842"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/ultimate/fru.json",
+          "sha256": "48e5a7844d0dd97dbd3ba4d6c7721a88ff8c650f6b30ff853df0ffa0d726381c"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/ultimate/tea.json",
+          "sha256": "f0bcb860e853c4b329229dab6c1109b4d6409a97c901e22b72563d1ab54b225e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/ultimate/top.json",
+          "sha256": "30405a1a018a2b4f2e28a3b022a04b5b6b21c704dbc825855902b9e54d62db83"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/ultimate/ucob.json",
+          "sha256": "463690f1437094f89c1f90a8807961794e516516ed0a8a2630d88b73aff3dc05"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pct/ultimate/uwu.json",
+          "sha256": "9bffcba96557d33a0860c911f6b3a5991486f5034e84bb7e56d2035828c7ae69"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/current.json",
+          "sha256": "35b32c375f7abf96eb29772f48041f75dfe04c90296c593f18c78dd93e661134"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/prog.json",
+          "sha256": "6c35b5a1b434758ee1eef4fd7276d4d8f86a7776276189a276a69a7c8a41f219"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/ultimate/dsr.json",
+          "sha256": "945bc935ec6ca150c27ec8d81cee0ecee2736f4756b0dceb34b05d5cddfecd93"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/ultimate/fru.json",
+          "sha256": "69badfa8b9f02bb42d226ea5bc6b5a9c4016d20f57026e4eaa1f6baddd1872a2"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/ultimate/tea.json",
+          "sha256": "6320d038901a3230d3431e8211b337d838e9ca5867236d6d4ceb260f5ca58982"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/ultimate/top.json",
+          "sha256": "3c301b8823c1df4b72b0fa33a204a56e00361a9ace817e24dff499589224bfd5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/ultimate/ucob.json",
+          "sha256": "4a9725928030d5298c88ab831c8bf195d88b28a24468f73e359d59c6a0435579"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/pld/ultimate/uwu.json",
+          "sha256": "889be37319894935436f3eef65dd16386efd5cff307a1530ae3ab2c8b8349a56"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/current.json",
+          "sha256": "cc91c32e2bf858a88fc3e13f56a5a34116466be7d56004f0f158f669bf8e4bdf"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/dsr.json",
+          "sha256": "77d7ce28189d0be7079f4020a0389916bf3c90989f72541b384b05bcca998250"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/fru.json",
+          "sha256": "ea27e4f346774917d864118b14e4b68c9e0512f4e32066a517cb0a6d9d8d7c5d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/generic.json",
+          "sha256": "ddb7c237f678503028fdca1a0ff4812c768b6e975faf0e1135cbb5cc2719bf42"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/tea.json",
+          "sha256": "59d54e4d1d6083bc32de039c8c58f21167b26c07124766585ee0ace8548194c9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/top.json",
+          "sha256": "3b7fc4b5f711f434740b210b9790892248a6be6638b09ef783f16f2e5ceef298"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/ucob.json",
+          "sha256": "e7e8b5f4db38991076a483a76e188833fe5dca74c3e4b284e61fcf06965eb7cb"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rdm/ultimate/uwu.json",
+          "sha256": "008b06e462ca94a7f6f55f0a0bc9c9621ce912550f6b832801906ee7e2ec270e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rpr/current.json",
+          "sha256": "d8be096a1b609280b17128de10a4f30d877d6f251b2241a167a1e517612dacff"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rpr/prog.json",
+          "sha256": "9bcfa3db6e2f377e8546d09c50a1d2c380c81031085434bc355d9788955f44a3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rpr/ultimate/dsr.json",
+          "sha256": "266bd8b875dfdc175fa13b460432eb8dada77c609b80e7b013bf970f074cee2e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rpr/ultimate/fru.json",
+          "sha256": "b497a337c2f7f2e31dfd4733f2fdd5a5b9e52a4ef25fca2bd6001ecdcc2ae9f6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/rpr/ultimate/top.json",
+          "sha256": "5651954dc1d8a6ab34c944423f98117e0158b8eebead9834c3eb6c05ff7e35d4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/archive/7.05.json",
+          "sha256": "1f1ce56314052b614f60027c5fc6b05f428f0198518bc5ddd46dcddee66a2774"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/archive/7.2.json",
+          "sha256": "4b059a0742d270ec51e546c5dc3edb7760106dbc530a231acffcb564ff94cf3a"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/archive/7.4.json",
+          "sha256": "ac2828385172d5b5456f462bc8b04c9f158bff76c6363b451cc8c5ec3e7e6b55"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/criterion/aloalo.json",
+          "sha256": "8244fbf3b851c6e0b07fe08e3d88e9c9d23c062ca2a92bf80f70ac1fb28e2d3b"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/current.json",
+          "sha256": "315118356c09a77c2d72702e9f75a078798341445206d0de57412c9b09519e2d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/dmu.json",
+          "sha256": "b80965cf2b03a1ba7774961ec1b2e3ce167a675a9ba54074916c1b499e9004ae"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/dsr.json",
+          "sha256": "0f5ee2e75642baf29728cc9c26e1ea3746c2834c794ae6bb913e4158b7f41870"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/fru.json",
+          "sha256": "d345626007247708d6d75a1c52d8ee386e437efba6d371d5730fea142939beb6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/tea.json",
+          "sha256": "40e2acc05ac1d94db60522a752333d420135a71eec9420bcbd79439a3855f1ee"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/top.json",
+          "sha256": "1d55a0d4606d9b715c084c5b8b156ed6162699aab68f39e69c5cca7aac6fd2ae"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/ucob.json",
+          "sha256": "b38074ba648f3ee7e15f9a10542fe253cbae958a0e2e89629cae1fd85812efb3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sam/ultimate/uwu.json",
+          "sha256": "6742a9a6d60c74554db50dacf4ee106aabb498d4efd2fd01fa40ca00f12ad377"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sch/archive/anabaseios.json",
+          "sha256": "5ad8a5ecec5d1834b9029ee2f381724e37c9180febf3483adcdf2d120004d1b6"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sch/ultimate/dsr.json",
+          "sha256": "f16fa0a4940fdfbef5dd14dd853b9a6cb6550a3f2b417e2be1e5cd5ee9b2d8ff"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sch/ultimate/top.json",
+          "sha256": "65ab444bf57fb4f61b72103b619e60fc5244882ee31464b581d75c917db7ea3e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sge/archive/anabaseios.json",
+          "sha256": "bb8091d164982508c0706633ac2779cd03e32e7b298bdc7ceecfb0a213548a59"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sge/ultimate/dsr.json",
+          "sha256": "ae5c314349dd221c721e7eeab70e3fbcc1cf6290a5b8663e82aa8e194a4368c3"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sge/ultimate/fru.json",
+          "sha256": "0d2b309f90e2997dc6e6396ad7cf80e54c3c3005f01f5d7074af3dd0c4d9a003"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sge/ultimate/tea.json",
+          "sha256": "35220d45048476ae1402becf264ad0194be04d944bf6f32f0808d581d85aaa86"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sge/ultimate/top.json",
+          "sha256": "30fd9f837ee2d7cb98579d1f626541ea2db59867ca02d245b8f3d8fcd29de7c1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/sge/ultimate/uwu.json",
+          "sha256": "9695fb5bdfe7d97366ee7e83a203b8ae436bc2b6404d0955e7351f277b316858"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/criterion.json",
+          "sha256": "b1c053c47d1719311ac7a1fe5ff488424878b3b06f7c6253c359382ceb3be76e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/current.json",
+          "sha256": "cf894e4829a2850791c99051cb013c8ef43eda9bb9e95ba83726d39daadd8c6f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/oc.json",
+          "sha256": "0e1378873fccfddaa50b31ce9a1a0cbc538bff07273e287ccbdc8ee28298220e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/prog.json",
+          "sha256": "65a39079ec511d249f45b013d8a86f80a1993587bb44f65b65d0c8d98a4a87ac"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/ultimate/dsr.json",
+          "sha256": "6edc3603b132806ce54a15a6868fd54c7591090ca3fe2f82573001eb309624e0"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/ultimate/fru.json",
+          "sha256": "8bd2f628e276589c611bb1105561064ccb26a3813f707d521b64338f779e23f1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/ultimate/tea.json",
+          "sha256": "1281e16fd39058c1466d28ac8cba558304b5e57b93ed22834b6a87520054877d"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/ultimate/top.json",
+          "sha256": "f371e9004a2396e8c777188cee5927d35ca381a0a89410999cbac135b75dbc96"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/ultimate/ucob.json",
+          "sha256": "0ffbdc3f807dd0be0be12264bb25e4409c89d268094ee277149c242a75629638"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/ultimate/uwu.json",
+          "sha256": "9407bed91fdbeb67f912d8897d93de1e68c4a64a055c996fdc3b6e7afbf7bdcc"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/smn/unreal.json",
+          "sha256": "0d82658ad40b7f4ad5cdc1163defa8288bdc2720e733752aa4fdd093b9717017"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/archive/7.2-prog.json",
+          "sha256": "e206390d12ff0993bebd80382ad423fad0d041737d90a4a1b28da6f08f6fe1cd"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/archive/7.2.json",
+          "sha256": "4169cd021541ad456a9b0bd139f7eb850cb9fdf137f33978d3c0589da919a181"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/current.json",
+          "sha256": "bdce27307dd37abdc2ad3d3a034a87534df9562cf7941b1986728b502926f918"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/prog.json",
+          "sha256": "b785c95ab22b18ac7368c1e5fbf4aa9f82fbfdbac24130493f6691627a0af5af"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/ultimate/dsr.json",
+          "sha256": "be65748b478f135127ee06bbf635d9d143b0a174fbe3e1b531a1ce677fe443d1"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/ultimate/fru.json",
+          "sha256": "66c166a0b56d8d14fd3a1fd03c2792bc1ee5803cbb7a73f8172f22723afa2020"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/ultimate/tea.json",
+          "sha256": "62e56d0eb952c563753c74ec35cb48b134386d0527b49f18942a834a4c09240f"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/ultimate/top.json",
+          "sha256": "f0c05947457205b1dc9f16e8f759593d33960a372e4cd4703848fdfcffdccc55"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/ultimate/ucob.json",
+          "sha256": "f314968eae03df5061806f12022a82617ec941c679c3eb798895d60a7a3c15aa"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/vpr/ultimate/uwu.json",
+          "sha256": "f28e98d8df6164c19deae6babffcd5c6f6c37e5efecf990d7dd7a242aff87190"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/archive/7.2-bis.json",
+          "sha256": "1b876be9345d2e5e13079fdac3ef4197749c4bace42a67cc8174ac09224f24a9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/archive/7.2-prog.json",
+          "sha256": "809d809e6ac172b7f9808da8582189b6b641671331cf54196ac1a61753043056"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/criterion/aai+amr.json",
+          "sha256": "9776b0e1a928ed60c921ca070e59764be1fe0573d2ed596316c97340f670cd11"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/criterion/ass.json",
+          "sha256": "a8722389b91576988f81822b469289b9a9bc0e1d6ef59d37631e118235d2910e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/current.json",
+          "sha256": "71a9555c8cbe399f0705745240a2cbbcb1237efbd14acfbfd5bc6be176f57a2e"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/prog.json",
+          "sha256": "6a753834a5496949e5a6f9c4ef6fe7a51c0d4d1cf2e894554184f7c5e4b6f558"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/ultimate/dsr.json",
+          "sha256": "fe682078ecde1403b749749ce74147b093006a4911b24f6192b27ccaa4c623b9"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/ultimate/fru.json",
+          "sha256": "91d7c4298714dda2fcf211395b5344b5dbd67800b98d8ba9de0b74e988a6f2b0"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/ultimate/tea.json",
+          "sha256": "c7a1238de9e65976861cb314fea55031d32b389e9b983e02dd7443342bcdf4ec"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/ultimate/top.json",
+          "sha256": "dc07935927193712607080c34c4c3affe56aab944338f53a9fabce09d5c5cca5"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/ultimate/ucob.json",
+          "sha256": "e07650b6cdc141fb4e13b0eac5d5ad3b70efa56048e69031d1c624ecedd57840"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/war/ultimate/uwu.json",
+          "sha256": "04e35711d1985b6f5a579a6cb56162eed20b3f665950482143a146c40ebdeee4"
+        },
+        {
+          "path": "Sources/Combat/Research/numerical-20261031/repositories/bis-registry/whm/archive/anabaseios.json",
+          "sha256": "747446350fc073bbf72228469cbcaa71f1db8638d8e437f95f7360b323840a5a"
+        }
+      ],
+      "role": "Independent research source, not a runtime dependency update"
+    }
+  ],
+  "guides": [
+    {
+      "job": "AST",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/astrologian/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:06.349753+00:00",
+        "bytes": 37577,
+        "sha256": "c19c356e5abaef8770c7cce002a079c8eaf3462bf2f9c854f5204a7423c95324",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/AST-basic-guide.html"
+      },
+      "lastUpdated": "7 Aug, 2025",
+      "patch": "7.3",
+      "referenceLinks": []
+    },
+    {
+      "job": "AST",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/astrologian/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:07.150547+00:00",
+        "bytes": 23105,
+        "sha256": "533970befc46e21f924ccb2a183d79da60cd8a9c8c2d74e2842a77e2295d7fa9",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/AST-best-in-slot.html"
+      },
+      "lastUpdated": "27 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://xivgear.app/?page=sl%7c56334915-6e2c-4a98-b18e-9175b83d8cb8"
+      ]
+    },
+    {
+      "job": "BLM",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/black-mage/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:18.673690+00:00",
+        "bytes": 53176,
+        "sha256": "9bbeb1949aff7f62c0b542b2093898cee1176aafc7671b73508dd3fe25b91d42",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/BLM-basic-guide.html"
+      },
+      "lastUpdated": "19 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "BLM",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/black-mage/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:17.954613+00:00",
+        "bytes": 23701,
+        "sha256": "aaabfc50f23aad7159ac89b302eb7e50b92509635342d1ada803261c5e5360cd",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/BLM-best-in-slot.html"
+      },
+      "lastUpdated": "19 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "BRD",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/ranged/bard/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:15.646849+00:00",
+        "bytes": 33604,
+        "sha256": "8f1959fa69ea0cd43be3bae50322a3f99751978d0bf74e643aecfe5bc654c16e",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/BRD-basic-guide.html"
+      },
+      "lastUpdated": "27 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://docs.google.com/document/d/1oNYTe1F2yas4J4te-7Tp7MSP1fvGHCf2W0Spf4TTonU"
+      ]
+    },
+    {
+      "job": "BRD",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/ranged/bard/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:15.619268+00:00",
+        "bytes": 20243,
+        "sha256": "4a0c3c88388d9360cb4c59275d3d81b4fa03f8deef12ae52bab6c3704bb89661",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/BRD-best-in-slot.html"
+      },
+      "lastUpdated": "29 Jul, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/?page=bis"
+      ]
+    },
+    {
+      "job": "DNC",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/ranged/dancer/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:17.038439+00:00",
+        "bytes": 36992,
+        "sha256": "37a29fa0f24f83c7c7554d23457e12b1a77bf8075c33796a81b0cfeb997677a0",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/DNC-basic-guide.html"
+      },
+      "lastUpdated": "16 Dec, 2025",
+      "patch": "7.40",
+      "referenceLinks": []
+    },
+    {
+      "job": "DNC",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/ranged/dancer/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:17.021176+00:00",
+        "bytes": 21672,
+        "sha256": "9d56b80f1c94ed62f470571bf9110179fc4af31c495cc685352363e261e748c0",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/DNC-best-in-slot.html"
+      },
+      "lastUpdated": "3 Aug, 2026",
+      "patch": "7.55",
+      "referenceLinks": []
+    },
+    {
+      "job": "DRG",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/dragoon/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:09.917585+00:00",
+        "bytes": 45870,
+        "sha256": "d4578e756dc89756ff08cad3ec9a09ea2388e628ac5251ef23f4e14305c1b60e",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/DRG-basic-guide.html"
+      },
+      "lastUpdated": "27 Jun, 2026",
+      "patch": "7.5",
+      "referenceLinks": []
+    },
+    {
+      "job": "DRG",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/dragoon/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:09.669626+00:00",
+        "bytes": 22461,
+        "sha256": "dc43857658ed759a59982a9db3a3548e8e296f7711cee43cf270d167de22a285",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/DRG-best-in-slot.html"
+      },
+      "lastUpdated": "27 Jun, 2026",
+      "patch": "7.5",
+      "referenceLinks": [
+        "https://xivgear.app/?page=bis"
+      ]
+    },
+    {
+      "job": "DRK",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:02.238384+00:00",
+        "bytes": 53524,
+        "sha256": "1571b3d26662219a966091c135323fab115ac3c9f42e45ddbe1ed6a314bd9355",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/DRK-basic-guide.html"
+      },
+      "lastUpdated": "14 Aug, 2026",
+      "patch": "7.5",
+      "referenceLinks": [
+        "https://xivgear.app",
+        "https://xivgear.app/math/?page=math%7Csks"
+      ]
+    },
+    {
+      "job": "DRK",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:02.914397+00:00",
+        "bytes": 22077,
+        "sha256": "f6bc317fa930d39af685f8954e1b4d31ef3423bb0a0add8b92028993490ce62d",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/DRK-best-in-slot.html"
+      },
+      "lastUpdated": "14 Aug, 2026",
+      "patch": "7.5",
+      "referenceLinks": [
+        "https://xivgear.app/bis/drk/current",
+        "https://xivgear.app/bis/drk/ultimate/dmu",
+        "https://xivgear.app/bis/drk/ultimate/dsr",
+        "https://xivgear.app/bis/drk/ultimate/fru",
+        "https://xivgear.app/bis/drk/ultimate/tea",
+        "https://xivgear.app/bis/drk/ultimate/top",
+        "https://xivgear.app/bis/drk/ultimate/ucob",
+        "https://xivgear.app/bis/drk/ultimate/uwu",
+        "https://xivgear.app/bisbrowser/drk/archive"
+      ]
+    },
+    {
+      "job": "GNB",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/gunbreaker/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:03.569687+00:00",
+        "bytes": 58228,
+        "sha256": "3ad32f0d3df1ce18345e1891783662bbfb54d96f676d21c6c851b0f3b7aa4ae9",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/GNB-basic-guide.html"
+      },
+      "lastUpdated": "17 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "GNB",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/gunbreaker/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:03.672336+00:00",
+        "bytes": 19032,
+        "sha256": "5fcb6818bf0471214b8b3ed4d12ebd82e13b4ef002e88954ef6f06397e65a682",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/GNB-best-in-slot.html"
+      },
+      "lastUpdated": "17 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://xivgear.app/bis/gnb/prog/penta",
+        "https://xivgear.app/bis/gnb/ultimate/dsr",
+        "https://xivgear.app/bis/gnb/ultimate/fru",
+        "https://xivgear.app/bis/gnb/ultimate/tea",
+        "https://xivgear.app/bis/gnb/ultimate/top",
+        "https://xivgear.app/bis/gnb/ultimate/ucob",
+        "https://xivgear.app/bis/gnb/ultimate/uwu"
+      ]
+    },
+    {
+      "job": "MCH",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:16.312242+00:00",
+        "bytes": 52218,
+        "sha256": "9519a4074574223d7f3f0529a0d36b45f4111251385e33733403f1ac7b1287e4",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/MCH-basic-guide.html"
+      },
+      "lastUpdated": "5 Aug, 2025",
+      "patch": "7.3",
+      "referenceLinks": []
+    },
+    {
+      "job": "MCH",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/ranged/machinist/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:16.323974+00:00",
+        "bytes": 19956,
+        "sha256": "cee7c407174d1bda36211acef750dc83cfc35009edc086635edf31d55e5c1282",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/MCH-best-in-slot.html"
+      },
+      "lastUpdated": "16 Dec, 2025",
+      "patch": "7.5",
+      "referenceLinks": []
+    },
+    {
+      "job": "MNK",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/monk/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:08.792456+00:00",
+        "bytes": 75650,
+        "sha256": "6dae2b95d8cfdc748cba41ba1d87f3501c9f7c4b70b03180259f359ea818930e",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/MNK-basic-guide.html"
+      },
+      "lastUpdated": "26 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "MNK",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/monk/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:08.956307+00:00",
+        "bytes": 22192,
+        "sha256": "9994f0c890825bad28fffb852733c1d95722fe6031eb431bfaaf742365d23a52",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/MNK-best-in-slot.html"
+      },
+      "lastUpdated": "2 Jan, 2026",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://docs.google.com/document/d/1aXJLZCs0t2jxeGO56RXKamUc4QJV35WER6IOt96ckao/edit?tab=t.0#heading=h.ia2i5tbrrhhc"
+      ]
+    },
+    {
+      "job": "NIN",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/ninja/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:10.619746+00:00",
+        "bytes": 41044,
+        "sha256": "f8b0983886932625071220b37b6b5657cbace8b47f97309e3480bd2841f9a96f",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/NIN-basic-guide.html"
+      },
+      "lastUpdated": "11 Aug, 2024",
+      "patch": "7.05",
+      "referenceLinks": [
+        "https://xivgear.app/"
+      ]
+    },
+    {
+      "job": "NIN",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/ninja/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:11.196748+00:00",
+        "bytes": 22983,
+        "sha256": "5d119af215d14b2282d87295906b4f5a7b768ccb300ca5a037b0498da3bbe882",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/NIN-best-in-slot.html"
+      },
+      "lastUpdated": "30 Mar, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://xivgear.app/?page=bis%7Cnin%7Cprog",
+        "https://xivgear.app/?page=sl%7C3f9a66a5-7d4b-4712-afc4-0cd95ec6d701",
+        "https://xivgear.app/?page=sl%7C5ff3583f-d784-4249-9e6d-2819e5e7b35f"
+      ]
+    },
+    {
+      "job": "PCT",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/pictomancer/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:21.192645+00:00",
+        "bytes": 37426,
+        "sha256": "73e45f3e9de471860e47d0df84cc0be650c3e687df4e6f191af69f770b793dd2",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/PCT-basic-guide.html"
+      },
+      "lastUpdated": "10 Aug, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "PCT",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/pictomancer/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:21.837332+00:00",
+        "bytes": 20790,
+        "sha256": "2a37a75799cf3d4bd48a0137222cb32a362f8cb840ed4cd47f3dc5da8b4ed8cc",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/PCT-best-in-slot.html"
+      },
+      "lastUpdated": "2 Sep, 2026",
+      "patch": "7.56",
+      "referenceLinks": [
+        "https://etro.gg/gearset/5009f4e4-3b5c-4c18-ab36-a68bbb0bbde4",
+        "https://etro.gg/gearset/c703d033-a5ff-4ee1-a43d-2f980191b758"
+      ]
+    },
+    {
+      "job": "PLD",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/paladin/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:01.217266+00:00",
+        "bytes": 33078,
+        "sha256": "9b38c582e4855677c66440db5d8970efa0edafe8a95a46208fefb7bc1c71ac51",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/PLD-basic-guide.html"
+      },
+      "lastUpdated": "17 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://xivgear.app/"
+      ]
+    },
+    {
+      "job": "PLD",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/paladin/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:00.767126+00:00",
+        "bytes": 20285,
+        "sha256": "283c651368c7c41fe55f854d55b0d1490b1df2ebf60082d29655c863d33b4ea3",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/PLD-best-in-slot.html"
+      },
+      "lastUpdated": "17 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://xivgear.app/",
+        "https://xivgear.app/?page=bis%7cpld%7cprog",
+        "https://xivgear.app/?page=bis%7cpld%7cultimate%7cdsr",
+        "https://xivgear.app/?page=bis%7cpld%7cultimate%7cfru",
+        "https://xivgear.app/?page=bis%7cpld%7cultimate%7ctea",
+        "https://xivgear.app/?page=bis%7cpld%7cultimate%7ctop",
+        "https://xivgear.app/?page=bis%7cpld%7cultimate%7cucob",
+        "https://xivgear.app/?page=bis%7cpld%7cultimate%7cuwu"
+      ]
+    },
+    {
+      "job": "RDM",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/red-mage/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:20.113841+00:00",
+        "bytes": 56873,
+        "sha256": "3f8133eb9b916b83987e77b87ed29977a3927c9dd39f9ad60a803e4bdb75e0f0",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/RDM-basic-guide.html"
+      },
+      "lastUpdated": "27 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "RDM",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/red-mage/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:21.120121+00:00",
+        "bytes": 21288,
+        "sha256": "b5ad2bcde66d66901b8dec91d75403a29d8b51d5ae9dff71848a335d1a0a8c94",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/RDM-best-in-slot.html"
+      },
+      "lastUpdated": "3 Oct, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/bisbrowser/rdm/ultimate"
+      ]
+    },
+    {
+      "job": "RPR",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/reaper/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:13.047555+00:00",
+        "bytes": 38258,
+        "sha256": "6434066b242a5904c0fcb04ec5c006e3f4317b4463124b1c0b96afd9dc249126",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/RPR-basic-guide.html"
+      },
+      "lastUpdated": "5 Aug, 2026",
+      "patch": "7.5",
+      "referenceLinks": []
+    },
+    {
+      "job": "RPR",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/reaper/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:14.651152+00:00",
+        "bytes": 25727,
+        "sha256": "7889a709f91a172e53c9d7829b53517dfe359771acde20e105cef98542a47f32",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/RPR-best-in-slot.html"
+      },
+      "lastUpdated": "7 Aug, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/#/bis/rpr/prog",
+        "https://xivgear.app/?page=bis%7Crpr%7Ccurrent",
+        "https://xivgear.app/?page=bis%7Crpr%7Cultimate%7Cfru",
+        "https://xivgear.app/?page=embed%7Csl%7C4361521c-bb2f-48c5-af46-be4f6deb2e14",
+        "https://xivgear.app/?page=sl%7C0c28bc0e-543d-4109-a61b-4cf396651f7b",
+        "https://xivgear.app/?page=sl%7C4c2ff1e7-b74d-4264-bffd-3968f9f825a0"
+      ]
+    },
+    {
+      "job": "SAM",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/samurai/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:11.660131+00:00",
+        "bytes": 52084,
+        "sha256": "14040f8551b56dfd2a36327a02b64edc4bf6907cf931328b04599a734f32ba08",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SAM-basic-guide.html"
+      },
+      "lastUpdated": "5 Aug, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "SAM",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/samurai/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:12.156289+00:00",
+        "bytes": 22004,
+        "sha256": "3c61e182231c79ea5e03612ad71edbe22d169b93e3eec2409fa71efc7c15fc67",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SAM-best-in-slot.html"
+      },
+      "lastUpdated": "31 Jul, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/?page=bis%7Csam%7Ccriterion%7Caloalo",
+        "https://xivgear.app/?page=bis%7Csam%7Ccurrent&onlySetIndex=10",
+        "https://xivgear.app/?page=bis%7Csam%7Ccurrent&onlySetIndex=3",
+        "https://xivgear.app/?page=bis%7Csam%7Ccurrent&onlySetIndex=4",
+        "https://xivgear.app/?page=bis%7Csam%7Ccurrent&onlySetIndex=9",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Cdmu",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Cdsr",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Cfru",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Ctea",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Ctop",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Cucob",
+        "https://xivgear.app/?page=bis%7Csam%7Cultimate%7Cuwu",
+        "https://xivgear.app/?page=sl%7Ceb4f1732-a191-4515-b0d9-0a032953551a"
+      ]
+    },
+    {
+      "job": "SCH",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/scholar/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:05.596105+00:00",
+        "bytes": 31799,
+        "sha256": "753e0d123f75c24f530f38434377783a78baf1c10201be680e8939e9287527c2",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SCH-basic-guide.html"
+      },
+      "lastUpdated": "27 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "SCH",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/scholar/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:05.960209+00:00",
+        "bytes": 23605,
+        "sha256": "be95b4599001d1713efff9837dd14365353b6bd7b0d8adba976a00891a7b6a8b",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SCH-best-in-slot.html"
+      },
+      "lastUpdated": "9 Aug, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/?page=sl%7C431e6073-3723-4da9-8078-25c0fcf679a5",
+        "https://xivgear.app/?page=sl%7Ca7cdf253-a7eb-42dd-8fb6-90cf5412b46e",
+        "https://xivgear.app/?page=sl%7c6bb5fbca-35e6-4142-8bf0-9b50b80e900e"
+      ]
+    },
+    {
+      "job": "SGE",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/sage/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:07.275534+00:00",
+        "bytes": 37617,
+        "sha256": "c70152f608b873989ff98dfa54ce77d5de516b48b86da8e5471bdcfd43deaf3c",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SGE-basic-guide.html"
+      },
+      "lastUpdated": "7 Aug, 2025",
+      "patch": "7.3",
+      "referenceLinks": []
+    },
+    {
+      "job": "SGE",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/sage/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:08.118718+00:00",
+        "bytes": 19909,
+        "sha256": "efc486363791d7887d589eb9880914657b016bab0df27b6ad1273a35d7a0553e",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SGE-best-in-slot.html"
+      },
+      "lastUpdated": "26 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "SMN",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/summoner/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:20.364477+00:00",
+        "bytes": 51990,
+        "sha256": "1c9db8b62d9972909daa9141b5d4820d9297a335d851d39bb169e5c33a95fa6d",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SMN-basic-guide.html"
+      },
+      "lastUpdated": "31 Jul, 2026",
+      "patch": "7.55",
+      "referenceLinks": []
+    },
+    {
+      "job": "SMN",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/casters/summoner/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:19.419337+00:00",
+        "bytes": 22808,
+        "sha256": "b6759d713e30da57509fe779e40280efe72cf30e2ec3ec7047ae3c551122add6",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/SMN-best-in-slot.html"
+      },
+      "lastUpdated": "31 Jul, 2026",
+      "patch": "7.55",
+      "referenceLinks": []
+    },
+    {
+      "job": "VPR",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/viper/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:13.736860+00:00",
+        "bytes": 43804,
+        "sha256": "457405e74194bf3efedb82c7d6bb0e5844953eef9706eda64ecac2aab77c5ee2",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/VPR-basic-guide.html"
+      },
+      "lastUpdated": "5 Aug, 2026",
+      "patch": "7.55",
+      "referenceLinks": []
+    },
+    {
+      "job": "VPR",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/melee/viper/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:14.702319+00:00",
+        "bytes": 22111,
+        "sha256": "f5bdec43ed8baab8470a9c563d153ae5010e597e1dcdf40c01bc32fbc601940c",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/VPR-best-in-slot.html"
+      },
+      "lastUpdated": "5 Aug, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/?page=bis%7Cvpr%7Ccurrent",
+        "https://xivgear.app/?page=bis%7Cvpr%7Cprog",
+        "https://xivgear.app/?page=bis%7Cvpr%7Cultimate%7Cdsr",
+        "https://xivgear.app/?page=bis%7Cvpr%7Cultimate%7Cfru",
+        "https://xivgear.app/?page=bis%7Cvpr%7Cultimate%7Ctop"
+      ]
+    },
+    {
+      "job": "WAR",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/warrior/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:01.488054+00:00",
+        "bytes": 49592,
+        "sha256": "887e206d013ab21271d00c818a8288f6b0f39dcbc619e32643a0ea6d920363f7",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/WAR-basic-guide.html"
+      },
+      "lastUpdated": "27 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": []
+    },
+    {
+      "job": "WAR",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/tanks/warrior/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:02.850221+00:00",
+        "bytes": 19577,
+        "sha256": "2b56e8cdbc7bc701992c739559e4e4b7b1fc0a45c094fea5bdeec2beea069bfe",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/WAR-best-in-slot.html"
+      },
+      "lastUpdated": "27 Aug, 2026",
+      "patch": "7.55",
+      "referenceLinks": [
+        "https://xivgear.app/#/bis/war/criterion/aai+amr",
+        "https://xivgear.app/#/bis/war/criterion/ass",
+        "https://xivgear.app/#/bis/war/current",
+        "https://xivgear.app/#/bis/war/prog",
+        "https://xivgear.app/#/bis/war/ultimate/dsr",
+        "https://xivgear.app/#/bis/war/ultimate/fru",
+        "https://xivgear.app/#/bis/war/ultimate/tea",
+        "https://xivgear.app/#/bis/war/ultimate/top",
+        "https://xivgear.app/#/bis/war/ultimate/ucob",
+        "https://xivgear.app/#/bis/war/ultimate/uwu"
+      ]
+    },
+    {
+      "job": "WHM",
+      "kind": "basic-guide",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/white-mage/basic-guide/",
+        "fetchedAt": "2026-10-31T09:33:04.581930+00:00",
+        "bytes": 62444,
+        "sha256": "2510fd864649adafb330df88b865d0071418a9ed2f10c838747c04ea850c6845",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/WHM-basic-guide.html"
+      },
+      "lastUpdated": "7 Aug, 2025",
+      "patch": "7.3",
+      "referenceLinks": []
+    },
+    {
+      "job": "WHM",
+      "kind": "best-in-slot",
+      "receipt": {
+        "url": "https://www.thebalanceffxiv.com/jobs/healers/white-mage/best-in-slot/",
+        "fetchedAt": "2026-10-31T09:33:04.434759+00:00",
+        "bytes": 20576,
+        "sha256": "7c031e39e8d454c2025a5f36b789a6a3831a57ff265707095e9ca7fbc8966cf1",
+        "path": "Sources/Combat/Research/numerical-20261031/guides/WHM-best-in-slot.html"
+      },
+      "lastUpdated": "25 Dec, 2025",
+      "patch": "7.4",
+      "referenceLinks": [
+        "https://xivgear.app/?page=sl%7Cfa2d771d-3d1a-4aa9-8194-974271c58105",
+        "https://xivgear.app/?page=sl%7c73551d94-354a-4e30-9205-5d52d2efaf3f",
+        "https://xivgear.app/?page=sl%7cc5aa9ab0-b846-4af9-b6d3-53205b25753d"
+      ]
+    }
+  ],
+  "requestedRecentWindow": [
+    "2024-10-31",
+    "2026-10-31"
+  ],
+  "limits": [
+    "A retrieval date is not a publication date. Undated or older pages are explicitly retained as such.",
+    "Global patch potency and published gear are separate from installed CN2026.10.06 data and actual-player equipment.",
+    "GitHub unauthenticated REST API was rate-limited; public git ls-remote supplied the fixed HEAD identities.",
+    "Raw FFLogs cohort is retained separately under Sources/Combat/FFLogs/PublicExports; no parser multiplier is promoted to a formula."
+  ]
+}

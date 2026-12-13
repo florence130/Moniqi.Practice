@@ -24,13 +24,6 @@ public sealed partial class DragonsongFight
         ["P7"] = [31.2f, 152.6f],
     };
 
-    // These are the team-buff anchors in the current WAR/PLD/WHM/SCH/DRG/DRG/BRD/BLM plan.
-    // The plan is generated from the retained FFLogs slots, so deriving the windows from it keeps
-    // the hold/reserve clock synchronized with the actions that are actually scheduled. Personal
-    // cooldowns such as Inner Release and Presence of Mind are intentionally not anchors: they
-    // follow the nearest team window instead of creating a second raid-buff window.
-    private static readonly HashSet<uint> RaidBuffAnchorActions = [118u, 25785u, 7436u, 3557u];
-
     // The imported seat plan is immutable. Keep its grouped anchors out of the per-seat decision loop.
     private static class ReferenceBurstPlan
     {
@@ -43,17 +36,9 @@ public sealed partial class DragonsongFight
 
     private static float[] BuildBurstWindows(string phase)
     {
-        var anchors = PartyPlanSeats.Values.SelectMany(seat => seat.Slots)
-            .Where(slot => slot.Phase == phase && RaidBuffAnchorActions.Contains(slot.Action))
-            .Select(slot => slot.At).Order().ToArray();
-        if (anchors.Length == 0) return [];
-        var groups = new List<List<float>>();
-        foreach (var at in anchors)
-        {
-            if (groups.Count == 0 || at - groups[^1][^1] > 20f) groups.Add([]);
-            groups[^1].Add(at);
-        }
-        return groups.Select(group => group[0]).ToArray();
+        return CombatRaidBurstPlanner.GroupWindows(PartyPlanSeats.Values.SelectMany(seat => seat.Slots
+            .Where(slot => slot.Phase == phase && CombatRaidBurstPlanner.IsTeamBuff(seat.Job, slot.Action))
+            .Select(slot => slot.At)));
     }
 
     private static float[] BurstWindowsFor(string phase)
@@ -76,14 +61,7 @@ public sealed partial class DragonsongFight
             return (now >= burstAt ? Math.Max(0, burstAt + 20f - now) : 0,
                 now < burstAt ? burstAt - now : float.MaxValue);
         }
-        var left = 0f;
-        var next = float.MaxValue;
-        foreach (var at in windows)
-        {
-            if (now >= at - 1f && now <= at + WindowOpen) left = Math.Max(left, at + WindowOpen - now);
-            if (at > now) next = Math.Min(next, at - now);
-        }
-        return (left, next);
+        return CombatRaidBurstPlanner.WindowState(windows, now);
     }
 
     // Each job's burst in Codex's action keys: its raid buff and the personal burst the logs show

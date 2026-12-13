@@ -33,21 +33,26 @@ internal sealed unsafe class Bgm : IBgm
     // been handed back to the territory/director. Lets Play() skip a redundant
     // restart when switching between scenarios that share a track.
     private ushort current;
+    private bool phaseTrack;
     private ushort requested;
     private string? lastSubmissionError;
     private MusicPlayer? player;
     private const float PhaseFadeSeconds = 2f;
     private readonly record struct Tail(MusicPlayer Player, float TrackMix, float Duration, float Remaining);
     private readonly List<Tail> tails = [];
-    private static bool EncounterTrack(ushort id) => id is 907 or >= 920 and <= 926;
+    private static bool EncounterTrack(ushort id) => id is 907 or >= 920 and <= 926 or
+        Scenarios.Fru.FruConstants.BgmId.Fatebreaker or Scenarios.Fru.FruConstants.BgmId.Usurper or
+        Scenarios.Fru.FruConstants.BgmId.Oracle or Scenarios.Fru.FruConstants.BgmId.OracleAndUsurper or
+        Scenarios.Fru.FruConstants.BgmId.Pandora;
     internal static float FadeGain(float remaining, float duration) => Math.Clamp(remaining / duration, 0f, 1f);
     private float trackVolume = 1f;
     // While fading out: the seconds left and the fade's length (0 = no fade).
     private float fadeLeft, fadeLength;
 
-    public void Play(ushort bgmId, float secondsIn = 0f) => Play(bgmId, secondsIn, false);
+    public void Play(ushort bgmId, float secondsIn = 0f) => Play(bgmId, secondsIn, false, EncounterTrack(bgmId));
+    public void PlayPhase(ushort bgmId, float secondsIn = 0f) => Play(bgmId, secondsIn, false, true);
 
-    private void Play(ushort bgmId, float secondsIn, bool seek)
+    private void Play(ushort bgmId, float secondsIn, bool seek, bool phase)
     {
         if (bgmId == 0) return; // 0 = use Reset
         requested = bgmId;
@@ -58,8 +63,8 @@ internal sealed unsafe class Bgm : IBgm
             return;
         }
         lastSubmissionError = null;
-        if (!seek && secondsIn <= 0f && bgmId == current && fadeLength <= 0f) return;
-        if (player != null && current != bgmId && EncounterTrack(current))
+        if (!seek && secondsIn <= 0f && bgmId == current && phase == phaseTrack && fadeLength <= 0f) return;
+        if (player != null && current != bgmId && phaseTrack)
         {
             var duration = fadeLength > 0f ? fadeLength : PhaseFadeSeconds;
             var remaining = fadeLength > 0f ? fadeLeft : duration;
@@ -69,9 +74,10 @@ internal sealed unsafe class Bgm : IBgm
         }
         fadeLength = 0f;
         StopPlayer();
-        var started = (secondsIn > 0f || EncounterTrack(bgmId)) && StartPlayer(bgmId, secondsIn);
+        var started = (secondsIn > 0f || phase) && StartPlayer(bgmId, secondsIn);
         BGMSystem.SetBGM(started ? SilentBgmId : bgmId, ContentSceneId);
         current = bgmId;
+        phaseTrack = phase;
         lastSubmissionError = null;
         LogPosition("play request");
     }
@@ -79,7 +85,7 @@ internal sealed unsafe class Bgm : IBgm
     public void Sync(float secondsIn)
     {
         if (current == 0) { DiagnosticLog.Info("[Bgm] Sync: no scenario track is playing."); return; }
-        Play(current, secondsIn, true);
+        Play(current, secondsIn, true, phaseTrack);
     }
 
     // Only our own output can be moved; the game's keeps playing.
@@ -110,6 +116,7 @@ internal sealed unsafe class Bgm : IBgm
         var system = BGMSystem.Instance();
         if (system != null) system->ResetBGM(ContentSceneId);
         current = 0;
+        phaseTrack = false;
     }
 
     // The client's voice language when its file has sound, Japanese otherwise: the CN client ships
@@ -249,7 +256,7 @@ internal sealed unsafe class Bgm : IBgm
         var volume = MusicVolume();
         try
         {
-            player = MusicPlayer.Start(ogg, secondsIn, trackVolume * volume, out error);
+            player = MusicPlayer.Start(ogg, secondsIn, trackVolume * volume, out error, bgmId switch { 923 => 2.5f, 924 => 1.75f, _ => 1f });
         }
         catch (Exception e) when (e is FileNotFoundException or FileLoadException or TypeLoadException)
         {
@@ -273,18 +280,20 @@ internal sealed unsafe class Bgm : IBgm
 
     // The Music bus carries the BGM slider, the BGM mute and the background-window rule; the game
     // applies the master volume and mute at its output instead, so they're multiplied in here.
-    private static float MusicVolume()
+    private static float MusicVolume() => BusVolume(SoundBus.Music);
+
+    internal static float BusVolume(SoundBus bus)
     {
         var manager = SoundManager.Instance();
         if (manager == null || manager->Disabled || manager->IsSndMaster) return 0f;
         var master = manager->MasterVolume * manager->ActiveVolume;
         try
         {
-            return manager->GetEffectiveVolume(SoundBus.Music) * master;
+            return manager->GetEffectiveVolume(bus) * master;
         }
         catch (InvalidOperationException e)
         {
-            if (!volumeFallbackLogged) DiagnosticLog.Warn($"[Bgm] Music volume unreadable ({e.Message}); our output follows the master volume only.");
+            if (!volumeFallbackLogged) DiagnosticLog.Warn($"[Sound] {bus} volume unreadable ({e.Message}); our output follows the master volume only.");
             volumeFallbackLogged = true;
             return master;
         }

@@ -41,8 +41,13 @@ public sealed partial class OwnedWorldCombatTransport
     // Release and effect-result have the same execution, emitter, selected recipient and native sequence.
     // A depleted Veil can therefore absorb a hit before the corresponding delayed heal lands.
     internal Func<CombatResolutionResult?>? ReleaseEdenFairyHeal(CombatActorToken owner, SimEnemy fairy,
-        CombatActorToken target, uint action, CombatHealingRolls rolls)
+        CombatActorToken target, uint action, CombatHealingRolls rolls) =>
+        ReleaseEdenFairyHeal(owner, fairy, target, action, rolls, out _);
+
+    internal Func<CombatResolutionResult?>? ReleaseEdenFairyHeal(CombatActorToken owner, SimEnemy fairy,
+        CombatActorToken target, uint action, CombatHealingRolls rolls, out uint releasedHealing)
     {
+        releasedHealing = 0;
         if (!TryGetEdenFairy(owner, out var pawn, out var ability) || ability != action || pawn != fairy ||
             !TryRead(target, out var to, out _) || to is not { Alive: true, PartyMember: true, Hostile: false } || to.Health >= to.MaxHealth ||
             !TryBind(fairy, out var pet) || pet == null || !TryRead(pet, out var from, out _) || from == null ||
@@ -83,6 +88,7 @@ public sealed partial class OwnedWorldCombatTransport
         // Both the native action and the settlement carry the emitting pet's own identity.
         var shieldConfirmed = !grant || RegisterPartyShield(owner, [target], 1917, amount, world.Events.Elapsed + 30,
             execution, EdenFairyHealing, replaceGalvanize: true);
+        releasedHealing = amount;
         bool spent = false;
         return () =>
         {

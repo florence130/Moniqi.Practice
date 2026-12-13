@@ -1,0 +1,47 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Statuses": [
+    {
+      "Id": 88,
+      "Name": "\u6B7B\u6597",
+      "DescriptionMacro": "\u65E0\u6CD5\u81EA\u7531\u79FB\u52A8\uFF0C\u53D7\u5230\u4F24\u5BB3\u4E5F\u4E0D\u4F1A\u89E3\u9664",
+      "ClassJobCategory": 1,
+      "NumericFields": {
+        "RowOffset": 54958,
+        "RowId": 88,
+        "Icon": 210255,
+        "ParamModifier": 0,
+        "Log": 0,
+        "Unknown0": 0,
+        "MaxStacks": 0,
+        "StatusCategory": 2,
+        "PartyListPriority": 100,
+        "CanIncreaseRewards": 0,
+        "ParamEffect": 0,
+        "TargetType": 0,
+        "Flags": 0,
+        "Flag2": 0,
+        "Unknown_70_1": 0,
+        "Unknown2": 0,
+        "LockMovement": true,
+        "Unknown3": false,
+        "LockActions": false,
+        "LockControl": false,
+        "Transfiguration": false,
+        "IsGaze": false,
+        "CanDispel": false,
+        "Unknown8": false,
+        "InflictedByActor": false,
+        "IsPermanent": false,
+        "NoLogVfx": false,
+        "Unknown5": false,
+        "CanStatusOff": false,
+        "IsFcBuff": false,
+        "Invisibility": false,
+        "Unknown6": false,
+        "Unknown_70_2": false,
+        "Unknown7": false
+      }
+    }
+  ]
+}

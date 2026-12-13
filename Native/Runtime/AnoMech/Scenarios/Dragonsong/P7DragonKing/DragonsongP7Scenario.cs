@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
@@ -44,6 +45,9 @@ public sealed class DragonsongP7Scenario : IScenario
     private readonly DragonsongHelpers helpers = new();
     private readonly HashSet<SimCharacter> struck = [];
     private int trinity;
+    private bool landingPending;
+    private bool firstSwordClean;
+    private Dictionary<PartyRole, SimCharacter> assignedPlayers = [];
     private DragonsongP7MoguAi? strategy;
     private readonly SimEnemy?[] swords = new SimEnemy?[3];
     private bool swordCastReleased;
@@ -57,6 +61,7 @@ public sealed class DragonsongP7Scenario : IScenario
         state = new DragonsongP7State(world.Rng, cycle => DragonsongP7MoguAi.PlanExaflares(cycle) != null, overrides);
         struck.Clear();
         trinity = 0;
+        landingPending = true;
         Array.Clear(swords);
         firstSwordMask = 0;
         swordCastReleased = false;
@@ -66,7 +71,7 @@ public sealed class DragonsongP7Scenario : IScenario
         world.Events.Add(0f, () =>
         {
             thordan = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.DragonKingThordan, NameId: BNpcNameId.DragonKingThordan, Level: Level,
-                Targetable: true, Placement: new Placement(Vector3.Zero, 0f)));
+                Targetable: true, Visibility: SpawnVisibility.HiddenUntilShown, Placement: new Placement(Vector3.Zero, 0f)));
             helpers.Spawn(world, 30);
         });
         // The Dragon-king's other logged casts (Akh Morn's Edge's swings among them).
@@ -89,6 +94,16 @@ public sealed class DragonsongP7Scenario : IScenario
         world.Events.Add(24.3f, () => DragonsongZone.Talk(world, thordan, BattleTalkLine.EdgeResentment, BNpcNameId.DragonKingThordan));
         world.Events.Add(48.9f, () => DragonsongZone.Talk(world, thordan, BattleTalkLine.EdgeRegret, BNpcNameId.DragonKingThordan));
         world.Events.Add(state.EndAt, () => { });
+    }
+
+    public void Tick(float delta, float elapsed)
+    {
+        if (landingPending && thordan is { IsActive: true, Proxy: { Exists: true, IsModelReady: true } })
+        {
+            landingPending = false;
+            if (elapsed < state.Cycles[0].ExaflareCastAt) thordan.PlayActionTimeline(4561);
+            else thordan.ActorControl.PopIn(0);
+        }
     }
 
     private void Stage(DragonsongP7Cycle cycle, bool last)
@@ -119,10 +134,11 @@ public sealed class DragonsongP7Scenario : IScenario
             thordan?.SetRotation(cycle.Up ? MathF.PI : 0f);
             thordan?.Cast(Actions.Shown(ActionId.AkhMornsEdge, 1.1f));
             var spots = cycle.Spots;
-            var landings = new[] { (Spot: spots[1], Delay: 0.9f), (Spot: spots[0], Delay: 1.9f), (Spot: spots[2], Delay: 2.9f) };
-            foreach (var (spot, delay) in landings)
-                helpers.At(spot)?.Cast(Actions.Shown(spot == cycle.TankTower ? ActionId.AkhMornsEdgeTankTower : ActionId.AkhMornsEdgeTower)
-                    with { Cast = new() { OmenDelay = delay } });
+            var landings = new[] { (Spot: spots[1], Action: ActionId.AkhMornsEdgeTower, Delay: .9f),
+                (Spot: spots[0], Action: ActionId.AkhMornsEdgeSecondTower, Delay: 1.9f),
+                (Spot: spots[2], Action: ActionId.AkhMornsEdgeTankTower, Delay: 2.9f) };
+            foreach (var (spot, action, delay) in landings)
+                helpers.At(spot)?.Cast(new EnemyAction(action) { Cast = new() { OmenDelay = delay }, Timing = new() { DamageDelay = .63f }, Effects = [EnemyActionEffects.Damage()] });
         });
         for (var h = 0; h < cycle.TowerHits; h++)
         {
@@ -173,6 +189,9 @@ public sealed class DragonsongP7Scenario : IScenario
             swords[i] = helpers.At(spots[i]);
             swords[i]?.Cast(Actions.Shown(ActionId.MornAfahsEdgeFirst + (uint)i));
         }
+        firstSwordClean = false;
+        assignedPlayers = world.Party.FilledSlots().Where(s => s.member is SimPlayer or SimNetworkPuppet && !world.Party.IsBotDriven(s.member))
+            .ToDictionary(s => s.role, s => s.member);
         strategy?.PositionForSwords(world, spots);
     }
 
@@ -210,6 +229,23 @@ public sealed class DragonsongP7Scenario : IScenario
         }
     }
 
+    internal static (bool Clean, PartyRole? Missing) SwordEvidence(int wave, bool firstClean, PartyRole[] order,
+        PartyRole[] alive, PartyRole[][] towers)
+    {
+        if (wave is not (0 or 1) || wave == 1 && !firstClean || order.Length != 8 || towers.Length != 3 ||
+            order.Distinct().Count() != 8 || order.Any(role => (uint)role >= 8) || alive.Length != 8 - wave * 3 ||
+            !alive.ToHashSet().SetEquals(order.Skip(wave * 3))) return default;
+        PartyRole? missing = null;
+        for (int i = 0; i < towers.Length; i++)
+        {
+            var expected = order[wave * 3 + i];
+            if (towers[i].Length == 1 && towers[i][0] == expected) continue;
+            if (towers[i].Length != 0 || missing.HasValue) return default;
+            missing = expected;
+        }
+        return (missing == null, missing);
+    }
+
     private void ResolveSwords(int wave)
     {
         if (!SwordPhaseActive) return;
@@ -220,6 +256,16 @@ public sealed class DragonsongP7Scenario : IScenario
             if (sword is not { IsActive: true }) return;
             if (wave > 0) sword.Cast(Actions.Shown(ActionId.MornAfahsEdgeRest));
             soaked.Add(alive.Where(m => Vector3.DistanceSquared(Flat(m), Flat(sword)) <= TowerRadius * TowerRadius).ToArray());
+        }
+        PartyRole? missed = null;
+        if (strategy != null && wave is 0 or 1)
+        {
+            static PartyRole Seat(SimCharacter member) => member is ISimPartyMember seat ? seat.Role : (PartyRole)255;
+            var evidence = SwordEvidence(wave, firstSwordClean, strategy.SwordOrder, alive.Select(Seat).ToArray(),
+                soaked.Select(t => t.Select(Seat).ToArray()).ToArray());
+            if (wave == 0) firstSwordClean = evidence.Clean;
+            if (evidence.Missing is { } role && world.Party.Get(role) is { } player && ReferenceEquals(assignedPlayers.GetValueOrDefault(role), player) &&
+                alive.Contains(player) && !world.Party.IsBotDriven(player)) missed = role;
         }
         Core.DiagnosticLog.Info($"[MornAfah] wave={wave + 1} occupants={string.Join('/', soaked.Select(t => t.Length))}");
         for (var i = 0; i < soaked.Count; i++)
@@ -232,6 +278,7 @@ public sealed class DragonsongP7Scenario : IScenario
             var empty = soaked.FindIndex(tower => tower.Length == 0);
             swords[empty]!.Cast(Actions.Shown(ActionId.MornAfahsEdgeEmpty));
             foreach (var member in Alive().ToArray()) member.Die(ActionId.MornAfahsEdgeEmpty, "an execution tower was empty");
+            if (missed is { } seat) world.SimEvents.Meter.Pull?.ReportMissedTower((int)seat, world.Events.Elapsed);
             DragonsongFight.Of(world)?.Progression?.Fail("Morn Afah's Edge: an execution tower was empty.");
         }
         else if (!Alive().Any())
@@ -305,7 +352,8 @@ public sealed class DragonsongP7Scenario : IScenario
             var tanks = spot == cycle.TankTower;
             // The first impact already comes from the cast started with the tower omen.
             if (hit > 0)
-                helpers.At(spot)?.Cast(Actions.Shown(tanks ? ActionId.AkhMornsEdgeTankTowerRest : ActionId.AkhMornsEdgeTowerRest));
+                helpers.At(spot)?.Cast(new EnemyAction(tanks ? ActionId.AkhMornsEdgeTankTowerRest : ActionId.AkhMornsEdgeTowerRest)
+                { Timing = new() { DamageDelay = .33f }, Effects = [EnemyActionEffects.Damage()] });
             var soakers = alive.Where(m => Vector3.Distance(Flat(m), spot) <= TowerRadius).ToList();
             if (soakers.Count == 0)
             {

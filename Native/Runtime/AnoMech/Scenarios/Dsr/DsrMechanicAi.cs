@@ -19,7 +19,8 @@ public sealed class DsrMechanicAi : IScenarioAi
     private readonly DsrNpcActions actions = new();
     internal object? Snapshot => lastPlan;
     internal void ClearSnapshot() => lastPlan = null;
-    public string Name => "Role-based mechanic practice (not full-duty validated)";
+    internal const string StrategyName = "Role-based mechanic practice (not full-duty validated)";
+    public string Name => StrategyName;
     public void Update(Rules.DsrEncounter encounter, SimWorld world, IReadOnlyDictionary<int, Vector3>? combatGoals = null, bool sourceOwnsRequiredActions = false)
     {
         if (!sourceOwnsRequiredActions) actions.TryInterrupt(encounter, world);

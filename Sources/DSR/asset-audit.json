@@ -1,0 +1,34 @@
+{
+  "actorIds": 56,
+  "actorsMappedToModel": 39,
+  "actorIdsWithPersistentVfx": 7,
+  "modelVariants": 60,
+  "weaponVariants": 14,
+  "skeletons": 15,
+  "animationClips": 447,
+  "actionIds": 232,
+  "effectGraphs": 337,
+  "soundReferences": 200,
+  "missingEffectPaths": [],
+  "missingTextures": [],
+  "missingPersistentEffects": [],
+  "limitations": [
+    "AVFX renderer implements a subset of original nodes; unsupported native rendering is not claimed exact",
+    "Native MTRL colorset recovered; Unity BRDF is an approximation",
+    "Director phase-to-layer switching remains unverified",
+    "Four human NPCs omitted: original EQDP race deformation and face/hair skeleton merge unresolved",
+    "Weapon attachment fixed to original ATCH state 0; runtime throw/hide states not implemented",
+    "Some resident cast starts absent from matching weapon-family PAP; runtime diagnoses missing clip",
+    "Four auto-attacks have no direct ActionTimeline path"
+  ],
+  "castStartActions": 80,
+  "castLoopActions": 79,
+  "castEffectActions": 76,
+  "humanActorsOmitted": [
+    13769,
+    13117,
+    13118,
+    13119
+  ],
+  "missingCastEffects": []
+}

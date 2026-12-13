@@ -18,9 +18,12 @@ public static class CombatAutoSettlement
         CombatHitSettlement.ValidateProfile(numericId,p);
     }
 
+    internal static decimal SkillSpeedFactor(CombatNumericProfile profile, int skillSpeed) =>
+        (1000 + decimal.Floor(130m * (skillSpeed - profile.BaseSub) / profile.LevelDiv)) / 1000;
+
     private static decimal SwingSpeed(CombatNumericProfile p, CombatHitInput input, int raw, int delay)
     {
-        var speed=(1000+decimal.Floor(130m*(input.Attributes.SkillSpeed-p.BaseSub)/p.LevelDiv))/1000;
+        var speed = SkillSpeedFactor(p, input.Attributes.SkillSpeed);
         if(input.Component!="auto"||input.AutoAttack is not{} auto||auto.BasePotency!=raw||input.Periodic!=null||
             auto.WeaponDelayMilliseconds!=delay||auto.WeaponDelayMilliseconds is <1000 or >10000||
             input.AdditivePotency!=0||input.EffectivePotency!=input.BasePotency||Math.Abs(input.BasePotency-raw*speed)>.0000001m)

@@ -19,6 +19,8 @@ public sealed partial class CombatJobModelBridge
         [25839] = new("SMN", 27, "SUMMON_TITAN_II", 1, 31, 3124, 13507, 10264, false, [new("EARTHEN_FURY", 25853)]),
         [25840] = new("SMN", 27, "SUMMON_GARUDA_II", 1, 32, 3123, 13506, 10263, false, [new("AERIAL_BLAST", 25854)])
     };
+    private static readonly CombatTimedSummonRule SolarBahamut = new("SMN", 27, "ACTIVE_DEMI", 1, 46, 4038, 16926, 13159, false,
+        [new("LUXWAVE", 36993), new("EXODUS", 36999)]);
     private readonly bool selectedSummoner;
     private (string Sequence, CombatTimedSummonRule Rule)? currentPrimal;
 
@@ -66,7 +68,8 @@ public sealed partial class CombatJobModelBridge
         foreach(var resource in snapshot.GetProperty("resources").EnumerateArray())
         {
             var key=resource.GetProperty("key").GetString()!;var value=(int)resource.GetProperty("value").GetDecimal();
-            var rule=CombatTimedSummonRules.Embedded.Find(job,key,value);
+            var rule = selectedSummoner && profile.Level == 100 && key == SolarBahamut.Resource && value == SolarBahamut.Value
+                ? SolarBahamut : CombatTimedSummonRules.Embedded.Find(job,key,value);
             if(rule==null||!resource.TryGetProperty("grant",out var grant)||grant.ValueKind!=JsonValueKind.Object||
                 grant.GetProperty("sequence").GetString() is not{} sequence)continue;
             var revision=grant.GetProperty("revision").GetInt64();
@@ -101,7 +104,8 @@ public sealed partial class CombatJobModelBridge
     private bool SummonHelper(JsonElement potency)
     {
         var skill = potency.GetProperty("skill").GetString()!;
-        return CombatTimedSummonRules.Embedded.Helper(job, skill) || selectedSummoner && skill is ("INFERNO" or "EARTHEN_FURY" or "AERIAL_BLAST");
+        return selectedSummoner && profile.Level == 100 && SolarBahamut.Helpers.Any(h => h.Key == skill) ||
+            CombatTimedSummonRules.Embedded.Helper(job, skill) || selectedSummoner && skill is ("INFERNO" or "EARTHEN_FURY" or "AERIAL_BLAST");
     }
     private bool DeferSummonEvent(JsonElement emitted)
     {

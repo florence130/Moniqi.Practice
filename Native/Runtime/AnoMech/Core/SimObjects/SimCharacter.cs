@@ -61,6 +61,15 @@ public abstract class SimCharacter : ISimObject, IPositioned
         Casting.Tick(deltaSeconds);
         Motion.Tick(deltaSeconds, new MotionGates(this.IsAlive(), MovementLocked, AnimationLock || CastMovePauseRemaining > 0,
             LimitSprintSpeed && !HasStatus(50) ? AnoMech.Core.Game.Ai.AiManager.RunSpeed : float.PositiveInfinity));
+        if (this is SimPartyNpc && ClientPosition is { } displayed)
+        {
+            if (stationaryOrigin == null || Vector3.DistanceSquared(displayed, stationaryOrigin.Value) > .0025f)
+            {
+                stationaryOrigin = displayed;
+                stationarySeconds = 0;
+            }
+            else stationarySeconds += deltaSeconds;
+        }
         CastMovePauseRemaining = MathF.Max(0, CastMovePauseRemaining - deltaSeconds);
         confusedChaseHold = MathF.Max(0f, confusedChaseHold - deltaSeconds);
     }
@@ -104,6 +113,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // What mechanics and the AI read, like the server's position; CharacterMotion says where each
     // kind of character gets it.
     public Vector3 Position => Motion.Position;
+    internal Vector3? ClientPosition => Proxy is { Exists: true } actor ? Coordinates.ToLocal(actor.Position) : null;
+    internal bool IsForcedMoving => Motion.IsForcedMoving;
     public float Rotation => Motion.Rotation;
 
     // Yalms (XZ) between Position and the model at the start of the last tick.
@@ -172,13 +183,53 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal float? CastMoveDeadline { get; set; }
     internal float CastMoveSpeed { get; set; }
     internal float CastMovePauseRemaining { get; set; }
+    // The player navigator may retain its destination after arrival. Dragonsong uses a half-yalm
+    // tolerance for that seat. A simulated NPC drops its order at its actual arrival tolerance.
+    internal bool NeedsCastTravel => this is SimPlayer ? HasTravelToDestination : MoveDestination.HasValue;
+    internal bool HasTravelToDestination => MoveDestination is { } to &&
+        Vector2.DistanceSquared(new(to.X, to.Z), new(Position.X, Position.Z)) > .25f;
+
     internal float CastMoveBudget(float now)
         => CastMoveDeadline is { } deadline && MoveDestination is { } destination && CastMoveSpeed > 0 && !Motion.IsForcedMoving
             ? MathF.Max(0, deadline - now - Vector3.Distance(Position, destination) / CastMoveSpeed - .25f) : 0;
+    internal bool CastFitsBeforeDeparture(float now, float castSeconds) =>
+        PlannedDepartureAt is not { } departure || now + castSeconds - Plugin.Config.CastInterruptThreshold <= departure;
+
+    private Vector3? stationaryOrigin;
+    private float stationarySeconds;
+
+    internal bool ReadyForLeyLines(float now)
+    {
+        if (IsForcedMoving || NeedsCastTravel || ClientPosition is not { } displayed) return false;
+        if (PlannedDepartureAt is { } departure && departure <= now + Combat.CombatDsrLeyLinesRules.ApplicationDelay) return false;
+        return this is not SimPartyNpc || stationaryOrigin is { } origin && stationarySeconds >= ModelSync.SendInterval &&
+            Vector3.DistanceSquared(displayed, origin) <= .0025f;
+    }
+
+    internal bool ReadyForStationaryCast(float now, float castSeconds)
+    {
+        if (castSeconds <= 0) return true;
+        if (Motion.IsForcedMoving || !CastFitsBeforeDeparture(now, castSeconds)) return false;
+        if (ClientPosition is not { } displayed) return false;
+        if (MoveDestination is { } target)
+        {
+            if (CastMoveDeadline is not { } deadline || CastMoveSpeed <= 0 || Motion is not SimulatedMotion walk) return false;
+            var stationary = MathF.Max(0, castSeconds - Plugin.Config.CastInterruptThreshold);
+            var travel = Vector3.Distance(displayed, target) / CastMoveSpeed;
+            if (now + stationary + travel + .25f > deadline) return false;
+            walk.StopAtDisplayedPosition(displayed);
+            CastMovePauseRemaining = stationary;
+            return true;
+        }
+        return (Vector3.DistanceSquared(displayed, Position) <= .0025f ||
+            stationarySeconds >= ModelSync.SendInterval && stationaryOrigin.HasValue &&
+            Vector3.DistanceSquared(displayed, stationaryOrigin.Value) <= .0025f);
+    }
+
     internal bool TryPauseNavigationForCast(float now, float castSeconds)
     {
-        var stationary = MathF.Max(0, castSeconds - .5f);
-        if (stationary + .1f > CastMoveBudget(now)) return false;
+        var stationary = MathF.Max(0, castSeconds - Plugin.Config.CastInterruptThreshold);
+        if (stationary > CastMoveBudget(now)) return false;
         CastMovePauseRemaining = stationary;
         return true;
     }
@@ -205,9 +256,11 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // the ActionEffect.
     // Sim: player - nothing (the client slides itself from the entry), or 0xE1 for Direction 6;
     // bot - ActorMove slide with flag 0x08; NPC - the NPC knockback packet.
-    public void Knockback(Vector3 source, uint knockbackRow)
+    public void Knockback(Vector3 source, uint knockbackRow) => Knockback(source, knockbackRow, false);
+
+    internal void Knockback(Vector3 source, uint knockbackRow, bool keepInPractice)
     {
-        if (Natives.Data.Knockback(knockbackRow) is { } row) Force(new ForcedMove.Knockback(source, row));
+        if (Natives.Data.Knockback(knockbackRow) is { } row) Force(new ForcedMove.Knockback(source, row), keepInPractice);
     }
 
     // Replay: ActorControlSelf 0xE1 to the pushed player with no Knockback entry in the
@@ -224,6 +277,9 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // arrows); chained carries ~1s apart, each after the first following 0xE5 WarpEnd.
     // Sim: 0xF1 for player and bot alike; no ActorMove while it plays.
     public void CarryTo(Vector3 destination, ushort? timeline = null) => Force(new ForcedMove.Carry(destination, timeline));
+
+    internal void RewindTo(Vector3 destination, ushort timeline)
+        => Force(new ForcedMove.Carry(destination, timeline), keepInPractice: true);
 
     // The local client receives the attract entry on the action; bots also need their simulated trajectory.
     internal void ApplyAttract(Vector3 destination, float speed) => Force(new ForcedMove.Attract(destination, speed));
@@ -249,9 +305,9 @@ public abstract class SimCharacter : ISimObject, IPositioned
             Motion.Force(new ForcedMove.Follow(target.IsAlive() ? target : null, speed));
     }
 
-    private void Force(ForcedMove move)
+    private void Force(ForcedMove move, bool keepInPractice = false)
     {
-        if (this.IsAlive() && (!PracticeProtected || PlacesIntoMechanic(move))) Motion.Force(move);
+        if (this.IsAlive() && (!PracticeProtected || keepInPractice || PlacesIntoMechanic(move))) Motion.Force(move);
     }
 
     // Practice protection (invincibility) still blocks pushes, which can throw a character off the
@@ -263,7 +319,12 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal bool WalksWith(INavigated walker) => ReferenceEquals(Motion, walker);
 
 
-    public void AttachLockonVfx(uint lockonId) => ActorControl.HeadMarker(lockonId);
+    public void AttachLockonVfx(uint lockonId, string? personalMarker = null)
+    {
+        ActorControl.HeadMarker(lockonId);
+        if (SimEvents?.Raidboss is { Enabled: true } log) log.Marker(this, lockonId);
+        if (personalMarker != null && this is SimPlayer player) player.Teaching?.PersonalMarker(personalMarker);
+    }
 
     // FIXME: minor, keep track of tethers and slots attached to character
     public bool HasTetherInSlot0(ushort tetherId)
@@ -315,7 +376,10 @@ public abstract class SimCharacter : ISimObject, IPositioned
     }
 
     private void RaiseStatusAdded(SimStatus status, ushort previousStacks, (EnemyAction Action, SimCharacter Caster)? appliedBy)
-        => SimEvents?.Raise(new StatusAdded(this, status.StatusId, status.Stacks, previousStacks, appliedBy?.Action, appliedBy?.Caster));
+    {
+        if (SimEvents?.Raidboss is { Enabled: true } log) log.Status(this, status, true, appliedBy?.Caster);
+        SimEvents?.Raise(new StatusAdded(this, status.StatusId, status.Stacks, previousStacks, appliedBy?.Action, appliedBy?.Caster));
+    }
 
     // For logging: the party role when available, else the type name.
     private string DiagnosticName => (this as ISimPartyMember)?.Role.ToString() ?? GetType().Name;
@@ -455,10 +519,13 @@ public abstract class SimCharacter : ISimObject, IPositioned
         if (!ReferenceEquals(Proxy, chara) || !chara.Exists || chara.EntityId != identity.EntityId || chara.GameObjectId.Id != identity.GameObjectId
             || chara.Health != remaining || !Owned(this)) return 0;
         // This confirms the synchronous HP write/readback, not a later EffectResult acknowledgement.
-        if (this is SimEnemy { SpawnConfig.IsHostile: true } && source is ISimPartyMember partySource && source.Proxy is { } partyProxy)
+        if (this is SimEnemy { SpawnConfig.IsHostile: true } hostile && source is ISimPartyMember partySource && source.Proxy is { } partyProxy)
+        {
+            hostile.ObservePartyDamage(context, world.Events.Elapsed, before, remaining);
             world.SimEvents.Meter.Add((int)partySource.Role, partyProxy.ClassJob, source is SimPlayer,
                 AnoMech.Core.UserActions.LimitBreakHandler.IsMeleeThree(actionId) || AnoMech.Core.UserActions.LimitBreakHandler.RangedDamage(actionId).Damage > 0,
-                taken, world.Events.Elapsed);
+                taken, world.Events.Elapsed, actionId, chara.EntityId);
+        }
         SimEvents?.Raise(new DamageApplied(executionId, actionId, sourceIdentity, identity, before, remaining, taken, statuses, context));
         if (remaining == 0 && taken > 0)
         {
@@ -587,6 +654,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
         if (Dead) return false;
         LastDeathStatuses = ActiveStatuses.Select(s => s.StatusId).ToArray();
         Dead = true;
+        if (SimEvents?.Raidboss is { Enabled: true } log) log.Death(this);
         LifeRevision++;
         EndVitalOwner();
         StopMoving();

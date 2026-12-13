@@ -1,0 +1,34 @@
+{
+  "Scope": "P1/P5 terminal Burning Chains break, preserving the existing nominal pair selection,32mthreshold and later mechanics.",
+  "PrimaryEvidence": [
+    "Sources/DSR/DSW1/Heavensflame.cs: OnUntethered marks both endpoints broken; FindTetheredPartner permanently returns no partner for a broken endpoint. Its32m break prediction is explicitly TODO verify.",
+    "Sources/DSR/DSW2/DSW2Enums.cs: BurningChains status769and Heavensflame tether9.",
+    "Sources/Encounters/DSR/asumech-environment-reference/DsrP1KnightsScenario.cs and DsrP5DeathScenario.cs: Tick calls BreakStretchedChains; original tether despawns and both769statuses remove immediately, before the eventual HolyChain resolution. The fixed reference uses30m, which is not imported."
+  ],
+  "Defect": "Current Pair and native9/769were retained until the final explosion check. An already stretched pair returning inside32m before that deadline was treated as never broken, and the beam/status incorrectly remained active.",
+  "Implementation": {
+    "Threshold": "The current reference practice threshold remains32mplanar, with distance>=32success matching the old deadline condition distance<32failure. No measured retail threshold is claimed.",
+    "TerminalState": "Each existing living pair can clear both Pair fields once it reaches32m. Returning close cannot reconstruct that pair or native beam. Existing presentation reconciliation removes9and both769statuses through their normal owned APIs.",
+    "BearingOwnership": "Pair assignment uses the identical existing Shuffle call. Its existing lower-slot-sorted bearing index is retained per member, so removing one completed pair cannot rotate or reindex the remaining pairs' role destinations. No new random draw is made.",
+    "Failure": "The original deadline still checks any unresolved pair with the unchanged failure. Protected mode records it; ordinary mode fails through the existing pipeline. Original P187.8and P5137.7spreads, Doom checks, knockback, source ownership, hit sets and numeric profile remain unchanged."
+  },
+  "Validation": {
+    "Before": "Builds/DsrChainBreak20261026/results/before-terminal-chain-break.trx",
+    "BeforeResult": "Both P1/P5new terminal-break cases fail before the patch: Pair remains assigned after actual32mstretch.",
+    "Final": "Builds/DsrChainBreak20261026/results/terminal-chain-movement-final.trx",
+    "FinalResult": "85/85passed",
+    "NewCases": 24,
+    "Coverage": "6two-phase31.99/32/32.01boundary cases;2return-before-deadline cases retaining all8original spread releases;4normal/protected unbroken failures;2stable-other-pair-bearing cases;2native9and both769status cleanup/no replay cases;6jump/restart/leave cases;2ordinary6m/srole-destination walks that break all pairs before any deadline cleanup. Includes61existing Heavensblaze,role,native-presentation and actual-package24P7seed cases.",
+    "MovementLimit": "The two movement cases begin at actual chain assignment state and drive the existing roles at6m/s. They establish this local responsibility, not a whole-duty ordinary numerical clear or the human player's execution."
+  },
+  "Limits": [
+    "The original32mreference itself remains unverified, while the other fixed implementation uses30m. No server threshold or snapshot phase is inferred.",
+    "Actual live native9/769termination and rendered line disappearance remain pending deployment/readback. Headless owned native boundary checks do not establish pixels or audio."
+  ],
+  "MeasuredPackage31NativeLimitation": {
+    "Artifact": "Evidence/native-online/phase-readback-P1Knights-20261026T0859317000192Z/pld-chain-native-audit.json",
+    "Outcome": "Early native chain break NOT accepted",
+    "Evidence": "Four native9hosts and all8status769holders remain in sample022(~82.627s)and023(~86.185s); clear only after the original87.8deadline in024(~90.137s). Actual controlled player remains local(0,18). Zero model faults and normal restoration do not prove early chain success.",
+    "Next": "Measure actual logical pair/observed positions/reference seed with pure ChainSnapshot, then reproduce full normalAI and source scheduling. Do not weaken32m, remove hazards or move the controlled player."
+  }
+}

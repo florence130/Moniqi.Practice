@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup><Compile Include="../../../Native/Runtime/AnoMech/Core/Combat/*.cs" Exclude="../../../Native/Runtime/AnoMech/Core/Combat/CombatResolution*.cs" Link="Combat/%(Filename)%(Extension)"/></ItemGroup>
+ <ItemGroup><Compile Include="../FFLogs/*.cs" Link="FFLogs/%(Filename)%(Extension)"/></ItemGroup>
+ <ItemGroup><Compile Include="../Import/BuildCatalog.cs" Link="Import/BuildCatalog.cs"/></ItemGroup>
+</Project>

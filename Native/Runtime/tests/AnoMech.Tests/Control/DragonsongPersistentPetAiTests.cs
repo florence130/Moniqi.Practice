@@ -13,7 +13,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         resolver.SupportEnabled=true;
         Step(.05);
         Assert.That(resolver.SupportPlans.Single().Cast.ActionId,Is.EqualTo(action));
-        Step(resolver.SupportPlans[0].Cast.CastSeconds+.02);
+        // Deliver the model acknowledgement while the world cast is still cancellable.
+        bridge.Advance(resolver.SupportPlans[0].Cast.CastSeconds+.02);
         var rule=bridge.PersistentSummonRules.Single(r=>r.Job==job);
         Assert.That(bridge.Resource(rule.Resource),Is.EqualTo(1));
         Assert.That(bridge.Summons,Is.Empty);
@@ -43,6 +44,17 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Step(7);
         Assert.That(bridge.Summons.Single().Pawn, Is.EqualTo(pet.Pawn));
         Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Source == source.EntityId && e.Effect.ActionId == action), Is.EqualTo(1));
+    }
+
+    [TestCase("P3")]
+    [TestCase("P7")]
+    public void CheckpointPlayerSelectsCarbuncleBeforeThereIsAnEnemyTarget(string phase)
+    {
+        StartLaterPhaseSource("SMN", phase, PartyRole.CasterDps, numerical: true);
+        boss.SetTargetable(false);
+        Assert.That(AnoMech.Control.ClientCombatRuntime.CheckpointCarbuncle(P6Fight, 27, bridge)?.ActionId, Is.EqualTo(25798u));
+        P6Fight.SourceOwnsActions = false;
+        Assert.That(AnoMech.Control.ClientCombatRuntime.CheckpointCarbuncle(P6Fight, 27, bridge), Is.Null);
     }
 
     [Test]

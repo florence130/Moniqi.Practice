@@ -25,7 +25,7 @@ public sealed class DsrNpcPreparedLifecycleTests
         public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
         {
             PrepareCalls++;
-            var numeric = State.Prepare(preset, 10000, world.Events.Elapsed, true);
+            var numeric = State.Prepare(preset, 10000, world.Events.Elapsed);
             plan = numeric.Supported ? new(CastOverride ?? numeric.CastMilliseconds / 1000f,
                 numeric.RecastMilliseconds / 1000f, (uint)numeric.ManaCost, 100, numeric.ActionId, numeric) : null;
             return plan != null;

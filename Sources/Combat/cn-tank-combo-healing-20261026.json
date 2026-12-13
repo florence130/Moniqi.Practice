@@ -1,0 +1,29 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 42,
+      "Name": "\u66B4\u98CE\u65A9",
+      "Range": -1,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "DescriptionMacro": "\u5BF9\u76EE\u6807\u53D1\u52A8\u7269\u7406\u653B\u51FB\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=94],220,\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=84],160,100)\u003E,100)\u003E)\u003E,\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=84],160,100)\u003E,100)\u003E)\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u51F6\u6B8B\u88C2\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u4E2D\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=94],500,\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=84],440,380)\u003E,380)\u003E)\u003E,\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=84],440,380)\u003E,380)\u003E)\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u6210\u529F\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u6062\u590D\u81EA\u8EAB\u4F53\u529B\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E250\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=35],\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u6210\u529F\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u83B7\u5F9720\u70B9\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u517D\u9B42\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E,)\u003E,)\u003E"
+    },
+    {
+      "Id": 3632,
+      "Name": "\u566C\u9B42\u65A9",
+      "Range": -1,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "DescriptionMacro": "\u5BF9\u76EE\u6807\u53D1\u52A8\u7269\u7406\u653B\u51FB\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=94],260,\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=84],140,100)\u003E,100)\u003E)\u003E,\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=84],140,100)\u003E,100)\u003E)\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u5438\u6536\u65A9\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u4E2D\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=94],480,\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=84],360,320)\u003E,320)\u003E)\u003E,\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=84],360,320)\u003E,320)\u003E)\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u6210\u529F\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u6062\u590D\u81EA\u8EAB\u4F53\u529B\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E300\u003Cbr\u003E\u003Cif([gnum72\u003E=62],\u003Cif([gnum68==32],\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FDE\u51FB\u6210\u529F\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u83B7\u5F9720\u70B9\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u8840\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E,)\u003E,)\u003E"
+    }
+  ]
+}

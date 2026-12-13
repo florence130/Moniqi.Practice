@@ -8,6 +8,8 @@ namespace AnoMech.Core.Combat;
 public sealed record CombatPetScaling(int MainStat,int MedicineBonus,int OwnerMainStat,int OwnerBaseMainStat,
     int PetBaseMainStat,int GearMainStat,int PartyBonus);
 
+public sealed record CombatPetOwnerStats(uint Job, int OwnerBase, int BaseAndGear, int PartyBonus);
+
 public static class CombatPetSettlement
 {
     public const string Level90="cn-2026.10.06-pet90-v1";
@@ -50,14 +52,28 @@ public static class CombatPetSettlement
         var job=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==attributes.JobId);
         var tribe=CombatAttributeRules.Embedded.Tribes.Single(t=>t.TribeId==attributes.TribeId);
         var stat=job.PrimaryStat;
+        if (attributes.FoodBonuses.GetValueOrDefault(stat) != 0) throw new InvalidOperationException("Pet main stat cannot include food.");
+        var ownerBase = p.BaseMain * job.MainModifiers[stat] / 100 + tribe.MainBonuses[stat];
+        return Damage(id, p, new CombatPetOwnerStats(job.JobId, ownerBase, attributes.BaseAndGear[stat], attributes.PartyBonuses.GetValueOrDefault(stat)),
+            input, rolls, medicine, primaryPercent);
+    }
+
+    internal static CombatHitResult Damage(string id, CombatNumericProfile p, CombatPetOwnerStats owner,
+        CombatHitInput input, CombatHitRolls rolls, CombatMedicineProfile? medicine, int primaryPercent)
+    {
+        ValidateProfile(id, input.Profile, p, owner.Job);
+        CombatHitSettlement.ValidateAttributes(input.Attributes, p);
+        if (primaryPercent != 100 || owner.BaseAndGear < owner.OwnerBase || owner.PartyBonus < 0 ||
+            owner.BaseAndGear + owner.PartyBonus != p.MainStat)
+            throw new InvalidOperationException("Pet inheritance differs from its owner's main stat.");
         if(input.Component!="pet"||input.Pet is not{} pet||!input.PetModifier||input.AutoAttack!=null||input.Periodic!=null||
-            input.AdditivePotency!=0||input.EffectivePotency!=input.BasePotency||attributes.FoodBonuses.GetValueOrDefault(stat)!=0||
-            !actions.Values.Contains((job.JobId,pet.ActionId))||pet.Kind!=(job.JobId==31?"automaton-queen":"living-shadow")||
+            input.AdditivePotency!=0||input.EffectivePotency!=input.BasePotency||
+            !actions.Values.Contains((owner.Job,pet.ActionId))||pet.Kind!=(owner.Job==31?"automaton-queen":"living-shadow")||
             input.Factors.Any(f=>f.Source=="PET"||f.Source=="DARKSIDE")||input.ForceCritical||input.ForceDirect||
             !input.CanCritical||!input.CanDirect)
             throw new InvalidOperationException("Unsupported pet component, source factor or attribute inheritance.");
         var minimum=pet.ActionId switch{16504=>120m,16503=>340m,25787=>390m,_=>0};
-        if(job.JobId==31)
+        if(owner.Job==31)
         {
             var battery=(input.BasePotency/minimum-1)*50;
             if(battery is <0 or >50||Math.Abs(battery-decimal.Round(battery))>.0000001m)
@@ -73,10 +89,9 @@ public static class CombatPetSettlement
             if(medicine==null)throw new InvalidOperationException("Pet tincture requires its original attribute frame.");
             bonus=medicine.BoostedNumeric.MainStat-p.MainStat;
         }
-        var ownerBase=p.BaseMain*job.MainModifiers[stat]/100+tribe.MainBonuses[stat];
-        var petBase=p.BaseMain+(job.JobId==32?2:0);
-        var gear=attributes.BaseAndGear[stat]-ownerBase;
-        var scaling=new CombatPetScaling(checked(petBase+gear+bonus),bonus,p.MainStat,ownerBase,petBase,gear,attributes.PartyBonuses.GetValueOrDefault(stat));
+        var petBase = p.BaseMain + (owner.Job == 32 ? 2 : 0);
+        var gear = owner.BaseAndGear - owner.OwnerBase;
+        var scaling = new CombatPetScaling(checked(petBase + gear + bonus), bonus, p.MainStat, owner.OwnerBase, petBase, gear, owner.PartyBonus);
         return CombatHitSettlement.Calculate(p,DirectFormula.PhysicalDamage,input,rolls,null,100,1,false,pet:scaling);
     }
 }

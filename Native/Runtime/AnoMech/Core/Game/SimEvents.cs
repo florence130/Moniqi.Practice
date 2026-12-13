@@ -91,6 +91,7 @@ public sealed class SimEvents
 {
     private readonly Queue<Action<IWorldEventListener>> pending = new();
     public DamageEventContext DamageContext { get; private set; } = new(Guid.NewGuid(), 0, "");
+    internal RaidbossLog? Raidboss { get; set; }
     internal PracticeDamageMeter Meter { get; } = new();
     internal void SetDamageContext(string phase, string? meterPhase = null)
     {

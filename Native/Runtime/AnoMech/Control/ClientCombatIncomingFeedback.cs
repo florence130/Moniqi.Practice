@@ -65,11 +65,10 @@ public sealed partial class ClientCombatRuntime
         if (model.Faulted) { incomingFeedbackIgnored++; return true; }
         try
         {
-            if (receipt.DamageBasis == OwnedWorldCombatTransport.EncounterHealthDamageBasis)
+            if (receipt.DamageBasis is OwnedWorldCombatTransport.EncounterHealthDamageBasis or OwnedWorldCombatTransport.PeriodicHealthDamageBasis)
                 AdvanceEncounterIncomingOwner(model, receipt.WorldTime);
             var sourceTime = ModelSourceEventTime(model,receipt.WorldTime);
-            var conditional = model.ObserveConditionalIncomingDamage(receipt,sourceTime);
-            if (model.ObserveIncomingDamage(receipt,sourceTime) || conditional) incomingFeedbackObserved++;
+            if (model.ObserveConfirmedDamage(receipt, sourceTime)) incomingFeedbackObserved++;
             else incomingFeedbackIgnored++;
             return true;
         }

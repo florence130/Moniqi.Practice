@@ -1,0 +1,54 @@
+{
+  "Scope": "Full DSR mechanic AI navigates existing persistent circular hazards and evaluates paired chain landings; no encounter rule or numerical profile changes.",
+  "Primary": {
+    "Path": "Sources/DSR/DSW1/Heavensflame.cs",
+    "Facts": "Update projects every actual holder AwayFromSource. AddHints checks the projected landing against arena bounds, other players' 10m spreads and the existing 32m TODO-verify chain distance. OnUntethered remembers the terminal break. The patch does not import a new threshold or retail strategy assignment.",
+    "PersistentHazards": "Sources/DSR/DSW1/HyperdimensionalSlash.cs retains the live AetherialTear positions and 9m TODO-verify proximity hints. Existing rehearsal portal circles and lifetime remain unchanged."
+  },
+  "Before": {
+    "Headless": "Builds/DsrChainNativeDiagnosis20261026/noresolver-baseline.json",
+    "Explanation": "Builds/DsrChainNativeDiagnosis20261026/read-only-findings.md",
+    "Mode": "Full Game/SimWorld/DsrScenario/normal MechanicAi from phase start at 0.05s frames, protected, SCH/H2 stationary (0,18), no source combat resolver.",
+    "Seed": "Run2026 produces reference343446667; at87.5 three pairs remain at10.6m,22.2m,31.1m. Only pair1-6 broke early. Counterfactual planning calls restore the entire unchanged hazard list before the next simulated frame.",
+    "Native": "Evidence/native-online/phase-readback-P1Knights-20261026T0926104389941Z/chain-pairs-native-readback.json",
+    "NativeFacts": "Package32 runtime12de0415, same reference343446667 and four pair/bearing identities. At86.30146 pair0-3=10.7m,1-6=17.80586m,2-7=23.867233m,4-5=17.728325m; all four native9hosts and all8status769holders remain. Deadline cleanup at88.626 is not early success. This disproves any claim that the old role-only movement fixtures establish actual NPC completion.",
+    "FirstRoutingOnlyRegression": "Builds/DsrChainNavigation20261026/results/route-first.trx: three primitive navigation cases pass but full continuous chain case still fails, only one pure NPC pair breaks. Adding a route alone did not fix landing/permission semantics."
+  },
+  "Implementation": {
+    "Routes": "DsrHazardRoutes computes reachable two-metre-grid routes around the actual resolved persistent circular fields, retaining the existing arena boundary. Direct segments are used where clear; blocked segments use a safe first waypoint and travelled path cost. Modelled circles are not removed or reduced, pools are excluded, and an actor already inside a field retains the existing escape planner. No native teleport or speed change is used.",
+    "Pairs": "The existing full planner adds the shortfall from the retained32m distance to its ordinary candidate cost, using both actual pair identities and projected pending knockback landings. Existing ChainBearing and preferred positions remain; no RNG, target redistribution or observer threshold is added. A pair containing the controlled player is not adaptively reassigned to compensate for that player's missing execution.",
+    "Protected": "The existing encounter protected mode already suppresses knockback/control application. AI now predicts that actual no-displacement result instead of delaying at an artificial knockback-safe interior position. Normal mode still projects the actual16m hazard and checks the unchanged arena boundary. No immunity status or encounter control rule is added.",
+    "Preserved": "Original87.8/137.7 deadlines, spread10m, portal9m/lifetime, chain32m, all damage/failure/HP, original pair shuffle/bearings and controlled player position remain. Ordinary source combat intake is unchanged."
+  },
+  "Validation": {
+    "Artifact": "Builds/DsrChainNavigation20261026/results/route-ready-movement-final.trx",
+    "Result": "60/60 passed",
+    "NewNavigationCases": 8,
+    "Coverage": "Three full continuous Game cases for run seeds2026/19/73: every movement step at most0.3001m per0.05s, actual NPC paths never enter original portal circles, all three pure NPC pairs terminate before87.7 and only the stationary human's pair remains; native fake-owned9 also drops to one. Original human-pair failure remains after87.8. Two direct routing cases (square/circular arena), one blocked/inside/expired-field case, and two normal/protected actual-landing checks. Related24terminal-chain,11eligibility,2snapshot and15P2 appearance/lifecycle cases are included.",
+    "CompiledInputs": "Builds/DsrChainNavigation20261026/frozen-dsr-inputs.json"
+  },
+  "AdditionalRoleRegression": {
+    "Artifact": "Builds/DsrChainNavigation20261026/results/route-actual-role-regressions.trx",
+    "Result": "82/82 passed, fixed assembly no-build",
+    "Suites": "DsrRoleAiTests,DsrContactOrbRoleTests,DsrCauterizeRoleAiTests,DsrHallowedPlumeRoleAiTests,DsrWyrmsbreathRoleTests,DsrWrothFlameRoleTests,DsrP6ContinuousRoleAuditTests. Earlier filter aliases did not match these names and were not counted as coverage."
+  },
+  "MeasuredPackage33NativeLimitation": {
+    "Artifact": "Evidence/native-online/phase-readback-P1Knights-20261026T0932168756949Z/chain-pairs-native-readback.json",
+    "Runtime": "12de0415 was the package32 baseline; package33 uses its own recorded runtime and frozen606717A5E695906F2E1EE476804A36249081108554E56DF860DEA34FEA0BC5E7 assembly.",
+    "Outcome": "Early native chain break FAILED: at86.60101 all four native9hosts/eight769holders remain, pair distances7.2453,28.1580,20.7170,30.8760. Control issues record all four unbroken failures at87.92546; this is not merely absence of a sample between86.6and88.1. Only deadline cleanup removes them.",
+    "Comparison": "Same logical reference343446667/pairs as headless, but actual pre-chain positions already differ. A fixed-package33-assembly no-resolver replay at0.05/0.10/0.16/0.25seconds per frame still terminates all three pure-NPC pairs; builds-only package33-frame-comparison.json records the bounded result. Frame step alone is therefore insufficient to reproduce this real failure in that tested range. No source-cast root cause is inferred.",
+    "Next": "Pure cached planner/motion/cast/frame/hazard telemetry in Builds/DsrChainTelemetry20261026,11related checks passed, will distinguish actual combat steering, real portal geometry, movement orders and existing native cast readbacks. The new diagnostic getter does not replan, tick or emit controls; existing SimCast reads use its already-bound native proxy, not new native layouts or signatures."
+  },
+  "MeasuredPackage34BoundedAcceptance": {
+    "Artifact": "Evidence/native-online/phase-readback-P1Knights-20261026T0942181359822Z/chain-earlybreak-native-audit.json",
+    "Assembly": "3AD318E4C8D2764E431DC52FF8DE0ECF3087FF151667965E6ECEAFC23BF03D28",
+    "Boundary": "Package34adds readonly telemetry only over33behavior. This successful sample is not a new package34behavioral repair and does not invalidate package33's four actual failures.",
+    "Result": "Actual whole-P1 protected1x, real source NPCs, same343446667seed: at83.3094four pairs/native9hosts/eight769holders; at84.532524only0-3and4-5remain with two native9hosts/four769holders; at85.69785and87.04802only0-3remain with one native9host/two769holders. All three pure NPC pairs therefore terminate before87.8. Only the unperformed controlled-player pair is removed at the later deadline. AllselectedsourceFault0and normalleave restoresSCH28/protectionfalse/speed1/no pending restoration.",
+    "Limits": "No exact between-sample32m crossing timestamp, pixel/audio result, ordinary-mode clear or all-seed robustness is accepted. Actual early source steering/portal geometry differ between33and34; a robust recorded-geometry/source-goal continuation regression remains necessary."
+  },
+  "Limits": [
+    "This is not an ordinary-mode full-duty clear or a full ClientCombatRuntime resolver fixture. Real Action metadata and dynamic native range remain native-dependent.",
+    "Package33 actual early chain termination failed despite improved headless behavior. The full actual source/movement/geometry discrepancy is unresolved. No pixel/audio acceptance follows from fake-native API calls.",
+    "The32m threshold and9m portal size retain their existing explicitly uncalibrated rehearsal values. The patch does not resolve original random/passable targeting or other retail profile differences."
+  ]
+}

@@ -36,7 +36,21 @@ public sealed class SimPartyNpc : SimNpc, ISimPartyMember
         base.Despawn();
     }
 
-    protected override void OnPacketSpawned(IBattleCharaProxy chara) => ActorControl.ZoneIn();
+    internal bool EnterCombatOnSpawn { get; set; }
+
+    protected override void OnPacketSpawned(IBattleCharaProxy chara)
+    {
+        ActorControl.ZoneIn();
+        if (!EnterCombatOnSpawn) return;
+        EnterCombatOnSpawn = false;
+        if (!Dead) ActorControl.SetInCombat(true);
+    }
+
+    internal override void ClearRunState()
+    {
+        EnterCombatOnSpawn = false;
+        base.ClearRunState();
+    }
 
     public void OnKilled(bool byEnvironment)
     {

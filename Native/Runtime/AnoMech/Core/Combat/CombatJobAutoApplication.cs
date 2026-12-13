@@ -57,11 +57,7 @@ public sealed partial class CombatJobModelBridge
         var target=autoTarget!;
         if(target.WorldId!=source.WorldId||target.Generation!=source.Generation)
             throw new InvalidOperationException("Auto target belongs to another native world generation.");
-        if (AssignEnemyNumber(target, recycleInactive: AutoApplicationProfile == AutoApplication90) is not { } number)
-        {
-            if (AutoApplicationProfile == AutoApplication90) return null;
-            throw new InvalidOperationException("Auto target needs an unused source enemy slot.");
-        }
+        if (AssignEnemyNumber(target) is not { } number) return null;
         var key=target.InstanceId.ToString("N");
         if(autoApplicationTargets.TryGetValue(key,out var previous)&&previous!=target)
             throw new InvalidOperationException("An auto target instance changed its native token.");

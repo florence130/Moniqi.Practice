@@ -17,6 +17,7 @@ using SessionStatus = AnoMech.Core.Game.SessionStatus;
 using PracticeLoop = AnoMech.Core.Game.PracticeLoop;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
+using AnoMech.Multiplayer;
 using static AnoMech.Core.Game.Game;
 using AnoMech.Core.Native.Implementations;
 
@@ -113,7 +114,9 @@ public unsafe class MainWindow : Window, IDisposable
     // The title bar still shows while the window is collapsed for the run.
     private static string Title(bool failed) => $"{TitleText}{(failed ? " — Failed" : "")}###MainWindow";
 
-    public MainWindow(Plugin plugin)
+    internal bool RoomsOnly { get; }
+
+    public MainWindow(Plugin plugin, bool roomsOnly = false)
         : base(Title(failed: false))
     {
         var uiScale = ImGuiHelpers.GlobalScale;
@@ -125,11 +128,13 @@ public unsafe class MainWindow : Window, IDisposable
         Flags |= ImGuiWindowFlags.AlwaysAutoResize;
 
         this.plugin = plugin;
+        RoomsOnly = roomsOnly;
         ScenarioPanel = new ScenarioPanelWindow(this);
         PartyPanel = new PartyPanelWindow(this, Plugin.Multiplayer);
         multiplayerUi = new MultiplayerUi(plugin);
         IsOpen = false;
-        RestoreSelectedScenario();
+        if (RoomsOnly) SelectScenario(Plugin.Multiplayer.RoomChoice(ProjectRoomDuty.All[0]), persist: false);
+        else RestoreSelectedScenario();
 
         autoCollapseButton = new TitleBarButton
         {
@@ -180,7 +185,7 @@ public unsafe class MainWindow : Window, IDisposable
 
     // The whole window becomes the multiplayer setup screen until a session starts.
     private bool _showMultiplayerSetup;
-    internal bool ShowingMultiplayerSetup => _showMultiplayerSetup && !InSession;
+    internal bool ShowingMultiplayerSetup => (RoomsOnly || _showMultiplayerSetup) && !InSession;
     private bool _wasInSession;
 
     internal void OpenMultiplayer()
@@ -210,8 +215,19 @@ public unsafe class MainWindow : Window, IDisposable
     // Outside a run, fake-zone sessions keep it expanded so the next action is visible.
     public override void PreOpenCheck()
     {
+        if (RoomsOnly && !InSession)
+        {
+            ShowCloseButton = true;
+            RespectCloseHotkey = true;
+            if (Plugin.Game.Zone != null || !Plugin.ClientState.IsLoggedIn) IsOpen = false;
+            _wasInInstance = false;
+            _wasScenarioActive = false;
+            return;
+        }
         TrackSessionEnd();
         FollowHostScenario();
+        if (RoomsOnly && Plugin.Multiplayer.IsHost && !RunActive && _selectedScenario is { } selected && !Plugin.Multiplayer.CanHost(selected))
+            SelectScenario(Plugin.Multiplayer.RoomChoice(ProjectRoomDuty.All[0]), persist: false);
         if (_clearCollapsedRequest)
         {
             Collapsed = null;
@@ -307,7 +323,7 @@ public unsafe class MainWindow : Window, IDisposable
         ScenarioPanelHeight = windowPos.Y + ImGui.GetWindowSize().Y - contentTop;
         RightPanelAnchor = new Vector2(windowPos.X + ImGui.GetWindowSize().X, contentTop);
         if (ShowingMultiplayerSetup)
-            multiplayerUi.DrawSetupScreen(() => _showMultiplayerSetup = false);
+            multiplayerUi.DrawSetupScreen(() => { if (RoomsOnly) IsOpen = false; else _showMultiplayerSetup = false; }, RoomsOnly);
         else
             DrawMainContent();
     }
@@ -335,6 +351,21 @@ public unsafe class MainWindow : Window, IDisposable
 
     internal void DrawScenariosPanel()
     {
+        if (RoomsOnly)
+        {
+            ImGui.BeginDisabled(IsGuest || RunActive);
+            foreach (var duty in ProjectRoomDuty.All)
+            {
+                var choice = Plugin.Multiplayer.RoomChoice(duty);
+                if (ImGui.Selectable(duty.Title, ReferenceEquals(choice, _selectedScenario)))
+                {
+                    SelectScenario(choice, persist: false);
+                    Plugin.Multiplayer.PublishSelectedScenario(choice);
+                }
+            }
+            ImGui.EndDisabled();
+            return;
+        }
         // Switching scenarios inside a loaded zone skips the zone reload, so another zone's
         // scenario would run on the wrong territory.
         var lockedZone = Plugin.Game.World.Map.IsInInstance ? _selectedScenario?.Phase.Zone : null;
@@ -449,6 +480,18 @@ public unsafe class MainWindow : Window, IDisposable
             Plugin.Config.LastSelectedScenario = scenario.FullName();
             Plugin.Config.Save();
         }
+    }
+
+    internal void StartDesktopScenario(string id)
+    {
+        var duty = ProjectRoomDuty.All.FirstOrDefault(entry => entry.Id == id)
+            ?? throw new InvalidOperationException("请选择房间中的项目副本。");
+        var scenario = Plugin.Multiplayer.RoomChoice(duty);
+        if (_selectedScenario != scenario) SelectScenario(scenario, persist: false);
+        var selection = Selection;
+        if (multiplayerUi.StartBlockedReason(selection) is { } reason) throw new InvalidOperationException(reason);
+        Plugin.Multiplayer.PublishSelectedScenario(scenario);
+        Plugin.Multiplayer.StartScenario(selection);
     }
 
     private const string MpDisabledReason = "Disabled in a multiplayer session.";

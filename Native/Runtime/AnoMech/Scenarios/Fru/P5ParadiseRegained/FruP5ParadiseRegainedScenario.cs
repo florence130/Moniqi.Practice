@@ -40,7 +40,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
     private SimEnemy? towerHelper;
     private readonly MapEffectTower?[] towers = new MapEffectTower?[3];
     private SimTether? wingTether;
-    private const uint NoActor = 0xE0000000;
+    private ActionActorSnapshot? wingBait;
     // Per round: the light line's helper, then the dark one's.
     private readonly SimEnemy?[,] lineHelpers = new SimEnemy?[4, 2];
     private readonly bool[] linesAimed = new bool[4];
@@ -52,6 +52,8 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
         world = worldParam;
         encounterWings = existingBoss != null;
         firstCleaveTarget = null;
+        wingBait = null;
+        Array.Clear(linesAimed);
         state = new FruP5ParadiseRegainedState(world.Rng, existingBoss == null ? settingsWindow.Overrides :
             new FruP5ParadiseRegainedStateOverrides { DarkFirst = darkFirst });
         // Offsets from 40319 in three retail clears: 40316 at 28.87-28.94s in round one
@@ -68,7 +70,13 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
         world.Events.Add(1f, () => pandora?.SetTarget(DisplayTank, follow: false));
         world.Events.Add(1.3f, () => pandora?.Cast(ActionId.ParadiseRegained, animationLock: 3.1f));
         world.Events.Add(TowerShowAt(0), () => ShowTower(0));
-        world.Events.Add(7.27f, () => BattleTalk(0x27, RyneBattleTalk));
+        if (!second)
+        {
+            world.Events.Add(7.27f, () => FruZone.BattleTalk(world, 39, RyneBattleTalk));
+            world.Events.Add(12.4f, () => FruZone.BattleTalk(world, 40, GaiaBattleTalk));
+            world.Events.Add(49.45f + lineShift, () => FruZone.BattleTalk(world, 41, GaiaBattleTalk));
+            world.Events.Add(54.45f + lineShift, () => FruZone.BattleTalk(world, 42, RyneBattleTalk));
+        }
         world.Events.Add(existingBoss == null ? 8.3f : 8.42f, () =>
         {
             if (encounterWings && CurrentEnmityTarget is { } holder) firstCleaveTarget = ActionActorSnapshot.Capture(holder);
@@ -78,7 +86,6 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
         });
         world.Events.Add(TowerShowAt(1), () => ShowTower(1));
         if (!encounterWings) world.Events.Add(12.4f, TargetWingBait);
-        world.Events.Add(12.4f, () => BattleTalk(0x28, GaiaBattleTalk));
         world.Events.Add(TowerShowAt(2), () => ShowTower(2));
         if (!encounterWings) world.Events.Add(15.5f, () => FaceTank(PartyRole.MainTank));
         world.Events.Add(TowerHitAt(0), () => ResolveTower(0));
@@ -105,7 +112,6 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
             if (r < 3) world.Events.Add(PathsCastAt(r) + lineShift, () => pandora?.Cast(ActionId.PolarizingPaths, animationLock: 2.1f));
             world.Events.Add(EchoAt(r) + lineShift, () => Echo(r));
         }
-        world.Events.Add(49.45f + lineShift, () => BattleTalk(0x29, GaiaBattleTalk));
     }
 
     public void Tick(float delta, float elapsed)
@@ -163,8 +169,6 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
         towers[tower] = new MapEffectTower(world.Map, slot, state.TowerPosition(tower), TowerRadius, MapEffect.TowerOccupied[..2], MapEffect.DarklitTowerEmpty);
     }
 
-    private void BattleTalk(uint line, uint speaker) => world.Map.DirectorUpdate(0x80000027U, line, 0x2U, speaker, NoActor);
-
     private void FaceTank(PartyRole role)
     {
         if (world.Party.Get(role) is not { } tank || !tank.IsAlive()) return;
@@ -201,6 +205,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
 
     private void WingCleave(int wing)
     {
+        wingBait = wingTether?.B is { } bait ? ActionActorSnapshot.Capture(bait) : null;
         var action = state.IsDark(wing) ? Actions.WingsCleaveDark : Actions.WingsCleaveLight;
         if (!encounterWings)
         {
@@ -219,8 +224,8 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
 
     private void WingBuster(int wing)
     {
-        if (wingTether?.B is not { } bait) return;
-        busterHelper?.Cast(state.IsDark(wing) ? Actions.WingsBusterDark : Actions.WingsBusterLight, bait);
+        if (wingBait is not { IsCurrent: true } bait) return;
+        busterHelper?.Cast(state.IsDark(wing) ? Actions.WingsBusterDark : Actions.WingsBusterLight, bait.Actor);
     }
 
     private void AimLines(int round)
@@ -249,6 +254,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
     // The echo repeats each line where it went, from the same helper, still turned to its bait.
     private void Echo(int round)
     {
+        if (!linesAimed[round]) return;
         lineHelpers[round, 0]?.Cast(Actions.CruelPathOfLightEcho);
         lineHelpers[round, 1]?.Cast(Actions.CruelPathOfDarknessEcho);
     }

@@ -25,6 +25,34 @@ public sealed class NpcControlServiceTests
         Assert.That(((BotSlot)service.CreateLocalParty().Roster(24)[5]!).Preset.ClassJob, Is.EqualTo(34));
     }
 
+    [Test]
+    public void ChosenJobsFollowDragonsongSeatSwapsAndProtectThePlayer()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        fake.BattleCharas.Player.ClassJob = 34;
+        game.ZoneIn(AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance, SessionMode.Local);
+        fake.Frame(.04f, game.Tick);
+        var service = new NpcControlService(game, () => true);
+        service.ConfigurePlayerRole((int)PartyRole.CasterDps);
+        var seats = service.PartySetup();
+        var jobs = seats.Select(s => s.job).ToArray();
+        Assert.That(seats[7].player, Is.True);
+        jobs[5] = 35;
+        jobs[6] = 38;
+        var command = new Moniqi.Control.Protocol.ControlCommand { dutyId = "dragonsong", playerJob = 34, role = 7,
+            partyJobs = jobs, dancePartnerSeat = -2 };
+        service.SetPartySetup(command);
+        var swapped = service.CreateLocalParty(true);
+        Assert.That(((BotSlot)swapped.Roster(34)[5]!).Preset.ClassJob, Is.EqualTo(35));
+        Assert.That(swapped.Roster(34)[7], Is.TypeOf<PlayerSlot>());
+        service.ConfigurePlayerRole(-1);
+        var home = service.CreateLocalParty(true);
+        Assert.That(home.Roster(34)[5], Is.TypeOf<PlayerSlot>());
+        Assert.That(((BotSlot)home.Roster(34)[7]!).Preset.ClassJob, Is.EqualTo(35));
+        Assert.That(home.DancePartnerSeat, Is.EqualTo(-2));
+    }
+
     private static IEnumerable<TestCaseData> DpsSeats =>
         from job in new byte[] { 20, 22, 30, 34, 39, 41, 23, 31, 38, 25, 27, 35, 42 }
         from seat in new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps }

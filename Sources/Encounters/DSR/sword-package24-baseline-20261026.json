@@ -1,0 +1,260 @@
+{
+  "Package": 24,
+  "Assembly": "E:\\moniqi\\Builds\\AllJobsEyeAdmission20261026\\single-path-candidate\\Moniqi.Practice.dll",
+  "AssemblySha256": "49F385E3B87AD73A613D56DEE81845AB74FEF7D5B2B93472E5FDDEF14E5CD251",
+  "Fields": [
+    "Shape",
+    "ActionId",
+    "Origin.X",
+    "Origin.Y",
+    "Radius",
+    "InnerRadius",
+    "Length",
+    "HalfWidth",
+    "HalfAngle",
+    "Facing",
+    "Resolve",
+    "TargetSlot",
+    "RequiredCount",
+    "MaxCount",
+    "AllowedMask",
+    "ExemptMask",
+    "TankOnly",
+    "FollowTarget",
+    "FollowFacing",
+    "FollowActorTarget",
+    "FollowNearestActor",
+    "NearestRank",
+    "NearestAllowedMask",
+    "NearestFarthest",
+    "ContactOrb",
+    "GildedOrb",
+    "KnockbackDistance",
+    "PersistentFrom",
+    "PersistentUntil",
+    "ReadyAt"
+  ],
+  "Scope": "Actual frozen package24 DsrEncounter executed in a separate assembly load context. Hash covers every ordered hazard\u0027s geometry, source/target rules and resolve times, including interleaved random exaflare rolls. Start/prewarning age intentionally excluded.",
+  "Runs": [
+    {
+      "Seed": 1,
+      "Time": 300.00027,
+      "Phase": "P7DragonKing",
+      "Failed": false,
+      "Paused": false,
+      "Duration": 279.9,
+      "HazardCount": 269,
+      "HazardGeometryAndResolveSha256": "3D953829568C69D48FC94D8F4ADEFFDDC91AE653C290C4808AABEA753575C40C",
+      "Branches": [
+        {
+          "ActionId": 28050,
+          "Resolve": 63.5
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 84.3
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 111.1
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 142.3
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 163.1
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 191
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 222.2
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 243
+        }
+      ]
+    },
+    {
+      "Seed": 7,
+      "Time": 300.00027,
+      "Phase": "P7DragonKing",
+      "Failed": false,
+      "Paused": false,
+      "Duration": 279.9,
+      "HazardCount": 269,
+      "HazardGeometryAndResolveSha256": "22CE63F1FD1B38DC83ACFC52C96C85234110B2EB18039F8501236B6482B70581",
+      "Branches": [
+        {
+          "ActionId": 28050,
+          "Resolve": 63.5
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 84.3
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 111.1
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 142.3
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 163.1
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 191
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 222.2
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 243
+        }
+      ]
+    },
+    {
+      "Seed": 19,
+      "Time": 300.00027,
+      "Phase": "P7DragonKing",
+      "Failed": false,
+      "Paused": false,
+      "Duration": 279.9,
+      "HazardCount": 269,
+      "HazardGeometryAndResolveSha256": "032D969139DF60872D2EC3CDE410824852092236F5E7A85ADDBCF64016BE8AD4",
+      "Branches": [
+        {
+          "ActionId": 28049,
+          "Resolve": 63.5
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 84.3
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 111.1
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 142.3
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 163.1
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 191
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 222.2
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 243
+        }
+      ]
+    },
+    {
+      "Seed": 37,
+      "Time": 300.00027,
+      "Phase": "P7DragonKing",
+      "Failed": false,
+      "Paused": false,
+      "Duration": 279.9,
+      "HazardCount": 269,
+      "HazardGeometryAndResolveSha256": "2A91BD2740A2AAE071B613E957435213DA88C9440F18EFDE4ACFE108CD5B6FC2",
+      "Branches": [
+        {
+          "ActionId": 28049,
+          "Resolve": 63.5
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 84.3
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 111.1
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 142.3
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 163.1
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 191
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 222.2
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 243
+        }
+      ]
+    },
+    {
+      "Seed": 73,
+      "Time": 300.00027,
+      "Phase": "P7DragonKing",
+      "Failed": false,
+      "Paused": false,
+      "Duration": 279.9,
+      "HazardCount": 269,
+      "HazardGeometryAndResolveSha256": "D3F7C1641E4AA85C42F8F84F8B13E17BDCB8017400AF7F46144832C613CFB5CB",
+      "Branches": [
+        {
+          "ActionId": 28050,
+          "Resolve": 63.5
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 84.3
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 111.1
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 142.3
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 163.1
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 191
+        },
+        {
+          "ActionId": 28050,
+          "Resolve": 222.2
+        },
+        {
+          "ActionId": 28049,
+          "Resolve": 243
+        }
+      ]
+    }
+  ]
+}

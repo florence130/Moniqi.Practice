@@ -62,10 +62,30 @@ public sealed class ScenarioSession
     private bool mechanicFailed;
     private readonly List<RunIssue> issues = [];
     private SimEnemy? markHelper;
+    private float? wipedAt;
+    private float? completionAt;
+    private PullStatistics? statistics;
+    internal event Action<Moniqi.Control.Protocol.LastRunSnapshot>? Settled;
+
+    internal void Settle(bool exited = false)
+    {
+        if (statistics == null) return;
+        // Explicit encounter victory takes precedence over earlier non-terminal mistakes.
+        var cleared = world.SimEvents.Meter.Finished || resultReported && !HasFailed;
+        var end = wipedAt ?? (resultReported ? completionAt : null) ?? world.Events.Elapsed;
+        if (statistics.Finish(cleared, !cleared && (Paused || resultReported && HasFailed), wipedAt.HasValue,
+            exited, HasFailed || lastMistakeElapsed != null, end) is { } snapshot)
+            Settled?.Invoke(snapshot);
+    }
+
+    internal void RecordDeath(PartyRole role, string cause, bool prevented) =>
+        statistics?.Death((int)role, cause, world.Events.Elapsed, prevented);
 
     public IScenario Scenario => run.Scenario;
     public SessionMode Mode { get; }
     public float ElapsedSeconds => elapsed;
+    internal float? OpeningCountdownDue { get; set; }
+    public int ActiveSeed { get; private set; }
 
     // Set once the post-first-death freeze timer fires; Game stops ticking the sim while true.
     public bool Paused { get; private set; }
@@ -153,11 +173,34 @@ public sealed class ScenarioSession
         world.PlaceWaymarks(ResolveWaymarks(zone, run.SelectedWaymark));
         // Before ApplyParty: the spawn ring draws from the run's party-spawn stream.
         var seed = run.Seed ?? Random.Shared.Next();
+        ActiveSeed = seed;
         world.Reseed(seed);
         world.Failed += OnMechanicFailed;
         Plugin.Log.Info($"Game: {Scenario.Name} seed {seed}");
         world.Party.ActionLevelCap = run.Party.ActionLevelCap;
+        world.Party.DancePartnerSeat = run.Party.DancePartnerSeat;
         world.ApplyParty(roster);
+        // ApplyParty's combat packet cannot reach a replacement whose native slot is still empty.
+        if (Mode == SessionMode.Local && Scenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter)
+            foreach (var member in world.Party.AllMembers())
+                if (member is SimPartyNpc { PacketSpawnPending: true } pending)
+                    pending.EnterCombatOnSpawn = true;
+        if (Mode != SessionMode.Peer)
+        {
+            statistics = new(world.Teaching.RunId, zone.Name, phase.Name);
+            for (var i = 0; i < 8; i++)
+            {
+                var actor = world.Party.Get(i);
+                var job = actor switch
+                {
+                    SimNetworkPuppet puppet => puppet.ClassJob,
+                    SimPartyNpc bot => bot.ClassJob,
+                    _ => actor?.Proxy?.ClassJob ?? 0
+                };
+                statistics.Seat(i, job, actor is SimPlayer);
+            }
+            world.SimEvents.Meter.Pull = statistics;
+        }
         instance.ApplyPhase(phase);
         if (!zone.UsesScenarioDirectorInitialization) Natives.Director.Commence();
         // zone.Run also creates the arena boundary PlacePlayer's out-of-arena check reads, so that
@@ -170,6 +213,7 @@ public sealed class ScenarioSession
             {
                 zone.Run(world);
                 phase.Run(world);
+                instance.HandOffEntranceEnemy(Scenario);
                 Scenario.Run(world, run.SelectedAi);
             }
             catch (Exception e)
@@ -186,7 +230,7 @@ public sealed class ScenarioSession
             Natives.Zone.InitializeArenaView(world.Coordinates.ToGlobal(System.Numerics.Vector3.Zero));
         Natives.UserActions.OnScenarioStart();
         StartMusic();
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[AnoMech] Starting: {Scenario.FullName()}{(Mode == SessionMode.Local ? " (Solo)" : "")}" });
+        DiagnosticLog.Info($"Starting {Scenario.FullName()} ({Mode})");
     }
 
     public void Tick(float deltaSeconds)
@@ -204,12 +248,15 @@ public sealed class ScenarioSession
         if (resultReported) return;
         if (!Scenario.CanComplete || !world.Events.IsEmpty)
         {
+            completionAt = null;
             finishedElapsed = null;
             return;
         }
+        completionAt ??= world.Events.Elapsed;
         finishedElapsed = (finishedElapsed ?? 0f) + deltaSeconds;
         if (finishedElapsed < MechanicResultSettleSeconds) return;
         resultReported = true;
+        Settle();
         if (HasFailed)
         {
             PrintFailureSummary();
@@ -222,13 +269,13 @@ public sealed class ScenarioSession
     }
 
     // A death reported in this run, godmode or not: the first one's overlay, and the mistake mark.
-    public void OnDeathReported(string describedTarget, string cause)
+    public void OnDeathReported(string message)
     {
-        issues.Add(new RunIssue(elapsed, $"{describedTarget} died: {cause}"));
+        issues.Add(new RunIssue(elapsed, message));
         if (!firstDeathShown)
         {
             firstDeathShown = true;
-            Plugin.ToastGui.ShowError($"{describedTarget} died: {cause}");
+            Plugin.ToastGui.ShowError(message);
         }
         MarkMistake();
     }
@@ -236,9 +283,10 @@ public sealed class ScenarioSession
     private void OnMechanicFailed(string reason, bool freeze)
     {
         mechanicFailed = true;
+        statistics?.Failed(reason, freeze && !Plugin.Game.GodMode, world.Events.Elapsed);
         issues.Add(new RunIssue(elapsed, reason));
         DiagnosticLog.Warn($"[ScenarioSession] Mechanic failed at t={elapsed:F2}: {reason}");
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[AnoMech] Mechanic failed: {reason}" });
+        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] 机制失败：{reason}" });
         MarkMistake();
         MechanicFailed?.Invoke(reason);
         if (freeze) ScheduleFreeze(force: true);
@@ -253,8 +301,8 @@ public sealed class ScenarioSession
 
     private void PrintFailureSummary()
     {
-        var lines = string.Join("; ", issues.Select(i => $"{i.Description} ({i.Time:F1}s)"));
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[AnoMech] Run failed: {lines}" });
+        var lines = string.Join("　", issues.Select(i => $"{i.Time:F1} 秒　{i.Description}"));
+        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] 练习失败。{lines}" });
     }
 
     private void PlayMark(uint actionId)
@@ -268,6 +316,7 @@ public sealed class ScenarioSession
     {
         if (Scenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter && world.Party.ActiveMembers().Any()) return;
         deathOccurred = true;
+        if (!world.Party.IsAlive) wipedAt = world.Events.Elapsed;
         if (!Scenario.FreezeOnPartyDeath && world.Party.AllMembers().Any(m => m.IsAlive())) return;
         ScheduleFreeze();
     }
@@ -292,12 +341,15 @@ public sealed class ScenarioSession
                 return;
             }
             Paused = true;
+            Settle();
             PrintFailureSummary();
         });
     }
 
     internal void ResumeProtectedPractice()
     {
+        statistics?.Resume();
+        wipedAt = null;
         Paused = false;
         freezeScheduled = false;
         forceFreeze = false;
@@ -307,8 +359,11 @@ public sealed class ScenarioSession
     public void End()
     {
         if (Ended) return;
+        Settle();
+        world.SimEvents.Meter.Pull = null;
         Ended = true;
         world.Party.ActionLevelCap = null;
+        world.Party.DancePartnerSeat = -1;
         world.SimEvents.Meter.Finish();
         world.Failed -= OnMechanicFailed;
         try { Scenario.OnRunEnd(world); }

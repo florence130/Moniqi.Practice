@@ -207,6 +207,29 @@ function transform(file,input){
   const grant='\t\t\tconst immortalSac = this.resources.get("IMMORTAL_SACRIFICE");\n\t\t\tif (immortalSac.availableAmount() === 0) {\n\t\t\t\tthis.setTimedResource("IMMORTAL_SACRIFICE", 1);\n\t\t\t} else {\n\t\t\t\tthis.resources.get("IMMORTAL_SACRIFICE").gain(1);\n\t\t\t}';
   edit(grant,'            this.nativePartySacrifice();','bridge-RPR-reuses-original-sacrifice-grant');
   edit('\tprocessCircleOfSacrifice(skill: RPRActionKey) {','\tnativePartySacrifice() {\n'+grant+'\n    }\n\tprocessCircleOfSacrifice(skill: RPRActionKey) {\n        if ((this as any).nativePartyOwned) return;','bridge-RPR-confirmed-party-sacrifice');
+  edit('makeRPRAbility("UNVEILED_GIBBET", 70, "cd_BLOOD_STALK", {\n\tisPhysical: true,\n\tpotency: 440,\n\tstartOnHotbar: false,\n\tapplicationDelay: 0.54,\n\tcooldown: 1,\n\tvalidateAttempt: soulSpendPredicate(50),',
+   'makeRPRAbility("UNVEILED_GIBBET", 70, "cd_BLOOD_STALK", {\n\tisPhysical: true,\n\tpotency: 440,\n\tstartOnHotbar: false,\n\tapplicationDelay: 0.54,\n\tcooldown: 1,\n\tvalidateAttempt: combinePredicatesAnd(soulSpendPredicate(50), (state) => state.hasResourceAvailable("ENHANCED_GIBBET")),',
+   'RPR-unveiled-gibbet-requires-enhanced-gibbet');
+  edit('makeRPRAbility("UNVEILED_GALLOWS", 70, "cd_BLOOD_STALK", {\n\tisPhysical: true,\n\tpotency: 440,\n\tstartOnHotbar: false,\n\tapplicationDelay: 0.54,\n\tcooldown: 1,\n\tvalidateAttempt: soulSpendPredicate(50),',
+   'makeRPRAbility("UNVEILED_GALLOWS", 70, "cd_BLOOD_STALK", {\n\tisPhysical: true,\n\tpotency: 440,\n\tstartOnHotbar: false,\n\tapplicationDelay: 0.54,\n\tcooldown: 1,\n\tvalidateAttempt: combinePredicatesAnd(soulSpendPredicate(50), (state) => state.hasResourceAvailable("ENHANCED_GALLOWS")),',
+   'RPR-unveiled-gallows-requires-enhanced-gallows');
+ }
+ if(file.endsWith('/BLM.ts')){
+  edit('if (aspect === Aspect.Ice) {\n\t\t\t\tstate.gainUmbralMana(params.applicationDelay);\n\t\t\t}',
+   'if (aspect === Aspect.Ice || (name === "PARADOX" && state.getIceStacks() > 0)) {\n\t\t\t\tstate.gainUmbralMana(params.applicationDelay);\n\t\t\t}',
+   'BLM-umbral-ice-paradox-restores-mana');
+ }
+ if(file.endsWith('/SAM.ts')){
+  edit('return makeWeaponskill("SAM", name, unlockLevel, {\n\t\t...params,',
+   `return makeWeaponskill("SAM", name, unlockLevel, {
+\t\t...params,
+\t\tonConfirm: (state, node) => {
+\t\t\tif (name !== "OGI_NAMIKIRI" && name !== "KAESHI_NAMIKIRI") {
+\t\t\t\tstate.tryConsumeResource("KAESHI_OGI_READY");
+\t\t\t}
+\t\t\tparams.onConfirm?.(state, node);
+\t\t},`,
+   'SAM-non-namikiri-weaponskill-clears-kaeshi-ogi');
  }
  if(file.endsWith('/SCH.ts')){
   edit('if (this.hasResourceAvailable("SACRED_SOIL_ZONE")) {\n\t\t\t\t\tthis.gainStatus("SACRED_SOIL_MIT");',
@@ -244,8 +267,8 @@ function transform(file,input){
  }
  if(file.endsWith('/PCT.ts')){
   edit('}, params.onConfirm);', `}, (state, node) => {
-        if ((node as any).nativeDsrColor) {
-            // Keep the original color callback until the selected enemy actually receives this spell.
+        if ((node as any).nativeDsrColor || ((node as any).nativePainterCast && !(node as any).nativePainterSettled)) {
+            // Keep the original color callback until the selected enemy or cast completion settles this spell.
             (node as any).nativeColorEffect = () => params.onConfirm?.(state, node);
         } else params.onConfirm?.(state, node);
     });`, 'PCT-selected-DSR-color-hit');

@@ -13,6 +13,7 @@ public sealed class EventScheduler
     private Scope? currentScope;
 
     public float Elapsed => elapsed;
+    internal Scope? CurrentScope => currentScope;
     public bool IsEmpty => entries.Count == 0;
     public float LastDue => entries.Count == 0 ? elapsed : entries[^1].Time;
 

@@ -71,7 +71,7 @@ public class ConfigWindow : Window, IDisposable
             ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
             if (ImGui.InputFloat("Slidecast window (s)", ref threshold, 0.05f, 0.1f, "%.2f"))
             {
-                configuration.CastInterruptThreshold = Math.Clamp(threshold, 0f, 5f);
+                configuration.CastInterruptThreshold = threshold;
                 configuration.Save();
             }
 

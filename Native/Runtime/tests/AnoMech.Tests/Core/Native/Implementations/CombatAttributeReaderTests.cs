@@ -59,10 +59,23 @@ public class CombatAttributeReaderTests
     [TestCase(365,0)]
     [TestCase(365,1)]
     [TestCase(365,65535)]
-    [TestCase(366,10)]
+    [TestCase(366,0)]
+    [TestCase(367,0)]
     public void ActivationExceptionDoesNotAdmitUnknownFoodMedicineWeaknessOrCombatBuff(int id,int parameter)
     {
         Assert.That(CombatAttributeReader.NonCombatStatus((ushort)id,(ushort)parameter),Is.False);
+    }
+
+    [Test] public void AllFreeCompanyAndSquadronNonCombatBuffTiersDoNotBlockPanelReconstruction()
+    {
+        (ushort Id, ushort Param)[] buffs =
+        [
+            (360, 10), (361, 2), (362, 20), (364, 30), (365, 5),
+            (366, 10), (367, 10), (368, 15), (413, 10), (414, 15),
+            (902, 10), (1080, 15), (1081, 20), (1082, 20), (1084, 15), (1085, 30), (1411, 0),
+            (48, 11000)
+        ];
+        Assert.That(CombatAttributeReader.StatusContextRejection(buffs, _ => throw new Exception()), Is.Null);
     }
 
     [Test] public void RecruitmentDoesNotHideUnknownOrDuplicateStatuses()

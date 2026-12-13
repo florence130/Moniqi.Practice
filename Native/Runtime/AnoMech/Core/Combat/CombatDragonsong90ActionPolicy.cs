@@ -10,7 +10,7 @@ public static class CombatDragonsong90ActionPolicy
     internal static bool ScholarMovementPhase(string? phase) => phase is "P2" or "P3" or "P4" or "P4.5" or "P5" or "P6" or "P7";
 
     internal static bool SourceCanAct(CombatJobModelBridge model)
-        => model.Snapshot.GetProperty("sourceCanAct").GetBoolean();
+        => model.SourceCanAct;
 
     public static CombatJobModelAction? Select(string profile, CombatJobModelBridge model,
         CombatActorToken target, Func<uint, CombatJobActionMetadata?> metadata,

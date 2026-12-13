@@ -15,7 +15,8 @@ public sealed partial class ClientCombatRuntime
             ? CombatDsrLeyLinesRules.Profile90 : null;
 
     private bool IsPlayerLeyLines(CombatJobModelAction action) =>
-        playerModel?.IsSelectedLeyLines(action, ModelActionMetadata(action.ActionId)) == true;
+        playerModel?.IsSelectedLeyLines(action, ModelActionMetadata(action.ActionId)) == true ||
+        playerModelJob == 42 && action.ActionId == 34675 && playerModel?.Snapshot.GetProperty("level").GetInt32() == 90;
 
     private unsafe bool PlayerLeyLinesReady(CombatJobModelAction action, out Vector3 point)
     {

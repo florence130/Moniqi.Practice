@@ -14,12 +14,13 @@ public sealed record PlayerSlot(PartyRole? JobSeat = null) : PartySlot;
 public sealed record BotSlot(PartyMemberPreset Preset) : PartySlot;
 
 // A seat a real player holds over the network.
-public sealed record PuppetSlot(PartyMemberPreset Preset) : PartySlot;
+public sealed record PuppetSlot(PartyMemberPreset Preset, bool MirrorsBot = false) : PartySlot;
 
 // The party one run plays with, asked when the run starts.
 public interface IPartyProvider
 {
     byte? ActionLevelCap => null;
+    int DancePartnerSeat => -1;
 
     // Indexed by PartyRole; null leaves the seat empty.
     IReadOnlyList<PartySlot?> Roster(uint playerJob);

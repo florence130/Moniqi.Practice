@@ -21,8 +21,9 @@ internal sealed class MultiplayerUi
     internal static readonly Vector4 BadColor = new(1f, 0.4f, 0.4f, 1f);
     internal static readonly Vector4 MutedColor = new(0.6f, 0.6f, 0.6f, 1f);
     private static readonly Vector4 CodeColor = new(1f, 0.85f, 0.3f, 1f);
-    // Hidden until EmbeddedRelay is backed by a real server.
-    private static bool ShowEmbeddedServer => false;
+    private string? advertisedAddress;
+    private int hostPort;
+    private string inviteText = "";
     private const string LockedWhileRunning = "Locked while the fight is running -- changes apply to the next start.";
 
     private readonly Plugin plugin;
@@ -36,6 +37,7 @@ internal sealed class MultiplayerUi
     {
         this.plugin = plugin;
         mp = Plugin.Multiplayer;
+        hostPort = Plugin.Config.EmbeddedRelayPort;
     }
 
     // ObjectTable.LocalPlayer is main-thread-only, so the name is read at Host/Join time.
@@ -47,28 +49,43 @@ internal sealed class MultiplayerUi
 
     // ---- Setup screen ---------------------------------------------------------------------
 
-    internal void DrawSetupScreen(Action back)
+    internal void DrawSetupScreen(Action back, bool roomsOnly)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        if (ImGui.Button("‹ Back")) back();
+        if (ImGui.Button("返回")) back();
         ImGui.SameLine();
-        ImGui.TextUnformatted("Multiplayer");
+        ImGui.TextUnformatted("联机房间");
         ImGui.Separator();
 
-        if (ShowEmbeddedServer)
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.Game.Zone != null || !ZoneControl.IsInInn())
         {
-            if (ImGui.Button("Run embedded server"))
+            ImGui.TextWrapped("请先回到旅馆，再创建或加入房间。");
+            return;
+        }
+        advertisedAddress ??= mp.SuggestedAddress;
+        ImGui.InputText("房主 IPv4", ref advertisedAddress, 32);
+        ImGui.InputInt("房主端口", ref hostPort);
+        ImGui.TextWrapped("使用队友能连到的局域网或虚拟局域网地址。跨网直连时，填写已映射到此端口的公网地址。");
+        if (ImGui.Button("创建房间"))
+        {
+            UseCharacterName();
+            embeddedError = mp.CreateRoom(advertisedAddress, hostPort);
+        }
+        ImGui.Separator();
+        ImGui.InputTextWithHint("##roomInvite", "粘贴完整邀请码", ref inviteText, 64);
+        ImGui.SameLine();
+        if (ImGui.Button("加入房间"))
+        {
+            if (RoomInvite.TryParse(inviteText, out var invite))
             {
                 UseCharacterName();
-                embeddedError = mp.HostEmbeddedSession(Plugin.Config.EmbeddedRelayPort);
+                embeddedError = null;
+                mp.JoinRoom(invite!);
             }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Run the server on this PC and host a session on it.");
-            if (embeddedError != null) ImGui.TextColored(BadColor, embeddedError);
-
-            ImGui.Spacing();
-            ImGui.Separator();
+            else embeddedError = "邀请码格式不正确，请向房主复制完整邀请码。";
         }
+        if ((embeddedError ?? mp.ConnectionError ?? mp.SessionEndReason) is { } message) ImGui.TextColored(BadColor, message);
+        if (roomsOnly || !ImGui.CollapsingHeader("其他中继服务器")) return;
         var serverProblem = DrawServer();
         var canConnect = serverProblem == null;
         var relayUrl = Plugin.Config.ActiveRelayUrl();
@@ -236,31 +253,35 @@ internal sealed class MultiplayerUi
         var joining = !mp.IsHost && !mp.EverHeardFromHost;
         if (mp.IsHostConnecting || joining)
         {
-            ImGui.TextUnformatted(mp.IsHostConnecting ? "Starting session..." : $"Joining {mp.SessionCode}: {JoinProgress()}");
+            ImGui.TextUnformatted(mp.IsHostConnecting ? "正在创建房间…" : $"正在加入 {mp.SessionCode} · {JoinProgress()}");
             ImGui.SameLine();
-            if (StripButton("Cancel")) LeaveSession();
+            if (StripButton("取消")) LeaveSession();
             return;
         }
 
         if (mp.IsHost)
         {
-            ImGui.TextUnformatted("Hosting");
+            ImGui.TextUnformatted("房主");
             ImGui.SameLine();
             ImGui.TextColored(CodeColor, mp.SessionCode);
             ImGui.SameLine();
-            if (StripButton("Copy")) ImGui.SetClipboardText(mp.SessionCode);
+            if (StripButton(mp.Embedded.IsRunning ? "复制邀请码" : "Copy"))
+            {
+                var invite = mp.FullInvite ?? mp.SessionCode;
+                ImGui.SetClipboardText(invite);
+            }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(Plugin.Config.UseCustomRelay
+                ImGui.SetTooltip(mp.Embedded.IsRunning ? "队友粘贴完整邀请码即可加入房间。" : Plugin.Config.UseCustomRelay
                     ? "Copy the session code. Others join with it and your server's address."
                     : "Copy the session code. Anyone on the default server can join with it.");
         }
         else
         {
-            ImGui.TextUnformatted($"Joined {mp.SessionCode} · host {mp.Session.NameOf(mp.Session.HostId)}");
+            ImGui.TextUnformatted($"房间 {mp.SessionCode} · 房主 {mp.Session.NameOf(mp.Session.HostId)}");
         }
 
         ImGui.SameLine();
-        if (StripButton($"Party {mp.Session.Names.Count}/8###partyToggle")) partyPanel.ToggleRequested();
+        if (StripButton($"队伍 {mp.Session.Names.Count}/8###partyToggle")) partyPanel.ToggleRequested();
 
         if (mp.Embedded.IsRunning)
         {
@@ -272,7 +293,7 @@ internal sealed class MultiplayerUi
 
         ImGui.SameLine();
         MainWindow.PushSemanticColors(MainWindow.StopColor);
-        if (StripButton("Disconnect###leave-session")) LeaveSession();
+        if (StripButton(mp.IsHost ? "解散房间###leave-session" : "离开房间###leave-session")) LeaveSession();
         MainWindow.PopSemanticColors();
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(mp.IsHost
@@ -415,10 +436,10 @@ internal sealed class MultiplayerUi
             ? $"⚠ You can't start a run yet: {blocked}."
             : null;
 
-    private string? StartBlockedReason(ScenarioSelection? selection)
+    internal string? StartBlockedReason(ScenarioSelection? selection)
     {
         if (!mp.IsConnected) return "Not connected to the server.";
-        if (selection is not { Scenario: { SupportsMultiplayer: true } scenario })
+        if (selection is not { Scenario: { } scenario } || !mp.CanHost(scenario))
             return "Select a multiplayer-supported scenario.";
         if (selection.Strat is null) return "No strat available for the selected scenario/region.";
         var conflicts = scenario.SettingsConflicts;
@@ -447,7 +468,7 @@ internal sealed class MultiplayerUi
             foreach (var line in lines) ImGui.BulletText(line);
             return;
         }
-        if (!scenario.SupportsMultiplayer)
+        if (!mp.CanHost(scenario))
         {
             ImGui.TextDisabled("This scenario doesn't support multiplayer.");
             return;

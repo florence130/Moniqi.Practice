@@ -1,0 +1,28 @@
+{
+  "Profile": "cn-2026.10.06-source-linked-healing-reference-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": [
+    "Sources/Combat/cn-all-jobs-linked-actions-v2.json Action3612",
+    "Sources/Combat/cn-job-bridge-data-v5.json Status845/846",
+    "https://na.finalfantasyxiv.com/jobguide/astrologian/",
+    "https://www.thebalanceffxiv.com/jobs/healers/astrologian/leveling-guide/"
+  ],
+  "Calibration": "Confirmed primary nominal healing times ratio, floor once, including overheal; recipient has no unreviewed modifiers. Retail amount basis, modifier order, rounding and helper emitter remain uncalibrated. Current confirmed link at original application is a reference selection contract.",
+  "Rules": [
+    {
+      "Job": "AST",
+      "Resource": "SYNASTRY",
+      "LinkActionId": 3612,
+      "SourceStatusId": 845,
+      "RecipientStatusId": 846,
+      "Percent": 40,
+      "Trigger": "single-target-spell-direct",
+      "SnapshotFilter": "Synastry",
+      "AmountBasis": "confirmed-primary-nominal-reference",
+      "Rounding": "floor-after-ratio-reference",
+      "RecipientContext": "neutral-except-confirmed-link",
+      "ApplicationRecipient": "current-confirmed-link"
+    }
+  ]
+}

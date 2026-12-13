@@ -102,9 +102,7 @@ public sealed partial class ClientCombatRuntime
             candidate.Key == "DRAGONFIRE_DIVE" && binding.Actor is SimPlayer &&
             game.ActiveScenario is DragonsongRun { PreparingThordan: true } ||
             P1DragoonJumpDisplacesRequiredPosition(candidate.Key, now) ||
-            candidate.Key is "HIGH_JUMP" or "DRAGONFIRE_DIVE" or "STARDIVER" &&
-            binding.Actor.PlannedDepartureAt is { } departure &&
-            departure - game.World.Events.Elapsed <= CombatDragonsongP1Offense.OriginalAbilityLock("DRG", candidate.Key) + .2;
+            CombatNavigationActions.DragoonJumpCrossesDeparture(candidate.Key, binding.Actor.PlannedDepartureAt, game.World.Events.Elapsed);
         var action = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, binding.Model, target,
             metadata, LiveAdmission, Held, moving, movementRequired, futureGcdAdmission,
             binding.Plan, now, DragoonOpeningLitanyActive(binding.Actor), entry => binding.Choice = entry);
@@ -140,7 +138,7 @@ public sealed partial class ClientCombatRuntime
 
     private bool IsFixedDragoonPlanAction(CombatJobModelBridge model, CombatJobModelAction action)
         => dragoonPlans.TryGetValue(model, out var binding) && binding.Plan.IsCurrent &&
-            (action.Key == "TRUE_NORTH" || binding.Choice is { } entry && entry.Step.Key == action.Key ||
+            (binding.Choice is { } entry && entry.Step.Key == action.Key ||
              binding.Plan.ReferenceEnded(game.World.Events.Elapsed - binding.Epoch) &&
              CombatDragonsong90DragoonPlan.Owns(action.Key));
 

@@ -1,0 +1,58 @@
+{
+  "Scope": "Scenario-side outgoing party damage admission for the exact two original living P4eyes, using the root shared quote/pre-emission contract. This batch performs no response/HP mutation itself.",
+  "Api": "DsrScenario.QuoteOutgoingDamage(SimCharacter source,SimCharacter target,uint action,CombatDamageCategory category) -> CombatDamageAdmissionDecision",
+  "Evidence": {
+    "RightEye": "Original RightEyeP4 object requires actual attacking party source status2748Soul of Friendship.",
+    "LeftEye": "Original LeftEyeP4 object requires actual attacking party source status2749Soul of Devotion.",
+    "Source": "Current local Status descriptions plus Sources/DSR/DSW2/DSW2Enums.cs; package22actual native gains and exact H/Ysource identities documented in soul-scene-provenance-20261026.json."
+  },
+  "Contract": {
+    "Scope": "Outside P4, outside actual original living eye object identity, or for a nonparty source, returns static unrestricted Allowed. A same-OID clone is not the original eye. Existing nonparty orb/dive feedback is unaffected.",
+    "Direct": "Direct, AutoAttack and Ground read source.ActiveStatuses. Missing correctbuff is Denied; the opposite buff, rule-only ObserveStatus flag or another actor cannot authorize it. Present correctbuff is Allowed with PermitInstance equal to its actual SimStatus object and PermitRevision its actual revision.",
+    "Context": "PolicyKey includes DamageContext.RunEpoch,Generationand original eye key. Real shared transport re-quotes and compares the immutable decision before application.",
+    "Periodic": "PeriodicApplication/PeriodicTick are explicitly Unresolved with or without a buff: status description does not establish application-snapshot versus each-tickpermission.",
+    "Protection": "Normal and protected practice use the same outgoing permission; protection does not grant missing buffs.",
+    "Mutation": "Policy only reads owned state; it does not emit packets, native immunity, damage, confirmation, refunds or immediate deaths. Native type7Invulnerable/sequence/unchangedHP belongs to root shared executor and requires its own integration tests."
+  },
+  "Validation": {
+    "Trx": "Builds/DsrEyeAdmission20261026/results/eye-admission-lifetimes-final.trx",
+    "Result": "84/84passed",
+    "NewCases": 42,
+    "Coverage": "24direct/auto/ground normal/protected player/NPC and left/rightcombinations;8periodicbuffpresent/absent cases;1original-identity/rule-flag/nonparty-source scope case;9real shared transport quote changes(refresh/remove/replace/expire/worldgeneration/jump/restart/leave/naturalboth-eyetransition). Includes42existing soul/eye-scene/feedback cases."
+  },
+  "Limits": [
+    "This proves DSRpolicy decisions and realsharedquoteidentity invalidation, not the full native immunityresponse execution. Root owns and validates sharedCore/CombatandControlintegration.",
+    "Specific DSRserver immunity packet calibration and periodic permission semantics remain unresolved. Original source-engine accepted resources/CDmust not be refunded.",
+    "Missing either buff does not kill the actor. No geometry,timing,HPthreshold or phaseprogression changed."
+  ],
+  "SharedIntegrationCheckpoint": {
+    "Status": "Root shared pre-emission/direct-auto-ground routes are implemented; root reported178/178combined legacy/composite/periodic/native-denial-fixture checks passing.",
+    "ScenarioContractArtifact": "Builds/DsrEyeAdmission20261026/results/eye-admission-lifetimes-final.trx",
+    "ScenarioContractResult": "84/84passed,42new API/status/world/lifetime cases",
+    "CoverageText": "The previous unconnected-permission runtime message is replaced: direct/auto/ground require actual attacker right2748/left2749through the shared pre-emission gate; periodic snapshot-versus-tick semantics remain uncalibrated.17.49/89.96/seed/no-missing-buff-death caveats retained.",
+    "AffectedSuite": "Builds/DsrEyeAdmission20261026/results/soul-gap-text-final.trx",
+    "NativeAcceptance": "Actual live native immunity acknowledgement is NOT accepted by this checkpoint. Typed response encoding, original accepted input/resource handling and bounded unchanged HP still require root deployment/readback acceptance. No native pixels/audio claim."
+  },
+  "MeasuredPackage25NativeAcceptance": {
+    "Evidence": "Evidence/native-online/eye-permission-20261026T0715344440722Z/summary.json",
+    "Runtime": "4831f906-8d04-4b99-80c7-b9fbf4a66117",
+    "Outcome": "native-left-eye-denial-acknowledged",
+    "Action": 25865,
+    "OriginalTarget": 1073806856,
+    "MissingPermit": 2749,
+    "InputSequence": 1,
+    "NativeHandled": 1,
+    "NativeUsed": 1,
+    "GlobalSequence": 27,
+    "ResponseEmissionStarted": true,
+    "HealthBefore": 3851474,
+    "HealthAfter": 3851474,
+    "AppliedDelta": 0,
+    "PermittedNpcReceipts": 11,
+    "Errors": [],
+    "Restored": true,
+    "RangeGate": "Installed CN565 means out of range. Option-respecting native AutoFace preceded strict target-check0; no range bypass.",
+    "Acceptance": "One actual original SCH25865 missing2749 left-eye denial with source-bound unchanged HP and original native sequence handled once. Other permitted NPC damage continued. No model faults were reported.",
+    "Limits": "Immunity pixels/audio, periodic permission semantics, other live action categories and retail numerical/server packet calibration remain unaccepted. NativeValidated remains false as recorded."
+  }
+}

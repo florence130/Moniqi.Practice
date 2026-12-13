@@ -16,6 +16,16 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     private static readonly EnemyAction IceAge = new(40259) { Effects = [Damage(Severity.Lethal)] };
     private static readonly EnemyAction Blizzard = new(40262) { Area = new() { Size = MathF.PI / 18 }, Effects = [Damage()], Timing = new() { DamageDelay = .8f } };
     private static readonly EnemyAction Storm = new(40256) { Effects = [Damage()], Timing = new() { DamageDelay = .8f } };
+    private const int RayCount = 3;
+    private const float RaySpacing = 2.05f;
+    private sealed class RayVolley(SimEnemy crystal, SimCharacter target)
+    {
+        internal readonly SimEnemy Crystal = crystal;
+        internal readonly SimCharacter Target = target;
+        internal int Scheduled = RayCount;
+        internal int InFlight;
+    }
+    private readonly List<RayVolley> rayVolleys = [];
     private static readonly EnemyAction Ray = new(40257) { Effects = [Damage()], Timing = new() { DamageDelay = .4f } };
     private static readonly int[] Clocks = [2, 0, 5, 3, 4, 6, 7, 1];
     private readonly FruPositioning? movement;
@@ -25,7 +35,9 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     private readonly FruMechanicActors actors;
     private readonly List<SimTether> tethers = [];
     private readonly List<SimEnemy> lights = [], darks = [];
-    private SimEnemy? veil, gaia;
+    private SimEnemy? veil;
+    private readonly SimEnemy gaia;
+    private readonly List<SimEventObject> iceFragments = [];
     private bool lightBaitsFinished;
     private bool disposed;
     internal FruDamageReceipts Receipts { get; }
@@ -41,16 +53,38 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         var helper = actors.Helper(new(Vector3.Zero, 0), FruConstants.BNpcNameId.Usurper);
         movement?.Move(role => FruPositioning.Clock(Clocks[(int)role], 3));
         void At(float fromZero, Action action) => actors.At(MathF.Max(0, fromZero - sinceZeroRelease), action);
+        gaia = SpawnGaia(actors);
+        Receipts.BindGaia(gaia);
+        FruZone.BattleTalk(world, 18, FruConstants.RyneBattleTalk);
         At(2.31f, () => helper.Cast(Frost));
+        At(4.5f, () => GaiaTalk(19));
+        At(10f, () => GaiaTalk(20));
+        At(15f, () => GaiaTalk(21));
         At(19f, SpawnCrystals);
         At(25.92f, () => veil?.Cast(IceAge));
         for (int wave = 0; wave < 7; wave++) At(31f + 5.38f * wave, DarkBlizzards);
-        for (int wave = 0; wave < 3; wave++) At(32.02f + 3.32f * wave, LightStorms);
+        for (int wave = 0; wave < 3; wave++)
+        {
+            bool lastBait = wave == 2;
+            At(32.02f + 3.32f * wave, () => LightStorms(lastBait));
+        }
         At(42.39f, AimRays);
         At(47.2f, () => { lightBaitsFinished = true; AssistRemainingLights(); });
         At(61.98f, () => { foreach (var dark in darks) dark.SetTargetable(false); });
         At(62.07f, Icecrusher);
     }
+
+    internal static SimEnemy SpawnGaia(FruMechanicActors owner) => owner.Spawn(new(17830,
+        NameId: FruConstants.GaiaBattleTalk, Level: 100, IsHostile: false, Engaged: false,
+        EnemyList: EnemyListMode.Never, Placement: new(new Vector3(0, 0, 10), MathF.PI)));
+
+    internal SimEnemy TakeGaia()
+    {
+        actors.Release(gaia);
+        return gaia;
+    }
+
+    private void GaiaTalk(uint line) => FruZone.BattleTalk(world, line, FruConstants.GaiaBattleTalk, gaia);
 
     private SimEnemy Crystal(EdenActor kind, Vector3 position, int instance = 0)
     {
@@ -73,9 +107,10 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
             tethers.Add(world.Tether(light, veil, 8));
             tethers.Add(world.Tether(dark, veil, 8));
         }
-        gaia = actors.Spawn(new(17830, NameId: FruConstants.BNpcNameId.Gaia, Level: 100, IsHostile: false,
-            EnemyList: EnemyListMode.Never, Placement: new Placement(new(0, 0, 10), MathF.PI)));
-        Receipts.BindGaia(gaia);
+        world.Teaching.Explain(0, 32f, "冰晶转场", "机制位决定攻击光水晶或引导暗水晶。", role => (Clocks[(int)role] & 1) == 0
+            ? "打光水晶，躲脚下。" : "向外引导暗水晶，判定后回位。");
+        GaiaTalk(22);
+        FruZone.PlayMusic(world, FruConstants.BgmId.Ice);
         movement?.Move(role => role switch
         {
             // Assize reaches the four lights before the healer moves out to bait Blizzard.
@@ -100,8 +135,18 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         bool cone = (clock & 1) != 0;
         if (!cone && lights[clock / 2].Dead) return FruPositioning.Clock(clock, 6.3f);
         if (cone) return FruPositioning.Clock(clock + (dodge ? .23f : 0), 10.4f);
+        if (world.Party.Get(role) is SimPlayer player && world.Party.IsBotDriven(player))
+            return SteeredLightSpot(role, dodge);
         // Baits must clear the previous puddle while staying within weapon swing range of their crystal.
         return FruPositioning.Clock(clock + (dodge ? .28f : -.28f), 16.4f);
+    }
+
+    // A client-steered bait can stop short on both sides of the seven-yalm Storm.
+    // Keep both endpoints four yalms from the crystal and eight apart across its tangent.
+    internal static Vector3 SteeredLightSpot(PartyRole role, bool dodge)
+    {
+        int clock = Clocks[(int)role];
+        return FruPositioning.Clock(clock, 15f) + FruPositioning.Clock(clock + 2, dodge ? 4f : -4f);
     }
 
     internal static SimEnemy? LightForSeat(PartyRole seat, IReadOnlyList<SimEnemy> targets)
@@ -143,11 +188,12 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         actors.At(3.45f, () => movement?.Move(role => CrystalSpot(role, dodge: false), BaitsDark));
     }
 
-    private void LightStorms()
+    private void LightStorms(bool lastBait)
     {
         foreach (var light in lights.Where(c => c.IsAlive()))
         {
             if (Nearest(light) is not { } bait) continue;
+            if (lastBait) rayVolleys.Add(new(light, bait));
             if (movement != null && bait is ISimPartyMember seat && world.Party.IsBotDriven(bait))
             {
                 var first = CrystalSpot(seat.Role, false);
@@ -162,28 +208,63 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         }
     }
 
+    internal bool RaysPending => rayVolleys.Any(v => v.InFlight > 0 || v.Scheduled > 0 && v.Crystal.IsAlive());
+
+    internal uint PendingRayDamage(SimCharacter target)
+    {
+        uint damage = 0;
+        foreach (var volley in rayVolleys)
+        {
+            if (!ReferenceEquals(volley.Target, target)) continue;
+            int remaining = volley.InFlight + (volley.Crystal.IsAlive() ? volley.Scheduled : 0);
+            if (remaining > 0 && world.Numbers?.Hit(Ray, volley.Crystal) is { } hit)
+                damage += (uint)MathF.Ceiling(hit.For(target) * (1 + IncomingDamage.Variance)) * (uint)remaining;
+        }
+        return damage;
+    }
+
     private void AimRays()
     {
+        // The last Storm baits forecast healing needs. Only the tether fixes the real recipients.
+        rayVolleys.Clear();
         foreach (var light in lights.Where(c => c.IsAlive()))
         {
             if (Nearest(light) is not { } bait) continue;
             tethers.Add(world.Tether(light, bait, 84));
             var helper = actors.Helper(light.Placement(), light.SpawnConfig.NameId);
-            for (int i = 0; i < 3; i++) actors.At(2.05f * i, () => { if (light.IsAlive() && bait.IsAlive()) helper.Cast(Ray, bait); });
+            var volley = new RayVolley(light, bait);
+            rayVolleys.Add(volley);
+            for (int i = 0; i < RayCount; i++) actors.At(RaySpacing * i, () =>
+            {
+                volley.Scheduled--;
+                if (!light.IsAlive() || !bait.IsAlive()) return;
+                helper.Cast(Ray, bait);
+                volley.InFlight++;
+                actors.At(Ray.Timing.DamageDelay, () => volley.InFlight--);
+            });
         }
     }
 
     private void Icecrusher()
     {
-        if (gaia == null || veil == null || !veil.IsAlive() || darks.Count != 4 || !rules.CrystalsIntact(EdenActor.Dark)) return;
+        if (veil == null || !veil.IsAlive() || darks.Count != 4) return;
+        if (!rules.CrystalsIntact(EdenActor.Dark))
+        {
+            world.Yell(gaia, 18312);
+            return;
+        }
         gaia.Cast(40121, veil);
     }
 
     public void OnActionReleased(ActionReleased e)
     {
         if (disposed || rules.Phase != EdenPhase.Ice || e.Sequence == 0) return;
-        if (ReferenceEquals(e.Caster, veil) && e.Action == IceAge) rules.Resolve(40259);
-        if (gaia == null || veil == null || !ReferenceEquals(e.Caster, gaia) || e.Action.ActionId != 40121) return;
+        if (ReferenceEquals(e.Caster, veil) && e.Action == IceAge)
+        {
+            Core.DiagnosticLog.Info($"[FruIce] Flood of Light: lightsRemaining={lights.Count(light => light.Health > 0)} veilHp={veil!.Health} partyAlive={world.Party.ActiveMembers().Count()}");
+            rules.Resolve(40259);
+        }
+        if (veil == null || !ReferenceEquals(e.Caster, gaia) || e.Action.ActionId != 40121) return;
         var source = ActionActorSnapshot.Capture(gaia);
         var target = ActionActorSnapshot.Capture(veil);
         var context = world.DamageContext;
@@ -197,13 +278,28 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     public void OnDamageApplied(DamageApplied e)
     {
         if (disposed || !Receipts.Accept(e)) return;
+        if (e.HealthAfter == 0 && e.Target.Actor is SimEnemy { BNpcBaseId: (uint)EdenActor.Dark } dark)
+        {
+            var fragment = world.SpawnEventObject(new EventObjectSpawnConfig
+            {
+                EObjId = FruConstants.EObjId.EternalIceFragment,
+                Placement = dark.Placement(),
+                EventId = FruConstants.DirectorEventId,
+                TargetableStatus = 5
+            });
+            if (fragment != null) iceFragments.Add(fragment);
+        }
         if (e.Target.Actor is SimEnemy light && light.BNpcBaseId == (uint)EdenActor.Light && e.HealthAfter == 0)
         {
             var index = lights.IndexOf(light);
             if (lightBaitsFinished) AssistRemainingLights();
             else if (index >= 0) movement?.Move(role => CrystalSpot(role, false), role => Clocks[(int)role] == 2 * index);
         }
-        if (rules.VeilExposed && veil?.HasStatus(775) == true) veil.RemoveStatus(775);
+        if (rules.VeilExposed && veil?.HasStatus(775) == true)
+        {
+            veil.RemoveStatus(775);
+            if (rules.CrystalsIntact(EdenActor.Dark)) world.Yell(gaia, 18313);
+        }
     }
 
     public void Dispose()
@@ -211,6 +307,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         if (disposed) return;
         disposed = true;
         foreach (var tether in tethers) tether.Despawn();
+        foreach (var fragment in iceFragments) fragment.Despawn();
         actors.Dispose();
     }
 }

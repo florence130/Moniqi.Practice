@@ -1,0 +1,76 @@
+{
+  "scope": "Freshly fetched primary references for conditional branches. Official and Balance pages describe100;90 corrections use explicit installed CN macros corroborated by pinned Ama level90 data. No new FFLogs reports are downloaded.",
+  "inputs": [
+    {
+      "url": "https://na.finalfantasyxiv.com/jobguide/dragoon/",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/official-dragoon.html",
+      "sha256": "e71a03850b42e93402aa9cc22b33b64743d34d08e23fd641ad02489c5b1746bf",
+      "bytes": 202068,
+      "fetchedAt": "2026-10-31T11:36:55.533941+00:00"
+    },
+    {
+      "url": "https://na.finalfantasyxiv.com/jobguide/reaper/",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/official-reaper.html",
+      "sha256": "2a87773f959c30d6966b47a4ca4ab0c3d9ec1c709303cd674f5612573069c40d",
+      "bytes": 224027,
+      "fetchedAt": "2026-10-31T11:36:56.830112+00:00"
+    },
+    {
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/dragoon/skills-overview/",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/balance-drg-skills.html",
+      "sha256": "cc4d4dbcdb95074c29830b68fc7142a84d4e93fb46c24c700f5a02055af89302",
+      "bytes": 54619,
+      "fetchedAt": "2026-10-31T11:36:57.259214+00:00"
+    },
+    {
+      "url": "https://www.thebalanceffxiv.com/jobs/melee/ninja/leveling-guide/",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/balance-nin-leveling.html",
+      "sha256": "bc9f2289e5db0a4d9b789639a1cfefa1611a750c7047a991c0a645284991ecf5",
+      "bytes": 30549,
+      "fetchedAt": "2026-10-31T11:36:56.412157+00:00"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Amarantine-xiv/Amas-FF14-Combat-Sim_source/a176df9360a4a15bb2bd3aad744138c76c2a4622/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/drg_data.py",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/drg_data.py",
+      "sha256": "4480ffcad6125742997c4bcbaaf9113d47ddb87f51d356059198f8084dd5d321",
+      "bytes": 6276,
+      "fetchedAt": "2026-10-31T11:36:56.913441+00:00"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Amarantine-xiv/Amas-FF14-Combat-Sim_source/a176df9360a4a15bb2bd3aad744138c76c2a4622/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/nin_data.py",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/nin_data.py",
+      "sha256": "cab5fa77d49c1e10312d8af45f4a1b7a9f5642ed717b91b9b4b310cb6bc06006",
+      "bytes": 8096,
+      "fetchedAt": "2026-10-31T11:36:57.582940+00:00"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Amarantine-xiv/Amas-FF14-Combat-Sim_source/a176df9360a4a15bb2bd3aad744138c76c2a4622/ama_xiv_combat_sim/simulator/game_data/class_skills/melee/rpr_data.py",
+      "path": "Sources/Combat/Research/numerical-20261031/conditional-references/rpr_data.py",
+      "sha256": "383210e35935fb53f7099e67a6a8a0110bc5df7c2686819e7a17fc1382ef038e",
+      "bytes": 6419,
+      "fetchedAt": "2026-10-31T11:36:57.431175+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "topic": "DRG90 Chaotic Spring",
+      "result": "100/140/260/300 and45 DoT match CN and Ama; source incorrectly used100-level140/180/300/340."
+    },
+    {
+      "topic": "NIN90 combo finishers",
+      "result": "Aeolian320/380 and Armor340/400 match CN and Ama. Standalone Aeolian rear CN280 conflicts with Ama200 and is retained at200, unverified."
+    },
+    {
+      "topic": "RPR90 Gibbet/Gallows",
+      "result": "Base400, positional460, enhanced460, enhanced-positional520 match CN and Ama; source base and positional were60 high."
+    },
+    {
+      "topic": "Guide caveat",
+      "result": "Balance DRG page updated2026-06-27 states100 assumptions but some entries differ from installed CN; used for topology only, not numerical authority. Balance NIN leveling updated2025-04-01 corroborates Kazematoi+100."
+    },
+    {
+      "topic": "AST Celestial Opposition",
+      "result": "Legal source trace creates no HoT emissions. Source onApplication gains status without applyHoT. Direct200 is checked; missing100-potency periodic lifecycle remains open."
+    }
+  ]
+}

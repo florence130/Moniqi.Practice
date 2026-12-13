@@ -40,7 +40,7 @@ public sealed partial class CombatJobModelBridge
   if(origins.Length==0)return;
   foreach(var origin in origins.Where(o=>localPlayer&&resurrectionInputs.ContainsKey(o)&&!pendingInputs.Contains(o)))
   {resurrectionInputUncertain=true;ResurrectionReason="Accepted resurrection caster died after native completion but before application; original acknowledgement is unverified, no revival or replay.";if(transport is ICombatDeathProtectionTransport pending&&nativeSequences.TryGetValue(origin,out var accepted))pending.RetainUnacknowledgedDeathInput(source,accepted,ResurrectionReason);}
-  dispatch(new{op="retireUnreleasedInputs",id,sequences=origins});foreach(var origin in origins){cancelledInputs.Add(origin);pendingInputs.Remove(origin);resurrectionInputs.Remove(origin);statusInputs.Remove(origin);}pendingEvents.RemoveAll(e=>Origin(e) is{} o&&origins.Contains(o));
+  dispatch(new{op="retireUnreleasedInputs",id,sequences=origins});foreach(var origin in origins){cancelledInputs.Add(origin);pendingInputs.Remove(origin);painterCastInputs.Remove(origin);resurrectionInputs.Remove(origin);statusInputs.Remove(origin);}pendingEvents.RemoveAll(e=>Origin(e) is{} o&&origins.Contains(o));
  }
  private CombatNumericProfile CurrentNumericProfile()=>transport is ICombatResurrectionTransport native?native.ProjectResurrectionAttributes(source,originalProfile,out _):originalProfile;
 

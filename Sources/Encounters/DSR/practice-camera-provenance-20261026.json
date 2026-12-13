@@ -1,0 +1,57 @@
+{
+  "scope": "A conservative one-time local-practice camera orientation context; not a render-flag or model-resource change.",
+  "observedCause": {
+    "evidence": "Evidence/native-online/phase-readback-P4Rescue-20261026T0449353471612Z/sample-002.json and sample-003.json",
+    "independentCalculation": "Double-precision scalar row-vector world*SceneView*Projection calculation agrees with the independent dot product normalize(LookAt-Position) dot (Actor-Position). All ten owned NPCs have negative forward depth (-7.75 to -13.86); the player has positive depth about 4.82. Thus the initial camera looks away from the NPCs. This conclusion does not depend on depth clipping, matrix M44, screenshots or DrawObject.IsVisible.",
+    "depthLimitation": "Actual SceneView.M44 is zero. The native projection is infinite reverse Z (StandardZ=false, FiniteFarPlane=false), so raw ClipZ is zero. The diagnostic point-in-viewport depth predicate is not an independent calibrated visibility result. Raw matrices are retained unchanged."
+  },
+  "implementation": {
+    "path": "Native/Runtime/AnoMech/Core/Native/Implementations/PracticeCameraContext.cs",
+    "api": "Capture(), InitializeArenaView(Vector3 worldCenter), Restore(), Snapshot",
+    "capture": "Before the native zone load, retain the main camera owner and original DirH, DirV, Distance, InterpDistance and SavedDistance. Only a finite, bounded, active ordinary main third-person camera can authorize a write.",
+    "initialize": "At most one explicit local start per stay attempts orientation using the player's actual world position. Only DirH can change; pitch and distance are retained. A current owner/mode check and independent LookAt/matrix yaw checks precede the write. Repeated starts and natural phase progression cannot take the camera again.",
+    "restore": "Only after a camera mutation attempt, restore the original five fields on the same normal main camera and verify the readback. A different camera is never written. Partial failure keeps the original snapshot for a same-owner retry. A completed restore is idempotent; a rejected initialization causes no restoration writes. Camera failure is independent of network/zone restoration.",
+    "angleGuard": "Package 16 conservatively refused the unverified direct-sign convention. Its actual idle capture (Builds/AllJobsArenaCamera20261026/idle-native.jsonl, runtime10888fb2-c81b-471a-af14-6e9400e505c6) reads DirH=2.7087164, DerivedLookYaw=-2.7087164 and DerivedMatrixYaw=-2.7087164. The next implementation uses negative native DirH when checking both independently derived world view headings, and requests DirH=-atan2(center.X-player.X, -(center.Z-player.Z)). A mismatch still refuses writes; no arbitrary pi offset is fitted to one sample.",
+    "nativeWrites": "No config, camera input mode, render flag, player facing, matrix, native ResetAngles or camera ownership fields are written."
+  },
+  "nativeEvidence": {
+    "gameVersion": "2026.10.06.0000.0000",
+    "executableSha256": "958B78E278AD896493C484EB313FF605AB41EDEFEF74F92B0EE078E69B281BF9",
+    "ffcsSha256": "546145FF698794283464A407096B695920D02334A29DFFA17C5CEF9786C0BCD7",
+    "fields": "Installed typed Game.Camera DirH=0x140, DirV=0x144, Distance=0x124, InterpDistance=0x18C, SavedDistance=0x198, ShouldResetAngles=0x1E0, main camera pointer and ActiveCameraIndex on Game.Control.CameraManager.",
+    "staticAudit": "Existing disk-only NativeActorAudit artifacts in Builds/DsrRenderStatic20261026/camera-native-angle.json, camera-native-update.json, camera-game-angle.json, camera-game-reset.json and camera-thirdperson-angle.json. The Camera constructor at RVA0x018A9080 first installs base vtable0x022E36D8 then final Game.Camera vtable0x022E3748 at0x018A912F. The final third-person reset path0x018AC490..0x018AC4DC writes DirH from target rotation plus pi. This alone does not establish a complete DirH-to-view-heading convention. No callable ResetAngles/config routine was invoked.",
+    "yawSignAudit": "Additional disk-only artifacts camera-yaw-field-consumers.json and camera-spherical-yaw.json trace a native camera pose path at0x018B3D41..0x018B3D6E: pitch0x144 and yaw0x140 feed0x018A6DB0. The spherical transform constructs the row-vector yaw rotation with opposite off-diagonal terms at0x018A6E70..0x018A6E96 and applies it to the camera offset vector. Its horizontal offset has the positive-yaw sine sign, while the view direction points back toward the look target and therefore has the opposite sign. This independently supports the negative view-heading relation observed in package16. The unrelated base-camera vtable was not used to authorize writes.",
+    "primaryFieldReference": "https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Camera.cs"
+  },
+  "package17Followup": {
+    "evidence": "Evidence/native-online/phase-readback-P4Rescue-20261026T0508245512699Z",
+    "result": "The orientation request puts all sampled NPC origins in front of the camera and changes their draw results to4B. Pitch and three distance fields remain exact, but native DirH later moves from requested0 to0.078540914. After the immediate restore readback2.7087164, the actual later value is2.6301773. Full stable camera restoration therefore failed this live audit.",
+    "readbackCorrection": "Snapshot now exposes RestoreImmediateReadbackVerified separately from CurrentMatchesOriginal. Legacy RestoreVerified also requires the current owned camera to match. A completed request does not repeatedly rewrite the camera if a later frame or the user changes it.",
+    "minimalReadback": "The actual typed ControlMode and four existing InputDeltaH/InputDeltaV/InputDeltaHAdjusted/InputDeltaVAdjusted fields are copied into Original/Current snapshot data without writes. Native input integration at0x018A6029 first copies rawH150 to adjustedH148; its automatic-follow branch0x018A6406..0x018A6511 can generate a new limited adjustedH from target rotation and frame time, then add it to DirH at0x018A6523. Merely finding this branch does not prove the live drift came from it. Actual mode/delta samples are required; neither a constant correction nor input/control-mode mutation has been introduced.",
+    "artifacts": "Builds/DsrRenderStatic20261026/camera-horizontal-integration.json, camera-input-delta-integration.json, camera-yaw-approach.json, camera-follow-mode.json",
+    "next": "Capture the minimal actual native fields in the next package, then decide whether a once-only camera request should wait for native placement/follow settling. Camera waiting must never delay network restoration."
+  },
+  "validation": {
+    "trx": "Builds/DsrPracticeCamera20261026/results/practice-camera-native-yaw.trx",
+    "result": "50/50 passed; earlier conservative package16 helper had48/48 passed in practice-camera-lifecycle.trx",
+    "coverage": "13 camera-context cases cover correctly signed cardinal headings from current player world position, the actual package16 native yaw pair, rejection of the old same-sign convention, pitch/distance retention, user camera changes and repeated starts, original snapshot preservation, camera owner/mode change, partial restore and retry, unknown yaw convention, absent camera, undefined center direction, pure snapshot reads and actual typed camera/manager/player reads. Includes two root ArenaViewLifecycle tests, InstanceSession/ScenarioSession tests, model-readiness and raw-camera regression cases.",
+    "unverified": "The negative-yaw request and same-owner original-five-field restore still require package17 actual native verification. The actual package16 angle capture proves the input convention but does not prove rendered mesh visibility or all-phase framing."
+  },
+  "DeferredRequestsPackage19": {
+    "Supersedes": "Earlier synchronous initialize/restore descriptions and the historical package17 RestoreVerified semantics; package17/18 results remain failures.",
+    "Package18Evidence": "Evidence/native-online/phase-readback-P4Rescue-20261026T0527108683060Z/practice-camera-operations.json",
+    "Package18Result": "Original DirH2.6301773; initialization-before2.7087202, initialization-after0; restore-before0.15708102, restore-after2.6301773, later current2.5516396. All recorded modes ThirdPersonLegacy and all four input deltas zero. Post-placement native follow remains a supported candidate rather than a fully proved single branch cause.",
+    "Api": "Capture(), InitializeArenaView(Vector3), Restore(), Tick(), CancelPending(string), pure Snapshot",
+    "Settling": "Queue at most one initialization and one restoration request. Poll on the native Framework tick, requiring the same ordinary owned camera, known yaw convention, zero four input deltas, LookAt within native orbit Distance horizontally of the actual player position, and two consecutive unchanged angle/distance/player samples. Then write once and verify two later quiet samples still retain the requested five values.",
+    "Bounds": "Five-second wall-clock deadline; native failure or timeout never delays network/zone restoration. User raw input, changed owner or unsupported mode yields without camera takeover. A post-write native adjustment reports failure without compensation or repeated writes. New stay and Dispose cancel old requests.",
+    "SnapshotSemantics": "Initialization/RestoreImmediateReadbackVerified are synchronous results. Initialized and RestoreVerified require subsequent native settling; CurrentMatchesOriginal independently reports current exact equality, so later deliberate user camera changes do not erase a previously verified restore. Before/After frames and pending reason remain available.",
+    "Validation": "Builds/DsrSettledCamera20261026/results/settled-camera-lifecycle-final.trx: 26/26 passed on immutable package18 source clone overlaid only with the four camera changes.",
+    "Coverage": "Signed yaw, typed fields, owner/mode guards, one request per stay, placement/follow delay, post-write drift failure, real raw-input cancellation, restore deadline, partial failure/explicit retry, old request cancellation on a new stay, pure snapshot reads, root ArenaViewLifecycle and Instance/Scenario lifecycles.",
+    "Unverified": "Package19 native stable initialization and final post-leave restore remain pending. No rendered-pixel or normal-clear claim follows from these tests."
+  },
+  "Package19NativeResult": {
+    "Evidence": "Evidence/native-online/phase-readback-P4Rescue-20261026T0543307854600Z/practice-camera-operations.json",
+    "Result": "Failed stable angle audit: even after a quiet-placement wait, initialization2.6301842 -> write0 -> native+0.0785; restoration0.15708102 -> write2.5516396 -> later2.4731023. State native-camera-adjusted, Initializedfalse, RestoreVerifiedfalse. Other four saved floats retained. Deferred placement alone does not remove the native response.",
+    "BoundedFollowup": "Static automatic-follow formula is normalize(targetObject.Rotation + (ControlMode !=0 ? pi :0) - DirH), limited by min(abs(delta),FrameworkDelta*rate), then added to AdjustedH and DirH. Branch selection at18A87A0 depends on raw input, rotation-input flags19C and local configuration0xBD. Native setter18AAF50 only normalizes DirH; no verified cache-sync routine found. This is not sufficient evidence to mutate input/controlmode or write another field. No further camera production changes."
+  }
+}

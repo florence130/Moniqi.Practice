@@ -1,0 +1,96 @@
+{
+  "Scope": "Exact native-frame P7 target-bar UI boundary, not server targetability/model appearance",
+  "Source": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+  "Input": "Builds/DsrAudiovisualReference20261027/momo-original-av.mp4",
+  "InputSha256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+  "Decoder": "Tools/vendor/python-media/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe",
+  "DecoderSha256": "2CE797A0F88D7F067180338FB227F7B1928EA727BD9A4D7A1D022F7C52AF71A3",
+  "Command": "ffmpeg -hide_banner -loglevel info -i Builds/DsrAudiovisualReference20261027/momo-original-av.mp4 -vf \"select='between(t,896,897.4)',showinfo\" -an -fps_mode passthrough -q:v 2 Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-%03d.jpg",
+  "NoInputSeek": true,
+  "NoFpsResampling": true,
+  "Count": 84,
+  "Log": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/extract.log",
+  "LogSha256": "0F86022D507D520AB2562178EDA8245CB6E301B6473B735983A0D3239F7CF43E",
+  "FrameManifest": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-pts.json",
+  "FrameManifestSha256": "B428565E1E939CFB4EAB7DDE92FB9232CED15F605E355F72EE8EBDA39BA77F14",
+  "Reviewed": "All84frames in indexed contact sheet, plus full-resolution native045/046/047/051/052/053/054/055/056",
+  "Observations": [
+    "Dragon-king Thordan target HP bar absent at nativePTS53804751=896.74585s and present at next decoded nativePTS53805752=896.762533s. This is first target-bar visibility within the reviewed uninterrupted1.4s window, not a packet/server targetability event.",
+    "Circular ground target marker first observed in full-resolution frame047 nativePTS53806753=896.779217s, after target bar; its absence/presence is a separate visible cue.",
+    "The body is obscured by intense light in the later reviewed window; do not call target-bar onset first visible model or infer exact spawn/ActionEffect clocks. Invalid target text persists and does not supersede the limits."
+  ],
+  "Samples": [
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-045.jpg",
+      "NativePTS": 53804751,
+      "Timebase": "1/60000",
+      "Seconds": 896.74585,
+      "Sha256": "B6E5C7340C9A55B7976A887019177E50A319F50C3F08F99667E1DC5F2FF05388"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-046.jpg",
+      "NativePTS": 53805752,
+      "Timebase": "1/60000",
+      "Seconds": 896.762533,
+      "Sha256": "207E7A387847F39D09F86F7454B814021C8C0E39B707D418081C932428650058"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-047.jpg",
+      "NativePTS": 53806753,
+      "Timebase": "1/60000",
+      "Seconds": 896.779217,
+      "Sha256": "B1698A65F42C76B2D506BBC1ACB17A593179872054E9B2698FEC2E0940DE9792"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-051.jpg",
+      "NativePTS": 53810757,
+      "Timebase": "1/60000",
+      "Seconds": 896.84595,
+      "Sha256": "087D45692105AFFB8DEBF601A79691D697F9DC2C97BC1BF86D9B955FBAD29F82"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-052.jpg",
+      "NativePTS": 53811758,
+      "Timebase": "1/60000",
+      "Seconds": 896.862633,
+      "Sha256": "106257F527D23AAD1C2FD87FBD8C8C907EA3A7DFEAC174EB0AA5AB5CDE9F3C03"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-053.jpg",
+      "NativePTS": 53812759,
+      "Timebase": "1/60000",
+      "Seconds": 896.879317,
+      "Sha256": "B5F8E4C93FACAFB791705DEBD7CD2A24C23F0AA86EBCAB771ACEAF2DD52BFF60"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-054.jpg",
+      "NativePTS": 53813760,
+      "Timebase": "1/60000",
+      "Seconds": 896.896,
+      "Sha256": "E8BBF84B7EA837526837DC0D550E87DAE02C6D425821DD59147CE32C95C26892"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-055.jpg",
+      "NativePTS": 53814761,
+      "Timebase": "1/60000",
+      "Seconds": 896.912683,
+      "Sha256": "04F0DBFB96EF6105D44E28E8A35E18E271AF14FC03E2E5D11BAD67EF8BA0132B"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-056.jpg",
+      "NativePTS": 53815762,
+      "Timebase": "1/60000",
+      "Seconds": 896.929367,
+      "Sha256": "CBA198CADD177FEEB097942AD4B41DA6853F2ADF65F312F6BDF05DD21255CE0E"
+    },
+    {
+      "File": "Builds/DsrP7TransitionResearch20261027/native-ground-boundary/frame-084.jpg",
+      "NativePTS": 53843790,
+      "Timebase": "1/60000",
+      "Seconds": 897.3965,
+      "Sha256": "5F13A9C3AF2B7AA5C3C346B227C1E57DEC6DF5F4939B2ED11A133B7664AE84B4"
+    }
+  ],
+  "RuntimeChanged": false,
+  "Remaining": "Phase-zero synchronization, original ground-model visibility boundary, absorption action order/global offsets, aerial entity identity and audio timing are unresolved."
+}

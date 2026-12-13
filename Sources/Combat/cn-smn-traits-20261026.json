@@ -1,0 +1,222 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Job": "SMN",
+  "Traits": [
+    {
+      "TraitId": 66,
+      "Name": "\u6280\u80FD\u6548\u679C\u63D0\u9AD8",
+      "Level": 20,
+      "Value": 10,
+      "ClassJobCategory": 68,
+      "DescriptionMacro": "\u81EA\u8EAB\u4E0E\u53EC\u5524\u517D\u9664\u81EA\u52A8\u653B\u51FB\u5916\u7684\u6280\u80FD\u9020\u6210\u7684\u4F24\u5BB3\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.1\u500D\uFF0C\u6062\u590D\u6280\u80FD\u7684\u6062\u590D\u91CF\u4E5F\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.1\u500D"
+    },
+    {
+      "TraitId": 69,
+      "Name": "\u6280\u80FD\u6548\u679C\u63D0\u9AD8II",
+      "Level": 40,
+      "Value": 30,
+      "ClassJobCategory": 68,
+      "DescriptionMacro": "\u81EA\u8EAB\u4E0E\u53EC\u5524\u517D\u9664\u81EA\u52A8\u653B\u51FB\u5916\u7684\u6280\u80FD\u9020\u6210\u7684\u4F24\u5BB3\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.3\u500D\uFF0C\u6062\u590D\u6280\u80FD\u7684\u6062\u590D\u91CF\u4E5F\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.3\u500D"
+    },
+    {
+      "TraitId": 178,
+      "Name": "\u9F99\u795E\u9644\u4F53\u6548\u679C\u63D0\u9AD8",
+      "Level": 70,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u9F99\u795E\u9644\u4F53\u53D8\u4E3A\u9F99\u795E\u53EC\u5524"
+    },
+    {
+      "TraitId": 217,
+      "Name": "\u6BC1\u706D\u7CBE\u901A",
+      "Level": 30,
+      "Value": 0,
+      "ClassJobCategory": 69,
+      "DescriptionMacro": "\u6BC1\u706D\u53D8\u4E3A\u6BC1\u574F"
+    },
+    {
+      "TraitId": 466,
+      "Name": "\u4EE5\u592A\u84C4\u80FD\u6548\u679C\u63D0\u9AD8",
+      "Level": 15,
+      "Value": 0,
+      "ClassJobCategory": 69,
+      "DescriptionMacro": "\u5BF9\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u7EA2\u5B9D\u77F3\u7684\u5965\u79D8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u3001\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u9EC4\u5B9D\u77F3\u7684\u5965\u79D8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u4EE5\u592A\u84C4\u80FD\u53D1\u52A8\u65F6"
+    },
+    {
+      "TraitId": 467,
+      "Name": "\u4EE5\u592A\u84C4\u80FD\u6548\u679C\u63D0\u9AD8II",
+      "Level": 22,
+      "Value": 0,
+      "ClassJobCategory": 69,
+      "DescriptionMacro": "\u5BF9\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u7EA2\u5B9D\u77F3\u7684\u5965\u79D8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u3001\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u9EC4\u5B9D\u77F3\u7684\u5965\u79D8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u3001\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u7EFF\u5B9D\u77F3\u7684\u5965\u79D8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u4EE5\u592A\u84C4\u80FD\u53D1\u52A8\u65F6"
+    },
+    {
+      "TraitId": 468,
+      "Name": "\u7EA2\u5B9D\u77F3\u53EC\u5524\u7CBE\u901A",
+      "Level": 30,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u7EA2\u5B9D\u77F3\u53EC\u5524\u53D8\u4E3A\u706B\u795E\u53EC\u5524"
+    },
+    {
+      "TraitId": 469,
+      "Name": "\u9EC4\u5B9D\u77F3\u53EC\u5524\u7CBE\u901A",
+      "Level": 35,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u9EC4\u5B9D\u77F3\u53EC\u5524\u53D8\u4E3A\u571F\u795E\u53EC\u5524"
+    },
+    {
+      "TraitId": 470,
+      "Name": "\u7EFF\u5B9D\u77F3\u53EC\u5524\u7CBE\u901A",
+      "Level": 45,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u7EFF\u5B9D\u77F3\u53EC\u5524\u53D8\u4E3A\u98CE\u795E\u53EC\u5524"
+    },
+    {
+      "TraitId": 471,
+      "Name": "\u5185\u529B\u8FF8\u53D1",
+      "Level": 50,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u706B\u795E\u53EC\u5524\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u3001\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u571F\u795E\u53EC\u5524\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u3001\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u98CE\u795E\u53EC\u5524\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53EC\u5524\u51FA\u7684\u53EC\u5524\u517D\u7684\u6280\u80FD\u53D1\u751F\u53D8\u5316\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u706B\u795E\u53EC\u5524\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u71C3\u706B\u5F3A\u88AD\u53D8\u4E3A\u5730\u72F1\u4E4B\u706B\u708E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u571F\u795E\u53EC\u5524\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u788E\u5CA9\u53D8\u4E3A\u5927\u5730\u4E4B\u6012\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u98CE\u795E\u53EC\u5524\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u5927\u6C14\u98CE\u65A9\u53D8\u4E3A\u5927\u6C14\u7206\u53D1"
+    },
+    {
+      "TraitId": 473,
+      "Name": "\u6BC1\u706D\u7CBE\u901AII",
+      "Level": 54,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u6BC1\u574F\u53D8\u4E3A\u6BC1\u8361"
+    },
+    {
+      "TraitId": 474,
+      "Name": "\u4EE5\u592A\u84C4\u80FD\u7CBE\u901A",
+      "Level": 58,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u4EE5\u592A\u84C4\u80FD\u53D8\u4E3A\u9F99\u795E\u9644\u4F53"
+    },
+    {
+      "TraitId": 475,
+      "Name": "\u80FD\u91CF\u62BD\u53D6\u6548\u679C\u63D0\u9AD8",
+      "Level": 62,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u5BF9\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6BC1\u7EDD\u9884\u5907\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u80FD\u91CF\u5438\u6536\u53CA\u80FD\u91CF\u62BD\u53D6\u53D1\u52A8\u65F6"
+    },
+    {
+      "TraitId": 476,
+      "Name": "\u6BC1\u706D\u7CBE\u901AIII",
+      "Level": 72,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u6839\u636E\u81EA\u8EAB\u9644\u52A0\u7684\u4E0D\u540C\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u4EE5\u592A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u5B9D\u77F3\u8000\u53D1\u751F\u53D8\u5316\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u706B\u5C5E\u6027\u4EE5\u592A\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53D8\u4E3A\u7EA2\u5B9D\u77F3\u4E4B\u4EEA\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u571F\u5C5E\u6027\u4EE5\u592A\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53D8\u4E3A\u9EC4\u5B9D\u77F3\u4E4B\u4EEA\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u98CE\u5C5E\u6027\u4EE5\u592A\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53D8\u4E3A\u7EFF\u5B9D\u77F3\u4E4B\u4EEA"
+    },
+    {
+      "TraitId": 477,
+      "Name": "\u8FF8\u88C2\u7CBE\u901A",
+      "Level": 74,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u8FF8\u88C2\u53D8\u4E3A\u4E09\u91CD\u707E\u7978"
+    },
+    {
+      "TraitId": 478,
+      "Name": "\u8FF8\u88C2\u7CBE\u901AII",
+      "Level": 82,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u6839\u636E\u81EA\u8EAB\u9644\u52A0\u7684\u4E0D\u540C\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u4EE5\u592A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u5B9D\u77F3\u8F89\u53D1\u751F\u53D8\u5316\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u706B\u5C5E\u6027\u4EE5\u592A\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53D8\u4E3A\u7EA2\u5B9D\u77F3\u707E\u53D8\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u571F\u5C5E\u6027\u4EE5\u592A\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53D8\u4E3A\u9EC4\u5B9D\u77F3\u707E\u53D8\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u98CE\u5C5E\u6027\u4EE5\u592A\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53D8\u4E3A\u7EFF\u5B9D\u77F3\u707E\u53D8"
+    },
+    {
+      "TraitId": 479,
+      "Name": "\u6BC1\u706D\u7CBE\u901AIV",
+      "Level": 84,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u6BC1\u8361\u3001\u7EA2\u5B9D\u77F3\u4E4B\u4EEA\u3001\u9EC4\u5B9D\u77F3\u4E4B\u4EEA\u3001\u7EFF\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\u63D0\u9AD8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6BC1\u8361\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E310\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u7EA2\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E510\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u9EC4\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E330\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u7EFF\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E230"
+    },
+    {
+      "TraitId": 480,
+      "Name": "\u5B88\u62A4\u4E4B\u5149\u6548\u679C\u63D0\u9AD8",
+      "Level": 88,
+      "Value": 2,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u5B88\u62A4\u4E4B\u5149\u53D8\u4E3A\u79EF\u84C4\u6280\u80FD\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u79EF\u84C4\u6B21\u6570\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E2"
+    },
+    {
+      "TraitId": 481,
+      "Name": "\u5185\u529B\u8FF8\u53D1II",
+      "Level": 90,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u706B\u795E\u53EC\u5524\u53D8\u4E3A\u706B\u795E\u53EC\u5524II\uFF0C\u571F\u795E\u53EC\u5524\u53D8\u4E3A\u571F\u795E\u53EC\u5524II\uFF0C\u98CE\u795E\u53EC\u5524\u53D8\u4E3A\u98CE\u795E\u53EC\u5524II"
+    },
+    {
+      "TraitId": 502,
+      "Name": "\u9F99\u795E\u53EC\u5524\u6548\u679C\u63D0\u9AD8",
+      "Level": 80,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u9F99\u795E\u53EC\u5524\u53D8\u4E3A\u4E0D\u6B7B\u9E1F\u53EC\u5524\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u4E9A\u7075\u795E\u5DF4\u54C8\u59C6\u7279\u663E\u73B0\u7ED3\u675F\u540E"
+    },
+    {
+      "TraitId": 503,
+      "Name": "\u5143\u7D20\u7CBE\u901A",
+      "Level": 86,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u53D1\u52A8\u90E8\u5206\u6280\u80FD\u540E\u661F\u6781\u8D85\u6D41\u53D1\u751F\u53D8\u5316\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u706B\u795E\u53EC\u5524\u65F6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u661F\u6781\u8D85\u6D41\u53D8\u4E3A\u6DF1\u7EA2\u65CB\u98CE\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u9EC4\u5B9D\u77F3\u4E4B\u4EEA\u4E0E\u9EC4\u5B9D\u77F3\u707E\u53D8\u65F6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u661F\u6781\u8D85\u6D41\u53D8\u4E3A\u5C71\u5D29\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u98CE\u795E\u53EC\u5524\u65F6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u661F\u6781\u8D85\u6D41\u53D8\u4E3A\u87BA\u65CB\u6C14\u6D41"
+    },
+    {
+      "TraitId": 617,
+      "Name": "\u6E83\u70C2\u7206\u53D1\u7CBE\u901A",
+      "Level": 92,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u6E83\u70C2\u7206\u53D1\u53D8\u4E3A\u574F\u6B7B\u7206\u53D1"
+    },
+    {
+      "TraitId": 618,
+      "Name": "\u707C\u70ED\u4E4B\u5149\u6548\u679C\u63D0\u9AD8",
+      "Level": 96,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u5BF9\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u707C\u70ED\u4E4B\u95EA\u9884\u5907\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E30\u79D2\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u707C\u70ED\u4E4B\u5149\u53D1\u52A8\u65F6"
+    },
+    {
+      "TraitId": 619,
+      "Name": "\u9F99\u795E\u53EC\u5524\u6548\u679C\u63D0\u9AD8II",
+      "Level": 100,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u70C8\u65E5\u5DF4\u54C8\u59C6\u7279\u4F1A\u4E0E\u4E9A\u7075\u795E\u5DF4\u54C8\u59C6\u7279\u53CA\u4E9A\u7075\u795E\u4E0D\u6B7B\u9E1F\u4EA4\u9519\u663E\u73B0"
+    },
+    {
+      "TraitId": 643,
+      "Name": "\u660F\u4E71\u6548\u679C\u63D0\u9AD8",
+      "Level": 98,
+      "Value": 0,
+      "ClassJobCategory": 198,
+      "DescriptionMacro": "\u660F\u4E71\u7684\u6301\u7EED\u65F6\u95F4\u5EF6\u957F\u523015\u79D2"
+    },
+    {
+      "TraitId": 644,
+      "Name": "\u5373\u523B\u548F\u5531\u6548\u679C\u63D0\u9AD8",
+      "Level": 94,
+      "Value": -200,
+      "ClassJobCategory": 199,
+      "DescriptionMacro": "\u5373\u523B\u548F\u5531\u7684\u590D\u5531\u65F6\u95F4\u7F29\u77ED\u523040\u79D2"
+    },
+    {
+      "TraitId": 664,
+      "Name": "\u6280\u80FD\u5A01\u529B\u63D0\u9AD8",
+      "Level": 94,
+      "Value": 0,
+      "ClassJobCategory": 28,
+      "DescriptionMacro": "\u90E8\u5206\u6280\u80FD\u7684\u5A01\u529B\u63D0\u9AD8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6BC1\u8361\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E400\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u661F\u6781\u8109\u51B2\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E500\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6BC1\u7EDD\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E520\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u7EA2\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E620\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u9EC4\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E340\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u7EFF\u5B9D\u77F3\u4E4B\u4EEA\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E280\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u7075\u6CC9\u4E4B\u708E\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E580\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6DF1\u7EA2\u5F3A\u88AD\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E560\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6DF1\u7EA2\u65CB\u98CE\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E560\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5C71\u5D29\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E160\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u87BA\u65CB\u6C14\u6D41\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E520\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5730\u72F1\u4E4B\u706B\u708E\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E800\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5927\u5730\u4E4B\u6012\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E800\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5927\u6C14\u7206\u53D1\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E800"
+    }
+  ]
+}

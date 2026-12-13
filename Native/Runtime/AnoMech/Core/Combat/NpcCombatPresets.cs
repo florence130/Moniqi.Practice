@@ -55,17 +55,25 @@ public static class NpcCombatPresets
             AllJobsSource,false,sks,sps,pie,vit,hpModifier,Level90DerivedStats.MaxHealth(vit,hpModifier,tank),crit,dh);
     public static bool TryGet(uint jobId,out NpcCombatPreset? preset)
     {
-        if(AllJobs.TryGetValue(jobId,out preset))return true;
-        if(!Entries.TryGetValue(jobId,out preset)||preset==null)return false;
+        if(!AllJobs.TryGetValue(jobId,out preset)&&!Entries.TryGetValue(jobId,out preset)||preset==null)return false;
         // Crit/DH of melded, fed DSR parties, not the unmelded 605 pieces (was WAR 1553/400, WHM 1366/400, DRG
         // 1620/977, MNK 1535/785, BRD 1548/1208, BLM 1485/1058): per-skill plain hits already matched the three FFLogs
         // kills but all-hit means were .88-.93 (game run 2026-11-14). WAR and WHM are the loggers' own stats
-        // (JTYX WAR 2349/580, TH9p WHM 2425/580; PLD takes the WAR's). The rest invert each job's unbuffed crit/DH
-        // rate in those kills (no Litany/Chain/Battle Voice/Devilment/Life Surge/Inner Release, no ticks or
-        // guaranteed hits) less the -200/-50 the same method over-read on the three loggers; BLM keeps its
-        // higher piece crit. SMN has no logged sample. Determination and main stat are unchanged.
+        // (JTYX WAR 2349/580, TH9p WHM 2425/580; Fending/Healing peers take their role set). The rest invert each
+        // role set's unbuffed crit/DH budget in i605 melded+fed gear; BLM keeps its high-SpS piece distribution.
+        // Determination and main stat are unchanged.
         var stats=jobId switch
-        {21 or 19=>(2349,580),24=>(2425,580),28=>(1982,400),22=>(2068,1464),20=>(2040,1124),23=>(2161,1302),25=>(1485,1474),27=>(1566,1058),_=>(400,400)};
+        {
+            19 or 21 or 32 or 37=>(2349,580),
+            24 or 28 or 33 or 40=>(2425,580),
+            22 or 39=>(2068,1464),
+            20 or 34=>(2100,1124),
+            30 or 41=>(2174,1363),
+            23 or 31 or 38=>(2338,1352),
+            25=>(1965,1474),
+            27 or 35 or 42=>(2332,1222),
+            _=>(400,400)
+        };
         var provenance = preset.EquipmentSource + "; final crit/DH calibrated from FFLogs fed/melded samples; main/determination unchanged; party bonus composed separately";
         preset=preset with {CriticalHit=stats.Item1,DirectHit=stats.Item2,EquipmentSource=provenance,
             Profile=preset.Profile with{Source=provenance}};return true;

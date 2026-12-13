@@ -1,0 +1,71 @@
+{
+  "Scope": "Second P2 Sanctity introductory eight original knight identities and original Boss warp only, separate frozen43snapshot. No later-trio ownership rewrite.",
+  "Primary": {
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Scenario": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+    "SHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6",
+    "Nodes": {
+      "SpawnSanctityKnightRing": 95.31,
+      "SanctityCast": 96.47,
+      "Untargetable": 103.55,
+      "WarpOut": 103.59,
+      "BossWarpEnd": 107.06,
+      "DragonsGazeCast": 109.11
+    },
+    "Lineup": "315C,313A,315F,3158,3139,313B,3130,315E at bearings0,45,90,135,180,225,270,315, original ringradius8."
+  },
+  "TrainingAnchors": {
+    "Show": "93.2-(96.47-95.31)=92.04",
+    "Warp": "100.3+(103.59-103.55)=100.34",
+    "BossReturn": "105.9-(109.11-107.06)=103.85",
+    "Policy": "Relative presentation observation rebased onto existing unchanged practice anchors. No absolute server timing or imported random positions."
+  },
+  "NativeContract": {
+    "KnightAppearance": "Each real packet-arrived model-ready owned actor submits4562once beforewarp. Packet/model still absent afterwindow retires without late fakeanimation.",
+    "Warp": "Each actual appeared original submits7737once. Only readable finite playback observedpresent thenabsent retires completed introduction owner; unknown remains until phase/run teardown. This is presentation-owner cleanup, not claimed retail object-despawn timing.",
+    "Boss": "Actual original313Cinstance modelready/alive guard,7737once then7747once within originalnextcast window; no northpose relocation, targetable override or effects/damage.",
+    "Teardown": "Restart/jump/natural phase/run leave clear owned actors and state. No enable/disable draw or flags writes."
+  },
+  "Preserved": {
+    "RulesSHA256": "CE931DA23EE1211ED3F20F97E3068B4FCCF5A740D41FAAED87526DCF88A95EAC",
+    "RulesIdenticalTo43": true,
+    "RandomDrawsAdded": 0,
+    "SharedHooks": [
+      "ConfigurePartyAtStart(world)",
+      "PrepareEncounterIncoming(this, cue, context)"
+    ],
+    "ExistingHolyRepairSHA256": "25E96CA8536F0FB77395B027BABBDFF9884AFCBE22599011D9FEC1C709050AC3"
+  },
+  "Validation": {
+    "Artifact": "Builds/DsrSanctityActors20261026/results/sanctity-frozen-final.trx",
+    "SHA256": "3BF9F7C27125B0C0865B3855235D1280E69EB2E1EE840ACC09196242E82E16F4",
+    "Passed": 55,
+    "ClassCounts": {
+      "DsrHolyBladedanceTests": 18,
+      "DsrSanctitySourceSceneTests": 9,
+      "DsrWardThrustTests": 8,
+      "DsrStrengthFinaleSceneTests": 13,
+      "DsrHolyBladedanceArrivalTests": 7
+    },
+    "Before": "Early frozen43probe lacked every original second-ring actor:8/8red. Final scope was narrowed to native appearance/warp because current route geometry and primary side identity conflict; do not describe the earlier broader8tests as the final9introfixtures.",
+    "MeaningfulCases": [
+      "Actual1/3packet-frame arrival and modelready admission",
+      "Normal .05andcoarse .7frames",
+      "Absentmodel cannotlateappear orwarp",
+      "Readbackpresent\u2192absentretire, unreadstarted keepsowneduntilteardown",
+      "OriginalBoss one warp/return unchangedposition",
+      "Jump/restart/leave cleanup"
+    ],
+    "PreservedIncomingHooks": {
+      "Artifact": "Builds/DsrSanctityActors20261026/results/sanctity-incoming-preserved.trx",
+      "Passed": 2,
+      "Boundary": "Same55passing compiled assembly, no rebuild or production change."
+    }
+  },
+  "Remaining": [
+    "Actual newnative4562/7737/7747consumption and pixels/audio remain unaccepted.",
+    "Original threeguide return and6charge/4sever original source ownership remains absent. Existing geometry direction branch conflicts with primaryclockwise/right-facingSouth; no silent geometry orRNG rewrite.",
+    "Second-half meteor/tower/groundsource actors are independent remaining work.",
+    "OriginalBoss north/randompresentationpose remains unchanged."
+  ]
+}

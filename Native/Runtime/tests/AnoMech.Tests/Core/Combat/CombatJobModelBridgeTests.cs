@@ -635,6 +635,30 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(enemy.Health, Is.EqualTo(hp)); Assert.That(observed.Emitted.Count, Is.EqualTo(1));
     }
 
+    [Test] public void RaidTargetAdmissionRetriesTheOriginalAndDropsOnlyUnreachableSecondaries()
+    {
+        var model = Bridge(21);
+        var source = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(npc => npc.ClassJob == 21);
+        var sourceProxy = fake.BattleCharas.ActorAt(source.Proxy!.Slot)!;
+        var targetProxy = fake.BattleCharas.ActorAt(enemy.Proxy!.Slot)!;
+        var other = game.World.Children.OfType<SimEnemy>().First(e => e != enemy && e.Targetable && e.SpawnConfig.IsHostile);
+        Assert.That(transport.TryBind(other, out var second), Is.True);
+        var otherProxy = fake.BattleCharas.ActorAt(other.Proxy!.Slot)!;
+        var action = new CombatJobActionMetadata(31, 3, 1);
+        var far = new System.Numerics.Vector3(100, 0, 100);
+        sourceProxy.Position = System.Numerics.Vector3.Zero;
+        targetProxy.Position = far;
+        otherProxy.Position = sourceProxy.Position;
+        Assert.That(model.ReachableHostileTargets(target, [target, second!], action, out var reason), Is.Empty);
+        Assert.That(reason, Does.Contain("range"));
+        targetProxy.Position = sourceProxy.Position;
+        otherProxy.Position = far;
+        Assert.That(model.ReachableHostileTargets(target, [target, second!], action, out _), Is.EqualTo(new[] { target }));
+        var invalid = target with { Generation = target.Generation + 1 };
+        Assert.That(model.ReachableHostileTargets(invalid, [invalid], action, out reason), Is.Empty);
+        Assert.That(reason, Does.Contain("generation"));
+    }
+
     [Test] public void AttachedPeriodicEffectsContinueOutsideTheOriginalCastRange()
     {
         var bridge = Bridge(24);

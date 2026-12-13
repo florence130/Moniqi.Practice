@@ -1,0 +1,459 @@
+{
+  "Scope": "PinnedDevelopment only, P2 two Broad Swing triples: correct original observer relative hit clocks and cast-facing-relative three cones, prebind six original meshless233C self owners, original313C self native3s bars/visuals. Existing Legacy and standalone aliases, all existing timeline anchors, current actor positions, baseHP/failure semantics and RNG remain unchanged. No global speed or audio delay.",
+  "ParentSnapshot": "E:\\moniqi\\Builds\\AllJobsWeaponPrison20261027\\source-snapshot",
+  "ParentCheckpointSHA256": "DC96CB34DCC12FA35070CF7D4FB8E2041DF1F067BA66A624C5F4580FB119359E",
+  "CompiledInputs": [
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrBroadSwingScene.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\DsrBroadSwingScene.cs",
+      "SHA256": "11F58D3B7FA647CDDC8D76C100570FCF095025F937C0D71C2BF2E660CAB428C8",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\DsrScenario.cs",
+      "SHA256": "88DC897712EAE6248772D390A94C17B82C8BB406F95D8BE7050EB4C386B2B15E",
+      "ExpectedParentSHA256": "0658305EBB0D4AB9A6F6D6652F38B5A380F24A000599DF3C6D2A0FF3152D7CF7"
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrBroadSwing.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\Rules\\DsrBroadSwing.cs",
+      "SHA256": "FFEF42C6EFA332C050C3712875B70D0AAF7A99CB821FDDC9C67BFFCBC70B1A54",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Dsr\\Rules\\DsrEncounter.cs",
+      "SHA256": "CC956B7F67598975A3D180250D4C34308D7088CD8F5295E94ED180DBC28B398F",
+      "ExpectedParentSHA256": "D5A073CC523C4DB38FF2D9520254CE558F20ECE161975F1943CF161CC843CEB2"
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrBroadSwingRulesTests.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\source-snapshot\\Native\\Runtime\\tests\\AnoMech.Tests\\Scenarios\\Dsr\\DsrBroadSwingRulesTests.cs",
+      "SHA256": "ED6CE832B19685B0E1CFB92A0F95EFF9AD84A94BE18EC102BC025A5A4862189C",
+      "ExpectedParentSHA256": null
+    },
+    {
+      "Path": "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrBroadSwingSourceTests.cs",
+      "SnapshotPath": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\source-snapshot\\Native\\Runtime\\tests\\AnoMech.Tests\\Scenarios\\Dsr\\DsrBroadSwingSourceTests.cs",
+      "SHA256": "B9F76B25B6A761992C4520CC18A6927557DEBCDC55EA6282159AB0DA4D3F5422",
+      "ExpectedParentSHA256": null
+    }
+  ],
+  "Primary": {
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Files": [
+      {
+        "Path": "Sources/DSR/DSW2/P2BroadSwing.cs",
+        "SHA256": "12E53DBEB34D8F7E2EE898971E462B4DC8E1A0CF5B7A8EEAB879408897AB8C47"
+      },
+      {
+        "Path": "Sources/DSR/DSW2/DSW2States.cs",
+        "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+      },
+      {
+        "Path": "Sources/DSR/DSW2/DSW2Enums.cs",
+        "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+      },
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+        "SHA256": "9E3815002D03E0F9F262EDF87C306FF8940CFD900DDE81B69A17CBE006B4BEF6"
+      },
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanState.cs",
+        "SHA256": "5FB2553993F6CE6BC26492808FA46CB1BC68DB06678C4108C19CE7722F1AA638"
+      },
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrConstants.cs",
+        "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+      },
+      {
+        "Path": "Sources/DSR/actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      }
+    ]
+  },
+  "ConfirmedGap": {
+    "Before": "All three original cones were centred on fixed world ±120/0 degrees, regardless of actual cast facing. First hit at bar end and1.4s successive gaps. This was a real training geometry/timing difference, not missing documentation for UltimateEnd25532/25533 (already implemented).",
+    "After": "Freeze current original BossP2 facing at CastStart, keep selected original25536/25537. RL25536 offsets-60,+60,180deg; LR25537 offsets+60,-60,180deg. The existing3s bar ends before hit offsets+.8,+1.8,+2.8. Range40, halfangle60deg. Third hit remains at old tail; first+.8, second+.4 later. No new cast or RNG roll."
+  },
+  "ActionRows": [
+    {
+      "Action": 25536,
+      "Role": "313C original BossP2 self, right-first",
+      "Timeline": 3205,
+      "SheetCastType": 1,
+      "SheetCastSeconds": 0,
+      "Note": "BossMod observed3s visual bar is explicitly preserved; CN row alone has no cast. Body effect targets original self, not MT."
+    },
+    {
+      "Action": 25537,
+      "Role": "313C original BossP2 self, left-first",
+      "Timeline": 3206,
+      "SheetCastType": 1,
+      "SheetCastSeconds": 0
+    },
+    {
+      "Action": 25538,
+      "Role": "233C original invisible helper self",
+      "Timeline": 10587,
+      "Path": "chara/action/mon_sp/gimmick/r1fz_boss_gimmick34.tmb",
+      "SheetCastType": 13,
+      "SheetEffectRange": 40,
+      "HalfAngleDegrees": 60,
+      "Note": "Halfangle comes from pinned observer cone120deg and author PI/3, not inferred from EffectRange or guessed omen. No extra native ActorCast for instant helper release."
+    }
+  ],
+  "Clock": {
+    "Source": "BossMod P2BroadSwing OnCastStarted; existing timeline starts174.2/182.8 and3second durations remain untouched. Relative hit offsets3.8/4.8/5.8.",
+    "FirstRuleHits": [
+      178,
+      179,
+      180
+    ],
+    "SecondRuleHits": [
+      186.6,
+      187.6,
+      188.6
+    ],
+    "LegacyFirst": [
+      177.2,
+      178.6,
+      180
+    ],
+    "LegacySecond": [
+      185.8,
+      187.2,
+      188.6
+    ],
+    "AsuComparison": "Original author first native cast177.07, visual finish180.05, releases180.90/181.84/182.86 and second185.47/188.45/189.30/190.24/191.26. They support delayed first hit and approximately1s spacing, but are a separate authored clock with .94/1.02 intervals. This patch specifically implements the pinned observer offsets; it does not force either absolute source clock onto video."
+  },
+  "Transport": {
+    "Preparation": "At each unchanged CastStart create three original233C invisible unattackable non-rule-target helpers at that frozen original origin/facing. No replacement source allocation at Resolve. Native body and helper roles are independent.",
+    "Readiness": "Actual313C body bar/visual requires active alive bound ModelReady, with no IsDrawObjectVisible gate. Bar model-unready at original cue is recorded and never replayed. Invisible233C requires actual contained bound/alive identity, not nonexistent mesh readiness or screen visibility. Owner/Helper ModelReady is separately readonly.",
+    "RuleHitset": "Each original corrected hazard Resolve independently freezes actual living party occupants and exact AssociatedHazard. Native incoming preparation uses that cue once and existing ctx; the DsrVisualHitEffect lambda captures actual frozen SimCharacter references. Later callback movement cannot resnapshot. No invented base damage or resource gate.",
+    "Release": "Original313C visual self and233C helper self. Existing TryResolveAndReleaseNow skips default sheet/bar/scheduler offset and reuses original Resolve/Prepare/Release. It adds no global ActionEffectOffset change. HandlerEntered is not native receipt or effect consumption. BarRequested separately means a native actor-cast request.",
+    "Failure": "One source unbound/dead/busy or uncertain is not replayed, borrowed, replaced or allowed to suppress the other independent slashes. The original boss death cancels its independent native bar and prevents later helper releases. Strict first hit retains original Fail/pause semantics and still presents frozen original hit before scenario pause; no relaxed geometry, failure or HP.",
+    "Lifetime": "All six small reservations remain owned until actual phase/run teardown, preserving effect carriers rather than guessing TMB duration. Phase change, selected jump, restart and leave cancel original body bar then clean all helpers. No delayed callbacks can emit after cleanup."
+  },
+  "ProfilesAndRng": {
+    "Gate": "Existing collection capability SourcePureHeart is set only by DsrProfileSet.PinnedDevelopment; Broad code additionally requiresP2. No additional user profile/variant or control mutation. Legacy old exact clocks/angles remain in explicit old branch.",
+    "Preservation": "32 seed continuous P2 cast-selection signatures with interleaved earlier Sanctity PinnedAsuRoutes are exactly equal when only this collection capability changes. No new random facing/player selection. Cast facing is existing actual actor facing; full author random facing distribution and north-side pose remain explicitly outside this patch.",
+    "Route": "Existing9 PinnedDevelopment entries/continuous/Restart remain tested through existing runtime catalog suites; no phase key or DamageContext change."
+  },
+  "Reference": {
+    "Momo": {
+      "URL": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+      "OriginalSHA256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+      "Scope": "Original2022 successfulP2-throughP7 reference beginsP2, notP1. Agent actually inspected181..192 direct frames and fine184..188.8. UI present185.201683 and absent185.401883; prominent sword arcs sampled185.802283/186.803283/187.804283. These support~1s visible spacing; first arc is only.4..6 after sampled UI disappearance, not independent proof of server AE+.8. Animation/VFX may lead hit. No listening or local AV match. Additional182..183.4 frames have bar already displayed and do not establish cast-start bracket/duration.",
+      "FineFrames": [
+        {
+          "Requested": 184.0,
+          "OriginalPTS": 184.000483,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-184.0.png",
+          "SHA256": "C15D4FD407F832D822F6255250D58B7A6AC2AE079A556874F6C644F4AF1EDB78"
+        },
+        {
+          "Requested": 184.2,
+          "OriginalPTS": 184.200683,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-184.2.png",
+          "SHA256": "928292274215720A47B5C8D5992B34A8E3668978D8337502CAB5DAA1D0FA5EEC"
+        },
+        {
+          "Requested": 184.4,
+          "OriginalPTS": 184.400883,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-184.4.png",
+          "SHA256": "A83CC5D3B2F7C7FB6A8BC1C7AA5393950C5BB4746D58415CB7CDADA1F8E44643"
+        },
+        {
+          "Requested": 184.6,
+          "OriginalPTS": 184.601083,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-184.6.png",
+          "SHA256": "55DA678CE478EFA8569533477DBE24D5FE0C070160F9F0EB8358FE4BD9B45FDB"
+        },
+        {
+          "Requested": 184.8,
+          "OriginalPTS": 184.801283,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-184.8.png",
+          "SHA256": "CB0790536280B6BC772AEC24E92D6D8F6136C82A1268993430CB05A61F7B548A"
+        },
+        {
+          "Requested": 185.0,
+          "OriginalPTS": 185.001483,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-185.0.png",
+          "SHA256": "A30E45CABBF58C7C4B92F191909F032FCE0AA099B61EEBD766D25B3AAA684908"
+        },
+        {
+          "Requested": 185.2,
+          "OriginalPTS": 185.201683,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-185.2.png",
+          "SHA256": "00123B722639518A79DA48F2203FDD8399D04BFE5CBFADFECB65D7458BC08AF6"
+        },
+        {
+          "Requested": 185.4,
+          "OriginalPTS": 185.401883,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-185.4.png",
+          "SHA256": "0C05D87E7F9109013BBBDD53E7FD7267BB823C21EC2A6FBF2786EF289855D304"
+        },
+        {
+          "Requested": 185.6,
+          "OriginalPTS": 185.602083,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-185.6.png",
+          "SHA256": "0BB9ECA1F86A5E4C087730FB1AB21510867247C656D0DB9718D7E912ECFCD5EF"
+        },
+        {
+          "Requested": 185.8,
+          "OriginalPTS": 185.802283,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-185.8.png",
+          "SHA256": "EF7E5F0103FD5E11A555C51C73EF2A9AFB251D88633E4002E72DCFA8A46CAD96"
+        },
+        {
+          "Requested": 186.0,
+          "OriginalPTS": 186.002483,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-186.0.png",
+          "SHA256": "FC90AEE38CDA8D4F345FA6F4F176845F58EE9E4AE94C3E4364039069F6CA1201"
+        },
+        {
+          "Requested": 186.2,
+          "OriginalPTS": 186.202683,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-186.2.png",
+          "SHA256": "9836CD1FF1A01FFAA1F1276F14AE4E461F37B4ABC0B25A98A9ECC96948AABF17"
+        },
+        {
+          "Requested": 186.4,
+          "OriginalPTS": 186.402883,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-186.4.png",
+          "SHA256": "9107CBEEB9DE48DB7E81AA32DFF98D759ABF87DA6209322D3BD7528EE3C14CE8"
+        },
+        {
+          "Requested": 186.6,
+          "OriginalPTS": 186.603083,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-186.6.png",
+          "SHA256": "5F4501DE87076B1E763BF30A8C7A91F0E2AD860C476437F297FF5B54CCB5F7B1"
+        },
+        {
+          "Requested": 186.8,
+          "OriginalPTS": 186.803283,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-186.8.png",
+          "SHA256": "99A1ED5C8254FEAA0A490B977CF5AE5606FA421C313E7EDC99C0A20E2B00D803"
+        },
+        {
+          "Requested": 187.0,
+          "OriginalPTS": 187.003483,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-187.0.png",
+          "SHA256": "7895BD47EC31D0B94E784DD748F27FC6AD886D1AC32BA51E845FA7824DAFA68A"
+        },
+        {
+          "Requested": 187.2,
+          "OriginalPTS": 187.203683,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-187.2.png",
+          "SHA256": "59C78C19797D3A28E631F99B0787D43A617982B9C1FC0CD2B0896E375EBE85EE"
+        },
+        {
+          "Requested": 187.4,
+          "OriginalPTS": 187.403883,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-187.4.png",
+          "SHA256": "E0BF8DFC32E0753E9000116DA4948FFFA4981BDAD90D41E4ACBDCD611A5A182E"
+        },
+        {
+          "Requested": 187.6,
+          "OriginalPTS": 187.604083,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-187.6.png",
+          "SHA256": "AFB9B0B7AAD530472FC62A119B41AA88911BF2B7DADF8BA1C441F900552E2B96"
+        },
+        {
+          "Requested": 187.8,
+          "OriginalPTS": 187.804283,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-187.8.png",
+          "SHA256": "9B1F36348C18898881FFCE622C86FB8E5122D53053E536DB83ACA4DC863B0E5B"
+        },
+        {
+          "Requested": 188.0,
+          "OriginalPTS": 188.004483,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-188.0.png",
+          "SHA256": "D0E47060985815691C8B1627E07FA7E15ECDC12281264BA01C0367E1A91CAF0A"
+        },
+        {
+          "Requested": 188.2,
+          "OriginalPTS": 188.204683,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-188.2.png",
+          "SHA256": "0141855B67D81737E6B51680E7A79BC0C03BBEFE61EDC54A21C39A6A02B46038"
+        },
+        {
+          "Requested": 188.4,
+          "OriginalPTS": 188.404883,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-188.4.png",
+          "SHA256": "451EC7488E3CFA0D3010B6D9329C48D0743BEEE73DA4916C8F32FBC1F7F1D874"
+        },
+        {
+          "Requested": 188.6,
+          "OriginalPTS": 188.605083,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-188.6.png",
+          "SHA256": "FB92DFFEE42CCDB87B3CCF966BC64028A70E8A2F26383653384A7017F0822D6F"
+        },
+        {
+          "Requested": 188.8,
+          "OriginalPTS": 188.805283,
+          "File": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-188.8.png",
+          "SHA256": "C4D00510AEB1B6182E8A71A525FF24CF3C9245458A10E3C44B63A321FC9A27A2"
+        }
+      ],
+      "ReviewFiles": [
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\fine-frames.json",
+          "SHA256": "392E81D233F9E2E48AC23CE1240AEA875C9671F8F3C6D8CE9D6C2B0A902867E8"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\momo-broad-fine.jpg",
+          "SHA256": "B2D881BFEBE356A3244664F72C8E7F911296E348B1BCF735F946CEA8D86A6D68"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\momo-cast-bar-crops.jpg",
+          "SHA256": "47043D8435C306EEFB78187935E12C81DB60F897FB345B1AAF0D0CFAE72BFFDF"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\root-reference-review.json",
+          "SHA256": "73CBCA63BE239D3EC6FDC0617E0B31E9183EA04EE68D7CB071AC899E01BAAC68"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\momo-bar-start.jpg",
+          "SHA256": "321A45FA20C51FC06ED41A06C21E5DBB37B056A876C3212CF5675D821249B475"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\bar-start-frames.json",
+          "SHA256": "4CD1A7EF4E57E1E4DBEB14FA352E109404F45FEA1AE30249F1052BD0DB8943D6"
+        }
+      ]
+    },
+    "Guide": {
+      "URL": "https://www.youtube.com/watch?v=A-P1eXE18ko",
+      "SHA256": "67DF3DB13059DBB733A30BBA74AC93CF096A8CC17EA164BF322CFA02E631C7B6",
+      "ActuallyViewedPTS": [
+        1070,
+        1072,
+        1074,
+        1076,
+        1078,
+        1080,
+        1082,
+        1084
+      ],
+      "Evidence": "Edited P2 ending footage shows body/wide sword sweeps and two sequences. It is an instructional edit with replaced music and does not establish retail AE/SFX cadence.",
+      "Frames": [
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1070.png",
+          "SHA256": "B428E5330602877F113EF12B07A671ECC1CD6B42823F7F21CE5273680E7EBCD0"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1072.png",
+          "SHA256": "0D19ED5BF876697EEF9F383E7CBECE66A3C56E4854F04AC52737DB34504F2492"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1074.png",
+          "SHA256": "F3D0CD27C02AA986AC6B377CAD9E1182AE9BAA3D5CA70FE6351369499B2DACCF"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1076.png",
+          "SHA256": "18D32D2E562021D89FD590FCDE46B4F994EA619DC5D7EAD96465B6291AAEB29B"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1078.png",
+          "SHA256": "5EFC5B6614D83138456D18437B7C80E3D39CDC6B199C2FF340AB82F41A17D10C"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1080.png",
+          "SHA256": "F94B4FBB8867AF4B99D4981581D0370FFFB1E8381A94B515FCF14DAAF554F084"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1082.png",
+          "SHA256": "FFFE180B7D941C00FCE3A1CDDEBB0649D6857AD0E9F67D8FBE90E5878D0655C8"
+        },
+        {
+          "Path": "E:\\moniqi\\Builds\\DsrP2BroadResearch20261027\\tessan-1084.png",
+          "SHA256": "EB965C7D9F2409B0E71D0AC304D65D47DDBFFAF328234E694FE732F36087F26A"
+        }
+      ]
+    },
+    "FFLogs": {
+      "LocalPath": "Sources/Combat/FFLogs/report-2WvkQ6CcBxZqyA3L-fight10-p2-hp-dom.json",
+      "SHA256": "F5D848ABDE9CD7BCF87B550D0DE85C3AD67A64560E7AD6FED7451420ED33A766",
+      "ReadResult": "This historical DOM is HP/resources only; no25538 orBroadSwing action identity/timestamps. It cannot independently calibrate these hits. Different report actors are not joined toMomo. Momo paired report4tm6PjWzHBLxFgYn fight3 remains unavailable."
+    }
+  },
+  "Open": [
+    "No actual native bar/TMB consumption or local pixels/audio; client remains logged out. Native requests are not audiovisual acceptance.",
+    "No current7.x or same-fight FFLogs hit/sound timing calibration. Source .8 is retained separately from visible VFX lead/UI.",
+    "Original author DamageDown and actual damage formulas are not newly implemented or calibrated; existing failure/HP behavior stays intact. No copied .75HP/180s damage-down simplification.",
+    "Existing current Boss source position is intentionally preserved; original author broad-swing random facing and(0,-9)pose are not silently imported.",
+    "No model flags, arbitrary global delay, new NPC rotation/HP threshold policy or shared Core/Control modification."
+  ],
+  "Verification": {
+    "FinalTRX": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\results\\broad-final.trx",
+    "SHA256": "344D6B833B602A19AEB2B793C77D2EE6D34A0889A030B666E06E367C0E061AA1",
+    "Passed": 120,
+    "Failed": 0,
+    "Skipped": 0,
+    "New": 21,
+    "Related": 99,
+    "Classes": {
+      "AnoMech.Tests.DsrBroadSwingRulesTests": 6,
+      "AnoMech.Tests.DsrBroadSwingSourceTests": 15,
+      "AnoMech.Tests.DsrControlDutyTests": 6,
+      "AnoMech.Tests.DsrFlowTests": 5,
+      "AnoMech.Tests.DsrHolyBladedanceArrivalTests": 7,
+      "AnoMech.Tests.DsrPinnedDevelopmentRouteTests": 31,
+      "AnoMech.Tests.DsrPlanarPrisonSourceTests": 12,
+      "AnoMech.Tests.DsrSanctityLegacyCaptureTests": 5,
+      "AnoMech.Tests.DsrSanctityProfilesTests": 7,
+      "AnoMech.Tests.DsrUltimateEndBossVisualTests": 11,
+      "AnoMech.Tests.DsrUltimateEndSceneTests": 15
+    },
+    "BeforeTRX": "E:\\moniqi\\Builds\\DsrP2BroadSwing20261027\\results\\broad-before.trx",
+    "BeforeSHA256": "5B9EC3DA9B0E4B61B8D1516B8F3665342342A3F978CB2760375F3D27B13BFF6B",
+    "BeforeResult": "3 source timing cases red at177.2 vs178; Legacy and RNG cases already green.",
+    "MeaningfulBoundaries": "Both original action branches and angular/radial inside/outside;3frame sizes; frozen facing through later turns;32seed interleaved routes;6bound source once/self target/native packet rotation; independent changing hitsets and callback mutation; dead helper/dead body/native bar cancellation; delayed binding no replay; model readiness distinction; uncertain andpartial; strict failure presentation;4run cleanup boundaries."
+  },
+  "IntegrationAudit": {
+    "IntegratedOn": "2026-10-27",
+    "ParentFilesMatchedExpectedHashesBeforeIntegration": true,
+    "ParentHashes": {
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs": "0658305EBB0D4AB9A6F6D6652F38B5A380F24A000599DF3C6D2A0FF3152D7CF7",
+      "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs": "D5A073CC523C4DB38FF2D9520254CE558F20ECE161975F1943CF161CC843CEB2"
+    },
+    "CurrentCompiledInputsMatchFrozenSnapshot": true,
+    "CurrentInputHashes": {
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrBroadSwingScene.cs": "11F58D3B7FA647CDDC8D76C100570FCF095025F937C0D71C2BF2E660CAB428C8",
+      "Native/Runtime/AnoMech/Scenarios/Dsr/DsrScenario.cs": "88DC897712EAE6248772D390A94C17B82C8BB406F95D8BE7050EB4C386B2B15E",
+      "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrBroadSwing.cs": "FFEF42C6EFA332C050C3712875B70D0AAF7A99CB821FDDC9C67BFFCBC70B1A54",
+      "Native/Runtime/AnoMech/Scenarios/Dsr/Rules/DsrEncounter.cs": "CC956B7F67598975A3D180250D4C34308D7088CD8F5295E94ED180DBC28B398F",
+      "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrBroadSwingRulesTests.cs": "ED6CE832B19685B0E1CFB92A0F95EFF9AD84A94BE18EC102BC025A5A4862189C",
+      "Native/Runtime/tests/AnoMech.Tests/Scenarios/Dsr/DsrBroadSwingSourceTests.cs": "B9F76B25B6A761992C4520CC18A6927557DEBCDC55EA6282159AB0DA4D3F5422"
+    },
+    "IntegratedRegression": {
+      "TRX": "Builds/DsrBroadSwingIntegrationRetry20261027/results/broad-integration.trx",
+      "SHA256": "AE1CA9BA576B54B40EA90B1C028EAD4D326BBF6CB8D721FF87935A742423BC67",
+      "Total": 120,
+      "Passed": 120,
+      "Failed": 0,
+      "Skipped": 0,
+      "NewBroadSwingCases": 21,
+      "RelatedRegressions": 99,
+      "TestClasses": {
+        "AnoMech.Tests.DsrBroadSwingRulesTests": 6,
+        "AnoMech.Tests.DsrBroadSwingSourceTests": 15,
+        "AnoMech.Tests.DsrControlDutyTests": 6,
+        "AnoMech.Tests.DsrFlowTests": 5,
+        "AnoMech.Tests.DsrHolyBladedanceArrivalTests": 7,
+        "AnoMech.Tests.DsrPinnedDevelopmentRouteTests": 31,
+        "AnoMech.Tests.DsrPlanarPrisonSourceTests": 12,
+        "AnoMech.Tests.DsrSanctityLegacyCaptureTests": 5,
+        "AnoMech.Tests.DsrSanctityProfilesTests": 7,
+        "AnoMech.Tests.DsrUltimateEndBossVisualTests": 11,
+        "AnoMech.Tests.DsrUltimateEndSceneTests": 15
+      },
+      "Build": "Main runtime and test assembly built Release successfully; existing unrelated nullable and unused-event warnings remain.",
+      "PriorBlocker": "The earlier CombatJobPercentBarriers.cs:106 CS1503 was resolved by the concurrent job-skills work; no Combat file was changed by this DSR integration."
+    }
+  }
+}

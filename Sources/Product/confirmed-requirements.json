@@ -1,0 +1,72 @@
+{
+  "confirmedOn": "2026-10-25",
+  "onlineSimulationAuthority": "FF14 client process",
+  "unityScope": [
+    "GUI controls",
+    "settings",
+    "state and combat data display"
+  ],
+  "authoringToolsInScope": false,
+  "firstCompleteDuty": "龙诗绝境战",
+  "referenceSources": {
+    "ffLogsAllowed": true,
+    "originalDutyGuideAndPovVideosAllowed": true,
+    "purpose": "Cross-check event/numeric evidence with mechanics, placement, visual effects and phase transitions; preserve each source's actual scope and gaps"
+  },
+  "offlineVersionGate": "Native full-duty flow, mechanics, effects and numerical behavior verified before a later Unity offline port",
+  "upstreamReuse": {
+    "kernelReuseAllowed": true,
+    "productBridgeAndUnityMustBeReorganized": true,
+    "commit": "5d5dce2309efafae0338099e17f0fd5007eddf04",
+    "sourceRoot": "Native/Runtime"
+  },
+  "phaseTransition": {
+    "natural": "Preserve combat state and execute the encounter's authored transition events",
+    "directGuiJump": "Cancel previous-phase work and reset HP, MP, recasts, statuses, bosses, NPCs and clock to the destination phase preset"
+  },
+  "invincibility": {
+    "ignoreDamage": true,
+    "ignoreControl": true,
+    "pauseOnMechanicError": false
+  },
+  "npcScope": "All NPC capabilities present in the pinned AnoMech baseline, with separate integration and verification",
+  "cleanup": {
+    "preserve": [
+      "models",
+      "animations",
+      "VFX",
+      "audio",
+      "source provenance",
+      "one designated complete rollback"
+    ],
+    "retire": [
+      "obsolete source graphs",
+      "duplicate tools",
+      "old builds",
+      "generated process artifacts"
+    ],
+    "deletionStatus": "Blocked by automatic approval; do not report old directories as removed"
+  },
+  "allJobsCombatCore": {
+    "request": "干脆一次性引入所有职业的战斗系统吧，反正之后都是要实现的",
+    "requestedOn": "2026-10-25",
+    "source": "Direct user request in current chat",
+    "requirement": "Import and complete21 standard combat jobs in a unified versioned core; exclude BLU; preserve existing mechanics and add missing effects through common native adapters",
+    "post70Audit": {
+      "requestedOn": "2026-10-25",
+      "request": "核对规则内核，对照7.0后职业技能效果，补充缺失机制",
+      "report": "Evidence/native-online/post70-rule-audit-followup-20261025.json",
+      "scope": "Current source7.5 audit, installed CN rows and confirmed local corrections; remaining native/effect gaps stay explicit"
+    },
+    "currentScope": {
+      "standardJobs": 21,
+      "excludedJobs": [
+        "BLU"
+      ],
+      "preserveExistingMechanics": true,
+      "versionSynchronizationRequired": true,
+      "request": "继续做，不加入青魔法师，不做现有机制删除和改造，后续要做版本同步效果。缺少的机制现在开始开发和补充",
+      "report": "Evidence/native-online/player-adloquium-followup-20261026.json"
+    }
+  }
+}

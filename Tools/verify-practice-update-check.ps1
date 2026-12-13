@@ -37,7 +37,7 @@ function Offer { $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath
 function Inspect([bool]$looks) { $method.Invoke($probe, @($game.psobject.BaseObject, '', $looks)).GetAwaiter().GetResult() }
 $published.revision++; $published.gameHash = (Get-FileHash -LiteralPath $game).Hash; Offer
 $full = Inspect $true
-Assert ($full.Contains('Moniqi.Practice '+$embedded.version) -and $full.Contains('卫月 '+$embedded.frameworkVersion) -and $full.Contains('Penumbra '+$published.appearance.Penumbra.version) -and $full.Contains('Glamourer '+$published.appearance.Glamourer.version)) 'Reports each selected component and the release versions'
+Assert ($full.Contains('Moniqi.Practice '+$embedded.version) -and $full.Contains('卫月 '+$embedded.frameworkVersion)) 'Reports the practice and framework versions'
 Assert ($full.Contains('练习暂不可用')) 'A diagnostic package identifies the missing client qualification before installation'
 $referenceHash = $published.keepaliveReferenceHash
 $published.keepaliveReferenceHash = $published.gameHash; Offer
@@ -50,16 +50,11 @@ $published.PSObject.Properties.Remove('keepaliveReferenceHash'); Offer
 Assert (!(Inspect $false).Contains('练习暂不可用')) 'Older release manifests remain readable without a qualification stamp'
 $published | Add-Member -NotePropertyName keepaliveReferenceHash -NotePropertyValue $referenceHash; Offer
 $basic = Inspect $false
-Assert (!$basic.Contains('Penumbra') -and !$basic.Contains('Glamourer')) 'Optional appearance packages follow the checkbox'
+Assert ($basic -eq $full -and !$basic.Contains('Penumbra') -and !$basic.Contains('Glamourer')) 'Legacy appearance selection is ignored'
 Assert (!(Test-Path $profileDir) -and !(Test-Path $downloadDir)) 'Inspecting does not create the profile or cache'
-$published.appearance.Penumbra.version = '9.1.0.0'; Offer
-Assert ((Inspect $true).Contains('Penumbra 9.1.0.0')) 'A feed change updates the required appearance version without a new console'
-$published.appearance.Penumbra.sha256 = 'bad'; Offer
-$rejected = $false
-try { Inspect $true | Out-Null } catch { $rejected = $_.Exception.GetBaseException().Message.Contains('校验值') }
-Assert $rejected 'Invalid dependency hash is rejected'
+$published | Add-Member -Force -NotePropertyName appearance -NotePropertyValue @{Penumbra=@{version='9.1.0.0';sha256='bad'}}; Offer
+Assert ((Inspect $true) -eq $basic) 'Obsolete appearance metadata is ignored'
 $published.PSObject.Properties.Remove('appearance'); Offer
-Assert ((Inspect $true).Contains('Penumbra 1.7.2.4')) 'Existing releases use their original appearance defaults'
 $published.gameHash = 'F' * 64; Offer
 Assert ((Inspect $false).Contains('文件与版本')) 'Wrong game image is identified'
 [IO.File]::WriteAllText($ver, '2099.01.01.0000.0000')
@@ -106,9 +101,6 @@ $installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter(
 Assert (((FileState $config) -eq $configState) -and ((FileState $manifest) -eq $manifestBefore) -and !(Inspect $false).Contains('卫月的 Moniqi 插件仓库')) 'Repeat repair leaves configuration unchanged and clears the pending update'
 $label = 'Moniqi.Practice ' + $embedded.version
 Assert (!(Inspect $false).Contains($label)) 'Feed revision alone keeps the installed plugin current'
-$published.appearance.Penumbra.version = '9.1.0.0'; Offer
-$pending = Inspect $true
-Assert ($pending.Contains('Penumbra 9.1.0.0') -and !$pending.Contains($label)) 'Appearance dependency update leaves the installed practice plugin current'
 $originalMetadata = $published.files.'Moniqi.Practice.json'
 $published.files.'Moniqi.Practice.json' = 'F' * 64; Offer
 Assert ((Inspect $false).Contains($label)) 'Changed publisher plugin manifest requires an update at the same assembly version'
@@ -141,11 +133,61 @@ $published | Add-Member -NotePropertyName pluginGameVersion -NotePropertyValue '
 $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $record -Encoding UTF8
 $published.gameVersion = '2099.01.01.0000.0000'
 $published.revision--
-$published.appearance.Penumbra.version = '8.0.0.0'
+$published.files.'Moniqi.Practice.json' = 'F' * 64
 $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ($published.gameVersion + '.json')) -Encoding UTF8
-Assert ((Inspect $true).Contains('Penumbra 9.1.0.0')) 'An older matching feed for a new date cannot roll back a newer usable installed release'
+Assert (!(Inspect $true).Contains($label)) 'An older matching feed for a new date cannot roll back a newer usable installed release'
 $published.gameHash = 'E' * 64
 $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ($published.gameVersion + '.json')) -Encoding UTF8
-Assert ((Inspect $false).Contains('文件与版本')) 'A conflicting exact-date feed is reported instead of silently selecting an old release'
+Assert ((Inspect $false) -eq $alias) 'A mismatched feed preserves a usable cross-date installation'
+[IO.File]::AppendAllText($game, 'No local match')
+Assert ((Inspect $false).Contains('文件与版本')) 'A conflicting exact-date feed is reported when no installed image matches'
+
+# Zero-setup clean-machine checks: single-drive C: cache fallback, launcher config seeding, mirror fallback URLs, and console self-update.
+$resolveCache = $installerType.GetMethod('ResolveCachePath', $static)
+$localDataFixture = [string](Join-Path $work 'LocalAppData\Moniqi\Console')
+$singleDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'C:\', [string[]]@('C:\'), $localDataFixture.psobject.BaseObject)))
+Assert ($singleDriveCache -eq (Join-Path $localDataFixture 'Cache')) 'Single-drive C: PC falls back cleanly to LocalApplicationData cache without crashing'
+$multiDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'C:\', [string[]]@('C:\', 'D:\'), $localDataFixture.psobject.BaseObject)))
+Assert ($multiDriveCache.StartsWith('D:\MoniqiCache\', [StringComparison]::OrdinalIgnoreCase)) 'Multi-drive PC automatically places cache on a non-OS data drive'
+$fDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'D:\', [string[]]@('C:\', 'D:\', 'F:\'), $localDataFixture.psobject.BaseObject)))
+Assert ($fDriveCache.StartsWith('F:\MoniqiCache\', [StringComparison]::OrdinalIgnoreCase)) 'F: drive remains preferred when available'
+
+$ensureLauncherCfg = $installerType.GetMethod('EnsureLauncherConfig', $static)
+$cfgProfile = [string](Join-Path $work 'launcher-cfg-profile')
+$fakeGameRoot = [string](Join-Path $work 'FakeCNClient')
+$fakeGameExe = [string](Join-Path $fakeGameRoot 'game\ffxiv_dx11.exe')
+New-Item -ItemType Directory -Path (Split-Path $fakeGameExe) -Force | Out-Null
+[IO.File]::WriteAllText($fakeGameExe, 'stub')
+New-Item -ItemType Directory -Path $cfgProfile -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $cfgProfile 'launcherConfigV3.json'), '{"SelectedServer":2,"InGameAddonEnabled":false}')
+$ensureLauncherCfg.Invoke($null, @($cfgProfile.psobject.BaseObject, $fakeGameExe.psobject.BaseObject)) | Out-Null
+$seededCfg = Get-Content -Raw -LiteralPath (Join-Path $cfgProfile 'launcherConfigV3.json') -Encoding UTF8 | ConvertFrom-Json
+Assert ($seededCfg.GamePath -eq $fakeGameRoot -and $seededCfg.InGameAddonEnabled -eq $true -and $seededCfg.InGameAddonLoadMethod -eq 'EntryPoint' -and $seededCfg.LauncherLanguage -eq 'SimplifiedChinese' -and $seededCfg.SelectedServer -eq 2) 'Launcher config auto-seeds GamePath and Dalamud EntryPoint while preserving user preferences'
+
+$candidateUrlsMethod = $installerType.GetMethod('CandidateDownloadUrls', $static)
+$ghCandidates = @($candidateUrlsMethod.Invoke($null, @(,[string[]]@(
+    'https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip',
+    'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/packages/abc/Moniqi.Practice.zip'
+))))
+Assert ($ghCandidates.Count -ge 5 -and $ghCandidates[0].StartsWith('https://github.com/') -and $ghCandidates[1].StartsWith('https://raw.githubusercontent.com/') -and ($ghCandidates | Where-Object { $_ -like 'https://fastly.jsdelivr.net/*' }).Count -eq 1 -and ($ghCandidates | Where-Object { $_ -like 'https://ghfast.top/*' }).Count -ge 2) 'GitHub URLs expand with HTTPS feed and mirror fallbacks in priority order'
+$cnDirectCandidates = @($candidateUrlsMethod.Invoke($null, @(,[string[]]@('https://aonyx.ffxiv.wang/File/Get/latest.7z'))))
+Assert ($cnDirectCandidates.Count -eq 1 -and $cnDirectCandidates[0] -eq 'https://aonyx.ffxiv.wang/File/Get/latest.7z') 'Non-GitHub CN CDN URLs are not rewritten through GitHub mirrors'
+
+$liveOffer = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($liveOffer.currentConsoleRelease) { $liveOffer = $liveOffer.currentConsoleRelease }
+$liveOfferJson = [string]($liveOffer | ConvertTo-Json -Depth 8)
+$parsedLiveOffer = $releaseType.GetMethod('Parse', $static).Invoke($null, @($liveOfferJson.psobject.BaseObject))
+$consoleUpdateAvailable = $installerType.GetMethod('ConsoleUpdateAvailable', $static)
+$applyConsoleUpdate = $installerType.GetMethod('ApplyConsoleUpdateToDirectory', $instance)
+Assert (-not $consoleUpdateAvailable.Invoke($null, @($desktop.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) 'Current console executable matches published consoleHash'
+$selfUpdateTarget = (New-Item -ItemType Directory -Path (Join-Path $work 'self-update-console')).FullName
+$oldConsoleExe = [string](Join-Path $selfUpdateTarget 'MoniqiConsole.exe')
+[IO.File]::WriteAllText($oldConsoleExe, 'older console binary fixture')
+Assert ([bool]$consoleUpdateAvailable.Invoke($null, @($oldConsoleExe.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) 'Outdated console executable is detected for self-update'
+$selfUpdater = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobject.BaseObject, $downloadDir.psobject.BaseObject, $selfUpdateTarget.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))
+$localFeedPath = [string](Join-Path $BuildRoot 'practice-updates')
+$applyConsoleUpdate.Invoke($selfUpdater, @($selfUpdateTarget.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject, $localFeedPath.psobject.BaseObject, [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+Assert (((Get-FileHash -LiteralPath $oldConsoleExe).Hash -eq (Get-FileHash -LiteralPath $desktop).Hash) -and (-not $consoleUpdateAvailable.Invoke($null, @($oldConsoleExe.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) -and @(Get-ChildItem -LiteralPath $selfUpdateTarget -Filter '*.old.bak').Count -eq 0) 'Console self-update extracts verified bundle in place and cleans backup files'
+
 [ordered]@{desktop=(Get-FileHash $desktop).Hash; checks=$checks; count=$checks.Count} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'results.json') -Encoding UTF8
 Write-Output "$($checks.Count) automatic-version checks passed."

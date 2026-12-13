@@ -29,16 +29,32 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     private EventScheduler.Scope? block;
     private FruP4DarklitDragonsongScenario? darklit;
     private FruP4CrystallizeTimeScenario? crystallize;
+    private const float DarklitAt = 12.93f;
+    private readonly float oracleTargetableAt;
     private float blockStart;
-    private bool canDragUsurper;
-    private bool concluded, exitScheduled, afahPending;
+    private bool canDragUsurper, finalAfah;
+    private readonly FruPositioning? movement;
+    private bool concluded, exitScheduled, afahPending, recoverAfterAfah;
     private EnemyAction? pendingAfahHit, exitHelperAction;
     private float lastAfahRelease = float.NegativeInfinity;
     private readonly DamageEventContext context;
-    private readonly ActionActorSnapshot originalUsurper;
+    private ActionActorSnapshot? originalUsurper;
     internal FruDamageReceipts Receipts { get; }
+    internal bool NeedsEnrageBurst { get; private set; }
+    internal float? TimeUntilSecondOriginal => !concluded && !oracle.Targetable && world.Events.Elapsed < oracleTargetableAt
+        ? oracleTargetableAt - world.Events.Elapsed : null;
+    internal double? TimeUntilOriginalsReturn => crystallize != null && !concluded && !usurper.Targetable && !oracle.Targetable &&
+        world.Events.Elapsed < blockStart + FruP4CrystallizeTimeScenario.OriginalsReturnAt
+        ? blockStart + FruP4CrystallizeTimeScenario.OriginalsReturnAt - world.Events.Elapsed : null;
 
-    internal FruJointSequence(SimWorld world, FruEncounterRules rules, int? ai)
+    internal static EnemySpawnConfig OpeningConfig(SimWorld world, bool engaged)
+    {
+        float openingZ = world.Stream("eden.joint.materialization").NextBool() ? 10f : -10f;
+        return new((uint)EdenActor.JointUsurper, NameId: BNpcNameId.Usurper, Level: 100, Targetable: true, Engaged: engaged,
+            LayoutId: LayoutId.UsurperP4, InitialModeAttributeFlags: 0xFC, Placement: new(new(0, 0, openingZ), openingZ < 0 ? 0 : MathF.PI), MaxHealth: FruEncounterRules.Maximum(EdenActor.JointUsurper));
+    }
+
+    internal FruJointSequence(SimWorld world, FruEncounterRules rules, int? ai, SimEnemy? opening = null)
     {
         this.world = world;
         context = world.DamageContext;
@@ -48,9 +64,9 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         oracleTank = world.Party.Get(PartyRole.OffTank);
         actors = new(world);
         Receipts = new(world, rules);
-        float openingZ = world.Stream("eden.joint.materialization").NextBool() ? 10f : -10f;
-        usurper = actors.Spawn(new((uint)EdenActor.JointUsurper, NameId: BNpcNameId.Usurper, Level: 100, Targetable: true,
-            LayoutId: LayoutId.UsurperP4, InitialModeAttributeFlags: 0xFC, Placement: new(new(0, 0, openingZ), openingZ < 0 ? 0 : MathF.PI), MaxHealth: FruEncounterRules.Maximum(EdenActor.JointUsurper)));
+        usurper = opening ?? actors.Spawn(OpeningConfig(world, true));
+        if (opening != null) actors.Adopt(opening);
+        float openingZ = usurper.SpawnConfig.Placement.Position.Z;
         oracle = actors.Spawn(new((uint)EdenActor.JointOracle, NameId: BNpcNameId.Oracle, Level: 100,
             LayoutId: LayoutId.OracleP4, Appearance: Appearance.Oracle, Visibility: SpawnVisibility.HiddenUntilShown,
             Placement: new(new(3.54f, 0, 0), MathF.PI / 4), MaxHealth: FruEncounterRules.Maximum(EdenActor.JointOracle)));
@@ -60,7 +76,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         Receipts.Bind(new(EdenActor.JointUsurper), usurper);
         Receipts.Bind(new(EdenActor.JointOracle), oracle);
         Receipts.Bind(new(EdenActor.Fragment), fragment);
-        originalUsurper = ActionActorSnapshot.Capture(usurper) ?? throw new InvalidOperationException("The joint Usurper has no original actor.");
+        usurper.WhenSpawned(() => originalUsurper = ActionActorSnapshot.Capture(usurper));
         // The defeated original still owns 40231 after the other boss dies. Stage teardown owns its despawn.
         usurper.RetainDefeatedBodyUntilDespawn = true;
         fragmentHits = new(world, fragment, actors, Receipts);
@@ -68,19 +84,22 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         if (ai != null)
         {
             var positioning = new FruPositioning(world);
+            movement = positioning;
             // 6MaK/6: six west and two melee east at the +19.378 ground snapshots.
             actors.At(0f, () => positioning.Move(role => new(role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB ? 7.5f : -7.4f,
                 0, openingZ * .7f), arriveBy: world.Events.Elapsed + 19.3f));
             // MT crosses center after the puddles. At +24.377 the northern pull has MT at (98.90,104.93).
             actors.At(23.35f, () => positioning.Move(_ => new(-1.1f, 0, -openingZ * .493f), role => role == PartyRole.MainTank));
         }
-        actors.At(5.22f, () => usurper.Cast(40246));
+        FruZone.BattleTalk(world, 28, BNpcNameId.Usurper, usurper);
+        actors.At(5.22f, () => { FruZone.BattleTalk(world, 29, BNpcNameId.Usurper, usurper); usurper.Cast(40246); });
         actors.At(8.2f, () => canDragUsurper = true);
-        actors.At(12.93f, StartDarklit);
+        oracleTargetableAt = world.Events.Elapsed + DarklitAt + FruP4DarklitDragonsongScenario.OracleTargetableAt;
+        actors.At(DarklitAt, StartDarklit);
         actors.At(27.55f, () => { canDragUsurper = false; usurper.Follow(); });
         actors.At(28.24f, () => { if (usurper.IsAlive()) usurper.SetPosition(Vector3.Zero); });
         foreach (float swing in new[] { 22.319f, 25.365f, 28.389f, 63.327f }) actors.At(swing, AutoAttacks);
-        actors.At(74f, MornAfah);
+        actors.At(74f, () => MornAfah(false));
         actors.At(84.23f, () =>
         {
             if (concluded) return;
@@ -95,9 +114,21 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
             if (usurper.IsAlive()) usurper.SetPosition(new Placement(new(0, 0, 5), 0));
             if (oracle.IsAlive()) oracle.SetPosition(new Placement(Vector3.Zero, MathF.PI));
         });
-        actors.At(156.45f, MornAfah);
+        long healthAtLastAfah = 0;
+        float lastAfahTime = 0;
+        actors.At(156.45f, () =>
+        {
+            healthAtLastAfah = (long)usurper.Health + oracle.Health;
+            lastAfahTime = world.Events.Elapsed;
+            MornAfah(true);
+        });
         actors.At(165.68f, () =>
         {
+            // Only carry Shroud into P5 if the party is on track to finish both
+            // originals within the first three 1.5s Enshroud weaponskills.
+            long remaining = (long)usurper.Health + oracle.Health;
+            float rate = (healthAtLastAfah - remaining) / (world.Events.Elapsed - lastAfahTime);
+            NeedsEnrageBurst = remaining > 4.5f * rate;
             usurper.Cast(new EnemyAction(40245) { Effects = [Damage(Severity.Lethal)] });
             oracle.Cast(new EnemyAction(40305) { Effects = [Damage(Severity.Lethal)] });
         });
@@ -182,10 +213,12 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         CaptureActorState = true, Effects = [new MornAfahHit(usurper, oracle)], Timing = new() { DamageDelay = .63f }
     };
 
-    private void MornAfah()
+    private void MornAfah(bool final)
     {
         if (concluded || afahPending || Tank(PartyRole.MainTank) is not { } target ||
             ActionActorSnapshot.Capture(usurper) is not { } ice || ActionActorSnapshot.Capture(oracle) is not { } dark) return;
+        world.Teaching.Explain(0, 6.5f, "无尽顿悟 · 八人分摊", "当前主坦承受分摊，全队集合。", role => world.Party.Get(role) == target ? "带分摊，回场中。" : "回场中与主坦分摊。", _ => Vector3.Zero);
+        finalAfah = final;
         afahPending = true;
         int outstanding = 2;
         void ReleasedBar()
@@ -203,7 +236,10 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         }
         CastAfahVisual(ice, 40249, ReleasedBar);
         CastAfahVisual(dark, 40304, ReleasedBar);
-        if (ai != null) new FruPositioning(world).Move(_ => Vector3.Zero);
+        // The four-person stacks travel only a few yalms. A caster can finish a legal cast
+        // before regrouping if the remaining travel still fits the two original bars.
+        if (ai != null) new FruPositioning(world).Move(_ => Vector3.Zero,
+            arriveBy: world.Events.Elapsed + Math.Min(usurper.Casting.Total, oracle.Casting.Total));
     }
 
     private void CastAfahVisual(ActionActorSnapshot original, uint id, Action onRelease)
@@ -230,8 +266,9 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         });
     }
 
-    private bool IsOriginalBody(ActionActorSnapshot original)
+    private bool IsOriginalBody(ActionActorSnapshot? original)
     {
+        if (original == null) return false;
         var actor = original.Actor;
         return context == world.DamageContext && actor.IsActive && actor.Dead && actor.Health == 0 &&
             actor.LifeRevision == original.LifeRevision + 1 && world.Children.Contains(actor) &&
@@ -249,6 +286,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
 
     internal void Tick(float delta)
     {
+        if (recoverAfterAfah && !concluded && !afahPending) movement?.RecoverMelee(usurper, oracle);
         if (canDragUsurper && !concluded && usurper.IsAlive() && Tank(PartyRole.MainTank) is { } aggro &&
             usurper.MoveDestination == null && Vector3.Distance(usurper.Position, aggro.Position) > usurper.HitboxRadius + aggro.HitboxRadius + 3f)
             usurper.Follow(aggro);
@@ -277,6 +315,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
             pendingAfahHit = null;
             afahPending = false;
             lastAfahRelease = e.WorldTime;
+            if (finalAfah && !concluded) recoverAfterAfah = true;
             if (concluded) ScheduleExit();
         }
         if (e.Caster == helper && ReferenceEquals(e.Action, exitHelperAction) && IsOriginalBody(originalUsurper))
@@ -292,11 +331,21 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         EndBlock();
         if (rules.Health(new(EdenActor.Fragment)) == 0 || rules.DarkCrystalsDestroyed != 0)
         {
+            FruZone.BattleTalk(world, 30, BNpcNameId.Usurper, usurper);
+            actors.At(20f, () =>
+            {
+                var guardian = actors.Spawn(new(BNpcBaseId.GuardianOfEden, NameId: BNpcNameId.GuardianOfEden,
+                    Level: 100, Engaged: false, EnemyList: EnemyListMode.Never, Placement: new(Vector3.Zero, 0)));
+                FruZone.BattleTalk(world, 31, BNpcNameId.GuardianOfEden, guardian);
+                actors.At(6f, () => FruZone.BattleTalk(world, 32, BNpcNameId.GuardianOfEden, guardian));
+            });
             actors.At(35.6f, () => helper.Cast(new EnemyAction(40263) { Effects = [Damage(Severity.Lethal)], Timing = new() { DamageDelay = .54f } }));
             return;
         }
         if (!afahPending) ScheduleExit();
     }
+
+    internal const float FusionStunDuration = 67.24f;
 
     private void ScheduleExit()
     {
@@ -306,7 +355,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         float delay = MathF.Max(7.71f, lastAfahRelease + 10.94f - world.Events.Elapsed);
         actors.At(delay, () =>
         {
-            if (ReleaseFromDefeatedBody(originalUsurper, 40231) == 0)
+            if (originalUsurper == null || ReleaseFromDefeatedBody(originalUsurper, 40231) == 0)
             {
                 world.Fail("Eden transition stopped: the defeated Usurper could not release 40231.", freeze: true);
                 return;
@@ -315,10 +364,53 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
             actors.At(.89f, () =>
             {
                 if (!IsOriginalBody(originalUsurper) || !rules.BothDefeated) return;
-                exitHelperAction = new EnemyAction(40232) { Effects = [ApplyStatus(2408, 67.24f)] };
+                exitHelperAction = new EnemyAction(40232) { Effects = [ApplyStatus(2408, FusionStunDuration)] };
                 helper.Cast(exitHelperAction);
             });
         });
+    }
+
+    private SimEnemy? arrivingPandora;
+    internal SimEnemy? TakePandora()
+    {
+        if (arrivingPandora is not { } actor) return null;
+        actors.Release(actor);
+        arrivingPandora = null;
+        return actor;
+    }
+
+    // The cut-in is anchored to the second fusion line. Camera shots still require their authored track.
+    internal void StageFusion()
+    {
+        actors.At(.5f, () => FruZone.BattleTalk(world, 54, BNpcNameId.Usurper, usurper));
+        actors.At(6f, () => FruZone.BattleTalk(world, 55, BNpcNameId.Usurper, usurper));
+        actors.At(12f, () =>
+        {
+            world.Map.AddEffect(MapEffect.FragmentFusionFade, MapEffect.FragmentOfFate);
+            fragment.FadeOut();
+            usurper.FadeOut();
+        });
+        // Ryne and Gaia speak from within the fusion, even when Pandora is the only visible body.
+        actors.At(23f, () => FruZone.BattleTalk(world, 57, GaiaBattleTalk));
+        actors.At(29f, () =>
+        {
+            world.Map.AddEffect(MapEffect.PandoraMonitorReveal, MapEffect.PandoraArena);
+            var pandora = actors.Spawn(new(BNpcBaseId.Pandora, NameId: BNpcNameId.Pandora, Level: 100,
+                LayoutId: LayoutId.PandoraP5, MaxHealth: FruEncounterRules.Maximum(EdenActor.Pandora),
+                Placement: new(Vector3.Zero, 0), Engaged: false));
+            pandora.HealthFloor = uint.MaxValue;
+            arrivingPandora = pandora;
+            pandora.WhenSpawned(() => pandora.PlayActionTimeline(ActionTimelineId.WarpEnd));
+            actors.At(23f, () => FruZone.BattleTalk(world, 61, BNpcNameId.Pandora, pandora));
+            actors.At(30f, () =>
+            {
+                FruZone.PlayMusic(world, BgmId.Pandora);
+                FruZone.BattleTalk(world, 33, BNpcNameId.Pandora, pandora);
+            });
+        });
+        actors.At(36f, () => FruZone.BattleTalk(world, 58, RyneBattleTalk));
+        actors.At(40f, () => FruZone.BattleTalk(world, 59, GaiaBattleTalk));
+        actors.At(45f, () => FruZone.BattleTalk(world, 60, RyneBattleTalk));
     }
 
     private void EndBlock()

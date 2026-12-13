@@ -1,0 +1,15 @@
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_01.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_02_3.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_03.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_04.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_05.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_07.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_08.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_09.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_10.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_bg_11.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_01.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_02.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_03.obsb
+bgcommon/env/obset/ffxiv_obset/obset_roc_r1/obset_roc_r1_fld/obset_r1fz_col_04.obsb

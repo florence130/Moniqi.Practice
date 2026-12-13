@@ -81,17 +81,24 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             var generation = fight.PhaseGeneration;
             var deadline = world.Events.Elapsed + P1Knights.DragonsongP1KnightsScenario.PreparationTimeout;
             fight.P2Preparing = prepare != null;
+            if (prepare != null) SpawnThordanActor(false);
+            var staged = prepare != null ? thordan : null;
             void StartPrecast()
             {
                 if (DragonsongFight.Of(world) != fight || generation != fight.PhaseGeneration) return;
                 if (prepare != null && !prepare(world))
                 {
                     if (world.Events.Elapsed < deadline) world.Events.Add(.05f, StartPrecast);
-                    else { fight.P2Preparing = false; world.Fail("P2: party preparation timed out before pull.", freeze: true); }
+                    else { fight.P2Preparing = false; staged?.Despawn(); world.Fail("P2: party preparation timed out before pull.", freeze: true); }
                     return;
                 }
                 fight.P2Preparing = false;
-                SpawnThordan();
+                if (prepare == null) SpawnThordan();
+                else
+                {
+                    P1Knights.DragonsongP1KnightsScenario.ActivateOpeningBoss(staged);
+                    SpawnOpeningHelpers();
+                }
                 StageOpeningMelee(selectedAi);
                 fight.WaitForOpeningCast(world, Pull, earliestPull);
             }
@@ -296,8 +303,18 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
 
     private void SpawnThordan()
     {
+        SpawnThordanActor(true);
+        SpawnOpeningHelpers();
+    }
+
+    private void SpawnThordanActor(bool active)
+    {
         thordan = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.KingThordan, NameId: BNpcNameId.KingThordan, Level: Level,
-            Targetable: true, Placement: new Placement(Vector3.Zero, MathF.PI)));
+            Targetable: active, Engaged: active, Placement: new Placement(Vector3.Zero, MathF.PI)));
+    }
+
+    private void SpawnOpeningHelpers()
+    {
         // Eight void zones, six towers and Dragon's Rage in flight together at most; the pool is
         // round-robin, so it leaves room for the Mercy cones just before them.
         helpers.Spawn(world, 24);
@@ -391,7 +408,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
     private void MarkLeapsAndTether()
     {
         foreach (var role in state.Leapers)
-            if (world.Party.Get(role) is { } member && member.IsAlive()) member.AttachLockonVfx(LockonId.SkywardLeap);
+            if (world.Party.Get(role) is { } member && member.IsAlive()) member.AttachLockonVfx(LockonId.SkywardLeap, "苍穹跳跃");
         // Each knight charges the tank on its own side of Thordan (BossMod: left knight -> stack -18°).
         // UNVERIFIED: fixed on the tanks; retail's tethers pass, and a leaper crossing the beam would
         // otherwise take it.

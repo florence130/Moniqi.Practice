@@ -12,8 +12,8 @@ namespace AnoMech.Scenarios.Fru.P3Apocalypse;
 
 public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
 {
-    public string Name => "NA priority / static spreads / OT bait";
-    public string Group => "NA";
+    public string Name => "国服水分摊 · MT/D1 固定组";
+    public string Group => "CN";
 
     private const float Scale = 20f / 47.4f;
 
@@ -27,6 +27,8 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
         world = worldParam;
         AdjustWaterGroups();
         var ai = new AiManager(world);
+        world.Teaching.Explain(7.2f, 43f, "启示录 · 黑暗之水", "无水，或第一、二、三轮水分摊。", role => state.WaterDuration(role) == 0
+            ? "无水，随组分摊，躲地板。" : $"第 {state.WaterDuration(role)} 轮水，随组分摊，躲地板。");
         static bool Frontline(PartyRole role) => role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
         ai.Move(0f, () => ByRole(role => Frontline(role) ? Setup(role, adjusted: false) : null));
         ai.Move(2.2f, () => ByRole(role => Frontline(role) ? null : Setup(role, adjusted: false)), arrivalTime: 12.3f,
@@ -58,7 +60,7 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
 
     private int[] Adjusters(int start) => Enumerable.Range(0, 4)
         .Where(duration => Enumerable.Range(start, 4).Count(i => state.WaterDurations[i] == duration) == 2)
-        .Select(duration => Enumerable.Range(start, 4).First(i => state.WaterDurations[i] == duration))
+        .Select(duration => Enumerable.Range(start, 4).Last(i => state.WaterDurations[i] == duration))
         .ToArray();
 
     private int Slot(PartyRole role, bool adjusted = true) => adjusted ? slots[(int)role] : (int)role;

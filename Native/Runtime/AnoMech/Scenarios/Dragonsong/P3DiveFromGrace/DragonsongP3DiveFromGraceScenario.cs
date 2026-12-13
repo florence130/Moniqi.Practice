@@ -123,7 +123,8 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         });
         // The drakes leave once the last Geirskogul and the Soul Tether land (FFLogs: 84.1s).
         // Only the four tower copies are still there; the fifth left after wave 2.
-        world.Events.Add(SoulTetherAt + 1.4f, () => { foreach (var drake in drakes.Take(4)) drake.PlayActionTimeline(ActionTimelineId.WarpStart); });
+        world.Events.Add(SoulTetherAt + 1.4f, () => { foreach (var drake in drakes.Take(4)) drake.PlayActionTimeline(DrakeLeaps); });
+        world.Events.Add(SoulTetherAt + 2.4f, () => { foreach (var drake in drakes) drake.Despawn(); });
         world.Events.Add(LastDrachenlanceAt - 3.5f, () => Drachenlance(180f));
         var fullPhase = DragonsongFight.Of(world)?.Progression is { IsCurrent: true };
         if (fullPhase && DragonsongFight.Of(world) is { } fight &&
@@ -175,7 +176,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         foreach (var (role, order) in state.Order)
             if (Member(role) is { } m)
             {
-                m.AttachLockonVfx(LockonId.FirstInLine + (uint)order - 1);
+                m.AttachLockonVfx(LockonId.FirstInLine + (uint)order - 1, $"第{order}组塔");
                 m.AddStatus((ushort)(StatusId.FirstInLine + order - 1), 9999f);
             }
     }
@@ -190,6 +191,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     // A drake lands on each player of this wave; its tower goes where the player's facing says.
     private void Jump(int wave)
     {
+        selectedStrategy?.RefreshJumpFacing(wave + 1);
         var d = new[] { 0, 3, 0 }[wave];
         foreach (var role in state.InOrder(wave + 1))
         {
@@ -200,7 +202,6 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
             var at = DragonsongHelpers.Flat(target.Position);
             var tower = kind switch { JumpKind.High => at, JumpKind.Forward => at + facing * JumpTowerOffset, _ => at - facing * JumpTowerOffset };
             drake.SetPosition(new Placement(at, target.Rotation));
-            drake.PlayActionTimeline(ActionTimelineId.WarpEnd);
             drake.Cast(Actions.DarkJumps[(int)kind], target);
             target.RemoveStatus((ushort)(StatusId.FirstInLine + wave));
             waves[wave].Add((drake, tower));
@@ -243,7 +244,6 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         for (var i = 0; i < 4 && i < drakes.Count; i++)
         {
             drakes[i].SetPosition(new Placement(FourTower(i), 0f));
-            drakes[i].PlayActionTimeline(ActionTimelineId.WarpEnd);
             drakes[i].Cast(Actions.DarkdragonDiveFor[state.FourTowerCounts[i] - 1]);
         }
     }
@@ -355,6 +355,11 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
             if (!OwnsDeparture(drake, departure)) return;
             departures.Remove(drake);
             drake.PlayActionTimeline(DrakeLeaps);
+            world.Events.Add(1f, () =>
+            {
+                if (drake.IsActive && drake.Casting.Revision == departure.CastRevision && world.DamageContext == departure.Context)
+                    drake.SetPosition(new Placement(new Vector3(0, -1000, 0), 0));
+            });
         });
     }
 

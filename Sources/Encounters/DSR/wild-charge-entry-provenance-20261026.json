@@ -1,0 +1,24 @@
+{
+  "scope": "P6 final paired Cauterize entrance, cast identity and actual visual hits",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW2/DSW2States.cs", "Sources/DSR/DSW2/P6Touchdown.cs"],
+  "referenceCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "referenceFile": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs",
+  "establishedFacts": [
+    "Existing observer phase nodes make both dragons visible/targetable at162.3, then Nidhogg starts a five-second Cauterize at163.5 with the unchanged hit anchor168.5.",
+    "The observer's Cauterize component consumes actual Nidhogg27966 and Hraesvelgr27967 cast starts and reads both caster positions; LR and RL are both legal.",
+    "The fixed reference explicitly starts CastDive on both dragons at CauterizeCast and supplies the same original action IDs. CastDive is positional with a fixed dragon rotation, rather than a cast targeted at the main tank.",
+    "The existing rule already separates overlapping centerline hits by nearer dragon, with a strict-less dark-side test and therefore a light-side center tie. This identical filter now precedes the native/cue actual-hit snapshot."
+  ],
+  "rehearsalMapping": [
+    "The existing randomly selected entry coordinates (+/-11,-34), facing0, width11 and length80 are retained.",
+    "Entry placement and lane announcement now use the existing two-dragon reappearance node, allowing normal NPC movement from visible actual positions before the original cast. This is a rehearsal entrance mapping, not proof of the server's exact flight or arrival instant.",
+    "Repeated preparation at the old cast-end preparation pass is idempotent and does not reroll sides or create duplicate lanes."
+  ],
+  "excludedUnknowns": [
+    "Reference FlyTo at148.50 is explicitly UNVERIFIED and is not imported.",
+    "No return, damage amount, failure radius, targetability or resolution anchor is invented or changed.",
+    "Boiling/Pyretic transformation timing and full normal-mode numerical survival remain uncalibrated.",
+    "Native-fake tests are not rendered client acceptance."
+  ]
+}

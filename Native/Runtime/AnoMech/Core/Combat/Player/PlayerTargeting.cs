@@ -11,8 +11,6 @@ namespace AnoMech.Core.Combat.Player;
 // 0 facing +Z (south) and π/2 facing +X (east).
 public static class PlayerTargeting
 {
-    private const ushort TrueNorth = 1250;
-
     // The primary target first, then every other enemy inside the action's sheet shape, each
     // counted by its hitbox edge.
     public static List<SimEnemy> Hostile(LAction row, SimCharacter caster, SimEnemy primary, IEnumerable<SimEnemy> enemies)
@@ -43,25 +41,6 @@ public static class PlayerTargeting
 
     public static IEnumerable<SimCharacter> PartyAround(SimWorld world, SimCharacter caster, float radius)
         => world.Party.AllMembers().Where(m => !m.Dead && m.IsActive && Vector2.Distance(Flat(m.Position), Flat(caster.Position)) <= radius);
-
-    // Where the caster and target stood when the request left. Retail judges a positional there:
-    // reaching the right side while the request is in flight or the animation plays still misses.
-    public readonly record struct Pose(Vector3 Caster, Vector3 Target, float TargetRotation, bool TrueNorth);
-
-    public static Pose PoseOf(SimCharacter caster, SimCharacter target)
-        => new(caster.Position, target.Position, target.Rotation, caster.HasStatus(TrueNorth));
-
-    // Whether the caster stood where the positional asks, relative to the target's facing.
-    public static bool PositionalHit(Positional wanted, Pose pose)
-    {
-        if (wanted == Positional.None) return false;
-        if (pose.TrueNorth) return true;
-        var toCaster = Flat(pose.Caster) - Flat(pose.Target);
-        if (toCaster.LengthSquared() < 1e-6f) return false;
-        var cos = Vector2.Dot(Vector2.Normalize(toCaster), Facing(pose.TargetRotation));
-        // Rear is the back 90°, flank the two side 90° quadrants.
-        return wanted == Positional.Rear ? cos <= -MathF.Sqrt(0.5f) : MathF.Abs(cos) < MathF.Sqrt(0.5f);
-    }
 
     private static bool InCone(Vector2 origin, Vector2 forward, Vector2 point, float range, float halfAngle)
     {

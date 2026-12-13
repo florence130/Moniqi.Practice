@@ -1,0 +1,182 @@
+{
+  "Scope": "Explicit P5Thordan:PinnedFirstTrio source configuration, complete first-trio signals/first dive/charges/leap/Thunderstruck-to-burst and related qualitative reactions. Legacy unchanged. Not a complete sourcephase or verified7.x retail simulation.",
+  "PinnedPrimary": {
+    "Repository": "https://github.com/Asunnya/AsuMech",
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "StateGitBlob": "9d737d01fc04537f7ad008d30878e0eb3163411c",
+    "StateSHA256": "B8732BC1F10D58E4F305D02C213966E04D20ED0B7049EB75E3594130018FE59C",
+    "StateUrl": "https://github.com/Asunnya/AsuMech/blob/901023c0e273910fa749fd49e262782fb8d38b6d/AnoMech/Scenarios/Dsr/P5Wrath/DsrP5WrathState.cs",
+    "License": "AGPL-3.0 reference; existing Sources/Encounters/DSR/asumech-environment-reference/LICENSE.md retained"
+  },
+  "Sources": [
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5WrathScenario.cs",
+      "SHA256": "2A6C742A454878069C8FA3F877938557A552C446B5DE14C49687B85B517206E6"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\DsrP5WrathFirstTrio20261027\\source-snapshot\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP5WrathState.cs",
+      "SHA256": "B8732BC1F10D58E4F305D02C213966E04D20ED0B7049EB75E3594130018FE59C"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrConstants.cs",
+      "SHA256": "D7EDF19E920771C71EB5C1D2FEE7F3380E65B58C367E4080CA27AB66EFC4E886"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\P5WrathOfTheHeavens.cs",
+      "SHA256": "22F240B6D747D8C2D63FE5AB56E29972AAB6ED8BC71856CA8D153A04AE6D53B8"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2States.cs",
+      "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "E:\\moniqi\\Sources\\DSR\\DSW2\\DSW2.cs",
+      "SHA256": "9210209F1D4D0C122EED6F9AF3FEBF99426396D0330C446C42D527ADDAF2A7B5"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\AllJobsDispelSalvation20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Scenarios\\Rng.cs",
+      "SHA256": "A0C1AC382C250D6D5D8BC233170E38123D3E260DBC1EBC5E9E0BAD600836FAFA"
+    },
+    {
+      "Path": "E:\\moniqi\\Builds\\AllJobsDispelSalvation20261027\\source-snapshot\\Native\\Runtime\\AnoMech\\Core\\EnemyActions\\EnemyActionHandler.cs",
+      "SHA256": "FC22461AFC4E2D9B54B94317AE5E7699A5CE5762B545BF134DA27449D7C2B706"
+    }
+  ],
+  "ActualCnActions": {
+    "Path": "E:\\moniqi\\Builds\\DsrP5WrathFirstTrio20261027\\action-evidence.json",
+    "SHA256": "581AB4E764B2ABDB8F6F6D1BA1516F20AA62D40CD1C0FDC9C041578E70423B0A",
+    "Probe": "E:\\moniqi\\Builds\\DsrP5WrathFirstTrio20261027\\asset-probe\\Program.cs",
+    "ProbeSHA256": "9EB82C8ED2428CDF35892FB05F947B26B1B2BEF724AA5EAF786B8B7B7CAB8606",
+    "Note": "Seven typed Action/source rows have actual installed EndTMB resources/hash.25312 is research only, not implemented by thisbatch."
+  },
+  "Selection": {
+    "Stream": "Existing Rng.Fork(\"DSR.P5.PinnedFirstTrio\")",
+    "Rules": "Independent fourcardinal axis, two distinct tether holders and one distinct defamation from author ordering, separate two lightning holders. Not a proven serverdistribution. Original53.2charges and60.4baits random draws still occur, so latergreenbait/puddle/Doom/chain choices are unchanged. Legacy full retained-hazard signatures match frozen51 for sixseeds.",
+    "Preparation": "Plan prepared at47 through existing3second PreparationLead, not displayed at47; source actors spawn48.5/appearance48.8. Native signals onlyfrom50 afterbound/modelready, within existingchargewindow."
+  },
+  "Bodies": [
+    {
+      "Oid": "3166",
+      "Name": "Vedrfolnir",
+      "ModelChara": 3389,
+      "End": 4574
+    },
+    {
+      "Oid": "315B",
+      "Name": "Ignasse",
+      "ModelChara": 3268,
+      "End": 4575
+    },
+    {
+      "Oid": "3159",
+      "Name": "Vellguine",
+      "ModelChara": 3268,
+      "End": 4575
+    },
+    {
+      "Oid": "315A",
+      "Name": "Paulecrain",
+      "ModelChara": 3268,
+      "End": 4563
+    }
+  ],
+  "Positions": "Use pinnedauthor KnightRadius23/DragoonOffset30. Four cardinal axis selected by detached named stream; Vedrfolnir on axis, Ignasse+30degrees, Vellguine-30, Paulecrain opposite. This is a versioned authorpracticegeometry, not measuredretailcoordinates. Existing laterDarkscale/Vidofnir/Grinnaux practicepositions and alldefaultgeometry remain unchanged.",
+  "MechanicMapping": {
+    "Signal": 50,
+    "Thunderstruck": 53.7,
+    "FirstTwistingDive": 56.11,
+    "SpiralPierce": 56.2,
+    "SkywardLeap": 56.24,
+    "LightningBurst": 68.6,
+    "Derivation": "Existingcharge56.2anchor; pinnedauthorTwisting15.87 beforecharge15.96 by0.09, Skyward16.00 afterchargeby0.04. First27531 uses primaryBossMod60x10rect/CN6scast. Signals use existing50observernode; lightning uses existing53.7node and oldburst63.4+5.2. No move to53.6 to force15. Rule first-target charge collision includes its actual direct target to avoid endpoint floating-point loss; collateral uses pinnedauthor source-to-target segment with unchangedhalfwidth8. Leap radius24 and lightningradius5 preserved.",
+    "Reactions": "Charge victim gains2941 forauthor11.96s; bystander charge contact fails. Skyward collateral with prior2941 fails, othercollateral gains2941(2.96s)/2940(5.96s). Single lightning may contact collateral without an invented lethal rule; double overlapping bursts fail, using original livingburst-source set before failure mutates anyholder. Originaldead target not reselected. No fractionalHP damage from originalauthor0.5/0.3constants is copied; numericalHP amounts and exactmultiplier effects remain uncalibrated."
+  },
+  "StatusDelivery": "27535 uses actual existingDarkscale3156/model3647, CNself animationtarget with exactlytwo actual livingparty recipients. Its own immediate EnemyAction applies native2833 shownasfromthatDarkscale; no shared numericpartyresponse. Rule status2833 expires at68.6, native display receives remainingoriginalwindow at actualdeliveryframe.2940/2941per-target gains are frozen into each originalcue before lateractions canchange state, then mirrored after that cue incomingprepare so laterSkyward gains cannot contaminate earlierchargequotes. Generic DsrPresentation excludes these source-owned IDs only in thisP5profile. Related statuses/tethers clear on phase/jump/restart/leave.",
+  "Lifecycle": "Four original bodies use native-model-ready once7747 in existingownerwindow. Two actual5tethers/14bluewarning from50, no packetstate or players are forced.6snative27531bar cancels on death/boundary. Everyoriginalcue consumes its exactsource once; missing/dead/unboundsource records miss with no genericfallback or late replay. Pinnedauthor58.7fade uses existingFadeOut lifecycle, not guessedTMBduration. Charge/leap actor landing uses pinnedauthor0.35s after existing0.3delivery; destination frozen atoriginalcue and stale callbacks generationguarded. Newbodies are never ruleenemy/combat/party targets. Same27531 at121.8remainsowned by DeathScene.",
+  "RequestTimingLimits": {
+    "RuleCueAnchors": "56.11/56.2/56.24 and68.6 are logical rule/cue anchors, not observedVFX/audioonsets.",
+    "ExistingGenericDelivery": "PresentedAction(cue,0) uses CastSecondsOverride0; EnemyActionHandler releases nativeAE atcue+0.3. Manualnativebars endcue-0.3, so nativebar-end to AE-request can be0.6s. Firstdive nominalbarend55.81, rulecue56.11, AErequest56.41; twocharges56.5, leap56.54, lightningburst68.9. These are code request-time predictions plus frameovershoot, not measuredclientplayback.",
+    "Original27535": "ActualCN27535isinstant and its owncast doesnot setCastSecondsOverride, so request can be inline on that frame.",
+    "NoOffsetChange": "Shared0.3constant/timingcontract untouched. Must measure peraction castend/VFXonset/impact/audio against video beforechanging commonrelease semantics."
+  },
+  "VideoReference": {
+    "Path": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\thunder-boundary-frames\\icon-observations.json",
+    "SHA256": "86D991C9D47F69952C44DC8F250D0E1CFF1797294EE5F5754FC39E026680D92E",
+    "Role": "Root independently viewed boundary frames; this agent read existingmetadata only and didnot claim new pixels/audio acceptance.",
+    "RootReportedUi": {
+      "Video": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+      "MetadataPairedReport": "4tm6PjWzHBLxFgYn fight3; report not independentlyaccessible/queried here",
+      "Icon": 215597,
+      "DncFirstPts": 93.109678,
+      "DncRemovedPts": 108.108,
+      "NinFirstPts": 93.309878,
+      "NinRemovedPts": 108.3082,
+      "ApproxEachWindow": 14.9983,
+      "BoundaryRange": [
+        14.9,
+        15.1
+      ],
+      "RecipientOrderDifference": 0.2
+    },
+    "Limits": "UI-window evidence supports nominal15s; no fullphaseabsoluteanchor/serverapplytimestamp or sameframe-twotarget semantics. Automatedthreshold summary is not interchangeable with manualper-row boundary observation. Old8.2s is only oldrulewarning, not an existing2833nativewindow. Currentprofile14.9s is a rehearsalrebase, not exactretaildurationproof. Do not shift53.7/68.6anchors just to force15. Video/guide/log fullphase normalization and actualgame A/V remain pending."
+  },
+  "Validation": {
+    "Passed": 104,
+    "NewAndCompatibility": 32,
+    "Adjacent": 72,
+    "UniqueTestIds": 104,
+    "TRX": "E:\\moniqi\\Builds\\DsrP5WrathFirstTrio20261027\\results\\wrath-first-freeze.trx",
+    "SHA256": "8D291BD2AC71D2CFC9BF3E714617B71C2E0E781F14E0F73408B39496727D8764",
+    "Classes": [
+      "AnoMech.Tests.DsrControlDutyTests",
+      "AnoMech.Tests.DsrDeathArrivalRegressionTests",
+      "AnoMech.Tests.DsrFinaleArrivalRegressionTests",
+      "AnoMech.Tests.DsrP5DeathSceneTests",
+      "AnoMech.Tests.DsrP5FinaleSceneTests",
+      "AnoMech.Tests.DsrP5FirstTrioSceneTests",
+      "AnoMech.Tests.DsrP5SalvationSceneTests",
+      "AnoMech.Tests.DsrP5WrathSceneTests",
+      "AnoMech.Tests.DsrSalvationArrivalRegressionTests",
+      "AnoMech.Tests.DsrSanctityProfilesTests",
+      "AnoMech.Tests.DsrWrathArrivalRegressionTests",
+      "AnoMech.Tests.DsrWrathFirstArrivalRegressionTests",
+      "AnoMech.Tests.DsrWrathFirstTrioRulesTests",
+      "AnoMech.Tests.DsrWrathLegacySeedTests"
+    ],
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5WrathFirstTrio20261027\\results\\wrath-first-before.trx",
+      "SHA256": "C7F6604AC043EDBF82920602FA825625F08A516F7C9964586000B80E596E6D18",
+      "Failed": 2,
+      "Passed": 6,
+      "Scope": "Frozen51 plus standalone Control first-trio test; both normal/coarse cases fail because original-first-trio alias cannot start. Six initial legacy observations pass; their first capture only included active hazards and is superseded by full retained-hazard baseline below."
+    },
+    "LegacyFullReference": {
+      "Path": "E:\\moniqi\\Builds\\DsrP5WrathFirstTrio20261027\\results\\wrath-legacy-reference.trx",
+      "SHA256": "A8B9BAF63BBEDD4E5CCD1B6A65073FB2B50A8AE49301DFB54DC0552ED2E98E8D",
+      "Passed": 6,
+      "Seeds": [
+        1,
+        7,
+        19,
+        73,
+        2026,
+        343446667
+      ],
+      "Scope": "Retain each actual hazard before normal pruning; full P5 hazard/target/clock/geometry plus final Doom/chain signatures from frozen51. Candidate compares all six exact signatures. New profile independently preserves all later legacy draws via existing Rng.Fork and consuming unchanged original rolls."
+    }
+  },
+  "NativeAcceptance": "Pending rootdeployment. Fixture onceprepared/release/source/target records do not prove actualnativeTMB/VFX/audio consumption.104passes are source/contract/headless acceptance, not normalclear. Existing protected semantics ignore damage/control and keep advancing; strictfailure canpause delayedvisuals and is not a successful impactanimation acceptance.",
+  "HolyChainNextGap": "ExistingCheckChains knows both unbroken endpoints beforeclearingPair; canfreeze bothlivingtargets there androute original25312/End4482 through a prewarmed233C. Currentcallback emits onlyfailure andstrictmodepauses; generic fresh helper/0.3delayedrelease would not establish actualfailureanimation. Pinnedauthor0.8HP/180sDamageDown3166 cannot become calibratedservervalues. This batchdoesnot add fake marker-only punishment or alter chainthreshold32/defaultfailures.",
+  "Remaining": [
+    "Native actual firsttrio source/status/cleanup acceptance",
+    "Fullphase pairedFFLogs and guide+clearvideo A/V/clock calibration; helperTMB slots notpixelproof",
+    "Full numericalincomingdamage and exactnativevulnerabilitytimings/multipliers",
+    "UnbrokenHolyChain25312 originalpenalty and liquidperiodicdamage",
+    "Legacy8.2warning remains knownpendingdefaultcorrection after evidence; newpreset is not a finaldefaultfix"
+  ],
+  "FrozenManifestSHA256": "E8BF08099211876652B04CE306E276923A1BC2C21F69F3E01DD9ECADCB63563B"
+}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -44,6 +45,14 @@ public sealed class EnemyActionContext
     internal IDutyNumbers? Numbers { get; }
     internal SimWorld? World { get; }
     internal bool ResolvesProtectionAtImpact => Numbers?.ResolvesProtectionAtImpact(Action.ActionId) == true;
+    // The helper delivers the hit. Read the original enemy's outgoing debuffs at the same snapshot.
+    internal IEnumerable<ushort> OutgoingDebuffs(SimEnemy? owner = null)
+    {
+        var helperStatuses = Numbers?.EnemyDebuffs(Caster) ?? [];
+        owner ??= Action.DamageOwner is { IsCurrent: true, Actor: SimEnemy original } ? original : null;
+        return owner == null ? helperStatuses : helperStatuses.Concat(owner.ActiveStatusSnapshot
+            .Select(s => s.StatusId).Where(id => id is 1193 or 1195 or 1203)).Distinct();
+    }
     internal Rng DamageRng { get; }
     // Everyone the area caught, nearest to Origin first.
     public IReadOnlyList<SimCharacter> Hits { get; internal set; } = [];
@@ -81,7 +90,7 @@ public sealed class EnemyActionContext
     // row. The first push wins.
     public void Knockback(SimCharacter who, float distance, float speed, float? delay = null, uint? knockbackRow = null,KnockbackResistance resistance=KnockbackResistance.Unreviewed)
     {
-        if (who.PracticeProtected) return;
+        if (who.PracticeProtected && !Action.KeepPracticeKnockback) return;
         if(resistance==KnockbackResistance.Resistible&&who.HasConfirmedKnockbackImmunity)return;
         var row = knockbackRow is { } id ? Natives.Data.Knockback(id) : null;
         var from = row switch

@@ -97,7 +97,7 @@ internal sealed unsafe partial class PracticeJobOverride
             ui->PlayerState.EntityId!=saved.Entity||ui->PlayerState.ContentId!=actualDsrCapture.ContentId||player->ClassJob!=p.JobId||player->Level!=90||
             ui->PlayerState.CurrentClassJobId!=p.JobId||ui->PlayerState.CurrentLevel!=actualDsrCapture.Current.Level||
             ui->PlayerState.SyncedLevel!=(actualDsrCapture.Current.Level>90?90:0)||ui->PlayerState.IsLevelSynced!=(actualDsrCapture.Current.Level>90)||
-            gauge->ClassJobId!=p.JobId||player->MaxHealth!=(BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum??p.MaxHealth)||player->MaxMana!=p.MaxMana||!NoAttributeConsumables(player))
+            gauge->ClassJobId!=p.JobId||player->MaxHealth!=(BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum??EncounterMaxHealth??p.MaxHealth)||player->MaxMana!=p.MaxMana||!NoAttributeConsumables(player))
             return "Actual DSR identity, synced level, vital maximum or consumable state changed.";
         foreach(var (stat,value) in actualDsr.NativeAttributes)
             if(ui->PlayerState.Attributes[(int)stat]!=value)return "Actual DSR native attributes differ from the selected calculation.";

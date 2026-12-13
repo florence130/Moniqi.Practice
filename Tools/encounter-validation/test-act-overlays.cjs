@@ -1,0 +1,227 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = name => fs.readFileSync(path.join(__dirname,'../PracticeConsole',name),'utf8');
+function page(file,query='') {
+  const calls = [], listeners = {}, timers = new Map(), nodes = {}, sent = [], messages = [];
+  let serial = 0;
+  function element(tag) {
+    const node = {tag,style:{},children:[],classList:{add(){},remove(){}},
+      append(...items){for(const item of items){item.parentNode=this;this.children.push(item);}},
+      prepend(item){this.children.unshift(item);},replaceChildren(...items){this.children=items;},
+      remove(){this.parentNode.children=this.parentNode.children.filter(n=>n!==this);},
+      addEventListener(type,fn){this[type]=fn;},contentWindow:{postMessage:(...args)=>messages.push(args)}};
+    return node;
+  }
+  const document = {head:element('head'),body:element('body'),createElement:element,
+    querySelector:key=>nodes[key]??=element(key), getElementById:key=>nodes[key]??=element(key)};
+  const window = {OverlayPluginApi:{ready:true,callHandler(raw){calls.push(JSON.parse(raw));}},
+    addOverlayListener(type,fn){(listeners[type]??=[]).push(fn);},
+    dispatchOverlayEvent(e){sent.push(e);for(const fn of listeners[e.type]||[])fn(e);},callOverlayHandler(req){calls.push(JSON.parse(JSON.stringify(req)));}};
+  const source = read(file);
+  vm.runInNewContext(file.endsWith('html') ? source.match(/<script>([\s\S]*?)<\/script>/)[1] : source,
+    {document,window,URL,location:{href:'file:///overlay.html'+query},setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout:id=>timers.delete(id)});
+  const emit = window.__OverlayCallback || window.dispatchOverlayEvent;
+  return {window,document,nodes,sent,messages,emit,calls,expire(ms){for(const [id,t] of [...timers])if(!ms||ms===t.ms){timers.delete(id);t.fn();}},timers,
+    send(msg){emit({type:'BroadcastMessage',source:'Moniqi.Practice.v1',msg});}};
+}
+function pull(session='A') {
+  return {session,zone:968,zoneName:"Dragonsong's Reprise (Ultimate)",last:1,paused:false,
+    party:[{id:'10000001',player:true,name:'Practice',job:19,hp:123,maxHp:456}],
+    lines:[`20|${new Date().toISOString()}|40000001|Ser Adelphel|62D4|Holiest of Holy|10000001|Practice|5.00|100|100|0|0|`]};
+}
+test('same-zone reload, player/job before DSR StartsUsing, cursor, pause, restart and restore',async()=>{
+  const p=page('MoniqiTimeline.js');
+  let zone, name, job, zoneName, combat, calls=0;
+  // Model the upstream ReloadTimelines prerequisites and the DSR Holiest of Holy source/id filter.
+  p.window.addOverlayListener('ChangeZone',e=>{if(zone!==e.zoneID){zone=e.zoneID;zoneName=e.zoneName;}});
+  p.window.addOverlayListener('onPlayerChangedEvent',e=>{name=e.detail.name;job=e.detail.job;});
+  p.window.addOverlayListener('onInCombatChangedEvent',e=>combat=e.detail.inGameCombat);
+  p.window.addOverlayListener('LogLine',e=>{
+    assert.equal(zone,968);assert.ok(zoneName);assert.equal(name,'Real');assert.equal(job,'PLD');assert.equal(combat,true);
+    assert.equal(e.line[7],name);assert.match(e.rawLine,/^20\|[^|]+\|40000001\|Ser Adelphel\|62D4\|/);calls++;
+  });
+  p.emit({type:'ChangeZone',zoneID:968,zoneName:''});
+  p.emit({type:'onPlayerChangedEvent',detail:{name:'Real',job:'BLM'}});
+  p.emit({type:'PartyChanged',party:[{name:'Original'}]});
+  p.emit({type:'onInCombatChangedEvent',detail:{inGameCombat:true}});
+  const feed=pull(); const send=()=>p.send({active:true,raidboss:feed});
+  send();send();assert.equal(calls,1);
+  feed.paused=true;feed.last=2;send();assert.equal(combat,false);
+  feed.paused=false;send();assert.equal(calls,1);
+  p.emit({type:'ChangeZone',zoneID:777,zoneName:'Actual'});await Promise.resolve();assert.equal(zone,968);
+  feed.last=3;send();assert.equal(calls,2);
+  p.expire();assert.equal(zone,777);assert.equal(zoneName,'Actual');assert.equal(job,'BLM');assert.equal(combat,true);
+  assert.equal(p.sent.filter(e=>e.type==='PartyChanged').at(-1).party[0].name,'Original');
+  send();assert.equal(calls,2);p.send({active:true,raidboss:pull('B')});assert.equal(calls,3);
+  p.send({active:false});assert.equal(zone,777);
+});
+test('cold start, missing actor retry, stale line, timeline pause and cleanup',()=>{
+  const p=page('MoniqiTimeline.js'), feed=pull();
+  p.send({active:true,raidboss:{...feed,party:[]}});
+  p.send({active:true,raidboss:feed,timeline:{seconds:12,phase:'P1',paused:true,items:[]}});
+  assert.equal(p.sent.filter(e=>e.type==='LogLine').length,1);
+  assert.match(p.nodes['timeline-container'].children[0].children[0].textContent,/暂停/);
+  p.send({active:true,raidboss:{...feed,last:2,lines:['20|2000-01-01T00:00:00Z|old|']}});
+  assert.equal(p.sent.filter(e=>e.type==='LogLine').length,1);p.expire();assert.equal(p.nodes['timeline-container'].children.length,0);
+});
+const meter = title=>({type:'CombatData',Encounter:{title,duration:'00:10',encdps:'50'},Combatant:{YOU:{Job:'PLD',name:'YOU',encdps:'50'}}});
+for(const style of ['moniqi-compact-v1','moniqi-bars-v1','kagerou']) test(style+' local display and real data restoration',()=>{
+  const p=page('ActMeter.html','?style='+style);
+  p.emit(meter('real'));p.send({active:true,meter:meter('practice'),miniPort:0});
+  assert.equal(p.document.body.children.length,0);assert.match(p.nodes.article.children[0].textContent,/practice/);
+  if(style==='kagerou')assert.match(p.nodes.aside.textContent,/未连接/);
+  if(style.includes('bars'))assert.match(p.nodes.article.children[1].style.background,/gradient/);
+  p.expire();assert.match(p.nodes.article.children[0].textContent,/real/);
+});
+test('HTTPS only, one frame, precise target origin and both data envelopes',()=>{
+  for(const url of ['http://example.org','javascript:alert(1)','https://name@example.org','https://127.0.0.1','https://[::1]','https://localhost','https://a.localhost'])
+    assert.equal(page('ActMeter.html','?style='+encodeURIComponent(url)).document.body.children.length,0);
+  const p=page('ActMeter.html','?style='+encodeURIComponent('https://example.org:9443/dps?a=b'));
+  assert.equal(p.document.body.children.length,1);p.document.body.children[0].load();p.emit(meter('live'));
+  assert.equal(p.messages.length,0);
+  p.send({active:true,meter:meter('practice')});
+  assert.deepEqual(p.messages.slice(-2).map(([e,o])=>[e.type,o]),[['onOverlayDataUpdate','https://example.org:9443'],['CombatData','https://example.org:9443']]);
+});
+test('Kagerou MiniParse URI, no reload per tick, fallback on disconnect',()=>{
+  const p=page('ActMeter.html','?style=kagerou');const msg={active:true,meter:meter('practice'),miniPort:15001,miniReady:false};
+  p.send(msg);const frame=p.document.body.children[0];assert.match(frame.src,/HOST_PORT=ws:\/\/127.0.0.1:15001$/);frame.load();assert.ok(frame.hidden);
+  p.send({...msg,miniReady:true});assert.equal(p.document.body.children[0],frame);assert.equal(frame.hidden,false);
+  p.send(msg);assert.ok(frame.hidden);assert.equal(p.nodes.main.hidden,false);
+});
+test('host peer collision after real name substitution and bounded feed loss',()=>{
+  const p=page('MoniqiTimeline.js'), feed=pull();
+  p.emit({type:'onPlayerChangedEvent',detail:{name:'Real',job:'BLM'}});
+  feed.party.push({id:'10000002',player:false,seat:'ST',name:'real',job:21});
+  feed.lines[0]=feed.lines[0].replace('|10000001|Practice|','|10000002|real|');
+  p.send({active:true,voice:true,raidboss:feed});
+  const party=p.sent.find(e=>e.type==='PartyChanged').party;
+  assert.equal(party[0].name,'Real');assert.equal(party[1].name,'real · ST');
+  assert.equal(p.sent.find(e=>e.type==='LogLine').line[7],party[1].name);
+  const gap=()=>p.send({active:true,voice:true,paused:true});gap();
+  const timer=[...p.timers].find(([,t])=>t.ms===1200)[0];gap();assert.ok(p.timers.has(timer));
+  p.expire(1200);assert.equal(p.sent.filter(e=>e.type==='onPlayerChangedEvent').at(-1).detail.job,'BLM');
+});
+function receipt(p) {
+  const packet=p.calls.at(-1);
+  assert.equal(packet.call,'broadcast');assert.equal(packet.source,'Moniqi.Practice.Receipt.v1');
+  return packet.msg;
+}
+test('default bars, hot presets, no remote URL from broadcast, stale load and expiry isolation',()=>{
+  const p=page('ActMeter.html'), msg={active:true,meter:meter('practice')};
+  assert.deepEqual(p.calls[0],{call:'subscribe',events:['CombatData','BroadcastMessage']});
+  p.emit(meter('real'));p.send({...msg,probe:'first-1'});
+  assert.deepEqual(receipt(p),{id:'first-1',kind:'meter',version:2,style:'bars',rows:1,rendered:true});
+  assert.match(p.nodes.article.children[1].style.background,/gradient/);
+  const oldExpiry=[...p.timers.values()][0].fn;
+  p.send({...msg,style:'horizoverlay'});const old=p.document.body.children[0];old.load();
+  assert.equal(p.nodes.main.hidden,false);assert.match(p.nodes.article.children[0].textContent,/practice/);
+  p.send({...msg,style:'compact'});old.load();oldExpiry();
+  assert.equal(p.nodes.article.children[1].style.background,undefined);
+  assert.match(p.nodes.article.children[0].textContent,/practice/);
+  p.send({...msg,style:'https://example.org/attack',probe:'safe_2'});
+  assert.equal(receipt(p).style,'compact');assert.equal(p.document.body.children.length,0);
+  p.send({...msg,style:'kagerou',miniPort:15001});const mini=p.document.body.children[0];
+  p.send({...msg,style:'bars'});mini.load();assert.equal(p.document.body.children.length,0);
+  p.emit(meter('latest'));p.send({active:false});assert.match(p.nodes.article.children[0].textContent,/latest/);
+});
+test('probe alone preserves custom URL, data and expiry without exposing the URL or names',()=>{
+  const p=page('ActMeter.html','?style='+encodeURIComponent('https://example.org/private'));
+  p.send({probe:'idle'});assert.deepEqual(receipt(p),{id:'idle',kind:'meter',version:2,style:'custom',rows:0,rendered:false});
+  p.send({active:true,meter:meter('secret')});const frame=p.document.body.children[0];frame.load();
+  const timers=[...p.timers.keys()], n=p.messages.length;
+  p.send({probe:'abc-123'});assert.deepEqual(receipt(p),{id:'abc-123',kind:'meter',version:2,style:'custom',rows:1,rendered:true});
+  assert.deepEqual([...p.timers.keys()],timers);assert.equal(p.messages.length,n);assert.equal(p.nodes.main.hidden,false);
+  const before=p.calls.length;for(const probe of ['',{},'a'.repeat(129),'bad\nvalue'])p.send({probe});
+  assert.equal(p.calls.length,before);
+});
+test('raidboss counts only actual dispatches, rejects retired runs, preserves verify and probe isolation',()=>{
+  const p=page('MoniqiTimeline.js'),feed=pull(),timeline={seconds:5,items:[]};
+  const send=(raidboss,extra={})=>p.send({active:true,voice:true,raidboss,timeline,...extra});
+  send(feed,{verify:'old'});assert.equal(receipt(p).kind,'timeline');
+  const timers=[...p.timers.keys()],events=p.sent.length;
+  p.send({probe:'a'});assert.deepEqual(receipt(p),{id:'a',kind:'raidboss',version:2,timeline:true,alerts:true,lines:1});
+  assert.deepEqual([...p.timers.keys()],timers);assert.equal(p.sent.length,events+1);
+  send(feed);send({...feed,last:2,paused:true});send({...feed,last:3,lines:['20|2000-01-01T00:00:00Z|old']});
+  send({...feed,last:4},{probe:'b'});assert.equal(receipt(p).lines,2);
+  send(pull('B'),{probe:'c'});assert.equal(receipt(p).lines,1);
+  send({...feed,last:5},{probe:'late'});assert.equal(receipt(p).lines,1);
+  assert.equal(p.sent.filter(e=>e.type==='LogLine').length,3);
+  p.send({active:false,probe:'end'});assert.equal(receipt(p).lines,0);
+});
+test('probe works in both single-purpose raidboss modes without a timeline panel',()=>{
+  for(const [query,timeline,alerts] of [['?timeline=0',false,true],['?alerts=0',true,false]]){
+    const p=page('MoniqiTimeline.js',query);p.send({probe:'cold'});
+    assert.deepEqual(receipt(p),{id:'cold',kind:'raidboss',version:2,timeline,alerts,lines:0});
+    assert.equal(p.timers.size,0);p.send({active:true,raidboss:pull(),probe:'live'});
+    assert.equal(receipt(p).lines,alerts?1:0);
+  }
+});
+test('out-of-order feed does not overwrite a newer meter or its style',()=>{
+  const p=page('ActMeter.html','?style=moniqi-compact-v1');
+  p.send({active:true,meter:meter('new'),raidboss:{...pull(),last:8}});
+  p.send({active:true,meter:meter('old'),raidboss:pull(),style:'bars',probe:'late'});
+  assert.equal(receipt(p).style,'compact');assert.match(p.nodes.article.children[0].textContent,/new/);
+});
+
+// Paths from ACTCAFE's OverlayPlugin presets, installed Cactbot pages and legacy parser.
+const cafe = 'https://overlays.ffcafe.cn/', local = 'http://127.0.0.1:15123/';
+const ws = 'ws://127.0.0.1:15123', modern = '?OVERLAY_WS='+ws+'/ws', legacy = '?HOST_PORT='+ws;
+const destinations = [
+  ['kagerou','https://hibiyasleep.github.io/kagerou/overlay/'+legacy],
+  ['horizoverlay',cafe+'horizoverlay/'+legacy+'/'],
+  ['CMSkin',cafe+'canisminor/'+legacy],
+  ['MopiMopi2',cafe+'mopimopi2/'+legacy],
+  ['MopiMopi',cafe+'mopimopi/'+legacy],
+  ['Ikegami',cafe+'ikegami/'+legacy],
+  ['Amethyst',cafe+'amethyst/'+legacy+'/'],
+  ['Ember',cafe+'ember/'+modern+'?fake'],
+  ['Skyline',cafe+'skyline/'+modern],
+  ['ZeffUI',cafe+'zeffui/'+modern],
+  ['本地精简悬浮窗',local+'miniparse.html'+modern],
+  ['faceroll',local+'faceroll.html'+modern],
+  ['Cactbot Xephero DPS',local+'ui/dps/xephero/xephero-cactbot.html'+modern],
+  ['Cactbot Rdmty DPS',local+'ui/dps/rdmty/dps.html'+modern],
+];
+for (const [style,url] of destinations) test(style+' restores exact destination, waits for delivery and falls back',()=>{
+  const p=page('ActMeter.html','?style='+encodeURIComponent(style));
+  const msg={active:true,meter:meter('practice'),miniPort:15123,miniReady:false,probe:'sample'};
+  p.send({...msg,miniPort:0});assert.equal(p.document.body.children.length,0);
+  assert.equal(receipt(p).style,style);assert.equal(p.nodes.main.hidden,false);
+  p.send(msg);const child=p.document.body.children[0];assert.equal(child.src,url);
+  child.load();p.send(msg);assert.equal(p.nodes.main.hidden,false);assert.equal(receipt(p).streaming,undefined);
+  assert.equal(p.document.body.children[0],child);assert.equal(p.messages.length,0);
+  // A synthetic transport acknowledgement exercises the wrapper, not the external site's capabilities.
+  p.send({...msg,miniReady:true});assert.equal(p.nodes.main.hidden,true);assert.equal(child.hidden,false);
+  assert.equal(p.nodes.article.children.length,0);assert.equal(receipt(p).rendered,false);assert.equal(receipt(p).streaming,true);
+  p.send(msg);assert.equal(p.nodes.main.hidden,false);assert.match(p.nodes.article.children[0].textContent,/practice/);
+  p.expire(4000);assert.equal(p.document.body.children.length,0);
+});
+test('live selection replaces frames even when the port is reused and ignores late loads',()=>{
+  const p=page('ActMeter.html');let previous;
+  for(const [style,url] of destinations){
+    p.send({style,active:true,meter:meter('practice'),miniPort:15123,miniReady:true});
+    previous?.load();assert.equal(p.nodes.main.hidden,false);assert.equal(p.document.body.children.length,1);
+    previous=p.document.body.children[0];assert.equal(previous.src,url);previous.load();assert.equal(p.nodes.main.hidden,true);
+  }
+  p.send({active:true,style:'compact',meter:meter('practice')});previous.load();assert.equal(p.document.body.children.length,0);
+  assert.equal(p.nodes.main.hidden,false);
+});
+test('custom address stays page-local and stale pages cannot receive newly selected practice data',()=>{
+  const p=page('ActMeter.html','?style='+encodeURIComponent('https://example.org/dps')+'&page=first');
+  const msg={style:'custom',active:true,meter:meter('practice'),probe:'custom_probe'};
+  p.document.body.children[0].load();p.send({...msg,page:'first'});assert.equal(p.messages.length,2);
+  p.send({...msg,page:'other'});assert.equal(p.messages.length,2);assert.equal(p.document.body.children.length,0);
+  assert.equal(receipt(p).style,'bars');assert.equal(JSON.stringify(p.calls).includes('example.org'),false);
+});
+for (const style of ['Cactbot Xephero DPS','Cactbot Rdmty DPS']) test(style+' keeps local rows before damage and while paused',()=>{
+  const p=page('ActMeter.html'), data=meter('practice');
+  const send=()=>p.send({style,active:true,meter:data,miniPort:15123,miniReady:true});
+  data.Encounter.encdps='0';send();const frame=p.document.body.children[0];frame.load();
+  assert.equal(p.nodes.main.hidden,false);assert.equal(frame.hidden,true);
+  data.Encounter.encdps='50';data.isActive=true;send();assert.equal(p.nodes.main.hidden,true);
+  data.isActive=false;send();assert.equal(p.nodes.main.hidden,false);assert.equal(frame.hidden,true);
+});

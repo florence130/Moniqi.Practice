@@ -1,0 +1,3588 @@
+{
+  "jobs": [
+    "PLD",
+    "WAR",
+    "DRK",
+    "GNB",
+    "WHM",
+    "SCH",
+    "AST",
+    "SGE",
+    "MNK",
+    "DRG",
+    "NIN",
+    "SAM",
+    "RPR",
+    "VPR",
+    "BRD",
+    "MCH",
+    "DNC",
+    "BLM",
+    "SMN",
+    "RDM",
+    "PCT"
+  ],
+  "collisions": [
+    {
+      "key": "PHYSICK",
+      "variants": [
+        {
+          "job": "SCH",
+          "id": 190
+        },
+        {
+          "job": "SMN",
+          "id": 16230
+        }
+      ],
+      "legacyId": 16230
+    },
+    {
+      "key": "ENERGY_DRAIN",
+      "variants": [
+        {
+          "job": "SCH",
+          "id": 167
+        },
+        {
+          "job": "SMN",
+          "id": 16508
+        }
+      ],
+      "legacyId": 16508
+    },
+    {
+      "key": "MOUNTAIN_BUSTER",
+      "variants": [
+        {
+          "job": "SMN",
+          "id": 25836
+        },
+        {
+          "job": "BLU",
+          "id": 11428
+        }
+      ],
+      "legacyId": 11428
+    }
+  ],
+  "resolved": [
+    {
+      "job": "PLD",
+      "actions": [
+        {
+          "key": "FAST_BLADE",
+          "id": 9
+        },
+        {
+          "key": "FIGHT_OR_FLIGHT",
+          "id": 20
+        },
+        {
+          "key": "RIOT_BLADE",
+          "id": 15
+        },
+        {
+          "key": "TOTAL_ECLIPSE",
+          "id": 7381
+        },
+        {
+          "key": "SHIELD_BASH",
+          "id": 16
+        },
+        {
+          "key": "IRON_WILL",
+          "id": 28
+        },
+        {
+          "key": "RELEASE_IRON_WILL",
+          "id": 32065
+        },
+        {
+          "key": "SHIELD_LOB",
+          "id": 24
+        },
+        {
+          "key": "SPIRITS_WITHIN",
+          "id": 29
+        },
+        {
+          "key": "SHELTRON",
+          "id": 3542
+        },
+        {
+          "key": "SENTINEL",
+          "id": 17
+        },
+        {
+          "key": "PROMINENCE",
+          "id": 16457
+        },
+        {
+          "key": "COVER",
+          "id": 27
+        },
+        {
+          "key": "CIRCLE_OF_SCORN",
+          "id": 23
+        },
+        {
+          "key": "HALLOWED_GROUND",
+          "id": 30
+        },
+        {
+          "key": "BULWARK",
+          "id": 22
+        },
+        {
+          "key": "GORING_BLADE",
+          "id": 3538
+        },
+        {
+          "key": "DIVINE_VEIL",
+          "id": 3540
+        },
+        {
+          "key": "CLEMENCY",
+          "id": 3541
+        },
+        {
+          "key": "ROYAL_AUTHORITY",
+          "id": 3539
+        },
+        {
+          "key": "INTERVENTION",
+          "id": 7382
+        },
+        {
+          "key": "HOLY_SPIRIT",
+          "id": 7384
+        },
+        {
+          "key": "INTERVENE",
+          "id": 16461
+        },
+        {
+          "key": "REQUIESCAT",
+          "id": 7383
+        },
+        {
+          "key": "PASSAGE_OF_ARMS",
+          "id": 7385
+        },
+        {
+          "key": "HOLY_CIRCLE",
+          "id": 16458
+        },
+        {
+          "key": "ATONEMENT",
+          "id": 16460
+        },
+        {
+          "key": "SUPPLICATION",
+          "id": 36918
+        },
+        {
+          "key": "SEPULCHRE",
+          "id": 36919
+        },
+        {
+          "key": "CONFITEOR",
+          "id": 16459
+        },
+        {
+          "key": "HOLY_SHELTRON",
+          "id": 25746
+        },
+        {
+          "key": "EXPIACION",
+          "id": 25747
+        },
+        {
+          "key": "BLADE_OF_FAITH",
+          "id": 25748
+        },
+        {
+          "key": "BLADE_OF_TRUTH",
+          "id": 25749
+        },
+        {
+          "key": "BLADE_OF_VALOR",
+          "id": 25750
+        },
+        {
+          "key": "GUARDIAN",
+          "id": 36920
+        },
+        {
+          "key": "IMPERATOR",
+          "id": 36921
+        },
+        {
+          "key": "BLADE_OF_HONOR",
+          "id": 36922
+        }
+      ]
+    },
+    {
+      "job": "WAR",
+      "actions": [
+        {
+          "key": "HEAVY_SWING",
+          "id": 31
+        },
+        {
+          "key": "MAIM",
+          "id": 37
+        },
+        {
+          "key": "STORMS_PATH",
+          "id": 42
+        },
+        {
+          "key": "STORMS_EYE",
+          "id": 45
+        },
+        {
+          "key": "FELL_CLEAVE",
+          "id": 3549
+        },
+        {
+          "key": "UPHEAVAL",
+          "id": 7387
+        },
+        {
+          "key": "ONSLAUGHT",
+          "id": 7386
+        },
+        {
+          "key": "TOMAHAWK",
+          "id": 46
+        },
+        {
+          "key": "OVERPOWER",
+          "id": 41
+        },
+        {
+          "key": "MYTHRIL_TEMPEST",
+          "id": 16462
+        },
+        {
+          "key": "DECIMATE",
+          "id": 3550
+        },
+        {
+          "key": "OROGENY",
+          "id": 25752
+        },
+        {
+          "key": "INNER_RELEASE",
+          "id": 7389
+        },
+        {
+          "key": "PRIMAL_WRATH",
+          "id": 36924
+        },
+        {
+          "key": "PRIMAL_REND",
+          "id": 25753
+        },
+        {
+          "key": "PRIMAL_RUINATION",
+          "id": 36925
+        },
+        {
+          "key": "INFURIATE",
+          "id": 52
+        },
+        {
+          "key": "INNER_CHAOS",
+          "id": 16465
+        },
+        {
+          "key": "CHAOTIC_CYCLONE",
+          "id": 16463
+        },
+        {
+          "key": "THRILL_OF_BATTLE",
+          "id": 40
+        },
+        {
+          "key": "EQUILIBRIUM",
+          "id": 3552
+        },
+        {
+          "key": "SHAKE_IT_OFF",
+          "id": 7388
+        },
+        {
+          "key": "RAW_INTUITION",
+          "id": 3551
+        },
+        {
+          "key": "NASCENT_FLASH",
+          "id": 16464
+        },
+        {
+          "key": "BLOODWHETTING",
+          "id": 25751
+        },
+        {
+          "key": "VENGEANCE",
+          "id": 44
+        },
+        {
+          "key": "DAMNATION",
+          "id": 36923
+        },
+        {
+          "key": "HOLMGANG",
+          "id": 43
+        },
+        {
+          "key": "RETALIATION",
+          "id": null
+        },
+        {
+          "key": "DEFIANCE",
+          "id": 48
+        },
+        {
+          "key": "RELEASE_DEFIANCE",
+          "id": 32066
+        }
+      ]
+    },
+    {
+      "job": "DRK",
+      "actions": [
+        {
+          "key": "HARD_SLASH",
+          "id": 3617
+        },
+        {
+          "key": "SYPHON_STRIKE",
+          "id": 3623
+        },
+        {
+          "key": "UNLEASH",
+          "id": 3621
+        },
+        {
+          "key": "GRIT",
+          "id": 3629
+        },
+        {
+          "key": "RELEASE_GRIT",
+          "id": 32067
+        },
+        {
+          "key": "UNMEND",
+          "id": 3624
+        },
+        {
+          "key": "SOULEATER",
+          "id": 3632
+        },
+        {
+          "key": "FLOOD_OF_DARKNESS",
+          "id": null
+        },
+        {
+          "key": "BLOOD_WEAPON",
+          "id": 3625
+        },
+        {
+          "key": "SHADOW_WALL",
+          "id": 3636
+        },
+        {
+          "key": "STALWART_SOUL",
+          "id": 16468
+        },
+        {
+          "key": "EDGE_OF_DARKNESS",
+          "id": null
+        },
+        {
+          "key": "DARK_MIND",
+          "id": 3634
+        },
+        {
+          "key": "LIVING_DEAD",
+          "id": 3638
+        },
+        {
+          "key": "SALTED_EARTH",
+          "id": 3639
+        },
+        {
+          "key": "SHADOWSTRIDE",
+          "id": 36926
+        },
+        {
+          "key": "ABYSSAL_DRAIN",
+          "id": 3641
+        },
+        {
+          "key": "CARVE_AND_SPIT",
+          "id": 3643
+        },
+        {
+          "key": "BLOODSPILLER",
+          "id": 7392
+        },
+        {
+          "key": "QUIETUS",
+          "id": 7391
+        },
+        {
+          "key": "DARK_MISSIONARY",
+          "id": 16471
+        },
+        {
+          "key": "DELIRIUM",
+          "id": 7390
+        },
+        {
+          "key": "THE_BLACKEST_NIGHT",
+          "id": 7393
+        },
+        {
+          "key": "THE_BLACKEST_NIGHT_POP",
+          "id": null
+        },
+        {
+          "key": "FLOOD_OF_SHADOW",
+          "id": 16469
+        },
+        {
+          "key": "EDGE_OF_SHADOW",
+          "id": 16470
+        },
+        {
+          "key": "LIVING_SHADOW",
+          "id": 16472
+        },
+        {
+          "key": "OBLATION",
+          "id": 25754
+        },
+        {
+          "key": "SALT_AND_DARKNESS",
+          "id": 25755
+        },
+        {
+          "key": "SHADOWBRINGER",
+          "id": 25757
+        },
+        {
+          "key": "SHADOWED_VIGIL",
+          "id": 36927
+        },
+        {
+          "key": "SCARLET_DELIRIUM",
+          "id": 36928
+        },
+        {
+          "key": "COMEUPPANCE",
+          "id": 36929
+        },
+        {
+          "key": "TORCLEAVER",
+          "id": 36930
+        },
+        {
+          "key": "IMPALEMENT",
+          "id": 36931
+        },
+        {
+          "key": "DISESTEEM",
+          "id": 36932
+        },
+        {
+          "key": "ABYSSAL_DRAIN_PET",
+          "id": 17904
+        },
+        {
+          "key": "SHADOWSTRIDE_PET",
+          "id": 38512
+        },
+        {
+          "key": "SHADOWBRINGER_PET",
+          "id": 25881
+        },
+        {
+          "key": "EDGE_OF_SHADOW_PET",
+          "id": 17908
+        },
+        {
+          "key": "FLOOD_OF_SHADOW_PET",
+          "id": null
+        },
+        {
+          "key": "BLOODSPILLER_PET",
+          "id": 17909
+        },
+        {
+          "key": "CARVE_AND_SPIT_PET",
+          "id": 17915
+        },
+        {
+          "key": "DISESTEEM_PET",
+          "id": 36933
+        }
+      ]
+    },
+    {
+      "job": "GNB",
+      "actions": [
+        {
+          "key": "LIGHTNING_SHOT",
+          "id": 16143
+        },
+        {
+          "key": "KEEN_EDGE",
+          "id": 16137
+        },
+        {
+          "key": "BRUTAL_SHELL",
+          "id": 16139
+        },
+        {
+          "key": "SOLID_BARREL",
+          "id": 16145
+        },
+        {
+          "key": "DEMON_SLICE",
+          "id": 16141
+        },
+        {
+          "key": "DEMON_SLAUGHTER",
+          "id": 16149
+        },
+        {
+          "key": "BURST_STRIKE",
+          "id": 16162
+        },
+        {
+          "key": "FATED_CIRCLE",
+          "id": 16163
+        },
+        {
+          "key": "BLOODFEST",
+          "id": 16164
+        },
+        {
+          "key": "NO_MERCY",
+          "id": 16138
+        },
+        {
+          "key": "SONIC_BREAK",
+          "id": 16153
+        },
+        {
+          "key": "GNASHING_FANG",
+          "id": 16146
+        },
+        {
+          "key": "SAVAGE_CLAW",
+          "id": 16147
+        },
+        {
+          "key": "WICKED_TALON",
+          "id": 16150
+        },
+        {
+          "key": "DOUBLE_DOWN",
+          "id": 25760
+        },
+        {
+          "key": "REIGN_OF_BEASTS",
+          "id": 36937
+        },
+        {
+          "key": "NOBLE_BLOOD",
+          "id": 36938
+        },
+        {
+          "key": "LION_HEART",
+          "id": 36939
+        },
+        {
+          "key": "CONTINUATION",
+          "id": 16155
+        },
+        {
+          "key": "HYPERVELOCITY",
+          "id": 25759
+        },
+        {
+          "key": "FATED_BRAND",
+          "id": 36936
+        },
+        {
+          "key": "JUGULAR_RIP",
+          "id": 16156
+        },
+        {
+          "key": "ABDOMEN_TEAR",
+          "id": 16157
+        },
+        {
+          "key": "EYE_GOUGE",
+          "id": 16158
+        },
+        {
+          "key": "DANGER_ZONE",
+          "id": 16144
+        },
+        {
+          "key": "BLASTING_ZONE",
+          "id": 16165
+        },
+        {
+          "key": "BOW_SHOCK",
+          "id": 16159
+        },
+        {
+          "key": "TRAJECTORY",
+          "id": 36934
+        },
+        {
+          "key": "HEART_OF_STONE",
+          "id": 16161
+        },
+        {
+          "key": "HEART_OF_CORUNDUM",
+          "id": 25758
+        },
+        {
+          "key": "SUPERBOLIDE",
+          "id": 16152
+        },
+        {
+          "key": "CAMOUFLAGE",
+          "id": 16140
+        },
+        {
+          "key": "NEBULA",
+          "id": 16148
+        },
+        {
+          "key": "GREAT_NEBULA",
+          "id": 36935
+        },
+        {
+          "key": "HEART_OF_LIGHT",
+          "id": 16160
+        },
+        {
+          "key": "AURORA",
+          "id": 16151
+        },
+        {
+          "key": "ROYAL_GUARD",
+          "id": 16142
+        },
+        {
+          "key": "RELEASE_ROYAL_GUARD",
+          "id": 32068
+        }
+      ]
+    },
+    {
+      "job": "WHM",
+      "actions": [
+        {
+          "key": "CURE",
+          "id": 120
+        },
+        {
+          "key": "MEDICA",
+          "id": 124
+        },
+        {
+          "key": "RAISE",
+          "id": 125
+        },
+        {
+          "key": "CURE_II",
+          "id": 135
+        },
+        {
+          "key": "PRESENCE_OF_MIND",
+          "id": 136
+        },
+        {
+          "key": "REGEN",
+          "id": 137
+        },
+        {
+          "key": "CURE_III",
+          "id": 131
+        },
+        {
+          "key": "AETHERIAL_SHIFT",
+          "id": 37008
+        },
+        {
+          "key": "HOLY",
+          "id": 139
+        },
+        {
+          "key": "AERO_II",
+          "id": 132
+        },
+        {
+          "key": "MEDICA_II",
+          "id": 133
+        },
+        {
+          "key": "BENEDICTION",
+          "id": 140
+        },
+        {
+          "key": "AFFLATUS_SOLACE",
+          "id": 16531
+        },
+        {
+          "key": "ASYLUM",
+          "id": 3569
+        },
+        {
+          "key": "ASSIZE",
+          "id": 3571
+        },
+        {
+          "key": "THIN_AIR",
+          "id": 7430
+        },
+        {
+          "key": "TETRAGRAMMATON",
+          "id": 3570
+        },
+        {
+          "key": "STONE_IV",
+          "id": 7431
+        },
+        {
+          "key": "DIVINE_BENISON",
+          "id": 7432
+        },
+        {
+          "key": "PLENARY_INDULGENCE",
+          "id": 7433
+        },
+        {
+          "key": "DIA",
+          "id": 16532
+        },
+        {
+          "key": "GLARE",
+          "id": 16533
+        },
+        {
+          "key": "AFFLATUS_MISERY",
+          "id": 16535
+        },
+        {
+          "key": "AFFLATUS_RAPTURE",
+          "id": 16534
+        },
+        {
+          "key": "TEMPERANCE",
+          "id": 16536
+        },
+        {
+          "key": "GLARE_III",
+          "id": 25859
+        },
+        {
+          "key": "HOLY_III",
+          "id": 25860
+        },
+        {
+          "key": "AQUAVEIL",
+          "id": 25861
+        },
+        {
+          "key": "LITURGY_OF_THE_BELL",
+          "id": 25862
+        },
+        {
+          "key": "LITURGY_POP",
+          "id": null
+        },
+        {
+          "key": "LITURGY_TRIGGER",
+          "id": null
+        },
+        {
+          "key": "GLARE_IV",
+          "id": 37009
+        },
+        {
+          "key": "MEDICA_III",
+          "id": 37010
+        },
+        {
+          "key": "DIVINE_CARESS",
+          "id": 37011
+        }
+      ]
+    },
+    {
+      "job": "SCH",
+      "actions": [
+        {
+          "key": "PHYSICK",
+          "id": 190
+        },
+        {
+          "key": "SUMMON_EOS",
+          "id": 17215
+        },
+        {
+          "key": "RESURRECTION",
+          "id": 173
+        },
+        {
+          "key": "WHISPERING_DAWN",
+          "id": 16537
+        },
+        {
+          "key": "BIO_II",
+          "id": 17865
+        },
+        {
+          "key": "ADLOQUIUM",
+          "id": 185
+        },
+        {
+          "key": "SUCCOR",
+          "id": 186
+        },
+        {
+          "key": "RUIN_II",
+          "id": 17870
+        },
+        {
+          "key": "FEY_ILLUMINATION",
+          "id": 16538
+        },
+        {
+          "key": "AETHERFLOW",
+          "id": 166
+        },
+        {
+          "key": "ENERGY_DRAIN",
+          "id": 167
+        },
+        {
+          "key": "LUSTRATE",
+          "id": 189
+        },
+        {
+          "key": "ART_OF_WAR",
+          "id": 16539
+        },
+        {
+          "key": "SACRED_SOIL",
+          "id": 188
+        },
+        {
+          "key": "INDOMITABILITY",
+          "id": 3583
+        },
+        {
+          "key": "DEPLOYMENT_TACTICS",
+          "id": 3585
+        },
+        {
+          "key": "EMERGENCY_TACTICS",
+          "id": 3586
+        },
+        {
+          "key": "DISSIPATION",
+          "id": 3587
+        },
+        {
+          "key": "EXCOGITATION",
+          "id": 7434
+        },
+        {
+          "key": "BROIL_II",
+          "id": 7435
+        },
+        {
+          "key": "CHAIN_STRATAGEM",
+          "id": 7436
+        },
+        {
+          "key": "AETHERPACT",
+          "id": 7437
+        },
+        {
+          "key": "DISSOLVE_UNION",
+          "id": 7869
+        },
+        {
+          "key": "BIOLYSIS",
+          "id": 16540
+        },
+        {
+          "key": "BROIL_III",
+          "id": 16541
+        },
+        {
+          "key": "RECITATION",
+          "id": 16542
+        },
+        {
+          "key": "FEY_BLESSING",
+          "id": 16543
+        },
+        {
+          "key": "SUMMON_SERAPH",
+          "id": 16545
+        },
+        {
+          "key": "CONSOLATION",
+          "id": 16546
+        },
+        {
+          "key": "BROIL_IV",
+          "id": 25865
+        },
+        {
+          "key": "ART_OF_WAR_II",
+          "id": 25866
+        },
+        {
+          "key": "PROTRACTION",
+          "id": 25867
+        },
+        {
+          "key": "EXPEDIENT",
+          "id": 25868
+        },
+        {
+          "key": "BANEFUL_IMPACTION",
+          "id": 37012
+        },
+        {
+          "key": "CONCITATION",
+          "id": 37013
+        },
+        {
+          "key": "SERAPHISM",
+          "id": 37014
+        },
+        {
+          "key": "MANIFESTATION",
+          "id": 37015
+        },
+        {
+          "key": "ACCESSION",
+          "id": 37016
+        },
+        {
+          "key": "ANGELS_WHISPER",
+          "id": null
+        }
+      ]
+    },
+    {
+      "job": "AST",
+      "actions": [
+        {
+          "key": "BENEFIC",
+          "id": 3594
+        },
+        {
+          "key": "LIGHTSPEED",
+          "id": 3606
+        },
+        {
+          "key": "HELIOS",
+          "id": 3600
+        },
+        {
+          "key": "ASCEND",
+          "id": 3603
+        },
+        {
+          "key": "ESSENTIAL_DIGNITY",
+          "id": 3614
+        },
+        {
+          "key": "BENEFIC_II",
+          "id": 3610
+        },
+        {
+          "key": "ASTRAL_DRAW",
+          "id": 37017
+        },
+        {
+          "key": "UMBRAL_DRAW",
+          "id": 37018
+        },
+        {
+          "key": "PLAY_I",
+          "id": 37019
+        },
+        {
+          "key": "PLAY_II",
+          "id": 37020
+        },
+        {
+          "key": "PLAY_III",
+          "id": 37021
+        },
+        {
+          "key": "ASPECTED_BENEFIC",
+          "id": 3595
+        },
+        {
+          "key": "ASPECTED_HELIOS",
+          "id": 3601
+        },
+        {
+          "key": "GRAVITY",
+          "id": 3615
+        },
+        {
+          "key": "COMBUST_II",
+          "id": 3608
+        },
+        {
+          "key": "SYNASTRY",
+          "id": 3612
+        },
+        {
+          "key": "DIVINATION",
+          "id": 16552
+        },
+        {
+          "key": "COLLECTIVE_UNCONSCIOUS",
+          "id": 3613
+        },
+        {
+          "key": "CELESTIAL_OPPOSITION",
+          "id": 16553
+        },
+        {
+          "key": "EARTHLY_STAR",
+          "id": 7439
+        },
+        {
+          "key": "STELLAR_DETONATION",
+          "id": 8324
+        },
+        {
+          "key": "MALEFIC_III",
+          "id": 7442
+        },
+        {
+          "key": "MINOR_ARCANA",
+          "id": 37022
+        },
+        {
+          "key": "COMBUST_III",
+          "id": 16554
+        },
+        {
+          "key": "MALEFIC_IV",
+          "id": 16555
+        },
+        {
+          "key": "CELESTIAL_INTERSECTION",
+          "id": 16556
+        },
+        {
+          "key": "HOROSCOPE",
+          "id": 16557
+        },
+        {
+          "key": "HOROSCOPE_RECAST",
+          "id": 16558
+        },
+        {
+          "key": "NEUTRAL_SECT",
+          "id": 16559
+        },
+        {
+          "key": "FALL_MALEFIC",
+          "id": 25871
+        },
+        {
+          "key": "GRAVITY_II",
+          "id": 25872
+        },
+        {
+          "key": "EXALTATION",
+          "id": 25873
+        },
+        {
+          "key": "MACROCOSMOS",
+          "id": 25874
+        },
+        {
+          "key": "MICROCOSMOS",
+          "id": 25875
+        },
+        {
+          "key": "ORACLE",
+          "id": 37029
+        },
+        {
+          "key": "HELIOS_CONJUNCTION",
+          "id": 37030
+        },
+        {
+          "key": "SUN_SIGN",
+          "id": 37031
+        },
+        {
+          "key": "THE_BALANCE",
+          "id": 37023
+        },
+        {
+          "key": "THE_ARROW",
+          "id": 37024
+        },
+        {
+          "key": "THE_SPIRE",
+          "id": 37025
+        },
+        {
+          "key": "THE_SPEAR",
+          "id": 37026
+        },
+        {
+          "key": "THE_BOLE",
+          "id": 37027
+        },
+        {
+          "key": "THE_EWER",
+          "id": 37028
+        },
+        {
+          "key": "LORD_OF_CROWNS",
+          "id": 7444
+        },
+        {
+          "key": "LADY_OF_CROWNS",
+          "id": 7445
+        }
+      ]
+    },
+    {
+      "job": "SGE",
+      "actions": [
+        {
+          "key": "DIAGNOSIS",
+          "id": 24284
+        },
+        {
+          "key": "EUKRASIAN_DIAGNOSIS",
+          "id": 24291
+        },
+        {
+          "key": "EUKRASIAN_DIAGNOSIS_POP",
+          "id": null
+        },
+        {
+          "key": "HAIMA",
+          "id": 24305
+        },
+        {
+          "key": "HAIMA_POP",
+          "id": null
+        },
+        {
+          "key": "EGEIRO",
+          "id": 24287
+        },
+        {
+          "key": "PROGNOSIS",
+          "id": 24286
+        },
+        {
+          "key": "EUKRASIAN_PROGNOSIS",
+          "id": 24292
+        },
+        {
+          "key": "EUKRASIAN_PROGNOSIS_II",
+          "id": 37034
+        },
+        {
+          "key": "EUKRASIAN_PROGNOSIS_POP",
+          "id": null
+        },
+        {
+          "key": "EUKRASIAN_PROGNOSIS_II_POP",
+          "id": null
+        },
+        {
+          "key": "PANHAIMA",
+          "id": 24311
+        },
+        {
+          "key": "PANHAIMA_POP",
+          "id": null
+        },
+        {
+          "key": "PHYSIS_II",
+          "id": 24302
+        },
+        {
+          "key": "HOLOS",
+          "id": 24310
+        },
+        {
+          "key": "PEPSIS",
+          "id": 24301
+        },
+        {
+          "key": "KARDIA",
+          "id": 24285
+        },
+        {
+          "key": "EUKRASIA",
+          "id": 24290
+        },
+        {
+          "key": "SOTERIA",
+          "id": 24294
+        },
+        {
+          "key": "ICARUS",
+          "id": 24295
+        },
+        {
+          "key": "ZOE",
+          "id": 24300
+        },
+        {
+          "key": "KRASIS",
+          "id": 24317
+        },
+        {
+          "key": "PHILOSOPHIA",
+          "id": 37035
+        },
+        {
+          "key": "RHIZOMATA",
+          "id": 24309
+        },
+        {
+          "key": "DRUOCHOLE",
+          "id": 24296
+        },
+        {
+          "key": "IXOCHOLE",
+          "id": 24299
+        },
+        {
+          "key": "KERACHOLE",
+          "id": 24298
+        },
+        {
+          "key": "TAUROCHOLE",
+          "id": 24303
+        },
+        {
+          "key": "DOSIS",
+          "id": 24283
+        },
+        {
+          "key": "DOSIS_II",
+          "id": 24306
+        },
+        {
+          "key": "DOSIS_III",
+          "id": 24312
+        },
+        {
+          "key": "EUKRASIAN_DOSIS",
+          "id": 24293
+        },
+        {
+          "key": "EUKRASIAN_DOSIS_II",
+          "id": 24308
+        },
+        {
+          "key": "EUKRASIAN_DOSIS_III",
+          "id": 24314
+        },
+        {
+          "key": "TOXIKON",
+          "id": 24304
+        },
+        {
+          "key": "TOXIKON_II",
+          "id": 24316
+        },
+        {
+          "key": "DYSKRASIA",
+          "id": 24297
+        },
+        {
+          "key": "DYSKRASIA_II",
+          "id": 24315
+        },
+        {
+          "key": "EUKRASIAN_DYSKRASIA",
+          "id": 37032
+        },
+        {
+          "key": "PHLEGMA",
+          "id": 24289
+        },
+        {
+          "key": "PHLEGMA_II",
+          "id": 24307
+        },
+        {
+          "key": "PHLEGMA_III",
+          "id": 24313
+        },
+        {
+          "key": "PSYCHE",
+          "id": 37033
+        },
+        {
+          "key": "PNEUMA",
+          "id": 24318
+        }
+      ]
+    },
+    {
+      "job": "MNK",
+      "actions": [
+        {
+          "key": "BOOTSHINE",
+          "id": 53
+        },
+        {
+          "key": "TRUE_STRIKE",
+          "id": 54
+        },
+        {
+          "key": "SNAP_PUNCH",
+          "id": 56
+        },
+        {
+          "key": "TWIN_SNAKES",
+          "id": 61
+        },
+        {
+          "key": "ARM_OF_THE_DESTROYER",
+          "id": 62
+        },
+        {
+          "key": "DEMOLISH",
+          "id": 66
+        },
+        {
+          "key": "ROCKBREAKER",
+          "id": 70
+        },
+        {
+          "key": "THUNDERCLAP",
+          "id": 25762
+        },
+        {
+          "key": "HOWLING_FIST",
+          "id": 25763
+        },
+        {
+          "key": "MANTRA",
+          "id": 65
+        },
+        {
+          "key": "FOUR_POINT_FURY",
+          "id": 16473
+        },
+        {
+          "key": "DRAGON_KICK",
+          "id": 74
+        },
+        {
+          "key": "PERFECT_BALANCE",
+          "id": 69
+        },
+        {
+          "key": "FORM_SHIFT",
+          "id": 4262
+        },
+        {
+          "key": "FORBIDDEN_MEDITATION",
+          "id": 36942
+        },
+        {
+          "key": "THE_FORBIDDEN_CHAKRA",
+          "id": 3547
+        },
+        {
+          "key": "MASTERFUL_BLITZ",
+          "id": 25764
+        },
+        {
+          "key": "TORNADO_KICK",
+          "id": 3543
+        },
+        {
+          "key": "ELIXIR_FIELD",
+          "id": 3545
+        },
+        {
+          "key": "CELESTIAL_REVOLUTION",
+          "id": 25765
+        },
+        {
+          "key": "FLINT_STRIKE",
+          "id": 25882
+        },
+        {
+          "key": "RIDDLE_OF_EARTH",
+          "id": 7394
+        },
+        {
+          "key": "EARTHS_REPLY",
+          "id": 36944
+        },
+        {
+          "key": "RIDDLE_OF_FIRE",
+          "id": 7395
+        },
+        {
+          "key": "BROTHERHOOD",
+          "id": 7396
+        },
+        {
+          "key": "RIDDLE_OF_WIND",
+          "id": 25766
+        },
+        {
+          "key": "INSPIRITED_MEDITATION",
+          "id": 36941
+        },
+        {
+          "key": "ENLIGHTENED_MEDITATION",
+          "id": 36943
+        },
+        {
+          "key": "ENLIGHTENMENT",
+          "id": 16474
+        },
+        {
+          "key": "SIX_SIDED_STAR",
+          "id": 16476
+        },
+        {
+          "key": "SHADOW_OF_THE_DESTROYER",
+          "id": 25767
+        },
+        {
+          "key": "RISING_PHOENIX",
+          "id": 25768
+        },
+        {
+          "key": "PHANTOM_RUSH",
+          "id": 25769
+        },
+        {
+          "key": "LEAPING_OPO",
+          "id": 36945
+        },
+        {
+          "key": "RISING_RAPTOR",
+          "id": 36946
+        },
+        {
+          "key": "POUNCING_COEURL",
+          "id": 36947
+        },
+        {
+          "key": "ELIXIR_BURST",
+          "id": 36948
+        },
+        {
+          "key": "WINDS_REPLY",
+          "id": 36949
+        },
+        {
+          "key": "FIRES_REPLY",
+          "id": 36950
+        }
+      ]
+    },
+    {
+      "job": "DRG",
+      "actions": [
+        {
+          "key": "PIERCING_TALON",
+          "id": 90
+        },
+        {
+          "key": "TRUE_THRUST",
+          "id": 75
+        },
+        {
+          "key": "RAIDEN_THRUST",
+          "id": 16479
+        },
+        {
+          "key": "DISEMBOWEL",
+          "id": 87
+        },
+        {
+          "key": "SPIRAL_BLOW",
+          "id": 36955
+        },
+        {
+          "key": "CHAOS_THRUST",
+          "id": 88
+        },
+        {
+          "key": "CHAOTIC_SPRING",
+          "id": 25772
+        },
+        {
+          "key": "WHEELING_THRUST",
+          "id": 3556
+        },
+        {
+          "key": "VORPAL_THRUST",
+          "id": 78
+        },
+        {
+          "key": "LANCE_BARRAGE",
+          "id": 36954
+        },
+        {
+          "key": "FULL_THRUST",
+          "id": 84
+        },
+        {
+          "key": "HEAVENS_THRUST",
+          "id": 25771
+        },
+        {
+          "key": "FANG_AND_CLAW",
+          "id": 3554
+        },
+        {
+          "key": "DRAKESBANE",
+          "id": 36952
+        },
+        {
+          "key": "DOOM_SPIKE",
+          "id": 86
+        },
+        {
+          "key": "DRACONIAN_FURY",
+          "id": 25770
+        },
+        {
+          "key": "SONIC_THRUST",
+          "id": 7397
+        },
+        {
+          "key": "COERTHAN_TORMENT",
+          "id": 16477
+        },
+        {
+          "key": "LIFE_SURGE",
+          "id": 83
+        },
+        {
+          "key": "LANCE_CHARGE",
+          "id": 85
+        },
+        {
+          "key": "JUMP",
+          "id": 92
+        },
+        {
+          "key": "HIGH_JUMP",
+          "id": 16478
+        },
+        {
+          "key": "MIRAGE_DIVE",
+          "id": 7399
+        },
+        {
+          "key": "DRAGONFIRE_DIVE",
+          "id": 96
+        },
+        {
+          "key": "RISE_OF_THE_DRAGON",
+          "id": 36953
+        },
+        {
+          "key": "BATTLE_LITANY",
+          "id": 3557
+        },
+        {
+          "key": "WYRMWIND_THRUST",
+          "id": 25773
+        },
+        {
+          "key": "GEIRSKOGUL",
+          "id": 3555
+        },
+        {
+          "key": "NASTROND",
+          "id": 7400
+        },
+        {
+          "key": "STARDIVER",
+          "id": 16480
+        },
+        {
+          "key": "STARCROSS",
+          "id": 36956
+        },
+        {
+          "key": "ELUSIVE_JUMP",
+          "id": 94
+        },
+        {
+          "key": "WINGED_GLIDE",
+          "id": 36951
+        }
+      ]
+    },
+    {
+      "job": "NIN",
+      "actions": [
+        {
+          "key": "SPINNING_EDGE",
+          "id": 2240
+        },
+        {
+          "key": "SHADE_SHIFT",
+          "id": 2241
+        },
+        {
+          "key": "GUST_SLASH",
+          "id": 2242
+        },
+        {
+          "key": "HIDE",
+          "id": 2245
+        },
+        {
+          "key": "THROWING_DAGGER",
+          "id": 2247
+        },
+        {
+          "key": "TRICK_ATTACK",
+          "id": 2258
+        },
+        {
+          "key": "AEOLIAN_EDGE",
+          "id": 2255
+        },
+        {
+          "key": "TEN",
+          "id": 2259
+        },
+        {
+          "key": "NINJUTSU",
+          "id": 2260
+        },
+        {
+          "key": "CHI",
+          "id": 2261
+        },
+        {
+          "key": "DEATH_BLOSSOM",
+          "id": 2254
+        },
+        {
+          "key": "SHUKUCHI",
+          "id": 2262
+        },
+        {
+          "key": "JIN",
+          "id": 2263
+        },
+        {
+          "key": "KASSATSU",
+          "id": 2264
+        },
+        {
+          "key": "HAKKE_MUJINSATSU",
+          "id": 16488
+        },
+        {
+          "key": "ARMOR_CRUSH",
+          "id": 3563
+        },
+        {
+          "key": "DREAM_WITHIN_A_DREAM",
+          "id": 3566
+        },
+        {
+          "key": "HELLFROG_MEDIUM",
+          "id": 7401
+        },
+        {
+          "key": "DOKUMORI",
+          "id": 36957
+        },
+        {
+          "key": "BHAVACAKRA",
+          "id": 7402
+        },
+        {
+          "key": "TEN_CHI_JIN",
+          "id": 7403
+        },
+        {
+          "key": "MEISUI",
+          "id": 16489
+        },
+        {
+          "key": "BUNSHIN",
+          "id": 16493
+        },
+        {
+          "key": "PHANTOM_KAMAITACHI",
+          "id": 25774
+        },
+        {
+          "key": "FORKED_RAIJU",
+          "id": 25777
+        },
+        {
+          "key": "FLEETING_RAIJU",
+          "id": 25778
+        },
+        {
+          "key": "KUNAIS_BANE",
+          "id": 36958
+        },
+        {
+          "key": "DEATHFROG_MEDIUM",
+          "id": 36959
+        },
+        {
+          "key": "ZESHO_MEPPO",
+          "id": 36960
+        },
+        {
+          "key": "TENRI_JINDO",
+          "id": 36961
+        },
+        {
+          "key": "KATON",
+          "id": 2266
+        },
+        {
+          "key": "RAITON",
+          "id": 2267
+        },
+        {
+          "key": "HYOTON",
+          "id": 2268
+        },
+        {
+          "key": "HUTON",
+          "id": 2269
+        },
+        {
+          "key": "DOTON",
+          "id": 2270
+        },
+        {
+          "key": "SUITON",
+          "id": 2271
+        },
+        {
+          "key": "GOKA_MEKKYAKU",
+          "id": 16491
+        },
+        {
+          "key": "HYOSHO_RANRYU",
+          "id": 16492
+        },
+        {
+          "key": "RABBIT_MEDIUM",
+          "id": 2272
+        },
+        {
+          "key": "FUMA_SHURIKEN",
+          "id": 2265
+        },
+        {
+          "key": "FUMA_SHURIKEN_TEN",
+          "id": 18873
+        },
+        {
+          "key": "FUMA_SHURIKEN_CHI",
+          "id": 18874
+        },
+        {
+          "key": "FUMA_SHURIKEN_JIN",
+          "id": 18875
+        },
+        {
+          "key": "KATON_TEN",
+          "id": 18876
+        },
+        {
+          "key": "RAITON_CHI",
+          "id": 18877
+        },
+        {
+          "key": "HYOTON_JIN",
+          "id": 18878
+        },
+        {
+          "key": "HUTON_TEN",
+          "id": 18879
+        },
+        {
+          "key": "DOTON_CHI",
+          "id": 18880
+        },
+        {
+          "key": "SUITON_JIN",
+          "id": 18881
+        }
+      ]
+    },
+    {
+      "job": "SAM",
+      "actions": [
+        {
+          "key": "ENPI",
+          "id": 7486
+        },
+        {
+          "key": "HAKAZE",
+          "id": 7477
+        },
+        {
+          "key": "GYOFU",
+          "id": 36963
+        },
+        {
+          "key": "YUKIKAZE",
+          "id": 7480
+        },
+        {
+          "key": "JINPU",
+          "id": 7478
+        },
+        {
+          "key": "GEKKO",
+          "id": 7481
+        },
+        {
+          "key": "SHIFU",
+          "id": 7479
+        },
+        {
+          "key": "KASHA",
+          "id": 7482
+        },
+        {
+          "key": "FUGA",
+          "id": 7483
+        },
+        {
+          "key": "FUKO",
+          "id": 25780
+        },
+        {
+          "key": "MANGETSU",
+          "id": 7484
+        },
+        {
+          "key": "OKA",
+          "id": 7485
+        },
+        {
+          "key": "MEIKYO_SHISUI",
+          "id": 7499
+        },
+        {
+          "key": "IKISHOTEN",
+          "id": 16482
+        },
+        {
+          "key": "HISSATSU_SHINTEN",
+          "id": 7490
+        },
+        {
+          "key": "HISSATSU_KYUTEN",
+          "id": 7491
+        },
+        {
+          "key": "HISSATSU_GYOTEN",
+          "id": 7492
+        },
+        {
+          "key": "HISSATSU_YATEN",
+          "id": 7493
+        },
+        {
+          "key": "HISSATSU_SENEI",
+          "id": 16481
+        },
+        {
+          "key": "HISSATSU_GUREN",
+          "id": 7496
+        },
+        {
+          "key": "HAGAKURE",
+          "id": 7495
+        },
+        {
+          "key": "IAIJUTSU",
+          "id": 7867
+        },
+        {
+          "key": "TSUBAME_GAESHI",
+          "id": 16483
+        },
+        {
+          "key": "SHOHA",
+          "id": 16487
+        },
+        {
+          "key": "THIRD_EYE",
+          "id": 7498
+        },
+        {
+          "key": "TENGENTSU",
+          "id": 36962
+        },
+        {
+          "key": "OGI_NAMIKIRI",
+          "id": 25781
+        },
+        {
+          "key": "KAESHI_NAMIKIRI",
+          "id": 25782
+        },
+        {
+          "key": "ZANSHIN",
+          "id": 36964
+        },
+        {
+          "key": "MEDITATE",
+          "id": 7497
+        },
+        {
+          "key": "HIGANBANA",
+          "id": 7489
+        },
+        {
+          "key": "TENKA_GOKEN",
+          "id": 7488
+        },
+        {
+          "key": "KAESHI_GOKEN",
+          "id": 16485
+        },
+        {
+          "key": "TENDO_GOKEN",
+          "id": 36965
+        },
+        {
+          "key": "TENDO_KAESHI_GOKEN",
+          "id": 36967
+        },
+        {
+          "key": "MIDARE_SETSUGEKKA",
+          "id": 7487
+        },
+        {
+          "key": "KAESHI_SETSUGEKKA",
+          "id": 16486
+        },
+        {
+          "key": "TENDO_SETSUGEKKA",
+          "id": 36966
+        },
+        {
+          "key": "TENDO_KAESHI_SETSUGEKKA",
+          "id": 36968
+        },
+        {
+          "key": "THIRD_EYE_POP",
+          "id": null
+        },
+        {
+          "key": "TENGENTSU_POP",
+          "id": null
+        }
+      ]
+    },
+    {
+      "job": "RPR",
+      "actions": [
+        {
+          "key": "SLICE",
+          "id": 24373
+        },
+        {
+          "key": "WAXING_SLICE",
+          "id": 24374
+        },
+        {
+          "key": "INFERNAL_SLICE",
+          "id": 24375
+        },
+        {
+          "key": "SHADOW_OF_DEATH",
+          "id": 24378
+        },
+        {
+          "key": "SOUL_SLICE",
+          "id": 24380
+        },
+        {
+          "key": "GIBBET",
+          "id": 24382
+        },
+        {
+          "key": "GALLOWS",
+          "id": 24383
+        },
+        {
+          "key": "EXECUTIONERS_GIBBET",
+          "id": 36970
+        },
+        {
+          "key": "EXECUTIONERS_GALLOWS",
+          "id": 36971
+        },
+        {
+          "key": "VOID_REAPING",
+          "id": 24395
+        },
+        {
+          "key": "CROSS_REAPING",
+          "id": 24396
+        },
+        {
+          "key": "PLENTIFUL_HARVEST",
+          "id": 24385
+        },
+        {
+          "key": "HARVEST_MOON",
+          "id": 24388
+        },
+        {
+          "key": "COMMUNIO",
+          "id": 24398
+        },
+        {
+          "key": "PERFECTIO",
+          "id": 36973
+        },
+        {
+          "key": "SOULSOW",
+          "id": 24387
+        },
+        {
+          "key": "HARPE",
+          "id": 24386
+        },
+        {
+          "key": "BLOOD_STALK",
+          "id": 24389
+        },
+        {
+          "key": "UNVEILED_GIBBET",
+          "id": 24390
+        },
+        {
+          "key": "UNVEILED_GALLOWS",
+          "id": 24391
+        },
+        {
+          "key": "LEMURES_SLICE",
+          "id": 24399
+        },
+        {
+          "key": "SACRIFICIUM",
+          "id": 36969
+        },
+        {
+          "key": "ARCANE_CIRCLE",
+          "id": 24405
+        },
+        {
+          "key": "GLUTTONY",
+          "id": 24393
+        },
+        {
+          "key": "ENSHROUD",
+          "id": 24394
+        },
+        {
+          "key": "SPINNING_SCYTHE",
+          "id": 24376
+        },
+        {
+          "key": "NIGHTMARE_SCYTHE",
+          "id": 24377
+        },
+        {
+          "key": "WHORL_OF_DEATH",
+          "id": 24379
+        },
+        {
+          "key": "SOUL_SCYTHE",
+          "id": 24381
+        },
+        {
+          "key": "GUILLOTINE",
+          "id": 24384
+        },
+        {
+          "key": "EXECUTIONERS_GUILLOTINE",
+          "id": 36972
+        },
+        {
+          "key": "GRIM_REAPING",
+          "id": 24397
+        },
+        {
+          "key": "GRIM_SWATHE",
+          "id": 24392
+        },
+        {
+          "key": "LEMURES_SCYTHE",
+          "id": 24400
+        },
+        {
+          "key": "ARCANE_CREST",
+          "id": 24404
+        },
+        {
+          "key": "ARCANE_CREST_POP",
+          "id": null
+        },
+        {
+          "key": "HELLS_INGRESS",
+          "id": 24401
+        },
+        {
+          "key": "HELLS_EGRESS",
+          "id": 24402
+        },
+        {
+          "key": "REGRESS",
+          "id": 24403
+        },
+        {
+          "key": "GAIN_SOUL_GAUGE",
+          "id": null
+        }
+      ]
+    },
+    {
+      "job": "VPR",
+      "actions": [
+        {
+          "key": "STEEL_FANGS",
+          "id": 34606
+        },
+        {
+          "key": "HUNTERS_STING",
+          "id": 34608
+        },
+        {
+          "key": "REAVING_FANGS",
+          "id": 34607
+        },
+        {
+          "key": "WRITHING_SNAP",
+          "id": 34632
+        },
+        {
+          "key": "SWIFTSKINS_STING",
+          "id": 34609
+        },
+        {
+          "key": "STEEL_MAW",
+          "id": 34614
+        },
+        {
+          "key": "FLANKSTING_STRIKE",
+          "id": 34610
+        },
+        {
+          "key": "FLANKSBANE_FANG",
+          "id": 34611
+        },
+        {
+          "key": "HINDSTING_STRIKE",
+          "id": 34612
+        },
+        {
+          "key": "HINDSBANE_FANG",
+          "id": 34613
+        },
+        {
+          "key": "REAVING_MAW",
+          "id": 34615
+        },
+        {
+          "key": "SLITHER",
+          "id": 34646
+        },
+        {
+          "key": "HUNTERS_BITE",
+          "id": 34616
+        },
+        {
+          "key": "SWIFTSKINS_BITE",
+          "id": 34617
+        },
+        {
+          "key": "JAGGED_MAW",
+          "id": 34618
+        },
+        {
+          "key": "BLOODIED_MAW",
+          "id": 34619
+        },
+        {
+          "key": "SERPENTS_TAIL",
+          "id": 35920
+        },
+        {
+          "key": "DEATH_RATTLE",
+          "id": 34634
+        },
+        {
+          "key": "LAST_LASH",
+          "id": 34635
+        },
+        {
+          "key": "VICEWINDER",
+          "id": 34620
+        },
+        {
+          "key": "HUNTERS_COIL",
+          "id": 34621
+        },
+        {
+          "key": "SWIFTSKINS_COIL",
+          "id": 34622
+        },
+        {
+          "key": "VICEPIT",
+          "id": 34623
+        },
+        {
+          "key": "HUNTERS_DEN",
+          "id": 34624
+        },
+        {
+          "key": "SWIFTSKINS_DEN",
+          "id": 34625
+        },
+        {
+          "key": "TWINFANG",
+          "id": 35921
+        },
+        {
+          "key": "TWINBLOOD",
+          "id": 35922
+        },
+        {
+          "key": "TWINFANG_BITE",
+          "id": 34636
+        },
+        {
+          "key": "TWINBLOOD_BITE",
+          "id": 34637
+        },
+        {
+          "key": "TWINFANG_THRESH",
+          "id": 34638
+        },
+        {
+          "key": "TWINBLOOD_THRESH",
+          "id": 34639
+        },
+        {
+          "key": "UNCOILED_FURY",
+          "id": 34633
+        },
+        {
+          "key": "SERPENTS_IRE",
+          "id": 34647
+        },
+        {
+          "key": "REAWAKEN",
+          "id": 34626
+        },
+        {
+          "key": "FIRST_GENERATION",
+          "id": 34627
+        },
+        {
+          "key": "SECOND_GENERATION",
+          "id": 34628
+        },
+        {
+          "key": "THIRD_GENERATION",
+          "id": 34629
+        },
+        {
+          "key": "FOURTH_GENERATION",
+          "id": 34630
+        },
+        {
+          "key": "UNCOILED_TWINFANG",
+          "id": 34644
+        },
+        {
+          "key": "UNCOILED_TWINBLOOD",
+          "id": 34645
+        },
+        {
+          "key": "OUROBOROS",
+          "id": 34631
+        },
+        {
+          "key": "FIRST_LEGACY",
+          "id": 34640
+        },
+        {
+          "key": "SECOND_LEGACY",
+          "id": 34641
+        },
+        {
+          "key": "THIRD_LEGACY",
+          "id": 34642
+        },
+        {
+          "key": "FOURTH_LEGACY",
+          "id": 34643
+        }
+      ]
+    },
+    {
+      "job": "BRD",
+      "actions": [
+        {
+          "key": "HEAVY_SHOT",
+          "id": 97
+        },
+        {
+          "key": "QUICK_NOCK",
+          "id": 100
+        },
+        {
+          "key": "BLOODLETTER",
+          "id": 110
+        },
+        {
+          "key": "BARRAGE",
+          "id": 107
+        },
+        {
+          "key": "RAGING_STRIKES",
+          "id": 101
+        },
+        {
+          "key": "REPELLING_SHOT",
+          "id": 112
+        },
+        {
+          "key": "WIDE_VOLLEY",
+          "id": 36974
+        },
+        {
+          "key": "MAGES_BALLAD",
+          "id": 114
+        },
+        {
+          "key": "ARMYS_PAEON",
+          "id": 116
+        },
+        {
+          "key": "RAIN_OF_DEATH",
+          "id": 117
+        },
+        {
+          "key": "BATTLE_VOICE",
+          "id": 118
+        },
+        {
+          "key": "EMYPREAL_ARROW",
+          "id": 3558
+        },
+        {
+          "key": "WANDERERS_MINUET",
+          "id": 3559
+        },
+        {
+          "key": "IRON_JAWS",
+          "id": 3560
+        },
+        {
+          "key": "WARDENS_PAEAN",
+          "id": 3561
+        },
+        {
+          "key": "SIDEWINDER",
+          "id": 3562
+        },
+        {
+          "key": "PITCH_PERFECT",
+          "id": 7404
+        },
+        {
+          "key": "TROUBADOUR",
+          "id": 7405
+        },
+        {
+          "key": "CAUSTIC_BITE",
+          "id": 7406
+        },
+        {
+          "key": "STORMBITE",
+          "id": 7407
+        },
+        {
+          "key": "NATURES_MINNE",
+          "id": 7408
+        },
+        {
+          "key": "REFULGENT_ARROW",
+          "id": 7409
+        },
+        {
+          "key": "SHADOWBITE",
+          "id": 16494
+        },
+        {
+          "key": "BURST_SHOT",
+          "id": 16495
+        },
+        {
+          "key": "APEX_ARROW",
+          "id": 16496
+        },
+        {
+          "key": "LADONSBITE",
+          "id": 25783
+        },
+        {
+          "key": "BLAST_ARROW",
+          "id": 25784
+        },
+        {
+          "key": "RADIANT_FINALE",
+          "id": 25785
+        },
+        {
+          "key": "HEARTBREAK_SHOT",
+          "id": 36975
+        },
+        {
+          "key": "RESONANT_ARROW",
+          "id": 36976
+        },
+        {
+          "key": "RADIANT_ENCORE",
+          "id": 36977
+        }
+      ]
+    },
+    {
+      "job": "MCH",
+      "actions": [
+        {
+          "key": "HEATED_SPLIT_SHOT",
+          "id": 7411
+        },
+        {
+          "key": "HEATED_SLUG_SHOT",
+          "id": 7412
+        },
+        {
+          "key": "HEATED_CLEAN_SHOT",
+          "id": 7413
+        },
+        {
+          "key": "DRILL",
+          "id": 16498
+        },
+        {
+          "key": "HOT_SHOT",
+          "id": 2872
+        },
+        {
+          "key": "AIR_ANCHOR",
+          "id": 16500
+        },
+        {
+          "key": "CHAIN_SAW",
+          "id": 25788
+        },
+        {
+          "key": "EXCAVATOR",
+          "id": 36981
+        },
+        {
+          "key": "GAUSS_ROUND",
+          "id": 2874
+        },
+        {
+          "key": "DOUBLE_CHECK",
+          "id": 36979
+        },
+        {
+          "key": "RICOCHET",
+          "id": 2890
+        },
+        {
+          "key": "CHECKMATE",
+          "id": 36980
+        },
+        {
+          "key": "BLAZING_SHOT",
+          "id": 36978
+        },
+        {
+          "key": "WILDFIRE",
+          "id": 2878
+        },
+        {
+          "key": "DETONATOR",
+          "id": 16766
+        },
+        {
+          "key": "HYPERCHARGE",
+          "id": 17209
+        },
+        {
+          "key": "ROOK_AUTOTURRET",
+          "id": 2864
+        },
+        {
+          "key": "ROOK_OVERDRIVE",
+          "id": 7415
+        },
+        {
+          "key": "AUTOMATON_QUEEN",
+          "id": 16501
+        },
+        {
+          "key": "QUEEN_OVERDRIVE",
+          "id": 16502
+        },
+        {
+          "key": "BARREL_STABILIZER",
+          "id": 7414
+        },
+        {
+          "key": "REASSEMBLE",
+          "id": 2876
+        },
+        {
+          "key": "FULL_METAL_FIELD",
+          "id": 36982
+        },
+        {
+          "key": "SPREAD_SHOT",
+          "id": 2870
+        },
+        {
+          "key": "SCATTERGUN",
+          "id": 25786
+        },
+        {
+          "key": "AUTO_CROSSBOW",
+          "id": 16497
+        },
+        {
+          "key": "BIOBLASTER",
+          "id": 16499
+        },
+        {
+          "key": "FLAMETHROWER",
+          "id": 7418
+        },
+        {
+          "key": "DISMANTLE",
+          "id": 2887
+        },
+        {
+          "key": "TACTICIAN",
+          "id": 16889
+        },
+        {
+          "key": "VOLLEY_FIRE",
+          "id": 2891
+        },
+        {
+          "key": "ARM_PUNCH",
+          "id": 16504
+        },
+        {
+          "key": "ROOK_OVERLOAD",
+          "id": 7416
+        },
+        {
+          "key": "PILE_BUNKER",
+          "id": 16503
+        },
+        {
+          "key": "CROWNED_COLLIDER",
+          "id": 25787
+        }
+      ]
+    },
+    {
+      "job": "DNC",
+      "actions": [
+        {
+          "key": "STANDARD_FINISH",
+          "id": 16003
+        },
+        {
+          "key": "SINGLE_STANDARD_FINISH",
+          "id": 16191
+        },
+        {
+          "key": "DOUBLE_STANDARD_FINISH",
+          "id": 16192
+        },
+        {
+          "key": "FINISHING_MOVE",
+          "id": 36984
+        },
+        {
+          "key": "LAST_DANCE",
+          "id": 36983
+        },
+        {
+          "key": "TECHNICAL_FINISH",
+          "id": 16004
+        },
+        {
+          "key": "SINGLE_TECHNICAL_FINISH",
+          "id": 16193
+        },
+        {
+          "key": "DOUBLE_TECHNICAL_FINISH",
+          "id": 16194
+        },
+        {
+          "key": "TRIPLE_TECHNICAL_FINISH",
+          "id": 16195
+        },
+        {
+          "key": "QUADRUPLE_TECHNICAL_FINISH",
+          "id": 16196
+        },
+        {
+          "key": "TILLANA",
+          "id": 25790
+        },
+        {
+          "key": "CASCADE",
+          "id": 15989
+        },
+        {
+          "key": "FOUNTAIN",
+          "id": 15990
+        },
+        {
+          "key": "REVERSE_CASCADE",
+          "id": 15991
+        },
+        {
+          "key": "FOUNTAINFALL",
+          "id": 15992
+        },
+        {
+          "key": "WINDMILL",
+          "id": 15993
+        },
+        {
+          "key": "BLADESHOWER",
+          "id": 15994
+        },
+        {
+          "key": "RISING_WINDMILL",
+          "id": 15995
+        },
+        {
+          "key": "BLOODSHOWER",
+          "id": 15996
+        },
+        {
+          "key": "STANDARD_STEP",
+          "id": 15997
+        },
+        {
+          "key": "TECHNICAL_STEP",
+          "id": 15998
+        },
+        {
+          "key": "EMBOITE",
+          "id": 15999
+        },
+        {
+          "key": "ENTRECHAT",
+          "id": 16000
+        },
+        {
+          "key": "JETE",
+          "id": 16001
+        },
+        {
+          "key": "PIROUETTE",
+          "id": 16002
+        },
+        {
+          "key": "SABER_DANCE",
+          "id": 16005
+        },
+        {
+          "key": "DANCE_OF_THE_DAWN",
+          "id": 36985
+        },
+        {
+          "key": "CLOSED_POSITION",
+          "id": 16006
+        },
+        {
+          "key": "FAN_DANCE",
+          "id": 16007
+        },
+        {
+          "key": "FAN_DANCE_II",
+          "id": 16008
+        },
+        {
+          "key": "FAN_DANCE_III",
+          "id": 16009
+        },
+        {
+          "key": "FAN_DANCE_IV",
+          "id": 25791
+        },
+        {
+          "key": "EN_AVANT",
+          "id": 16010
+        },
+        {
+          "key": "DEVILMENT",
+          "id": 16011
+        },
+        {
+          "key": "STARFALL_DANCE",
+          "id": 25792
+        },
+        {
+          "key": "SHIELD_SAMBA",
+          "id": 16012
+        },
+        {
+          "key": "FLOURISH",
+          "id": 16013
+        },
+        {
+          "key": "IMPROVISATION",
+          "id": 16014
+        },
+        {
+          "key": "IMPROVISED_FINISH",
+          "id": 25789
+        },
+        {
+          "key": "CURING_WALTZ",
+          "id": 16015
+        },
+        {
+          "key": "ENDING",
+          "id": 18073
+        }
+      ]
+    },
+    {
+      "job": "BLM",
+      "actions": [
+        {
+          "key": "BLIZZARD",
+          "id": 142
+        },
+        {
+          "key": "FIRE",
+          "id": 141
+        },
+        {
+          "key": "SCATHE",
+          "id": 156
+        },
+        {
+          "key": "BLIZZARD_II",
+          "id": 25793
+        },
+        {
+          "key": "FIRE_II",
+          "id": 147
+        },
+        {
+          "key": "TRANSPOSE",
+          "id": 149
+        },
+        {
+          "key": "THUNDER_III",
+          "id": 153
+        },
+        {
+          "key": "THUNDER_IV",
+          "id": 7420
+        },
+        {
+          "key": "MANAWARD",
+          "id": 157
+        },
+        {
+          "key": "MANAFONT",
+          "id": 158
+        },
+        {
+          "key": "LEY_LINES",
+          "id": 3573
+        },
+        {
+          "key": "FIRE_III",
+          "id": 152
+        },
+        {
+          "key": "BLIZZARD_III",
+          "id": 154
+        },
+        {
+          "key": "FREEZE",
+          "id": 159
+        },
+        {
+          "key": "FLARE",
+          "id": 162
+        },
+        {
+          "key": "BLIZZARD_IV",
+          "id": 3576
+        },
+        {
+          "key": "FIRE_IV",
+          "id": 3577
+        },
+        {
+          "key": "BETWEEN_THE_LINES",
+          "id": 7419
+        },
+        {
+          "key": "AETHERIAL_MANIPULATION",
+          "id": 155
+        },
+        {
+          "key": "TRIPLECAST",
+          "id": 7421
+        },
+        {
+          "key": "FOUL",
+          "id": 7422
+        },
+        {
+          "key": "DESPAIR",
+          "id": 16505
+        },
+        {
+          "key": "UMBRAL_SOUL",
+          "id": 16506
+        },
+        {
+          "key": "XENOGLOSSY",
+          "id": 16507
+        },
+        {
+          "key": "HIGH_FIRE_II",
+          "id": 25794
+        },
+        {
+          "key": "HIGH_BLIZZARD_II",
+          "id": 25795
+        },
+        {
+          "key": "AMPLIFIER",
+          "id": 25796
+        },
+        {
+          "key": "PARADOX",
+          "id": 25797
+        },
+        {
+          "key": "HIGH_THUNDER",
+          "id": 36986
+        },
+        {
+          "key": "HIGH_THUNDER_II",
+          "id": 36987
+        },
+        {
+          "key": "FLARE_STAR",
+          "id": 36989
+        },
+        {
+          "key": "RETRACE",
+          "id": 36988
+        }
+      ]
+    },
+    {
+      "job": "SMN",
+      "actions": [
+        {
+          "key": "SUMMON_CARBUNCLE",
+          "id": 25798
+        },
+        {
+          "key": "RADIANT_AEGIS",
+          "id": 25799
+        },
+        {
+          "key": "PHYSICK",
+          "id": 16230
+        },
+        {
+          "key": "GEMSHINE",
+          "id": 25883
+        },
+        {
+          "key": "FESTER",
+          "id": 181
+        },
+        {
+          "key": "ENERGY_DRAIN",
+          "id": 16508
+        },
+        {
+          "key": "RESURRECTION",
+          "id": 173
+        },
+        {
+          "key": "OUTBURST",
+          "id": 16511
+        },
+        {
+          "key": "PRECIOUS_BRILLIANCE",
+          "id": 25884
+        },
+        {
+          "key": "RUBY_OUTBURST",
+          "id": 25814
+        },
+        {
+          "key": "TOPAZ_OUTBURST",
+          "id": 25815
+        },
+        {
+          "key": "EMERALD_OUTBURST",
+          "id": 25816
+        },
+        {
+          "key": "SUMMON_IFRIT",
+          "id": 25805
+        },
+        {
+          "key": "PAINFLARE",
+          "id": 3578
+        },
+        {
+          "key": "SUMMON_TITAN",
+          "id": 25806
+        },
+        {
+          "key": "SUMMON_GARUDA",
+          "id": 25807
+        },
+        {
+          "key": "ENERGY_SIPHON",
+          "id": 16510
+        },
+        {
+          "key": "RUBY_RUIN_III",
+          "id": 25817
+        },
+        {
+          "key": "TOPAZ_RUIN_III",
+          "id": 25818
+        },
+        {
+          "key": "EMERALD_RUIN_III",
+          "id": 25819
+        },
+        {
+          "key": "RUIN_III",
+          "id": 3579
+        },
+        {
+          "key": "ASTRAL_IMPULSE",
+          "id": 25820
+        },
+        {
+          "key": "ASTRAL_FLARE",
+          "id": 25821
+        },
+        {
+          "key": "ASTRAL_FLOW",
+          "id": 25822
+        },
+        {
+          "key": "DEATHFLARE",
+          "id": 3582
+        },
+        {
+          "key": "RUIN_IV",
+          "id": 7426
+        },
+        {
+          "key": "SEARING_LIGHT",
+          "id": 25801
+        },
+        {
+          "key": "SUMMON_BAHAMUT",
+          "id": 7427
+        },
+        {
+          "key": "ENKINDLE_BAHAMUT",
+          "id": 7429
+        },
+        {
+          "key": "RUBY_RITE",
+          "id": 25823
+        },
+        {
+          "key": "TOPAZ_RITE",
+          "id": 25824
+        },
+        {
+          "key": "EMERALD_RITE",
+          "id": 25825
+        },
+        {
+          "key": "TRI_DISASTER",
+          "id": 25826
+        },
+        {
+          "key": "RUBY_DISASTER",
+          "id": 25827
+        },
+        {
+          "key": "TOPAZ_DISASTER",
+          "id": 25828
+        },
+        {
+          "key": "EMERALD_DISASTER",
+          "id": 25829
+        },
+        {
+          "key": "SUMMON_PHOENIX",
+          "id": 25831
+        },
+        {
+          "key": "FOUNTAIN_OF_FIRE",
+          "id": 16514
+        },
+        {
+          "key": "BRAND_OF_PURGATORY",
+          "id": 16515
+        },
+        {
+          "key": "REKINDLE",
+          "id": 25830
+        },
+        {
+          "key": "ENKINDLE_PHOENIX",
+          "id": 16516
+        },
+        {
+          "key": "RUBY_CATASTROPHE",
+          "id": 25832
+        },
+        {
+          "key": "TOPAZ_CATASTROPHE",
+          "id": 25833
+        },
+        {
+          "key": "EMERALD_CATASTROPHE",
+          "id": 25834
+        },
+        {
+          "key": "CRIMSON_CYCLONE",
+          "id": 25835
+        },
+        {
+          "key": "CRIMSON_STRIKE",
+          "id": 25885
+        },
+        {
+          "key": "MOUNTAIN_BUSTER",
+          "id": 25836
+        },
+        {
+          "key": "SLIPSTREAM",
+          "id": 25837
+        },
+        {
+          "key": "SUMMON_IFRIT_II",
+          "id": 25838
+        },
+        {
+          "key": "SUMMON_TITAN_II",
+          "id": 25839
+        },
+        {
+          "key": "SUMMON_GARUDA_II",
+          "id": 25840
+        },
+        {
+          "key": "NECROTIZE",
+          "id": 36990
+        },
+        {
+          "key": "SEARING_FLASH",
+          "id": 36991
+        },
+        {
+          "key": "SUMMON_SOLAR_BAHAMUT",
+          "id": 36992
+        },
+        {
+          "key": "UMBRAL_IMPULSE",
+          "id": 36994
+        },
+        {
+          "key": "UMBRAL_FLARE",
+          "id": 36995
+        },
+        {
+          "key": "SUNFLARE",
+          "id": 36996
+        },
+        {
+          "key": "ENKINDLE_SOLAR_BAHAMUT",
+          "id": 36998
+        },
+        {
+          "key": "LUX_SOLARIS",
+          "id": 36997
+        },
+        {
+          "key": "INFERNO",
+          "id": 25852
+        },
+        {
+          "key": "EARTHEN_FURY",
+          "id": 25853
+        },
+        {
+          "key": "AERIAL_BLAST",
+          "id": 25854
+        },
+        {
+          "key": "WYRMWAVE",
+          "id": 7428
+        },
+        {
+          "key": "SCARLET_FLAME",
+          "id": 16519
+        },
+        {
+          "key": "LUXWAVE",
+          "id": 36993
+        },
+        {
+          "key": "AKH_MORN",
+          "id": 7449
+        },
+        {
+          "key": "REVELATION",
+          "id": 16518
+        },
+        {
+          "key": "EXODUS",
+          "id": 36999
+        }
+      ]
+    },
+    {
+      "job": "RDM",
+      "actions": [
+        {
+          "key": "RIPOSTE",
+          "id": 7504
+        },
+        {
+          "key": "VERTHUNDER",
+          "id": 7505
+        },
+        {
+          "key": "CORPS_A_CORPS",
+          "id": 7506
+        },
+        {
+          "key": "VERAERO",
+          "id": 7507
+        },
+        {
+          "key": "VERFIRE",
+          "id": 7510
+        },
+        {
+          "key": "VERSTONE",
+          "id": 7511
+        },
+        {
+          "key": "ZWERCHHAU",
+          "id": 7512
+        },
+        {
+          "key": "DISPLACEMENT",
+          "id": 7515
+        },
+        {
+          "key": "FLECHE",
+          "id": 7517
+        },
+        {
+          "key": "REDOUBLEMENT",
+          "id": 7516
+        },
+        {
+          "key": "ACCELERATION",
+          "id": 7518
+        },
+        {
+          "key": "MOULINET",
+          "id": 7513
+        },
+        {
+          "key": "VERCURE",
+          "id": 7514
+        },
+        {
+          "key": "CONTRE_SIXTE",
+          "id": 7519
+        },
+        {
+          "key": "EMBOLDEN",
+          "id": 7520
+        },
+        {
+          "key": "MANAFICATION",
+          "id": 7521
+        },
+        {
+          "key": "JOLT_II",
+          "id": 7524
+        },
+        {
+          "key": "VERRAISE",
+          "id": 7523
+        },
+        {
+          "key": "IMPACT",
+          "id": 16526
+        },
+        {
+          "key": "VERFLARE",
+          "id": 7525
+        },
+        {
+          "key": "VERHOLY",
+          "id": 7526
+        },
+        {
+          "key": "ENCHANTED_RIPOSTE",
+          "id": 7527
+        },
+        {
+          "key": "ENCHANTED_ZWERCHHAU",
+          "id": 7528
+        },
+        {
+          "key": "ENCHANTED_REDOUBLEMENT",
+          "id": 7529
+        },
+        {
+          "key": "ENCHANTED_MOULINET",
+          "id": 7530
+        },
+        {
+          "key": "VERTHUNDER_II",
+          "id": 16524
+        },
+        {
+          "key": "VERAERO_II",
+          "id": 16525
+        },
+        {
+          "key": "ENGAGEMENT",
+          "id": 16527
+        },
+        {
+          "key": "ENCHANTED_REPRISE",
+          "id": 16528
+        },
+        {
+          "key": "REPRISE",
+          "id": 16529
+        },
+        {
+          "key": "SCORCH",
+          "id": 16530
+        },
+        {
+          "key": "VERTHUNDER_III",
+          "id": 25855
+        },
+        {
+          "key": "VERAERO_III",
+          "id": 25856
+        },
+        {
+          "key": "MAGICK_BARRIER",
+          "id": 25857
+        },
+        {
+          "key": "RESOLUTION",
+          "id": 25858
+        },
+        {
+          "key": "ENCHANTED_MOULINET_II",
+          "id": 37002
+        },
+        {
+          "key": "ENCHANTED_MOULINET_III",
+          "id": 37003
+        },
+        {
+          "key": "JOLT_III",
+          "id": 37004
+        },
+        {
+          "key": "VICE_OF_THORNS",
+          "id": 37005
+        },
+        {
+          "key": "GRAND_IMPACT",
+          "id": 37006
+        },
+        {
+          "key": "PREFULGENCE",
+          "id": 37007
+        }
+      ]
+    },
+    {
+      "job": "PCT",
+      "actions": [
+        {
+          "key": "FIRE_IN_RED",
+          "id": 34650
+        },
+        {
+          "key": "AERO_IN_GREEN",
+          "id": 34651
+        },
+        {
+          "key": "WATER_IN_BLUE",
+          "id": 34652
+        },
+        {
+          "key": "FIRE_II_IN_RED",
+          "id": 34656
+        },
+        {
+          "key": "AERO_II_IN_GREEN",
+          "id": 34657
+        },
+        {
+          "key": "WATER_II_IN_BLUE",
+          "id": 34658
+        },
+        {
+          "key": "BLIZZARD_IN_CYAN",
+          "id": 34653
+        },
+        {
+          "key": "STONE_IN_YELLOW",
+          "id": 34654
+        },
+        {
+          "key": "THUNDER_IN_MAGENTA",
+          "id": 34655
+        },
+        {
+          "key": "BLIZZARD_II_IN_CYAN",
+          "id": 34659
+        },
+        {
+          "key": "STONE_II_IN_YELLOW",
+          "id": 34660
+        },
+        {
+          "key": "THUNDER_II_IN_MAGENTA",
+          "id": 34661
+        },
+        {
+          "key": "HOLY_IN_WHITE",
+          "id": 34662
+        },
+        {
+          "key": "COMET_IN_BLACK",
+          "id": 34663
+        },
+        {
+          "key": "RAINBOW_DRIP",
+          "id": 34688
+        },
+        {
+          "key": "STAR_PRISM",
+          "id": 34681
+        },
+        {
+          "key": "TEMPERA_COAT",
+          "id": 34685
+        },
+        {
+          "key": "TEMPERA_GRASSA",
+          "id": 34686
+        },
+        {
+          "key": "TEMPERA_COAT_POP",
+          "id": null
+        },
+        {
+          "key": "TEMPERA_GRASSA_POP",
+          "id": null
+        },
+        {
+          "key": "SMUDGE",
+          "id": 34684
+        },
+        {
+          "key": "SUBTRACTIVE_PALETTE",
+          "id": 34683
+        },
+        {
+          "key": "CREATURE_MOTIF",
+          "id": 34689
+        },
+        {
+          "key": "POM_MOTIF",
+          "id": 34664
+        },
+        {
+          "key": "WING_MOTIF",
+          "id": 34665
+        },
+        {
+          "key": "CLAW_MOTIF",
+          "id": 34666
+        },
+        {
+          "key": "MAW_MOTIF",
+          "id": 34667
+        },
+        {
+          "key": "LIVING_MUSE",
+          "id": 35347
+        },
+        {
+          "key": "POM_MUSE",
+          "id": 34670
+        },
+        {
+          "key": "WINGED_MUSE",
+          "id": 34671
+        },
+        {
+          "key": "CLAWED_MUSE",
+          "id": 34672
+        },
+        {
+          "key": "FANGED_MUSE",
+          "id": 34673
+        },
+        {
+          "key": "MOG_OF_THE_AGES",
+          "id": 34676
+        },
+        {
+          "key": "RETRIBUTION_OF_THE_MADEEN",
+          "id": 34677
+        },
+        {
+          "key": "WEAPON_MOTIF",
+          "id": 34690
+        },
+        {
+          "key": "STEEL_MUSE",
+          "id": 35348
+        },
+        {
+          "key": "HAMMER_MOTIF",
+          "id": 34668
+        },
+        {
+          "key": "STRIKING_MUSE",
+          "id": 34674
+        },
+        {
+          "key": "HAMMER_STAMP",
+          "id": 34678
+        },
+        {
+          "key": "HAMMER_BRUSH",
+          "id": 34679
+        },
+        {
+          "key": "POLISHING_HAMMER",
+          "id": 34680
+        },
+        {
+          "key": "LANDSCAPE_MOTIF",
+          "id": 34691
+        },
+        {
+          "key": "SCENIC_MUSE",
+          "id": 35349
+        },
+        {
+          "key": "STARRY_SKY_MOTIF",
+          "id": 34669
+        },
+        {
+          "key": "STARRY_MUSE",
+          "id": 34675
+        }
+      ]
+    }
+  ]
+}

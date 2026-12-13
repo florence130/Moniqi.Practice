@@ -58,15 +58,15 @@ public sealed class FruP3ApocalypseScenario : IScenario
         world.Events.Add(0f, () => SpawnActors(existingBoss));
         world.Events.Add(1f, () => oracle?.SetTarget(world.Party.Get(PartyRole.MainTank), follow: false));
         world.Events.Add(2.1f, () => oracle?.VoiceLine(VoiceLineId.SpellInWaitingRefrain));
-        world.Events.Add(2.1f, () => oracle?.Cast(ActionId.SpellInWaitingRefrain, animationLock: 3.1f));
+        world.Events.Add(2.1f, () => oracle?.Cast(ActionId.SpellInWaitingRefrain));
         world.Events.Add(4.9f, () => oracle?.AddStatus(StatusId.SpellInWaitingRefrain, sourceObject: oracle.GameObjectId));
-        world.Events.Add(7.2f, () => oracle?.Cast(ActionId.DarkWaterCast, animationLock: 3.1f));
+        world.Events.Add(7.2f, () => oracle?.Cast(ActionId.DarkWaterCast));
         world.Events.Add(7.2f, () => MarkWaterHolders(LockonId.Stack, 1, 2, 3));
         world.Events.Add(12.3f, TargetWaterHolders);
         world.Events.Add(WaterAppliedAt, ApplyDarkWater);
         world.Events.Add(13f, () => oracle?.RemoveStatus(StatusId.SpellInWaitingRefrain, oracle.GameObjectId));
         world.Events.Add(15.3f, OracleBattleTalk);
-        world.Events.Add(15.3f, () => oracle?.Cast(ActionId.ApocalypseCast, animationLock: 2.1f));
+        world.Events.Add(15.3f, () => oracle?.Cast(ActionId.ApocalypseCast));
         world.Events.Add(15.8f, SpawnLights);
         world.Events.Add(WaterMarkerAt(1), () => MarkWaterHolders(LockonId.WaterCountdown, 1));
         world.Events.Add(20.1f, () => world.Map.AddEffect(MapEffect.OracleFloorApocalypse, MapEffect.OracleFloor));
@@ -82,7 +82,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
         world.Events.Add(28.15f, () => oracle?.SetPosition(Vector3.Zero));
         world.Events.Add(28.7f, () => oracle?.SetRotation(MathF.PI));
         world.Events.Add(30.9f, () => oracle?.Cast(ActionId.DarkEruptionCast, animationLock: 3.1f));
-        world.Events.Add(30.9f, () => world.Party.ActiveMembers().ToList().ForEach(m => m.AttachLockonVfx(LockonId.Spread)));
+        world.Events.Add(30.9f, () => world.Party.ActiveMembers().ToList().ForEach(m => m.AttachLockonVfx(LockonId.Spread, "分散圈")));
         for (var wave = 0; wave < WaveCount; wave++)
         {
             var w = wave;
@@ -139,7 +139,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
     {
         foreach (var duration in durations)
             foreach (var role in state.WaterHolders(duration))
-                if (world.Party.Get(role) is { } member && member.IsAlive()) member.AttachLockonVfx(lockonId);
+                if (world.Party.Get(role) is { } member && member.IsAlive()) member.AttachLockonVfx(lockonId, $"第{duration}轮黑暗之水分摊");
     }
 
     private void TargetWaterHolders()

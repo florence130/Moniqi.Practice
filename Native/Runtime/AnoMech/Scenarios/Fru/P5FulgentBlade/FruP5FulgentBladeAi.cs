@@ -4,6 +4,7 @@ using System.Numerics;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Fru.Encounter;
 
 namespace AnoMech.Scenarios.Fru.P5FulgentBlade;
 
@@ -19,6 +20,8 @@ public sealed class FruP5FulgentBladeAi : IScenarioAi<FruP5FulgentBladeState>
     {
         state = stateParam;
         var ai = new AiManager(world);
+        world.Teaching.Explain(13.2f, 18.7f, "光尘之剑 · 连续直线", "八人一起躲避，随后分成两组。", _ => "等首条直线判定，穿过已炸区。");
+        world.Teaching.Explain(31.9f, 4f, "死亡轮回 · 四四分摊", "按小队位置分成两组，各四人。", _ => "直线结束后随组四人分摊。", LightPartyStack);
         ai.Move(0f, () => ByRole(role => role == PartyRole.MainTank ? MainTankNorthOfBoss : null));
         ai.Move(13.2f, () => ByRole(_ => state.Origin), jitter: 0f, arrivalTime: 17.2f);
         for (var step = 0; step < 6; step++)
@@ -28,7 +31,7 @@ public sealed class FruP5FulgentBladeAi : IScenarioAi<FruP5FulgentBladeState>
             // after it passes. A hardcaster may use the slack before the next group's snapshot.
             var opens = FruP5FulgentBladeState.HitAt(0, dodge) + .08f;
             ai.Move(opens, () => ByRole(_ => Dodge(dodge)), jitter: 0f, arrivalTime: BeforeStripsRoll(dodge),
-                castWindowEnd: member => member is SimPartyNpc { AiEnabled: true, MovementLocked: false, ClassJob: 24 or 28 or 39 }
+                castWindowEnd: member => FruPositioning.CanTimePartyCast(world, member)
                     ? FirstStripSnapshot(dodge + 1) : null);
         }
         ai.Move(31.9f, () => ByRole(LightPartyStack), arrivalTime: 34f);

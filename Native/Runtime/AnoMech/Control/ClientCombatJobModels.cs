@@ -120,7 +120,7 @@ public sealed partial class ClientCombatRuntime
         }
         if(model.IsSelectedLeyLines(action,metadata))
         {
-            if(source.Proxy is not{Exists:true} leyOwner)return false;
+            if (source.Proxy is not { Exists: true } leyOwner) return false;
             target=source;healing=true;groundPosition=leyOwner.Position;
         }
         var geometry=SelectModelCastGeometry(source,target,action,metadata,healing);target=geometry.Target;
@@ -146,7 +146,7 @@ public sealed partial class ClientCombatRuntime
             SourceOwnedP1DragoonPlan:IsFixedDragoonPlanAction(model,action),
             SourceOwnedDsrTiming90:model.Snapshot.GetProperty("level").GetInt32()==90 &&
                 AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is {SourceOwnsActions:true} timingFight &&
-                CombatJobModelBridge.SelectedDsrPhase(timingFight.Phase));
+                CombatJobModelBridge.SelectedDsrPhase(timingFight.Phase)) { PreparedTarget = target };
         if(modelPlans.Count>=128)foreach(var old in modelPlans.Keys.Where(p=>!activeModelPlans.Contains(modelPlans[p].Source)).ToArray())modelPlans.Remove(old);
         modelPlans.Add(plan,new(source,target,model,action,Guid.NewGuid().ToString("N"),healing||!offensive,selected,friendly,
             ConfirmAtRelease:action.Key=="CLOSED_POSITION",GroundPosition:groundPosition,ConfirmGroupHeal:confirmGroupHeal,HostileInput:hostileInput));return BindFixedDragoonNpcPlan(source,model,action,plan);
@@ -209,6 +209,8 @@ public sealed partial class ClientCombatRuntime
         var ready=model.Actions().Where(a=>a.Ready&&a.ComboReady).Select(a=>a.Key);
         return $"gcd={CombatDragonsongP1Offense.GcdRemaining(model):F2} [{string.Join(" ",resources)}] ready=[{string.Join(" ",ready)}]";
     }
+    public bool RequiresMeleeTarget(SimPartyNpc source)
+        => liveJobModels.TryGetValue(source, out var model) && !model.Faulted && CombatJobActionPolicy.RequiresMeleeTarget(model);
     // The bots saw their GCD come back only at the next shared advance, then waited for the next 0.1s poll: every GCD
     // started 0.1-0.25s late (BLM Fire IV every 2.58s on a 2.38s GCD, game run 2026-11-14 17:21). A bot about to decide
     // whose GCD has come back since its model's last advance is caught up to now first, as encounter feedback does.
@@ -240,9 +242,9 @@ public sealed partial class ClientCombatRuntime
             action = P6TwoTargetAction(source, target, model, action, id => NpcModelActionMetadata(source, id),
                 a => fight!.PartyPlanHolds(game.World, source, source.ClassJob, a, model) ?? fight.Holds(game.World, source, a.Key, a.RecastSeconds));
         if(p1Weave&&!UsesP1ReferenceHealer(source,model))action=SelectP1Utility(source,target,preset,model,action)??action;
-        else if(fight!=null&&action!=null&&TrueNorthFirst(source,target,model,action,UsesNinja90Rotation(source,preset)) is{} north)action=north;
         if (action == null || !BuildModelPlan(source,target,model,action,false,out plan)) return false;
-        if (action.CastSeconds > 0 && source.MoveDestination != null && source.CastMoveDeadline != null &&
+        if (action.CastSeconds > 0 && !CombatCastMovement.CanWalkDuringCast(source) &&
+            source.MoveDestination != null && source.CastMoveDeadline != null &&
             !source.TryPauseNavigationForCast(game.World.Events.Elapsed, action.CastSeconds))
         { modelPlans.Remove(plan!); plan = null; return false; }
         return true;
@@ -258,18 +260,12 @@ public sealed partial class ClientCombatRuntime
     private CombatJobModelAction? SelectP1Utility(SimPartyNpc source,SimEnemy target,NpcCombatPreset preset,
         CombatJobModelBridge model,CombatJobModelAction? offense)
     {
-        if(!transport!.TryBind(target,out var enemy))return null;
-        var moving=source.MoveDestination is{} destination&&Vector3.DistanceSquared(source.Position,destination)>.01f;
+        if(!transport!.TryBind(target,out _))return null;
+        var moving=!CombatCastMovement.CanWalkDuringCast(source)&&source.MoveDestination is{} destination&&Vector3.DistanceSquared(source.Position,destination)>.01f;
         bool Geometry(CombatJobModelAction a)=>CombatDragonsongP1Offense.CanSubmit(a,NpcModelActionMetadata(source,a.ActionId),
             source.Position,source.HitboxRadius,target.Position,target.HitboxRadius,moving);
-        return CombatDragonsongP1Offense.SelectUtility(model,enemy!,offense,id=>NpcModelActionMetadata(source,id),
-            Geometry,Geometry,NeedsLucidDreaming(source,preset,model),a=>NeedsP1TrueNorth(source,target,a));
-    }
-    private static bool NeedsP1TrueNorth(SimCharacter source,SimEnemy target,CombatJobModelAction action)
-    {
-        if(!NeedsRear.TryGetValue(action.ResolvedKey??action.Key,out var rear))return false;
-        var side=Side(source,target);
-        return rear?!side.Rear:!side.Flank;
+        return CombatDragonsongP1Offense.SelectUtility(model,offense,id=>NpcModelActionMetadata(source,id),
+            Geometry,Geometry,NeedsLucidDreaming(source,preset,model));
     }
     private bool UsesNinja90Rotation(SimPartyNpc source,NpcCombatPreset preset)
         => source.ClassJob==30&&preset.Profile.Level==90&&AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)!=null;
@@ -323,8 +319,21 @@ public sealed partial class ClientCombatRuntime
             if (source.ClassJob == 25 && nextMove <= 4f || source.ClassJob == 28 && clock is >= 53f and < 85f)
                 departureIn = Math.Min(departureIn, nextMove);
         }
-        var moving = source.MoveDestination != null;
-        var slideBudget = preset.Profile.Level == 90 && fight is { SourceOwnsActions: true } && source.CastMoveDeadline.HasValue
+        var mobileCast = CombatCastMovement.CanWalkDuringCast(source);
+        if (source.ClassJob == 35)
+        {
+            var rdmLeaving = departureIn < 4.4f || source.MoveDestination is { } rdmDest &&
+                transport!.TryRead(target, out var bossActor, out _) && bossActor != null &&
+                Vector3.Distance(game.World.Coordinates.ToGlobal(rdmDest), bossActor.Position) >
+                2.92f + source.HitboxRadius + bossActor.HitboxRadius;
+            if (rdmLeaving)
+            {
+                var previousHeld = held;
+                held = a => a.ActionId == 7527 || previousHeld?.Invoke(a) == true;
+            }
+        }
+        var moving = !mobileCast && source.MoveDestination != null;
+        var slideBudget = !mobileCast && preset.Profile.Level == 90 && fight is { SourceOwnsActions: true } && source.CastMoveDeadline.HasValue
             ? source.CastMoveBudget(game.World.Events.Elapsed) : 0;
         if (moving && slideBudget >= 1.1f)
         {
@@ -338,7 +347,7 @@ public sealed partial class ClientCombatRuntime
         {
             var burst = fight.BurstWindowState(game.World);
             model.BossModWindow=new(DowntimeIn:fight.OutputDowntimeIn(game.World,source),
-                MaxCastTime:moving?0f:source.MoveDestination!=null?slideBudget:departureIn==float.MaxValue?float.MaxValue:Math.Max(0f,departureIn-.2f),
+                MaxCastTime:mobileCast?float.MaxValue:moving?0f:source.MoveDestination!=null?slideBudget:departureIn==float.MaxValue?float.MaxValue:Math.Max(0f,departureIn-.2f),
                 Phase:fight.Phase,Now:game.World.Events.Elapsed,PhaseElapsed:fight.LogTime(game.World),
                 RaidBuffsLeft:ActiveRaidBuffsLeft(model,target),RaidBuffsIn:burst.UntilNext,
                 UntargetableDuration:source.ClassJob == 21 ? fight.ThordanUntargetableDuration(game.World) : 0);
@@ -413,7 +422,7 @@ public sealed partial class ClientCombatRuntime
         if(UsesDragonsongWeave(source,preset,model))return SelectP1NpcOffense(source,model,target,held,p1:false);
         return fight!=null&&preset.Profile.Level==90
             ?CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,model,target,id=>NpcModelActionMetadata(source,id),held,
-                movementRequired:moving||departureIn<2f,moving:moving)
+                movementRequired:!mobileCast&&(moving||departureIn<2f),moving:moving)
             :CombatJobActionPolicy.Select(CombatJobCatalog.Find(source.ClassJob)!.Key,model,target,id=>NpcModelActionMetadata(source,id),held);
     }
     internal static bool SavesGaugeForThordan(string key) => key is "AFFLATUS_MISERY" or "APEX_ARROW" or
@@ -567,7 +576,9 @@ public sealed partial class ClientCombatRuntime
     private SimCharacter? SelectDancePartner(SimCharacter dancer, CombatJobActionMetadata? metadata)
     {
         if (metadata == null) return null;
-        return game.World.Party.AllMembers().Where(member => member != dancer && !member.Dead && member.Proxy is { Exists: true } &&
+        return game.World.Party.AllMembers().Where(member =>
+                (dancer is not SimPartyNpc || game.World.Party.DancePartnerSeat == -1 || member == game.World.Party.ChosenDancePartner()) &&
+                member != dancer && !member.Dead && member.Proxy is { Exists: true } &&
                 Vector3.Distance(dancer.Position, member.Position) <= metadata.EffectiveRange + dancer.HitboxRadius + member.HitboxRadius)
             .OrderBy(member => CombatJobCatalog.Find(member.Proxy!.ClassJob)?.Role is "melee" or "ranged" or "caster" ? 0 : 1)
             .FirstOrDefault();
@@ -654,6 +665,30 @@ public sealed partial class ClientCombatRuntime
             !CombatDragonsong90ActionPolicy.SourceCanAct(model))return false;
         if (AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.OpeningPrecast == true) return false;
         if(IsP1Preparing)return TryPrepareP1Preparation(source,model,out support);
+        if (preset.Profile.Level == 90 && source.ClassJob is 25 or 42 && Scenarios.Dragonsong.DragonsongPartyCombat.Target(game.World) == null)
+        {
+            if (source.ClassJob == 25 && model.DsrLeyLinesProfile != CombatDsrLeyLinesRules.Profile90)
+            {
+                uint downtimeId = model.Resource("ASTRAL_FIRE") > 0 ? 149u :
+                    model.Resource("UMBRAL_ICE") > 0 && CombatJobActionPolicy.GcdRemaining(model) <= .05 &&
+                    (model.Resource("UMBRAL_ICE") < 3 || model.Resource("UMBRAL_HEART") < 3 ||
+                     model.Resource("MANA") < 10000 || CombatJobActionPolicy.ResourceRemaining(model, "ENOCHIAN") is > 0 and < 9)
+                        ? 16506u : 0u;
+                if (downtimeId != 0 && model.Actions(downtimeId).FirstOrDefault(a => a.ActionId == downtimeId && a.Ready) is { } blmIdle &&
+                    BuildModelPlan(source, source, model, blmIdle, true, out var blmCast))
+                {
+                    support = ModelSupport(blmCast!);
+                    return true;
+                }
+            }
+            else if ((CombatCastMovement.CanWalkDuringCast(source) || source.MoveDestination == null) &&
+                CombatJobActionPolicy.PreparePictomancerCanvas(model, _ => false) is { } motif &&
+                BuildModelPlan(source, source, model, motif, true, out var motifCast))
+            {
+                support = ModelSupport(motifCast!);
+                return true;
+            }
+        }
         if (source.ClassJob == 28 && preset.Profile.Level == 90 &&
             Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P2", SourceOwnsActions: true, SourceOwnsP1Support: true,
                 Progression: { IsCurrent: true, Defeated: true } defeated } &&
@@ -979,7 +1014,7 @@ public sealed partial class ClientCombatRuntime
               casterFight.LogTime(game.World) is { } fieldClock && (fieldClock is >= 2.5f and < 5f ||
                 fieldClock is >= 86.5f and < 101f && source.MoveDestination == null &&
                 Vector3.Distance(source.Position, Scenarios.Dragonsong.DragonsongConstants.Bearing(0, 4)) <= CombatDsrLeyLinesRules.Radius))) &&
-            P6GcdRemaining(model) >= .75 &&
+            source.ReadyForLeyLines(game.World.Events.Elapsed) && P6GcdRemaining(model) >= .75 &&
             model.Resource("LEY_LINES") == 0 &&
             model.Actions(CombatDsrLeyLinesRules.Action).FirstOrDefault(a => a.Key == "LEY_LINES" && a.Ready && a.ComboReady) is { } leyLines &&
             BuildModelPlan(source, source, model, leyLines, true, out var field))
@@ -1027,7 +1062,7 @@ public sealed partial class ClientCombatRuntime
                     Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
                     NpcModelActionMetadata(source, selfAction.ActionId) is { HasTargetPermissions: true, CanTargetHostile: true,
                         CanTargetSelf: false, CanTargetParty: false, CanTargetAlly: false };
-                SimCharacter? recipientOfWeave = hostileOnly ? Scenarios.Dragonsong.DragonsongPartyCombat.Target(game.World, source) : source;
+                SimCharacter? recipientOfWeave = hostileOnly ? Scenarios.Dragonsong.DragonsongPartyCombat.Target(game.World, source, CombatJobActionPolicy.RequiresMeleeTarget(model)) : source;
                 if (recipientOfWeave != null && BuildModelPlan(source, recipientOfWeave, model, selfAction, !hostileOnly, out var weave))
                 { support = ModelSupport(weave!); return true; }
             }
@@ -1051,16 +1086,7 @@ public sealed partial class ClientCombatRuntime
                 return true;
             }
             model.BossModWindow=new(DowntimeIn:0);
-            // The kills' downtime: Transpose out of Astral Fire, then Umbral Soul (CombatBlmLogScript replays it); BossMod's own branch only
-            // when the phase has no script.
-            var scriptOutcome=CombatBlmLogScript.Outcome.Unavailable;CombatJobModelAction? scriptedIdle=null;
-            if(downFight.Phase is{} downPhase)
-                scriptOutcome=CombatBlmLogScript.Select(model,downPhase,game.World.Events.Elapsed,false,false,float.MaxValue,null,
-                    id=>NpcModelActionMetadata(source,id),out scriptedIdle);
-            if(scriptOutcome==CombatBlmLogScript.Outcome.Action&&scriptedIdle!=null&&
-                BuildModelPlan(source,source,model,scriptedIdle,true,out var scriptCast)){support=ModelSupport(scriptCast!);return true;}
-            if(scriptOutcome==CombatBlmLogScript.Outcome.Unavailable&&
-                CombatBossModBlm90.Select(CombatBossModBlm90.Profile90,model,null,id=>NpcModelActionMetadata(source,id),_=>true) is
+            if(CombatBossModBlm90.Select(CombatBossModBlm90.Profile90,model,null,id=>NpcModelActionMetadata(source,id),_=>true) is
                     {Key:"TRANSPOSE" or "UMBRAL_SOUL"} idle&&
                 BuildModelPlan(source,source,model,idle,true,out var idleCast)){support=ModelSupport(idleCast!);return true;}
         }
@@ -1529,7 +1555,7 @@ public sealed partial class ClientCombatRuntime
             targets = plan.Model.ReachableHostileTargets(primary!, EncounterAreaTokens(plan.Source, plan.Target, metadata, liveHostileCircle: true), metadata);
             if (targets.Count == 0) return false;
         }
-        return Positioned(plan.Source, plan.Target, plan.Model) && plan.Model.Press(plan.Action.Key, plan.Sequence, targets,
+        return plan.Model.Press(plan.Action.Key, plan.Sequence, targets,
             plan.Healing, true, plan.Friends, groundPosition: plan.GroundPosition);
     }
 
@@ -1542,7 +1568,10 @@ public sealed partial class ClientCombatRuntime
     }
     private bool ResolveModel(SimPartyNpc source,SimCharacter target,DsrNpcCastPlan plan)
     {
-        if(!modelPlans.Remove(plan,out var prepared)||prepared.Source!=source||prepared.Target!=target||!activeModelPlans.Remove(source))return false;
+        if (!modelPlans.TryGetValue(plan, out var prepared) || prepared.Source != source) return false;
+        if (prepared.Target != target) { CancelModel(source, plan); return false; }
+        modelPlans.Remove(plan);
+        if (!activeModelPlans.Remove(source)) return false;
         var resolved=false;
         try
         {
@@ -1566,49 +1595,6 @@ public sealed partial class ClientCombatRuntime
             }
             prepared.OnResolved?.Invoke(resolved);
         }
-    }
-    // The level 90 positional weaponskills and the side each needs (Action sheet descriptions).
-    private static readonly Dictionary<string,bool> NeedsRear=new()
-    {
-        ["CHAOTIC_SPRING"]=true,["WHEELING_THRUST"]=true,["FANG_AND_CLAW"]=false,
-        ["DEMOLISH"]=true,["SNAP_PUNCH"]=false,
-        ["AEOLIAN_EDGE"]=true,["ARMOR_CRUSH"]=false,
-        ["GEKKO"]=true,["KASHA"]=false,
-        ["GALLOWS"]=true,["GIBBET"]=false,
-        ["HINDSTING_STRIKE"]=true,["HINDSBANE_FANG"]=true,["FLANKSTING_STRIKE"]=false,["FLANKSBANE_FANG"]=false,
-    };
-    // Off its side for a positional weaponskill, a Dragonsong melee bot presses True North first when
-    // it has a charge, as the logged melee did on 4-33% of their positionals (positionals.tsv; the
-    // rest from the side, about 60% landed in all).
-    private CombatJobModelAction? TrueNorthFirst(SimPartyNpc source,SimEnemy target,CombatJobModelBridge model,CombatJobModelAction action,bool selectedNinja90=false)
-    {
-        if (source.ClassJob is 30 or 34 && model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            (model.BossModWindow?.Phase == "P7" || source.ClassJob == 34 && model.BossModWindow?.Phase == "P3") &&
-            CombatDragonsongP1Offense.GcdRemaining(model) < .75) return null;
-        var key=action.ResolvedKey??action.Key;
-        var trick=selectedNinja90&&key=="TRICK_ATTACK";
-        if (trick && model.BossModWindow?.Phase == "P7" && CombatDragonsongP1Offense.GcdRemaining(model) < 1.5) return null;
-        if((!NeedsRear.TryGetValue(key,out var rear)&&!trick)||model.Resource("TRUE_NORTH")>0)return null;
-        if(trick)rear=true;
-        var (fromRear,fromFlank)=Side(source,target);
-        if(rear?fromRear:fromFlank)return null;
-        return model.Actions(7546).FirstOrDefault(a=>a.Key=="TRUE_NORTH"&&a.Ready&&NpcModelActionMetadata(source,a.ActionId)!=null);
-    }
-    internal static (bool Rear,bool Flank) Side(SimCharacter source,SimCharacter target)
-    {
-        var relative=source.Position-target.Position;
-        var off=MathF.Abs(MathF.IEEERemainder(MathF.Atan2(relative.X,relative.Z)-target.Rotation,MathF.PI*2));
-        return (off>MathF.PI*.75f,off>=MathF.PI/4&&off<=MathF.PI*.75f);
-    }
-    // A Dragonsong melee bot's positionals land only from where it stands at the press: the rear
-    // from more than 135 degrees off the enemy's facing, a flank from 45 to 135 (the same split as
-    // PrepareNpcState's). Elsewhere the source keeps every positional landing. Always true.
-    private bool Positioned(SimPartyNpc source,SimCharacter target,CombatJobModelBridge model)
-    {
-        if(AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)==null||target is not SimEnemy||CombatJobCatalog.Find(source.ClassJob) is not{Role:"melee"})return true;
-        var (rear,flank)=Side(source,target);
-        model.SetPositional(rear,flank);
-        return true;
     }
     private void CancelModel(SimPartyNpc source,DsrNpcCastPlan plan)
     {
@@ -1634,7 +1620,7 @@ public sealed partial class ClientCombatRuntime
         }
         AdvanceSelectedPlayerClock(now);
         // Source timers advance by elapsed time; snapshots need not serialize at display frame rate.
-        if(seconds<.1-1e-6)return;
+        if(seconds<CombatAutomaticInput.ModelBatchSeconds-1e-6)return;
         modelsAdvancedThisFrame = liveJobModels.Count > 0;
         var party = ModelParty();
         if (party.Count > 0)

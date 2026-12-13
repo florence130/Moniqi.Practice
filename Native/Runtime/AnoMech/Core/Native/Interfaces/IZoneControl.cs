@@ -16,6 +16,9 @@ public interface IZoneControl : IDisposable
     void EndSpeedBuffs();
 
     bool IsActive { get; }
+    bool IsReady(uint territoryId);
+    // Initial staging also needs the duty director and, for some arenas, its map effect table.
+    bool IsReadyForEntry(uint territoryId, bool needsMapEffects);
 
     // Every frame, inside a session or not: the start gate's timers and the session's safety nets.
     void TickGuard();

@@ -144,12 +144,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     }
 
     internal static double SecondsToSourceCooldown(Core.Combat.CombatJobModelBridge model, string key)
-    {
-        foreach (var cd in model.Snapshot.GetProperty("cooldowns").EnumerateArray())
-            if (cd.GetProperty("key").GetString() == key)
-                return cd.GetProperty("stacks").GetInt32() > 0 ? 0 : cd.GetProperty("nextStack").GetDouble();
-        return double.PositiveInfinity;
-    }
+        => model.SecondsToNextCharge(key);
 
     // The HP display still includes hits between their visible snapshot and their damage tick.
     private sealed record PendingImpact(Guid Execution, Core.Game.ActionActorSnapshot Target, uint Action, float At);
@@ -257,6 +252,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     public IncomingHit? Hit(EnemyAction action, SimCharacter caster)
         => phase == "P1" ? DragonsongNumbers.P1Hit(action.ActionId, P1SteelBoosted(caster)) : hits.TryGetValue(action.ActionId, out var a)
             ? new IncomingHit(a.Tank, a.Other, a.TankLost, a.OtherLost, tankDirect.Contains(action.ActionId), RetailThrough(action.ActionId))
+                { ReferenceRecipients = action.ActionId switch { 29452 or 29453 or 28054 => 3, 29454 or 28055 or 25575 => 2, _ => 0 } }
             : null;
 
     private float RetailThrough(uint actionId)

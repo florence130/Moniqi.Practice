@@ -77,6 +77,11 @@ public sealed class FruP2OpeningTests
         var gain = rows.Single(r => r["kind"] == "status_gain" && r["id"] == "4162" && r["actor"] == mt);
         double Time(Dictionary<string, string> r) => double.Parse(r["t"], CultureInfo.InvariantCulture);
         Assert.That(Time(gain) - Time(attacks[0]), Is.EqualTo(.76).Within(.08));
+        var dash = rows.Single(r => r["kind"] == "ability" && r["actor"] == bossId && r["id"] == "40175");
+        var mirror = rows.Single(r => r["kind"] == "cast" && r["actor"] == bossId && r["id"] == "40180");
+        Assert.That(Time(attacks[3]) - Time(attacks[2]), Is.EqualTo(3.034).Within(.08));
+        Assert.That(Time(attacks[3]) - Time(dash), Is.EqualTo(.935).Within(.08));
+        Assert.That(Time(mirror) - Time(attacks[3]), Is.EqualTo(.401).Within(.08));
         pull.Until(32.2f);
         Assert.That(main.HasStatus(4162), Is.False);
         Assert.That(Vector3.Distance(main.Position, new(4.97f, 0, -.01f)), Is.LessThan(.3f));

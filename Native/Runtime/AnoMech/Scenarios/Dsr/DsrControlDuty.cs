@@ -19,12 +19,12 @@ public sealed class DsrControlDuty(Game game, Func<bool>? entryReady = null, Fun
     {
         id = "dsr", name = "龙诗绝境战", available = entryReady(), validation = DsrDuty.Validation,
         phases = DsrDuty.Starts.Select(start => new PhaseInfo
-        { id = start.Id, name = start.Name, available = entryReady() && presetsReady(), validation = start.ProfileSet==DsrProfileSet.PinnedDevelopment?DsrDuty.DevelopmentValidation:DsrDuty.Validation }).ToArray()
+        { id = start.Id, strategy = DsrMechanicAi.StrategyName, name = start.Name, available = entryReady() && presetsReady(), validation = start.ProfileSet==DsrProfileSet.PinnedDevelopment?DsrDuty.DevelopmentValidation:DsrDuty.Validation }).ToArray()
     };
     public void Enter(Action<ControlOutcome> completed)
     {
         if (!entryReady()) { Refuse(completed); return; }
-        if (OwnsCurrentSession) { completed(new(true, "Already in DSR")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in DSR")); return; }
         game.ZoneIn(DsrZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered DSR")));
     }
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)

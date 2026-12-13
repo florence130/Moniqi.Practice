@@ -1,0 +1,30 @@
+{
+  "Scope": "P6 original dragon model readiness/visibility/appearance investigation. No production change, render-flag write, model replay or live-client action is justified by this evidence.",
+  "NativeEvidence": {
+    "Artifact": "Builds/DsrP6AppearanceResearch20261026/job20-draw-transition.json",
+    "OriginalSamples": "Evidence/native-online/player-job-inputs-20261026T0937245297411Z/job-20-pre-input-0..10.json and job-20-native.json",
+    "Facts": "At2.08Nidhogg is not model-ready. At3.59through17.67the same original actor is ready and DrawObjectvisible/DrawFlags4B/RenderFlagsNone at(-21,0). At20.78606after the explicitly documented moved-large-hitbox melee fixture, it is still ready but DrawObjecthidden/DrawFlags42/RenderFlags8 while moving near(-8.474,10.737); its base timeline is50battle/run. Hraesvelgr is independently ready/visible/RenderNone at(21,0).",
+    "Meaning": "The original model had already displayed before the17second targetability node. The later moved-fixture sample is not proof of a missing initialAppear action or a failure to load the model. It also does not establish the cause or duration of the later hidden state.",
+    "IndependentPriorRun": "Evidence/native-online/phase-readback-P6Dragons-20261026T0805131499632Z/sample002..011reads both original home-position dragons Draw4B/RenderNone. This is state evidence, not rendered-pixel or full-duty acceptance."
+  },
+  "PrimarySource": {
+    "PinnedCommit": "AsuMech901023c0e273910fa749fd49e262782fb8d38b6d",
+    "RetainedFile": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs",
+    "Start": "SpawnDragons at0creates the existing two native models with default visible spawn configuration;3.20only changes their targetability. There is no separate initialAppear timeline/action in that sequence.",
+    "SpawnTemplate": "https://github.com/Asunnya/AsuMech/blob/901023c0e273910fa749fd49e262782fb8d38b6d/AnoMech/Scenarios/Dsr/DsrNpcSpawn.cs",
+    "TemplateFacts": "Pinned helper builds the spawn packet/equipment only; it supplies no hidden post-spawnAppear action. Its historical packet values are not copied into the currentCNtyped packet.",
+    "Observer": "Sources/DSR/DSW2/DSW2States.P6Start waits for originalNidhogg targetability17seconds after phase start; it does not identify an initialAppear action or equate targetability with model visibility. Current both-dragon17targetability synchronization remains unchanged."
+  },
+  "TypedLocalProof": {
+    "Artifact": "Builds/DsrP6AppearanceResearch20261026/local-model-timeline-proof.json",
+    "Version": "CN2026.10.06.0000.0000",
+    "Models": "Original3144→ModelChara3444and3145→3386are bothType3/model755/Unknown0=19, matching actual native monster skeleton755. Model-ready and visible are distinct existing APIs.",
+    "Timeline34": "battle/idle;151byteTMB exists",
+    "Timeline50": "battle/run;155byteTMB exists",
+    "Timeline69": "battle/damage_continuous;1478byteTMB exists. The observed slot69is not an identifiedAppear action.",
+    "Render8": "Installed FFXIVClientStructs GameObject.RenderFlags typeVisibilityFlags defines onlyNone0,Model2,Nameplate2048. Value8formats asunnamed8. No semantic name, repair mask, or safe write is inferred."
+  },
+  "CurrentCreationPath": "DsrScenario.SyncActors uses the existing original3144/3145BNpc rows with default SpawnVisibility.Visible, real sharedCNpacket/equipment handling and the existing rule positions. It changes actual targetability through SetTargetable, without a special P6drawflag override or duplicate dragons.",
+  "Conclusion": "No source-backed missing initialAppear implementation is established, so no compiled patch is made. Unknown temporary rendering, movement, near-camera or hit-related state remain possible explanations but none is asserted. Root explicitly declined an extra native experiment for unnamed8. Preserve the existing positions, targetability, damage, player responsibility and all render flags.",
+  "OtherSourceBoundary": "The exact pinned AsuMech Dsr directory tree containsP1throughP6but noP7scenario. A guessedP7DragonKing filename returned404; this is not evidence for fabricatedP7opening clocks."
+}

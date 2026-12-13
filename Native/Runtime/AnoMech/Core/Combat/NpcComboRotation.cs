@@ -51,7 +51,7 @@ public sealed class NpcComboRotation
         ComboWindowSeconds = comboWindowSeconds;
     }
 
-    public NpcComboPreview Preview(uint jobId, int level, double elapsedSeconds, bool? targetFlank = null)
+    public NpcComboPreview Preview(uint jobId, int level, double elapsedSeconds)
     {
         NpcComboPreview Reject(string reason) => new(false, reason, jobId,
             new(0, 0, DirectFormula.PhysicalDamage, 0, 2500, 58, 0, 0, "Unsupported combo preview"),
@@ -68,8 +68,7 @@ public sealed class NpcComboRotation
             21 => activeStep switch { 1 => 37u, 2 => 42u, _ => 31u },
             _ => activeStep switch { 1 => 78u, 2 => 25771u, 3 => 3554u, 4 => 36952u, _ => fire ? 16479u : 75u }
         };
-        if (id == 3554 && !targetFlank.HasValue) return Reject("Fang and Claw requires actual target flank determination.");
-        var potency = Potency(id, targetFlank == true);
+        var potency = Potency(id);
         var predecessor = activeStep == 0 ? 0 : lastAction;
         var next = activeStep + 1;
         if (jobId == 22 ? next == 5 : next == 3) next = 0;
@@ -120,10 +119,10 @@ public sealed class NpcComboRotation
         return true;
     }
 
-    private static int Potency(uint id, bool flank) => id switch
+    private static int Potency(uint id) => id switch
     {
         9 or 31 => 200, 15 or 37 => 300, 3539 or 25771 or 36952 => 400,
-        42 => 440, 75 => 230, 78 or 16479 => 280, 3554 => flank ? 300 : 260,
+        42 => 440, 75 => 230, 78 or 16479 => 280, 3554 => 300,
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 

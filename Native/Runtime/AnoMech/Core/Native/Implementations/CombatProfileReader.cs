@@ -61,7 +61,8 @@ public sealed unsafe class CombatProfileReader
             if(local==null||local.EntityId!=stats.EntityId||local.ClassJob.RowId!=stats.ClassJobId) { reason="Player identity/job changed"; return false; }
             var player=(BattleChara*)local.Address;
             var statusIds=new List<uint>();
-            foreach(var status in player->StatusManager.Status) if(status.StatusId!=0) statusIds.Add(status.StatusId);
+            foreach(var status in player->StatusManager.Status)
+                if(status.StatusId!=0&&!CombatAttributeReader.NonCombatStatus(status.StatusId,status.Param)) statusIds.Add(status.StatusId);
             var unresolved=new List<string>(equipment.Unsupported);
             var currentUnresolved=new List<string>();
             var partyLength=Plugin.PartyList.Length;

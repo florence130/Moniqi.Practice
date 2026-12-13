@@ -105,6 +105,11 @@ public sealed partial class DragonsongP45RescueScenario : DragonsongPureOfHeartS
             adelphel = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerAdelphel, NameId: BNpcNameId.SerAdelphel, Level: Level,
                 EnemyList: EnemyListMode.Never, Placement: new Placement(AdelphelSpot, MathF.PI)));
         });
+        world.Events.Add(P1PureOfHeart.DragonsongP1PureOfHeartState.ReleaseAt, () =>
+        {
+            foreach (var knight in new[] { adelphel, grinnaux, zephirin }) knight?.Despawn();
+        });
+        world.Events.Add(41.6f, () => charibert?.Despawn());
         if (healthGated) world.Events.Add(12.69f, () =>
         {
             if (DragonsongFight.Of(world)?.RescueRecipient is { IsCurrent: true, Actor: SimEnemy ally }) ally.SetTargetable(true);

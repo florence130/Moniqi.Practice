@@ -1,0 +1,36 @@
+{
+  "Profile": "cn-2026.10.06-source-friendly-links-v2",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-all-jobs-linked-actions-v2.json Action24285/24294 DescriptionMacro; original SGE makeSGESpell and KARDIA callbacks",
+  "Rules": [
+    {
+      "Job": "SGE",
+      "ActionKey": "KARDIA",
+      "ActionId": 24285,
+      "MinimumLevel": 4,
+      "Resource": "KARDIA",
+      "RecipientEffect": "KARDION",
+      "SourceStatusId": 2604,
+      "RecipientStatusId": 2605,
+      "AllowsSelf": true,
+      "ApplicationRecipient": "current-confirmed-link",
+      "Calibration": "Original source modifier snapshot and application callback retained; changing link during a pending cast has not been verified in the native client."
+    },
+    {
+      "Job": "AST",
+      "ActionKey": "SYNASTRY",
+      "ActionId": 3612,
+      "MinimumLevel": 50,
+      "Resource": "SYNASTRY",
+      "RecipientEffect": "SYNASTRY",
+      "SourceStatusId": 845,
+      "RecipientStatusId": 846,
+      "AllowsSelf": false,
+      "ApplicationRecipient": "current-confirmed-link",
+      "TimedSourceResource": true,
+      "ExplicitOnly": true
+    }
+  ],
+  "PreviousProfile": "cn-2026.10.06-source-friendly-links-v1"
+}

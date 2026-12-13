@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Combat;
 
@@ -29,6 +30,13 @@ public sealed class CombatPartyBuffCoordinator(Guid worldId, long generation,
     private double observedAt = double.NegativeInfinity;
     public int RetainedWindows => history.Count;
     public long Revision { get; private set; }
+
+    // The recipient must actually carry a ranged burst from this party member.
+    internal static bool HasPhysicalRangedBurst(SimCharacter recipient, SimCharacter? source) =>
+        source?.Proxy is { Exists: true } &&
+        (recipient.FindStatus(1822, source.GameObjectId) != null ||     // Technical Finish
+         recipient.FindStatus(2964, source.GameObjectId) != null ||     // Radiant Finale
+         recipient.FindStatus(141, source.GameObjectId) != null);       // Battle Voice
 
     private bool Owned(CombatActorToken token) => token.WorldId == worldId && token.Generation == generation;
 

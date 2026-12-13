@@ -14,12 +14,14 @@ internal sealed class SimArenaBoundary : ISimObject
     private readonly SimParty party;
     private readonly float radiusSq;
     private readonly string cause;
+    private readonly bool checkClientContact;
 
     public bool IsAlive => true;
     public bool IsActive => true;
 
-    internal SimArenaBoundary(SimParty party, float radius, string cause)
+    internal SimArenaBoundary(SimParty party, float radius, string cause, bool checkClientContact)
     {
+        this.checkClientContact = checkClientContact;
         this.party = party;
         this.radiusSq = radius * radius;
         this.cause = cause;
@@ -27,14 +29,18 @@ internal sealed class SimArenaBoundary : ISimObject
 
     // XZ distance test against the kill radius; shared by the per-frame fence and
     // external callers (teleport-to-spawn on reset) so they always agree.
-    internal bool IsOutside(Vector3 local) => local.X * local.X + local.Z * local.Z > radiusSq;
+    internal bool IsOutside(Vector3 local)
+    {
+        var distanceSq = local.X * local.X + local.Z * local.Z;
+        return checkClientContact ? distanceSq >= radiusSq : distanceSq > radiusSq;
+    }
 
     public void Tick(float deltaSeconds)
     {
         // Member positions are scenario-local; the boundary is centered on local zero.
         foreach (var member in party.ActiveMembers())
         {
-            if (!IsOutside(member.Position)) continue;
+            if (!IsOutside(member.Position) && !(checkClientContact && member is SimPartyNpc { PacketSpawnPending: false, ClientPosition: { } actual } && IsOutside(actual))) continue;
             member.Die(SimCharacterDeathExtensions.Environment, cause);
         }
     }

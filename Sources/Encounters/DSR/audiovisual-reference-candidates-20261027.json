@@ -1,0 +1,86 @@
+{
+  "Purpose": "Candidate references for the required FFLogs + authored guide + successful-clear video comparison. Discovery is not audiovisual acceptance.",
+  "RecordedOn": "2026-10-27",
+  "Plan": "Sources/ACTIVE-DEVELOPMENT-PLAN.md",
+  "ActualVideoFramesReviewed": true,
+  "ActualReferenceAudioReviewed": false,
+  "References": [
+    {
+      "Kind": "AuthoredVisualGuide",
+      "Url": "https://www.youtube.com/watch?v=A-P1eXE18ko",
+      "Author": "Tessan Twintails",
+      "Title": "Dragonsong's Reprise (Ultimate) - Visual Guide",
+      "Published": "2022-11-13",
+      "Discovery": "Actual public upload metadata and complete351732469-byte480p original video obtained without credentials. Full video decoded without warnings/errors. BoundedP5 footage and authored diagrams reviewed at1857–2007s, including1927s first-trio explanation.",
+      "DescriptionChapterStarts": {
+        "P1": "00:38",
+        "P2": "07:49",
+        "P3": "18:05",
+        "P4": "25:02",
+        "Rewind": "29:48",
+        "P5": "30:57",
+        "P6": "40:00",
+        "P7": "50:55"
+      },
+      "Limits": "Chapter times are navigation into an edited teaching video, not combat timing. Description lists replacement music; do not use its soundtrack as retail SFX/BGM evidence. Strategy positions must be distinguished from encounter mechanics.",
+      "ActualMetadataEvidence": "Builds\\DsrAudiovisualReference20261027\\tessan-guide-metadata.raw.json",
+      "ActualVideoEvidence": "Builds\\DsrAudiovisualReference20261027\\tessan-guide-original-480p.mp4.manifest.json",
+      "ReviewedImages": [
+        "Builds\\DsrAudiovisualReference20261027\\tessan-p5-contact.jpg",
+        "Builds\\DsrAudiovisualReference20261027\\tessan-p5-first-trio-1927.jpg"
+      ],
+      "BoundedMechanicCrossCheck": [
+        "Two charge tethers, one separate Skyward Leap recipient, two lightning recipients, arena-crossing dragon and following twister sequence.",
+        "Diagrams explain responsibilities; their edited progression is not a retail timing clock."
+      ]
+    },
+    {
+      "Kind": "SuccessfulClearCandidate",
+      "Url": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+      "Author": "FFXIVMomo",
+      "Title": "Dragonsong's Reprise (Ultimate) Clear ~ Scholar POV",
+      "Published": "2022-05-13",
+      "Discovery": "Actual public metadata, complete original720p video and audio streams obtained without credentials, exact byte lengths and SHA256 retained. Both streams decoded without warning/error and were muxed without re-encoding or playback-speed changes. P5 exact icon boundaries and coarse whole-upload scene overview were reviewed.",
+      "Limits": "Complete media retrieval and clean decoding do not prove source has no edits or audiovisual correctness. Streamer/music/chat overlays remain; audio is not independently listened to or isolated. Metadata autochapters are not phase anchors. PairedFFLogs report remains inaccessible through current browser/web tools; do not join unrelated report actorIDs.",
+      "ActualMetadataEvidence": "Builds/DsrAudiovisualReference20261027/momo-clear-metadata.raw.json",
+      "UploaderId": "UCCeZs3jzn0qmnLAO3NWNt1g",
+      "DurationSeconds": 1204,
+      "DeclaredFps": 60,
+      "PairedLogFromOriginalDescription": "https://www.fflogs.com/reports/4tm6PjWzHBLxFgYn#fight=3&type=damage-done",
+      "OriginalMediaEvidence": "Builds\\DsrAudiovisualReference20261027\\momo-original-streams.json",
+      "ReviewedCoverage": "At15s actualP2KingThordan is visible; coarse60s overview spansP2 throughP7 and post-clear. This upload does not supply inspectedP1doorboss coverage. Exactphase boundaries/continuity and audio content still require measurement."
+    },
+    {
+      "Kind": "SuccessfulClearCandidate",
+      "Url": "https://www.youtube.com/watch?v=NB7PMcxSLBI",
+      "Author": "Hatsuka Raigeki",
+      "Title": "FFXIV - Dragonsong's Reprise (Ultimate) DSR First Clear | SAM PoV",
+      "Published": "2022-05-30",
+      "Discovery": "Indexed original upload description. Direct web text fetch failed; actual footage remains unreviewed.",
+      "Limits": "Independent viewpoint candidate; verify continuity, audio and full phase coverage. Do not treat a video title as proof of an uninterrupted full-duty sample."
+    },
+    {
+      "Kind": "LaterPatchClearCandidate",
+      "Url": "https://www.youtube.com/watch?v=tX0r8WVh_Bk&t=1134s",
+      "LinkedFrom": "https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/fight-tips/the-dragonsongs-reprise-ultimate-drk-guide/",
+      "GuideDeclaredPatch": "7.4",
+      "GuideDeclaredVideoContext": "Dank Tank (7.3, Aether PF strats), DSR portion starts18:54",
+      "Discovery": "Original guide page and its YouTube embed link read. Video fetch throttled; frames/audio unreviewed.",
+      "Limits": "The surrounding compilation is edited. Verify that the DSR portion is continuous; do not assume the guide's current patch equals the recording's patch."
+    },
+    {
+      "Kind": "ExistingPublicLogObservations",
+      "Url": "https://www.fflogs.com/reports/2WvkQ6CcBxZqyA3L?fight=10&type=damage-taken&view=events",
+      "LocalEvidence": "Sources/Combat/FFLogs/report-2WvkQ6CcBxZqyA3L-fight10-dom-observations.json",
+      "Limits": "Existing website DOM observations, not complete unfiltered event export. Review Sources/Combat/FFLogs/README.md. No proven correspondence to the candidate videos; separate actor IDs and timeline origins."
+    }
+  ],
+  "OpenRequiredMeasurements": [
+    "Per-phase retail vs simulator cadence and accumulated drift at1x",
+    "Cast start/end, actual hit and transition anchors",
+    "Visible telegraph/animation/VFX onset and impact/tail",
+    "Audible SFX onset/impact and BGM transitions",
+    "Reported too-fast mechanics and early-audio/late-VFX defects"
+  ],
+  "FrameReviewScope": "Bounded actualP5Thunderstruck display windows, authoredP5first-trio diagram/mechanic review, and coarseP2–P7scene overview. Exactphase synchronization, whole-duty coverage and audible review remain open."
+}

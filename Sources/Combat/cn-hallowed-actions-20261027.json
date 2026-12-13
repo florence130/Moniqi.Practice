@@ -1,0 +1,17 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 30,
+      "Name": "\u795E\u5723\u9886\u57DF",
+      "Range": 0,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E00\u5B9A\u65F6\u95F4\u5185\uFF0C\u9664\u7279\u5B9A\u653B\u51FB\u4E4B\u5916\u5176\u4ED6\u6240\u6709\u5BF9\u81EA\u8EAB\u53D1\u52A8\u7684\u653B\u51FB\u5747\u65E0\u6548\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E10\u79D2"
+    }
+  ]
+}

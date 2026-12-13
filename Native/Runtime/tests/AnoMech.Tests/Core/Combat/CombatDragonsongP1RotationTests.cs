@@ -308,15 +308,15 @@ public sealed partial class CombatJobModelBridgeTests
         model.Advance(3, false);
         SpendOriginalP1ScholarMana(model, ref sequence);
         var before = model.Snapshot.GetRawText();
-        var lucid = CombatDragonsongP1Offense.SelectUtility(model, target, null, id => P1Metadata(model, id), _ => true, _ => true, true);
+        var lucid = CombatDragonsongP1Offense.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => true, true);
         Assert.That(lucid?.Key, Is.EqualTo("LUCID_DREAMING"));
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
-        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, target, null, id => P1Metadata(model, id), _ => true, _ => false, true), Is.Null,
+        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => false, true), Is.Null,
             "An unreachable or otherwise illegal GCD is not proof that mana alone blocks output.");
         AcceptPlayerPolicyAction(model, model.Actions(166).Single(a => a.Key == "AETHERFLOW"), sequence++);
         model.Advance(.75, false);
         Assert.That(model.Resource("MANA"), Is.GreaterThanOrEqualTo(2000));
-        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, target, null, id => P1Metadata(model, id), _ => true, _ => true, true), Is.Null,
+        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => true, true), Is.Null,
             "Low mana is insufficient while an original offensive GCD remains usable, even if a caller did not select one.");
     }
 
@@ -324,7 +324,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void P1UtilityAdmissionCannotEnterOtherOriginalLevels(int level)
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport), level);
-        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, target, null, model.NativeMetadata, _ => true, _ => true, true, _ => true), Is.Null);
+        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, null, model.NativeMetadata, _ => true, _ => true, true), Is.Null);
     }
 
 }

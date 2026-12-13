@@ -1,0 +1,30 @@
+[
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\cn-lucid-action.json",
+    "Hash": "4F12C6DE4C17BAE8452CE289854BD3B46E3AAFF2350C60238A89AC0FCD0D51CB"
+  },
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\cn-lucid-description.json",
+    "Hash": "581A92C192741FF6171D16920B0C5491A3787F55C430C24F90E1AC0D39310CA3"
+  },
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\cn-lucid-status.json",
+    "Hash": "41DFA7AD88AB7FF8CCAA86C26EBFF86259D7B47B1B01DBE52B062EF14470A320"
+  },
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\lucid-reference\\GameState.ts",
+    "Hash": "06C439A231A8BEE62C39334E6A7AEEEF60C4D3F2B8D76B8624266FD1C3113EDE"
+  },
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\lucid-reference\\LICENSE",
+    "Hash": "15EC0E7D1BDD43257B6D6EBEA18D87AF00571B3051DF70AB2E21D70A5B1D457F"
+  },
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\lucid-reference\\RoleActions.ts",
+    "Hash": "F0034A108D4B8F3753391D95CF646BA54DEF55139568F52E5E8071644BD9B7E8"
+  },
+  {
+    "Path": "E:\\moniqi\\Sources\\Combat\\lucid-reference\\Skills.ts",
+    "Hash": "0BEFAA7FC158ACB8948289D481988CE56BBCA16D5FD4ED7CAC9480BC005C3012"
+  }
+]

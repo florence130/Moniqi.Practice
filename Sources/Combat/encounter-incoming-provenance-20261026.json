@@ -1,0 +1,24 @@
+{
+  "Profile": "cn-2026.10.06-controlled-encounter-incoming-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "DefaultEnabled": false,
+  "RetailDamageCalibrated": false,
+  "ReferenceSource": {
+    "Commit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "Path": "Sources/Encounters/DSR/asumech-environment-reference/DamageSolver.cs",
+    "GitBlob": "f0d8b13a0067166a45e8f9f37189d13dbeb79c7e",
+    "SHA256": "52444F638F927B81F28643C306600A2E276E5BEF351BA614A8D6047E50434232",
+    "Behavior": "ApplyDamage ignores fractionOfMaxHp and returns for all nonlethal calls; lethal delegates Kill. Practice fractions are not incoming bases."
+  },
+  "ControlledReference": {
+    "Definition": "Core/Combat/CombatResolutionHealingProbeDefinition.cs CombatHealingProbeDefinition",
+    "NumericalProvenance": "controlled-pre-target-defense-reference",
+    "SyntheticAmountBeforeTargetDefense": 100000,
+    "PresentationActionId": 25300,
+    "Recipient": "One actual resolved owned full-health unprotected NPC WAR90; existing benchmark i605 defense/TEN/passive",
+    "ExistingReferencePredictionBeforeShields": 48204,
+    "DataRole": "Provenance record only. No automatic runtime opt-in or DSR default is supplied by this document."
+  },
+  "Preserved": ["original actual MarkHit recipient set", "one source-targeted native release and world transform", "existing rule failure/death checks", "native source cooldowns/resources", "exact registered shield census and order refusal", "confirmed incoming feedback only after final native HP readback"],
+  "Unsupported": ["retail pre-defense DSR base damage", "unused Asu MaxHP fraction conversion", "unknown incoming modifier identity", "automatic damage on all ordinary DSR cues", "mixed status/knockback/death outcome ownership"]
+}

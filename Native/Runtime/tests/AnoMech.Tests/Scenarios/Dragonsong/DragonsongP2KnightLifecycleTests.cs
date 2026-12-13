@@ -98,9 +98,26 @@ public sealed class DragonsongP2KnightLifecycleTests
         foreach (var knight in knights)
         {
             Assert.That(knight.Targetable, Is.False);
-            Assert.That(knight.SpawnConfig.Visibility, Is.EqualTo(SpawnVisibility.HiddenUntilShown));
-            Assert.That(knight.SpawnConfig.EnemyList, Is.EqualTo(EnemyListMode.Never));
+            Assert.That(knight.SpawnConfig.Visibility, Is.EqualTo(SpawnVisibility.HiddenUntilPopIn));
+            Assert.That(knight.SpawnConfig.EnemyList, Is.EqualTo(EnemyListMode.Manual));
+            Assert.That(knight.InEnemyList, Is.True);
         }
+    }
+
+    [Test]
+    public void KnightsAreVisibleBeforeTheyRaiseTheirWeapons()
+    {
+        using var f = new Fixture();
+        f.Ready = true;
+        f.Until(DragonsongP2UltimateEndState.KnightsAppearAt + .2f);
+        var knights = f.Knights();
+        Assert.That(knights, Has.Length.EqualTo(12));
+        Assert.That(knights.All(k => k.InEnemyList), Is.True);
+        Assert.That(f.ShowCountFor(knights), Is.Zero);
+        f.Until(DragonsongP2UltimateEndState.SwordAt + .2f);
+        Assert.That(f.ShowCountFor(knights), Is.EqualTo(12));
+        f.Until(DragonsongP2UltimateEndState.KnightsLeaveAt + .2f);
+        Assert.That(knights.Any(k => k.InEnemyList), Is.False);
     }
 
     [TestCase("window")][TestCase("dead")][TestCase("revived")][TestCase("despawn")]

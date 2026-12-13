@@ -1,3 +1,7 @@
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -88,13 +92,14 @@ internal sealed unsafe class PartyHud : IPartyHud
         var packet = new UpdatePartyPacket();
         var entries = (UpdatePartyPacketMember*)&packet;
         var count = Math.Min(members.Count, UpdatePartyPacket.Capacity);
+        var player = Plugin.ObjectTable.LocalPlayer;
         for (var i = 0; i < count; i++)
-            WriteEntry(&entries[i], (BattleChara*)members[i]);
-        if (alias.Length > 0 && members.Count > 0 && members[0] == (Plugin.ObjectTable.LocalPlayer?.Address ?? 0))
         {
-            var name = new Span<byte>(entries[0].Name, UpdatePartyPacketMember.NameLength);
+            WriteEntry(&entries[i], (BattleChara*)members[i]);
+            if (alias.Length == 0 || player == null || members[i] != player.Address) continue;
+            var name = new Span<byte>(entries[i].Name, UpdatePartyPacketMember.NameLength);
             name.Clear();
-            System.Text.Encoding.UTF8.GetBytes(alias, name);
+            System.Text.Encoding.UTF8.GetBytes(alias, name[..^1]);
         }
         packet.MemberCount = (byte)count;
         packet.LeaderIndex = 0;
@@ -180,5 +185,72 @@ internal sealed unsafe class PartyHud : IPartyHud
             statuses[i].RemainingTime = s.RemainingTime;
             statuses[i].SourceEntityId = s.SourceObject.ObjectId;
         }
+    }
+}
+
+// The client can rebuild the local row from the live actor even after a roster refresh.
+internal sealed unsafe class PartyAliasDisplay : IDisposable
+{
+    private const string Addon = "_PartyList";
+    private nint pendingNode;
+    private int index;
+    private byte[] original = [];
+    private byte[] replacement = [];
+    private string alias = "";
+
+    public PartyAliasDisplay()
+    {
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostDraw, Addon, Draw);
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Addon, Draw);
+    }
+
+    private void Draw(AddonEvent type, AddonArgs args)
+    {
+        var list = (AddonPartyList*)args.Addon.Address;
+        if (list == null) return;
+        Restore(list);
+        if (type != AddonEvent.PreDraw || list->MemberCount <= 0 ||
+            Plugin.Presentation?.Alias is not { Length: > 0 } name ||
+            Plugin.ObjectTable.LocalPlayer is not { } player || player.EntityId is 0 or 0xE0000000) return;
+        var data = PartyListNumberArray.Instance();
+        if (data == null) return;
+        var count = Math.Min(Math.Min(list->MemberCount, data->PartyListCount),
+            Math.Min(data->PartyMembers.Length, list->PartyMembers.Length));
+        for (var i = 0; i < count; i++)
+        {
+            if (data->PartyMembers[i].EntityId != player.EntityId) continue;
+            var node = list->PartyMembers[i].Name;
+            if (node == null) return;
+            if (alias != name)
+            {
+                replacement = System.Text.Encoding.UTF8.GetBytes(name);
+                alias = name;
+            }
+            var text = node->NodeText.AsSpan();
+            if (text.IsEmpty || text.SequenceEqual(replacement)) return;
+            // SetText(ReadOnlySpan<byte>) passes a C string to the client without copying a terminator.
+            if (original.Length != text.Length + 1) original = new byte[text.Length + 1];
+            text.CopyTo(original);
+            index = i;
+            pendingNode = (nint)node;
+            node->SetText(name);
+            return;
+        }
+    }
+
+    private void Restore(AddonPartyList* list)
+    {
+        if (pendingNode == 0 || list == null) return;
+        var node = list->PartyMembers[index].Name;
+        if ((nint)node == pendingNode && node->NodeText.AsSpan().SequenceEqual(replacement))
+            node->SetText((ReadOnlySpan<byte>)original);
+        pendingNode = 0;
+    }
+
+    public void Dispose()
+    {
+        Plugin.AddonLifecycle.UnregisterListener(AddonEvent.PreDraw, Addon, Draw);
+        Plugin.AddonLifecycle.UnregisterListener(AddonEvent.PostDraw, Addon, Draw);
+        if (pendingNode != 0) Restore(Plugin.GameGui.GetAddonByName<AddonPartyList>(Addon, 1));
     }
 }

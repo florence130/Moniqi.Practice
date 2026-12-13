@@ -34,12 +34,26 @@ public sealed class DragonsongP7MoguAi : IScenarioAi<DragonsongP7State>
 
     internal void RecordBossDamage(PartyRole role, uint amount) => bossDamage[role] = bossDamage.GetValueOrDefault(role) + amount;
 
+    internal PartyRole[] SwordOrder { get; private set; } = [];
+
+    internal static string SwordInstruction(int rank, Vector3[] spots)
+    {
+        if (rank < 0) return "";
+        if (rank >= 6) return "留场中继续输出，不进塔。";
+        var spot = spots[rank % 3];
+        var direction = (spot.X < 0 ? "西" : spot.X > 0 ? "东" : "") + (spot.Z < 0 ? "北" : "南");
+        return rank < 3 ? $"第一轮进{direction}塔。" : $"先留场中，第一轮结算后进第二轮{direction}塔。";
+    }
+
     internal void PositionForSwords(SimWorld world, Vector3[] spots)
     {
         // Snapshot the party's actual P7 contribution once, keeping the last two damage dealers attacking.
         PartyRole[] tieBreak = [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
             PartyRole.PhysRangedDps, PartyRole.CasterDps, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB];
         var order = tieBreak.Where(role => world.Party.Get(role).IsAlive()).OrderBy(role => bossDamage.GetValueOrDefault(role)).ToArray();
+        SwordOrder = order;
+        world.Teaching.Explain(0, DragonsongP7State.FirstSwordDelay + DragonsongP7State.SwordInterval,
+            "龙王 · 处刑塔", "", role => SwordInstruction(Array.IndexOf(order, role), spots));
         void Position(int wave) => ai.Move(0, () => ByRole(role =>
         {
             var rank = Array.IndexOf(order, role);
@@ -57,6 +71,7 @@ public sealed class DragonsongP7MoguAi : IScenarioAi<DragonsongP7State>
 
     public void Run(DragonsongP7State state, SimWorld world)
     {
+        SwordOrder = [];
         bossDamage.Clear();
         secondSwordPosition = null;
         ai = new AiManager(world);
@@ -67,6 +82,8 @@ public sealed class DragonsongP7MoguAi : IScenarioAi<DragonsongP7State>
         for (var c = 0; c < state.Cycles.Count; c++)
         {
             var cycle = state.Cycles[c];
+            world.Teaching.Explain(cycle.ExaflareCastAt, cycle.Step(3) - cycle.ExaflareCastAt, "龙王 · 连续地火", "全队根据地火方向和冰火读条移动。", _ =>
+                (cycle.Ice[0] ? "冰判定时靠内。" : "火判定时靠外。") + "等地火爆炸后进入刚炸过的位置。");
             var plan = PlanExaflares(cycle);
             if (plan != null)
             {
@@ -181,6 +198,8 @@ public sealed class DragonsongP7MoguAi : IScenarioAi<DragonsongP7State>
     // Tanks in the axis tower, H1's group in the west one, H2's in the east; 2y in for Ice, out for Flames.
     internal static void Towers(DragonsongP7Cycle cycle, SimWorld world, AiManager ai)
     {
+        world.Teaching.Explain(cycle.AkhMornCastAt, cycle.TowerAt[^1] - cycle.AkhMornCastAt, "龙王 · 死亡轮回踩塔", "双坦同塔，另两组各三人。", role =>
+            (role.IsTank() ? "你进双坦塔。" : role is PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps ? "你进西塔。" : "你进东塔。") + (cycle.Ice[1] ? "冰向内靠。" : "火向外靠。"));
         var spots = cycle.Spots;
         var west = spots.Where(s => s != cycle.TankTower).OrderBy(s => s.X).First();
         var east = spots.Where(s => s != cycle.TankTower).OrderBy(s => s.X).Last();

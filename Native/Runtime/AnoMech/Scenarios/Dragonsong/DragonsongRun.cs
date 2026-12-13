@@ -38,6 +38,18 @@ public class DragonsongRun : IScenario
     private DragonsongLimitBreak? limitBreak;
     public IScenario Current => blocks[index];
     internal IScenario Opening => blocks[0];
+    // The peer receives actors and director updates from the host. Only its presentation cursor advances here.
+    internal bool FollowPhase(string phase)
+    {
+        if (Current.Phase.Name == phase) return false;
+        for (var next = index + 1; next < blocks.Count; next++)
+            if (blocks[next].Phase.Name == phase)
+            {
+                index = next;
+                return true;
+            }
+        return false;
+    }
     internal bool PreparingThordan => Current.Phase == DragonsongZone.PureOfHeart && index + 1 < blocks.Count &&
         blocks[index + 1] is P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario;
     internal void ConfigureOpeningPrecasts(bool enabled)
@@ -329,7 +341,7 @@ public class DragonsongRun : IScenario
         blockScope = world.Events.CreateScope();
         blockScope.Run(() =>
         {
-            actor?.Cast(DragonsongActions.Shown(DragonsongConstants.ActionId.ThordanDefeated, 2f));
+            DragonsongActions.Surrender(actor);
             // UNVERIFIED: the yield line's exact offset from the HP-triggered animation.
             world.Yell(actor, DragonsongConstants.NpcYellId.IYield);
             void At(float time, Action action) => world.Events.Add(MathF.Max(0, time - world.Events.Elapsed), action);
@@ -399,7 +411,9 @@ public class DragonsongRun : IScenario
         else if (MathF.Abs(world.Events.Elapsed - phaseStarted - Current.BgmSecondsAtStart) > .25f)
         {
             phaseStarted = world.Events.Elapsed - Current.BgmSecondsAtStart;
-            if (!Plugin.Config.SuppressBgm) world.PlayBgm(Current.Phase.Bgm, Current.BgmSecondsAtStart);
+            // Adjust the mechanic clock after a late handoff. P2 keeps the same live audio stream.
+            if (Current.Phase != DragonsongZone.Thordan && !Plugin.Config.SuppressBgm)
+                world.PlayBgm(Current.Phase.Bgm, Current.BgmSecondsAtStart);
         }
         quietSince = null;
         transitioning = false;

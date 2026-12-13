@@ -12,6 +12,24 @@ namespace AnoMech.Tests;
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
     [Test]
+    public void DragonsongActualPictomancerKeepsCapturedHitStatsBelowPresetForAutoSettlement()
+    {
+        Start("WAR", scenarioOverride: new DragonsongRun());
+        fake.BattleCharas.Player.ClassJob = 42;
+        Assert.That(owned.TryBind(game.Player!, out var player), Is.True);
+        Assert.That(NpcCombatPresets.TryGet(42, out var preset), Is.True);
+        var captured = CombatAttributeProfile.Compose(Core.Combat.CombatAttributeProfileTests.Request(42));
+        var actual = CombatActualDsrProfile.CreateForParty(captured, [21, 19, 24, 28, 22, 20, 23, 42]);
+        Assert.That(captured.HitAttributes.CriticalHit < preset!.CriticalHit ||
+                    captured.HitAttributes.DirectHit < preset.DirectHit, Is.True);
+
+        using var model = runtime.CreatePlayerModel(player!, CombatJobCatalog.Find(42)!, preset!,
+            actual.Attributes.Numeric, actual, mnk100: null, selectedDsr90: true);
+        Assert.That(model.AutoProfileId, Is.EqualTo(CombatAutoSettlement.Level90));
+        Assert.That(model.AutoApplicationProfile, Is.EqualTo(CombatJobModelBridge.AutoApplication90));
+    }
+
+    [Test]
     public void DragonsongP2OpeningChecksAllEightBeforeResettingTheBenchmarkPlayerAndPartyOnce()
     {
         Start("WAR", scenarioOverride: new DragonsongRun());

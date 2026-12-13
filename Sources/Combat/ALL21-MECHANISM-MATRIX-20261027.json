@@ -1,0 +1,189 @@
+{
+  "AsOf": "2026-10-28 actual-equipment MNK100 native entry implemented offline;228/228 runtime regression,84 control cases,44 pipe assertions; native acceptance pending; parallel MNK and DSR follow-ups authorized",
+  "OriginalSource": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "NativeLevel": 90,
+  "ExcludedJobs": [
+    "BLU"
+  ],
+  "Meaning": "A source contract, a passing fake-native case, actual native acceptance, and calibrated retail numbers are different evidence. Listed gaps are a lower bound, not completion percentages.",
+  "SharedRemainingFamilies": [
+    "job-specific death resource reset (21 jobs; explicit guards retained)",
+    "retail numeric/trait/animation coverage and post90 native profile (21)",
+    "full lawful player resurrection offer/accept (6), plus native dead-NPC acceptance",
+    "remaining exact shield providers/copy or tier conversion semantics",
+    "confirmed outgoing/incoming reactive healing/resource callbacks",
+    "received-healing/party defensive utility context",
+    "ground spatial occupancy and pet command native admission",
+    "multi-candidate cleansing/prevention priority"
+  ],
+  "Jobs": [
+    {
+      "Job": "PLD",
+      "ImplementedSourceOwned": "Original combo/Oath/CD; six trait-gated magic400 self heals; Clemency direct+linked reference; Hallowed typed damage immunity",
+      "TestedBoundary": "Shared combo/payload/dependent/Eligible-Unknown-Bypass and shield preservation cases",
+      "NativeAcceptance": "Five magic self-heal IDs native full-overheal; no Hallowed lethal or Clemency acceptance",
+      "NumericalStatus": "90 healing normalization reference; Clemency effective=nominal prerequisite, overheal dependency unsupported",
+      "KnownRemaining": "Divine Veil/Guardian exact amounts and overwrite; complete Passage/Cover intervention context"
+    },
+    {
+      "Job": "WAR",
+      "ImplementedSourceOwned": "Original Beast/CD/combo; Storms Path; Equilibrium payload; Thrill lease; Holmgang floor/bind reference; Raw/Bloodwhetting/Nascent flat400 per-confirmed weaponskill target with exact selected pair",
+      "TestedBoundary": "Source26 weapon/crit/version checks; shared native-fake per-target/admission/overheal/Nascent-loss/cancel/Thrill/combo/partial/leave cases",
+      "NativeAcceptance": "Holmgang self409/expiry/active-leave; Equilibrium573 no input",
+      "NumericalStatus": "Percentage MaxHP reviewed; lethal floor and damage provenance not retail calibrated; flat400 original Potency normalization, intrinsic-crit and nominal pair are explicit reference profiles",
+      "KnownRemaining": "Stem the Tide400 exact shield; Shake barrier; retaliation; ambiguous zero-delta hit qualification; unreviewed receiver modifiers; native acceptance of new family"
+    },
+    {
+      "Job": "DRK",
+      "ImplementedSourceOwned": "Original Blood/MP/CD; TBN exact shield+break callback; Souleater/Carve/Abyssal; Living Dead typed lifecycle; Vigilant92+",
+      "TestedBoundary": "Death protection source/fake-native lifetime/receipt/uncertain ownership; barriers",
+      "NativeAcceptance": "Living Dead3638 rejected573/no input; no native lethal-chain acceptance",
+      "NumericalStatus": "Living Dead recovery threshold is explicit reference; Vigilant92 unavailable in90 native profile",
+      "KnownRemaining": "Retaliation/full incoming eligibility; death-reset resource rules;92+ native profile"
+    },
+    {
+      "Job": "GNB",
+      "ImplementedSourceOwned": "Original cartridges/combo/CD; Brutal combo heal+same-crit shield; Aurora recipients; Catharsis threshold/expiry; CN Clarity4s",
+      "TestedBoundary": "Combo/conditional/recipient/expiry/death/cancel shared cases",
+      "NativeAcceptance": "Aurora1835+four native full-overheal ticks; no retail shield-copy proof",
+      "NumericalStatus": "90 physical-job healing reference; below50 versus to50 Superbolide evidence unresolved",
+      "KnownRemaining": "Superbolide HP reduction definition; Stone/Corundum shield copy initial-vs-remaining; Great Nebula92 native"
+    },
+    {
+      "Job": "WHM",
+      "ImplementedSourceOwned": "Original healing/CD/lilies; Bene absolute; Bell incoming callbacks/world anchor; Asylum dynamic field/receiving buff",
+      "TestedBoundary": "Direct/HoT/absolute/Bell/ground/dead-NPC-raise shared cases",
+      "NativeAcceptance": "Real CureII injuredHP; Asylum1912 actual two recipients+periodic/expiry; Bene native acceptance unestablished",
+      "NumericalStatus": "90 normalization reference; native injured result does not establish retail numeric parity",
+      "KnownRemaining": "Benison/Caress exact shield; Plenary audit; player resurrection offer/accept"
+    },
+    {
+      "Job": "SCH",
+      "ImplementedSourceOwned": "Original fairy/gauge/heals/ET; exact barriers; Excog; Soil; Protraction; explicit fairy commands",
+      "TestedBoundary": "Fairy/persistent pet/exact shield/conditional/vital/ground/raise shared cases",
+      "NativeAcceptance": "Real Eos407 owned actor; Seraph/commands native572; Adlo11521 absorbed; Soil299 actual two receivers; Protraction MaxHP/shield HUD",
+      "NumericalStatus": "90 exact absolute ledger proven locally; full retail crit/modifiers/pet formula uncalibrated",
+      "KnownRemaining": "Native Buddy/PetInfo lawful command context; automatic Embrace geometry not completed; player raise"
+    },
+    {
+      "Job": "AST",
+      "ImplementedSourceOwned": "Original cards/CD/heals; selected Synastry separate40% nominal child; Exaltation; party buff windows",
+      "TestedBoundary": "Selected identity/primary-secondary/one ack/nonrecursive/receiver guard/raise cases",
+      "NativeAcceptance": "No actual Synastry linked-heal native acceptance",
+      "NumericalStatus": "Synastry40% floor is explicit reference incl full-overheal, unknown receiver statuses refused",
+      "KnownRemaining": "Earthly Star actual ground anchor; Macrocosmos accumulation; Horoscope expiry audit; Neutral/Intersection/Spire; utility cards"
+    },
+    {
+      "Job": "SGE",
+      "ImplementedSourceOwned": "Original Addersgall/MP; Euk exact/break feedback; independent Haima/Pan layers; actual Kardia/Soteria link; Tauro; Holos",
+      "TestedBoundary": "Layered/conditional/link/area/exact/recipient/raise scopes",
+      "NativeAcceptance": "Kardia NPC linked full-overheal; Holos one packet8 receivers+8 shields; Pan native573 no input",
+      "NumericalStatus": "90 formulas reference; Eudaimonia100 still no native profile",
+      "KnownRemaining": "Pepsis per-instance shield conversion; full incoming mitigation context; Eudaimonia100 recipients/native; player raise"
+    },
+    {
+      "Job": "MNK",
+      "ImplementedSourceOwned": "Original forms/Blitz/chakra; Brotherhood; Second Wind; Bloodbath; confirmed Mantra received-healing; owned native90-family Riddle/Resolve/Reply; meditation downgrade cycle repaired; owned Fire20s/Wind15s windows with source100 isolation; exact self1182 early-loss capacity5/clamp with independent1185; separate MNK confirmed-hit context for8 reviewed outgoing/utility statuses; independent remaining recipient1182 windows and original-status reaction gate; owned70/80/90 Feint exact hostile1195 explicit physical90/100 and magical95/100 source stages; unsupported Thunderclap refused before source/native mutation; shared owned six-melee Arm's Length6s original1209 identity and resistible-knockback prevention; DSR25308 reader; Bloodbath1209 coexistence through exact original confirmed Arms Length grant only; independent actual-stat/weapon MNK100 adapter (main440/sub420/div2780/AP237),92 three-form upgrades/Elixir Burst,96 Wind Reply,100 Fire Reply; enhanced15s Feint;100 Earth and Brotherhood lifecycle; separate neutral-readiness Bloodbath channel",
+      "TestedBoundary": "Mantra delay/lifetime/party/ownership and spell/ability10%; Riddle20% stage and confirmed injury HoT/refresh; Reply300/500 frozen5y party; source70/80/90/100 isolation (19 original focused cases); supported native70/80/90 Fire/Wind expiry and unchanged cooldowns; final29 MNK cases inside112/112 embedded/shared regression; current Brotherhood/Bloodbath continuation tracked in Builds/MnkBrotherhoodBloodbath20261027/handoff.md; final146/146 shared regression including per-recipient Brotherhood and actual three-form Bloodbath; shared Arms Length260/260 offline combined regression across16classes; utility70-100 independent of damage calibration; separate Bloodbath/Arms Length123/123 across5classes with18 new combination cases;28 new MNK100 profile/skill cases in frozen311/311 combined regression across21 classes, plus12/12 independent reference cases against the same binaries, exact result in Builds/Mnk100Integration20261027/verification.json; actual PB/beast-chakra/Blitz sequence, readiness timing/consumption, injury HoT and original100 isolation",
+      "NativeAcceptance": "Ordinary source-NPC damage; new Mantra/Earth effects remain offline; new MNK Bloodbath context remains offline",
+      "NumericalStatus": "Versioned CN10%/20%/100/300/500; physical-job HoT/HP formula and complete incoming context remain references; Bloodbath25% only allowed contexts;100 actual equipment/stat builder and independent4577 synthetic100-potency baseline, not retail/native calibration",
+      "KnownRemaining": "Shield-only Earth triggers; nativeMNK incoming base/defense/passive and numerical/presentation acceptance; all-job death/resource reset and remaining utility/movement coverage; actual per-recipient Meditative loss/native acceptance; Thunderclap displacement/bind; Feint complete encounter incoming/native calibration and compound/dead-provider contexts; Arms Length physical-hit Slow/target-immunity/cast-auto scheduler; Leg Sweep stun; Sprint/Six-sided Star movement; live100 local-player activation and original gauge/recast/HP/stat/weapon restoration; true learned-action admission and per-action native100 acceptance"
+    },
+    {
+      "Job": "DRG",
+      "ImplementedSourceOwned": "Original combo/procs/crit/CD; Second Wind; Bloodbath family; shared owned six-melee Arm's Length6s original1209 identity and resistible-knockback prevention; DSR25308 reader; Bloodbath1209 coexistence through exact original confirmed Arms Length grant only",
+      "TestedBoundary": "All21 source/physical-hit shared cases; shared Arms Length260/260 offline combined regression across16classes; utility70-100 independent of damage calibration; separate Bloodbath/Arms Length123/123 across5classes with18 new combination cases",
+      "NativeAcceptance": "Ordinary source-NPC damage, no individual Bloodbath native acceptance",
+      "NumericalStatus": "90 generic damage/heal reference; not whole-kit calibration",
+      "KnownRemaining": "Life Surge secondary recovery; incoming/utility context; Arm's Length Slow20%/15s and target/cast-auto scheduler remain open"
+    },
+    {
+      "Job": "NIN",
+      "ImplementedSourceOwned": "Original mudra/Ninki/Bunshin/CD; exact Shade Shift; Bloodbath; shared owned six-melee Arm's Length6s original1209 identity and resistible-knockback prevention; DSR25308 reader; Bloodbath1209 coexistence through exact original confirmed Arms Length grant only",
+      "TestedBoundary": "All21/percent-barrier/source-hit/receiver-context shared cases; shared Arms Length260/260 offline combined regression across16classes; utility70-100 independent of damage calibration; separate Bloodbath/Arms Length123/123 across5classes with18 new combination cases",
+      "NativeAcceptance": "Native2241 shield11753 at20%; native2240→4636→1159 full-overheal; buffed5319→1329 with786/141",
+      "NumericalStatus": "Bounded exact percentage accepted;25% recovery and normalized damage remain reference",
+      "KnownRemaining": "Doton spatial occupancy; Hide/target/cancel context; native animation/number coverage beyond probes; Arm's Length Slow20%/15s and target/cast-auto scheduler remain open"
+    },
+    {
+      "Job": "SAM",
+      "ImplementedSourceOwned": "Original Sen/Kenki/Meikyo/CD; Second Wind; Bloodbath; shared owned six-melee Arm's Length6s original1209 identity and resistible-knockback prevention; DSR25308 reader; Bloodbath1209 coexistence through exact original confirmed Arms Length grant only",
+      "TestedBoundary": "All21 original state/confirmed-hit shared cases; shared Arms Length260/260 offline combined regression across16classes; utility70-100 independent of damage calibration; separate Bloodbath/Arms Length123/123 across5classes with18 new combination cases",
+      "NativeAcceptance": "Ordinary source-NPC damage only for this scope",
+      "NumericalStatus": "90 reference, no full-kit numeric/native acceptance",
+      "KnownRemaining": "Third Eye/Tengentsu actual incoming-to-resource/HoT; timing and received-context calibration; Arm's Length Slow20%/15s and target/cast-auto scheduler remain open"
+    },
+    {
+      "Job": "RPR",
+      "ImplementedSourceOwned": "Original Soul/Shroud/CD; Circle per-member reaction; Crest exact break→original HoT; Bloodbath; shared owned six-melee Arm's Length6s original1209 identity and resistible-knockback prevention; DSR25308 reader; Bloodbath1209 coexistence through exact original confirmed Arms Length grant only",
+      "TestedBoundary": "All21/party reactions/barrier break/per-recipient hot/physical receipt cases; shared Arms Length260/260 offline combined regression across16classes; utility70-100 independent of damage calibration; separate Bloodbath/Arms Length123/123 across5classes with18 new combination cases",
+      "NativeAcceptance": "Ordinary source-NPC damage; no individual Crest/Bloodbath complete native chain",
+      "NumericalStatus": "Physical-job healing/crit and source reaction timing reference",
+      "KnownRemaining": "Full incoming context/remaining utility; native effect/numeric calibration; Arm's Length Slow20%/15s and target/cast-auto scheduler remain open"
+    },
+    {
+      "Job": "VPR",
+      "ImplementedSourceOwned": "Original coils/offerings/Reawaken/combo/CD; Second Wind; Bloodbath; shared owned six-melee Arm's Length6s original1209 identity and resistible-knockback prevention; DSR25308 reader; Bloodbath1209 coexistence through exact original confirmed Arms Length grant only",
+      "TestedBoundary": "All21 original state/policy progression and physical-hit shared cases; shared Arms Length260/260 offline combined regression across16classes; utility70-100 independent of damage calibration; separate Bloodbath/Arms Length123/123 across5classes with18 new combination cases",
+      "NativeAcceptance": "Ordinary source-NPC damage only; no whole-kit native acceptance",
+      "NumericalStatus": "90 reference; current patch potency/delay sync is distinct work",
+      "KnownRemaining": "Shared incoming/death reset and whole-kit presentation/numeric coverage; Arm's Length Slow20%/15s and target/cast-auto scheduler remain open"
+    },
+    {
+      "Job": "BRD",
+      "ImplementedSourceOwned": "Original song/proc/gauge/DoT/CD; actual party buffs and Troubadour recipient scope",
+      "TestedBoundary": "All21/party-buff/source-resource/mitigation cases",
+      "NativeAcceptance": "Native7405→1934 and reviewed practice raidwide reduction actual43383",
+      "NumericalStatus": "Reviewed reduction is bounded; strict incoming numeric definitions not universal",
+      "KnownRemaining": "Warden cleanse/prevention; Minne receiving buff; DoT initial/periodic admission per encounter"
+    },
+    {
+      "Job": "MCH",
+      "ImplementedSourceOwned": "Original heat/battery/Wildfire/CD; timed Queen actor+original helper events; Tactician scope",
+      "TestedBoundary": "All21/timed-summon/first-frame/pending-retirement and mitigation cases",
+      "NativeAcceptance": "Queen5×16504+16503+25787 positiveHP through actual owned pet; Tactician573 no input",
+      "NumericalStatus": "Pet normalized potency/crit/WD numbers reference, no full retail parity",
+      "KnownRemaining": "Native unlock/command admission for gated actions; complete cooldown/presentation calibration"
+    },
+    {
+      "Job": "DNC",
+      "ImplementedSourceOwned": "Original steps/procs/Esprit/CD+actual partner; Curing Waltz dual center; Samba; source-owned dynamic Improvisation; source-owned Improvised Finish 5/6/7/8/10% MaxHP tier shields",
+      "TestedBoundary": "Dual-center/source callbacks/once-only/receiving context; aura source+fake-native scope; Finish tier/roster/range/one-packet in CombatSourcePercentBarrierTests; combined DNC source mechanisms 105/105",
+      "NativeAcceptance": "NativeSamba1826 reduces reviewed reference; no native Curing Waltz or aura acceptance",
+      "NumericalStatus": "DEX/physical healing reference; aura geometry/phase cancellation observed at sampling boundaries",
+      "KnownRemaining": "Retail aura phase/lingering death; Finish native boundary, overwrite/absorption ordering and rendered status remain unobserved; En Avant 10-yalm direction/distance and bound restriction are sourced, but movement duration/collision response are not modeled (DNC-EN-AVANT-20261027.md)"
+    },
+    {
+      "Job": "BLM",
+      "ImplementedSourceOwned": "Original AF/UI/MP/Polyglot/CD; exact Manaward provider",
+      "TestedBoundary": "All21 original progression/percent barriers/cancel cases",
+      "NativeAcceptance": "Manaward157 rejected573/no input; ordinary source-NPC damage",
+      "NumericalStatus": "Reference normalization; no all-action native numeric calibration",
+      "KnownRemaining": "AF/UI/MP-return application normalization audit; native learned-gate evidence; full incoming/death reset"
+    },
+    {
+      "Job": "SMN",
+      "ImplementedSourceOwned": "Original gems/trance/CD+timed real actors; persistent Carbuncle; Aegis exact; source100 Lux500 party payload; dead-NPC raise reference; shared Ruby Rite downgrade cycle repaired",
+      "TestedBoundary": "All21/timed pets/lifecycle/payload/level90 guard/raise cases; supported-level source catalogs/replacement graph",
+      "NativeAcceptance": "Bahamut4×7428+7449 actual pet/HP; Aegis572 no actual pet; no Lux100 native",
+      "NumericalStatus": "Lux100 independent healing reference only; SMN Physick MND311 below390 base has no accepted formula/profile",
+      "KnownRemaining": "Physick actual MND/WD context; Phoenix/persistent command native coverage;100 profile; player raise offer"
+    },
+    {
+      "Job": "RDM",
+      "ImplementedSourceOwned": "Original mana/combo/Dualcast/CD; Vercure; self1239 versus foreign1297 Embolden; dead-NPC raise reference",
+      "TestedBoundary": "All21/source-heal/party window/raise cast+mana cases",
+      "NativeAcceptance": "Vercure accepted full-overheal probe; no actual native resurrection acceptance",
+      "NumericalStatus": "90 normalized healing reference; source modifier identities corrected without inventing retail parity",
+      "KnownRemaining": "Magick Barrier receiving/magic-reduction context; player raise acceptance; full death reset"
+    },
+    {
+      "Job": "PCT",
+      "ImplementedSourceOwned": "Original canvases/palette/hammer/CD; Star Prism heal; Coat→Grassa exact conversion/breakCD callback",
+      "TestedBoundary": "All21/percent conversion/old instance/replacement/receipt boundary cases",
+      "NativeAcceptance": "Ordinary source-NPC damage; no complete native Coat→Grassa acceptance",
+      "NumericalStatus": "Reference job normalization; exact absolute ledger does not prove retail potency math",
+      "KnownRemaining": "Ground/Starry Muse spatial utility and incoming contexts; native100/full-presentation calibration"
+    }
+  ]
+}

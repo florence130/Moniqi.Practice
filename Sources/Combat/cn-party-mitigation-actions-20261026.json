@@ -1,0 +1,41 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 7405,
+      "Name": "\u884C\u541F",
+      "Range": 0,
+      "EffectRange": 30,
+      "CastType": 2,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E00\u5B9A\u65F6\u95F4\u5185\uFF0C\u4EE4\u81EA\u8EAB\u548C\u5468\u56F4\u961F\u5458\u6240\u53D7\u5230\u7684\u4F24\u5BB3\u51CF\u8F7B\u003Cif([gnum68==23],\u003Cif([gnum72\u003E=98],15,10)\u003E,10)\u003E%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E15\u79D2\u003Cbr\u003E\u65E0\u6CD5\u4E0E\u673A\u5DE5\u58EB\u7684\u7B56\u52A8\u3001\u821E\u8005\u7684\u9632\u5B88\u4E4B\u6851\u5DF4\u6548\u679C\u5171\u5B58"
+    },
+    {
+      "Id": 16889,
+      "Name": "\u7B56\u52A8",
+      "Range": 0,
+      "EffectRange": 30,
+      "CastType": 2,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E00\u5B9A\u65F6\u95F4\u5185\uFF0C\u4EE4\u81EA\u8EAB\u548C\u5468\u56F4\u961F\u5458\u6240\u53D7\u5230\u7684\u4F24\u5BB3\u51CF\u8F7B\u003Cif([gnum68==31],\u003Cif([gnum72\u003E=98],15,10)\u003E,10)\u003E%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E15\u79D2\u003Cbr\u003E\u65E0\u6CD5\u4E0E\u541F\u6E38\u8BD7\u4EBA\u7684\u884C\u541F\u3001\u821E\u8005\u7684\u9632\u5B88\u4E4B\u6851\u5DF4\u6548\u679C\u5171\u5B58"
+    },
+    {
+      "Id": 16012,
+      "Name": "\u9632\u5B88\u4E4B\u6851\u5DF4",
+      "Range": 0,
+      "EffectRange": 30,
+      "CastType": 2,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E00\u5B9A\u65F6\u95F4\u5185\uFF0C\u4EE4\u81EA\u8EAB\u548C\u5468\u56F4\u961F\u5458\u6240\u53D7\u5230\u7684\u4F24\u5BB3\u51CF\u8F7B\u003Cif([gnum68==38],\u003Cif([gnum72\u003E=98],15,10)\u003E,10)\u003E%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E15\u79D2\u003Cbr\u003E\u65E0\u6CD5\u4E0E\u541F\u6E38\u8BD7\u4EBA\u7684\u884C\u541F\u3001\u673A\u5DE5\u58EB\u7684\u7B56\u52A8\u6548\u679C\u5171\u5B58"
+    }
+  ]
+}

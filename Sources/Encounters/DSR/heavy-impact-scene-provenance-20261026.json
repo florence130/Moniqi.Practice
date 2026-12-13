@@ -1,0 +1,37 @@
+{
+  "Scope": "P2 first Strength original Guerrique315Dwarp-in/windup/fade and one shared233Cnative source for all five original Heavy Impact rings. Independent staging only; no main compiled inputs changed.",
+  "Primary": {
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "AsuFile": "Sources/Encounters/DSR/asumech-environment-reference/DsrP2ThordanScenario.cs",
+    "Nodes": "37.06PlaceDashKnightsAndGuerrique reuses original Guerrique;39.02SpawnHelper at GuerriqueSpot/name3641;39.38Guerrique25557windup4.0bar and shared helper25558bar5.7;43.66body25557release;45.36first helper ring;47.28/49.14/51.02/52.89same helper subsequent rings;46.78Guerrique.FadeOut. Helper is retained in helpers until DespawnAll, not retired by an authored final-ring clip timer.",
+    "Observer": "Sources/DSR/DSW2/DSW2Enums.cs:25557isSerGuerrique self4.3second visual,25558isHelper self6second/range6,25559-25562areHelper selfinstant6-12/12-18/18-24/24-30donuts. Existing rule profile remains authoritative for its retained hit anchors.",
+    "LocalCN": "Builds/DsrHeavyImpact20261026/local-resource-proof.json from CN2026.10.06:25557cast43tenths/self/range0;25558cast60tenths/self/range6;25559-25562instant/self/range12/18/24/30. Original bodyAnimationEnd3217resolves d1054/mon_sp017.tmb,1688bytes,SHA256A698D06A9D03A318798381BB55F3DCB3506FBC17771F8D7CE51FD8803C9DC1F8. The five shared-source AnimationEnd8803-8807gimmick11-15TMBs each exist with428bytes. Typed AnimationStart10isActionCastTimeline, not an invented ActionTimeline10resource."
+  },
+  "RehearsalMapping": {
+    "Body": "Retain the fourth actual introduction entity315Dthrough its outgoing warp, then reuse its exact reference/entityID at the already mapped33.38warp-in. Place it at the unchanged original first-ring origin(0,16), not the author's independently random position. No extra RNG is drawn.",
+    "Helper": "Existing35.7cast -(39.38-39.02)=35.34helper allocation. It is meshlessInvisibleHelper/untargetable/EnemyListNever/name3641and stays at(0,16). Native existence, not screen visibility or mesh streaming, admits this original invisible cast source.",
+    "Windup": "Existing35.7plus author(43.66-39.38)=39.98body visual release. Existing EnemyAction transport uses a3.98bar plus its standard0.3release gap, matching this explicit relative rehearsal node. The author's4.0bar and sheet4.3contain a0.02observation/rounding difference; the mapping is not claimed a measured server absolute timestamp or a calibrated retail cast override.",
+    "Rings": "The shared helper submits only the25558native bar at35.7, ending standard0.3before the original first41.7hit. Five unchanged rule Resolve nodes41.7/43.6/45.5/47.4/49.3still supply the exact actual living hit lists, unchanged circle/donut geometry and the only five native effect releases. All use the same actual233Centity; no temporary source per wave or speculative incoming numeric damage is added.",
+    "Omen": "The source's2.7StrengthOmenDelayis explicitly unverified and is not imported. Native transport default0is retained; existing three-second logical preparation remains unchanged. Exact visible native omen timing is not accepted.",
+    "Retirement": "At first41.7+(46.78-45.36)=43.12the original body calls the existing FadeOut API and its already-existing1.3second implementation cleanup. This reuses an authored lifecycle request, not a guessed TMB duration. The meshless source remains until phase/run teardown as in its original helper ownership, with no guessed final-ring retirement timer."
+  },
+  "Ownership": {
+    "SourceSelection": "The exact actual ring Hazard objects are retained when their original action/resolve/origin matches the five existing nodes. Resolve cues carry the package38AssociatedHazardmetadata reference. TrySource requires that same object and matching actionID; cloned equal-valued hazards and wrong-action links cannot select the owner. Current cross-frame cue.Atis never clamped to an exact nominal timestamp.",
+    "DeathAndClear": "Original body death cancels only its windup; the already-created independent helper continues the existing five rule effects. Helper death cancels its native bar, suppresses its own effects and never allocates an impact fallback; five original rule resolutions/failures remain. Jump/restart/leave/natural completion clear ownership and pending bars. Actors never enter Encounter.Actors/FriendlyCombatActors or decide phase completion.",
+    "Preserved": "Original first-trio three charge owners/releases, all rule anchors/geometry/HP/damage/RNG, controlled-player responsibilities, later guide/shield/tower mechanics and original Boss pose remain unchanged. No render flags, live controls or new shared combat interfaces are modified.",
+    "Readback": "Pure DsrScenario.HeavyImpactSceneSnapshot reports HelperAt/CastAt/FirstHitAt/WindupReleaseAt/FadeAt; Helper entity/active/cast-request flag; Guerrique entity/active/windup/fade-request flags; retained RingCount. These requests are not actual native playback acceptance.",
+    "AsynchronousIndependence": "The authored helper allocation is independent of the original body model. An initial93-case staging guard mistakenly tied helper allocation to ReturnedActor; it was removed before frozen handoff and the additional late-model case now passes. Native existence admits the meshless helper, without requiring ready/visible geometry."
+  },
+  "Validation": {
+    "Result": "94/94passed:10new plus84prior owned-presentation cases",
+    "Artifact": "Builds/DsrHeavyImpact20261026/results/heavy-impact-parent38-final-94.trx",
+    "Coverage": "Two seeds verify actual fourth introduction object/entity reuse, original position/7747, one25557self-only zero-damage release, one233Cnative bar and five same-source effects carrying exact actual living7hit lists excluding the dead slot. Tests retain all five unmodified radii/inner radii/resolve nodes. Four boundaries cover jump/restart/leaveand actual targetable natural completion. Two death cases prove owner independence/no fallback. Typed hazard identity/wrong-action denial and pure readback are covered. A separate late-original-body-model case confirms the independently authored helper creation/cast/five releases do not wait for Guerrique return/model readiness; the same original body may catch up later within its known window.",
+    "Parent38Compatibility": "Exact package38Rules SHA7F8C0333EE29C8B3143E7D4ECED3B2E2E8DA72D46C33B79EB3ECF199554C91D3and WardThrustTests are copied into the independent snapshot. Parent Ward.TrySourcemethod is preserved exactly; the existing0.7frame case remains green. No Rules overlay is part of this batch.",
+    "Inputs": "Builds/DsrHeavyImpact20261026/frozen-dsr-inputs.json:five explicit SnapshotPath/SHA256and exact package38parent hashes;handoff.mdcontains integration/native windows."
+  },
+  "Limits": [
+    "Actual native original315D3217windup/typed fade and shared233C8803-8807consumption/recipient/cancellation remain pending root deployment. Fixture marker rows and Submitted flags are not native acceptance.",
+    "Exact retail cast/omen timing, server numerical damage/HP calibration, rendered pixels/audio and normal numerical clear remain unaccepted. CU stays stopped.",
+    "Later guide-knight/Shield Bash/Conviction body sources remain outside this bounded first-ring ownership batch. No claim is made that all first-trio presentation is complete."
+  ]
+}

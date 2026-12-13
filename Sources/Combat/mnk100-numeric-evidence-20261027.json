@@ -1,0 +1,73 @@
+{
+  "Scope": "Read-only installed CN data and pinned community formula evidence; no live profile selection or native calibration",
+  "GameVersion": "2026.10.06.0000.0000",
+  "ClassJob20": {
+    "RowId": 20,
+    "Name": [
+      [
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "ModifierStrength": 110,
+    "ModifierVitality": 100,
+    "ModifierHitPoints": 110,
+    "PrimaryStat": 1,
+    "JobIndex": 2
+  },
+  "ParamGrow100": {
+    "RowId": 100,
+    "BaseSpeed": 420,
+    "LevelModifier": 2780,
+    "HpModifier": 4205,
+    "ItemLevelSync": 690,
+    "MpModifier": 10000
+  },
+  "Level100Constants": {
+    "BaseMain": 440,
+    "TankAttackPowerCoefficient": 190,
+    "MnkWeaponJobModifier": 110,
+    "LevelDiv": 2780,
+    "NonTankAttackPowerCoefficient": 237,
+    "BaseSub": 420
+  },
+  "FormulaSource": {
+    "Constants": "packages/xivmath/src/xivconstants.ts:663",
+    "MainStatFormula": "packages/xivmath/src/xivmath.ts:243",
+    "Repository": "https://github.com/xiv-gear-planner/gear-planner",
+    "RoleSelection": "packages/xivmath/src/xivmath.ts:592",
+    "MnkRole": "packages/xivmath/src/xivconstants.ts:298",
+    "Commit": "f771f2bceedde6c73b851563266dba6eb65db6bf",
+    "ConstantsRawUrl": "https://raw.githubusercontent.com/xiv-gear-planner/gear-planner/f771f2bceedde6c73b851563266dba6eb65db6bf/packages/xivmath/src/xivconstants.ts",
+    "MathRawUrl": "https://raw.githubusercontent.com/xiv-gear-planner/gear-planner/f771f2bceedde6c73b851563266dba6eb65db6bf/packages/xivmath/src/xivmath.ts"
+  },
+  "EvidenceFiles": [
+    {
+      "Sha256": "02864AC168DAAC68D0C67C4F40AC64959BD749C7A886C38E4CDCB3452F02EECD",
+      "Path": "Builds/mnk100-readonly.json"
+    },
+    {
+      "Sha256": "69A9AD168A9C17E429441F5D4533E9C0A58E3D57CDBE9F57B90124488B27C53A",
+      "Path": "Builds/mnk100-job-traits.json"
+    },
+    {
+      "Sha256": "A066E48B68DE57BB42D3322BF33AEAB60563DC169F363BEEE2FBD5FC1EFCF75B",
+      "Path": "Builds/mnk100-actions.json"
+    },
+    {
+      "Sha256": "C14D6516CC260E5ACE5F14C828EA23F9182F6ED24045EE3888174E6EDFB6218F",
+      "Path": "Builds/Mnk100ReadOnly/xivconstants.ts"
+    },
+    {
+      "Sha256": "9466A55AFF593C54D647F0009BED5F782BDAF361BF1610D44F32C038838B1464",
+      "Path": "Builds/Mnk100ReadOnly/xivmath.ts"
+    }
+  ],
+  "NativeValidated": false,
+  "ProductionChanged": false,
+  "InstalledGamePath": "D:\\WeGameApps\\rail_apps\\ffxiv(2000340)\\game",
+  "BaseMainProvenance": "Pinned xivgear level table; not a named CN ParamGrow field",
+  "WeaponModifierProvenance": "Installed ClassJob20 PrimaryStat1 Strength => ModifierStrength110"
+}

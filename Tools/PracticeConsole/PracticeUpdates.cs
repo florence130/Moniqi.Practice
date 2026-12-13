@@ -13,19 +13,8 @@ namespace Moniqi.Desktop
 {
     internal sealed partial class ReleaseInfo
     {
-        public sealed class AppearancePackage
-        {
-            public string version { get; set; }
-            public string sha256 { get; set; }
-        }
-        public Dictionary<string, AppearancePackage> appearance { get; set; }
-        internal Dictionary<string, AppearancePackage> AppearanceComponents() => appearance ?? LegacyAppearance;
-        private static readonly Dictionary<string, AppearancePackage> LegacyAppearance = new Dictionary<string, AppearancePackage>
-        {
-            { "Penumbra", new AppearancePackage { version = "1.7.2.4", sha256 = "C1C9061213BF14D18DC9C22DA03ECFC64364F7443951ACA3067FFDFE8109CBCC" } },
-            { "Glamourer", new AppearancePackage { version = "1.7.1.6", sha256 = "6B32A97DDD46CD189C2E10D9ABACBC00C8E622A0BBCA4A3B2E6A222D209ED3C7" } }
-        };
         public long revision { get; set; }
+        public string pluginBuildId { get; set; }
         public string gameVersion { get; set; }
         public string gameHash { get; set; }
         public string pluginGameVersion { get; set; }
@@ -45,7 +34,14 @@ namespace Moniqi.Desktop
         public string frameworkMetadata { get; set; }
         public string updateBaseUrl { get; set; }
         public string pluginRepository { get; set; }
+        public string consoleHash { get; set; }
+        public string consoleZipHash { get; set; }
+        public string consoleZipUrl { get; set; }
         internal string Repository => string.IsNullOrWhiteSpace(pluginRepository) ? DalamudRepository.PublisherIndex : pluginRepository;
+        internal string FeedPackageUrl => string.IsNullOrWhiteSpace(updateBaseUrl) || string.IsNullOrWhiteSpace(pluginHash)
+            ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + pluginHash.ToLowerInvariant() + "/Moniqi.Practice.zip").AbsoluteUri;
+        internal string FeedConsoleZipUrl => string.IsNullOrWhiteSpace(updateBaseUrl) || string.IsNullOrWhiteSpace(consoleZipHash)
+            ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + consoleZipHash.ToLowerInvariant() + "/Moniqi-Practice-Windows.zip").AbsoluteUri;
         static readonly string[] PackageFiles = { "Moniqi.Practice.dll", "Moniqi.Practice.json", "Moniqi.Practice.deps.json", "AnoMech.Relay.dll", "NAudio.Core.dll", "NAudio.WinMM.dll", "NVorbis.dll", "LICENSE.AnoMech.md", "NOTICE.txt" };
         internal static bool IsGameVersion(string value) => Regex.IsMatch(value ?? "", @"\A[0-9]{4}(\.[0-9]{2}){2}(\.[0-9]{4}){2}\z");
         internal static Uri Https(string text)
@@ -72,12 +68,13 @@ namespace Moniqi.Desktop
                 throw new InvalidDataException("发布清单不完整，或其中的组件版本不一致。");
             if (keepaliveReferenceHash != null && !Regex.IsMatch(keepaliveReferenceHash, @"\A[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("心跳配置的游戏校验值无效。");
-            if (appearance != null && (appearance.Count != LegacyAppearance.Count || appearance.Any(p =>
-                !LegacyAppearance.ContainsKey(p.Key) || p.Value == null || !Version.TryParse(p.Value.version, out var v) ||
-                v.Revision < 0 || p.Value.version != v.ToString() || !Regex.IsMatch(p.Value.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))))
-                throw new InvalidDataException("职业装依赖的版本或校验值无效。");
+            if (consoleHash != null && !Regex.IsMatch(consoleHash, @"\A[0-9a-fA-F]{64}\z"))
+                throw new InvalidDataException("控制台校验值无效。");
+            if (consoleZipHash != null && !Regex.IsMatch(consoleZipHash, @"\A[0-9a-fA-F]{64}\z"))
+                throw new InvalidDataException("控制台发布包校验值无效。");
             Https(Repository);
             if (!string.IsNullOrWhiteSpace(pluginUrl)) Https(pluginUrl);
+            if (!string.IsNullOrWhiteSpace(consoleZipUrl)) Https(consoleZipUrl);
             if (!string.IsNullOrWhiteSpace(updateBaseUrl)) Https(updateBaseUrl);
         }
         private sealed class FeedEntry
@@ -131,17 +128,40 @@ namespace Moniqi.Desktop
         }
         static async Task<ReleaseInfo> RemoteRelease(Uri address)
         {
-            using (var handler = new HttpClientHandler { AllowAutoRedirect = false })
-            using (var http = new HttpClient(handler) { MaxResponseContentBufferSize = 65536, Timeout = TimeSpan.FromSeconds(12) })
-            using (var response = await http.GetAsync(address).ConfigureAwait(false))
+            var candidates = CandidateDownloadUrls(address.AbsoluteUri);
+            Exception lastError = null;
+            for (int index = 0; index < candidates.Count; index++)
             {
-                if (response.StatusCode == HttpStatusCode.NotFound) return null;
-                response.EnsureSuccessStatusCode();
-                return ReleaseInfo.ParseOffer(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                var candidate = new Uri(candidates[index]);
+                try
+                {
+                    using (var handler = new HttpClientHandler { AllowAutoRedirect = index > 0 })
+                    using (var http = new HttpClient(handler) { MaxResponseContentBufferSize = 131072, Timeout = TimeSpan.FromSeconds(10) })
+                    using (var response = await http.GetAsync(candidate).ConfigureAwait(false))
+                    {
+                        if (index == 0 && response.StatusCode == HttpStatusCode.NotFound) return null;
+                        if (response.StatusCode == HttpStatusCode.NotFound && index + 1 == candidates.Count) return null;
+                        response.EnsureSuccessStatusCode();
+                        if (response.RequestMessage?.RequestUri != null && response.RequestMessage.RequestUri.Scheme != Uri.UriSchemeHttps)
+                            throw new IOException("更新清单重定向未使用 HTTPS。");
+                        return ReleaseInfo.ParseOffer(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                    }
+                }
+                catch (Exception ex) when (index + 1 < candidates.Count && (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException))
+                {
+                    lastError = ex;
+                }
             }
+            if (lastError != null) throw lastError;
+            return null;
         }
-        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash, string updateSource)
+        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
+            string updateSource, bool forPracticeLogin = false)
         {
+            bool MatchesClient(ReleaseInfo candidate) => forPracticeLogin
+                ? AcceptsPracticeLogin(candidate, version, imageHash)
+                : candidate != null && candidate.AcceptsGame(version, imageHash);
+
             var installed = ReadInstalledRelease(profile);
             var selected = release.gameVersion == version ? release : null;
             if (installed?.gameVersion == version && (selected == null || installed.revision > selected.revision)) selected = installed;
@@ -165,30 +185,140 @@ namespace Moniqi.Desktop
             if (offered != null)
             {
                 if (offered.gameVersion != version) throw new InvalidDataException("发布清单的游戏版本不匹配。");
-                if (selected == null || offered.revision >= selected.revision)
+                if ((selected == null && !forPracticeLogin) || (MatchesClient(offered) &&
+                    (!MatchesClient(selected) || offered.revision >= selected.revision)))
                 {
                     if (selected?.revision == offered.revision && !string.Equals(selected.pluginHash, offered.pluginHash,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("同一发布编号对应了不同的插件包。");
                     selected = offered;
                     var relative = "packages/" + offered.pluginHash.ToLowerInvariant() + "/";
                     if (feed == null) packageDir = Path.Combine(local, relative.Replace('/',Path.DirectorySeparatorChar));
-                    else packageUrl = string.IsNullOrWhiteSpace(offered.pluginUrl)
-                        ? new Uri(feed, relative + "Moniqi.Practice.zip").AbsoluteUri : offered.pluginUrl;
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(offered.updateBaseUrl)) offered.updateBaseUrl = feed.AbsoluteUri.TrimEnd('/');
+                        packageUrl = string.IsNullOrWhiteSpace(offered.pluginUrl)
+                            ? new Uri(feed, relative + "Moniqi.Practice.zip").AbsoluteUri : offered.pluginUrl;
+                    }
                 }
             }
             // Keep the newest usable revision, including when only the client's date label changed.
-            if (selected == null || selected.AcceptsGame(version, imageHash))
+            foreach (var localRelease in new[] { installed, release })
             {
-                foreach (var localRelease in new[] { installed, release })
-                {
-                    if (localRelease == null || !localRelease.AcceptsGame(version, imageHash) ||
-                        (selected != null && selected.revision >= localRelease.revision)) continue;
-                    selected = localRelease;
-                    packageDir = bundle;
-                    packageUrl = null;
-                }
+                if (!MatchesClient(localRelease) || (MatchesClient(selected) && selected.revision >= localRelease.revision)) continue;
+                selected = localRelease;
+                packageDir = bundle;
+                packageUrl = null;
             }
             return (selected, packageDir, packageUrl);
         }
+
+        internal string PracticeGamePath(string configuredGame)
+        {
+            var hasConfigured = !string.IsNullOrWhiteSpace(configuredGame) && File.Exists(configuredGame) &&
+                string.Equals(Path.GetFileName(configuredGame), "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase);
+            var launcherConfig = Path.Combine(profile, "launcherConfigV3.json");
+            if (File.Exists(launcherConfig))
+            {
+                try
+                {
+                    var config = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(launcherConfig));
+                    if (config != null && config.TryGetValue("GamePath", out var value) &&
+                        value is string root && !string.IsNullOrWhiteSpace(root))
+                    {
+                        var game = Path.Combine(root, "game", "ffxiv_dx11.exe");
+                        if (File.Exists(game))
+                        {
+                            if (hasConfigured && !string.Equals(Path.GetFullPath(game), Path.GetFullPath(configuredGame), StringComparison.OrdinalIgnoreCase))
+                            {
+                                EnsureLauncherConfig(profile, configuredGame);
+                                return Path.GetFullPath(configuredGame);
+                            }
+                            return game;
+                        }
+                        if (hasConfigured)
+                        {
+                            EnsureLauncherConfig(profile, configuredGame);
+                            return Path.GetFullPath(configuredGame);
+                        }
+                        throw new IOException("练习启动器配置的游戏目录中找不到客户端。请恢复该游戏目录，或在控制台中重新选择 ffxiv_dx11.exe。");
+                    }
+                }
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+            }
+            return configuredGame;
+        }
+
+        private bool PracticeLoginFilesReady(ReleaseInfo selected)
+        {
+            var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
+            var verifier = new EnvironmentInstaller(profile, cache, bundle, selected);
+            return verifier.PracticeFilesReady(plugin, selected) &&
+                LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected) &&
+                DotNetDesktopRuntimeReady(profile, selected);
+        }
+
+        private static bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
+            selected != null && selected.AcceptsGame(version, imageHash) &&
+            string.Equals(selected.keepaliveReferenceHash, imageHash, StringComparison.OrdinalIgnoreCase);
+
+        internal async Task<System.Diagnostics.ProcessStartInfo> PreparePracticeLogin(string configuredGame, string updateSource,
+            string zipOverride, IProgress<string> progress)
+        {
+            var game = PracticeGamePath(configuredGame);
+            var version = ReadGameVersion(game);
+            var imageHash = Hash(game);
+            var installed = ReadInstalledRelease(profile);
+            // A compatible installation can still predate the console's bundled plugin.
+            bool compareBundle = installed != null && string.IsNullOrWhiteSpace(updateSource) &&
+                string.IsNullOrWhiteSpace(zipOverride) && release.gameVersion == version &&
+                AcceptsPracticeLogin(release, version, imageHash);
+            if (compareBundle && release.revision == installed.revision &&
+                !string.Equals(release.pluginHash, installed.pluginHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("同一发布编号对应了不同的插件包。");
+
+            (ReleaseInfo selected, string packageDir, string packageUrl) offer;
+            if (compareBundle && release.revision > installed.revision &&
+                Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), release.pluginHash))
+            {
+                progress.Report("正在更新随帮手提供的练习组件…");
+                offer = (release, bundle, null);
+            }
+            else
+            {
+                if (AcceptsPracticeLogin(installed, version, imageHash) && PracticeLoginFilesReady(installed))
+                    return LoginStartInfo(profile, installed, game);
+
+                progress.Report("正在查找游戏 " + version + " 的练习适配包…");
+                try
+                {
+                    offer = await ResolveRelease(version, imageHash, updateSource, forPracticeLogin: true).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
+                {
+                    if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), release.pluginHash))
+                        throw new IOException("暂时无法连接练习更新服务。请稍后重试，或用常用启动器登录正式游戏。", ex);
+                    offer = (release, bundle, null);
+                }
+            }
+            var (selected, packageDir, packageUrl) = offer;
+            if (!AcceptsPracticeLogin(selected, version, imageHash))
+                throw new IOException("游戏 " + version + " 的客户端文件尚无匹配的练习适配包。请用常用启动器登录正式游戏，或稍后重试练习入口。");
+
+            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), selected.pluginHash))
+                packageDir = bundle;
+            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
+            await installer.Install(game, packageUrl ?? zipOverride, false, progress).ConfigureAwait(false);
+
+            game = PracticeGamePath(configuredGame);
+            if (!AcceptsPracticeLogin(selected, ReadGameVersion(game), Hash(game)))
+                throw new IOException("检查期间游戏文件发生变化。请在游戏更新完成后重新打开练习入口。");
+            var prepared = ReadInstalledRelease(profile);
+            if (prepared == null || prepared.revision != selected.revision || !string.Equals(prepared.pluginHash, selected.pluginHash, StringComparison.OrdinalIgnoreCase) ||
+                !PracticeLoginFilesReady(prepared))
+                throw new IOException("练习组件尚未就绪。请在控制台中重新检查并更新。");
+            return LoginStartInfo(profile, prepared, game);
+        }
+
 
         internal async Task<string> CheckAvailable(string game, string updateSource, bool looks)
         {
@@ -208,13 +338,11 @@ namespace Moniqi.Desktop
                 updates.Add("卫月的 Moniqi 插件仓库");
             if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
             if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
-            if (looks)
-                foreach (var dependency in selected.AppearanceComponents())
-                {
-                    var currentVersion = InstalledDependency(dependency.Key, out _);
-                    if (currentVersion == null || currentVersion < Version.Parse(dependency.Value.version))
-                        updates.Add(dependency.Key + " " + dependency.Value.version);
-                }
+            if (IsLiveConsoleBundle)
+            {
+                if (!DotNetDesktopRuntimeReady(profile, selected)) updates.Add("x64 .NET 10 运行时");
+                if (ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected)) updates.Add("塔塔露帮手控制台");
+            }
             // Publishing can also activate a framework that is already present on disk.
             if (updates.Count == 0 && installed != null && (installed.gameVersion != selected.gameVersion ||
                 installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase)))
@@ -230,17 +358,19 @@ namespace Moniqi.Desktop
             var (selected, packageDir, packageUrl) = await ResolveRelease(version, Hash(game), updateSource).ConfigureAwait(false);
             if (selected == null)
             {
-                if (looks)
-                {
-                    Directory.CreateDirectory(cache);
-                    using (var gate = new FileStream(Path.Combine(cache,"installation.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
-                        await InstallAppearance(progress).ConfigureAwait(false);
-                }
                 return false;
             }
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,"Moniqi.Practice.zip"), selected.pluginHash)) packageDir = bundle;
             var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
             await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
+            if (IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected))
+            {
+                var feedRoot = string.IsNullOrWhiteSpace(updateSource)
+                    ? Path.GetFullPath(Path.Combine(bundle, "..", "practice-updates"))
+                    : null;
+                await ApplyConsoleUpdateToDirectory(bundle, selected, feedRoot, progress).ConfigureAwait(false);
+                ConsoleUpdatedPendingRestart = true;
+            }
             return true;
         }
     }

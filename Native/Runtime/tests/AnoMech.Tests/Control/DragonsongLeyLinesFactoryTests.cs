@@ -15,6 +15,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         IScenario block = new DragonsongP1KnightsScenario();
         Start("BLM", scenarioOverride: continuous ? new DragonsongRun([block]) : block);
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
+        owned.EncounterTargetEffectPolicy = target => DragonsongFight.Of(game.World)?.EncounterTargetEffects(target) ?? [];
         Models().Remove(source); bridge.Dispose();
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
@@ -22,7 +23,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(runtime.DsrLeyLinesProfileFor("BLM", 90, true), Is.EqualTo(bridge.DsrLeyLinesProfile));
         var action = bridge.Actions(3573u).Single(a => a.Key == "LEY_LINES");
         Assert.That(runtime.BuildModelPlan(source, boss, bridge, action, false, out var cast), Is.True);
-        Assert.That(cast, Is.Not.Null);
+        Assert.That(cast!.PreparedTarget, Is.SameAs(source));
+        Assert.That(resolver.BeginPrepared(game.World, source, preset!, cast), Is.True, () => string.Join(" / ", runtime.Results.Select(r => r.Reason).Append(bridge.Failure)));
+        Assert.That(resolver.ResolveSupportPrepared(game.World, source, cast.PreparedTarget!, preset!, Guid.NewGuid(), cast), Is.True);
+        bridge.Advance(2);
+        var next = bridge.Actions().First(a => a.Ready && a.DamagePotency > 0 && a.CastSeconds > 0);
+        Assert.That(runtime.BuildModelPlan(source, boss, bridge, next, false, out var followUp), Is.True);
+        Assert.That(followUp!.PreparedTarget, Is.SameAs(boss));
         Assert.That(bridge.NativeMetadata(3573u)!.CanTargetSelf, Is.False);
     }
     [TestCase("BLM", 90, false)] [TestCase("BLM", 70, true)] [TestCase("BLM", 80, true)]
@@ -31,6 +38,20 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     {
         Start("BLM");
         Assert.That(runtime.DsrLeyLinesProfileFor(job, level, numerical), Is.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BenchmarkPlayerBlackMage90SelectsLeyLinesProfileWithoutActualEquipmentOverride(bool selectedDsr90)
+    {
+        Start("BLM", scenarioOverride: new DragonsongRun([new DragonsongP1KnightsScenario()]));
+        typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
+        typeof(ClientCombatRuntime).GetMethod("ClearPlayerModel", Private)!.Invoke(runtime, null);
+        Assert.That(owned.TryBind(game.Player!, out var playerToken), Is.True);
+        var identity = CombatJobCatalog.Find(25)!;
+        Assert.That(NpcCombatPresets.TryGet(25, out var preset), Is.True);
+        using var playerBridge = runtime.CreatePlayerModel(playerToken!, identity, preset!, preset!.Profile, actual: null, mnk100: null, selectedDsr90: selectedDsr90);
+        Assert.That(playerBridge.DsrLeyLinesProfile, Is.EqualTo(selectedDsr90 ? CombatDsrLeyLinesRules.Profile90 : null));
     }
 }
 

@@ -40,6 +40,7 @@ public sealed partial class CombatJobModelBridge
         if (hitSettlement.CnConditionalProfileId != null) node["cnConditionalProfile"] = hitSettlement.CnConditionalProfileId;
         if (HealingProfileId != null) node["healingProfile"] = HealingProfileId;
         if (AutoProfileId != null) node["autoNumericProfile"] = AutoProfileId;
+        if (BardProfile != null) node["bardProfile"] = BardProfile;
         if (UsesEdenAutoTiming)
             node["edenAutoTiming"] = "fru-recorded-auto-timing-100-v1";
         if (PetProfileId != null) node["petNumericProfile"] = PetProfileId;
@@ -61,10 +62,10 @@ public sealed partial class CombatJobModelBridge
         var sourceTime = potency.GetProperty("sourceTime").GetDouble();
         var applicationTime = potency.GetProperty("applicationTime").GetDouble();
         // Compare the normalized numeric time while keeping the original auto receipt for settlement.
-        if (isAuto && (hitSettlement.ProfileId == CombatHitSettlement.Level90 || UsesEdenAutoTiming) &&
+        if (isAuto && (hitSettlement.ProfileId == CombatHitSettlement.Level90 || UsesEdenAutoTiming || BardProfile != null) &&
             potency.GetProperty("skill").GetString() == "ATTACK" &&
             double.IsFinite(sourceTime) && double.IsFinite(applicationTime) &&
-            sourceTime > applicationTime && sourceTime - applicationTime <= 1e-6)
+            sourceTime > applicationTime && sourceTime - applicationTime <= 1e-6 + (BardProfile == null ? 0 : 2 * (Math.BitIncrement(sourceTime) - sourceTime)))
             sourceTime = applicationTime;
         var inputs = potency.GetProperty("numericTargets").EnumerateArray().Select(CombatHitInput.Read).ToArray();
         if (inputs.Length is < 1 or > 16 || inputs.Select(i => i.Target).Distinct().Count() != inputs.Length ||
@@ -73,7 +74,9 @@ public sealed partial class CombatJobModelBridge
                 i.SourceTime != sourceTime || i.ApplicationTime != potency.GetProperty("applicationTime").GetDouble()))
             throw new InvalidOperationException("The source numerical snapshot differs from its retained session or event identity.");
         foreach(var input in inputs) ValidateEncounterTargetSnapshot(input,healing);
-        if (profile.Level == 90 && SelectedDsrPhase(BossModWindow?.Phase) && !healing && !periodic && !isAuto &&
+        if ((profile.Level == 90 && SelectedDsrPhase(BossModWindow?.Phase) ||
+             job == "MCH" && EdenRecordedParty100 && NumericProfileId == CombatHitSettlement.Level100) &&
+            !healing && !periodic && !isAuto &&
             potency.TryGetProperty("overTime", out var tag) && tag.ValueKind == JsonValueKind.String)
         {
             var key = potency.GetProperty("skill").GetString();
@@ -95,7 +98,7 @@ public sealed partial class CombatJobModelBridge
         foreach(var input in inputs.Where(i=>i.Pet!=null))
         {
             if(PetProfileId==null||healing||periodic||isAuto)throw new InvalidOperationException("Unexpected pet numerical component.");
-            CombatPetSettlement.ValidateAction(input.Pet!,potency.GetProperty("skill").GetString()!,potency.GetProperty("actionId").GetUInt32(),hitSettlement.Timeline!.At(input.SnapshotTime).Attributes.JobId);
+            CombatPetSettlement.ValidateAction(input.Pet!,potency.GetProperty("skill").GetString()!,potency.GetProperty("actionId").GetUInt32(),hitSettlement.RecordedPetOwner?.Job ?? hitSettlement.Timeline!.At(input.SnapshotTime).Attributes.JobId);
             if(input.Pet!.Kind=="summoner"&&input.Falloff!=(input.Target==inputs[0].Target?1:.5m))
                 throw new InvalidOperationException("SMN pet target order lost the CN primary/secondary potency contract.");
         }
@@ -111,6 +114,18 @@ public sealed partial class CombatJobModelBridge
         if (!inputs.Select(i => i.Target).Order().SequenceEqual(potency.GetProperty("perTarget").EnumerateArray().Select(t => t.GetProperty("target").GetInt32()).Order()))
             throw new InvalidOperationException("The direct-hit numerical and presentation target rosters differ.");
         return inputs.ToDictionary(i => i.Target);
+    }
+
+    private CombatHitResult SettlePetDamage(CombatNumericProfile numeric, CombatHitInput input, int primaryPercent)
+    {
+        var rolls = hitSettlement!.PetRoll!();
+        var medicine = MedicineAt(input);
+        if (hitSettlement.RecordedSummonerOwner is { } summoner)
+            return CombatSmnPetSettlement.RecordedDamage(numeric, summoner, input, rolls, primaryPercent, medicine);
+        return hitSettlement.RecordedPetOwner is { } owner
+            ? CombatPetSettlement.Damage(PetProfileId!, numeric, owner, input, rolls, medicine, primaryPercent)
+            : CombatPetSettlement.Damage(PetProfileId!, numeric, hitSettlement.Timeline!.At(input.SnapshotTime).Attributes,
+                input, rolls, medicine, primaryPercent);
     }
 
     private bool MatchesAttributeFrame(CombatHitInput input)

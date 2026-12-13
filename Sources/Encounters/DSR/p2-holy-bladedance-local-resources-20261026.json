@@ -1,0 +1,108 @@
+{
+  "DiskOnly": true,
+  "GameVersion": "2026.10.06.0000.0000",
+  "Status": {
+    "RowId": 3165,
+    "Name": "\u51FB\u5012",
+    "LockMovement": true,
+    "LockActions": true,
+    "LockControl": false
+  },
+  "Actors": [
+    {
+      "Oid": 12604,
+      "ModelCharaId": 3269,
+      "Type": 2,
+      "Model": 1053
+    },
+    {
+      "Oid": 12601,
+      "ModelCharaId": 3268,
+      "Type": 2,
+      "Model": 1054
+    },
+    {
+      "Oid": 12632,
+      "ModelCharaId": 3268,
+      "Type": 2,
+      "Model": 1054
+    },
+    {
+      "Oid": 12602,
+      "ModelCharaId": 3268,
+      "Type": 2,
+      "Model": 1054
+    },
+    {
+      "Oid": 12636,
+      "ModelCharaId": 3268,
+      "Type": 2,
+      "Model": 1054
+    }
+  ],
+  "Actions": [
+    {
+      "RowId": 25298,
+      "Name": "\u5723\u5149\u5251\u821E",
+      "Cast100ms": 0,
+      "EffectRange": 0,
+      "XAxisModifier": 0,
+      "CanTargetSelf": true,
+      "Properties": {
+        "ActionTimelineHit": 5996,
+        "AnimationEnd": 3205,
+        "AnimationStart": 0
+      },
+      "PropertyTypes": {
+        "ActionTimelineHit": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ActionTimeline]",
+        "AnimationEnd": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ActionTimeline]",
+        "AnimationStart": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ActionCastTimeline]"
+      }
+    },
+    {
+      "RowId": 25299,
+      "Name": "\u5723\u5149\u5251\u821E",
+      "Cast100ms": 0,
+      "EffectRange": 16,
+      "XAxisModifier": 0,
+      "CanTargetSelf": true,
+      "Properties": {
+        "ActionTimelineHit": 5996,
+        "AnimationEnd": 1378,
+        "AnimationStart": 0
+      },
+      "PropertyTypes": {
+        "ActionTimelineHit": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ActionTimeline]",
+        "AnimationEnd": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ActionTimeline]",
+        "AnimationStart": "Lumina.Excel.RowRef\u00601[Lumina.Excel.Sheets.ActionCastTimeline]"
+      }
+    }
+  ],
+  "TimelineAssets": [
+    {
+      "Id": 5996,
+      "Key": "normal_hit/zeroframe_hit",
+      "Path": "chara/action/normal_hit/zeroframe_hit.tmb",
+      "Exists": true,
+      "Bytes": 126,
+      "Sha256": "380FED3CFF238272E80D086F1B9B0347071B510197F139B73F5141403DB7EE1F"
+    },
+    {
+      "Id": 3205,
+      "Key": "mon_sp/[SKL_ID]/mon_sp005",
+      "Path": "chara/action/mon_sp/d1054/mon_sp005.tmb",
+      "Exists": true,
+      "Bytes": 3650,
+      "Sha256": "F5367CB1C696F5E4A9FAB44F8FC3220A8312F11388011012870151B4000AED55"
+    },
+    {
+      "Id": 1378,
+      "Key": "mon_sp/gimmick/monster_hanyou_hitclip_nomi_saisoku",
+      "Path": "chara/action/mon_sp/gimmick/monster_hanyou_hitclip_nomi_saisoku.tmb",
+      "Exists": true,
+      "Bytes": 122,
+      "Sha256": "8A5C3827675D80C070ED607B6FEF5F6B161DC826E39610D1B2869BE3F59D0BB2"
+    }
+  ],
+  "Limit": "Disk-only typed BNpcBase to ModelChara skeleton expansion, not native consumption or pixels. Existing rule geometry remains unchanged even where local sheet range differs."
+}

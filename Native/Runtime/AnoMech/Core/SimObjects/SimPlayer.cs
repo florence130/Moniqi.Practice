@@ -1,3 +1,4 @@
+using System;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Geometry;
 using AnoMech.Core.Game.Motion;
@@ -15,12 +16,42 @@ public sealed class SimPlayer : SimCharacter, ISimPartyMember
         : base(coordinates, self => new PlayerMotion(coordinates, self.ActorControl, obstacles))
         => motion = (PlayerMotion)Motion;
 
+    internal MechanicTeaching? Teaching { get; set; }
     public PartyRole Role { get; set; }
+    internal bool PlanSteeredArrival { get; set; }
 
     // For stillness/movement mechanics: IsMoving = movement input, a jump, any action, or an
     // in-flight debug-bot MoveTo; IsActing also counts auto-attacks. Forced false while KO'd.
     public bool IsMoving { get; private set; }
-    internal bool IsForcedMoving => motion.IsForcedMoving;
+    private float aiFacingRemaining;
+    private float aiTurnDuration;
+    private float aiRotation;
+    internal bool HoldingAiFacing => aiFacingRemaining > 0 && DebugBotControl.Enabled;
+
+    internal void PrepareAiFacing(float rotation, float leadSeconds, float turnSeconds)
+    {
+        if (!DebugBotControl.Enabled || !this.IsAlive() || MovementLocked || IsForcedMoving) return;
+        aiRotation = rotation;
+        aiTurnDuration = turnSeconds;
+        aiFacingRemaining = leadSeconds + turnSeconds;
+    }
+
+    internal void ClearAiFacing() => aiFacingRemaining = 0;
+
+    private void UpdateAiFacing(float deltaSeconds)
+    {
+        if (aiFacingRemaining <= 0) return;
+        aiFacingRemaining = MathF.Max(0, aiFacingRemaining - deltaSeconds);
+        if (!DebugBotControl.Enabled || !this.IsAlive() || MovementLocked || IsForcedMoving || ActorControl.Confused)
+        {
+            ClearAiFacing();
+            return;
+        }
+        if (aiFacingRemaining > 0 && aiFacingRemaining <= aiTurnDuration && !motion.IsMoving &&
+            MathF.Abs(MathF.IEEERemainder(Rotation - aiRotation, MathF.Tau)) > .01f)
+            TurnTo(aiRotation);
+    }
+
     public bool IsActing { get; private set; }
 
     internal override IBattleCharaProxy Proxy => Natives.BattleCharas.LocalPlayer;
@@ -33,6 +64,7 @@ public sealed class SimPlayer : SimCharacter, ISimPartyMember
     public override void Tick(float deltaSeconds)
     {
         base.Tick(deltaSeconds);
+        UpdateAiFacing(deltaSeconds);
         SyncStatusAffliction();
         SampleActivity();
     }
@@ -67,11 +99,19 @@ public sealed class SimPlayer : SimCharacter, ISimPartyMember
 
     public void OnKilled(bool byEnvironment)
     {
+        ClearAiFacing();
         GoDown(byEnvironment);
+    }
+
+    internal override void ClearRunState()
+    {
+        ClearAiFacing();
+        base.ClearRunState();
     }
 
     public override void Despawn()
     {
+        ClearAiFacing();
         base.Despawn();
         Revive();
         if (Natives.PlayerConditions is { StatusAffliction: true } or { ControlAffliction: true })

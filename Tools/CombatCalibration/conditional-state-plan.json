@@ -1,0 +1,895 @@
+{
+  "scope": "Reviewed input recipes for the specific-clause audit. Prepared by legal source inputs; no injected gauge or positional state.",
+  "recipes": [
+    {
+      "job": "PLD",
+      "name": "RIOT_BLADE-0",
+      "requested": "RIOT_BLADE",
+      "preparation": [
+        "FAST_BLADE"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "ROYAL_AUTHORITY-1",
+      "requested": "ROYAL_AUTHORITY",
+      "preparation": [
+        "FAST_BLADE",
+        "RIOT_BLADE"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "PROMINENCE-2",
+      "requested": "PROMINENCE",
+      "preparation": [
+        "TOTAL_ECLIPSE"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "HOLY_SPIRIT-3",
+      "requested": "HOLY_SPIRIT",
+      "preparation": []
+    },
+    {
+      "job": "PLD",
+      "name": "HOLY_SPIRIT-4",
+      "requested": "HOLY_SPIRIT",
+      "preparation": [
+        "FAST_BLADE",
+        "RIOT_BLADE",
+        "ROYAL_AUTHORITY"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "HOLY_SPIRIT-5",
+      "requested": "HOLY_SPIRIT",
+      "preparation": [
+        "REQUIESCAT"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "HOLY_CIRCLE-6",
+      "requested": "HOLY_CIRCLE",
+      "preparation": []
+    },
+    {
+      "job": "PLD",
+      "name": "HOLY_CIRCLE-7",
+      "requested": "HOLY_CIRCLE",
+      "preparation": [
+        "FAST_BLADE",
+        "RIOT_BLADE",
+        "ROYAL_AUTHORITY"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "HOLY_CIRCLE-8",
+      "requested": "HOLY_CIRCLE",
+      "preparation": [
+        "REQUIESCAT"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "CONFITEOR-9",
+      "requested": "CONFITEOR",
+      "preparation": [
+        "REQUIESCAT"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "BLADE_OF_FAITH-10",
+      "requested": "BLADE_OF_FAITH",
+      "preparation": [
+        "REQUIESCAT",
+        "CONFITEOR"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "BLADE_OF_TRUTH-11",
+      "requested": "BLADE_OF_TRUTH",
+      "preparation": [
+        "REQUIESCAT",
+        "CONFITEOR",
+        "BLADE_OF_FAITH"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "BLADE_OF_VALOR-12",
+      "requested": "BLADE_OF_VALOR",
+      "preparation": [
+        "REQUIESCAT",
+        "CONFITEOR",
+        "BLADE_OF_FAITH",
+        "BLADE_OF_TRUTH"
+      ]
+    },
+    {
+      "job": "PLD",
+      "name": "CIRCLE_OF_SCORN-13",
+      "requested": "CIRCLE_OF_SCORN",
+      "preparation": []
+    },
+    {
+      "job": "WAR",
+      "name": "MAIM-0",
+      "requested": "MAIM",
+      "preparation": [
+        "HEAVY_SWING"
+      ]
+    },
+    {
+      "job": "WAR",
+      "name": "STORMS_PATH-1",
+      "requested": "STORMS_PATH",
+      "preparation": [
+        "HEAVY_SWING",
+        "MAIM"
+      ]
+    },
+    {
+      "job": "WAR",
+      "name": "STORMS_EYE-2",
+      "requested": "STORMS_EYE",
+      "preparation": [
+        "HEAVY_SWING",
+        "MAIM"
+      ]
+    },
+    {
+      "job": "WAR",
+      "name": "MYTHRIL_TEMPEST-3",
+      "requested": "MYTHRIL_TEMPEST",
+      "preparation": [
+        "OVERPOWER"
+      ]
+    },
+    {
+      "job": "DRK",
+      "name": "SYPHON_STRIKE-0",
+      "requested": "SYPHON_STRIKE",
+      "preparation": [
+        "HARD_SLASH"
+      ]
+    },
+    {
+      "job": "DRK",
+      "name": "SOULEATER-1",
+      "requested": "SOULEATER",
+      "preparation": [
+        "HARD_SLASH",
+        "SYPHON_STRIKE"
+      ]
+    },
+    {
+      "job": "DRK",
+      "name": "STALWART_SOUL-2",
+      "requested": "STALWART_SOUL",
+      "preparation": [
+        "UNLEASH"
+      ]
+    },
+    {
+      "job": "DRK",
+      "name": "CARVE_AND_SPIT-3",
+      "requested": "CARVE_AND_SPIT",
+      "preparation": []
+    },
+    {
+      "job": "DRK",
+      "name": "ABYSSAL_DRAIN-4",
+      "requested": "ABYSSAL_DRAIN",
+      "preparation": []
+    },
+    {
+      "job": "GNB",
+      "name": "BRUTAL_SHELL-0",
+      "requested": "BRUTAL_SHELL",
+      "preparation": [
+        "KEEN_EDGE"
+      ]
+    },
+    {
+      "job": "GNB",
+      "name": "SOLID_BARREL-1",
+      "requested": "SOLID_BARREL",
+      "preparation": [
+        "KEEN_EDGE",
+        "BRUTAL_SHELL"
+      ]
+    },
+    {
+      "job": "GNB",
+      "name": "DEMON_SLAUGHTER-2",
+      "requested": "DEMON_SLAUGHTER",
+      "preparation": [
+        "DEMON_SLICE"
+      ]
+    },
+    {
+      "job": "GNB",
+      "name": "SONIC_BREAK-3",
+      "requested": "SONIC_BREAK",
+      "preparation": [
+        "NO_MERCY"
+      ]
+    },
+    {
+      "job": "GNB",
+      "name": "BOW_SHOCK-4",
+      "requested": "BOW_SHOCK",
+      "preparation": []
+    },
+    {
+      "job": "MNK",
+      "name": "BOOTSHINE-0",
+      "requested": "BOOTSHINE",
+      "preparation": []
+    },
+    {
+      "job": "MNK",
+      "name": "BOOTSHINE-1",
+      "requested": "BOOTSHINE",
+      "preparation": [
+        "DRAGON_KICK",
+        "TWIN_SNAKES",
+        "DEMOLISH"
+      ]
+    },
+    {
+      "job": "MNK",
+      "name": "TRUE_STRIKE-2",
+      "requested": "TRUE_STRIKE",
+      "preparation": [
+        "DRAGON_KICK"
+      ]
+    },
+    {
+      "job": "MNK",
+      "name": "TRUE_STRIKE-3",
+      "requested": "TRUE_STRIKE",
+      "preparation": [
+        "DRAGON_KICK",
+        "TWIN_SNAKES",
+        "DEMOLISH",
+        "BOOTSHINE"
+      ]
+    },
+    {
+      "job": "MNK",
+      "name": "SNAP_PUNCH-4",
+      "requested": "SNAP_PUNCH",
+      "preparation": [
+        "DRAGON_KICK",
+        "TWIN_SNAKES"
+      ]
+    },
+    {
+      "job": "MNK",
+      "name": "SNAP_PUNCH-5",
+      "requested": "SNAP_PUNCH",
+      "preparation": [
+        "DRAGON_KICK",
+        "TWIN_SNAKES",
+        "DEMOLISH",
+        "BOOTSHINE",
+        "TRUE_STRIKE"
+      ]
+    },
+    {
+      "job": "MNK",
+      "name": "DEMOLISH-6",
+      "requested": "DEMOLISH",
+      "preparation": [
+        "DRAGON_KICK",
+        "TWIN_SNAKES"
+      ]
+    },
+    {
+      "job": "MNK",
+      "name": "SIX_SIDED_STAR-7",
+      "requested": "SIX_SIDED_STAR",
+      "preparation": []
+    },
+    {
+      "job": "MNK",
+      "name": "SIX_SIDED_STAR-8",
+      "requested": "SIX_SIDED_STAR",
+      "preparation": [
+        "DRAGON_KICK",
+        "THE_FORBIDDEN_CHAKRA"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "PIERCING_TALON-0",
+      "requested": "PIERCING_TALON",
+      "preparation": []
+    },
+    {
+      "job": "DRG",
+      "name": "PIERCING_TALON-1",
+      "requested": "PIERCING_TALON",
+      "preparation": [
+        "ELUSIVE_JUMP"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "DISEMBOWEL-2",
+      "requested": "DISEMBOWEL",
+      "preparation": [
+        "TRUE_THRUST"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "CHAOTIC_SPRING-3",
+      "requested": "CHAOTIC_SPRING",
+      "preparation": []
+    },
+    {
+      "job": "DRG",
+      "name": "CHAOTIC_SPRING-4",
+      "requested": "CHAOTIC_SPRING",
+      "preparation": [
+        "TRUE_THRUST",
+        "DISEMBOWEL"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "WHEELING_THRUST-5",
+      "requested": "WHEELING_THRUST",
+      "preparation": [
+        "TRUE_THRUST",
+        "DISEMBOWEL",
+        "CHAOTIC_SPRING"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "VORPAL_THRUST-6",
+      "requested": "VORPAL_THRUST",
+      "preparation": [
+        "TRUE_THRUST"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "HEAVENS_THRUST-7",
+      "requested": "HEAVENS_THRUST",
+      "preparation": [
+        "TRUE_THRUST",
+        "VORPAL_THRUST"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "FANG_AND_CLAW-8",
+      "requested": "FANG_AND_CLAW",
+      "preparation": [
+        "TRUE_THRUST",
+        "VORPAL_THRUST",
+        "HEAVENS_THRUST"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "SONIC_THRUST-9",
+      "requested": "SONIC_THRUST",
+      "preparation": [
+        "DOOM_SPIKE"
+      ]
+    },
+    {
+      "job": "DRG",
+      "name": "COERTHAN_TORMENT-10",
+      "requested": "COERTHAN_TORMENT",
+      "preparation": [
+        "DOOM_SPIKE",
+        "SONIC_THRUST"
+      ]
+    },
+    {
+      "job": "NIN",
+      "name": "GUST_SLASH-0",
+      "requested": "GUST_SLASH",
+      "preparation": [
+        "SPINNING_EDGE"
+      ]
+    },
+    {
+      "job": "NIN",
+      "name": "AEOLIAN_EDGE-1",
+      "requested": "AEOLIAN_EDGE",
+      "preparation": []
+    },
+    {
+      "job": "NIN",
+      "name": "AEOLIAN_EDGE-2",
+      "requested": "AEOLIAN_EDGE",
+      "preparation": [
+        "SPINNING_EDGE",
+        "GUST_SLASH"
+      ]
+    },
+    {
+      "job": "NIN",
+      "name": "ARMOR_CRUSH-3",
+      "requested": "ARMOR_CRUSH",
+      "preparation": []
+    },
+    {
+      "job": "NIN",
+      "name": "ARMOR_CRUSH-4",
+      "requested": "ARMOR_CRUSH",
+      "preparation": [
+        "SPINNING_EDGE",
+        "GUST_SLASH"
+      ]
+    },
+    {
+      "job": "NIN",
+      "name": "HAKKE_MUJINSATSU-5",
+      "requested": "HAKKE_MUJINSATSU",
+      "preparation": [
+        "DEATH_BLOSSOM"
+      ]
+    },
+    {
+      "job": "NIN",
+      "name": "AEOLIAN_EDGE-6",
+      "requested": "AEOLIAN_EDGE",
+      "preparation": [
+        "SPINNING_EDGE",
+        "GUST_SLASH",
+        "ARMOR_CRUSH",
+        "SPINNING_EDGE",
+        "GUST_SLASH"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "YUKIKAZE-0",
+      "requested": "YUKIKAZE",
+      "preparation": [
+        "HAKAZE"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "JINPU-1",
+      "requested": "JINPU",
+      "preparation": [
+        "HAKAZE"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "SHIFU-2",
+      "requested": "SHIFU",
+      "preparation": [
+        "HAKAZE"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "GEKKO-3",
+      "requested": "GEKKO",
+      "preparation": [
+        "HAKAZE",
+        "JINPU"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "KASHA-4",
+      "requested": "KASHA",
+      "preparation": [
+        "HAKAZE",
+        "SHIFU"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "GEKKO-5",
+      "requested": "GEKKO",
+      "preparation": [
+        "MEIKYO_SHISUI"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "KASHA-6",
+      "requested": "KASHA",
+      "preparation": [
+        "MEIKYO_SHISUI"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "MANGETSU-7",
+      "requested": "MANGETSU",
+      "preparation": [
+        "FUKO"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "OKA-8",
+      "requested": "OKA",
+      "preparation": [
+        "FUKO"
+      ]
+    },
+    {
+      "job": "SAM",
+      "name": "ENPI-9",
+      "requested": "ENPI",
+      "preparation": []
+    },
+    {
+      "job": "SAM",
+      "name": "ENPI-10",
+      "requested": "ENPI",
+      "preparation": [
+        "HAKAZE",
+        "JINPU",
+        "HISSATSU_YATEN"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "WAXING_SLICE-0",
+      "requested": "WAXING_SLICE",
+      "preparation": [
+        "SLICE"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "INFERNAL_SLICE-1",
+      "requested": "INFERNAL_SLICE",
+      "preparation": [
+        "SLICE",
+        "WAXING_SLICE"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "NIGHTMARE_SCYTHE-2",
+      "requested": "NIGHTMARE_SCYTHE",
+      "preparation": [
+        "SPINNING_SCYTHE"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "GIBBET-3",
+      "requested": "GIBBET",
+      "preparation": [
+        "SOUL_SLICE",
+        "BLOOD_STALK"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "GALLOWS-4",
+      "requested": "GALLOWS",
+      "preparation": [
+        "SOUL_SLICE",
+        "BLOOD_STALK"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "GUILLOTINE-5",
+      "requested": "GUILLOTINE",
+      "preparation": [
+        "SOUL_SLICE",
+        "BLOOD_STALK"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "GIBBET-6",
+      "requested": "GIBBET",
+      "preparation": [
+        "SOUL_SLICE",
+        "BLOOD_STALK",
+        "GALLOWS",
+        "SOUL_SLICE",
+        "BLOOD_STALK"
+      ]
+    },
+    {
+      "job": "RPR",
+      "name": "GALLOWS-7",
+      "requested": "GALLOWS",
+      "preparation": [
+        "SOUL_SLICE",
+        "BLOOD_STALK",
+        "GIBBET",
+        "SOUL_SLICE",
+        "BLOOD_STALK"
+      ]
+    },
+    {
+      "job": "VPR",
+      "name": "HUNTERS_STING-0",
+      "requested": "HUNTERS_STING",
+      "preparation": [
+        "STEEL_FANGS"
+      ]
+    },
+    {
+      "job": "VPR",
+      "name": "SWIFTSKINS_STING-1",
+      "requested": "SWIFTSKINS_STING",
+      "preparation": [
+        "STEEL_FANGS"
+      ]
+    },
+    {
+      "job": "VPR",
+      "name": "FLANKSTING_STRIKE-2",
+      "requested": "FLANKSTING_STRIKE",
+      "preparation": [
+        "STEEL_FANGS",
+        "HUNTERS_STING"
+      ]
+    },
+    {
+      "job": "VPR",
+      "name": "HINDSTING_STRIKE-3",
+      "requested": "HINDSTING_STRIKE",
+      "preparation": [
+        "STEEL_FANGS",
+        "SWIFTSKINS_STING"
+      ]
+    },
+    {
+      "job": "VPR",
+      "name": "FIRST_GENERATION-4",
+      "requested": "FIRST_GENERATION",
+      "preparation": [
+        "WRITHING_SNAP",
+        "SERPENTS_IRE",
+        "REAWAKEN"
+      ]
+    },
+    {
+      "job": "BRD",
+      "name": "CAUSTIC_BITE-0",
+      "requested": "CAUSTIC_BITE",
+      "preparation": []
+    },
+    {
+      "job": "BRD",
+      "name": "STORMBITE-1",
+      "requested": "STORMBITE",
+      "preparation": []
+    },
+    {
+      "job": "BRD",
+      "name": "SHADOWBITE-2",
+      "requested": "SHADOWBITE",
+      "preparation": [
+        "BARRAGE"
+      ]
+    },
+    {
+      "job": "MCH",
+      "name": "HEATED_SLUG_SHOT-0",
+      "requested": "HEATED_SLUG_SHOT",
+      "preparation": [
+        "HEATED_SPLIT_SHOT"
+      ]
+    },
+    {
+      "job": "MCH",
+      "name": "HEATED_CLEAN_SHOT-1",
+      "requested": "HEATED_CLEAN_SHOT",
+      "preparation": [
+        "HEATED_SPLIT_SHOT",
+        "HEATED_SLUG_SHOT"
+      ]
+    },
+    {
+      "job": "MCH",
+      "name": "BIOBLASTER-2",
+      "requested": "BIOBLASTER",
+      "preparation": []
+    },
+    {
+      "job": "DNC",
+      "name": "FOUNTAIN-0",
+      "requested": "FOUNTAIN",
+      "preparation": [
+        "CASCADE"
+      ]
+    },
+    {
+      "job": "DNC",
+      "name": "BLADESHOWER-1",
+      "requested": "BLADESHOWER",
+      "preparation": [
+        "WINDMILL"
+      ]
+    },
+    {
+      "job": "BLM",
+      "name": "THUNDER_III-0",
+      "requested": "THUNDER_III",
+      "preparation": [
+        "BLIZZARD_III"
+      ]
+    },
+    {
+      "job": "BLM",
+      "name": "THUNDER_IV-1",
+      "requested": "THUNDER_IV",
+      "preparation": [
+        "BLIZZARD_III"
+      ]
+    },
+    {
+      "job": "SMN",
+      "name": "SLIPSTREAM-0",
+      "requested": "SLIPSTREAM",
+      "preparation": [
+        "SUMMON_BAHAMUT",
+        20,
+        "SUMMON_GARUDA_II"
+      ]
+    },
+    {
+      "job": "RDM",
+      "name": "IMPACT-0",
+      "requested": "IMPACT",
+      "preparation": []
+    },
+    {
+      "job": "RDM",
+      "name": "IMPACT-1",
+      "requested": "IMPACT",
+      "preparation": [
+        "ACCELERATION"
+      ]
+    },
+    {
+      "job": "RDM",
+      "name": "ZWERCHHAU-2",
+      "requested": "ZWERCHHAU",
+      "preparation": [
+        "RIPOSTE"
+      ]
+    },
+    {
+      "job": "RDM",
+      "name": "REDOUBLEMENT-3",
+      "requested": "REDOUBLEMENT",
+      "preparation": [
+        "RIPOSTE",
+        "ZWERCHHAU"
+      ]
+    },
+    {
+      "job": "RDM",
+      "name": "ENCHANTED_ZWERCHHAU-4",
+      "requested": "ENCHANTED_ZWERCHHAU",
+      "preparation": [
+        "JOLT_III",
+        "MANAFICATION",
+        "ENCHANTED_RIPOSTE"
+      ]
+    },
+    {
+      "job": "RDM",
+      "name": "ENCHANTED_REDOUBLEMENT-5",
+      "requested": "ENCHANTED_REDOUBLEMENT",
+      "preparation": [
+        "JOLT_III",
+        "MANAFICATION",
+        "ENCHANTED_RIPOSTE",
+        "ENCHANTED_ZWERCHHAU"
+      ]
+    },
+    {
+      "job": "PCT",
+      "name": "FIRE_IN_RED-0",
+      "requested": "FIRE_IN_RED",
+      "preparation": []
+    },
+    {
+      "job": "PCT",
+      "name": "WATER_IN_BLUE-1",
+      "requested": "WATER_IN_BLUE",
+      "preparation": [
+        "FIRE_IN_RED",
+        "AERO_IN_GREEN"
+      ]
+    },
+    {
+      "job": "WHM",
+      "name": "DIA-0",
+      "requested": "DIA",
+      "preparation": []
+    },
+    {
+      "job": "WHM",
+      "name": "ASSIZE-1",
+      "requested": "ASSIZE",
+      "preparation": []
+    },
+    {
+      "job": "WHM",
+      "name": "MEDICA_II-2",
+      "requested": "MEDICA_II",
+      "preparation": []
+    },
+    {
+      "job": "SCH",
+      "name": "BIOLYSIS-0",
+      "requested": "BIOLYSIS",
+      "preparation": []
+    },
+    {
+      "job": "SCH",
+      "name": "BROIL_IV-1",
+      "requested": "BROIL_IV",
+      "preparation": []
+    },
+    {
+      "job": "AST",
+      "name": "ASPECTED_BENEFIC-0",
+      "requested": "ASPECTED_BENEFIC",
+      "preparation": []
+    },
+    {
+      "job": "AST",
+      "name": "ASPECTED_HELIOS-1",
+      "requested": "ASPECTED_HELIOS",
+      "preparation": []
+    },
+    {
+      "job": "AST",
+      "name": "CELESTIAL_OPPOSITION-2",
+      "requested": "CELESTIAL_OPPOSITION",
+      "preparation": []
+    },
+    {
+      "job": "SGE",
+      "name": "DOSIS_III-0",
+      "requested": "DOSIS_III",
+      "preparation": []
+    },
+    {
+      "job": "SGE",
+      "name": "PHLEGMA_III-1",
+      "requested": "PHLEGMA_III",
+      "preparation": []
+    },
+    {
+      "job": "SGE",
+      "name": "DYSKRASIA_II-2",
+      "requested": "DYSKRASIA_II",
+      "preparation": []
+    },
+    {
+      "job": "SGE",
+      "name": "PNEUMA-3",
+      "requested": "PNEUMA",
+      "preparation": []
+    }
+  ]
+}

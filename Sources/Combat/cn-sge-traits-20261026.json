@@ -1,0 +1,142 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Job": "SGE",
+  "Traits": [
+    {
+      "TraitId": 368,
+      "Name": "\u6280\u80FD\u6548\u679C\u63D0\u9AD8",
+      "Level": 20,
+      "Value": 10,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u9664\u81EA\u52A8\u653B\u51FB\u5916\u7684\u6280\u80FD\u9020\u6210\u7684\u4F24\u5BB3\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.1\u500D\uFF0C\u6062\u590D\u6280\u80FD\u7684\u6062\u590D\u91CF\u4E5F\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.1\u500D"
+    },
+    {
+      "TraitId": 369,
+      "Name": "\u6280\u80FD\u6548\u679C\u63D0\u9AD8II",
+      "Level": 40,
+      "Value": 30,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u9664\u81EA\u52A8\u653B\u51FB\u5916\u7684\u6280\u80FD\u9020\u6210\u7684\u4F24\u5BB3\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.3\u500D\uFF0C\u6062\u590D\u6280\u80FD\u7684\u6062\u590D\u91CF\u4E5F\u63D0\u9AD8\u81F3\u57FA\u672C\u503C\u76841.3\u500D"
+    },
+    {
+      "TraitId": 370,
+      "Name": "\u86C7\u80C6",
+      "Level": 45,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u5BF9\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u86C7\u80C6\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6700\u5927\u6863\u6570\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E3\u6863\u003Cbr\u003E\u6BCF\u969420\u79D2\u83B7\u5F97\u4E00\u6863\u86C7\u80C6\u003Cbr\u003E\u9677\u5165\u65E0\u6CD5\u6218\u6597\u72B6\u6001\u4E0D\u5F71\u54CD\u83B7\u5F97\u86C7\u80C6"
+    },
+    {
+      "TraitId": 371,
+      "Name": "\u8D24\u5B66\u8A93\u8BCD",
+      "Level": 54,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u90E8\u5206\u6280\u80FD\u7684\u5A01\u529B\u63D0\u9AD8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6CE8\u836F\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E250\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u708E\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E330\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5747\u8861\u6CE8\u836F\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E35"
+    },
+    {
+      "TraitId": 372,
+      "Name": "\u8D24\u5B66\u8A93\u8BCDII",
+      "Level": 64,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u90E8\u5206\u6280\u80FD\u7684\u5A01\u529B\u63D0\u9AD8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6CE8\u836F\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E300\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u708E\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E400\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5747\u8861\u6CE8\u836F\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E40"
+    },
+    {
+      "TraitId": 373,
+      "Name": "\u86C7\u523A",
+      "Level": 66,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u5BF9\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u86C7\u523A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6700\u5927\u6863\u6570\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E3\u6863\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5747\u8861\u8BCA\u65AD\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u6216\u5BF9\u81EA\u8EAB\u9644\u52A0\u7684\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5747\u8861\u9884\u540E\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u56E0\u5438\u6536\u5230\u8DB3\u591F\u7684\u4F24\u5BB3\u800C\u6D88\u5931\u65F6"
+    },
+    {
+      "TraitId": 374,
+      "Name": "\u653B\u51FB\u9B54\u6CD5\u7CBE\u901A",
+      "Level": 72,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u6CE8\u836F\u53D8\u4E3A\u6CE8\u836FII\u003Cbr\u003E\u53D1\u708E\u53D8\u4E3A\u53D1\u708EII\u003Cbr\u003E\u5747\u8861\u6CE8\u836F\u53D8\u4E3A\u5747\u8861\u6CE8\u836FII\u003Cbr\u003E\u540C\u65F6\uFF0C\u7BAD\u6BD2\u7684\u5A01\u529B\u63D0\u9AD8\u5230300"
+    },
+    {
+      "TraitId": 375,
+      "Name": "\u575A\u89D2\u6E05\u6C41\u6548\u679C\u63D0\u9AD8",
+      "Level": 78,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u575A\u89D2\u6E05\u6C41\u8FFD\u52A0\u6301\u7EED\u6062\u590D\u6548\u679C"
+    },
+    {
+      "TraitId": 376,
+      "Name": "\u653B\u51FB\u9B54\u6CD5\u7CBE\u901AII",
+      "Level": 82,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u6CE8\u836FII\u53D8\u4E3A\u6CE8\u836FIII\u003Cbr\u003E\u53D1\u708EII\u53D8\u4E3A\u53D1\u708EIII\u003Cbr\u003E\u5747\u8861\u6CE8\u836FII\u53D8\u4E3A\u5747\u8861\u6CE8\u836FIII\u003Cbr\u003E\u5931\u8861\u53D8\u4E3A\u5931\u8861II\u003Cbr\u003E\u7BAD\u6BD2\u53D8\u4E3A\u7BAD\u6BD2II"
+    },
+    {
+      "TraitId": 377,
+      "Name": "\u6CBB\u7597\u6280\u80FD\u6548\u679C\u63D0\u9AD8",
+      "Level": 85,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u90E8\u5206\u6280\u80FD\u4E0E\u9632\u62A4\u7F69\u7684\u6548\u679C\u63D0\u9AD8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8BCA\u65AD\u7684\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E450\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5FC3\u5173\u7684\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E170\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5747\u8861\u8BCA\u65AD\u7684\u6548\u679C\u91CF\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u62B5\u6D88\u76F8\u5F53\u4E8E\u6CBB\u7597\u91CF180%\u7684\u4F24\u5BB3\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5747\u8861\u9884\u540E\u7684\u6548\u679C\u91CF\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u62B5\u6D88\u76F8\u5F53\u4E8E\u6CBB\u7597\u91CF320%\u7684\u4F24\u5BB3"
+    },
+    {
+      "TraitId": 378,
+      "Name": "\u6D3B\u5316\u6548\u679C\u63D0\u9AD8",
+      "Level": 88,
+      "Value": -300,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u6D3B\u5316\u7684\u590D\u5531\u65F6\u95F4\u7F29\u77ED\u523090\u79D2"
+    },
+    {
+      "TraitId": 510,
+      "Name": "\u81EA\u751F\u7CBE\u901A",
+      "Level": 60,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u81EA\u751F\u53D8\u4E3A\u81EA\u751FII"
+    },
+    {
+      "TraitId": 636,
+      "Name": "\u62EF\u6551\u6548\u679C\u63D0\u9AD8",
+      "Level": 94,
+      "Value": -300,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u62EF\u6551\u7684\u590D\u5531\u65F6\u95F4\u7F29\u77ED\u523060\u79D2"
+    },
+    {
+      "TraitId": 637,
+      "Name": "\u5747\u8861\u9884\u540E\u7CBE\u901A",
+      "Level": 96,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u5747\u8861\u9884\u540E\u53D8\u4E3A\u5747\u8861\u9884\u540EII"
+    },
+    {
+      "TraitId": 638,
+      "Name": "\u81EA\u751FII\u6548\u679C\u63D0\u9AD8",
+      "Level": 98,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u201C\u4EE4\u76EE\u6807\u6240\u53D7\u7684\u4F53\u529B\u6062\u590D\u6548\u679C\u63D0\u9AD810%\u201D\u7684\u6301\u7EED\u65F6\u95F4\u5EF6\u957F\u523015\u79D2"
+    },
+    {
+      "TraitId": 644,
+      "Name": "\u5373\u523B\u548F\u5531\u6548\u679C\u63D0\u9AD8",
+      "Level": 94,
+      "Value": -200,
+      "ClassJobCategory": 199,
+      "DescriptionMacro": "\u5373\u523B\u548F\u5531\u7684\u590D\u5531\u65F6\u95F4\u7F29\u77ED\u523040\u79D2"
+    },
+    {
+      "TraitId": 669,
+      "Name": "\u6280\u80FD\u5A01\u529B\u63D0\u9AD8",
+      "Level": 94,
+      "Value": 0,
+      "ClassJobCategory": 181,
+      "DescriptionMacro": "\u90E8\u5206\u6280\u80FD\u7684\u5A01\u529B\u63D0\u9AD8\u003Cbr\u003E\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6CE8\u836FIII\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E380\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u5747\u8861\u6CE8\u836FIII\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E90\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u7BAD\u6BD2II\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E380\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u9B42\u7075\u98CE\u606F\u7684\u5A01\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E380"
+    }
+  ]
+}

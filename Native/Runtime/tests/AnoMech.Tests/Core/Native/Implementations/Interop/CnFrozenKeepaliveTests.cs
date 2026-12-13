@@ -16,25 +16,44 @@ public class CnFrozenKeepaliveTests
     private const long Epoch = 7;
     private static readonly nint Sender = (nint)0x123400;
 
-    [TestCase(true, 1, true)]
-    [TestCase(false, 1, false)]
-    [TestCase(true, 0, false)]
-    public void CompatibilityFollowsTheVerifiedImage(bool sameImage, int opcode, bool accepted)
+    [TestCase(true, true, 1, true)]
+    [TestCase(true, false, 1, false)]
+    [TestCase(false, true, 1, true)]
+    [TestCase(false, false, 1, false)]
+    [TestCase(true, true, 0, false)]
+    public void ProfileChecksTheRunningImage(bool packageMatches, bool runningMatches, int opcode, bool accepted)
+    {
+        var image = new string('1', 64);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = packageMatches ? image : new string('2', 64),
+            FfcsSha256 = image, FfcsVersion = "1.0", DalamudSha256 = image,
+            KeepaliveReference = new { GameVersion = "2026.11.03.0000.0000", ExecutableSha256 = image, Opcode = opcode, PacketContract = "cn-zoneup-48-v1" },
+        });
+        using var stream = new System.IO.MemoryStream(json);
+        var reader = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(AnoMech.Cn.CnClientRelease));
+        var release = (AnoMech.Cn.CnClientRelease)reader.ReadObject(stream)!;
+        var runningImage = runningMatches ? image : new string('3', 64);
+        var reason = release.LegacyZoneUnavailableReason(runningImage);
+        Assert.That(reason, accepted ? Is.Null : Is.Not.Null);
+    }
+
+    [TestCase(null)]
+    [TestCase("cn-zoneup-48-v2")]
+    public void AnUnrecognizedPacketContractCannotEnableTheZone(string? packetContract)
     {
         var image = new string('1', 64);
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
         {
             GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = image,
             FfcsSha256 = image, FfcsVersion = "1.0", DalamudSha256 = image,
-            KeepaliveReference = new { GameVersion = "2026.11.03.0000.0000", ExecutableSha256 = sameImage ? image : new string('2', 64), Opcode = opcode },
+            KeepaliveReference = new { GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = image, Opcode = 134, PacketContract = packetContract },
         });
         using var stream = new System.IO.MemoryStream(json);
         var reader = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(AnoMech.Cn.CnClientRelease));
         var release = (AnoMech.Cn.CnClientRelease)reader.ReadObject(stream)!;
-        if (accepted) Assert.DoesNotThrow(release.RequireKeepaliveProfile);
-        else Assert.Throws<System.IO.InvalidDataException>(release.RequireKeepaliveProfile);
+        Assert.That(release.LegacyZoneUnavailableReason(image), Is.Not.Null.And.Not.Empty);
     }
-
     [SetUp]
     public void CreatePolicy()
     {
@@ -135,7 +154,7 @@ public class CnFrozenKeepaliveTests
             Assert.That(bytes.AsSpan(32, 4).ToArray(), Is.EqualTo(live.AsSpan(32, 4).ToArray()));
             Assert.That(bytes.AsSpan(36, 28).ToArray(), Is.EqualTo(original.AsSpan(36, 28).ToArray()));
             Assert.That(live, Is.EqualTo(liveBefore));
-            Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(bytes), Is.EqualTo(0x368));
+            Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(bytes), Is.EqualTo(CnFrozenKeepalive.Constants.Opcode));
             Assert.That(BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(8)), Is.EqualTo(48));
         }
         Assert.That(policy.EndSession(session), Is.True);

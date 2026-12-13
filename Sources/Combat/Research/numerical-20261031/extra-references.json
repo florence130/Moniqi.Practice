@@ -1,0 +1,30 @@
+[
+  {
+    "url": "https://github.com/xiv-gear-planner/gear-planner/issues/860",
+    "fetchedAt": "2026-10-31T09:47:05.898356+00:00",
+    "bytes": 213079,
+    "sha256": "712a881f3176a952d858786b394dbfbf7995c42979288a66481d6c11e778582b",
+    "path": "Sources/Combat/Research/numerical-20261031/references/xivgear-healing-860.html"
+  },
+  {
+    "url": "https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5678232/",
+    "fetchedAt": "2026-10-31T09:47:06.529820+00:00",
+    "bytes": 108228,
+    "sha256": "36f786ad06c0090bf74977e0f39730b93cae7b5a7b577622d656fb14f2522105",
+    "path": "Sources/Combat/Research/numerical-20261031/references/healing-experiment-part1.html"
+  },
+  {
+    "url": "https://jp.finalfantasyxiv.com/lodestone/character/34801907/blog/5688437/",
+    "fetchedAt": "2026-10-31T09:47:07.213880+00:00",
+    "bytes": 105414,
+    "sha256": "fa549b27ded6172a4e474930b0951e755ae7366700eeb4b18d556b1094697aca",
+    "path": "Sources/Combat/Research/numerical-20261031/references/healing-experiment-part2.html"
+  },
+  {
+    "url": "https://na.finalfantasyxiv.com/jobguide/blackmage/",
+    "fetchedAt": "2026-10-31T09:47:08.307034+00:00",
+    "bytes": 228477,
+    "sha256": "31f15565c05269998c6c73e3943c4f876f54bceedf7e9f71560898f06c8594a7",
+    "path": "Sources/Combat/Research/numerical-20261031/references/official-black-mage.html"
+  }
+]

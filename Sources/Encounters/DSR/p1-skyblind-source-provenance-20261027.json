@@ -1,0 +1,230 @@
+{
+  "Scope": "PinnedDevelopment only: original Brightwing actual-hit Skyblind2661 status, Expired-only delayed moving ground snapshot, original25370 bar and once-only release, and source-map handoff retaining the final two ground hits in P1. Not complete retail damage or audiovisual acceptance.",
+  "ParentSnapshot": "E:\\moniqi\\Builds\\AllJobsLuxPureHeart20261027\\source-snapshot",
+  "ParentCheckpointSHA256": "726609A3A3B45E603D84A2A0824B6EBA41DB2D798BBD3C6EEA2D20AA7844B6D4",
+  "ManifestSHA256": "5DE4676DA408D9DC87EC636FD556976C30863B6ABD425CF95D0F18FD8C74C02B",
+  "Primary": {
+    "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+    "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+    "Inputs": [
+      {
+        "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP1KnightsScenario.cs",
+        "SHA256": "1012DF5FAC650C4D5FBB256ED4E2C07B0F040C846F341893B1C9BE4EEBCA337A"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/DSW1States.cs",
+        "SHA256": "5892E71A1800529D06B1DFB0712FF8D73C57CB8ED9ED558D519E5736882ECF88"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/DSW1Enums.cs",
+        "SHA256": "C182FECE14A6CA80214B9819FB81B644AD4272506C2D7C8D4C1B0C4B0472CE58"
+      },
+      {
+        "Path": "Sources/DSR/DSW1/PureOfHeart.cs",
+        "SHA256": "E0873D43621F2523BD817C3B95317E6CC905B7DA7CDA5B0F9DFD9749A11F0660"
+      },
+      {
+        "Path": "Sources/DSR/actions.json",
+        "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+      }
+    ]
+  },
+  "SourceContract": [
+    "Asu ResolveBrightwing resolves the two closest actual cones and deduplicates each actual struck member for the wave; it plays original helper25369 and applies Skyblind5seconds independently. No damage placeholder is copied.",
+    "Asu schedules DropSkyblind5+.48 seconds from the hit. It checks living marked player and takes the player position then, spawns the original233C helper and presents original25370 ground NativeCast2.5seconds, then original effect and the radius3 rule.",
+    "BossMod PureOfHeart.cs tracks Skyblind2661 through StatusGain/StatusLose and separately observes original25370 radius3 cast. StatusLose alone is not proof of natural expiration; this implementation accepts only the exact token ending Expired. Died/Removed/revised ownership cannot create a new circle.",
+    "CN Action/primary observer identify25370 as helper-to-location,2.5second cast,radius3. Existing Brightwing geometry/actual targets remain unchanged."
+  ],
+  "Implementation": {
+    "SourceOwnership": "Eight original233C invisible Brightwing helper reservations, one per existing wave/rank; prebound without changing rule timing/targets/RNG. No draw readiness requirement. Each actual hit has an independent original233C ground reservation before expiration; none enters the scenario attack-target actor dictionary.",
+    "Status": "Independent AddStatus2661 with remaining duration aligned to original hit+5, actual original helper GameObjectId as SourceObject. Cache exact SimStatus instance, revision, actual recipient identity and helper identity. Unsupported source binding cancels rather than source0/another-helper fallback.",
+    "StatusLoss": "Only exact natural Expired state may reach the drop. Removal/death/revision invalidates the mark. Cleanup only removes the exact cached owned token, never a foreign same-id replacement. After a circle was placed it no longer depends on its former carrier life/status.",
+    "Drop": "At original hit+5.48 use the actual observed moving recipient position. Original hitset does not prematurely freeze the future drop location. Original source clock is preserved, with coarse-frame position sampled from the available current frame.",
+    "CastAndRelease": "Owned original helper shows native25370 total2.5bar once after binding; original hazard Resolve freezes actual living radius3 hitset. Existing immediate Resolve/Release pipeline with original incoming preparation is called once at that cue, no duplicated AE encoder/default handler. No globalActionEffectOffset change.",
+    "CoarseBoundary": "A helper not ready at the original bar window records missing bar, never replays it later. A late framework frame can submit a2.5-total bar later than the nominal drop and release at the original hit cue; no claim of frame-exact audiovisual alignment. Coarse crossing the entire bar records no bar, while original once-only release remains independently gated by the real source.",
+    "UnknownDelivery": "TryResolveAndReleaseNow true means handler entered, not native sequence acknowledgement. External handled/uncertain suppresses fallback and replay. Independent original-rule status application is non-atomic with incoming damage. Capture explicitly separates these boundaries.",
+    "GeometryAndFailure": "Original3m circle, failure/HP semantics retained; no base damage,5percentHP, vulnerability multiplier or new NPC strategy. Existing duplicate-Brightwing training check remains.",
+    "Cleanup": "Jump/restart/leave/directphase clear exact states, pending native bars and owned sources. Natural phase transition waits for the source-map anchor so final circles finish before old scene teardown."
+  },
+  "Clock": {
+    "ExistingPracticeBrightwing": [
+      19.5,
+      24.5,
+      29.5,
+      34.5
+    ],
+    "NativeStatusNominalSeconds": 5,
+    "AuthoredDropOffsetAfterExpiry": 0.48,
+    "OriginalGroundBarSeconds": 2.5,
+    "FinalPracticeGroundHit": 42.48,
+    "AsuPure": 112.84,
+    "AsuLastBrightwing": 143.27,
+    "AsuFinalGroundHit": 151.25,
+    "AsuKnightsDepartFadeRequest": 149.4,
+    "AsuThordanArrives": 151.38,
+    "AsuMapRequest": 151.51,
+    "Rebase": "112.84 maps to existing practicePure4.1. SourceMap becomes42.77; source lastBright becomes34.53 versus retained current34.5, so current tail42.48 remains. This is explicit source profile alignment, not video/server absolute timing.",
+    "Legacy": "Original41.6 completion and old immediate-position+2.5 ground rehearsal remain unchanged in default Legacy and existing independent profiles.",
+    "Development": "Keep original41.6 Untargetable/Disappear event and original39.5 Pure damage cue; only natural phase completion waits to42.77. Last two circles retain P1 map and DamageContext, then existing party-preserving continuation proceeds.",
+    "FadeBoundary": "Asu KnightsDepart calls FadeOut, not instant body disappearance. Current defaultFadeOut1.3s is an implementation duration, not a measured retail clip. Do not directly subtract the source149.40 request from observed video bodygone.",
+    "NotFixed": "P1 Thordan music source141.58 would rebase32.84 and currently changes only atP2; recorded as separate later gap. No music edit in this batch."
+  },
+  "ActualVideo": {
+    "MeasurementPath": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\p1-pureheart-video-measurements-20261027.json",
+    "SHA256": "8E5F53532B1F8DCCA2AB6655BD9B0EEBEE20C69C264570CAEBFB561AE3DC956A",
+    "SourceVideoResearch": "E:\\moniqi\\Builds\\DsrP1ReferenceResearch20261027\\p1-pureheart-source-video-research.json",
+    "ResearchSHA256": "F716DC8A7DAF4F70C94DF6A7B3455583E2F86B60164F3DB73B9EEC0F3F0CAE95",
+    "Measurements": [
+      {
+        "Event": "PureHeartCastStart",
+        "VideoPtsBoundary": [
+          144.5,
+          144.6
+        ],
+        "Meaning": "No Charibert bar144.5; PureOfHeart name/bar present144.6. UI boundary, not server cast packet."
+      },
+      {
+        "Event": "PureHeartCastEnd",
+        "VideoPtsBoundary": [
+          179.7,
+          179.8
+        ],
+        "Meaning": "Bar present179.7, absent179.8; caster remains. UI duration35.1..35.3s."
+      },
+      {
+        "Event": "PlayerSkyblindGain",
+        "VideoPtsBoundary": [
+          160.2,
+          160.4
+        ],
+        "Meaning": "Actual +Skyblind/+LightResistanceDown text and new debuff visible160.4; absent160.2."
+      },
+      {
+        "Event": "PlayerSkyblindLose",
+        "VideoPtsBoundary": [
+          165.2,
+          165.4
+        ],
+        "Meaning": "Actual -Skyblind text first visible165.4, absent165.2. UI lifetime4.8..5.2s; not exact server duration."
+      },
+      {
+        "Event": "BrightwingPair1",
+        "VideoPtsBoundary": [
+          159.8,
+          160.4
+        ],
+        "Meaning": "Directed burst then actual player Brightwing damage/+Skyblind text. Not one precisely identified packet timestamp."
+      },
+      {
+        "Event": "BrightwingPair2",
+        "VideoPtsBoundary": [
+          164.6,
+          165.2
+        ],
+        "Meaning": "Second bright pair toward new recipients. Individual hits not timed."
+      },
+      {
+        "Event": "BrightwingPair3",
+        "VideoPtsBoundary": [
+          169.8,
+          170.4
+        ],
+        "Meaning": "Third bright pair overlaps player effects. Bound only."
+      },
+      {
+        "Event": "BrightwingPair4",
+        "VideoPtsBoundary": [
+          174.8,
+          175.4
+        ],
+        "Meaning": "Fourth bright pair. Guide/observer establish eight in four pairs, not eight independently timed packets here."
+      },
+      {
+        "Event": "PrisonBoundaryRelease",
+        "VideoPtsBoundary": [
+          177.2,
+          177.4
+        ],
+        "Meaning": "Ring/chains present177.2, disappear through177.4 white effect. Distinct from PureHeart cast end."
+      },
+      {
+        "Event": "CharibertDeparture",
+        "VideoPtsBoundary": [
+          183.2,
+          183.6
+        ],
+        "Meaning": "Body visible183.2, original target gone183.6."
+      },
+      {
+        "Event": "ArenaReplacement",
+        "VideoPtsBoundary": [
+          184.4,
+          184.8
+        ],
+        "Meaning": "Hall floor still184.4, circular P2 floor complete184.8."
+      },
+      {
+        "Event": "P2ThordanFirstViewed",
+        "VideoPtsBoundary": [
+          186,
+          187
+        ],
+        "Meaning": "KingThordan body identified187 whole frame;186 not enough behind markers. Wide bound, not arrival packet."
+      }
+    ],
+    "Boundary": "Successful MTQ P1 raw PLD clip,2022 release era. Purebar35.1..35.3s UI; Skyblind displayed4.8..5.2s on observed PLD. Source.48, exact helper bar start and each ground impact are not individually video-measured. Four visible pair windows are bounds, not eight packet timestamps. SevenShockwave independent impacts remain unisolated.",
+    "SourceVsVideo": "Observed Charibert bodygone maps42.7..43.2, complete arena replacement maps43.9..44.4 against Purebar anchor. SourceMap42.77 is a director request, not complete scene pixels. This new handoff prevents lost circles; it does not establish audiovisual synchronization.",
+    "Audio": "Decoded original audio retained but not listened; no sound or VFX/SFX synchronization acceptance.",
+    "FFLogs": "No accessible same-clip FFLogs pairing. Different historical report actor IDs are not joined. Momo complete1204s stream beginsP2 and is not P1 footage."
+  },
+  "Verification": {
+    "Path": "E:\\moniqi\\Builds\\DsrP1Skyblind20261027\\results\\skyblind-final.trx",
+    "SHA256": "294204964660146CD7795FDCE8E971AE7B3954D2556D3AEB03437D2C0000201A",
+    "Passed": 118,
+    "Failed": 0,
+    "Skipped": 0,
+    "NewCases": 25,
+    "PriorRelatedCases": 93,
+    "Classes": {
+      "AnoMech.Tests.DsrBrightwingTests": 4,
+      "AnoMech.Tests.DsrControlDutyTests": 6,
+      "AnoMech.Tests.DsrFlowTests": 5,
+      "AnoMech.Tests.DsrPinnedDevelopmentRouteTests": 31,
+      "AnoMech.Tests.DsrPureHeartReleaseTests": 11,
+      "AnoMech.Tests.DsrPureHeartSpearRulesTests": 9,
+      "AnoMech.Tests.DsrPureHeartSpearSourceTests": 17,
+      "AnoMech.Tests.DsrRescueShockwaveTests": 10,
+      "AnoMech.Tests.DsrSkyblindSourceRulesTests": 7,
+      "AnoMech.Tests.DsrSkyblindSourceTests": 18
+    }
+  },
+  "Before": {
+    "Path": "E:\\moniqi\\Builds\\DsrP1Skyblind20261027\\results\\before.trx",
+    "SHA256": "80DEEBB05F4347AA7A771FF268E4D953CE1DEEE65A1927202732341C717DC592",
+    "Meaning": "Original65 at19.55 already has two prematurely frozen25370 hazards; new no-puddle-before-five-second-state assertion fails red."
+  },
+  "AdditionalBoundaries": [
+    "Fine/coarse.05/.7/2.5 frame steps",
+    "Source unbound and one dead original owner with the other independent source still completing",
+    "Actual status source identity, exact revision, removed/dead/revised/foreign same-id state",
+    "Death after placement cannot erase the old circle",
+    "Four waves/eight ground objects; native entity IDs can legitimately recycle only across retired owner objects",
+    "Incoming Prepare moving everyone cannot resnapshot the two already resolved hitsets",
+    "Independent status survives uncertain native response as explicitly non-atomic rule state, no AE retry",
+    "Leave/restart/jump/directphase cancel live bars before despawn",
+    "Prior LegacyBrightwing/P4rescue and sourceSpear/routing suites retained; old spear comparison now precisely excludes the intentionally changed developmentSkyblind chain"
+  ],
+  "IntegrationLimit": "CombatDerivedRecoveryContexts does not accept2661: strict derived recovery such as Synastry remains explicitly refused while present. Ordinary ReadHealingPayloadModifiers only checks2622/2621 and does not automatically fault for2661. This batch does not widen shared unknown-status permission.",
+  "NotClaimed": [
+    "Native client deployment or real25369/25370 AE consumption",
+    "Rendered ground effects, model pixels or heard audio",
+    "Calibrated incoming damage/LightResistanceDown native duration or multiplier",
+    "Haurchefant protection/Prison/Zephirin complete mechanism",
+    "Retail7.x synchronization, normal continuous clear or FFLogs+guide+clear full reconciliation"
+  ],
+  "RootGlue": {
+    "OptionalObserve": "SkyblindScene = activeDsr.SkyblindSceneSnapshot",
+    "NoMainOrLiveWrites": true,
+    "CompiledInputs": 8
+  }
+}

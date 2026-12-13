@@ -1,0 +1,34 @@
+{
+  "scope": "P6 actual breath-hit element lifecycle, first-wave expiry, final pre-Cauterize control window",
+  "referenceCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "referenceFile": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW2/P6Touchdown.cs", "Sources/DSR/DSW2/DSW2Enums.cs"],
+  "clientSheetCommit": "d9582a624eaec69d45649366dee801c2f3a6e9b3",
+  "clientSheet": "Status.csv",
+  "clientFacts": [
+    "2898 Boiling describes a Pyretic transformation at expiration;2899 Freezing describes a Deep Freeze transformation.",
+    "960 Pyretic applies fire damage on actions; its row does not lock movement or actions.",
+    "3480 Deep Freeze has both LockMovement and LockActions enabled. Its description also mentions periodic damage, whose amount and tick phase are not supplied here."
+  ],
+  "referenceFacts": [
+    "Breaths counts actual fire/ice hits for every living participant. Equal one-fire/one-ice hits leave no element; unequal single hits call LeaveElement.",
+    "ElementSeconds=11; the original first-wave implementation rejects a still-present unbalanced element near its expiry.",
+    "The final Cauterize cast starts149.70, ElementsTurn is153.13 and the hit is154.70. TurnElementsIntoPyreticAndDeepFreeze removes the old statuses and applies960/3480 for ElementDebuffSeconds=30.",
+    "Nidhogg cleanses Deep Freeze and rejects Pyretic; Hraesvelgr cleanses Pyretic and rejects Deep Freeze."
+  ],
+  "implementationMapping": [
+    "The existing actual six-breath snapshots are aggregated after their resolution. Both raw authored element durations use the fixed11-second profile instead of the previous second-wave20-second placeholder.",
+    "An unbalanced first-wave element transforms on its actual stored expiration and invokes the existing practice failure pipeline. This does not assert an unconditional retail instant kill or invent an HP amount.",
+    "The exact same member retains the outstanding first-wave expiration responsibility through natural phase continuation. Manual status removal cancels it; retry or explicit phase selection creates new members and clears it.",
+    "The final cast-to-transformation interval is3.43seconds; rebased onto the existing163.5 cast, transformation occurs166.93,1.57seconds before the unchanged168.5 hit. This is a fixed-reference rehearsal mapping, not a captured server timestamp.",
+    "The existing native status pipeline carries3480 into the existing sheet-based movement/action locks. ProtectedPractice still bypasses control. NPC mechanic intent holds still and suppresses/cancels unreleased actions during the elemental window using the existing prepared-action lifecycle.",
+    "No source-owned cooldown is manually refunded. Actual opposite-dragon hits remove the corresponding negative status; wrong-side or missed hits retain it."
+  ],
+  "excludedUnknowns": [
+    "The original uncleansed-element death1.3seconds after Cauterize is explicitly UNVERIFIED and is not introduced.",
+    "The original1m Pyretic drift allowance is explicitly UNVERIFIED and is not imported; the existing strict movement failure threshold is retained.",
+    "Pyretic action damage and Deep Freeze periodic damage amounts/tick phase remain unknown. No invented numerical damage is added.",
+    "Headless/native-fake validation does not prove rendered or numerical full-duty acceptance."
+  ]
+}

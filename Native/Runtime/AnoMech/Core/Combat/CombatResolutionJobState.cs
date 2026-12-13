@@ -35,10 +35,23 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
         var now=world.Events.Elapsed;
         void Keep(string key,CombatActorToken target,decimal value,double remaining,bool untimed=false,ushort? selectedStatus=null)
         {
-            if(ownedAuraResources.Contains((job,key))||ownedFriendlyResources.Contains((job,key))||CombatDeathProtectionRule.ForJob(job)?.Owns(job,key)==true||CombatMaxHealthRules.Embedded.Owns(job,key)||value<=0||!double.IsFinite(remaining)||!untimed&&remaining<=0||CombatHealerBarrierRules.LoadEmbedded().OwnsResource(job,key)||CombatHealerBarrierRules.LoadPet().OwnsResource(job,key)||CombatPetCommandRules.Embedded.OwnsResource(job,key)||CombatGroundEffectRules.Embedded.Rules.Any(r=>r.Kind=="periodic"&&r.Job==job&&(r.Resource==key||r.PeriodicResource==key))||CombatComboHealingRules.Embedded.Owns(job,key)||CombatConditionalHealingRules.Embedded.Owns(job,key)||CombatLayeredBarrierRules.Embedded.Owns(job,key)||CombatPercentBarrierRules.Embedded.OwnsResource(job,key)||(selectedStatus ?? data.Status(job,key)) is not { } status||
-                status is 297 or 1918 or 2607 or 2608 or 2609||partyEffectStatuses.Contains(status)||!TryRead(target,out var actor,out _)||actor is not {Alive:true})return;
+            if (value <= 0 || !double.IsFinite(remaining) || !untimed && remaining <= 0 ||
+                (selectedStatus ?? data.Status(job, key)) is not { } status || status is 297 or 1918 or 2607 or 2608 or 2609 ||
+                partyEffectStatuses.Contains(status)) return;
+            if (ownedAuraResources.Contains((job, key)) || ownedFriendlyResources.Contains((job, key)) ||
+                CombatDeathProtectionRule.ForJob(job)?.Owns(job, key) == true || CombatMaxHealthRules.Embedded.Owns(job, key) ||
+                CombatHealerBarrierRules.LoadEmbedded().OwnsResource(job, key) || CombatHealerBarrierRules.LoadPet().OwnsResource(job, key) ||
+                CombatPetCommandRules.Embedded.OwnsResource(job, key) || CombatGroundEffectRules.Embedded.Rules.Any(r =>
+                    r.Kind == "periodic" && r.Job == job && (r.Resource == key || r.PeriodicResource == key)) ||
+                CombatComboHealingRules.Embedded.Owns(job, key) || CombatConditionalHealingRules.Embedded.Owns(job, key) ||
+                CombatLayeredBarrierRules.Embedded.Owns(job, key) || CombatPercentBarrierRules.Embedded.OwnsResource(job, key) ||
+                !TryRead(target, out var actor, out _) || actor is not { Alive: true }) return;
             var identity=(source,target,key);wanted.Add(identity);
-            var stacks=(ushort)Math.Clamp(value,1,ushort.MaxValue);var expires=untimed?double.MaxValue:now+remaining;
+            // Fuka is present for forty seconds with a zero status parameter. Its resource value
+            // is one while active, but that value is not a stack on the character.
+            bool fuka = job == "SAM" && key == "FUKA" && status == 1299;
+            ushort stacks = fuka ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue);
+            var expires=untimed?double.MaxValue:now+remaining;
             if(removedModelStatuses.Contains(identity))return;
             if(modelStatuses.TryGetValue(identity,out var prior))
             {
@@ -51,20 +64,24 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             }
             var existing=Get(target).Actor.FindStatus(status,Get(source).Actor.GameObjectId);
             if(existing!=null&&prior==null)return;
-            var added=Get(target).Actor.AddStatus(status,untimed?0:(float)Math.Min(remaining,86400),stacks,true,Get(source).Actor.GameObjectId,broadcastAddEvent:false);
+            var caster = Get(source).Actor.GameObjectId;
+            float duration = untimed ? 0 : (float)Math.Min(remaining, 86400);
+            var added = fuka ? Get(target).Actor.GrantFrom(status, duration, stacks, caster) :
+                Get(target).Actor.AddStatus(status, duration, stacks, true, caster, broadcastAddEvent: false);
             if(added!=null)modelStatuses[identity]=new(source,target,key,status,added,expires,stacks);
         }
         foreach(var resource in state.GetProperty("resources").EnumerateArray())
         {
             var key=resource.GetProperty("key").GetString()!;
-            var summonerFavor = job == "SMN" && data.DsrSummoner90 &&
+            var summonerFavor = job == "SMN" && data.ProjectSummonerFavors &&
                 resource.TryGetProperty("grant", out var origin) && origin.ValueKind == JsonValueKind.Object &&
-                origin.GetProperty("sequence").ValueKind == JsonValueKind.String && (key, origin.GetProperty("actionId").GetUInt32()) is
+                origin.GetProperty("sequence").ValueKind == JsonValueKind.String && (key, CombatJobNativeData.GrantActionId(origin)) is
                     ("IFRITS_FAVOR", 25838) or ("GARUDAS_FAVOR", 25840) or
                     ("TITANS_FAVOR", 25824 or 25833) or ("CRIMSON_STRIKE_READY", 25835);
             var supportsUntimed = summonerFavor || job == "BLM" && key is "THUNDERHEAD" or "FIRESTARTER" &&
-                data.BossModBlmStatusProfile == CombatBossModBlm90.NativeStateProfile90 ||
-                job == "PCT" && key is "SUBTRACTIVE_PALETTE" or "MONOCHROME_TONES" && data.Status(job, "AETHERHUES_II") != null;
+                data.Status(job, key) != null ||
+                job == "PCT" && key is "SUBTRACTIVE_PALETTE" or "MONOCHROME_TONES" && data.Status(job, "AETHERHUES_II") != null ||
+                job == "RPR" && key == "SOULSOW" && data.Status(job, key) != null;
             var untimed = supportsUntimed && resource.GetProperty("remaining").ValueKind == JsonValueKind.Null;
             if(!untimed&&resource.GetProperty("remaining").ValueKind!=JsonValueKind.Number||!resource.GetProperty("enabled").GetBoolean())continue;
             var targets=friendlyEffects.TryGetValue(key,out var roster)?roster:new[]{source};

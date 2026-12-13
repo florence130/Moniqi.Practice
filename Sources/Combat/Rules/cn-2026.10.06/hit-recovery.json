@@ -1,0 +1,7 @@
+{
+  "Profile": "cn-2026.10.06-confirmed-hit-recovery-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "cn-dependent-recovery-actions-20261026.json Action7542; cn-hit-recovery-statuses-20261026.json Status84 ParamModifier25",
+  "Rules": [{"Jobs":["MNK","DRG","NIN","SAM","RPR","VPR"],"ActionId":7542,"Resource":"BLOODBATH","StatusId":84,"Percent":25,"PhysicalAttackTypes":[1,2,3,4],"Overkill":"unsupported","Periodic":"unsupported","ReceiverContext":"neutral-only","Rounding":"floor-reference-unvalidated"}]
+}

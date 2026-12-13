@@ -1,0 +1,14 @@
+{
+  "Profile": "cn-2026.10.06-owned-mnk-brotherhood-lifecycle-v1",
+  "GameVersion": "2026.10.06.0000.0000",
+  "SourceCommit": "a880ff8721bc1f159bbadb1b8276b428f72a6fd7",
+  "Evidence": "CN Action7396; CN Status1182/1185; pinned MNK.ts Brotherhood capacity restoration callback",
+  "ActionId": 7396,
+  "Resource": "MEDITATIVE_BROTHERHOOD",
+  "StatusId": 1182,
+  "MinimumLevel": 70,
+  "MaximumNativeLevel": 90,
+  "Duration": 20,
+  "NormalCapacity": 5,
+  "ActiveCapacity": 10
+}

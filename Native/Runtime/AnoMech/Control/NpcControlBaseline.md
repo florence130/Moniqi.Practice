@@ -8,7 +8,7 @@ The pinned upstream baseline is commit `5d5dce2309efafae0338099e17f0fd5007eddf04
 | `Windows/MainWindow.cs` | Local player role override, selected scenario/strategy/waymarks/seed/speed, debug AI driving the player | Player role override is distinct from selecting an NPC's job |
 | `Windows/DebugMenu.cs` | BNpc/EObj spawn, action/timeline/lockon/model-state/status probes and client-field dumps | Developer inspection; arbitrary functions do not establish supported user commands |
 | `Core/Game/Party/PartyPresets.cs` | Eight job presets with AF1 armor item rows | Supported source for opening roster presets |
-| `Core/Game/Party/PartyCreator.cs` and `Core/Native/Implementations/BattleCharas.cs` | Duty-level spawn through `SpawnDoppel`, fixed female Plainsfolk Lalafell customization, five preset armor pieces via the actual Item sheet | Native recreation; no raw ClassJob mutation, arbitrary model selection, or inferred weapon appearance |
+| `Core/Game/Party/PartyCreator.cs` and `Core/Native/Implementations/BattleCharas.cs` | Duty-level spawn through `SpawnDoppel`, Tataru customization for AI seats, five job artifact armor pieces selected by duty tier and resolved via the Item sheet | Native recreation; no raw ClassJob mutation, arbitrary model selection, or inferred weapon appearance |
 
 `NpcControlService.For(game)` retains local preferences for the lifetime of that Game. The DSR party provider is decorated with `Wrap`; both Start and Restart therefore use the selected presets. It preserves player, empty, and network seats. Presets can only replace bot seats in the same tank/healer/melee/ranged/caster family. A changed player role never converts the player into a bot.
 

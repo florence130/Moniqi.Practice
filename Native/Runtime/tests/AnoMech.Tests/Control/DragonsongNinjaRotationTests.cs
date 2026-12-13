@@ -312,7 +312,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [TestCase(false)][TestCase(true)]
-    public void Ninja90RotationUsesTrueNorthForTrickOnlyWhenRearIsUnavailable(bool rear)
+    public void Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth(bool rear)
     {
         var rotation = StartNinjaRotation();
         source.SetPosition(boss.Position + new Vector3(2, 0, 0));
@@ -322,7 +322,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         source.SetPosition(boss.Position + new Vector3(0, 0, rear ? -2 : 2));
         for (var i = 0; i < 200 && !rotation.Began.Any(row => row.Key == "TRICK_ATTACK"); i++) Step(.05);
         Assert.That(rotation.Began.Select(row => row.Key), Does.Contain("TRICK_ATTACK"));
-        Assert.That(rotation.Began.Count(row => row.Key == "TRUE_NORTH"), Is.EqualTo(rear ? 0 : 1));
+        Assert.That(rotation.Began.Count(row => row.Key == "TRUE_NORTH"), Is.Zero);
     }
 
     [Test]

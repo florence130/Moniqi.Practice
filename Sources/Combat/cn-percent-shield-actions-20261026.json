@@ -1,0 +1,101 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 7393,
+      "Name": "\u81F3\u9ED1\u4E4B\u591C",
+      "Range": 30,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": true,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E3A\u81EA\u8EAB\u6216\u4E00\u540D\u961F\u5458\u9644\u52A0\u80FD\u591F\u62B5\u5FA1\u4E00\u5B9A\u4F24\u5BB3\u7684\u9632\u62A4\u7F69\u003Cbr\u003E\u8BE5\u9632\u62A4\u7F69\u80FD\u591F\u62B5\u6D88\u76F8\u5F53\u4E8E\u76EE\u6807\u6700\u5927\u4F53\u529B25%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E7\u79D2\u003Cbr\u003E\u9632\u62A4\u7F69\u56E0\u5438\u6536\u5230\u8DB3\u591F\u7684\u4F24\u5BB3\u800C\u6D88\u5931\u65F6\uFF0C\u6697\u9ED1\u9A91\u58EB\u81EA\u8EAB\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u6280\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6697\u6280\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u7528\u6697\u6280\u4EE3\u66FF\u9B54\u529B\u53D1\u52A8\u003Cif([gnum68==32],\u003Cif([gnum72\u003E=74],\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u5F71\u6CE2\u52A8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53CA\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u5F71\u950B\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E,\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u9ED1\u6CE2\u52A8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53CA\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u9ED1\u950B\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E)\u003E,\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u9ED1\u6CE2\u52A8\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u53CA\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6697\u9ED1\u950B\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E)\u003E"
+    },
+    {
+      "Id": 3540,
+      "Name": "\u5723\u5149\u5E55\u5E18",
+      "Range": 0,
+      "EffectRange": 30,
+      "CastType": 2,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E3A\u81EA\u8EAB\u53CA\u5468\u56F4\u961F\u5458\u9644\u52A0\u80FD\u591F\u62B5\u5FA1\u4E00\u5B9A\u4F24\u5BB3\u7684\u9632\u62A4\u7F69\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u9632\u62A4\u7F69\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u62B5\u6D88\u76F8\u5F53\u4E8E\u9A91\u58EB\u81EA\u8EAB\u6700\u5927\u4F53\u529B10%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E30\u79D2\u003Cif([gnum68==19],\u003Cif([gnum72\u003E=88],\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FFD\u52A0\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u6062\u590D\u76EE\u6807\u7684\u4F53\u529B\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E400,)\u003E,)\u003E"
+    },
+    {
+      "Id": 7388,
+      "Name": "\u6446\u8131",
+      "Range": 0,
+      "EffectRange": 30,
+      "CastType": 2,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E3A\u81EA\u8EAB\u53CA\u5468\u56F4\u961F\u5458\u9644\u52A0\u80FD\u591F\u62B5\u5FA1\u4E00\u5B9A\u4F24\u5BB3\u7684\u9632\u62A4\u7F69\u003Cbr\u003E\u8BE5\u9632\u62A4\u7F69\u80FD\u591F\u62B5\u6D88\u76F8\u5F53\u4E8E\u76EE\u6807\u6700\u5927\u4F53\u529B15%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u53E6\u5916\uFF0C\u82E5\u81EA\u8EAB\u5904\u4E8E\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u201C\u6218\u6817\u201D\u201C\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=92],\u622E\u7F6A,\u590D\u4EC7)\u003E,\u590D\u4EC7)\u003E\u201D\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=82],\u201C\u539F\u521D\u7684\u8840\u6C14\u201D,\u201C\u539F\u521D\u7684\u76F4\u89C9\u201D)\u003E,\u201C\u539F\u521D\u7684\u76F4\u89C9\u201D)\u003E\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\uFF0C\u53D1\u52A8\u8BE5\u6280\u80FD\u4F1A\u89E3\u9664\u8FD9\u4E9B\u72B6\u6001\u003Cbr\u003E\u6BCF\u89E3\u9664\u4E00\u4E2A\u72B6\u6001\uFF0C\u9632\u62A4\u7F69\u7684\u6548\u679C\u91CF\u4E0A\u53472%\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E30\u79D2\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FFD\u52A0\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u4EE4\u76EE\u6807\u4F53\u529B\u6301\u7EED\u6062\u590D\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E100\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E15\u79D2\u003Cif([gnum68==21],\u003Cif([gnum72\u003E=76],\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FFD\u52A0\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u6062\u590D\u81EA\u8EAB\u53CA\u5468\u56F4\u961F\u5458\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E300,)\u003E,)\u003E"
+    },
+    {
+      "Id": 2241,
+      "Name": "\u6B8B\u5F71",
+      "Range": 0,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u62B5\u6D88\u76F8\u5F53\u4E8E\u81EA\u8EAB\u6700\u5927\u4F53\u529B20%\u7684\u4F24\u5BB3\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E20\u79D2"
+    },
+    {
+      "Id": 24404,
+      "Name": "\u795E\u79D8\u7EB9",
+      "Range": 0,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E3A\u81EA\u8EAB\u9644\u52A0\u80FD\u591F\u62B5\u6D88\u4E00\u5B9A\u4F24\u5BB3\u91CF\u7684\u9632\u62A4\u7F69\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5B88\u62A4\u7EB9\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cbr\u003E\u8BE5\u9632\u62A4\u7F69\u80FD\u591F\u62B5\u6D88\u76F8\u5F53\u4E8E\u81EA\u8EAB\u6700\u5927\u4F53\u529B10%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E5\u79D2\u003Cif([gnum68==39],\u003Cif([gnum72\u003E=84],\u003Cbr\u003E\u9632\u62A4\u7F69\u56E0\u5438\u6536\u5230\u8DB3\u591F\u7684\u4F24\u5BB3\u800C\u6D88\u5931\u65F6\uFF0C\u4E3A\u81EA\u8EAB\u53CA\u5468\u56F415\u7C73\u4EE5\u5185\u7684\u961F\u5458\u9644\u52A0\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u6D3B\u6027\u7EB9\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6D3B\u6027\u7EB9\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u6301\u7EED\u6062\u590D\u76EE\u6807\u7684\u4F53\u529B\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6062\u590D\u529B\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E50\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E15\u79D2,)\u003E,)\u003E"
+    },
+    {
+      "Id": 157,
+      "Name": "\u9B54\u7F69",
+      "Range": 0,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E3A\u81EA\u8EAB\u5F20\u5F00\u4E00\u4E2A\u9632\u62A4\u7F69\uFF0C\u5728\u4E00\u5B9A\u65F6\u95F4\u5185\u80FD\u62B5\u6D88\u76F8\u5F53\u4E8E\u6700\u5927\u4F53\u529B30%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u62B5\u6D88\u7684\u4F24\u5BB3\u91CF\u8D85\u8FC7\u4E0A\u9650\u65F6\u9632\u62A4\u7F69\u81EA\u52A8\u6D88\u5931\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E20\u79D2"
+    },
+    {
+      "Id": 34685,
+      "Name": "\u5766\u57F9\u62C9\u6D82\u5C42",
+      "Range": 0,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u4E3A\u81EA\u8EAB\u9644\u52A0\u80FD\u591F\u62B5\u5FA1\u4E00\u5B9A\u4F24\u5BB3\u7684\u9632\u62A4\u7F69\u003Cbr\u003E\u8BE5\u9632\u62A4\u7F69\u80FD\u591F\u62B5\u6D88\u76F8\u5F53\u4E8E\u6700\u5927\u4F53\u529B20%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E10\u79D2\u003Cbr\u003E\u9632\u62A4\u7F69\u56E0\u5438\u6536\u5230\u8DB3\u591F\u7684\u4F24\u5BB3\u800C\u6D88\u5931\u65F6\uFF0C\u5766\u57F9\u62C9\u6D82\u5C42\u7684\u590D\u5531\u65F6\u95F4\u7F29\u77ED60\u79D2"
+    },
+    {
+      "Id": 34686,
+      "Name": "\u6CB9\u6027\u5766\u57F9\u62C9\u6D82\u5C42",
+      "Range": 0,
+      "EffectRange": 30,
+      "CastType": 2,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u89E3\u9664\u81EA\u8EAB\u9644\u52A0\u7684\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5766\u57F9\u62C9\u6D82\u5C42\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\uFF0C\u4E3A\u81EA\u8EAB\u53CA\u5468\u56F4\u961F\u5458\u9644\u52A0\u80FD\u591F\u62B5\u6D88\u4E00\u5B9A\u4F24\u5BB3\u91CF\u7684\u9632\u62A4\u7F69\u003Cbr\u003E\u8BE5\u9632\u62A4\u7F69\u80FD\u591F\u62B5\u6D88\u76F8\u5F53\u4E8E\u76EE\u6807\u6700\u5927\u4F53\u529B10%\u7684\u4F24\u5BB3\u91CF\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E10\u79D2\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u53D1\u52A8\u6761\u4EF6\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Ccolortype(500)\u003E\u003Cedgecolortype(501)\u003E\u5766\u57F9\u62C9\u6D82\u5C42\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u72B6\u6001\u4E2D\u003Cbr\u003E\u9644\u52A0\u81EA\u8EAB\u7684\u9632\u62A4\u7F69\u56E0\u5438\u6536\u5230\u8DB3\u591F\u7684\u4F24\u5BB3\u800C\u6D88\u5931\u65F6\uFF0C\u5766\u57F9\u62C9\u6D82\u5C42\u7684\u590D\u5531\u65F6\u95F4\u7F29\u77ED30\u79D2"
+    }
+  ]
+}

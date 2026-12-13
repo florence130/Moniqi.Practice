@@ -1,0 +1,17 @@
+{
+  "Status": "Candidate primary model identities; installed CN resource/BNpc/typed ownership verification required before integration",
+  "Source": "https://github.com/Kurochi51/PetScale/blob/646dbb284be77e2f2763573e83a9f43414adc285/PetScale/Enums/PetEnums.cs",
+  "Commit": "646dbb284be77e2f2763573e83a9f43414adc285",
+  "Semantic": "Primary plugin PetRow is the Pet sheet row; PetModel is actual Character ModelCharaId, not BNpcBase or an invented spawn id",
+  "Models": [
+    {"Name":"Bahamut","PetRow":10,"ModelChara":1930},
+    {"Name":"Phoenix","PetRow":14,"ModelChara":2620},
+    {"Name":"Seraph","PetRow":15,"ModelChara":2619},
+    {"Name":"AutomatonQueen","PetRow":18,"ModelChara":2618},
+    {"Name":"Esteem","PetRow":17,"ModelChara":2621},
+    {"Name":"Eos","PetRow":6,"ModelChara":407},
+    {"Name":"Selene","PetRow":7,"ModelChara":408},
+    {"Name":"SolarBahamut","PetRow":46,"ModelChara":4038}
+  ],
+  "Bounds": "These model facts do not implement spawn ownership, native pet context, ability admission or source lifecycle. Do not bypass572, mutate account unlocks or treat source default fairy/Carbuncle presence as a confirmed summon. No production behavior changed by this reference."
+}

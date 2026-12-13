@@ -1,0 +1,184 @@
+{
+  "reviewedOn": "2026-10-25",
+  "purpose": "Original-creator visual-reference discovery for DSR entry and phase environments; not combat-number calibration",
+  "access": "Initial primary-page web opens returned HTTP412. The same original guide was later accessed in Edge; real playback and selected frames were inspected. Only the individual samples below are visually verified, not whole-guide phase coverage.",
+  "sources": [
+    {
+      "id": "mog-guide",
+      "url": "https://www.bilibili.com/video/BV1cr4y1j7cN?p=2",
+      "title": "【FF14】幻想龙诗绝境战-莫古力攻略",
+      "author": "制作人：乀莫古力；攻略整合：孤剑、肆贰、乀莫古力、御坂豆腐",
+      "published": "2022-07-29",
+      "scope": "Original credited guide-production page; mixes explanations and credited gameplay material, not a raw event log",
+      "verifiedPlaylistLabelsAndDurations": {
+        "P1": "12:24",
+        "P2": "24:23",
+        "P3": "15:36",
+        "P4": "09:03",
+        "P6": "25:49",
+        "P7": "17:30",
+        "地火篇：近战无损法": "05:09"
+      },
+      "verifiedChapterLabelsOnP2": [
+        "骑点",
+        "一运讲解",
+        "一运实机",
+        "二运劈刀",
+        "陨石换位",
+        "第一次踩塔",
+        "陨石",
+        "踩塔2",
+        "二运流程"
+      ],
+      "segmentStartSeconds": null,
+      "confidence": "Primary guide page, credits and playlist verified in Edge. Only listed individual playback frames inspected; other scene geometry and transitions remain unverified.",
+      "license": "Page explicitly prohibits unauthorized reupload; index links only, no video copied",
+      "inspectedVideoSamples": [
+        {
+          "url": "https://www.bilibili.com/video/BV1cr4y1j7cN?p=2",
+          "playbackSeconds": 62,
+          "chapter": "骑点",
+          "observation": "Actual gameplay frame: circular gold radial platform, a blue-lit boundary and multiple knight actors. Supports P2 presentation reference only; no native asset/state IDs inferred.",
+          "frameInspected": true,
+          "frameArchived": false
+        },
+        {
+          "url": "https://www.bilibili.com/video/BV1cr4y1j7cN?p=1",
+          "playbackSeconds": 97,
+          "chapter": "前言和标点",
+          "observation": "Guide overview slide listing P2/P4/P4.5/P6/P7 mechanics. This is an explanation slide, not a P1 arena gameplay frame.",
+          "frameInspected": true,
+          "frameArchived": false
+        },
+        {
+          "url": "https://www.bilibili.com/video/BV1cr4y1j7cN?p=1",
+          "playbackSeconds": 190,
+          "chapter": "随便打打",
+          "chapterStartSeconds": 160,
+          "chapterEndSeconds": 215,
+          "observation": "Actual P1 gameplay frame: Ser Adelphel target, clustered players and native cast/effects, purple cloud/void backdrop with part of the decorated platform visible. Source frame confirms visual reference only; no Weather/MapEffect ID or native-client acceptance inferred.",
+          "frameInspected": true,
+          "frameArchived": false
+        }
+      ],
+      "verifiedChapterRanges": [
+        {
+          "name": "随便打打",
+          "startSeconds": 160,
+          "endSeconds": 215
+        },
+        {
+          "name": "黑洞白球机制",
+          "startSeconds": 215,
+          "endSeconds": 423
+        },
+        {
+          "name": "索尼拉线机制",
+          "startSeconds": 423,
+          "endSeconds": 537
+        },
+        {
+          "name": "放置苍穹刻印机制",
+          "startSeconds": 537,
+          "endSeconds": 744
+        }
+      ]
+    },
+    {
+      "id": "kory-guide",
+      "url": "https://www.bilibili.com/video/BV1yA4y1R7Q6/",
+      "title": "【FF14】最终幻想14 绝龙诗 千年龙诗绝境战 p7 攻略 机制讲解",
+      "author": "Kory冰（文案、配音、美术、后期；页面制作署名）",
+      "published": "2022-06-12",
+      "scope": "Original creator guide with credited participants; playlist supplies stage naming including rewind and alternate Thordan",
+      "verifiedPlaylistLabelsAndDurations": {
+        "p1 门神": "05:58",
+        "p2 骑神": "12:28",
+        "p3 大师兄": "10:42",
+        "p4 龙眼 + p4.5 时间回溯": "09:06",
+        "p5 if线骑神": "14:45",
+        "p6 双龙": "18:09",
+        "p7 骑龙神": "10:40"
+      },
+      "segmentStartSeconds": null,
+      "confidence": "Primary page metadata only; playlist entries are not assumed to be p=1..7 of this URL",
+      "license": "Unauthorized reupload prohibited; link only"
+    },
+    {
+      "id": "cn-war-pov",
+      "url": "https://www.bilibili.com/video/BV1he4y1C7ym/",
+      "title": "【FF14】国服幻想龙诗绝境战MT战士，次周过本记录（战黑p7 116）",
+      "author": null,
+      "scope": "Self-described CN clear POV candidate; uploader identity and exact phase timings unavailable from retrieved primary-page excerpt",
+      "segmentStartSeconds": null,
+      "confidence": "Candidate only; no frame-level verification"
+    }
+  ],
+  "phaseReviewTargets": [
+    {
+      "phase": "P1Knights/P1PureHeart",
+      "references": [
+        "mog-guide:P1",
+        "kory-guide:p1 门神"
+      ],
+      "check": "First establish actual loaded battlefield rather than inn, then floor boundary and two opening enemies; local reference model treats P1 as square. Video geometry not yet verified."
+    },
+    {
+      "phase": "P2Thordan",
+      "references": [
+        "mog-guide:P2",
+        "kory-guide:p2 骑神"
+      ],
+      "check": "Compare pre/post-P1 environment, knight entry, towers/meteor and arena edge. P2 guide explicitly distinguishes explanation and actual gameplay chapters; use gameplay for visual checks."
+    },
+    {
+      "phase": "P3Nidhogg",
+      "references": [
+        "mog-guide:P3",
+        "kory-guide:p3 大师兄"
+      ],
+      "check": "Verify boss identity and floor/effect continuity; do not infer native map-effect IDs from arrows or overlay diagrams."
+    },
+    {
+      "phase": "P4Eyes/P4Rescue",
+      "references": [
+        "mog-guide:P4",
+        "kory-guide:p4 龙眼 + p4.5 时间回溯"
+      ],
+      "check": "Separate eye phase from rewind/rescue environment transition. Playlist confirms separate rewind topic, but frame transition/timing remains unknown."
+    },
+    {
+      "phase": "P5Thordan",
+      "references": [
+        "kory-guide:p5 if线骑神"
+      ],
+      "check": "Use alternate-history Thordan footage; do not reuse P2 visual state solely because boss name matches. Mog retrieved playlist has no P5 entry."
+    },
+    {
+      "phase": "P6Dragons",
+      "references": [
+        "mog-guide:P6",
+        "kory-guide:p6 双龙"
+      ],
+      "check": "Verify two dragon appearances, head/wing cues and background state in actual footage. Exact cues not verified here."
+    },
+    {
+      "phase": "P7DragonKing",
+      "references": [
+        "mog-guide:P7",
+        "mog-guide:地火篇：近战无损法",
+        "kory-guide:p7 骑龙神"
+      ],
+      "check": "Verify final transformation/environment and Exaflare appearance separately from collision/AI timelines; exact colors, BGM and native effects unknown."
+    }
+  ],
+  "localEvidence": {
+    "existingAssetSources": "Sources/DSR (models, motion timelines, sound references and music candidates); existence is not correct stage assignment",
+    "entryReadback": "Evidence/control-v2/dsr-entry-readback.json: PID52172 at 2026-10-25T03:30:05+09, territory968 and position100,0,118; no layout or pixels",
+    "userFeedback": "User reported the earlier entry did not enter the scene; retain as unresolved visual failure for that observation, not automatically for later sessions",
+    "laterFullFlow": "Evidence/control-v2/native-full-flow-20261024T2010503616481Z/summary.json: different runtime, nine-phase protected practice completed; not visual acceptance",
+    "diagnosticCandidate": "SceneLoadObservation exposes actual LayoutWorld initialization/territory/Cfc/filter/layer counts and GameMain transitions; not deployed or read by this research",
+    "sourceCaveat": "LayoutQuery.DescribeActiveLayers notes client-side load may leave CfcId unset, affecting layer filtering. Hypothesis only; no arbitrary map/filter changes justified.",
+    "nextVerification": "Compare inn baseline and post-entry structured layout identities before investigating phase effects. Obtain actual video frames/timestamps before assigning environment/weather/BGM or declaring visual parity. No guide prose is used as original damage numbers."
+  }
+}

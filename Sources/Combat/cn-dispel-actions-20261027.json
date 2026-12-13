@@ -1,0 +1,29 @@
+{
+  "GameVersion": "2026.10.06.0000.0000",
+  "Actions": [
+    {
+      "Id": 130,
+      "Name": "\u5973\u795E\u7684\u52A0\u62A4",
+      "Range": 0,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u5C06\u81EA\u8EAB\u7684\u4EC7\u6068\u51CF\u534A\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u8FFD\u52A0\u6548\u679C\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u81EA\u8EAB\u9B54\u529B\u6301\u7EED\u6062\u590D\u003Cbr\u003E\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6548\u679C\u91CF\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E\u003Cif([gnum72\u003E=48],\u003Cif([gnum68==6],80,\u003Cif([gnum68==24],80,60)\u003E)\u003E,60)\u003E\u3000\u003Ccolortype(504)\u003E\u003Cedgecolortype(505)\u003E\u6301\u7EED\u65F6\u95F4\uFF1A\u003Cedgecolortype(0)\u003E\u003Ccolortype(0)\u003E15\u79D2"
+    },
+    {
+      "Id": 7568,
+      "Name": "\u5EB7\u590D",
+      "Range": 30,
+      "EffectRange": 0,
+      "CastType": 1,
+      "CanTargetSelf": true,
+      "CanTargetParty": true,
+      "CanTargetAlly": true,
+      "CanTargetHostile": false,
+      "DescriptionMacro": "\u89E3\u9664\u76EE\u6807\u8EAB\u4E0A\u90E8\u5206\u5F31\u5316\u6548\u679C\u4E2D\u7684\u4E00\u79CD"
+    }
+  ]
+}

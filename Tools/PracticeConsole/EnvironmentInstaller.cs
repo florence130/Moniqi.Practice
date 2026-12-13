@@ -44,6 +44,9 @@ namespace Moniqi.Desktop
     {
         internal static string DefaultProfile => Path.Combine(DataPath, "PracticeClient");
         internal static string DataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Moniqi", "Console");
+        internal static string CachePath => ResolveDefaultCachePath();
+        internal static string DownloadsPath => Path.Combine(CachePath, "downloads");
+        internal bool ConsoleUpdatedPendingRestart { get; private set; }
         readonly string profile, cache, bundle;
         readonly ReleaseInfo release;
         internal EnvironmentInstaller(string profile, string cache, string bundle, ReleaseInfo release)
@@ -75,16 +78,12 @@ namespace Moniqi.Desktop
                         if (!FrameworkReady(temp, release)) throw new IOException("卫月组件校验失败。");
                     });
                 }
+                await EnsureDotNetRuntime(progress, requirePortable: false);
                 await EnsureLauncher(progress);
-                if (looks) await InstallAppearance(progress);
                 await InstallPlugin(url, progress);
+                EnsureLauncherConfig(profile, game);
                 SaveInstalledRelease(profile, release);
             }
-        }
-        private async Task InstallAppearance(IProgress<string> progress)
-        {
-            foreach (var dependency in release.AppearanceComponents())
-                await InstallDependency(dependency.Key, dependency.Value.version, dependency.Value.sha256, progress).ConfigureAwait(false);
         }
         private static string Child(string root,string name)
         {
@@ -101,9 +100,11 @@ namespace Moniqi.Desktop
         {
             if(LauncherReady(LauncherPath))return;
             progress.Report("正在下载配套国服启动器…");
-            string archive;
-            try {archive=await Fetch("https://github.com/ottercorp/FFXIVQuickLauncher/releases/download/6.8.0-2/XIVLauncherCN-win-Portable.7z",LauncherPackageHash,progress);}
-            catch(Exception e) when(e is HttpRequestException || e is OperationCanceledException){progress.Report("正在切换到启动器官方发行接口…");archive=await Fetch("https://api.github.com/repos/ottercorp/FFXIVQuickLauncher/releases/assets/422339098",LauncherPackageHash,progress);}
+            var archive = await Fetch(
+                "https://github.com/ottercorp/FFXIVQuickLauncher/releases/download/6.8.0-2/XIVLauncherCN-win-Portable.7z",
+                LauncherPackageHash,
+                progress,
+                "https://api.github.com/repos/ottercorp/FFXIVQuickLauncher/releases/assets/422339098");
             Stage(Path.GetDirectoryName(Path.GetDirectoryName(LauncherPath)),temp=>{
                 ExtractVerifiedArchive(archive,temp);
                 if(!LauncherReady(Path.Combine(temp,"current","XIVLauncherCN.exe")))throw new IOException("启动器校验失败。");
@@ -122,17 +123,15 @@ namespace Moniqi.Desktop
                     var path = Child(temp,reader.Entry.Key);
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     using(var output = new FileStream(path,FileMode.CreateNew)) reader.WriteEntryTo(output);
-                } 
+                }
         }
         static string FrameworkFolder(string profile, ReleaseInfo selected) => Path.Combine(profile,"moniqi-framework",selected.frameworkVersion);
-        static ProcessStartInfo LoginStartInfo(string profile)
+        static ProcessStartInfo LoginStartInfo(string profile, ReleaseInfo selected, string gameExecutable = null)
         {
-            var launcher=PinnedLauncher(profile);
-            var selected=ReadInstalledRelease(profile) ?? ReleaseInfo.Read();
-            selected.Validate();
-            var framework=FrameworkFolder(profile, selected);
-            if(!LauncherReady(launcher) || !FrameworkReady(framework, selected))
-                throw new IOException("练习登录组件尚未就绪，请在控制台点击「一键检查并更新」。");
+            var launcher = PinnedLauncher(profile);
+            var framework = FrameworkFolder(profile, selected);
+            if (!string.IsNullOrWhiteSpace(gameExecutable) && File.Exists(gameExecutable))
+                EnsureLauncherConfig(profile, gameExecutable);
             DalamudRepository.Configure(profile, selected.version, selected.Repository, true);
             var runner=Path.Combine(framework,"Dalamud.Injector.exe");
             var start=new ProcessStartInfo(launcher) {
@@ -141,9 +140,23 @@ namespace Moniqi.Desktop
             };
             // The portable launcher's update restart drops both practice arguments.
             start.EnvironmentVariables["XL_NOAUTOUPDATE"]="true";
+            var runtimeVer = RequiredRuntimeVersion(selected);
+            if (PortableRuntimeReady(profile, runtimeVer))
+            {
+                var portableRuntime = Path.GetFullPath(Path.Combine(profile, "runtime"));
+                start.EnvironmentVariables["DOTNET_ROOT"] = portableRuntime;
+                start.EnvironmentVariables["DOTNET_MULTILEVEL_LOOKUP"] = "0";
+                start.EnvironmentVariables["DALAMUD_RUNTIME"] = portableRuntime;
+            }
+            else
+            {
+                var systemRuntime = SystemDesktopRuntime10Root(runtimeVer);
+                if (!string.IsNullOrWhiteSpace(systemRuntime))
+                    start.EnvironmentVariables["DOTNET_ROOT"] = systemRuntime;
+            }
             return start;
         }
-        internal static void StartPracticeLogin() { using(Process.Start(LoginStartInfo(DefaultProfile))) {} }
+
         internal static bool MakeShortcut(string profile,string shortcutPath,bool replaceOnlyPractice=false)
         {
             var shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
@@ -164,7 +177,8 @@ namespace Moniqi.Desktop
                 shortcut.TargetPath=desktop;
                 shortcut.WorkingDirectory=Path.GetDirectoryName(desktop);
                 shortcut.Arguments=LoginArgument;
-                shortcut.Description="使用独立的国服练习配置和匹配版本的卫月登录。";
+                shortcut.IconLocation=desktop+",0";
+                shortcut.Description="塔塔露帮手 · 登录前检查游戏和练习组件，必要时安装已适配版本。";
                 shortcut.Save();
                 return true;
             }
@@ -201,9 +215,12 @@ namespace Moniqi.Desktop
             var zip = Path.Combine(bundle,"Moniqi.Practice.zip");
             if (!Matches(zip, release.pluginHash))
             {
+                var customOverride = !string.IsNullOrWhiteSpace(url) && !string.Equals(url.Trim(), release.pluginUrl, StringComparison.OrdinalIgnoreCase);
                 var source = string.IsNullOrWhiteSpace(url) ? release.pluginUrl : url.Trim();
+                var fallback = customOverride ? null : release.FeedPackageUrl;
+                if (string.IsNullOrWhiteSpace(source)) source = fallback;
                 if (string.IsNullOrWhiteSpace(source)) throw new IOException("缺少配套插件。请将 Moniqi.Practice.zip 放回控制台旁，或填写该版本的 HTTPS 下载地址。");
-                zip = await Fetch(source,release.pluginHash,progress);
+                zip = await Fetch(source, release.pluginHash, progress, fallback);
             }
             Stage(destination, temp => {
                 using (var z = ZipFile.OpenRead(zip))
@@ -238,46 +255,6 @@ namespace Moniqi.Desktop
             return Directory.GetDirectories(root)
                 .Where(dir => Version.TryParse(Path.GetFileName(dir),out _) && File.Exists(Path.Combine(dir,"Moniqi.Practice.json")))
                 .OrderByDescending(dir => Version.Parse(Path.GetFileName(dir))).FirstOrDefault();
-        }
-        private Version InstalledDependency(string name, out string previousDirectory)
-        {
-            var root=Path.Combine(profile,"installedPlugins",name);
-            Version previousVersion = null;
-            previousDirectory = null;
-            foreach (var path in Directory.Exists(root) ? Directory.GetDirectories(root) : Array.Empty<string>())
-            {
-                if (!Version.TryParse(Path.GetFileName(path), out var found)) continue;
-                var info = Path.Combine(path, name + ".json");
-                if (!File.Exists(info) || !File.Exists(Path.Combine(path, name + ".dll"))) continue;
-                var local = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(info));
-                if (!Equals(local["InternalName"], name) || Convert.ToInt32(local["DalamudApiLevel"]) != 15 ||
-                    !Equals(local["AssemblyVersion"], found.ToString())) continue;
-                if (previousVersion == null || found > previousVersion)
-                {
-                    previousVersion = found;
-                    previousDirectory = path;
-                }
-            }
-            return previousVersion;
-        }
-        private async Task InstallDependency(string name,string version,string hash,IProgress<string> progress)
-        {
-            var installed = InstalledDependency(name, out var previousDirectory);
-            if (installed != null && installed >= Version.Parse(version)) return;
-            var root=Path.Combine(profile,"installedPlugins",name);
-            progress.Report("正在安装职业装支持 · "+name);
-            string zip=await Fetch("https://dalamud_cn_3rd.otters.cloud/plugins/"+name+"/"+version,hash,progress);
-            Stage(Path.Combine(root,version),temp=> {
-                using(var archive=ZipFile.OpenRead(zip))foreach(var entry in archive.Entries)
-                {
-                    if(entry.Name.Length==0)continue;
-                    string file=Child(temp,entry.FullName);Directory.CreateDirectory(Path.GetDirectoryName(file));entry.ExtractToFile(file);
-                }
-                var manifest = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(temp, name + ".json")));
-                if (!Equals(manifest["AssemblyVersion"], version) || !File.Exists(Path.Combine(temp, name + ".dll")))
-                    throw new InvalidDataException("职业装插件文件与所选版本不匹配。");
-                WriteInstallIdentity(temp,name,"https://dalamud_cn_3rd.otters.cloud/plugins/all",previousDirectory);
-            });
         }
         private static void WriteInstallIdentity(string temp,string name,string from,string previousDirectory=null)
         {
@@ -320,42 +297,58 @@ namespace Moniqi.Desktop
             }
             catch(ArgumentException){return false;} catch(InvalidOperationException){return false;} catch(KeyNotFoundException){return false;}
         }
-        private async Task<string> Fetch(string address,string expected,IProgress<string> progress)
+        private async Task<string> Fetch(string address, string expected, IProgress<string> progress, params string[] fallbackAddresses)
         {
-            if (!Uri.TryCreate(address,UriKind.Absolute,out var uri) || uri.Scheme != "https" || uri.UserInfo.Length != 0) throw new ArgumentException("下载地址必须使用 HTTPS。");
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var firstUri) || firstUri.Scheme != "https" || firstUri.UserInfo.Length != 0)
+                throw new ArgumentException("下载地址必须使用 HTTPS。");
+            var candidates = CandidateDownloadUrls(new[] { address }.Concat(fallbackAddresses ?? Array.Empty<string>()).ToArray());
+            if (candidates.Count == 0) throw new ArgumentException("下载地址必须使用 HTTPS。");
             Directory.CreateDirectory(cache);
-            var cached = Path.Combine(cache,expected+".package");
-            if (Matches(cached,expected)) return cached;
-            var part = cached+"."+Guid.NewGuid().ToString("N")+".part";
-            try
+            var cached = Path.Combine(cache, expected + ".package");
+            if (Matches(cached, expected)) return cached;
+
+            Exception lastError = null;
+            for (int index = 0; index < candidates.Count; index++)
             {
-                using (var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(15)))
-                using (var http = new HttpClient())
-                using (var request = new HttpRequestMessage(HttpMethod.Get,uri))
+                var uri = new Uri(candidates[index]);
+                if (index > 0) progress?.Report("正在切换备用下载线路 (" + (index + 1) + "/" + candidates.Count + ")…");
+                var part = cached + "." + Guid.NewGuid().ToString("N") + ".part";
+                try
                 {
-                    request.Headers.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
-                    request.Headers.Accept.ParseAdd("application/octet-stream");
-                    using (var response = await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token))
-                {
-                    response.EnsureSuccessStatusCode();
-                    if(response.RequestMessage.RequestUri.Scheme!="https") throw new IOException("下载重定向未使用 HTTPS。");
-                    using(var input=await response.Content.ReadAsStreamAsync()) using(var output=File.Create(part))
+                    using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(index == 0 ? 3 : 8)))
+                    using (var http = new HttpClient())
+                    using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
                     {
-                        var buffer=new byte[81920]; int n; long total=0; long shown=0;
-                        while((n=await input.ReadAsync(buffer,0,buffer.Length,timeout.Token))>0)
+                        request.Headers.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
+                        request.Headers.Accept.ParseAdd("application/octet-stream");
+                        using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
                         {
-                            total+=n; if(total>128*1024*1024) throw new InvalidDataException("下载文件超过发布包上限。");
-                            await output.WriteAsync(buffer,0,n,timeout.Token);
-                            if(total-shown>=1048576){shown=total;progress.Report("正在下载 · "+(total/1048576)+" MiB");}
+                            response.EnsureSuccessStatusCode();
+                            if (response.RequestMessage.RequestUri.Scheme != "https") throw new IOException("下载重定向未使用 HTTPS。");
+                            using (var input = await response.Content.ReadAsStreamAsync())
+                            using (var output = File.Create(part))
+                            {
+                                var buffer = new byte[81920]; int n; long total = 0; long shown = 0;
+                                while ((n = await input.ReadAsync(buffer, 0, buffer.Length, timeout.Token)) > 0)
+                                {
+                                    total += n; if (total > 128 * 1024 * 1024) throw new InvalidDataException("下载文件超过发布包上限。");
+                                    await output.WriteAsync(buffer, 0, n, timeout.Token);
+                                    if (total - shown >= 1048576) { shown = total; progress?.Report("正在下载 · " + (total / 1048576) + " MiB"); }
+                                }
+                            }
                         }
                     }
+                    if (!Matches(part, expected)) throw new InvalidDataException("下载文件与发布清单不匹配。");
+                    if (File.Exists(cached)) File.Replace(part, cached, null); else File.Move(part, cached);
+                    return cached;
                 }
+                catch (Exception ex) when (index + 1 < candidates.Count && (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException || ex is InvalidDataException))
+                {
+                    lastError = ex;
                 }
-                if(!Matches(part,expected))throw new InvalidDataException("下载文件与发布清单不匹配。");
-                if(File.Exists(cached))File.Replace(part,cached,null);else File.Move(part,cached);
-                return cached;
+                finally { if (File.Exists(part)) File.Delete(part); }
             }
-            finally {if(File.Exists(part))File.Delete(part);}
+            throw lastError ?? new IOException("下载组件失败。");
         }
         private static void MoveDirectory(string source,string target)
         {
@@ -367,6 +360,19 @@ namespace Moniqi.Desktop
                 catch(UnauthorizedAccessException) when(attempt<12) { Thread.Sleep(250); }
             }
         }
+        private void ArchiveRollback(string directory)
+        {
+            var rollback = Directory.CreateDirectory(Path.Combine(cache, "rollback")).FullName;
+            var archive = Path.Combine(rollback, Path.GetFileName(directory) + ".zip");
+            var partial = archive + ".part";
+            try
+            {
+                ZipFile.CreateFromDirectory(directory, partial, CompressionLevel.Fastest, false);
+                File.Move(partial, archive);
+            }
+            finally { if (File.Exists(partial)) File.Delete(partial); }
+        }
+
         private void Stage(string destination, Action<string> fill)
         {
             // Stage outside the loader's plugin/version discovery directories, on the same volume.
@@ -382,11 +388,15 @@ namespace Moniqi.Desktop
                     backup=Path.Combine(work,"backup-"+Guid.NewGuid().ToString("N"));
                     MoveDirectory(destination,backup);
                 }
-                try {MoveDirectory(staging,destination);}
+                try
+                {
+                    if (backup != null) ArchiveRollback(backup);
+                    MoveDirectory(staging,destination);
+                }
                 catch {if(backup!=null&&!Directory.Exists(destination))MoveDirectory(backup,destination);throw;}
+                if (backup != null) Directory.Delete(backup, true);
             }
             finally {if(Directory.Exists(staging) && Path.GetDirectoryName(staging)==work)Directory.Delete(staging,true);}
         }
     }
 }
-

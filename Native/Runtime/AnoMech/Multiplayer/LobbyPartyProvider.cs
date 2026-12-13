@@ -21,6 +21,6 @@ internal sealed class LobbyPartyProvider(MultiplayerManager lobby, bool isPeer) 
         if (role == lobby.MyClaimedRole) return new PlayerSlot();
         var preset = PartyPresets.Standard[(int)role];
         if (seats.GetValueOrDefault(role) is { } seat) return new PuppetSlot(seat.Dress(preset));
-        return isPeer ? new PuppetSlot(preset) : new BotSlot(preset);
+        return isPeer ? new PuppetSlot(preset, MirrorsBot: true) : new BotSlot(preset);
     }
 }

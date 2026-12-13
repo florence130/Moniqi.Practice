@@ -153,8 +153,16 @@ public class DragonsongPhaseEndingTests
             {
                 if (p.Crossed(DragonsongP6State.TransformAt - offset - 0.1f))
                 {
-                    Assert.That(Actor(p, BNpcBaseId.KingThordanP5), Is.Null);
-                    Assert.That(Actor(p, BNpcBaseId.DragonKingThordan), Is.Null);
+                    foreach (var id in new[] { BNpcBaseId.KingThordanP5, BNpcBaseId.DragonKingThordan })
+                    {
+                        var prepared = Actor(p, id)!;
+                        Assert.That(prepared.SpawnConfig.Visibility, Is.EqualTo(SpawnVisibility.HiddenUntilPopIn));
+                        Assert.That(prepared.Targetable, Is.False);
+                        var earlyReveal = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows.Any(r =>
+                            r["kind"] == "ac" && r["id"] == "0x24" && r["actor"] == prepared.EntityId.ToString("X8") &&
+                            float.Parse(r["t"], CultureInfo.InvariantCulture) >= DragonsongP6State.TransformAt - offset - 2f);
+                        Assert.That(earlyReveal, Is.False);
+                    }
                 }
                 if (p.Crossed(DragonsongP6State.TransformAt - offset + 1.1f))
                 {
@@ -172,8 +180,14 @@ public class DragonsongPhaseEndingTests
             .Select(r => (float.Parse(r["t"], CultureInfo.InvariantCulture), r["p"])).Where(r => r.Item1 >= DragonsongP6State.TransformAt - offset - 0.1f).ToList();
         Assert.That(Timelines(thordan).Select(t => t.Id), Is.EqualTo(new[] { "0x11DE" }), "hide/mon_sp002 only");
         Assert.That(Timelines(dragonKing).Select(t => t.Id), Is.EqualTo(new[] { "0x11DD" }), "hide/mon_sp001 only");
+        Assert.That(Timelines(thordan)[0].At, Is.EqualTo(Timelines(dragonKing)[0].At));
         foreach (var actor in new[] { thordan, dragonKing })
+        {
+            var shownAt = rows.Where(r => r["kind"] == "ac" && r["id"] == "0x24" && r["actor"] == actor.ToString("X8"))
+                .Select(r => float.Parse(r["t"], CultureInfo.InvariantCulture)).Where(t => t >= DragonsongP6State.TransformAt - offset - 2f);
+            Assert.That(shownAt, Is.EqualTo(new[] { Timelines(actor)[0].At }));
             Assert.That(Timelines(actor)[0].At, Is.EqualTo(DragonsongP6State.TransformAt - offset).Within(1.05f));
+        }
         var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
         foreach (var raidwide in new[] { ActionId.ShockwaveP7, ActionId.AlternativeEnd })
         {

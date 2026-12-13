@@ -1,0 +1,52 @@
+{
+  "ProfileSource": "Evidence/control-v2/native-combat-profile-live.json",
+  "ProfileCapturedAt": "2026-10-24T18:36:42.6142009\u002B00:00",
+  "Formula": "kuwoyuki-f4051d2c978f6f7d7f9de1876e3b014fa90d6a06-modern-det140",
+  "Profile": {
+    "GameVersion": "2026.10.06.0000.0000",
+    "Source": "Evidence/control-v2/native-combat-profile-live.json",
+    "Level": 90,
+    "BaseMain": 390,
+    "BaseSub": 400,
+    "LevelDiv": 1900,
+    "MainStat": 2769,
+    "WeaponDamage": 122,
+    "WeaponJobModifier": 115,
+    "AttackPowerCoefficient": 195,
+    "Determination": 1754,
+    "Tenacity": 400,
+    "TenacityApplies": false,
+    "TraitMultiplier": 1.3,
+    "HealingPowerMultiplier": null
+  },
+  "Potency": 450,
+  "Result": {
+    "Supported": true,
+    "Baseline": 10562,
+    "Minimum": 10245,
+    "Maximum": 10878,
+    "HealingMultiplier": 9.89,
+    "Reason": "Candidate comparison only: ordinary noncritical direct heal; CN calibration pending",
+    "NativeValidated": false
+  },
+  "HistoricalResponse": 10423,
+  "HistoricalSource": "Tools/ActionObservationAudit/actual-self-physick190-report.json",
+  "HistoricalProcessId": 4732,
+  "SameCapture": false,
+  "NativeValidated": false,
+  "Assumptions": [
+    "SheetMagicDamage122 is provisionally used because no level sync is active; effective weapon damage still needs confirmation",
+    "Healing trait1.3 is supplied explicitly, not measured in CombatStats",
+    "ClassJob28 mind weapon modifier115 comes from CN ClassJob sheet",
+    "No heal buff, critical hit, pet scaling, target modifier or item-level sync is modelled"
+  ],
+  "Breakpoints": {
+    "HealingPercent": 989,
+    "DeterminationPerThousand": 1100,
+    "WeaponPerHundred": 166,
+    "AfterPotencyHealingDetermination": 4895,
+    "AfterWeapon": 8125,
+    "AfterTrait": 10562
+  },
+  "RequiredNextEvidence": "New ordinary Physick response paired with this process/profile and buff state; multiple samples needed before calibration"
+}

@@ -76,8 +76,25 @@ internal sealed class FruFatebreakerOpening : IDisposable
         caster.Cast(image ? (pairs ? 40329u : 40330u) : (pairs ? 40144u : 40148u));
         float first = (image ? 7f : 6.5f) + .62f;
         bool onDps = rng.NextBool();
+        world.Teaching.Explain(0, first + 6.2f, "转轮召 · 连续扇形", "双人分摊或八人分散。", role => !pairs
+            ? "八方引扇，进相邻空隙分散。" :
+            (role.IsDps() == onDps ? "你有分摊圈。" : "你加入搭档的分摊圈。") + "先引扇，再与搭档进入同一空隙。");
         float firstSnapshot = world.Events.Elapsed + first;
-        actors.At(image ? 1.9f : .1f, () => movement?.Cyclonic(pairs, 0, firstSnapshot));
+        void Assign(int wave, float deadline)
+        {
+            if (movement is not { } positioning || world.Events.Elapsed >= deadline) return;
+            positioning.Cyclonic(pairs, wave, deadline, image);
+            // A movement lock can drop a one-shot order. Retry only missing routes
+            // within this wave, never after the bearing or gap has snapshotted.
+            void Retry()
+            {
+                if (world.Events.Elapsed >= deadline) return;
+                positioning.Cyclonic(pairs, wave, deadline, image, retry: true);
+                actors.At(.15f, Retry);
+            }
+            actors.At(.15f, Retry);
+        }
+        actors.At(image ? 1.9f : .1f, () => Assign(0, firstSnapshot));
         actors.At(first, () =>
         {
             bearings.Clear();
@@ -95,7 +112,8 @@ internal sealed class FruFatebreakerOpening : IDisposable
         {
             var offset = -wave * MathF.PI / 8;
             int nextGap = wave + 1;
-            actors.At(first + wave * 2.05f + .12f, () => movement?.Cyclonic(pairs, nextGap));
+            float deadline = firstSnapshot + nextGap * 2.05f;
+            actors.At(first + wave * 2.05f + .12f, () => Assign(nextGap, deadline));
             actors.At(first + (wave + 1) * 2.05f, () =>
             {
                 for (int i = 0; i < bearings.Count; i++)
@@ -129,7 +147,11 @@ internal sealed class FruFatebreakerOpening : IDisposable
         boss.Cast(stacks ? 40154u : 40155u);
         int safeAxis = rng.Next(4);
         bool onTanks = rng.NextBool();
-        actors.At(4f, () => boss.SetTargetable(false));
+        actors.At(4f, () =>
+        {
+            boss.SetTargetable(false);
+            boss.PlayActionTimeline(ActionTimelineId.WarpStart);
+        });
         float start = world.Events.Elapsed;
         // At +33 the reference melee are still hitting the original in its hitbox.
         actors.At(1.5f, () => movement?.GatherForConcitation(actors, start + 5.385f));
@@ -137,20 +159,26 @@ internal sealed class FruFatebreakerOpening : IDisposable
         // through the later simulated release, then reach the two separated baits before 40169.
         actors.At(7.05f, () => movement?.BaitFirstBurn(start + 9.48f));
         actors.At(10.4f, () => movement?.Utopian(safeAxis, stacks));
+        var blades = new List<SimEnemy>(3);
         actors.At(9.2f, () =>
         {
+            var armed = new bool[8];
             for (int axis = 0; axis < 4; axis++)
+                if (axis != safeAxis) armed[axis + (rng.NextBool() ? 4 : 0)] = true;
+            for (int octant = 0; octant < armed.Length; octant++)
             {
-                if (axis == safeAxis) continue;
-                var spot = FruMirrorLayout.Position(axis + (rng.NextBool() ? 4 : 0));
-                var inward = new Placement(spot, 0).Face(Vector3.Zero);
+                var inward = new Placement(FruMirrorLayout.Position(octant), 0).Face(Vector3.Zero);
                 var image = actors.Spawn(new(17820, NameId: ImageName, Level: 100,
-                    EnemyList: EnemyListMode.Never, Placement: inward, ModelState: 4));
+                    EnemyList: EnemyListMode.Never, Placement: inward, ModelState: (byte)(armed[octant] ? 4 : 0)));
                 images.Add(image);
-                actors.Helper(inward, ImageName).Cast(40158);
+                if (armed[octant])
+                {
+                    blades.Add(image);
+                    actors.Helper(inward, ImageName).Cast(40158);
+                }
             }
         });
-        actors.At(18.25f, () => { foreach (var image in images) image.Cast(BlastingZone); });
+        actors.At(18.25f, () => { foreach (var blade in blades) blade.Cast(BlastingZone); });
         actors.At(22f, () => { foreach (var image in images) image.Despawn(); images.Clear(); });
         actors.At(19.05f, () => Circles(stacks ? SinboundFire : SinboundThunder,
             role => !stacks || !role.IsDps() && role.IsTank() == onTanks));

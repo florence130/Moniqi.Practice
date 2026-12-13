@@ -1,0 +1,15 @@
+# Melee control continuation
+
+Scope: installed CN `2026.10.06.0000.0000`; pinned source `a880ff8721bc1f159bbadb1b8276b428f72a6fd7`. This work is part of MNK completion and shared six-melee utility effects. It is not a whole-job or live-client acceptance statement.
+
+Installed `cn-all-jobs-linked-actions-v2.json` establishes that7548 is **亲疏自行**:6s knockback/draw-in immunity plus20% Slow on a physical attacker for15s.7863 is **扫腿**,3s Stun. `cn-job-bridge-data-v1.json` identifies1209 as the Arm's Length status,2 as Stun, and9 as Slow;9 describes longer auto-attack delay and spell/weaponskill cast/recast time. These source rows do not establish encounter-specific immunity or a diminishing-return reset clock.
+
+The new incoming feedback overload carries the validated `IncomingDamageInput.DamageType` through both single and batch native confirmation. Legacy feedback implementations retain their old method and receive unknown type through the default interface fallback; unknown type never authorizes retaliation. Receipt replay compares the damage type as part of its frozen payload. Only an exact original native1209 grant and a confirmed physical impact with positive HP loss or shield absorption can trigger Slow.
+
+The target has an explicit `EnemyCrowdControlProfile`: unreviewed, immune, or susceptible. A susceptible Stun target also requires an explicit diminishing-duration sequence, reset interval and evidence. No target's immunity is inferred from size, actor name, model or a generic boss flag. This batch does not attach a synthetic policy to real DSR enemies. Unknown policies preserve their encounter clocks and do not gain a fabricated status. The fixture's100/50/25/0 sequence and60s reset are deliberately synthetic mechanism inputs, not retail evidence.
+
+Slow's native status instance/source/strength/lifetime owns its action-time factor. Enemy actions opt into a reviewed spell, weaponskill or auto cadence with an explicit recast group and interval. This extends that action's cast and recast by20%; ordinary scripted actions retain their authored clock. Stun stops movement, cancels the current cast/release and blocks new actions during its status window. No global encounter time scale is changed.
+
+The `melee-control.ts` application event runs at the original RoleActions application boundary,0.625s after a Sweep input; it does not add another delay. The managed bridge freezes one hostile target, waits for source application and native input completion, then emits one original acknowledgement and applies the target's permitted effect. Immune or unknown targets still consume the source cooldown, with an explicit reason and no retarget. Cancellation suppresses pending control delivery. Raw unowned source sessions do not emit this owned control event.
+
+Focused verification and exact candidate identities are recorded by the parent integration batch after the generated bundle and shared code are combined. Live native presentation, encounter-specific target policies and retail diminishing-return evidence remain separate acceptance items.

@@ -11,9 +11,7 @@ namespace AnoMech.Scenarios.Fru.P2LightRampant;
 // them neighbours on the loop marked for Powerful Light; two waves of orbs, north or south first;
 // Banish as pairs or spreads.
 //
-// Simplification: retail chains the six in a random loop, which the NA conga then sorts by
-// priority. Here the loop already is that conga order, so the bots and the player resolve it
-// alike.
+// The practice loop uses the two-row formation at assignment, with six tower seats and two hammer baits.
 public sealed class FruP2LightRampantState
 {
     public const float CursesAt = 18.75f;
@@ -51,10 +49,13 @@ public sealed class FruP2LightRampantState
         Pairs = overrides.Pairs ?? rng.NextBool();
         SupportPairs = rng.NextBool();
 
-        var north = new[] { PartyRole.OffTank, PartyRole.MainTank, PartyRole.ShieldHealer, PartyRole.RegenHealer }.Except(puddles).ToList();
+        // CN two-row priority reads the six remaining seats west to east. The rightmost
+        // extra seat crosses, then the southern three occupy the loop in reverse order.
+        var north = new[] { PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank }.Except(puddles).ToList();
         var south = new[] { PartyRole.PhysRangedDps, PartyRole.CasterDps, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB }.Except(puddles).ToList();
-        if (north.Count == 4) { south.Add(north[0]); north.RemoveAt(0); }
-        if (south.Count == 4) { north.Add(south[0]); south.RemoveAt(0); }
+        if (north.Count == 4) { south.Add(north[^1]); north.RemoveAt(3); }
+        if (south.Count == 4) { north.Add(south[^1]); south.RemoveAt(3); }
+        south.Reverse();
         slots = [.. north, .. south, .. puddles];
     }
 

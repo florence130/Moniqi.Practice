@@ -37,7 +37,7 @@ internal sealed record UwuJobStats(CombatNumericProfile Numeric, int SkillSpeed,
             var numeric = new CombatNumericProfile("2026.10.06.0000.0000", $"UWU70 {frame.GetProperty("report")}/{frame.GetProperty("fight")}, reference item {weapon.GetProperty("item")}",
                 70, 292, 364, 900, Stat(primary), weapon.GetProperty(magic ? "magicDamage" : "physicalDamage").GetInt32(),
                 rules.MainModifiers[rules.PrimaryStat], rules.Tank ? 105 : 125, Stat("determination"), Stat("tenacity"), rules.Tank,
-                magic ? 1.3m : job.Key == "DNC" ? 1.2m : 1m);
+                magic ? 1.3m : job.Key is "BRD" or "MCH" or "DNC" ? 1.2m : 1m);
             return new UwuJobStats(numeric, Stat("skillSpeed"), Stat("spellSpeed"), Stat("criticalHit"), Stat("directHit"));
         });
     }

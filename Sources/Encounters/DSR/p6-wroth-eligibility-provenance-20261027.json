@@ -1,0 +1,153 @@
+{
+  "Scope": "Explicit P6 PinnedWrothFlames eligibility and six original meshless self-action sources. Legacy default and original navigation strategy are preserved.",
+  "ParentCheckpointSHA256": "B537418CF4493B65F6F8DF8F6947D6D9E86CFBEF604FE48E32E145DADB4CC426",
+  "ManifestSHA256": "E1CBB3B35B799B50DE043D0765047873B55C12DCD8A5084C6FC67A8EF29FC918",
+  "PrimarySources": [
+    {
+      "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs",
+      "SHA256": "8E85EC478853312607256F6FD65B57CBC30C15896E060D7E54F5631CDD85EB92"
+    },
+    {
+      "Path": "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsState.cs",
+      "SHA256": "AE94933D0F393CAB52FA3079C9FB99A215AC2A60480FCFB1255537B0EAF7644B"
+    },
+    {
+      "Path": "Sources/DSR/DSW2/P6WrothFlames.cs",
+      "SHA256": "CFFA8B1D4AB63FF8C6013FC5D6F907C10E335E6084C21D79A61A02D06EDCCB78"
+    },
+    {
+      "Path": "Sources/DSR/DSW2/DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "Sources/DSR/actions.json",
+      "SHA256": "F3C4511F7A59BF04CB7E5E2BD5E6F3BBDDFD2E3F9FF329DFDA6E381DDA713628"
+    }
+  ],
+  "AsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "BossModCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "SourceRules": [
+    "Asu ResolveWrothFlames lines701-735 snapshots living occupants of each original holder-centered circle; spread holders cannot soak white stacks and one person cannot soak both. There is no identity binding between an unmarked person and one particular stack.",
+    "Asu implementation tests only inside.Count<2, despite its exactly-one-partner comment. This batch retains the existing practice MaxCount2 as a clearly bounded limitation; it does not claim that cap was independently established from retail.",
+    "Asu nominal40%HP and3sFireResistanceDownII are not imported as calibrated damage. BossMod describes spread knockback15m; no new unsourced knockback/damage/status penalty is added.",
+    "BossMod UniformStackSpread(module,4,5,2) and status2758/2759 establish circle kinds and radii. Original helper233C/self instant action identities come from BossMod enums and the saved action export."
+  ],
+  "CorrectionToEarlierProvenance": "wroth-role-provenance-20261026.json says existing hazards have unique permitted partner masks. Those masks describe this rehearsal navigation assignment, not a primary-source restriction on legal co-soakers. The new profile separates those concepts; the earlier frozen document is not rewritten.",
+  "Clocks": {
+    "ExistingCast": 79.8,
+    "ExistingPreparation": 83.81,
+    "ExistingResolve": 106.9,
+    "SourceCastToMark": 4.01,
+    "Meaning": "Existing source-relative practice rebase, not a measured retail absolute clock. Original status application/removal path and all existing anchors remain unchanged.",
+    "OwnerRetireAt": 116.9,
+    "OwnerLingerMeaning": "Preserves the existing generic instant-emitter ten-second practice cleanup margin, not a measured TMB duration."
+  },
+  "Implementation": [
+    "The same original shuffle creates the same four spread holders, two stack holders and two unmarked players. No new RNG draw. Original navigation masks are saved independently; DsrWrothFlameRoles still uses precisely those assignments and positions.",
+    "The source profile allows either unmarked person to join either white circle. It rejects spread qualification, double-white overlap and existing practice count violations using all six simultaneous frozen alive/position hitsets before the first strict Fail mutates alive state.",
+    "Each actual original hazard gets one prebound233C invisible untargetable EnemyListNever source, following the actual holder center. No helper enters Encounter.Actors or combat-target lists. Meshless Exists/bound readiness is used, never ModelReady.",
+    "Original Resolve dispatch freezes actual party references and hits once, uses the existing shared pre-emission incoming response and TryResolveAndReleaseNow with self animation target. No new cast/bar/sheet delay or fallback generic source, no late reprepare or replay for dead/unbound/pending/uncertain sources.",
+    "Native consumption and pixels/audio are not inferred from prepared/submitted metadata. Cancellation, jump, restart, phase change and leave clear the owned sources through existing SimCast/Despawn lifecycle."
+  ],
+  "Actions": [
+    {
+      "Action": 29739,
+      "SourceOid": "233C",
+      "Target": "self",
+      "Radius": 5,
+      "Timeline": 6510,
+      "TimelineKey": "mon_sp/gimmick/z3oc_boss_gimmick01"
+    },
+    {
+      "Action": 29740,
+      "SourceOid": "233C",
+      "Target": "self",
+      "Radius": 4,
+      "Timeline": 6105,
+      "TimelineKey": "mon_sp/gimmick/z3oa_boss_gimmick11"
+    }
+  ],
+  "FullClear": {
+    "Path": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\momo-original-av.mp4",
+    "SHA256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+    "Url": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+    "Frames": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6WrothEligibilityResearch20261027\\momo-757.png",
+        "SHA256": "D2E9208DC077C61F5DBB0B21586FB7709A8B6DDFE34FBA88C61D05BE2CF64B29",
+        "SourcePtsSeconds": 757.00625,
+        "ExtractionLog": "E:\\moniqi\\Builds\\DsrP6WrothEligibilityResearch20261027\\momo-757.log",
+        "ActuallyViewed": true
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6WrothEligibilityResearch20261027\\momo-759.png",
+        "SHA256": "04FDBA0D25A7BDEFAEBE317401C6D941AA1976E082C8DC9843FD3270558913CF",
+        "SourcePtsSeconds": 759.00825,
+        "ExtractionLog": "E:\\moniqi\\Builds\\DsrP6WrothEligibilityResearch20261027\\momo-759.log",
+        "ActuallyViewed": true
+      }
+    ],
+    "Observation": "Actually viewed the original full-resolution frames. Entangled Flame and Fire Resistance Down II combat text are visible around757.00625; this supports the event chain, not an alternative-partner swap experiment, normalized server damage, source/packet clock, exact duration or audio-onset acceptance."
+  },
+  "Guide": {
+    "Path": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\tessan-guide-original-480p.mp4",
+    "SHA256": "67DF3DB13059DBB733A30BBA74AC93CF096A8CC17EA164BF322CFA02E631C7B6",
+    "Url": "https://www.youtube.com/watch?v=A-P1eXE18ko",
+    "Frames": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6WrothEligibilityResearch20261027\\tessan-2720.png",
+        "SHA256": "805D8505B8CD66896A7ED44F3A936F8ADD50CD6EB296CD789B4BF24136B679C3",
+        "SourcePtsSeconds": 2720.0,
+        "ExtractionLog": "E:\\moniqi\\Builds\\DsrP6WrothEligibilityResearch20261027\\tessan-2720.log",
+        "ActuallyViewed": true
+      }
+    ],
+    "Observation": "Actually viewed2720s original-frame diagram and text: four spreads, two two-person stacks, two unmarked participants join the stacks. This establishes role eligibility; edited guide positions are strategy, not a retail absolute clock or audio proof."
+  },
+  "FFLogs": {
+    "PairedReport": "4tm6PjWzHBLxFgYn fight3 remains inaccessible; no same-report event rows accepted.",
+    "HistoricalReport": "2WvkQ6CcBxZqyA3L fight10 is a different report and is never actor-ID joined to Momo.",
+    "SavedSummary": {
+      "Path": "Sources/Combat/FFLogs/report-2WvkQ6CcBxZqyA3L-fight10-dom-observations.json",
+      "SHA256": "F925DC6B7F7584E9DA815D5D79D5C49B2EB9801D92CEC4420E4E0532E8E92D89"
+    },
+    "Pointer": "abilityObservationsByPage[2][23] = [29740,4,4,22589,38636]",
+    "Meaning": "Four non-preparation observations with displayed U. The saved summary has no individual29740 timestamps/recipients/status history and no29739 aggregate. Counts may include absorb/immune/dodge observations. U is not server base damage and does not calibrate40%HP or partner eligibility.",
+    "HPDom": {
+      "Path": "Sources/Combat/FFLogs/report-2WvkQ6CcBxZqyA3L-fight10-p6-hp-dom.json",
+      "SHA256": "4215D94B315BC8456D85F6D3ABA391ACB6348E27BBEF47EAD59006F3184E9D02"
+    },
+    "HPDomLimit": "Only26boss damage/HP-render rows; no action/party/status fields. Cannot calibrate this mechanic."
+  },
+  "Verification": {
+    "Passed": 115,
+    "NewCases": 36,
+    "PriorRelatedCases": 79,
+    "Classes": {
+      "AnoMech.Tests.DsrSoulTetherRulesTests": 21,
+      "AnoMech.Tests.DsrWrothSourceSceneTests": 15,
+      "AnoMech.Tests.DsrMornAfahTowerSourceTests": 14,
+      "AnoMech.Tests.DsrSoulTetherSceneTests": 13,
+      "AnoMech.Tests.DsrWrothOrbArrivalTests": 11,
+      "AnoMech.Tests.DsrAkhMornTowerSourceTests": 16,
+      "AnoMech.Tests.DsrWrothSourceRulesTests": 21,
+      "AnoMech.Tests.DsrWrothFlameRoleTests": 4
+    },
+    "FinalTRX": "E:\\moniqi\\Builds\\DsrP6WrothSource20261027\\results\\wroth-final.trx",
+    "Legacy": "Six wholeP6 hazard traces include all interleaved RNG, action, geometry, target, masks, counts and times; SHA values match independently reflected frozen62 DLL. Original AI assignment goals also match all six seeds."
+  },
+  "Open": [
+    "Same-report FFLogs event/target/status timing reconciliation",
+    "Actual native action consumption and scene cleanup readback",
+    "Visible VFX and synchronized sound timing against uninterrupted clear and guide",
+    "Server damage magnitude/normalization and FireResistanceDownII/knockback effects",
+    "Retail count>2 behavior beyond the retained explicit two-person practice cap"
+  ],
+  "Integration": {
+    "Preset": "P6Dragons:PinnedWrothFlames",
+    "Default": "P6Dragons remains LegacyPractice",
+    "Restart": "DsrControlDuty retains the selected id; old lower-arity parsers reject the new alias rather than erase its profile.",
+    "OptionalPluginReadback": "WrothSourceScene = activeDsr.WrothSourceSceneSnapshot",
+    "NoClientWrites": true
+  }
+}

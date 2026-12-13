@@ -10,6 +10,31 @@ namespace AnoMech.Tests;
 public sealed class FruDivineCaressTests
 {
     [Test]
+    public void BurnishedGloryTicksUseTheConfirmedStatusAndTriggerThePlacedWhiteMageBell()
+    {
+        using var pull = FruOfflineParty.Start(1079);
+        var game = Plugin.Game;
+        var healer = game.World.Party.Get(PartyRole.RegenHealer)!;
+        var damage = new List<AnoMech.Core.EnemyActions.EnemyDamageConfirmation>();
+        var pulses = new List<(float Time, uint Healed)>();
+        game.World.EnemyDamageConfirmed += batch => damage.AddRange(batch.Where(hit => hit.ActionId == 40170 && hit.Target.Actor == healer));
+        game.EdenParty!.ObserveSettlement = heal =>
+        {
+            if (heal.ActionId == 25863 && heal.AppliedDelta > 0) pulses.Add((game.Events.Elapsed, heal.AppliedDelta));
+        };
+        pull.Advance(155 * 25 - pull.Frame);
+        var direct = damage.Last(hit => !hit.PeriodicApplication.HasValue);
+        var ticks = damage.Where(hit => hit.PeriodicApplication == direct.ExecutionId).ToArray();
+        Assert.That(ticks, Has.Length.EqualTo(5));
+        Assert.That(ticks.Select(hit => hit.ExecutionId).Distinct().Count(), Is.EqualTo(5));
+        Assert.That(ticks.All(hit => hit.GlobalSequence == direct.GlobalSequence && hit.TargetIndex == direct.TargetIndex), Is.True);
+        var damaging = ticks.Where(hit => hit.HealthAfter < hit.HealthBefore && hit.WorldTime >= 141).ToArray();
+        Assert.That(damaging, Is.Not.Empty);
+        Assert.That(damaging.Any(tick => pulses.Any(pulse => pulse.Time >= tick.WorldTime && pulse.Time - tick.WorldTime < .25)), Is.True,
+            "An actual HP loss after placement must produce an original ground heal before natural expiry.");
+    }
+
+    [Test]
     public void EarlyBreakNeedsConfirmationAndDispelDoesNotGrantAnAura()
     {
         var fake = FakeGame.Install();

@@ -1,0 +1,18 @@
+[
+  {
+    "Path": "Sources/Combat/cn-player-actions.raw.json",
+    "SHA256": "B29004D89FB7DFF25C9F2528FBA4C1CE097AFC377094CB9520464EBED4FBAA91"
+  },
+  {
+    "Path": "Sources/Combat/cn-action-samples.json",
+    "SHA256": "F2C8191439057EFED26DB408C8A9CDDF58D922A5D82F3737FBED2EF1837C3F6E"
+  },
+  {
+    "Path": "Sources/Combat/cn-action-catalog.json",
+    "SHA256": "9E836ACCBD27BDEAD182BE92CA806AF89153C6FD4346F4260661FF41A8325900"
+  },
+  {
+    "Path": "Sources/Combat/cn-stat-samples.json",
+    "SHA256": "8CE718B37EB525354A73746A0FB36028971DEB435B3457812C48D0BF03C0A26A"
+  }
+]

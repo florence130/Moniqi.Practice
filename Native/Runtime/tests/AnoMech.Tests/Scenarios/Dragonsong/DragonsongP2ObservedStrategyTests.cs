@@ -144,6 +144,7 @@ public sealed class DragonsongP2ObservedStrategyTests
         DebugBotControl.Enabled = false;
         Mark();
         Step(delay);
+        Towers([0, 90, 180, 240, 270], [45, 135, 315]);
         var knight = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerGrinnaux, Level: 90))!;
         fake.Frame(0, game.World.Tick);
         knight.Cast(new EnemyAction(ActionId.FaithUnmoving) { Cast = new() { CastSecondsOverride = 4 } });
@@ -151,6 +152,8 @@ public sealed class DragonsongP2ObservedStrategyTests
         Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.False);
         Step(1.2f);
         Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.True);
+        Assert.That(game.World.Party.Get(PartyRole.MeleeDpsB)!.HasConfirmedKnockbackImmunity, Is.False,
+            "The inner south soaker needs the knockback to reach the outer tower.");
         Assert.That(game.World.Party.Player!.HasConfirmedKnockbackImmunity, Is.False);
         knight.CancelCast(CastCancelReason.Interrupted);
         Step(.05f);

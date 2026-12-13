@@ -46,7 +46,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [TestCase(false)][TestCase(true)]
-    public void P1NpcTrueNorthUsesEarlierWeaveAndNeverReplacesTheReadyPositional(bool readyGcd)
+    public void P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront(bool readyGcd)
     {
         StartP1Source("DRG");
         source.SetPosition(boss.Position + new Vector3(0, 0, 2));
@@ -56,26 +56,23 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         SetP6Clock(0);
         Assert.That(bridge.Resource("DRG_CHAOS_COMBO_TRACKER"), Is.EqualTo(2));
         Assert.That(bridge.Resource("TRUE_NORTH"), Is.Zero);
-        var snapshot = bridge.Snapshot.GetRawText();
         var cast = PrepareP1OffensivePath();
-        Assert.That(cast?.ActionId, Is.EqualTo(readyGcd ? 25772u : 7546u));
-        Assert.That(bridge.Snapshot.GetRawText(), Is.EqualTo(snapshot));
+        if (!readyGcd)
+        {
+            Assert.That(cast?.ActionId, Is.Not.EqualTo(7546u));
+            Assert.That(bridge.Resource("TRUE_NORTH"), Is.Zero);
+            if (cast != null) runtime.CancelPrepared(source, cast);
+            return;
+        }
+        Assert.That(cast?.ActionId, Is.EqualTo(25772u));
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         Assert.That(resolver.BeginPrepared(game.World, source, preset!, cast!), Is.True);
         Assert.That(resolver.ResolvePrepared(game.World, source, boss, preset!, Guid.NewGuid(), cast!), Is.True);
         var originalLock = bridge.Actions(3).Single(a => a.Key == "SPRINT").Availability.GetProperty("timeTillAvailable").GetDouble();
         Assert.That(originalLock, Is.EqualTo(.7).Within(.00001));
-        if (readyGcd) AdvanceP6Pet(.5);
+        AdvanceP6Pet(.5);
         Assert.That(fake.BattleCharas.ActionEffects.Any(e => e.Source == source.EntityId && e.Effect.ActionId == cast!.ActionId), Is.True);
-        if (!readyGcd)
-        {
-            var remaining = CombatDragonsongP1Offense.GcdRemaining(bridge);
-            Assert.That(remaining, Is.GreaterThan(originalLock));
-            AdvanceP6Pet(remaining + .01);
-            var next = PrepareP1OffensivePath();
-            Assert.That(next?.ActionId, Is.EqualTo(25772));
-            runtime.CancelPrepared(source, next!);
-        }
+        Assert.That(bridge.Resource("TRUE_NORTH"), Is.Zero);
     }
 
     [TestCase(.8, true)][TestCase(2.2, false)]

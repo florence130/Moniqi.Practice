@@ -83,9 +83,16 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var rotation = new NinjaRotationResolver(this);
         combat = new DragonsongPartyCombat(rotation);
         combat.Update(game.World);
-        for (var i = 0; i < 260; i++) Step(.5);
+        var tickModels = typeof(ClientCombatRuntime).GetMethod("TickModels", Private)!;
+        for (var i = 0; i < 2600; i++)
+        {
+            fake.Frame(.05f, game.Tick);
+            tickModels.Invoke(runtime, [(double)game.World.Events.Elapsed]);
+            combat.Update(game.World);
+        }
         var songs = rotation.Began.Where(row => row.Key is "WANDERERS_MINUET" or "MAGES_BALLAD" or "ARMYS_PAEON").ToArray();
-        Assert.That(songs.Select(row => row.Key), Is.EqualTo(new[] { "WANDERERS_MINUET", "MAGES_BALLAD", "ARMYS_PAEON", "WANDERERS_MINUET" }));
+        Assert.That(songs.Select(row => row.Key), Is.EqualTo(new[] { "WANDERERS_MINUET", "MAGES_BALLAD", "ARMYS_PAEON", "WANDERERS_MINUET" }),
+            string.Join(", ", songs.Select(row => $"{row.Key} at {row.Time:F2} (model {row.ModelTime:F2})")));
         Assert.That(songs[1].Time - songs[0].Time, Is.InRange(44.8f, 47f));
         Assert.That(songs[2].Time - songs[1].Time, Is.InRange(44.8f, 47f));
         Assert.That(songs[3].Time - songs[0].Time, Is.InRange(119.9f, 123f));
@@ -115,6 +122,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             "song-policy-level-" + level, "BRD", actor, preset!.Profile with { Level = level }, preset.Action.Formula);
         owned.TryBind(boss, out var enemy);
         Assert.Throws<InvalidOperationException>(() => CombatBard90SongPolicy.Select(CombatBard90SongPolicy.Profile90, other, enemy!, other.NativeMetadata));
+        Assert.Throws<InvalidOperationException>(() => CombatBardSongPolicy.Select(CombatBardSongPolicy.Level100, other, enemy!, other.NativeMetadata));
         Assert.That(CombatJobActionPolicy.Select("BRD", other, enemy!, other.NativeMetadata), Is.Not.Null);
     }
 }

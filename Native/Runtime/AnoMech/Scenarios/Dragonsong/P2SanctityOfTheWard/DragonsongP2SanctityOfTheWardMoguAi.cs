@@ -28,6 +28,9 @@ public sealed class DragonsongP2SanctityOfTheWardMoguAi : IScenarioAi<Dragonsong
         state = stateParam;
         var ai = new AiManager(world);
         var east = state.EastGroup();
+        world.Teaching.Explain(9.5f, 13f, "至圣 · 分组与凝视", "两组各一名斩击目标，其他人参与分摊。", role =>
+            (role == state.FirstSever || role == state.SecondSever ? "你是斩击目标，" : "你参与分摊，") +
+            (east[role] ? "去东组。" : "去西组。") + "面向避开凝视，再绕开光球。");
         var firstOffset = state.ChargesEarly ? 15f : 11.7f;
         var moveOn = state.ChargesEarly ? SphereAt(2) + 0.1f : SphereAt(4) + 0.1f;
 
@@ -41,11 +44,12 @@ public sealed class DragonsongP2SanctityOfTheWardMoguAi : IScenarioAi<Dragonsong
     private static bool Default(PartyRole role) => role is PartyRole.OffTank or PartyRole.ShieldHealer or PartyRole.MeleeDpsB or PartyRole.CasterDps;
 
     // The facing that keeps both the eye and Thordan furthest out of the front 90°.
-    private void FaceAwayFromGazes(SimWorld world)
+    internal void FaceAwayFromGazes(SimWorld world, bool refreshManaged = false)
     {
         var eye = Bearing(state.EyeBearing, 40f);
         foreach (var member in world.Party.ActiveMembers().Where(m => m.IsAlive()))
         {
+            if (refreshManaged && !DragonsongHelpers.CanRefreshFacing(member)) continue;
             var p = DragonsongHelpers.Flat(member.Position);
             var best = Enumerable.Range(0, 72).Select(i => i * MathF.PI / 36f)
                 .OrderByDescending(r => MathF.Min(Off(r, Vector3.Zero - p), Off(r, eye - p))).First();

@@ -19,6 +19,7 @@ public interface IBattleCharaProxy
     GameObjectId GameObjectId { get; }
     string Name { get; }
     byte ClassJob { get; }
+    byte Level { get; }
 
     // ── Transform ────────────────────────────────────────────────────────────
 
@@ -84,6 +85,9 @@ public interface IBattleCharaProxy
 
     uint Health { get; }
     uint MaxHealth { get; }
+    bool ConfigurePracticeMaxHealth(uint maximum) => false;
+    bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) => false;
+    bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) => false;
     uint Mana { get; }
     uint MaxMana { get; }
 

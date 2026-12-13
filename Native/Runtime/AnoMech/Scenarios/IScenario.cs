@@ -31,6 +31,8 @@ public interface IScenario : IWorldEventListener
     // How far into the phase's track the real fight is when this scenario starts.
     float BgmSecondsAtStart => 0f;
 
+    bool AcceptEntranceEnemy(SimEnemy enemy) => false;
+
     void Run(SimWorld world, int? selectedAi);
     void Tick(float delta, float elapsed) { }
     void OnPlayerAction(PlayerAction action) { }

@@ -1,0 +1,41 @@
+{
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFile": "Sources/DSR/DSW2/P6Wyrmsbreath.cs",
+  "referenceCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "referenceFiles": [
+    "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsAi.cs",
+    "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsState.cs",
+    "Sources/Encounters/DSR/asumech-environment-reference/DsrP6DoubleDragonsScenario.cs"
+  ],
+  "sourceUrls": [
+    "https://github.com/Asunnya/AsuMech/blob/901023c0e273910fa749fd49e262782fb8d38b6d/AnoMech/Scenarios/Dsr/P6DoubleDragons/DsrP6DoubleDragonsAi.cs",
+    "https://github.com/Asunnya/AsuMech/blob/901023c0e273910fa749fd49e262782fb8d38b6d/AnoMech/Scenarios/Dsr/P6DoubleDragons/DsrP6DoubleDragonsState.cs"
+  ],
+  "license": "AGPL-3.0; original license retained alongside snapshots",
+  "establishedFacts": [
+    "First Wyrmsbreath pairs each fire tether with an ice tether. The fixed observer recalculates the closest opposite-source partner during Update/hint evaluation, rather than freezing that exemption at tether preparation.",
+    "The original AI provides front/west/east opposite-element pairs, isolated solo-tank corners and shared-tank gathering. These responsibilities are reused with the existing actual target selection.",
+    "The second Wyrmsbreath separates the six single-element hits. The same original AI provides isolated solo-tank corners or a shared-tank position.",
+    "The original scenario places first tethers0.09seconds before its cast and second tethers0.08seconds before its cast. Those relative intervals are rebased onto the existing28.4 and148.9 cast anchors, leaving35.5 and156.0 resolutions unchanged."
+  ],
+  "geometryCaveats": [
+    "The fixed original simulator uses a6-degree breath half angle and dragons at+/-22. The current rule retains the fixed observer's10-degree rehearsal half angle and current+/-21 origins. Neither is changed to make AI pass.",
+    "Directly copying original second-wave static positions failed two continuous seeds under the retained wider cones. The second-wave role positions instead use the actual source origin,24m distance and17/29/41-degree separated rays, on opposite sides for each tether color. These are derived practice positions, not original retail coordinates.",
+    "Tank circles, fixed glow cones, Swirling Blizzard, all failure conditions and actual target fields retain their existing values.",
+    "The first-wave partner exemption affects failure classification only: native actual-hit snapshots include the partner that actually takes the opposite-element breath."
+  ],
+  "validation": {
+    "results": "Builds/DsrP6BreathRoles20261026/results/breaths-full-related.trx",
+    "passed": 128,
+    "failed": 0,
+    "continuousSeeds": [1, 7, 19, 37, 73],
+    "movement": "continuous from phase start,0.15s decisions, real MovePlayer at6m/s, respecting Pyretic; no staged teleports",
+    "actualHits": "each non-tank takes one fire plus one ice in wave1 and one own-element hit in wave2; all existing mechanic-positioning checks pass",
+    "nativeFake": "six actual tethers with owned dragon endpoints, paired native hit sets, original release time and cleanup/cancellation on phase jump"
+  },
+  "remaining": [
+    "First-wave unbalanced-element expiration punishment is not yet modeled. Its absence is not bypassed by assigning six separate positions: tests require each participant's actual one-fire/one-ice hits.",
+    "Incoming numerical amounts, genuine source-job mitigation integration and normal numerical survival are not proven by the protected role diagnostic.",
+    "Native rendering and audible playback still require actual client acceptance."
+  ]
+}

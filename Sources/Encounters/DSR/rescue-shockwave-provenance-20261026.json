@@ -1,0 +1,36 @@
+{
+  "scope": "Rescue Shockwave continuation and actual native hit recipients",
+  "observerCommit": "aa70fc3ef0e88a5c8136eca790f70334dfc3f476",
+  "observerFiles": ["Sources/DSR/DSW2/DSW2Enums.cs", "Sources/DSR/DSW2/P4Intermission.cs", "Sources/DSR/DSW2/DSW2States.cs"],
+  "guide": "https://ffxiv.tuufless.com/mana/dsr/04_eyes/",
+  "facts": [
+    "The retained observer describes25315 and25368 as SpearOfTheFury self-origin raidwides repeating approximately every1.1seconds, distinguished by TankLB3 mitigation.",
+    "The original guide explains that rescue pulses continue while Haurchefant lives until PureOfHeart resolves, instead of stopping early as they do when he dies in P1.",
+    "The existing nominal rescue appearance is26.6 and the existing PureOfHeart end is55.3. Keeping the previous1.1second practice cadence produces27pulses, ending55.2.",
+    "The retained public author CSV has27Haurchefant Shockwave rows, providing independent count corroboration. It does not contain report/fight timestamps, native AID, actor maximum HP or patch metadata."
+  ],
+  "authorObservation": {
+    "source": "https://github.com/colinberan/Dragonsongs-Reprise-Damage-Taken/blob/4e1ecd43b872d37da15f215820f894bf119cef5a/DSRDamageTakenQueryResults.csv",
+    "local": "Sources/Combat/FFLogs/PublicExports/colinberan/author-observations.json",
+    "sha256": "B55B57D3A8626638098DBFED0DFF7925EE6CDAA134C0DF9093EE8948A994B504",
+    "use": "Read-only analytical corroboration; no repository implementation is imported and observed damage numbers are not treated as calibrated runtime quantities."
+  },
+  "implementation": [
+    "Schedule through the already-existing PureOfHeart end node rather than a new timer; retain existing appearance, cadence and action selection.",
+    "Each pulse snapshots living party slots and Haurchefant as an explicit owned non-party friendly recipient. Actor keys remain separate from party slots, without adding Haurchefant to the party or granting party-only healing permissions.",
+    "Original Spear action release uses the already-owned native actor and marks actual recipients once through the existing visual-hit effect. No nominal HP subtraction is introduced into runtime.",
+    "Dead Haurchefant or a defeated Spear suppresses subsequent pulses. Retry and phase selection clear scheduled work. Native hit lookup rejects dead, missing, inactive or hostile actors."
+  ],
+  "validation": {
+    "result": "49 passed,0 failed",
+    "artifact": "Builds/DsrRescueShockwaves20261026/results/rescue-related.trx",
+    "coverage": "27pulse cadence/end, existing LB action identity window, living-party snapshot, native owned-Spear identity, separate non-party friendly target, one release per pulse, party/ally death, Spear defeat, retry/jump cleanup; existing support preparation/release permissions, rescue appearance, Pierce, Brightwing, cast lifecycle and native elemental control regressions."
+  },
+  "remainingUnknowns": [
+    "Exact retail first pulse timestamp/cadence, incoming damage, Haurchefant maximum HP and PureOfHeart HP scaling remain uncalibrated.",
+    "The pre-existing6/35nominal rescue profile and8second training LB window remain unchanged and are not server data. Runtime still disables nominal rescue damage.",
+    "The source guide's approximate65percent survival advice is insufficient to derive maximum HP or a base damage formula.",
+    "Blue-eye recovery quantity remains unknown. The fixed AsuMech P4 implementation explicitly skips eye HP simulation; its69200HP ghost-ally constant does not calibrate rescue Haurchefant.",
+    "Fake-native packet and permission regressions do not constitute rendered-client or audible acceptance."
+  ]
+}

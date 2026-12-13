@@ -1,0 +1,179 @@
+{
+  "Scope": "P6 Wroth Flames three actual ScarletPrice orb waves: early original bodies -> existing model-ready five-second cast -> original cross action -> original cleanup. No new damage or AI policy.",
+  "Parent": "Frozen package52 AllJobsVitalWrath complete snapshot plus frozenHolyChain4. Manifest requires exact parent hashes for all five compiled overlays.",
+  "PrimarySources": [
+    {
+      "Path": "Sources\\Encounters\\DSR\\asumech-environment-reference\\DsrP6DoubleDragonsScenario.cs",
+      "SHA256": "8E85EC478853312607256F6FD65B57CBC30C15896E060D7E54F5631CDD85EB92"
+    },
+    {
+      "Path": "Sources\\DSR\\DSW2\\P6WrothFlames.cs",
+      "SHA256": "CFFA8B1D4AB63FF8C6013FC5D6F907C10E335E6084C21D79A61A02D06EDCCB78"
+    },
+    {
+      "Path": "Sources\\DSR\\DSW2\\DSW2Enums.cs",
+      "SHA256": "E74B152A470C4C162DC34154544262791FCD88C20E9438B77A0B5F7964165937"
+    },
+    {
+      "Path": "Sources\\DSR\\DSW2\\DSW2States.cs",
+      "SHA256": "41F547A36A4E788DE53A02EA9B63EDB3F8D53E4E67297CC33993EABD2989FA2F"
+    }
+  ],
+  "FixedAsuCommit": "901023c0e273910fa749fd49e262782fb8d38b6d",
+  "AuthorNodes": "OrbSpawns70.37/72.39/75.58; FlameBlastCasts77.69/79.69/82.68 plus4.99 -> hits82.68/84.68/87.67; original SpawnOrbs uses33B6, targetablefalse, EnemyListNever; CastFlameBlasts uses same body26409; FlameBlasts uses same body self/original cross. The author has no separately played orb appearance timeline.",
+  "SourceAndExistingClocks": [
+    {
+      "Wave": 1,
+      "AuthorBirth": 70.37,
+      "AuthorHit": 82.68,
+      "SourceRequestLead": 12.31,
+      "ExistingHit": 96.4,
+      "NewBirth": 84.09,
+      "ExistingNativeCastWindow": 91.4,
+      "ExistingRetireAt": 97.9
+    },
+    {
+      "Wave": 2,
+      "AuthorBirth": 72.39,
+      "AuthorHit": 84.68,
+      "SourceRequestLead": 12.29,
+      "ExistingHit": 98.4,
+      "NewBirth": 86.11,
+      "ExistingNativeCastWindow": 93.4,
+      "ExistingRetireAt": 99.9
+    },
+    {
+      "Wave": 3,
+      "AuthorBirth": 75.58,
+      "AuthorHit": 87.67,
+      "SourceRequestLead": 12.09,
+      "ExistingHit": 101.4,
+      "NewBirth": 89.31,
+      "ExistingNativeCastWindow": 96.4,
+      "ExistingRetireAt": 102.9
+    }
+  ],
+  "Defect": "Generic hazard actors created33B6 only when the rule hazard was prepared five seconds before each cross. This omitted the earlier visible orb bodies during AkhMorn and compressed the player reading window. The original source models already exist well before their five-second native cast.",
+  "Implementation": {
+    "Ownership": "Reuse DsrHazardActors. A private three-wave plan prewarms the nine actual33B6 actors at source-relative birth offsets. The later actual hazard is identity-bound by original resolve and same exact original position; no second model is allocated. All three shared geometry coordinates are factored from the unchanged existing rule expression, so native and rule planners do not duplicate independent geometry.",
+    "Scope": "Original practice positions remain (-12,0,12) with Z=-12 for Cross1/3 and Z=12 for Cross2. Original random author routes are NOT imported. No early hazard, hint, damage, target selection, party status, enemy list or RNG event is introduced. Targetablefalse/EnemyListNever/Engagedfalse are retained. The shared combat transport reads these source bodies as untargetable; they are absent from Encounter.Actors and NPC combat target selection.",
+    "Streaming": "Before native cast preparation, require actual IsActive/alive/Health>0/Proxy.Exists/IsModelReady. Record ReadyObserved only after typed model-ready readback. Same original actor then uses existing PresentHazardCasts EnemyAction pipeline once. No guessed77xx appearance clip is played: installed action AnimationStart8 is generic turn_loop_r, not evidence for a retail orb birth animation. Packet/model appearance and the real native action preparation are verified separately in fixtures; actual native rendered appearance remains pending.",
+    "Release": "Preserve existing five-second preparation, CastSeconds-minus0.3, EnemyAction resolution/release and incoming response hook. Each original source owns one26409 self-animation target and original quoted hitlist, with no duplicate release at the subsequent rule cue. Existing snapshot at bar-end0.3before ActionEffect is preserved, not claimed newly calibrated against video. Shared0.3 offsets and strict failure behavior are not changed.",
+    "Failure": "Dead source cancels its real pending cast. Original resolve without a living loaded bound source records MissedOriginalResolve and is suppressed; no fresh generic fallback helper or later retry.18packet-frame/coarse cases cover actual first-arrival misses without exceeding the20frame timeout.",
+    "Teardown": "Keep current owner retirement resolve+1.5 unchanged; do not import the author much later owner-list cleanup as a measured clip duration. Native End9441 is a hide action. Clear/jump/restart/leave and direct phase change cancel and remove all original source owners; a later phase cannot keep a preborn orb."
+  },
+  "InstalledCN": {
+    "ActionId": 26409,
+    "Name": "\u70c8\u7130\u5341\u5b57\u7206",
+    "SourceOid": 13238,
+    "ModelChara": 3170,
+    "Model": 653,
+    "Type": 3,
+    "CastSeconds": 5,
+    "TargetArea": false,
+    "CanTargetSelf": true,
+    "CanTargetParty": false,
+    "CanTargetHostile": false,
+    "CastType": 11,
+    "Timelines": [
+      {
+        "Label": "Start",
+        "RowId": 8,
+        "Key": "normal/turn_loop_r",
+        "Path": "chara/action/normal/turn_loop_r.tmb",
+        "Exists": true,
+        "SHA256": "3D20DFE9E08652E1498A25E4F04EE341419461D980D9152110F25C04A4D900E1"
+      },
+      {
+        "Label": "End",
+        "RowId": 9441,
+        "Key": "mon_sp/[SKL_ID]/hide/mon_sp016",
+        "Path": "chara/action/mon_sp/m0653/hide/mon_sp016.tmb",
+        "Exists": true,
+        "SHA256": "6DA7D4F5EC2300D9FF0B8FD5C424D4F9A2BF27CDE697DEC34FA147E6E0FB86B2"
+      }
+    ]
+  },
+  "OriginalVideo": {
+    "Path": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\momo-original-av.mp4",
+    "SHA256": "B81EC53A10497DEDC700D112298E357DFDF31B50DBA4BCE2C8AD1312FE2A2C64",
+    "Source": "https://www.youtube.com/watch?v=KNEuMpgvwkY",
+    "PairedFFLogs": "4tm6PjWzHBLxFgYn fight3 remains inaccessible; no log-derived packet timestamps claimed.",
+    "Frames": [
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\momo-first-orb\\first-011.png",
+        "SHA256": "9AE4903CA6E0A036D82B9FA42C9EC4E2C9985BCB8ED5E97AB6EAD5C0522EDC41",
+        "SourcePtsSeconds": 732.415017,
+        "Method": "Original full resolution PNG from ffmpeg select every6original frames; showinfo rawsourcePTS. Only actual saved outputs are mapped, not extra decoded frames beyond output-to boundary."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\momo-first-orb\\first-012.png",
+        "SHA256": "6ECDCB29A084F557A9A7E7131F69F1DD04DCD82BC852AC93DE4DAC25E101ACA4",
+        "SourcePtsSeconds": 732.515117,
+        "Method": "Original full resolution PNG from ffmpeg select every6original frames; showinfo rawsourcePTS. Only actual saved outputs are mapped, not extra decoded frames beyond output-to boundary."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\momo-first-orb\\first-016.png",
+        "SHA256": "82DCB3C1CDB3D42B731FEB7221B6B06473CD9A98F4C92F84780832EC8C215F86",
+        "SourcePtsSeconds": 732.915517,
+        "Method": "Original full resolution PNG from ffmpeg select every6original frames; showinfo rawsourcePTS. Only actual saved outputs are mapped, not extra decoded frames beyond output-to boundary."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\momo-first-cross\\cross-005.png",
+        "SHA256": "6F2D626FD3E3A666103FEA737A4F4B523EF557610BB271289FAF5CD45129CDFB",
+        "SourcePtsSeconds": 744.310233,
+        "Method": "Original full resolution PNG from ffmpeg select every6original frames; showinfo rawsourcePTS. Only actual saved outputs are mapped, not extra decoded frames beyond output-to boundary."
+      },
+      {
+        "Path": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\momo-first-cross\\cross-006.png",
+        "SHA256": "94C351377B8D5803B2FB772B933A4ACEF2B327314D212205AFFB500199F11A0F",
+        "SourcePtsSeconds": 744.410333,
+        "Method": "Original full resolution PNG from ffmpeg select every6original frames; showinfo rawsourcePTS. Only actual saved outputs are mapped, not extra decoded frames beyond output-to boundary."
+      }
+    ],
+    "ManualObservation": "I independently viewed all five full-resolution PNGs, in addition to730/742/745/748/754/765 and720..880overview. No first-wave orb birth columns are visible in732.415017; three orange birth columns are visible in732.515117; recognizable spherical bodies appear by732.915517 while AkhMorn is still early. First large orange cross-band flash is absent in744.310233 and present in744.410333. AkhMorn red/black columns and blue friendly ground effects are separately visible and are not used as evidence for EObj1EB683.",
+    "VisibleBirthToFirstCrossBounds": [
+      11.795116,
+      11.995316
+    ],
+    "Interpretation": "Approximately11.9s visible birth-onset to cross-flash window at0.1001s sampling. This is NOT equal to the12.31s source spawn-request->hit interval: native model arrival/birth animation and visual effect onset are different clocks and neither request time is in the video. These observations reject five-second-only orb visibility but do not calibrate native spawn latency, absolute P6 clock or server snapshot. Subsequent wave exact pixel-onset boundaries have not been independently measured. No audio has been listened to or accepted in this batch."
+  },
+  "Guide": {
+    "Path": "E:\\moniqi\\Builds\\DsrAudiovisualReference20261027\\tessan-guide-original-480p.mp4",
+    "SHA256": "67DF3DB13059DBB733A30BBA74AC93CF096A8CC17EA164BF322CFA02E631C7B6",
+    "Source": "https://www.youtube.com/watch?v=A-P1eXE18ko",
+    "ViewedFrame": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\guide-013.jpg",
+    "RequestedSourceSeconds": 2760,
+    "Observation": "Authored guide diagram/text explicitly describes orbs spawning in groups of three, later crosses, fourAkhMorn stacks and slipping out of each hit before moving to the middle. This is edited strategy material, not proof of retail absolute cadence or audio sync. Contact2399..3090overview also viewed; no unseen narration is claimed."
+  },
+  "P6GroundGap": {
+    "EObj": "1EB683/2012803",
+    "AssetEvidence": "E:\\moniqi\\Builds\\DsrP6AkhMornGroundResearch20261027\\asset-evidence.json",
+    "Source": "Asu AkhMorn explicitly says each-hit puddles are unmodelled. BossMod declares6m voidzone and activates it after first stack/line; only says it disappears slightly after MortalVow pass2.",
+    "Boundary": "Installed SGB29270/sgvf_r1fz_b2422 plus actualAVFX/SCD exist. Source has no spawn/enable/disable/retire; inspected clear frames are partly obscured by dragons, impacts and friendly ground circles. No1EB683 entity/lifetime/tick/HP implementation is added from this incomplete evidence."
+  },
+  "Validation": {
+    "Passed": 53,
+    "New": 11,
+    "Adjacent": 42,
+    "TRX": "E:\\moniqi\\Builds\\DsrP6WrothOrbs20261027\\results\\wroth-orbs-final.trx",
+    "SHA256": "70032D85247D91AD59BD0DB09D6DF14A4FA046859416B5A1B82DA89919DA6D92",
+    "Classes": [
+      "AnoMech.Tests.DsrHazardActorsTests",
+      "AnoMech.Tests.DsrP5HolyChainPresentationTests",
+      "AnoMech.Tests.DsrP6ContinuousRoleAuditTests",
+      "AnoMech.Tests.DsrWrothFlameRoleTests",
+      "AnoMech.Tests.DsrWrothOrbArrivalTests"
+    ],
+    "ExpectedRed": {
+      "Path": "E:\\moniqi\\Builds\\DsrP6WrothOrbs20261027\\results\\wroth-orbs-before.trx",
+      "SHA256": "594FF88CFD45740023F3FB39A762C06E8B888B82AE66FBA20459108051C18AA7",
+      "Failed": 2,
+      "Reason": "Frozen52+HolyChain base contains zero33B6 bodies during early AkhMorn at84.9; source-backed firstwave requires three. Normal/coarse first-wave arrival cases both fail before production changes."
+    },
+    "Coverage": "All three waves are spawned early without advancing hazards/RNG; bound untargetable combat-state contract; nine original once-only native bars/effects with self-animation target and frozen prepare hitsets; actual source death cancellation; delayed model ready; pending18-frame/coarse arrival misses without fallback/replay; retire/jump/restart/leave/phase scope. Existing hazard ownership, Wroth responsibilities, full P6 role audit and frozenHolyChain13 retained."
+  },
+  "NativeAcceptance": "Pending deployment.53fixture passes verify original source identity/model-ready guard, native interface bar and ActionEffect target contracts, once-only handling and lifecycle. They do not establish actual new-runtime model readiness, native End9441 playback, pixels, sound, allwave A/V sync or normalclear.",
+  "RootIntegration": "Five compiled overlays in frozen-dsr-inputs.json after HolyChain4; no main/client writes. Optional existingObserve projection P6WrothOrbs=activeDsr.P6WrothOrbsSnapshot. New scene snapshot is logical ownership/attempt/readiness metadata, not native playback evidence. Actual OwnedActors already provides model3170 and native timeline readback.",
+  "FrozenManifestSHA256": "515D79D7D798512EDD8AA35D38F491E98696B1DF13B53F95BCC8A3D56BB41B4F"
+}

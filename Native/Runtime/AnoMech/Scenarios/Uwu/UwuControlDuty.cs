@@ -16,7 +16,7 @@ internal sealed class UwuControlDuty(Game game) : IControlDuty
     public DutyInfo Describe() => new()
     {
         id = "uwu", name = "究极神兵绝境战", available = true, validation = "70 级 · 装等同步 375 · 专项练习",
-        phases = Practices().Select(s => new PhaseInfo { id = s.GetType().Name, name = s switch
+        phases = Practices().Select(s => new PhaseInfo { id = s.GetType().Name, strategy = s.AiStrats.FirstOrDefault()?.Name, name = s switch
         {
             UwuGarudaOpening => "迦楼罗开场",
             UwuGarudaThermal => "迦楼罗觉醒 · 低气压与连线",
@@ -33,7 +33,7 @@ internal sealed class UwuControlDuty(Game game) : IControlDuty
 
     public void Enter(Action<ControlOutcome> completed)
     {
-        if (OwnsCurrentSession) { completed(new(true, "已进入究极神兵绝境战")); return; }
+        if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "已进入究极神兵绝境战")); return; }
         game.ZoneIn(UwuZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "已进入究极神兵绝境战")));
     }
 

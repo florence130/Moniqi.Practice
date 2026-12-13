@@ -22,12 +22,13 @@ public sealed partial class CombatJobModelBridge
     private bool IsDsrBenison(CombatJobModelAction action)=>DsrHealerSupportProfile!=null&&action.ActionId==CombatDsrHealerSupportRules.BenisonAction;
     private object? PrepareDsrWhmInput(CombatJobModelAction skill,string sequence,bool healing,IReadOnlyList<CombatActorToken> targets,IReadOnlyList<CombatActorToken> recipients)
     {
-        if(DsrHealerSupportProfile==null||skill.ActionId is not (CombatDsrHealerSupportRules.BenisonAction or CombatDsrHealerSupportRules.AquaveilAction))return null;
+        bool aquaveil = skill.ActionId == CombatDsrHealerSupportRules.AquaveilAction &&
+            (DsrHealerSupportProfile != null || JobRotationProfile == CombatWhiteMageActionPolicy.Level100);
+        if (!aquaveil && !IsDsrBenison(skill)) return null;
         if(!healing||targets.Count!=1||recipients.Count!=1||recipients[0]!=targets[0]||
             !transport.TryRead(targets[0],out var target,out _)||target is not{Alive:true,PartyMember:true,Hostile:false})
-            throw new InvalidOperationException("DSR WHM support requires its one frozen actual self/party recipient.");
-        if(skill.ActionId==CombatDsrHealerSupportRules.AquaveilAction)
-        {friendlyEffects["AQUAVEIL"]=[targets[0]];return null;}
+            throw new InvalidOperationException("White Mage support requires its original living party recipient.");
+        if (aquaveil) return null;
         var mods=((ICombatDsrHealerSupportTransport)transport).ReadLayeredModifiers(targets[0]);
         dsrBenisonInputs.Add(sequence,targets[0]);
         return new{target=targets[0].InstanceId.ToString("N"),krasis=mods.Krasis,autophysis=mods.Autophysis};

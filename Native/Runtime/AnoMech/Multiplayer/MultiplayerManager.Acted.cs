@@ -17,6 +17,9 @@ public sealed partial class MultiplayerManager
 
     // Retail's lock for most actions. The seat's character moves by its player's poses, which
     // that player's own lock already holds back.
+    private RoomPlayerCombat? roomCombat;
+    internal Core.Combat.CombatJobModelBridge? RemoteJobModel(SimNetworkPuppet seat) =>
+        IsHost && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun ? (roomCombat ??= new(Plugin.Game)).Model(seat) : null;
     private const float ActionAnimationLock = 0.6f;
     private const uint NoTargetId = 0xE0000000;
 
@@ -30,7 +33,7 @@ public sealed partial class MultiplayerManager
             if (hostScenarioStarted) ShowAction(seat, action.Step, action.ActionId, ObjectIdOf(action.TargetId), action.CastSeconds);
         }
         else if (peerRunStarted && replay is { } r)
-            _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds));
+            _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds, Session.PullId, action.SourceSequence));
     }
 
     // Its own seat only, a player's action only.
@@ -38,6 +41,17 @@ public sealed partial class MultiplayerManager
     {
         if (Session.RoleOf(acted.PeerId) is not { } seat || !running || !hostScenarioStarted) return;
         if (!Enum.IsDefined(acted.Step) || acted.ActionType != ActionType.Action || !SimAssets.AllowAction(acted.ActionId, "a player's action")) return;
+        if (Plugin.Game.ActiveScenario is RoomDragonsongCombatRun)
+        {
+            if (acted.Pull != Session.PullId || acted.Pull == Guid.Empty) return;
+            if (Plugin.Game.World.Party.Get(seat) is SimNetworkPuppet puppet)
+            {
+                var target = PacketActor.IsSeat(acted.Target, out var role) ? Plugin.Game.World.Party.Get(role) :
+                    Plugin.Game.World.Children.OfType<SimEnemy>().FirstOrDefault(actor => actor.EntityId == acted.Target);
+                try { (roomCombat ??= new(Plugin.Game)).Act(puppet, acted, target); }
+                catch (Exception error) { DiagnosticLog.Warn($"[RoomCombat] {seat} action {acted.ActionId}: {error.Message}"); }
+            }
+        }
         ShowAction(seat, acted.Step, acted.ActionId, HostObjectOf(acted.Target), NetGuard.Clamp(acted.CastSeconds, 0f, NetGuard.MaxPlayerCastSeconds));
         // The party has one gauge, the host's, which every client shows: a peer's own client only
         // emptied its copy.
