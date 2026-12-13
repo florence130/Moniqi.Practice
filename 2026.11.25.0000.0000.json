@@ -2,7 +2,7 @@
     "pluginBuildId":  "26158c08-9055-4631-ad57-6dab58587a47",
     "pluginGameVersion":  "2026.11.25.0000.0000",
     "keepaliveReferenceHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-    "revision":  639327778405075956,
+    "revision":  639327821541253195,
     "version":  "0.8.7.0",
     "gameVersion":  "2026.11.25.0000.0000",
     "gameHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
@@ -24,7 +24,7 @@
                   "LICENSE.AnoMech.md":  "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
                   "NOTICE.txt":  "A72DBE5E8ECA127BB31A4F5977712EDD9413AE5B6A31D2BCEC6688D5FF639745"
               },
-    "pluginHash":  "84DD12E45250F7CAC8B3F37F29FF793BFDBA0A395DBDEE4444CC8C7B3F1A886A",
+    "pluginHash":  "1EE9B49432860D15BE8B54A2EC66A1BED624CC50CC7687DDA45760BB0E91D56F",
     "pluginUrl":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice-legacy-console.zip",
     "pluginRepository":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
@@ -32,7 +32,7 @@
                                   "pluginBuildId":  "26158c08-9055-4631-ad57-6dab58587a47",
                                   "pluginGameVersion":  "any",
                                   "keepaliveReferenceHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-                                  "revision":  639327778405075957,
+                                  "revision":  639327821541253196,
                                   "version":  "0.8.7.0",
                                   "gameVersion":  "2026.11.25.0000.0000",
                                   "gameHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
@@ -54,12 +54,12 @@
                                                 "LICENSE.AnoMech.md":  "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
                                                 "NOTICE.txt":  "A72DBE5E8ECA127BB31A4F5977712EDD9413AE5B6A31D2BCEC6688D5FF639745"
                                             },
-                                  "pluginHash":  "6FC6F877B27CCF1174CA1A8EDDE00A38CB075AA30D53E4F9EF013BC4D3855B9D",
+                                  "pluginHash":  "F54F30137B025AFC69F36872430E3D3896B7B9B9979B87A486500C4F8B0F37D7",
                                   "pluginUrl":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip",
                                   "pluginRepository":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
                                   "updateBaseUrl":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-                                  "consoleHash":  "F118120A3A0E7E040E84BFBA8D15FEFA67B409B5AA8482ACF8B9F15818E6776B",
-                                  "consoleZipHash":  "393319EA5C7BEC4A66FC6F1D5C94CEC6F481AD6E4B760172FAE2327D5824D370",
+                                  "consoleHash":  "786BDDD16A84BB0A5B53A93DE47A39702B79592CBAAFB278AF15A547E29A6BDA",
+                                  "consoleZipHash":  "76282018D0C6B0D4066B4B4AEB8843E98AA4E21EE2D01066BBE0D586945FB17D",
                                   "consoleZipUrl":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi-Practice-Windows.zip"
                               }
 }
