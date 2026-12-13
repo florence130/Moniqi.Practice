@@ -1,26 +1,26 @@
-[
-  {
-    "InternalName": "Moniqi.Practice",
-    "MinimumDalamudVersion": "15.0.3.5",
-    "AssemblyVersion": "0.8.6.0",
-    "CanUnloadAsync": false,
-    "ApplicableVersion": "any",
-    "LoadSync": false,
-    "DalamudApiLevel": 15,
-    "LoadRequiredState": 0,
-    "AcceptsFeedback": false,
-    "LoadPriority": 0,
-    "Name": "Moniqi 副本练习室",
-    "Author": "Moniqi",
-    "RepoUrl": "https://github.com/florence130/Moniqi.Practice",
-    "Description": "使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。",
-    "Punchline": "本地副本练习与小队伤害统计",
-    "Tags": [
-      "ultimate",
-      "practice",
-      "simulator"
-    ],
-    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.6.0/Moniqi.Practice.zip",
-    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.6.0/Moniqi.Practice.zip"
-  }
+﻿[
+    {
+        "InternalName":  "Moniqi.Practice",
+        "MinimumDalamudVersion":  "15.0.3.5",
+        "LoadRequiredState":  0,
+        "LoadPriority":  0,
+        "AcceptsFeedback":  false,
+        "ApplicableVersion":  "any",
+        "DalamudApiLevel":  15,
+        "CanUnloadAsync":  false,
+        "AssemblyVersion":  "0.8.7.0",
+        "LoadSync":  false,
+        "Name":  "Moniqi 副本练习室",
+        "Author":  "Moniqi",
+        "RepoUrl":  "https://github.com/florence130/Moniqi.Practice",
+        "Description":  "使用客户端资源练习副本机制并查看小队伤害统计。国服适配和练习控制由 Moniqi 维护。",
+        "Punchline":  "本地副本练习与小队伤害统计",
+        "Tags":  [
+                     "ultimate",
+                     "practice",
+                     "simulator"
+                 ],
+        "DownloadLinkInstall":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip",
+        "DownloadLinkUpdate":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip"
+    }
 ]

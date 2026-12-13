@@ -1,80 +1,65 @@
-{
-  "pluginGameVersion": "2026.11.25.0000.0000",
-  "keepaliveReferenceHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-  "appearance": {
-    "Penumbra": {
-      "version": "1.7.2.4",
-      "sha256": "C1C9061213BF14D18DC9C22DA03ECFC64364F7443951ACA3067FFDFE8109CBCC"
-    },
-    "Glamourer": {
-      "version": "1.7.1.6",
-      "sha256": "6B32A97DDD46CD189C2E10D9ABACBC00C8E622A0BBCA4A3B2E6A222D209ED3C7"
-    }
-  },
-  "revision": 639319082436844422,
-  "version": "0.8.6.0",
-  "gameVersion": "2026.11.25.0000.0000",
-  "gameHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-  "frameworkGameVersion": "2026.11.25.0000.0000",
-  "frameworkVersion": "15.0.4.2",
-  "frameworkMetadata": "{\"AssemblyVersion\":\"15.0.4.2\",\"SupportedGameVer\":\"2026.11.25.0000.0000\",\"RuntimeVersion\":\"10.0.1\",\"RuntimeRequired\":true,\"Key\":\"crashing\",\"Hash\":\"61582F29A360490E8FAEFAC6B8B3FA47\",\"GitSha\":\"011d085ada806df1f38b51139a9075cb9cb0e96d\",\"Revision\":\"8314\",\"downloadUrl\":\"https://aonyx.ffxiv.wang/File/Get/latest.6f7e25103f8194255f043f85704d7c3f3706d988719f9ab2919efad693a3f5d7.7z\",\"track\":\"release\",\"changelog\":[]}",
-  "frameworkArchive": "6F7E25103F8194255F043F85704D7C3F3706D988719F9AB2919EFAD693A3F5D7",
-  "frameworkHashList": "24DBCE52FD08A777EEEBFF572835ABD1442E63719F29980BA0AF94B4EB619A84",
-  "frameworkDll": "D3A4FFD55935E55C1E2677D6DD1A27C89A84BD207C15645AA4FD169845B49276",
-  "structsDll": "FB7BAF3C1B88FF1824096A5A64D85C73F4F7B4914D7C2B87E9DD35F5513E3A75",
-  "files": {
-    "Moniqi.Practice.dll": "2AD22978AB6870492D5E8320EFBE2434206A815764CD62F6252DC6201ABFE32B",
-    "Moniqi.Practice.json": "F2C6000F9AD2546AC4AB3B7AD0BE536F2CD538CD067BF50EEF047CB403F6263F",
-    "Moniqi.Practice.deps.json": "7DAAEF904A94B3885856F637163BD5D655650785F2080254F72E465B4991B625",
-    "AnoMech.Relay.dll": "00274A99CCBFDE866A9DE8657BAC8F733A63B515F0412974BBB1B3F7C167862F",
-    "NAudio.Core.dll": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
-    "NAudio.WinMM.dll": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
-    "NVorbis.dll": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
-    "LICENSE.AnoMech.md": "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
-    "NOTICE.txt": "ACC1633E275C53CF6BCDB9074CFCADC1E6152A41ED89729BE8C82CF7CFBCFA5E"
-  },
-  "pluginHash": "2AE150EF318B3ABF697B8DBD6BA3713BB890E94DD89E5ABA7256C5CCBC3E22B3",
-  "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.6.0/Moniqi.Practice-legacy-console.zip",
-  "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
-  "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-  "currentConsoleRelease": {
-    "pluginGameVersion": "any",
-    "keepaliveReferenceHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-    "appearance": {
-      "Penumbra": {
-        "version": "1.7.2.4",
-        "sha256": "C1C9061213BF14D18DC9C22DA03ECFC64364F7443951ACA3067FFDFE8109CBCC"
-      },
-      "Glamourer": {
-        "version": "1.7.1.6",
-        "sha256": "6B32A97DDD46CD189C2E10D9ABACBC00C8E622A0BBCA4A3B2E6A222D209ED3C7"
-      }
-    },
-    "revision": 639319082436844423,
-    "version": "0.8.6.0",
-    "gameVersion": "2026.11.25.0000.0000",
-    "gameHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-    "frameworkGameVersion": "2026.11.25.0000.0000",
-    "frameworkVersion": "15.0.4.2",
-    "frameworkMetadata": "{\"AssemblyVersion\":\"15.0.4.2\",\"SupportedGameVer\":\"2026.11.25.0000.0000\",\"RuntimeVersion\":\"10.0.1\",\"RuntimeRequired\":true,\"Key\":\"crashing\",\"Hash\":\"61582F29A360490E8FAEFAC6B8B3FA47\",\"GitSha\":\"011d085ada806df1f38b51139a9075cb9cb0e96d\",\"Revision\":\"8314\",\"downloadUrl\":\"https://aonyx.ffxiv.wang/File/Get/latest.6f7e25103f8194255f043f85704d7c3f3706d988719f9ab2919efad693a3f5d7.7z\",\"track\":\"release\",\"changelog\":[]}",
-    "frameworkArchive": "6F7E25103F8194255F043F85704D7C3F3706D988719F9AB2919EFAD693A3F5D7",
-    "frameworkHashList": "24DBCE52FD08A777EEEBFF572835ABD1442E63719F29980BA0AF94B4EB619A84",
-    "frameworkDll": "D3A4FFD55935E55C1E2677D6DD1A27C89A84BD207C15645AA4FD169845B49276",
-    "structsDll": "FB7BAF3C1B88FF1824096A5A64D85C73F4F7B4914D7C2B87E9DD35F5513E3A75",
-    "files": {
-      "Moniqi.Practice.dll": "2AD22978AB6870492D5E8320EFBE2434206A815764CD62F6252DC6201ABFE32B",
-      "Moniqi.Practice.json": "27EB61FAF7A77E4CAF8E0EE046F800A3D29D58C9A3BE5A5346534CC5A345E0C8",
-      "Moniqi.Practice.deps.json": "7DAAEF904A94B3885856F637163BD5D655650785F2080254F72E465B4991B625",
-      "AnoMech.Relay.dll": "00274A99CCBFDE866A9DE8657BAC8F733A63B515F0412974BBB1B3F7C167862F",
-      "NAudio.Core.dll": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
-      "NAudio.WinMM.dll": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
-      "NVorbis.dll": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
-      "LICENSE.AnoMech.md": "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
-      "NOTICE.txt": "ACC1633E275C53CF6BCDB9074CFCADC1E6152A41ED89729BE8C82CF7CFBCFA5E"
-    },
-    "pluginHash": "8DC02939149470B367C3424134A1B639AE54D4E85EDAC63E260D6BD4737CC332",
-    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.6.0/Moniqi.Practice.zip",
-    "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
-    "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates"
-  }
+﻿{
+    "pluginBuildId":  "26158c08-9055-4631-ad57-6dab58587a47",
+    "pluginGameVersion":  "2026.11.25.0000.0000",
+    "keepaliveReferenceHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
+    "revision":  639327778405075956,
+    "version":  "0.8.7.0",
+    "gameVersion":  "2026.11.25.0000.0000",
+    "gameHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
+    "frameworkGameVersion":  "2026.11.25.0000.0000",
+    "frameworkVersion":  "15.0.4.2",
+    "frameworkMetadata":  "{\"AssemblyVersion\":\"15.0.4.2\",\"SupportedGameVer\":\"2026.11.25.0000.0000\",\"RuntimeVersion\":\"10.0.1\",\"RuntimeRequired\":true,\"Key\":\"crashing\",\"Hash\":\"61582F29A360490E8FAEFAC6B8B3FA47\",\"GitSha\":\"011d085ada806df1f38b51139a9075cb9cb0e96d\",\"Revision\":\"8314\",\"downloadUrl\":\"https://aonyx.ffxiv.wang/File/Get/latest.6f7e25103f8194255f043f85704d7c3f3706d988719f9ab2919efad693a3f5d7.7z\",\"track\":\"release\",\"changelog\":[]}",
+    "frameworkArchive":  "6F7E25103F8194255F043F85704D7C3F3706D988719F9AB2919EFAD693A3F5D7",
+    "frameworkHashList":  "24DBCE52FD08A777EEEBFF572835ABD1442E63719F29980BA0AF94B4EB619A84",
+    "frameworkDll":  "D3A4FFD55935E55C1E2677D6DD1A27C89A84BD207C15645AA4FD169845B49276",
+    "structsDll":  "FB7BAF3C1B88FF1824096A5A64D85C73F4F7B4914D7C2B87E9DD35F5513E3A75",
+    "files":  {
+                  "Moniqi.Practice.dll":  "547E6D4718532B2D8EE664989A7B66E3D3367F9E18820272EEDC6B30B9E31960",
+                  "Moniqi.Practice.json":  "EAE3961EF35DB77DBB5C11F12BFE2DCCBFC39BC0D28BF8752C3CADF5D7861A1D",
+                  "Moniqi.Practice.deps.json":  "D29BC88D3D7A1C1910616096B3C5B0D72B2E1397C270408AF362554C1E39644C",
+                  "AnoMech.Relay.dll":  "7454700DDEB3391538E3519C5A58339794D5F80A8349BF915813826F57BF1527",
+                  "NAudio.Core.dll":  "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
+                  "NAudio.WinMM.dll":  "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
+                  "NVorbis.dll":  "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
+                  "LICENSE.AnoMech.md":  "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
+                  "NOTICE.txt":  "A72DBE5E8ECA127BB31A4F5977712EDD9413AE5B6A31D2BCEC6688D5FF639745"
+              },
+    "pluginHash":  "84DD12E45250F7CAC8B3F37F29FF793BFDBA0A395DBDEE4444CC8C7B3F1A886A",
+    "pluginUrl":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice-legacy-console.zip",
+    "pluginRepository":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
+    "updateBaseUrl":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
+    "currentConsoleRelease":  {
+                                  "pluginBuildId":  "26158c08-9055-4631-ad57-6dab58587a47",
+                                  "pluginGameVersion":  "any",
+                                  "keepaliveReferenceHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
+                                  "revision":  639327778405075957,
+                                  "version":  "0.8.7.0",
+                                  "gameVersion":  "2026.11.25.0000.0000",
+                                  "gameHash":  "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
+                                  "frameworkGameVersion":  "2026.11.25.0000.0000",
+                                  "frameworkVersion":  "15.0.4.2",
+                                  "frameworkMetadata":  "{\"AssemblyVersion\":\"15.0.4.2\",\"SupportedGameVer\":\"2026.11.25.0000.0000\",\"RuntimeVersion\":\"10.0.1\",\"RuntimeRequired\":true,\"Key\":\"crashing\",\"Hash\":\"61582F29A360490E8FAEFAC6B8B3FA47\",\"GitSha\":\"011d085ada806df1f38b51139a9075cb9cb0e96d\",\"Revision\":\"8314\",\"downloadUrl\":\"https://aonyx.ffxiv.wang/File/Get/latest.6f7e25103f8194255f043f85704d7c3f3706d988719f9ab2919efad693a3f5d7.7z\",\"track\":\"release\",\"changelog\":[]}",
+                                  "frameworkArchive":  "6F7E25103F8194255F043F85704D7C3F3706D988719F9AB2919EFAD693A3F5D7",
+                                  "frameworkHashList":  "24DBCE52FD08A777EEEBFF572835ABD1442E63719F29980BA0AF94B4EB619A84",
+                                  "frameworkDll":  "D3A4FFD55935E55C1E2677D6DD1A27C89A84BD207C15645AA4FD169845B49276",
+                                  "structsDll":  "FB7BAF3C1B88FF1824096A5A64D85C73F4F7B4914D7C2B87E9DD35F5513E3A75",
+                                  "files":  {
+                                                "Moniqi.Practice.dll":  "547E6D4718532B2D8EE664989A7B66E3D3367F9E18820272EEDC6B30B9E31960",
+                                                "Moniqi.Practice.json":  "5119829CA949FAC834841BCA144240BD5D8696557FC485207540DCB713C5361A",
+                                                "Moniqi.Practice.deps.json":  "D29BC88D3D7A1C1910616096B3C5B0D72B2E1397C270408AF362554C1E39644C",
+                                                "AnoMech.Relay.dll":  "7454700DDEB3391538E3519C5A58339794D5F80A8349BF915813826F57BF1527",
+                                                "NAudio.Core.dll":  "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
+                                                "NAudio.WinMM.dll":  "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
+                                                "NVorbis.dll":  "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
+                                                "LICENSE.AnoMech.md":  "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
+                                                "NOTICE.txt":  "A72DBE5E8ECA127BB31A4F5977712EDD9413AE5B6A31D2BCEC6688D5FF639745"
+                                            },
+                                  "pluginHash":  "6FC6F877B27CCF1174CA1A8EDDE00A38CB075AA30D53E4F9EF013BC4D3855B9D",
+                                  "pluginUrl":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip",
+                                  "pluginRepository":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
+                                  "updateBaseUrl":  "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
+                                  "consoleHash":  "F118120A3A0E7E040E84BFBA8D15FEFA67B409B5AA8482ACF8B9F15818E6776B",
+                                  "consoleZipHash":  "393319EA5C7BEC4A66FC6F1D5C94CEC6F481AD6E4B760172FAE2327D5824D370",
+                                  "consoleZipUrl":  "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi-Practice-Windows.zip"
+                              }
 }
