@@ -1,42 +1,75 @@
 # 塔塔露帮手 1.0
 
-**[下载 Windows 完整包](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip)**  ·  [更新说明](https://github.com/florence130/Moniqi.Practice/releases/latest)  ·  [首次使用](../Tools/PracticeConsole/首次使用.txt)  ·  [Build and verification](../README.md)
+**[下载 Windows 完整包](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/latest)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
 
-塔塔露帮手是一个FF14国服的模拟器工具，工具由Anomech等开源的卫月框架插件集成，可在旅馆环境下练习原生模拟的副本。
+塔塔露帮手是一款基于卫月框架和 [AnoMech](https://github.com/anomek/AnoMech) 开发的 FF14 国服副本练习工具。进了旅馆房间，就能用熟悉的游戏界面和技能栏练习**绝龙诗、绝伊甸**，也可以去**木人练习场**打循环。
 
-## 注意事项
+比如今晚开荒龙诗 P3，想提前熟悉自己的站位，直接选 **P3 尼德霍格** 就能开练。一个人可以练，喊上两三个队友也行，剩下的位置由塔塔露 AI 补齐。
 
-1. 这是非官方的第三方工具，模拟结果可能与正式副本有差异，且随游戏版本更新使用旧版工具可能会造成游戏触发卫月框架的崩溃；
-2. 本工具使用了卫月框架，使用前请了解游戏规则和风险，避免公然使用工具进行直播/截图并公开在社区等操作；
-3. 需要确认工具和游戏版本，及时更新至最新版本，并通过控制台的”练习登录“进行登录，该登录模块走的是卫月框架登录的入口，不会收集您的数据，可以放心使用；
-4. 请不要在不合适的地方传播本工具，以免出现不必要的麻烦。
+## 使用前请留意
 
-
-## 塔塔露帮手的好处
-
-1. 塔塔露帮手允许您单人或组队练习当前已经支持的副本，副本会自动同步到对应等级，其他位置将会由内置的AI机器人替代；
-2. 塔塔露帮手内置了战斗系统框架和循环，并做了数值适配，但不保证手感或表现与原版一致；
-3. 可以随时重开或指定阶段，支持act的cactbot和dps悬浮窗。
-
+- 这是非官方第三方工具。使用前请了解游戏规则和账号风险。副本机制、技能手感和伤害数值可能与正式副本有差异。
+- 游戏更新后，请先检查帮手是否已适配。版本不匹配时继续使用旧插件，可能导致卫月或游戏崩溃。
+- **练习登录** 会打开配套的 XIVLauncherCN 启动器。请在启动器里登录自己的游戏账号，无需把密码交给帮手。进入游戏可能消耗游戏时长。
+- 请避免公开直播练习过程，也请遵守各社区对第三方工具的规定。发截图反馈问题时，请遮住角色名、房间邀请码和个人配置。
 
 ## 第一次使用
 
-1. 下载并完整解压 `Moniqi-Practice-Windows.zip`。打开 **MoniqiConsole.exe**，保留旁边的 `tataruhelper.zip`。
-2. 在 **环境设置** 确认国服 `game\ffxiv_dx11.exe`，点 **一键检查更新**。默认更新源留空。
-3. 点 **练习登录**，自行登录并进入旅馆房间。等控制台连接后，从 **副本练习** 选择副本、入口和阶段，点 **进入场地**。
-4. 准备好职业、站位和小队后，选择开场。输入 `/tataruhelper` 打开游戏内面板，点 **开始倒计时**。15 秒后开战。团灭会回到所选开场，等待再次倒计时。木人直接开始。
+1. 点页面顶部的 **下载 Windows 完整包**，将 `Moniqi-Practice-Windows.zip` 全部解压到一个新文件夹。打开 `MoniqiConsole.exe`，旁边的 `tataruhelper.zip` 保持原样，插件已经包含在内。
+2. 在控制台左侧点 **环境设置**，确认游戏路径指向国服安装目录下的 `game\ffxiv_dx11.exe`。更新源留空，点 **一键检查更新**，等组件安装完成。
+3. 点 **练习登录**，登录角色并进入旅馆房间。等控制台右上角显示 **已连接**。
+4. 在 **副本练习** 里选择副本，将 **入口分组** 设为 **阶段开场**，选好 **起始阶段** 后点 **进入场地**。使用塔塔露 AI 时，小队阵容建议选 **推荐**。
+5. 点 **开始练习**。在游戏聊天框输入 `/tataruhelper` 打开面板，准备好了再点 **开始倒计时**。副本倒数 15 秒开战，木人练习直接开始。
 
-插件显示名称为 **塔塔露帮手**，卫月加载标识为 `tataruhelper`。保留 `/moniqi` 兼容命令。旧控制台如已自更新，请在重启后再点一次 **一键检查更新**。首次更名后请重新启动练习客户端。若旧版无法更新，可直接下载 Windows 完整包。无需再装一份插件。
+## 练机制、打循环、看战绩
 
-## 联机、复盘和悬浮窗
+团灭后会自动回到你选的开场，等你重新倒计时。还没打完就想重来，可以在游戏面板里点 **返回所选开场**。
 
-- **联机房间**　全员使用相同版本。房主填写队友可直连的 IPv4 地址和端口，创建房间并私发完整邀请码。队员加入后确定职业、锁定位置。房主选择副本与阶段并开始入场，全员就位后由房主倒计时。
-- **战绩历史**　查看八席输出、本局事件和过往练习。使用固定种子复现点名，换一组点名时可点 **换点名**。
-- **Cactbot**　开启本机 ACT 的 OverlayPlugin WebSocket 服务与 raidboss 页面。在 **环境设置** 核对地址，默认 `ws://127.0.0.1:10501/ws`。选择语音和时间轴，重载 cactbot，并在 raidboss 启用音频与语音。
-- **ACT 练习 DPS**　勾选 **同步练习 DPS**，先选本地 `bars`。点 **复制地址**，粘贴到 ACT 的 MiniParse 悬浮窗 URL，重载后点 **预览测试**。在线样式可能读到练习名和伤害数据。
+- **再跑一次相同的点名**　回到桌面控制台，在 **副本练习** 里点 **锁定本轮**。跑熟了，点 **换点名** 试试另一组。
+- **练自己的职业**　绝龙诗同步到 90 级，绝伊甸同步到 100 级。帮手按副本等级模拟技能和伤害，支持手动操作 21 个标准战斗职业。AI 可选职业以控制台为准。
+- **复盘刚才那一把**　在 **战绩历史** 里选中一局，查看八人的输出。点 **战斗记录** 可以按时间查看本局事件。
 
-## Source and distribution
+## 和队友一起练
 
-2026-12-18 JST · The desktop provisions a dedicated practice profile for the supported CN client. A changed executable needs its own compatibility verification. The [plugin index](https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json) contains the single `tataruhelper` identity. [DEPRECATED] The old `Moniqi.Practice` loader name is accepted only for migration. Existing URLs, the desktop executable name and local IPC contracts remain stable.
+先把帮手更新到相同版本，各自进入旅馆。打开 **联机房间**，填一个队友认得出的联机角色名。
 
-The native simulator is a source fork of [Anomek's AnoMech](https://github.com/anomek/AnoMech) at `5d5dce2309efafae0338099e17f0fd5007eddf04`. The modified source is in [Native/Runtime](../Native/Runtime) under [AGPL-3.0-or-later](../Native/Runtime/LICENSE.md). The plugin includes the upstream license and attribution. See [third-party notices](../Tools/PracticeConsole/THIRD-PARTY-NOTICES.txt) and the [verification ledger](../Sources/DEVELOPMENT-HANDOFF.md).
+1. **房主** 填入队友能直连的 IPv4 地址和端口，点 **创建房间**，把完整邀请码私发给队友。
+2. **队员** 把邀请码粘到右侧的 **房间邀请码** 一栏，点 **加入房间**。
+3. 大家确认职业和站位，分别点 **锁定位置**。房主选好副本和阶段，点 **开始**。等全员进场后，由房主在游戏里开倒计时。
+
+## 更新和常用设置
+
+<details>
+<summary><strong>已经装过旧版，怎么更新？</strong></summary>
+
+在 **环境设置** 里点 **一键检查更新**。从 0.x 升级时，如果控制台自动重启，请在新窗口里再点一次。旧版无法自动更新时，可以重新下载顶部的完整包，解压到新文件夹。
+
+首次升级到 1.0 后，请重启练习客户端。原有设置和龙诗进度会一并迁移。插件显示名为 **塔塔露帮手**，卫月加载名为 `tataruhelper`。旧命令 `/moniqi` 仍可使用。
+
+</details>
+
+<details>
+<summary><strong>怎么让 Cactbot 报点、显示时间轴？</strong></summary>
+
+1. 在本机 ACT 的 OverlayPlugin 中开启 WebSocket 服务，准备好 Cactbot 的 `raidboss` 悬浮窗。
+2. 回到帮手的 **环境设置**，核对 **ACT WebSocket 地址**。默认是 `ws://127.0.0.1:10501/ws`，端口以 ACT 实际显示为准。
+3. 勾选 **Cactbot 语音播报** 和 **同步时间轴**，点 **重载 cactbot**。在 `raidboss` 里开启音频和语音，进一局练习确认时间轴和声音。
+
+</details>
+
+<details>
+<summary><strong>怎么在 ACT 悬浮窗里看练习 DPS？</strong></summary>
+
+1. 在帮手的 **环境设置** 里勾选 **同步练习 DPS**，样式先选 `bars`，点 **复制地址**。
+2. 在 ACT 的 OverlayPlugin 里新建 `MiniParse` 悬浮窗，把地址粘到 URL 栏并重载。
+3. 回到帮手点 **预览测试**。看到 25 秒的示例数据，就可以进场试了。
+
+练习数据不会写入 ACT 主表。`bars` 和 `compact` 在本机显示，在线样式可能读取练习名和伤害数据。
+
+</details>
+
+## 开源与致谢
+
+副本模拟部分基于 Anomek 的 [AnoMech](https://github.com/anomek/AnoMech) 修改，原始提交为 `5d5dce2309efafae0338099e17f0fd5007eddf04`。[修改后的源码](../Native/Runtime) 以 [AGPL-3.0-or-later](../Native/Runtime/LICENSE.md) 许可发布，插件包内保留了上游许可和署名。
+
+[第三方组件声明](../Tools/PracticeConsole/THIRD-PARTY-NOTICES.txt)　·　[构建与开发文档](../README.md)　·　[验证记录](../Sources/DEVELOPMENT-HANDOFF.md)　·　[插件索引](https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json)
