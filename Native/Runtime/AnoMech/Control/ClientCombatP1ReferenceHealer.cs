@@ -103,6 +103,8 @@ public sealed partial class ClientCombatRuntime
         return null;
     }
 
+    private (SimCharacter? Target, float Until) p1PendingTankHeal;
+
     private bool TryRecoverP1KnightTank(SimPartyNpc source, CombatJobModelBridge model, out Scenarios.Dsr.DsrNpcSupportPlan? support)
     {
         support = null;
@@ -151,12 +153,28 @@ public sealed partial class ClientCombatRuntime
                         (member == axeTank ? swings * (double)swing.For(member) : 0)) * (1 + IncomingDamage.Variance))
             .OrderBy(member => member.Health + (double)member.ConfirmedShieldHp).FirstOrDefault();
         if (target == null) return false;
-        // The planned Benediction owns the original one-HP recovery. SCH can heal the other tank.
-        if (world.Party.Get(Core.Game.Party.PartyRole.MainTank) == target && target.Health < target.MaxHealth / 10 &&
-            Fight.Of(world)?.LogTime(world) < 75.5f && source.ClassJob == 24 && model.Actions(140).Any(a => a.Ready)) return false;
+        // The caller tries scheduled support next. Yield only for this White Mage's Execution target.
+        if (source.ClassJob == 24 && knightClock is { } executionClock && executionClock is >= 69f and <= 75.5f &&
+            ReferenceEquals(target, world.Party.Get(Fight.P1ExecutionTank(world))) && Fight.Of(world) is { } executionFight &&
+            model.Actions(140).Any(CombatPlannedNativeInput.IsOriginalInstantAbility) &&
+            NpcModelActionMetadata(source, 140) is { HasTargetPermissions: true, CanTargetParty: true } bene)
+        {
+            // Execution can settle just before the slot opens. Never delay an unprotected emergency.
+            if (executionClock < 69.8f && ProtectedByInvulnerability(target, 69.8f - executionClock) &&
+                Vector3.Distance(source.Position, target.Position) <= bene.EffectiveRange + source.HitboxRadius + target.HitboxRadius) return false;
+            var entry = executionFight.PlannedP1Support(world, source, out var planTime)
+                .FirstOrDefault(e => e.Step.Key == "p1-ref-benediction" && e.Action == 140);
+            if (entry != null && executionFight.EvaluateP1Support(world, source, model, entry, planTime, out _) == Fight.P1SupportReadiness.Ready &&
+                executionFight.TryP1SupportTarget(world, source, entry, bene, out var recipient) && ReferenceEquals(recipient, target)) return false;
+        }
         var actions = source.ClassJob == 24 ? new uint[] { 3570,16531,135 } : new uint[] { 189,190 };
         foreach (var id in actions)
         {
+            // The five-second swing forecast can include two autos. Do not duplicate an in-flight
+            // White Mage heal with Physick if the tank can safely take the next swing.
+            if (id == 190 && knightClock is >= 4f and < 18f && target.Health > .35m * target.MaxHealth &&
+                axeHit is { } nextSwing && target.Health + (double)target.ConfirmedShieldHp > nextSwing.For(target) * (1 + IncomingDamage.Variance) &&
+                ReferenceEquals(p1PendingTankHeal.Target, target) && world.Events.Elapsed < p1PendingTankHeal.Until) continue;
             if (id == 189 && Fight.Of(world) is { } fight && model.Resource("AETHERFLOW") <= fight.P1ReservedAetherflow(world,source,model)) continue;
             if (NpcModelActionMetadata(source,id) is not { CanTargetParty: true } meta ||
                 Vector3.Distance(source.Position,target.Position) > meta.EffectiveRange + source.HitboxRadius + target.HitboxRadius ||

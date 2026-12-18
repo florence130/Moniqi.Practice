@@ -47,13 +47,13 @@ internal sealed class MultiplayerRun
     public List<(double StartedAt, double EndedAt)> Fights { get; } = [];
     public string? Failure { get; private set; }
 
-    private MultiplayerRun(int seed, PlayerSeat host, IReadOnlyList<PlayerSeat> peers, ConnectionProfile hostLink, ConnectionProfile peerLink)
+    internal MultiplayerRun(int seed, PlayerSeat host, IReadOnlyList<PlayerSeat> peers, ConnectionProfile hostLink, ConnectionProfile peerLink, bool manualPulls = false)
     {
         Relay = new TestRelay(seed, index => index == 0 ? hostLink : peerLink);
         PeerLink = peerLink;
-        Host = new TestClient("Host", host.Role, seed, Relay, isHost: true, slotOffset: 0, spawnFrames: (0, 0));
+        Host = new TestClient("Host", host.Role, seed, Relay, isHost: true, slotOffset: 0, spawnFrames: (0, 0), manualPulls: manualPulls);
         Peers = peers.Select((p, i) => new TestClient($"Peer{i + 1}", p.Role, seed + PeerSeedOffset * (i + 1), Relay,
-            isHost: false, slotOffset: PeerSlotOffset, spawnFrames: PeerSpawnFrames)).ToList();
+            isHost: false, slotOffset: PeerSlotOffset, spawnFrames: PeerSpawnFrames, manualPulls: manualPulls)).ToList();
         Add(Host, hostLink.HostFps, hostLink, seed);
         foreach (var peer in Peers) Add(peer, peerLink.PeerFps, peerLink, seed + clients.Count);
     }
@@ -72,7 +72,7 @@ internal sealed class MultiplayerRun
     public static MultiplayerRun Play(Type scenarioType, int strat, int seed, PlayerSeat host, IReadOnlyList<PlayerSeat> peers,
         ConnectionProfile? hostLink = null, ConnectionProfile? peerLink = null, double timeout = 600, bool immortal = false, int runs = 1,
         Action<TestRelay>? interrupt = null, IEnumerable<(double At, int Client, Action<TestClient> Input)>? inputs = null,
-        Action<TestClient>? configure = null, ProjectRoomDuty? roomDuty = null, Action<TestClient>? inLobby = null)
+        Action<TestClient>? configure = null, ProjectRoomDuty? roomDuty = null, Action<TestClient>? inLobby = null, bool publishDuty = false)
     {
         var run = new MultiplayerRun(seed, host, peers, hostLink ?? TestRelay.Perfect, peerLink ?? TestRelay.Perfect);
         interrupt?.Invoke(run.Relay);
@@ -89,6 +89,16 @@ internal sealed class MultiplayerRun
                 run.RunUntil(() => run.Peers.All(peer => run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob &&
                     peer.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob), LobbySeconds, "room jobs acknowledged");
             }
+            if (publishDuty && roomDuty != null)
+            {
+                var usesCurrentJob = roomDuty.Create() is IRoomCombatScenario { AllowsJobOverride: false };
+                run.Host.Do(() => run.Host.Multiplayer.SelectRoomScenario(roomDuty.Id));
+                run.RunUntil(() => run.Peers.All(peer => !peer.Multiplayer.Session.Started &&
+                    peer.Multiplayer.Session.ScenarioIndex == roomDuty.WireId && peer.Multiplayer.OwnAiConfirmed &&
+                    (!usesCurrentJob ||
+                        peer.Multiplayer.RoomJob == 0 && run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Fake.BattleCharas.Player.ClassJob)),
+                    LobbySeconds, "lobby duty and current jobs before start");
+            }
             for (var i = 0; i < runs; i++)
             {
                 if (i > 0) run.Reset();
@@ -102,7 +112,7 @@ internal sealed class MultiplayerRun
         return run;
     }
 
-    private void Lobby(PlayerSeat host, IReadOnlyList<PlayerSeat> peers)
+    internal void Lobby(PlayerSeat host, IReadOnlyList<PlayerSeat> peers)
     {
         Host.Do(() =>
         {
@@ -194,7 +204,7 @@ internal sealed class MultiplayerRun
     }
 
     // Each client's frames at its own rate, the relay advancing to each.
-    private void RunUntil(Func<bool> done, double seconds, string what)
+    internal void RunUntil(Func<bool> done, double seconds, string what)
     {
         var deadline = Relay.Now + seconds;
         while (!done())

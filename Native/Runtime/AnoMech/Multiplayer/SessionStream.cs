@@ -6,6 +6,10 @@ using AnoMech.Core;
 
 namespace AnoMech.Multiplayer;
 
+// The first send and the replay log share the same JSON, even if Trim immediately
+// drops the log entry. Neither the encoder nor the send queue may modify it.
+internal readonly record struct OutboundMessage(MpMessage Message, byte[]? Json = null);
+
 // Every message but an IUnsequencedMessage reaches the other end exactly once and in order,
 // however either end's link drops in between. The sender numbers each one and keeps it until the
 // other end has taken it; a receiver takes only the next number and asks for whatever it's
@@ -49,11 +53,14 @@ internal sealed class SessionStream(Guid self, bool isHost, long epoch, Func<lon
     public int Logged => log.Count;
 
     // Unsequenced messages pass through unchanged.
-    public MpMessage Number(MpMessage message)
+    public MpMessage Number(MpMessage message) => Prepare(message).Message;
+
+    internal OutboundMessage Prepare(MpMessage message)
     {
-        if (message is IUnsequencedMessage) return message;
+        if (message is IUnsequencedMessage) return new(message);
         var numbered = message with { Seq = ++Sent, Epoch = isHost ? 0 : epoch };
-        log.Enqueue((numbered.Seq, JsonSerializer.SerializeToUtf8Bytes(numbered)));
+        var json = RelayClient.Serialize(numbered);
+        log.Enqueue((numbered.Seq, json));
         if (isHost) Trim();
         if (log.Count > MaxLogged)
         {
@@ -62,7 +69,7 @@ internal sealed class SessionStream(Guid self, bool isHost, long epoch, Func<lon
                 DiagnosticLog.Warn($"[Multiplayer] Stream log over {MaxLogged} messages -- the oldest are dropped; a client that far behind can't resume.");
             logFullWarned = true;
         }
-        return numbered;
+        return new(numbered, json);
     }
 
     // Whether a numbered message from `sender` is the next one to take. A later one is dropped

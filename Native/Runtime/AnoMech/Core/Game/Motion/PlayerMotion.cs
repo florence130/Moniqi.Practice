@@ -35,6 +35,8 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
 
     // The client is sliding the character; a debug driver's walk waits it out.
     private float holdRemaining;
+    private Trajectory? skillTravel;
+    private float skillFacing;
 
     private SimCharacter? forcedFollowTarget;
     private float forcedFollowResend;
@@ -62,11 +64,11 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
     public bool TurnsAlongPath => false;
     public bool SnapsToDestination => false;
 
-    public override bool IsMoving => navigator.IsMoving || forcedFollowTarget != null;
+    public override bool IsMoving => skillTravel != null || navigator.IsMoving || forcedFollowTarget != null;
     public override Vector3? Destination => navigator.Destination;
     public override bool IsIntercepting => navigator.IsIntercepting;
     public bool IsHeld => holdRemaining > 0f;
-    public override bool IsForcedMoving => IsHeld;
+    public override bool IsForcedMoving => skillTravel != null || IsHeld;
 
     public override void SetPosition(Vector3 position)
         => Proxy.SetPos(coordinates.ToGlobal(position), Rotation);
@@ -158,13 +160,20 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
     {
         navigator.Clear();
         ForceFollow(null);
+        skillTravel = null;
         holdRemaining = 0f;
     }
 
     public override void Force(ForcedMove move)
     {
+        skillTravel = null;
         switch (move)
         {
+            case ForcedMove.Skill skill:
+                navigator.Clear();
+                skillFacing = skill.To.Rotation;
+                skillTravel = skill.Travel(Position);
+                break;
             case ForcedMove.Attract attract:
                 navigator.Clear();
                 Hold(Vector3.Distance(Position, attract.To) / attract.Speed);
@@ -223,8 +232,16 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
         holdRemaining = MathF.Max(0f, holdRemaining - deltaSeconds);
         if (!gates.Alive)
         {
+            skillTravel = null;
             if (navigator.HasOrders) navigator.Clear();
             ForceFollow(null);
+            return;
+        }
+        if (skillTravel is { } travel)
+        {
+            travel.Advance(deltaSeconds);
+            SetPlacement(new(travel.Position, skillFacing));
+            if (travel.Done) skillTravel = null;
             return;
         }
         TickForcedFollow(deltaSeconds);

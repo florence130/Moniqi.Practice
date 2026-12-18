@@ -280,7 +280,9 @@ internal static unsafe class JobActions
         [7531] = [Status(1191, 20f)],   // Rampart
         [7535] = [EnemyStatus(1193, 15f)],   // Reprisal
 
-        // Tank LB3
+        // Tank LB1-3
+        [197]   = [TargetStatus(194, 10f)],   // Shield Wall
+        [198]   = [TargetStatus(195, 15f)],   // Stronghold
         [199]   = [TargetStatus(196, 8f)],    // Last Bastion
         [4240]  = [TargetStatus(863, 8f)],    // Land Waker
         [4241]  = [TargetStatus(864, 8f)],    // Dark Force

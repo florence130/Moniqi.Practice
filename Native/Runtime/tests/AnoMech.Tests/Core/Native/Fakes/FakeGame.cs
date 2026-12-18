@@ -11,6 +11,7 @@ internal sealed class FakeGame
     public FakeEventObjects EventObjects { get; }
     public FakeFramework Framework { get; } = FakeFramework.Create();
     public FakeZoneControl Zone { get; }
+    public FakeGroundVfx GroundVfx { get; } = new();
     public FakeMapEffects MapEffects { get; }
     public FakeUserActions UserActions { get; } = new();
     public FakeLocalPlayerInput PlayerInput { get; } = new();
@@ -58,6 +59,7 @@ internal sealed class FakeGame
         Natives.EventObjects = EventObjects;
         Natives.PlayerInput = PlayerInput;
         Natives.UserActions = UserActions;
+        Natives.GroundVfx = GroundVfx;
         Natives.TimelinePreload = timelinePreload;
         Natives.Zone = Zone;
         Natives.MapEffects = MapEffects;

@@ -353,6 +353,26 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(Holds(), Is.False);
     }
 
+    [TestCase(127f, true, false)]
+    [TestCase(131f, true, true)]
+    [TestCase(131f, false, false)]
+    [TestCase(139f, true, false)]
+    public void P5AfterMeteorsCoversWoundedPartyOnceBeforeQuaga(float now, bool wounded, bool expected)
+    {
+        StartLaterPhaseSource("WHM", "P5", PartyRole.RegenHealer);
+        P6Fight.SourceOwnsP1Support = true;
+        if (wounded)
+            foreach (var member in game.World.Party.ActiveMembers().OfType<SimPartyNpc>())
+                fake.BattleCharas.ActorAt(member.Proxy!.Slot)!.Health = member.MaxHealth / 2;
+        SetP6Clock(now);
+        Assert.That(P6Fight.NextGroupHealSlot(game.World, source, 133, 2, 20) == 140f, Is.EqualTo(expected));
+        if (!expected) return;
+        Assert.That(P6Fight.GroupHealApproaching(game.World, source, 133), Is.True);
+        Assert.That(PrepareP6Support()?.Cast.ActionId, Is.EqualTo(133u));
+        P6Fight.ConfirmGroupHealSlot(source, "P5", 133, 140f);
+        Assert.That(P6Fight.NextGroupHealSlot(game.World, source, 133, 2, 20), Is.Null);
+    }
+
     [Test]
     public void MirageRecoveryCoversTheRedHealerEvenWhenSeveralSeatsAreWounded()
     {
@@ -1236,6 +1256,35 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         AdvanceP6Pet(1.2);
         Assert.That(bridge.Resource("EXCOGITATION"), Is.Positive);
         Assert.That(bridge.Resource("AETHERFLOW"), Is.Zero);
+    }
+
+    [TestCase(50f, false, false)]
+    [TestCase(51.4f, false, true)]
+    [TestCase(52.6f, true, false)]
+    [TestCase(56.6f, false, false)]
+    [TestCase(172.6f, false, true)]
+    public void P7ScholarUsesTheGapBeforeHealingWithoutSkippingTriage(float time, bool critical, bool expected)
+    {
+        StartLaterPhaseSource("SCH", "P7", PartyRole.ShieldHealer);
+        boss.SetTargetable(false);
+        boss = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.DragonKingThordan,
+            Level: 90, Targetable: true, Placement: new(source.Position, 0)))!;
+        fake.Frame(.05f, game.Tick);
+        PrepareP6Eos();
+        SetP6Clock(52.6f);
+        P6Fight.SetFinalOutputDeadline(220f);
+        P6Fight.InitializeFinalRaidPlan(game.World, Enumerable.Repeat(bridge, 7));
+        SetP6Clock(time);
+        if (critical) fake.BattleCharas.ActorAt(recipient.Proxy!.Slot)!.Health = recipient.MaxHealth / 2;
+        var chain = PrepareP6Support();
+        Assert.That(chain?.Cast.ActionId == 7436, Is.EqualTo(expected));
+        if (!expected) return;
+        Assert.That(chain!.Target, Is.SameAs(boss));
+        Assert.That(BeginP6Support(chain) && ReleaseP6Support(chain), Is.True);
+        AdvanceP6Pet(1.1);
+        typeof(ClientCombatRuntime).GetMethod("TickPartyBuffs", Private)!.Invoke(runtime, [(double)game.Events.Elapsed]);
+        Assert.That(boss.FindStatus(1221, source.GameObjectId), Is.Not.Null);
+        Assert.That(bridge.Actions(7436).Any(a => a.Ready), Is.False);
     }
 
     [TestCase(64f, false, false, true)]

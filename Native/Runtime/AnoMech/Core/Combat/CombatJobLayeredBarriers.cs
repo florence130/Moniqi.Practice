@@ -117,7 +117,7 @@ public sealed partial class CombatJobModelBridge
         var targets=selected.Select(s=>new ActionEffectTarget(new GameObjectId{Id=s.Target.Token.GameObjectId},[ActionEffectEntry.ActionMarker(actionId)])).ToArray();
         var request=localPlayer&&nativeSequences.TryGetValue(origin,out var input)?input:(ushort)0;
         releasedSequences.Add(origin);
-        var response=transport.Emit(source,new(actionId,ActionType.Action,0,(ushort)actionId,0,0,actor.Rotation,actor.Position,
+        var response=EmitInputEffect(origin, source,new(actionId,ActionType.Action,0,(ushort)actionId,0,0,actor.Rotation,actor.Position,
             AnimationTarget:area?new GameObjectId{Id=source.GameObjectId}:targets[0].Id,Targets:targets,SourceSequence:request));
         if(response==0)throw new InvalidOperationException("Initial layered native response was not emitted.");
         for(byte index=0;index<selected.Count;index++)

@@ -81,13 +81,12 @@ internal sealed unsafe class PartyPanelWindow : Window
         ImGui.Separator();
         // Locked once Started: the choreography only makes sense replayed from a fresh Start.
         var botControlled = mp.DebugBotControlled;
-        ImGui.BeginDisabled(mp.Session.Started);
-        if (ImGui.Checkbox("Debug AI bot", ref botControlled))
+        ImGui.BeginDisabled(mp.LobbyLocked);
+        if (ImGui.Checkbox("我的 AI 托管", ref botControlled))
             mp.SetDebugBotControlled(botControlled);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip("Testing aid -- your seat is driven locally by the same AI a bot in that " +
-                             "seat would use. Entirely client-side. Locked once the fight starts.");
+            ImGui.SetTooltip("只控制自己的席位，开战前可调整。龙诗和伊甸实战支持走位与输出。");
 #if DEBUG
         RelayUsageReadout.Draw(mp);
 #endif

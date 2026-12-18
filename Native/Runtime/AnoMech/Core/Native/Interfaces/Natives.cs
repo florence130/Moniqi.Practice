@@ -6,6 +6,7 @@ namespace AnoMech.Core.Native.Interfaces;
 // native implementations at load, tests install fakes.
 public static class Natives
 {
+    internal static IPullCountdownDisplay? PullCountdown { get; set; }
     public static IGameData Data { get; internal set; } = null!;
 
     public static IBattleCharas BattleCharas { get; internal set; } = null!;
@@ -13,6 +14,7 @@ public static class Natives
     public static ILocalPlayerInput PlayerInput { get; internal set; } = null!;
     public static IUserActions UserActions { get; internal set; } = null!;
 
+    public static IGroundVfx GroundVfx { get; internal set; } = null!;
     public static IActionTimelinePreload TimelinePreload { get; internal set; } = null!;
 
     public static IZoneControl Zone { get; internal set; } = null!;
@@ -34,7 +36,7 @@ public static class Natives
     // guard must run even when something else throws.
     public static void Tick(float deltaSeconds)
     {
-        try { if(BattleCharas is ICombatPetRetirement pets)pets.TickPetRetirements(); }
+        try { if(BattleCharas?.PetRetirement is { } pets)pets.TickPetRetirements(); }
         catch(Exception e){DiagnosticLog.Warn($"[Natives] Pet retirement tick threw: {e}");}
         try { Zone.TickGuard(); }
         catch (Exception e) { DiagnosticLog.Warn($"[Natives] Zone.TickGuard threw: {e}"); }
@@ -46,6 +48,8 @@ public static class Natives
     // that failed part-way through installing.
     public static void Dispose()
     {
+        PullCountdown?.Stop();
+        PullCountdown = null;
         Bgm?.Dispose();
         MapEffects?.Dispose();
         Zone?.Dispose();
@@ -53,4 +57,10 @@ public static class Natives
         UserActions?.Dispose();
         PlayerInput?.Dispose();
     }
+}
+
+internal interface IPullCountdownDisplay
+{
+    void Tick(object? owner, float? remaining, int cue);
+    void Stop();
 }

@@ -133,7 +133,7 @@ public unsafe class MainWindow : Window, IDisposable
         PartyPanel = new PartyPanelWindow(this, Plugin.Multiplayer);
         multiplayerUi = new MultiplayerUi(plugin);
         IsOpen = false;
-        if (RoomsOnly) SelectScenario(Plugin.Multiplayer.RoomChoice(ProjectRoomDuty.All[0]), persist: false);
+        if (RoomsOnly) SelectScenario(Plugin.Multiplayer.RoomChoice(ProjectRoomDuty.ListedDuties[0]), persist: false);
         else RestoreSelectedScenario();
 
         autoCollapseButton = new TitleBarButton
@@ -188,12 +188,6 @@ public unsafe class MainWindow : Window, IDisposable
     internal bool ShowingMultiplayerSetup => (RoomsOnly || _showMultiplayerSetup) && !InSession;
     private bool _wasInSession;
 
-    internal void OpenMultiplayer()
-    {
-        IsOpen = true;
-        if (!InSession) _showMultiplayerSetup = true;
-    }
-
     // A session that ended on someone else's terms reopens the setup screen, where its reason
     // is shown; leaving on our own returns to the scenario view.
     private void TrackSessionEnd()
@@ -207,7 +201,7 @@ public unsafe class MainWindow : Window, IDisposable
     // A guest runs whatever the host picked, so its window shows that scenario.
     private void FollowHostScenario()
     {
-        if (!IsGuest || Plugin.Multiplayer.TryResolveScenario() is not { } hostScenario) return;
+        if (!(IsGuest || RoomsOnly && InSession && !RunActive) || Plugin.Multiplayer.TryResolveScenario() is not { } hostScenario) return;
         if (_selectedScenario != hostScenario) SelectScenario(hostScenario, persist: false);
     }
 
@@ -333,7 +327,7 @@ public unsafe class MainWindow : Window, IDisposable
     {
         var style = ImGui.GetStyle();
         var widest = 0f;
-        foreach (var zone in Plugin.Game.Catalog.Zones)
+        foreach (var zone in VisibleZones())
         {
             widest = Math.Max(widest, ImGui.CalcTextSize(zone.Name).X + style.IndentSpacing);
             foreach (var phase in Plugin.Game.Catalog.PhasesOf(zone))
@@ -353,8 +347,8 @@ public unsafe class MainWindow : Window, IDisposable
     {
         if (RoomsOnly)
         {
-            ImGui.BeginDisabled(IsGuest || RunActive);
-            foreach (var duty in ProjectRoomDuty.All)
+            ImGui.BeginDisabled(IsGuest || RunActive || Plugin.Multiplayer.LobbyLocked);
+            foreach (var duty in ProjectRoomDuty.ListedDuties)
             {
                 var choice = Plugin.Multiplayer.RoomChoice(duty);
                 if (ImGui.Selectable(duty.Title, ReferenceEquals(choice, _selectedScenario)))
@@ -378,7 +372,7 @@ public unsafe class MainWindow : Window, IDisposable
             DrawZoneScenarios(lockedZone, right);
             return;
         }
-        foreach (var zone in Plugin.Game.Catalog.Zones)
+        foreach (var zone in VisibleZones())
         {
             var shouldOpen = _openZone == zone;
             ImGui.SetNextItemOpen(shouldOpen, ImGuiCond.Always);
@@ -443,11 +437,15 @@ public unsafe class MainWindow : Window, IDisposable
         ImGui.PopStyleVar(2);
     }
 
+    private static IEnumerable<IZone> VisibleZones() =>
+        Plugin.Game.Catalog.Zones.Where(zone => zone is not Scenarios.Uwu.UwuZone);
+
     private void RestoreSelectedScenario()
     {
         if (string.IsNullOrEmpty(Plugin.Config.LastSelectedScenario)) return;
         foreach (var scenario in Plugin.Game.Catalog.Scenarios)
         {
+            if (scenario.Phase.Zone is Scenarios.Uwu.UwuZone) continue;
             if (!string.Equals(
                     scenario.FullName(),
                     Plugin.Config.LastSelectedScenario,
@@ -482,14 +480,17 @@ public unsafe class MainWindow : Window, IDisposable
         }
     }
 
-    internal void StartDesktopScenario(string id)
+    internal static void StartDesktopScenario(string id)
     {
-        var duty = ProjectRoomDuty.All.FirstOrDefault(entry => entry.Id == id)
+        var duty = ProjectRoomDuty.ListedDuties.FirstOrDefault(entry => entry.Id == id)
             ?? throw new InvalidOperationException("请选择房间中的项目副本。");
         var scenario = Plugin.Multiplayer.RoomChoice(duty);
-        if (_selectedScenario != scenario) SelectScenario(scenario, persist: false);
-        var selection = Selection;
-        if (multiplayerUi.StartBlockedReason(selection) is { } reason) throw new InvalidOperationException(reason);
+        // Match a fresh selection without constructing or registering any game windows.
+        var strat = 0;
+        for (var i = 0; i < scenario.AiStrats.Count; i++)
+            if (scenario.AiStrats[i].Group != null) { strat = i; break; }
+        var selection = new ScenarioSelection(scenario, strat, 0, null, null);
+        if (MultiplayerUi.StartBlockedReason(Plugin.Multiplayer, selection) is { } reason) throw new InvalidOperationException(reason);
         Plugin.Multiplayer.PublishSelectedScenario(scenario);
         Plugin.Multiplayer.StartScenario(selection);
     }
@@ -579,8 +580,8 @@ public unsafe class MainWindow : Window, IDisposable
         if (inSession)
         {
             var botControlled = mp.DebugBotControlled;
-            ImGui.BeginDisabled(mp.Session.Started);
-            if (ImGui.Checkbox("Bot controls player##bot-controls-player", ref botControlled))
+            ImGui.BeginDisabled(mp.LobbyLocked);
+            if (ImGui.Checkbox("我的 AI 托管##bot-controls-player", ref botControlled))
                 mp.SetDebugBotControlled(botControlled);
             ImGui.EndDisabled();
         }

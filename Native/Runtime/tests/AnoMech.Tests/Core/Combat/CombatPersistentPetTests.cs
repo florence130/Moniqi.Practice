@@ -191,7 +191,9 @@ public sealed class CombatPersistentPetTests
     {
         var rules=CombatPersistentPetRules.Embedded;Assert.That(rules.Find("SCH",17215,90),Is.Not.Null);Assert.That(rules.Find("SMN",25798,90)!.PetRow,Is.EqualTo(23));Assert.That(rules.Find("SCH",17215,1),Is.Null);
         Assert.That(rules.FindTemporary("SCH",16545,90)!.Key,Is.EqualTo("SUMMON_SERAPH"));Assert.That(rules.FindTemporary("SCH",16545,70),Is.Null);Assert.That(rules.FindTemporary("SMN",16545,90),Is.Null);Assert.That(rules.FindTemporary("SCH",167,90),Is.Null);
-        using var original=typeof(CombatPersistentPetRules).Assembly.GetManifestResourceStream("Moniqi.Combat.TimedSummons.json")!;using var reader=new StreamReader(original);Assert.That(new CombatTimedSummonRules(reader.ReadToEnd()).Rules.Count,Is.EqualTo(4));Assert.That(CombatTimedSummonRules.Embedded.Rules.Count,Is.EqualTo(6));
+        using var original=typeof(CombatPersistentPetRules).Assembly.GetManifestResourceStream("Moniqi.Combat.TimedSummons.json")!;using var reader=new StreamReader(original);Assert.That(new CombatTimedSummonRules(reader.ReadToEnd()).Rules.Count,Is.EqualTo(5));Assert.That(CombatTimedSummonRules.Embedded.Rules.Count,Is.EqualTo(7));
+        Assert.That(CombatTimedSummonRules.Embedded.Find("DRK", "ESTEEM_TRACKER", 6)!.PetRow, Is.EqualTo(17));
+        Assert.That(CombatTimedSummonRules.Embedded.Find("DRK", "ESTEEM_TRACKER", 0), Is.Null);
     }
     [Test] public void LocalCarbuncleRegistrationDistinguishesTheFieldPawnFromTheInnPet()
     {

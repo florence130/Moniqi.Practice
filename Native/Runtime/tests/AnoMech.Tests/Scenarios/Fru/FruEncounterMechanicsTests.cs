@@ -88,7 +88,7 @@ public sealed class FruEncounterMechanicsTests
         {
             f.Game.GodMode = false;
             first.ApplyDamage(first.Health, 40171);
-            if (first is SimPartyNpc npc) npc.AcceptOwnedNpcResurrection(npc.LifeRevision, npc.MaxHealth, 0);
+            if (first is SimPartyNpc npc) npc.AcceptOwnedResurrection(npc.LifeRevision, npc.MaxHealth, 0);
             f.Game.GodMode = true;
         }
         f.Step(8.4f);
@@ -176,7 +176,7 @@ public sealed class FruEncounterMechanicsTests
         {
             f.Game.GodMode = false;
             npc.ApplyDamage(npc.Health, 40171);
-            npc.AcceptOwnedNpcResurrection(npc.LifeRevision, npc.MaxHealth, 0);
+            npc.AcceptOwnedResurrection(npc.LifeRevision, npc.MaxHealth, 0);
             f.Game.GodMode = true;
         }
         // With no route AI, the earlier Aero can leave the fixture at the arena edge.
@@ -702,7 +702,7 @@ public sealed class FruEncounterMechanicsTests
     {
         using var f = new Fixture();
         var boss = f.Spawn(EdenActor.JointUsurper);
-        var transport = new OwnedWorldCombatTransport(f.World, Guid.NewGuid(), () => 1, () => true, () => true) { EdenPartyBarriers = true };
+        var transport = new OwnedWorldCombatTransport(f.World, Guid.NewGuid(), () => 1, () => true, () => true) { JobSync = CombatJobSync.Level100Item735V1 };
         f.World.Numbers = new FruEncounterNumbers(f.World);
         f.World.PrepareEnemyDamageAbsorption = transport.PrepareEncounterShieldAbsorption;
         var party = f.World.Party.FilledSlots().OrderBy(s => s.role).Select(s => s.member).ToArray();
@@ -713,7 +713,7 @@ public sealed class FruEncounterMechanicsTests
             native.Health = native.MaxHealth = 500_000;
         }
         Assert.That(transport.TryBind(party[2], out var healer), Is.True);
-        Assert.That(transport.BeginEdenCaress(healer!, 100, 30, 20_000, (_, _) => { }), Is.True);
+        Assert.That(transport.BeginDivineCaress(healer!, 100, 30, 20_000, (_, _) => { }), Is.True);
         for (int wave = 0; wave < 2; wave++)
         {
             if (wave == 1) Array.Reverse(order);

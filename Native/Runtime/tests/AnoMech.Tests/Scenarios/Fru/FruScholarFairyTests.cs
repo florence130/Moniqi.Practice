@@ -45,6 +45,21 @@ public sealed class FruScholarFairyTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PullPreparationRecoversAnInterruptedEosWithoutDoubleSummoning(bool interrupt)
+    {
+        game.StartScenario(new FruEncounterScenario().CreateRun(1079));
+        Advance(24);
+        Assert.That(Scholar.Casting.ActionId, Is.Not.EqualTo(17215));
+        for (var i = 0; i < 60 && Scholar.Casting.ActionId != 17215; ++i) Advance(1);
+        Assert.That(Scholar.Casting.ActionId, Is.EqualTo(17215));
+        if (interrupt) game.World.Party.CancelAction((SimPartyNpc)Scholar, CastCancelReason.Interrupted);
+        Advance(265);
+        Assert.That(fake.BattleCharas.ReadOwnedPets(Scholar.EntityId), Has.Count.EqualTo(1));
+        Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Source == Scholar.EntityId && e.Effect.ActionId == 17215), Is.EqualTo(1));
+    }
+
     [Test]
     public void DirectEntryCastsSummonEosOnceAndEmbraceUsesThePetClockAndRecipient()
     {
@@ -54,7 +69,7 @@ public sealed class FruScholarFairyTests
         Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Source == Scholar.EntityId && e.Effect.ActionId == 17215), Is.EqualTo(1));
         Assert.That(eos.ModelCharaId, Is.EqualTo(407u));
         var observed = new List<(float Time, CombatResolutionResult Hit)>();
-        game.EdenParty!.ObserveSettlement = hit => { if (hit.ActionId == 802) observed.Add((game.Events.Elapsed, hit)); };
+        FruPartyCombat.Of(game)!.ObserveSettlement = hit => { if (hit.ActionId == 802) observed.Add((game.Events.Elapsed, hit)); };
         Tank.ApplyDamage(90_000, 40176);
         Advance(152); // Before the first boss slap. Two Eos recasts fit this window.
         var casts = fake.Timeline.Rows.Where(r => r["kind"] == "ability" && r["id"] == "802" && r["actor"] == eos.EntityId.ToString("X8")).ToArray();
@@ -109,14 +124,14 @@ public sealed class FruScholarFairyTests
     {
         StartRoom();
         var transport = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true)
-            { ScholarPetProfile = OwnedWorldCombatTransport.EdenScholarPets100, EdenPartyBarriers = true };
+            { JobSync = CombatJobSync.Level100Item735V1 };
         Assert.That(transport.TryBind(Scholar, out var owner), Is.True);
         Assert.That(transport.TryBind(Tank, out var target), Is.True);
-        Assert.That(FruPartyProfile.Instance.TryStats(28, out var stats), Is.True);
+        Assert.That(CombatGear100.TryStats(28, out var stats), Is.True);
         using var engine = new EmbeddedJobEngine();
         var data = CombatJobNativeData.LoadEmbedded();
         using var model = new CombatJobModelBridge(engine.Dispatch, transport, data.Action, _ => { }, "eden-fairy-test", "SCH", owner!,
-            FruPartyProfile.Numeric(stats), DirectFormula.CasterDamage, nativeData: data);
+            CombatGear100.Numeric(stats), DirectFormula.CasterDamage, nativeData: data);
         void Summon(string spell, int frames)
         {
             Assert.That(model.Press(spell, spell, [owner!], true, true), Is.True, model.Failure);
@@ -124,18 +139,18 @@ public sealed class FruScholarFairyTests
             Advance(frames, model);
         }
         Summon("SUMMON_EOS", 80);
-        Assert.That(transport.TryGetEdenFairy(owner!, out var eos, out var embrace), Is.True);
+        Assert.That(transport.TryGetScholarFairy(owner!, out var eos, out var embrace), Is.True);
         Assert.That(embrace, Is.EqualTo(802u));
         Tank.ApplyDamage(40_000, 40176);
-        var retired = transport.ReleaseEdenFairyHeal(owner!, eos!, target!, embrace, new(.99m, 1m));
+        var retired = transport.ReleaseScholarFairyHeal(owner!, eos!, target!, embrace, new(.99m, 1m));
         Assert.That(retired, Is.Not.Null);
         Summon("SUMMON_SERAPH", 14);
         Assert.That(retired!(), Is.Null, "An Eos release cannot land from its replacement.");
-        Assert.That(transport.TryGetEdenFairy(owner!, out var seraph, out var veil), Is.True);
+        Assert.That(transport.TryGetScholarFairy(owner!, out var seraph, out var veil), Is.True);
         Assert.That(veil, Is.EqualTo(16548u));
         Assert.That(seraph!.EntityId, Is.Not.EqualTo(eos!.EntityId));
         var hp = Tank.Health;
-        var finish = transport.ReleaseEdenFairyHeal(owner!, seraph, target!, veil, new(.99m, 1m));
+        var finish = transport.ReleaseScholarFairyHeal(owner!, seraph, target!, veil, new(.99m, 1m));
         Assert.That(finish, Is.Not.Null);
         var shield = Tank.ConfirmedShieldHp;
         Assert.That(shield, Is.EqualTo(9553u));

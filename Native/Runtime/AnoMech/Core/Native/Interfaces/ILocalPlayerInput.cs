@@ -7,6 +7,7 @@ namespace AnoMech.Core.Native.Interfaces;
 // The real player's input: what they're doing, and the locks a mechanic puts on it.
 public interface ILocalPlayerInput : IDisposable
 {
+    bool CanReadNativeCombo => false;
     // Raised after the player successfully executes an action: type, action id, target id.
     event Action<ActionType, uint, ulong>? ActionExecuted;
 

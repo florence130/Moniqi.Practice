@@ -46,6 +46,9 @@ internal static unsafe class PlayerCombo
     // or None (not a combo action, or a continuation used out of order → doesn't advance).
     public static ComboRole RoleOf(uint actionId)
     {
+        // A replay or simulated client has no native combo memory.
+        if (Native.Interfaces.Natives.PlayerInput?.CanReadNativeCombo != true || Plugin.DataManager == null)
+            return ComboRole.None;
         var am = ActionManager.Instance();
         if (am == null) return ComboRole.None;
 

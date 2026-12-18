@@ -64,14 +64,14 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
     {
         bool ReturnNow(PartyRole role) => state.HasFire(role, wave) &&
             (role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB);
-        ai.Move(FireAt(wave) + .8f, () => ByRole(role => ReturnNow(role) ? BaitSpot(role, wave) : null));
-        ai.Move(setupAt, () => ByRole(role => ReturnNow(role) ? null : BaitSpot(role, wave)), arrivalTime: arriveBy);
+        ai.Move(FireAt(wave) + .8f, () => ByRole(role => ReturnNow(role) ? BaitSpot(role, wave) : null), jitter: 0f, precise: true);
+        ai.Move(setupAt, () => ByRole(role => ReturnNow(role) ? null : BaitSpot(role, wave)), jitter: 0f, precise: true, arrivalTime: arriveBy);
     }
 
     private void LeaveLaserNowOthersArriveBy(AiManager ai, float time, int laserWave, Func<PartyRole, Vector3?> at, float arrivalTime)
     {
-        ai.Move(time, () => ByRole(role => BaitedLaser(role, laserWave) ? at(role) : null));
-        ai.Move(time, () => ByRole(role => BaitedLaser(role, laserWave) ? null : at(role)), arrivalTime: arrivalTime);
+        ai.Move(time, () => ByRole(role => BaitedLaser(role, laserWave) ? at(role) : null), jitter: 0f, precise: true);
+        ai.Move(time, () => ByRole(role => BaitedLaser(role, laserWave) ? null : at(role)), jitter: 0f, precise: true, arrivalTime: arrivalTime);
     }
 
     private bool BaitedLaser(PartyRole role, int wave) => Wave(Clock(role)) == wave;
@@ -121,7 +121,7 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
     {
         var direction = Direction(role);
         var tangent = new Vector3(-direction.Z, 0f, direction.X);
-        return direction * (23f * S) + tangent * (state.Clockwise(Clock(role)) ? -1f : 1f) * (4.1f * S);
+        return direction * (24.2f * S) + tangent * (state.Clockwise(Clock(role)) ? -1f : 1f) * (4.1f * S);
     }
 
     private Vector3? FireSpot(PartyRole role, int wave, bool intermediate = false)

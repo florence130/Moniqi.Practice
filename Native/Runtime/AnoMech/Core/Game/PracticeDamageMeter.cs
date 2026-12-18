@@ -9,6 +9,7 @@ namespace AnoMech.Core.Game;
 internal sealed class PracticeDamageMeter
 {
     private readonly Dictionary<int, DamageMeterRow> rows = new();
+    private readonly long[] phaseDamage = new long[8];
     internal PullStatistics? Pull { get; set; }
     internal bool Finished => finished;
     private float? first;
@@ -18,13 +19,15 @@ internal sealed class PracticeDamageMeter
 
     public void Reset()
     {
-        rows.Clear(); first = null; last = 0; finished = false; phase = "";
+        Array.Clear(phaseDamage); rows.Clear(); first = null; last = 0; finished = false; phase = "";
     }
 
     public void BeginPhase(string name)
     {
         if (name == phase) return;
-        Reset(); phase = name;
+        // The ACT clock and party totals belong to the pull. Encounter targeting uses only this phase.
+        Array.Clear(phaseDamage);
+        phase = name;
         Pull?.Phase(name);
     }
 
@@ -32,6 +35,7 @@ internal sealed class PracticeDamageMeter
     {
         if (finished || damage == 0 || role is < 0 or > 7) return;
         Pull?.Hit(role, job, limitBreak, damage, time, action, target);
+        if (!limitBreak) phaseDamage[role] += damage;
         var key = limitBreak ? 8 : role;
         if (!rows.TryGetValue(key, out var row))
             rows[key] = row = new() { role = key, job = limitBreak ? 0 : job, player = !limitBreak && player };
@@ -42,7 +46,7 @@ internal sealed class PracticeDamageMeter
             DiagnosticLog.Debug($"[PartyHit] seat={key} job={job} action={action} target={target:X8} damage={damage}");
     }
 
-    public long DamageForSeat(int role) => rows.TryGetValue(role, out var row) ? row.damage : 0;
+    public long DamageForSeat(int role) => role is >= 0 and < 8 ? phaseDamage[role] : 0;
 
     public void Finish() => finished = true;
     public DamageMeterSnapshot Capture(float now) => new() { phase = phase, finished = finished,

@@ -97,7 +97,7 @@ public sealed class NativeHealerBarrierTests
     [Test]
     public void Party100BenisonVeilAndGalvanizeUseTheirObservedOrderOnAnEncounterHit()
     {
-        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { EdenPartyBarriers = true };
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { JobSync = CombatJobSync.Level100Item735V1 };
         var white = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 24);
         fake.BattleCharas.ActorAt(other.Proxy!.Slot)!.ClassJob = 19;
         Assert.That(transport.TryBind(healer, out var scholar), Is.True);
@@ -111,7 +111,7 @@ public sealed class NativeHealerBarrierTests
         Assert.That(transport.DeployDivineVeil100(paladin!, 50, Guid.NewGuid()), Is.True);
         uint veil = target.ConfirmedShieldHp - galvanize;
         Assert.That(veil, Is.Positive);
-        Assert.That(transport.RegisterEdenPotencyShield(mage!, recipient, 7432, 28870), Is.True);
+        Assert.That(transport.RegisterPotencyShield100(mage!, recipient, 7432, 28870), Is.True);
         Assert.That(transport.TryPrepareShield(recipient, target.ConfirmedShieldHp, 28870 + veil + 1,
             out var absorption, out var why), Is.True, why);
         Assert.That(transport.ConsumeShield(Guid.NewGuid(), absorption!, out why), Is.True, why);
@@ -124,7 +124,7 @@ public sealed class NativeHealerBarrierTests
     [Test]
     public void EdenConcitationCanLandAfterImprovisedFinish()
     {
-        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { EdenPartyBarriers = true };
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { JobSync = CombatJobSync.Level100Item735V1 };
         transport.TryBind(healer, out var scholar);
         transport.TryBind(target, out var ally);
         transport.TryBind(other, out var dancer);
@@ -340,7 +340,7 @@ public sealed class NativeHealerBarrierTests
     [TestCase(28474u, 9516u)]
     public void SelectedCriticalAdloAbsorbsGigaflareAndCarriesTheBalanceIntoTheNextHit(uint damage, uint balance)
     {
-        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { NumericalDragonsongBarriers = true };
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { JobSync = CombatJobSync.Level90Item605V1 };
         Assert.That(transport.TryBind(healer, out var scholar) && scholar != null, Is.True);
         Assert.That(transport.TryBind(target, out var tank) && tank != null, Is.True);
         source = scholar!;
@@ -370,7 +370,7 @@ public sealed class NativeHealerBarrierTests
     [Test]
     public void StrongerDeployedGalvanizeKeepsItsOwnBalanceBehindExistingCatalyze()
     {
-        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { EdenPartyBarriers = true };
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { JobSync = CombatJobSync.Level100Item735V1 };
         Assert.That(transport.TryBind(healer, out var scholar), Is.True);
         Assert.That(transport.TryBind(target, out var original), Is.True);
         Assert.That(transport.TryBind(other, out var donor), Is.True);
@@ -382,7 +382,7 @@ public sealed class NativeHealerBarrierTests
         var larger = transport.PrepareHealerBarrier(source, donor!, 28, 185, 100, 2000, false, false, out reason);
         Assert.That(larger, Is.Not.Null, reason);
         Commit(larger!, donor);
-        Assert.That(transport.DeployEdenGalvanize(source, donor!, 30), Is.True);
+        Assert.That(transport.DeployGalvanize100(source, donor!, 30), Is.True);
         Assert.That(target.ConfirmedShieldHp, Is.EqualTo(5400));
         foreach (var (hit, catalyze, galvanize) in new[] { (1500u, 300u, 3600u), (500u, 0u, 3400u) })
         {
@@ -432,6 +432,192 @@ public sealed class NativeHealerBarrierTests
         Assert.That(target.FindStatus(1918, healer.GameObjectId), Is.Null);
         Assert.That(target.FindStatus(297, healer.GameObjectId), Is.Not.Null);
         Absorb(18795, 0);
+    }
+
+    [TestCase(true, false, false, false, true)]
+    [TestCase(false, true, false, false, true)]
+    [TestCase(true, true, false, false, true)]
+    [TestCase(false, true, true, false, true)]
+    [TestCase(false, true, false, true, true)]
+    [TestCase(true, false, false, false, false)]
+    public void DsrSelfBlackestNightAfterHealerShields(bool benison, bool scholarShield, bool critical, bool pet, bool selected)
+    {
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.ClassJob = 32;
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = selected ? CombatJobSync.Level90Item605V1 : CombatJobSync.Standalone };
+        Assert.That(transport.TryBind(target, out var owner), Is.True);
+        Assert.That(transport.TryBind(healer, out var scholar), Is.True);
+        recipient = owner!;
+        source = scholar!;
+        if (pet)
+        {
+            var veil = transport.PrepareDsrPetBarrierAtApplication(source, recipient, 5052, false, 30, out var why, Guid.NewGuid());
+            Assert.That(veil, Is.Not.Null, why);
+            Commit(veil!);
+        }
+        if (scholarShield) Commit(Prepare(critical: critical));
+        if (benison)
+        {
+            var whm = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 24);
+            Assert.That(transport.TryBind(whm, out var provider), Is.True);
+            var barrier = transport.PrepareDsrBenison(provider!, recipient, CombatDsrHealerSupportRules.Profile90,
+                90, 11230, 15, Guid.NewGuid(), out var why);
+            Assert.That(barrier, Is.Not.Null, why);
+            var release = new CombatResolutionResult(barrier!.Execution, "applied", "Benison", 0, 0,
+                target.Health, target.Health, 124, true, ActionId: 7432, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
+            Assert.That(transport.CommitDsrBenison(barrier, release).State, Is.EqualTo("registered"));
+        }
+        var before = target.ConfirmedShieldHp;
+        var personal = transport.PreparePercentBarrier(recipient, recipient, 32, 7393, 90, 7, out var reason);
+        if (!selected)
+        {
+            Assert.That(personal, Is.Null);
+            Assert.That(target.ConfirmedShieldHp, Is.EqualTo(before));
+            return;
+        }
+        Assert.That(personal, Is.Not.Null, reason);
+        var self = new CombatResolutionResult(personal!.Execution, "applied", "Blackest Night",
+            HealthBefore: target.Health, HealthAfter: target.Health, GlobalSequence: 125, ResponseEmissionStarted: true,
+            ActionId: 7393, SourceEntityId: recipient.EntityId, TargetEntityId: recipient.EntityId);
+        Assert.That(transport.CommitPercentBarrier(personal, self).State, Is.EqualTo("registered"));
+        Assert.That(transport.PreparePercentBarrier(recipient, recipient, 32, 7393, 90, 7, out _), Is.Null);
+        Assert.That(transport.TryPrepareShield(recipient, before + personal.Amount, personal.Amount + 111,
+            out var first, out reason), Is.True, reason);
+        var next = benison ? 1218 : pet ? 1917 : critical ? 1918 : 297;
+        Assert.That(first!.Preview.Entries.Single(e => e.Key.StatusId == next).Absorbed, Is.EqualTo(111));
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), first, out reason), Is.True, reason);
+        Assert.That(target.FindStatus(1178, target.GameObjectId), Is.Null);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(before - 111));
+    }
+
+    [TestCase(true, 13105u, 7783u)]
+    [TestCase(true, 11230u, 5060u)]
+    [TestCase(false, 11230u, 5060u)]
+    public void DsrSelfBlackestNightBreaksBeforeBenisonOnMights(bool selected, uint benison, uint spill)
+    {
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.ClassJob = 32;
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = selected ? CombatJobSync.Level90Item605V1 : CombatJobSync.Standalone };
+        Assert.That(transport.TryBind(target, out var owner), Is.True);
+        recipient = owner!;
+        var personal = transport.PreparePercentBarrier(recipient, recipient, 32, 7393, 90, 7, out var reason);
+        Assert.That(personal, Is.Not.Null, reason);
+        var self = new CombatResolutionResult(personal!.Execution, "applied", "Confirmed self barrier",
+            HealthBefore: target.Health, HealthAfter: target.Health, GlobalSequence: 2, ResponseEmissionStarted: true,
+            ActionId: 7393, SourceEntityId: recipient.EntityId, TargetEntityId: recipient.EntityId);
+        Assert.That(transport.CommitPercentBarrier(personal, self).State, Is.EqualTo("registered"));
+        var whiteMage = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 24);
+        Assert.That(transport.TryBind(whiteMage, out var provider), Is.True);
+        var barrier = transport.PrepareDsrBenison(provider!, recipient, CombatDsrHealerSupportRules.Profile90,
+            90, benison, 15, Guid.NewGuid(), out reason);
+        Assert.That(barrier, Is.Not.Null, reason);
+        var release = new CombatResolutionResult(barrier!.Execution, "applied", "Original Benison action receipt", 0, 0,
+            target.Health, target.Health, 124, true, ActionId: 7432, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
+        Assert.That(transport.CommitDsrBenison(barrier, release).State, Is.EqualTo("registered"));
+        Assert.That(transport.TryPrepareShield(recipient, personal.Amount + benison, personal.Amount + spill,
+            out var first, out reason), Is.True, reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), first!, out reason), Is.True, reason);
+        Assert.That(target.FindStatus(1178, target.GameObjectId), Is.Null);
+        Assert.That(target.FindStatus(1218, whiteMage.GameObjectId), Is.Not.Null);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(benison - spill));
+        Assert.That(transport.TryPrepareShield(recipient, benison - spill, benison - spill + 32561,
+            out var next, out reason), Is.True, reason);
+        Assert.That(next!.Preview.RemainingDamage, Is.EqualTo(32561));
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), next, out reason), Is.True, reason);
+        Assert.That(target.ConfirmedShieldHp, Is.Zero);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    public void DsrHolosAndBenisonOnFaith(bool selected, bool benisonFirst)
+    {
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = selected ? CombatJobSync.Level90Item605V1 : CombatJobSync.Standalone };
+        fake.BattleCharas.ActorAt(healer.Proxy!.Slot)!.ClassJob = 40;
+        var whm = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 24);
+        Assert.That(transport.TryBind(healer, out var sage), Is.True);
+        Assert.That(transport.TryBind(whm, out var provider), Is.True);
+        Assert.That(transport.TryBind(target, out var tank), Is.True);
+        source = sage!;
+        recipient = tank!;
+        const uint holos = 6739, benison = 11230, faith = 1855;
+        void AddHolos()
+        {
+            var shield = transport.PrepareHealerBarrier(source, recipient, 40, 24310, 90, holos, false, false, out var why);
+            Assert.That(shield, Is.Not.Null, why);
+            Commit(shield!);
+        }
+        if (!benisonFirst) AddHolos();
+        var barrier = transport.PrepareDsrBenison(provider!, recipient, CombatDsrHealerSupportRules.Profile90,
+            90, benison, 15, Guid.NewGuid(), out var reason);
+        Assert.That(barrier, Is.Not.Null, reason);
+        var release = new CombatResolutionResult(barrier!.Execution, "applied", "Benison", 0, 0,
+            target.Health, target.Health, 124, true, ActionId: 7432, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
+        Assert.That(transport.CommitDsrBenison(barrier, release).State, Is.EqualTo("registered"));
+        if (benisonFirst) AddHolos();
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(benison + holos));
+        Assert.That(transport.TryPrepareShield(recipient, benison + holos, faith, out var first, out reason), Is.True, reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), first!, out reason), Is.True, reason);
+        var firstStatus = selected || benisonFirst ? 1218u : 3365u;
+        Assert.That(first!.Preview.Entries.Single(e => e.Key.StatusId == 1218).After,
+            Is.EqualTo(firstStatus == 1218 ? benison - faith : benison));
+        Assert.That(first.Preview.Entries.Single(e => e.Key.StatusId == 3365).After,
+            Is.EqualTo(firstStatus == 3365 ? holos - faith : holos));
+        Assert.That(transport.TryPrepareShield(recipient, benison + holos - faith, benison - faith + 100,
+            out var next, out reason), Is.True, reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), next!, out reason), Is.True, reason);
+        Assert.That(target.FindStatus(1218, whm.GameObjectId), firstStatus == 3365 ? Is.Not.Null : Is.Null);
+        Assert.That(target.FindStatus(3365, healer.GameObjectId), firstStatus == 3365 ? Is.Null : Is.Not.Null);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(holos - 100));
+    }
+
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    public void DsrBrutalShellUnderShakeConsumesOnlyTheOriginalLayers(bool selected, bool shakeFirst)
+    {
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = selected ? CombatJobSync.Level90Item605V1 : CombatJobSync.Standalone };
+        var warrior = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 21);
+        target = other == warrior ? target : other;
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.ClassJob = 37;
+        Assert.That(transport.TryBind(warrior, out var provider), Is.True);
+        Assert.That(transport.TryBind(target, out var tank), Is.True);
+        source = recipient = tank!;
+        const uint shell = 3727, remainder = 588;
+        uint GrantShake()
+        {
+            var plan = transport.PrepareDsrShake(provider!, recipient, CombatShieldDefinitions.DsrShakeProfile,
+                90, 15, 30, Guid.NewGuid(), out var reason);
+            Assert.That(plan, Is.Not.Null, reason);
+            var receipt = new CombatResolutionResult(plan!.Execution, "applied", "Original native barrier receipt", 0, 0,
+                target.Health, target.Health, 124, true, ActionId: 7388, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
+            Assert.That(transport.CommitPercentBarrier(plan, receipt).State, Is.EqualTo("registered"));
+            return plan.Amount;
+        }
+        var shake = shakeFirst ? GrantShake() : 0u;
+        var combo = transport.PrepareComboBarrier(recipient, 16139, 90, shell, false, Guid.NewGuid(), out var reason);
+        if (!selected && shakeFirst)
+        {
+            Assert.That(combo, Is.Null);
+            Assert.That(target.ConfirmedShieldHp, Is.EqualTo(shake));
+            return;
+        }
+        Assert.That(combo, Is.Not.Null, reason);
+        Commit(combo!);
+        if (!shakeFirst) shake = GrantShake();
+        var total = shell + shake;
+        Assert.That(transport.TryPrepareShield(recipient, total, 1000, out var first, out reason), Is.True, reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), first!, out reason), Is.True, reason);
+        Assert.That(first!.Preview.Entries.Single(e => e.Key.StatusId == 1898).After, Is.EqualTo(shell - 1000));
+        Assert.That(first.Preview.Entries.Single(e => e.Key.StatusId == 1457).After, Is.EqualTo(shake));
+        Assert.That(transport.TryPrepareShield(recipient, total - 1000, total - 1000 - remainder, out var next, out reason), Is.True, reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), next!, out reason), Is.True, reason);
+        Assert.That(target.FindStatus(1898, target.GameObjectId), Is.Null);
+        Assert.That(target.FindStatus(1457, warrior.GameObjectId), Is.Not.Null);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(remainder));
     }
 
     [Test]
@@ -484,19 +670,28 @@ public sealed class NativeHealerBarrierTests
         Assert.That(transport.TryPrepareShield(recipient,expected-100,100,out _,out reason),Is.True,reason);
     }
     [TestCase(28u,185u,297u,1918u)] [TestCase(40u,24291u,2607u,2608u)]
-    public void CriticalBarriersRemainSeparateAndDoNotGuessPartialConsumptionOrder(uint job,uint action,uint main,uint extra)
+    public void CriticalBarriersConsumeEarlierAppliedStatusFirstAndHonorAnExplicitOrder(uint job,uint action,uint main,uint extra)
     {
         fake.BattleCharas.ActorAt(healer.Proxy!.Slot)!.ClassJob=(byte)job;
         var plan=Prepare(action,job,critical:true);Commit(plan);
         Assert.That(transport.CaptureExactShields(),Has.Length.EqualTo(2));
-        Assert.That(transport.TryPrepareShield(recipient,3600,2000,out _,out _),Is.False);
-        Assert.That(transport.TryPrepareShield(recipient,3600,2000,[extra,main],"Explicit synthetic test order",out var quote,out var reason),Is.True,reason);
-        Assert.That(transport.ConsumeShield(Guid.NewGuid(),quote!,out reason),Is.True,reason);
-        Assert.That(target.FindStatus((ushort)extra,healer.GameObjectId),Is.Null);
-        Assert.That(target.FindStatus((ushort)main,healer.GameObjectId),Is.Not.Null);
+        Assert.That(transport.TryPrepareShield(recipient,3600,2000,out var quote,out var reason),Is.True,reason);
+        Assert.That(quote!.Preview.Entries[0].Key.StatusId,Is.EqualTo(main));
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(),quote,out reason),Is.True,reason);
+        Assert.That(target.FindStatus((ushort)main,healer.GameObjectId),Is.Null);
+        Assert.That(target.FindStatus((ushort)extra,healer.GameObjectId),Is.Not.Null);
         Assert.That(transport.TryPrepareShield(recipient,1600,2000,out quote,out reason),Is.True,reason);
         Assert.That(transport.ConsumeShield(Guid.NewGuid(),quote!,out reason),Is.True,reason);
         Assert.That(Hud(target),Is.Zero);Assert.That(transport.CaptureExactShields(),Is.Empty);
+        var next=Prepare(action,job,critical:true,to:second);Commit(next,second);
+        Assert.That(transport.TryPrepareShield(second,3600,2000,[extra,main],"Explicit synthetic test order",out var ordered,out reason),Is.True,reason);
+        Assert.That(ordered!.Preview.Entries[0].Key.StatusId,Is.EqualTo(extra));
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(),ordered,out reason),Is.True,reason);
+        Assert.That(other.FindStatus((ushort)extra,healer.GameObjectId),Is.Null);
+        Assert.That(other.FindStatus((ushort)main,healer.GameObjectId),Is.Not.Null);
+        Assert.That(transport.TryPrepareShield(second,1600,2000,out ordered,out reason),Is.True,reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(),ordered!,out reason),Is.True,reason);
+        Assert.That(Hud(other),Is.Zero);
     }
     [Test] public void CriticalFullAbsorptionAndCleanupDoNotRequireAnArbitraryOrder()
     {
@@ -580,5 +775,36 @@ public sealed class NativeHealerBarrierTests
         transport.ConfirmShieldConsumption(nextHit,two!);
         Assert.That(events[1].OriginalBarrierExecution,Is.EqualTo(replacement.Execution));
         Assert.That(events[1].OriginalBarrierExecution,Is.Not.EqualTo(events[0].OriginalBarrierExecution));
+    }
+    [Test]
+    public void Level100RadiantAegisBeforeDivineCaressConsumesTheEarlierAppliedBarrierOnAPartialHit()
+    {
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = CombatJobSync.Level100Item735V1 };
+        var whiteMage = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 24);
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.ClassJob = 27;
+        Assert.That(transport.TryBind(target, out var summoner), Is.True);
+        Assert.That(transport.TryBind(whiteMage, out var caressSource), Is.True);
+        recipient = summoner!;
+        var aegis = transport.PreparePercentBarrier(recipient, recipient, 27, 25799, 100, 30, out var reason);
+        Assert.That(aegis, Is.Not.Null, reason);
+        var release = new CombatResolutionResult(aegis!.Execution, "applied", "Confirmed Radiant Aegis barrier",
+            HealthBefore: target.Health, HealthAfter: target.Health, GlobalSequence: 2, ResponseEmissionStarted: true,
+            ActionId: 25799, SourceEntityId: recipient.EntityId, TargetEntityId: recipient.EntityId);
+        Assert.That(transport.CommitPercentBarrier(aegis, release).State, Is.EqualTo("registered"));
+        var aegisHp = target.ConfirmedShieldHp;
+        Assert.That(aegisHp, Is.GreaterThan(1));
+        Assert.That(transport.BeginDivineCaress(caressSource!, 100, 30, 10_000, (_, _) => { }), Is.True);
+        var caressHp = target.ConfirmedShieldHp - aegisHp;
+        Assert.That(caressHp, Is.GreaterThan(1));
+        var hit = transport.PrepareEncounterShieldAbsorption(target, aegisHp + 1);
+        Assert.That(hit, Is.Not.Null);
+        Assert.That(hit!.HealthDamage, Is.Zero);
+        var execution = Guid.NewGuid();
+        Assert.That(hit.Commit(execution), Is.True);
+        hit.Confirm(execution);
+        Assert.That(target.FindStatus(2702, target.GameObjectId), Is.Null);
+        Assert.That(target.FindStatus(3903, whiteMage.GameObjectId), Is.Not.Null);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(caressHp - 1));
     }
 }

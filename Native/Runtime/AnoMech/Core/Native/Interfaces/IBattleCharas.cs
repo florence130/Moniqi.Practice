@@ -8,6 +8,14 @@ namespace AnoMech.Core.Native.Interfaces;
 public interface IBattleCharas
 {
     IBattleCharaProxy LocalPlayer { get; }
+    ICombatPetRetirement? PetRetirement => this as ICombatPetRetirement;
+
+    bool TryRetirePendingPet(CombatPetRetirementRequest request)
+    {
+        if (PetRetirement is not { } retirement) return false;
+        retirement.RetirePendingPet(request);
+        return true;
+    }
 
     // The engine's own NpcSpawn handler builds the actor from a packet built from the config, a
     // few frames later; until then the proxy doesn't exist. Its

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AnoMech.Scenarios.Fru.Encounter;
 
-public enum EdenPhase { Fatebreaker, Usurper, Ice, Oracle, Both, Pandora, Clear, Wipe, StagePracticeComplete }
+public enum EdenPhase { Fatebreaker, Usurper, Ice, Oracle, Both, Pandora, Clear, Wipe, StagePracticeComplete, Training }
 public enum EdenActor : uint
 {
     Fatebreaker = 17819, Usurper = 17823, Light = 17827, Dark = 17828, Veil = 17829,

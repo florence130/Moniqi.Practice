@@ -22,5 +22,6 @@ internal interface IRelayConnection : IDisposable
     Task ConnectAsync(string relayUrl, string sessionCode, string? accessToken = null);
     Task<string?> ConnectAndHostAsync(string relayUrl, string? accessToken = null);
     Task SendAsync(MpMessage message);
+    Task SendFrameAsync(OutboundMessage frame);
     Task ModerateAsync(string operation, Guid peerId);
 }

@@ -84,7 +84,7 @@ public sealed partial class CombatJobModelBridgeTests
             if (id is >= 45960 and <= 45962)
             {
                 var key = "dummy-red-sword-" + ++sequence;
-                Assert.That(model.Press(action.Key, key, [target], false, true, nativeSequence: sequence, edenSwordId: id), Is.True);
+                Assert.That(model.Press(action.Key, key, [target], false, true, nativeSequence: sequence, redMageSwordId: id), Is.True);
                 Assert.That(model.CompleteInput(key), Is.True);
             }
             else AcceptPlayerPolicyAction(model, action, ++sequence);
@@ -138,7 +138,7 @@ public sealed partial class CombatJobModelBridgeTests
             level == 90
                 ? CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata, denied)
                 : CombatJobActionPolicy.Select("RDM", model, target, model.NativeMetadata, denied,
-                    shortCircuitAdmission: true, actionQueryProfile: model.EdenEnrageQueryProfile, gcdAware: true);
+                    shortCircuitAdmission: true, actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true);
 
         void UseKey(string key)
         {
@@ -146,7 +146,7 @@ public sealed partial class CombatJobModelBridgeTests
             if (action.ActionId is >= 45960 and <= 45962)
             {
                 var inputKey = "rdm-lock-sword-" + ++sequence;
-                Assert.That(model.Press(action.Key, inputKey, [target], false, true, nativeSequence: sequence, edenSwordId: action.ActionId), Is.True);
+                Assert.That(model.Press(action.Key, inputKey, [target], false, true, nativeSequence: sequence, redMageSwordId: action.ActionId), Is.True);
                 Assert.That(model.CompleteInput(inputKey), Is.True);
             }
             else AcceptPlayerPolicyAction(model, action, ++sequence);
@@ -249,24 +249,24 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var model = PlayerPolicyModel(job, new ObserveTransport(transport), level: 100, rotationProfile: CombatJobActionPolicy.Level100Rotation(job));
         var opener = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata,
-            shortCircuitAdmission: true, actionQueryProfile: model.EdenEnrageQueryProfile, gcdAware: true);
+            shortCircuitAdmission: true, actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true);
         Assert.That(opener, Is.Not.Null);
         AcceptPlayerPolicyAction(model, opener!, 71);
         model.Advance(.8, false);
         bool OnlyTargetWeave(CombatJobModelAction a) => a.Kind == "ability" && a.Key != buffKey;
 
         var heldForBurst = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata, OnlyTargetWeave,
-            shortCircuitAdmission: true, actionQueryProfile: model.EdenEnrageQueryProfile, gcdAware: true,
+            shortCircuitAdmission: true, actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true,
             partyBurst: (0f, 25f), targetLifetime: 120);
         Assert.That(heldForBurst?.Key, Is.Not.EqualTo(buffKey));
 
         var heldForSecondBoss = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata, OnlyTargetWeave,
-            shortCircuitAdmission: true, actionQueryProfile: model.EdenEnrageQueryProfile, gcdAware: true,
+            shortCircuitAdmission: true, actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true,
             partyBurst: (15f, 120f), secondTargetIn: 12);
         Assert.That(heldForSecondBoss?.Key, Is.Not.EqualTo(buffKey));
 
         var released = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata, OnlyTargetWeave,
-            shortCircuitAdmission: true, actionQueryProfile: model.EdenEnrageQueryProfile, gcdAware: true,
+            shortCircuitAdmission: true, actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true,
             partyBurst: (15f, 120f), targetLifetime: 120);
         Assert.That(released?.Key, Is.EqualTo(buffKey));
     }

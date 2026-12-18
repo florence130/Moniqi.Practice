@@ -28,7 +28,7 @@ public sealed partial class CombatJobModelBridge
         var execution=Guid.NewGuid();uint sequence=0;var started=false;
         try
         {
-            started=true;sequence=transport.Emit(source,new(input.Rule.ActionId,ActionType.Action,0,(ushort)input.Rule.ActionId,0,0,from.Rotation,from.Position,AnimationTarget:new GameObjectId{Id=input.Target.GameObjectId},Targets:[new(new GameObjectId{Id=input.Target.GameObjectId},[ActionEffectEntry.ActionMarker(input.Rule.ActionId)])],SourceSequence:NativeSequence(emitted,false)));
+            started=true;sequence=EmitInputEffect(origin, source,new(input.Rule.ActionId,ActionType.Action,0,(ushort)input.Rule.ActionId,0,0,from.Rotation,from.Position,AnimationTarget:new GameObjectId{Id=input.Target.GameObjectId},Targets:[new(new GameObjectId{Id=input.Target.GameObjectId},[ActionEffectEntry.ActionMarker(input.Rule.ActionId)])],SourceSequence:NativeSequence(emitted,false)));
             if(sequence==0)throw new InvalidOperationException("Vital native marker was not emitted.");
             var plan=native.ApplyVital(source,input.Target,input.Rule,instance,contract.GetProperty("remaining").GetDouble(),profile.Level,sequence,CalculateVital,()=>RetiredVital(instance));
             transport.Confirm(input.Target,sequence,0,plan.Health);
@@ -37,6 +37,17 @@ public sealed partial class CombatJobModelBridge
             var receipt=new CombatResolutionResult(execution,"applied",VitalReason,plan.NominalRecovery,plan.ActualRecovery,plan.BeforeHealth,plan.Health,sequence,true,CombatMaxHealthRules.Profile,"source-maxhp-reference-unvalidated",false,input.Rule.ActionId,source.EntityId,input.Target.EntityId,new Dictionary<string,decimal>{{"maximumBefore",plan.BeforeMaximum},{"maximumAfter",plan.Maximum}});
             ConfirmHealingFeedback(receipt,input.Target);completed(receipt);PublishConfirmedAction(p,receipt,false,false);ConfirmNativeInput(origin,p.GetProperty("applicationTime").GetDouble());
             if(plan.NominalRecovery>0&&transport is ICombatPeriodicTransport presentation)presentation.PresentPeriodicTick(input.Target,plan.NominalRecovery,true);return true;
+        }
+        catch(CombatVitalPreflightRejected rejection) when (sequence != 0)
+        {
+            // Only the release marker was sent. Retire the proposed effect and confirm unchanged HP once.
+            RetiredVital(instance);
+            if(!transport.TryRead(input.Target,out var unchanged,out _)||unchanged?.Health!=to.Health||unchanged.MaxHealth!=to.MaxHealth)throw;
+            transport.Confirm(input.Target,sequence,0,to.Health);
+            releasedSequences.Add(origin);
+            VitalReason=rejection.Message;
+            completed(new(execution,"rejected",VitalReason,GlobalSequence:sequence,ResponseEmissionStarted:true,FormulaRevision:CombatMaxHealthRules.Profile,ActionId:input.Rule.ActionId,SourceEntityId:source.EntityId,TargetEntityId:input.Target.EntityId));
+            return false;
         }
         catch(Exception error){completed(new(execution,started?"partial":"failed","Vital transition stopped without replay: "+error.Message,GlobalSequence:sequence,ResponseEmissionStarted:started,FormulaRevision:CombatMaxHealthRules.Profile,ActionId:input.Rule.ActionId,SourceEntityId:source.EntityId,TargetEntityId:input.Target.EntityId));throw;}
     }

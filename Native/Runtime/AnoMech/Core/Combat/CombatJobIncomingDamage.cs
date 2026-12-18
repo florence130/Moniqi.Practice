@@ -51,7 +51,8 @@ public sealed partial class CombatJobModelBridge
             }
             catch (Exception error) { Faulted = true; Failure = error.Message; throw; }
         }
-        if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||!groundPlacements.TryGetValue("LITURGY_OF_THE_BELL", out var placement))
+        if(!groundPlacements.TryGetValue("LITURGY_OF_THE_BELL", out var placement) ||
+            !GroundOwnerCurrent(placement) || !GroundResourceActive(placement))
         {IncomingDamageFeedbackReason="No living owner and confirmed ground instance are available.";return false;}
         var origin="incoming:"+receipt.ReceiptId.ToString("N");
         placement.IncomingOrigins.Add(origin);

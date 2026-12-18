@@ -33,6 +33,7 @@ public sealed class CombatComboHealingTests
             =>owned.PrepareComboBarrier(from,action,level,amount,crit,execution,out reason);
         public CombatHealerBarrierCommit CommitHealerBarrier(CombatNativeHealerBarrierPlan plan,CombatResolutionResult receipt)=>owned.CommitHealerBarrier(plan,receipt);
         public CombatShieldCopyAssessment AssessShieldCopy(CombatActorToken from,CombatActorToken to,uint action,int level)=>owned.AssessShieldCopy(from,to,action,level);
+        public CombatShieldCopyAssessment CommitShieldCopy(CombatActorToken from,CombatActorToken to,uint action,int level,Guid original)=>owned.CommitShieldCopy(from,to,action,level,original);
         public bool CanAttachHealingStatus(CombatActorToken from,CombatActorToken to,ushort status,out string reason)=>owned.CanAttachHealingStatus(from,to,status,out reason);
         public bool AttachHealingStatus(CombatActorToken from,CombatActorToken to,ushort status,float duration)=>owned.AttachHealingStatus(from,to,status,duration);
         public bool AddPeriodicStatus(CombatActorToken from,CombatActorToken to,ushort status,float duration)=>owned.AddPeriodicStatus(from,to,status,duration);
@@ -85,7 +86,7 @@ public sealed class CombatComboHealingTests
     }
     private void BeginCombo(bool complete=true,ushort native=0)
     {Press("KEEN_EDGE","start",native==0?(ushort)0:(ushort)(native-1));model.Advance(3);results.Clear();transport.Releases.Clear();Press("BRUTAL_SHELL","combo",native,complete);}
-    private uint Shield()=>owned.CaptureExactShields().Select(value=>JsonSerializer.SerializeToElement(value)).Single(r=>r.GetProperty("StatusId").GetUInt32()==1898).GetProperty("RemainingHp").GetUInt32();
+    private uint Shield(CombatActorToken? target=null)=>owned.CaptureExactShields().Select(value=>JsonSerializer.SerializeToElement(value)).Single(r=>r.GetProperty("StatusId").GetUInt32()==1898&&r.GetProperty("TargetEntityId").GetUInt32()==(target??source).EntityId).GetProperty("RemainingHp").GetUInt32();
     [TestCase(false)] [TestCase(true)]public void ComboDamageHealingAndNominalShieldShareOneReleaseAndFrozenCritical(bool critical)
     {
         if(critical){model.Dispose();Create(true);}BeginCombo();var before=actor.Health;var enemyBefore=enemyActor.Health;
@@ -151,23 +152,49 @@ public sealed class CombatComboHealingTests
         Assert.That(transport.Releases,Has.Count.EqualTo(1));Assert.That(transport.Releases.Single().SourceSequence,Is.EqualTo(62));
         Assert.That(Shield(),Is.GreaterThan(0));
     }
-    [Test]public void ShieldCopyIsExplicitlyUnsupportedAndReportsOriginalInstanceWithoutChangingEitherActor()
+    [Test]public void CorundumCopiesRemainingBalanceOnlyOnceAfterConfirmation()
     {
-        BeginCombo();model.Advance(1.071);var shield=Shield();var assessment=owned.AssessShieldCopy(source,recipient,25758,90);
-        Assert.That(assessment.State,Is.EqualTo("unsupported"));Assert.That(assessment.OriginalBarrierExecution,Is.Not.Null);
-        Assert.That(assessment.InitialHp,Is.EqualTo(shield));Assert.That(assessment.RemainingHp,Is.EqualTo(shield));
-        var before=other.Health;model.Advance(1);Press("HEART_OF_CORUNDUM","heart",healing:true,target:recipient);model.Advance(.621);
-        Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.ShieldCopyAssessment!.State,Is.EqualTo("unsupported"));
-        Assert.That(other.FindStatus(1898,actor.GameObjectId),Is.Null);Assert.That(Shield(),Is.EqualTo(shield));Assert.That(other.Health,Is.EqualTo(before));
-        Assert.That(other.FindStatus(2685,actor.GameObjectId),Is.Not.Null);
+        BeginCombo();model.Advance(1.071);var initial=Shield();HitShield(true);var remaining=Shield();
+        var assessment=owned.AssessShieldCopy(source,recipient,25758,90);
+        Assert.That(assessment.State,Is.EqualTo("ready"));Assert.That(assessment.InitialHp,Is.EqualTo(initial));
+        Assert.That(assessment.RemainingHp,Is.EqualTo(remaining));Assert.That(remaining,Is.LessThan(initial));
+        var before=other.Health;model.Advance(1);Press("HEART_OF_CORUNDUM","heart",healing:true,target:recipient);model.Advance(.619);
+        Assert.That(other.FindStatus(1898,actor.GameObjectId),Is.Null);model.Advance(.002);
+        Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.ShieldCopyAssessment!.State,Is.EqualTo("registered"));
+        Assert.That(other.FindStatus(2685,actor.GameObjectId),Is.Not.Null);Assert.That(other.Health,Is.EqualTo(before));
+        Assert.That(other.FindStatus(1898,actor.GameObjectId)!.RemainingTime,Is.EqualTo(30).Within(.01));
+        Assert.That(Shield(recipient),Is.EqualTo(remaining));Assert.That(Shield(),Is.EqualTo(remaining));
+        Assert.That(owned.TryPrepareShield(recipient,remaining,remaining,out var plan,out var reason),Is.True,reason);
+        owned.ShieldBroken+=receipt=>model.ObserveShieldBroken(receipt);
+        var execution=Guid.NewGuid();Assert.That(owned.ConsumeShield(execution,plan!,out reason),Is.True,reason);
+        owned.ConfirmShieldConsumption(execution,plan!);model.Advance(.1);
+        Assert.That(other.FindStatus(1898,actor.GameObjectId),Is.Null);Assert.That(Shield(),Is.EqualTo(remaining));
+        Assert.That(model.Resource("BRUTAL_SHELL"),Is.EqualTo(1));
     }
-    [Test]public void ShieldCopyAssessmentRejectsFarRecipientAndPreservesExistingRecipientShield()
+    [Test]public void FailedCorundumConfirmationLeavesOnlyTheOriginalShield()
     {
-        BeginCombo();model.Advance(1.071);other.Proxy!.SetPos(actor.Proxy!.Position+new Vector3(50,0,0),0);
-        Assert.That(owned.AssessShieldCopy(source,recipient,25758,90).Reason,Does.Contain("range"));other.Proxy.SetPos(actor.Proxy.Position+new Vector3(2,0,0),0);
+        BeginCombo();model.Advance(2);var amount=Shield();Press("HEART_OF_CORUNDUM","heart",healing:true,target:recipient);
+        transport.FailConfirmIndex=0;Assert.Throws<InvalidOperationException>(()=>model.Advance(.621));
+        Assert.That(other.FindStatus(1898,actor.GameObjectId),Is.Null);Assert.That(Shield(),Is.EqualTo(amount));
+    }
+    [TestCase(16161u,70)] [TestCase(25758u,100)]
+    public void CopyRequiresCurrentDonorAndPreservesOtherRecipientShields(uint action,int level)
+    {
+        BeginCombo();model.Advance(1.071);var amount=Shield();
+        Assert.That(owned.AssessShieldCopy(source,source,action,level).State,Is.EqualTo("unsupported"));
+        Assert.That(owned.AssessShieldCopy(source,recipient,action,67).State,Is.EqualTo("unsupported"));
+        other.Proxy!.SetPos(actor.Proxy!.Position+new Vector3(50,0,0),0);
+        Assert.That(owned.AssessShieldCopy(source,recipient,action,level).Reason,Does.Contain("range"));
+        other.Proxy.SetPos(actor.Proxy.Position+new Vector3(2,0,0),0);
         Assert.That(owned.RegisterExactShield(source,recipient,1457,7000,30,"Explicit recipient shield fixture",out var reason),Is.True,reason);
-        Assert.That(owned.AssessShieldCopy(source,recipient,25758,90).Reason,Does.Contain("preserved"));
-        Assert.That(other.FindStatus(1457,actor.GameObjectId),Is.Not.Null);
+        var donor=owned.AssessShieldCopy(source,recipient,action,level).OriginalBarrierExecution!.Value;
+        Assert.That(owned.CommitShieldCopy(source,recipient,action,level,Guid.NewGuid()).State,Is.EqualTo("rejected"));
+        Assert.That(owned.CommitShieldCopy(source,recipient,action,level,donor).State,Is.EqualTo("registered"));
+        Assert.That(owned.AssessShieldCopy(source,recipient,action,level).Reason,Does.Contain("preserved"));
+        Assert.That(owned.TryPrepareShield(recipient,amount+7000,amount,out var plan,out reason),Is.True,reason);
+        Assert.That(owned.ConsumeShield(Guid.NewGuid(),plan!,out reason),Is.True,reason);
+        Assert.That(other.FindStatus(1457,actor.GameObjectId),Is.Not.Null);Assert.That(other.FindStatus(1898,actor.GameObjectId),Is.Null);
+        Assert.That(Shield(),Is.EqualTo(amount));
     }
     private CombatResolutionResult HitShield(bool partial)
     {

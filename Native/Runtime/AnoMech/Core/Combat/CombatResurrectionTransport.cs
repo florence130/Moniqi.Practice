@@ -7,6 +7,7 @@ public interface ICombatResurrectionTransport
 {
  long? ReadResurrectionDeathRevision(CombatActorToken target);
  CombatResurrectionPlan? PrepareResurrection(CombatActorToken source,CombatActorToken target,CombatResurrectionRule rule,out string reason);
+ CombatConfirmedResurrection? SubmitResurrection(CombatResurrectionPlan plan,uint globalSequence);
  CombatConfirmedResurrection CommitResurrection(CombatResurrectionPlan plan,uint globalSequence);
  void AbandonResurrection(CombatResurrectionPlan plan);
  event Action<CombatConfirmedResurrection>? ResurrectionConfirmed;
@@ -20,53 +21,64 @@ public sealed partial class OwnedWorldCombatTransport:ICombatResurrectionTranspo
 {
  private sealed class ResurrectionBinding(CombatResurrectionPlan plan,CombatEffectLeaseIdentity lease,ICombatEffectOwnership native)
  {public CombatResurrectionPlan Plan=plan;public CombatEffectLeaseIdentity Lease=lease;public ICombatEffectOwnership Native=native;public SimStatus? Penalty,Immunity;public bool Retiring;public string? Failure;public long LifeRevision;public Action<uint>? ActionObserver;}
- private sealed record AttributeWindow(CombatActorToken Actor,long LifeRevision,double Start,double End,int Percent);
- private readonly List<AttributeWindow> resurrectionAttributes=[];
+ internal sealed record ResurrectionWindow(long LifeRevision,double Start,double End,int Percent);
+
  private readonly Dictionary<Guid,CombatResurrectionPlan> resurrectionPlans=[];
  private readonly Dictionary<CombatActorToken,ResurrectionBinding> resurrected=[];
  private readonly Dictionary<Guid,CombatConfirmedResurrection> resurrectionReceipts=[];
  public event Action<CombatConfirmedResurrection>? ResurrectionConfirmed;
- public long? ReadResurrectionDeathRevision(CombatActorToken target)=>TryRead(target,out var a,out _)&&a is{Alive:false,Health:0,PartyMember:true,LocalPlayer:false,Hostile:false}&&Get(target).Actor is SimPartyNpc npc&&npc.Dead?npc.LifeRevision:null;
+ public long? ReadResurrectionDeathRevision(CombatActorToken target)=>TryRead(target,out var a,out _)&&a is{Alive:false,Health:0,PartyMember:true,Hostile:false}&&Get(target).Actor is {Dead:true,ResurrectionPending:false} actor && actor is (SimPartyNpc or SimPlayer or SimNetworkPuppet) ? actor.LifeRevision:null;
  public void AbandonResurrection(CombatResurrectionPlan plan)=>resurrectionPlans.Remove(plan.ExecutionId);
- private bool CorpseCurrent(CombatResurrectionPlan plan)
- {if(!TryRead(plan.Source,out var source,out _)||source is not{Alive:true,Hostile:false}||!TryRead(plan.Target,out var target,out _)||target is not{Alive:false,Health:0,Hostile:false,PartyMember:true,LocalPlayer:false}||target.MaxHealth!=plan.MaxHealth)return false;var b=Get(plan.Target);return b.Actor is SimPartyNpc&&b.Actor.Dead&&b.Actor.LifeRevision==plan.DeathRevision&&b.Proxy.Mana==0&&b.Proxy.MaxMana==plan.MaxMana&&b.Proxy is ICombatLifeReadback read&&read.TryReadCombatLife(out var life)&&life.Mode==(byte)CharacterModes.Dead&&life.Health==0&&b.Proxy is ICombatStatusReadback statuses&&statuses.ReadCombatStatuses() is{Count:0}&&!b.Actor.ActiveStatuses.Any()&&Census(plan.Target,null,out _,true);}
+ private bool CorpseCurrent(CombatResurrectionPlan plan,bool delivered=false)
+ {if(!TryRead(plan.Source,out var source,out _)||source is not{Hostile:false}||(!delivered&&!source.Alive)||!TryRead(plan.Target,out var target,out _)||target is not{Alive:false,Health:0,Hostile:false,PartyMember:true}||target.MaxHealth!=plan.MaxHealth)return false;var b=Get(plan.Target);return b.Actor is (SimPartyNpc or SimPlayer or SimNetworkPuppet)&&!b.Actor.ResurrectionPending&&b.Actor.Dead&&b.Actor.LifeRevision==plan.DeathRevision&&b.Proxy.Mana==0&&b.Proxy.MaxMana==plan.MaxMana&&b.Proxy is ICombatLifeReadback read&&read.TryReadCombatLife(out var life)&&life.Mode==(byte)CharacterModes.Dead&&life.Health==0&&b.Proxy is ICombatStatusReadback statuses&&statuses.ReadCombatStatuses() is{Count:0}&&!b.Actor.ActiveStatuses.Any()&&Census(plan.Target,null,out _,true);}
  public CombatResurrectionPlan? PrepareResurrection(CombatActorToken source,CombatActorToken target,CombatResurrectionRule rule,out string reason)
  {
-  reason="Resurrection requires the exact dead owned party NPC; local-player offer/acceptance is not implemented.";
-  if(resurrectionPlans.Count>=4096||resurrectionReceipts.Count>=8192||resurrectionAttributes.Count>=8192||!Ready||source==target||!TryRead(source,out var caster,out _)||caster is not{Alive:true,Hostile:false}||!TryRead(target,out var corpse,out _)||corpse is not{Alive:false,Health:0,Hostile:false,PartyMember:true,LocalPlayer:false,MaxHealth:>0})return null;
+  reason="Resurrection requires the selected dead party member without a pending offer.";
+  if(resurrectionPlans.Count>=4096||resurrectionReceipts.Count>=8192||!Ready||source==target||!TryRead(source,out var caster,out _)||caster is not{Alive:true,Hostile:false}||!TryRead(target,out var corpse,out _)||corpse is not{Alive:false,Health:0,Hostile:false,PartyMember:true,MaxHealth:>0})return null;
   var b=Get(target);var d=CombatResurrectionRules.Embedded.Data;
-  if(b.Proxy is not ICombatLifeReadback lifeReader||!lifeReader.TryReadCombatLife(out var life)||life.Mode!=(byte)CharacterModes.Dead||!Census(target,null,out reason,true)){reason="Corpse native death mode or exact shield context is not confirmed: "+reason;return null;}
-  if(b.Actor is not SimPartyNpc||!b.Actor.Dead||b.Proxy.Mana!=0||b.Proxy.MaxMana==0||b.Proxy is not ICombatEffectOwnership||b.Proxy is not ICombatStatusReadback read||read.ReadCombatStatuses() is not{} rows)return null;
+  if(b.Actor.ResurrectionWindows.Count>=8192||b.Proxy is not ICombatLifeReadback lifeReader||!lifeReader.TryReadCombatLife(out var life)||life.Mode!=(byte)CharacterModes.Dead||!Census(target,null,out reason,true)){reason="Corpse native death mode or exact shield context is not confirmed: "+reason;return null;}
+  if(b.Actor is not (SimPartyNpc or SimPlayer or SimNetworkPuppet)||b.Actor.ResurrectionPending||!b.Actor.Dead){reason="Death or offer state changed before resurrection.";return null;}
+  if(b.Proxy.Mana!=0||b.Proxy.MaxMana==0){reason=$"Unconfirmed corpse mana {b.Proxy.Mana}/{b.Proxy.MaxMana}.";return null;}
+  if(b.Proxy is not ICombatEffectOwnership||b.Proxy is not ICombatStatusReadback read||read.ReadCombatStatuses() is not{} rows){reason="Corpse native status readback or effect ownership is unavailable.";return null;}
   if(resurrected.ContainsKey(target)||rows.Count!=0||b.Actor.ActiveStatuses.Any()){reason="A corpse with unresolved native/logical status ownership is preserved.";return null;}
   var casterJob=CombatJobCatalog.Find(Get(source).Proxy.ClassJob)?.Key;
-  if(casterJob==null||CombatResurrectionRules.Embedded.Find(casterJob,rule.ActionId,rule.MinimumLevel)!=rule){reason="Resurrection source action/job/level does not match its reviewed rule.";return null;}
+  if(casterJob==null||CombatResurrectionRules.Embedded.Find(casterJob,rule.ActionId,Get(source).Proxy.Level)!=rule){reason="Resurrection source action/job/level does not match its reviewed rule.";return null;}
   var penalty=b.Actor.LastDeathStatuses.Any(s=>s==d.WeaknessStatus||s==d.BrinkStatus)?d.BrinkStatus:d.WeaknessStatus;
   var plan=new CombatResurrectionPlan(Guid.NewGuid(),source,target,rule.ActionId,b.Actor.LifeRevision,Math.Max(1,(uint)((ulong)b.Proxy.MaxHealth*(uint)d.HealthPercent/100)),(uint)((ulong)b.Proxy.MaxMana*(uint)d.ManaPercent/100),b.Proxy.MaxHealth,b.Proxy.MaxMana,penalty,d.Profile);
   if(resurrectionPlans.Values.Any(p=>p.Target==target&&p.DeathRevision==plan.DeathRevision)){reason="This exact corpse already has a pending application.";return null;}
-  resurrectionPlans.Add(plan.ExecutionId,plan);reason="Exact owned NPC corpse prepared under explicitly uncalibrated immediate reference acceptance.";return plan;
+  resurrectionPlans.Add(plan.ExecutionId,plan);reason="Owned party member ready for a resurrection offer.";return plan;
  }
  public CombatConfirmedResurrection CommitResurrection(CombatResurrectionPlan plan,uint globalSequence)
  {
   if(globalSequence==0||!resurrectionPlans.Remove(plan.ExecutionId,out var stored)||!ReferenceEquals(plan,stored)||!CorpseCurrent(plan))throw new InvalidOperationException("Resurrection confirmation lost its exact corpse/revision/maximum; no mutation or replay");
+  if(Get(plan.Target).Actor is not SimPartyNpc)throw new InvalidOperationException("Player resurrection requires explicit acceptance");
+  return FinishResurrection(plan,globalSequence,null);
+ }
+ private CombatConfirmedResurrection FinishResurrection(CombatResurrectionPlan plan,uint globalSequence,System.Numerics.Vector3? location)
+ {
   var b=Get(plan.Target);var native=(ICombatEffectOwnership)b.Proxy;var lease=new CombatEffectLeaseIdentity(worldId,generation(),plan.Target.InstanceId,plan.ExecutionId,plan.Target.EntityId,plan.Target.GameObjectId,"source-resurrection-reference");
   if(!native.AcquireEffectOwnership(lease,globalSequence,out var reason))throw new InvalidOperationException(reason);
   var owned=new ResurrectionBinding(plan,lease,native);resurrected.Add(plan.Target,owned);b.Actor.RegisterLifeCleanup(owned,()=>RetireResurrection(plan.Target,owned));
   owned.ActionObserver=action=>{try{ValidateResurrection(plan.Target,owned);ObserveResurrectedAction(plan.Target,action);}catch(Exception error){MarkResurrectionUncertain(plan.Target,error.Message);throw;}};b.Actor.ActionBegan+=owned.ActionObserver;
   try{
    if(!native.BeginEffectMutation(lease,out reason))throw new InvalidOperationException(reason);
-   b.Actor.AcceptOwnedNpcResurrection(plan.DeathRevision,plan.Health,plan.Mana);owned.LifeRevision=b.Actor.LifeRevision;
+   if(location.HasValue && b.Actor is not SimNetworkPuppet)b.Actor.SetPosition(location.Value);
+   b.Actor.AcceptOwnedResurrection(plan.DeathRevision,plan.Health,plan.Mana);owned.LifeRevision=b.Actor.LifeRevision;
+   if(location.HasValue && b.Actor is SimNetworkPuppet peer)peer.TeleportTo(new(location.Value,peer.Rotation));
    var d=CombatResurrectionRules.Embedded.Data;var provider=Get(plan.Source).Actor.GameObjectId;
    owned.Penalty=b.Actor.AddStatus(plan.WeaknessStatusId,d.WeaknessSeconds,1,true,provider,broadcastAddEvent:false)??throw new InvalidOperationException("Resurrection penalty status could not attach");
    owned.Immunity=b.Actor.AddStatus(d.TranscendentStatus,d.TranscendentSeconds,1,true,provider,broadcastAddEvent:false)??throw new InvalidOperationException("Resurrection immunity status could not attach");
+   b.Actor.ResurrectionProtection=owned.Immunity;
    var primary=100-(plan.WeaknessStatusId==d.BrinkStatus?d.BrinkReductionPercent:d.WeaknessReductionPercent);
-   var window=new AttributeWindow(plan.Target,owned.LifeRevision,world.Events.Elapsed,world.Events.Elapsed+d.WeaknessSeconds,primary);resurrectionAttributes.Add(window);
-   owned.Penalty.Ended+=_=>{var i=resurrectionAttributes.IndexOf(window);if(i>=0)resurrectionAttributes[i]=window with{End=Math.Min(window.End,world.Events.Elapsed)};ResurrectionStatusEnded(plan.Target,owned);};owned.Immunity.Ended+=_=>ResurrectionStatusEnded(plan.Target,owned);
+   var resurrectionAttributes=b.Actor.ResurrectionWindows;var window=new ResurrectionWindow(owned.LifeRevision,world.Events.Elapsed,world.Events.Elapsed+d.WeaknessSeconds,primary);resurrectionAttributes.Add(window);
+   owned.Penalty.Ended+=_=>{var i=resurrectionAttributes.IndexOf(window);if(i>=0)resurrectionAttributes[i]=window with{End=Math.Min(window.End,world.Events.Elapsed)};ResurrectionStatusEnded(plan.Target,owned);};owned.Immunity.Ended+=status=>{if(ReferenceEquals(b.Actor.ResurrectionProtection,status))b.Actor.ResurrectionProtection=null;ResurrectionStatusEnded(plan.Target,owned);};
    b.Actor.FlushPendingStatuses();ValidateResurrection(plan.Target,owned);
    if(b.Proxy is not ICombatLifeReadback accepted||!accepted.TryReadCombatLife(out var life)||life.Mode!=(byte)CharacterModes.Normal||life.Health!=plan.Health||life.Mana!=plan.Mana)throw new InvalidOperationException("Native resurrection did not confirm the original actor normal mode and accepted HP/MP");
    Confirm(plan.Target,globalSequence,0,plan.Health);
    if(!TryRead(plan.Target,out var after,out _)||after is not{Alive:true}||after.Health!=plan.Health||after.MaxHealth!=plan.MaxHealth||b.Proxy.Mana!=plan.Mana||b.Proxy.MaxMana!=plan.MaxMana)throw new InvalidOperationException("Resurrection final indexed HP/MP/max readback differs from accepted reference state");
-   var receipt=new CombatConfirmedResurrection(plan.ExecutionId,plan.Source,plan.Target,plan.ActionId,globalSequence,plan.DeathRevision,owned.LifeRevision,plan.Health,plan.Mana,plan.MaxHealth,plan.MaxMana,plan.WeaknessStatusId,world.Events.Elapsed,plan.Profile);resurrectionReceipts.Add(receipt.ExecutionId,receipt);ResurrectionConfirmed?.Invoke(receipt);return receipt;
-  }catch(Exception error){owned.Failure=error.Message;native.FailEffectOwnership(lease,error.Message);throw;}
+   ResurrectionPresentation.PlayRise(b.Actor, probe => world.Events.Add(.2f, probe));
+   var receipt=new CombatConfirmedResurrection(plan.ExecutionId,plan.Source,plan.Target,plan.ActionId,globalSequence,plan.DeathRevision,owned.LifeRevision,plan.Health,plan.Mana,plan.MaxHealth,plan.MaxMana,plan.WeaknessStatusId,world.Events.Elapsed,plan.Profile);resurrectionReceipts.Add(receipt.ExecutionId,receipt);b.Actor.ConfirmedResurrectionLife=owned.LifeRevision;ResurrectionConfirmed?.Invoke(receipt);return receipt;
+  }catch(Exception error){b.Actor.ConfirmedResurrectionLife=null;owned.Failure=error.Message;native.FailEffectOwnership(lease,error.Message);throw;}
  }
  private void ValidateResurrection(CombatActorToken target,ResurrectionBinding owned)
  {
@@ -98,13 +110,13 @@ public sealed partial class OwnedWorldCombatTransport:ICombatResurrectionTranspo
  }
  public bool ResurrectionOwnershipPending(CombatActorToken actor)=>resurrected.ContainsKey(actor);
  public bool TryReadResurrectionMana(CombatActorToken actor,out uint mana,out long lifeRevision)
- {mana=0;lifeRevision=0;if(!TryRead(actor,out var alive,out _)||alive is not{Alive:true,PartyMember:true,LocalPlayer:false})return false;var b=Get(actor);if(!resurrectionReceipts.Values.Any(r=>r.Target==actor&&r.LifeRevision==b.Actor.LifeRevision))return false;if(resurrected.TryGetValue(actor,out var owned))ValidateResurrection(actor,owned);mana=b.Proxy.Mana;lifeRevision=b.Actor.LifeRevision;return mana<=b.Proxy.MaxMana;}
+ {mana=0;lifeRevision=0;if(!TryRead(actor,out var alive,out _)||alive is not{Alive:true,PartyMember:true})return false;var b=Get(actor);if(b.Actor.ConfirmedResurrectionLife!=b.Actor.LifeRevision)return false;if(resurrected.TryGetValue(actor,out var owned))ValidateResurrection(actor,owned);mana=b.Proxy.Mana;lifeRevision=b.Actor.LifeRevision;return mana<=b.Proxy.MaxMana;}
  public bool ResurrectionCurrent(CombatConfirmedResurrection receipt)
- {if(!resurrectionReceipts.TryGetValue(receipt.ExecutionId,out var actual)||actual!=receipt||!TryRead(receipt.Target,out var actor,out _)||actor is not{Alive:true})return false;var b=Get(receipt.Target);return b.Actor.LifeRevision==receipt.LifeRevision&&b.Proxy.Mana==receipt.Mana&&b.Proxy.Health==receipt.Health;}
+ {if(!resurrectionReceipts.TryGetValue(receipt.ExecutionId,out var actual)||actual!=receipt||!TryRead(receipt.Target,out var actor,out _)||actor is not{Alive:true})return false;var b=Get(receipt.Target);return b.Actor.ConfirmedResurrectionLife==receipt.LifeRevision&&b.Actor.LifeRevision==receipt.LifeRevision&&b.Proxy.Mana==receipt.Mana&&b.Proxy.Health==receipt.Health;}
  public CombatNumericProfile ProjectResurrectionAttributes(CombatActorToken actor,CombatNumericProfile original,out int primaryPercent,double? snapshotWorldTime=null)
- {primaryPercent=100;var b=Get(actor);if(resurrected.TryGetValue(actor,out var owned))ValidateResurrection(actor,owned);var time=snapshotWorldTime??world.Events.Elapsed;if(!double.IsFinite(time)||time>world.Events.Elapsed+.001)throw new InvalidOperationException("Primary-attribute snapshot time is outside its observed world clock");var windows=resurrectionAttributes.Where(w=>w.Actor==actor&&(snapshotWorldTime!=null||w.LifeRevision==b.Actor.LifeRevision)&&time>=w.Start&&time<w.End).ToArray();if(windows.Length>1)throw new InvalidOperationException("Overlapping resurrection attribute ownership is unresolved");if(windows.Length==0)return original;primaryPercent=windows[0].Percent;return original with{MainStat=Math.Max(1,(int)((long)original.MainStat*primaryPercent/100)),Source=original.Source+"; owned resurrection primary-attribute penalty"};}
+ {primaryPercent=100;var b=Get(actor);if(resurrected.TryGetValue(actor,out var owned))ValidateResurrection(actor,owned);var time=snapshotWorldTime??world.Events.Elapsed;if(!double.IsFinite(time)||time>world.Events.Elapsed+.001)throw new InvalidOperationException("Primary-attribute snapshot time is outside its observed world clock");var windows=b.Actor.ResurrectionWindows.Where(w=>(snapshotWorldTime!=null||w.LifeRevision==b.Actor.LifeRevision)&&time>=w.Start&&time<w.End).ToArray();if(windows.Length>1)throw new InvalidOperationException("Overlapping resurrection attribute ownership is unresolved");if(windows.Length==0)return original;primaryPercent=windows[0].Percent;return original with{MainStat=Math.Max(1,(int)((long)original.MainStat*primaryPercent/100)),Source=original.Source+"; owned resurrection primary-attribute penalty"};}
  public void ObserveResurrectedAction(CombatActorToken actor,uint actionId)
- {if(actionId==0||!resurrected.TryGetValue(actor,out var owned)||owned.Immunity is not{IsActive:true})return;ValidateResurrection(actor,owned);owned.Immunity.Despawn();}
+ {if(actionId==0||!resurrected.TryGetValue(actor,out var owned)||owned.Immunity is not{IsActive:true})return;ValidateResurrection(actor,owned);}
  private bool ResurrectionImmune(CombatActorToken actor)=>resurrected.TryGetValue(actor,out var owner)&&owner.Immunity is{IsActive:true};
  private bool TryPrepareResurrectionPrevention(CombatActorToken actor,uint amount,CombatLethalProtectionApplicability applicability,out CombatDeathDamageQuote? quote,out string reason)
  {

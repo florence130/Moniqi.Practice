@@ -9,7 +9,12 @@ namespace AnoMech.Multiplayer;
 
 // What the host's sim sent its own game client in one frame, in order, for every peer to play on
 // its own (PacketRecorder, PacketReplay).
-public sealed record GamePacketsMessage(List<GamePacket> Packets) : MpMessage, IHostOnlyMessage;
+public sealed record GamePacketsMessage(List<GamePacket> Packets, RoomEvents? Events = null) : MpMessage, IHostOnlyMessage
+{
+    public System.Guid Pull { get; init; }
+    public float HostTime { get; init; }
+}
+public sealed record RoomEvents(System.Guid Pull, int Last, string[] Lines);
 
 // An actor as every client can find it: a party seat, the receiving client's own player, or an
 // actor the host spawned, by its entity id on the host. Never a party member's entity id, which
@@ -33,6 +38,8 @@ internal static class PacketActor
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "k")]
 [JsonDerivedType(typeof(SpawnNpcPacket), "npc")]
+[JsonDerivedType(typeof(ShadowChargesPacket), "shadowCharges")]
+[JsonDerivedType(typeof(GroundFieldPacket), "field")]
 [JsonDerivedType(typeof(SpawnObjPacket), "obj")]
 [JsonDerivedType(typeof(DespawnPacket), "despawn")]
 [JsonDerivedType(typeof(SetPosPacket), "setPos")]
@@ -40,6 +47,7 @@ internal static class PacketActor
 [JsonDerivedType(typeof(NpcKnockbackPacket), "npcKnockback")]
 [JsonDerivedType(typeof(CastPacket), "cast")]
 [JsonDerivedType(typeof(EffectPacket), "effect")]
+[JsonDerivedType(typeof(DirectDamageTextPacket), "damageText")]
 [JsonDerivedType(typeof(EffectResultPacket), "effectResult")]
 [JsonDerivedType(typeof(ControlPacket), "control")]
 [JsonDerivedType(typeof(ControlTargetPacket), "controlTarget")]
@@ -49,6 +57,8 @@ internal static class PacketActor
 [JsonDerivedType(typeof(DirectorUpdatePacket), "director")]
 [JsonDerivedType(typeof(DirectorDataPacket), "directorData")]
 [JsonDerivedType(typeof(CommencePacket), "commence")]
+[JsonDerivedType(typeof(SpeechPacket), "speech")]
+[JsonDerivedType(typeof(LinkedTimelinesPacket), "timelines")]
 [JsonDerivedType(typeof(HatersPacket), "haters")]
 [JsonDerivedType(typeof(WeatherPacket), "weather")]
 [JsonDerivedType(typeof(AfflictionsPacket), "afflictions")]
@@ -57,14 +67,23 @@ public abstract record GamePacket
     // The seat whose own client showed this already, its player's own action: that client skips it.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PartyRole? ShownBy { get; init; }
+    // Only a cue the host issued against a ready NPC asks for its local model.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RequiresModel { get; init; }
 }
 
 // Positions and rotations are world space, as the natives take them.
 public sealed record SpawnNpcPacket(
     uint Actor, uint BNpcBaseId, uint NameId, byte Level, bool Targetable, EnemyListMode EnemyList, SpawnVisibility Visibility,
     uint ModelCharaId, byte? InitialModeAttributeFlags, uint? DisplayFlags, bool Engaged, uint LayoutId, bool IsHostile,
-    float X, float Y, float Z, float Rotation, byte ModelState, byte ModelScale, NpcAppearance? Appearance, List<SpawnStatus>? Statuses)
+    float X, float Y, float Z, float Rotation, byte ModelState, byte ModelScale, NpcAppearance? Appearance, List<SpawnStatus>? Statuses,
+    uint PetOwner = 0, uint PetRow = 0, uint? MaxHealth = null, uint? InitialHealth = null,
+    bool ProtectWithParty = false, byte? BattalionOverride = null)
     : GamePacket;
+
+// Row zero retires exactly one confirmed placement.
+public sealed record ShadowChargesPacket(uint Owner, int Charges) : GamePacket;
+public sealed record GroundFieldPacket(uint Id, uint Row, float X = 0, float Y = 0, float Z = 0) : GamePacket;
 
 public sealed record SpawnObjPacket(
     uint Actor, uint EObjId, sbyte ObjectIndex, byte TargetableStatus, bool Hidden, uint EntityId, uint LayoutId, uint EventId,
@@ -86,11 +105,12 @@ public sealed record CastPacket(
 // Sequence is the host's global one, which its EffectResults name.
 public sealed record EffectPacket(
     uint Actor, uint Sequence, uint ActionId, ActionType ActionType, float AnimationLock, ushort SpellId, byte AnimationVariation,
-    byte Flags, float Rotation, float X, float Y, float Z, uint AnimationTarget, List<EffectTargetPacket>? Targets, uint Ballista) : GamePacket;
+    byte Flags, float Rotation, float X, float Y, float Z, uint AnimationTarget, List<EffectTargetPacket>? Targets, uint Ballista, ushort OwnerInput = 0, uint IssuedAction = 0) : GamePacket;
 
 public sealed record EffectTargetPacket(uint Target, List<ActionEffectEntry>? Effects);
 
 // Health is on the host's scale, MaxHealth that actor's maximum on the host.
+public sealed record DirectDamageTextPacket(uint Actor, uint Target, uint ActionId, uint Amount, byte Flags) : GamePacket;
 public sealed record EffectResultPacket(uint Actor, uint Sequence, byte TargetIndex, uint Health, uint MaxHealth) : GamePacket;
 
 // An argument that names an actor goes as ArgActor, at Args[ArgIndex]. OwnerOnly: an ActorControlSelf
@@ -112,6 +132,13 @@ public sealed record DirectorUpdatePacket(uint Category, uint Arg1, uint Arg2, u
 public sealed record DirectorDataPacket(byte Sequence, byte Unknown, byte[] Data) : GamePacket;
 
 public sealed record CommencePacket : GamePacket;
+
+public enum SpeechKind : byte { Voice, Yell, Balloon, BattleTalk }
+public sealed record SpeechPacket(SpeechKind Kind, uint Actor, uint Row, uint Name = 0,
+    bool Resident = false, float Duration = 0, byte Style = 0) : GamePacket;
+public sealed record TimelineTrack(uint Actor, ushort Timeline);
+public sealed record LinkedTimelinesPacket(uint RequiredModel, float Start, float LatestStart,
+    List<TimelineTrack> Tracks) : GamePacket;
 
 public sealed record HatersPacket(List<HaterPacket> Haters) : GamePacket;
 

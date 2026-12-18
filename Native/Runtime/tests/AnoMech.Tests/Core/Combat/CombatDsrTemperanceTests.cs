@@ -218,7 +218,7 @@ public sealed class CombatDsrTemperanceTests
             var death = actor.LifeRevision;
             var health = Math.Max(1u, actor.Proxy.MaxHealth / 5);
             var mana = actor.Proxy.MaxMana / 5;
-            actor.AcceptOwnedNpcResurrection(death, health, mana);
+            actor.AcceptOwnedResurrection(death, health, mana);
             Assert.That(actor.Dead, Is.False); Assert.That(actor.LifeRevision, Is.GreaterThan(death));
             Assert.That(actor.Proxy.Health, Is.EqualTo(health)); Assert.That(actor.Proxy.Mana, Is.EqualTo(mana)); Step(6);
             Assert.That(Status(recipient), Is.Null); Assert.That(Status(caster), Is.Not.Null);

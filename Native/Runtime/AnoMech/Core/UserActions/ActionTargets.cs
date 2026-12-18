@@ -22,7 +22,11 @@ internal static class ActionTargets
                 if (target != null && !ReferenceEquals(target, ctx.Caster) && action.CanTargetParty) return [target];
                 return action.CanTargetSelf ? [ctx.Caster] : [];
             case CastType.Circle:
-                return members.Where(m => InRange(ctx.Caster, m, action.EffectRange)).ToList();
+                var targets = members.Where(m => InRange(ctx.Caster, m, action.EffectRange)).ToList();
+                if (action.ActionCategory == 9 && Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.RescueRecipient is { IsCurrent: true, Actor: { IsActive: true } ally } &&
+                    ally.IsAlive() && !targets.Contains(ally) && InRange(ctx.Caster, ally, action.EffectRange))
+                    targets.Add(ally);
+                return targets;
             default:
                 Plugin.Log.Warning($"ActionTargets: action {ctx.ActionId} has unsupported CastType {action.CastType}; applied to the caster only");
                 return [ctx.Caster];

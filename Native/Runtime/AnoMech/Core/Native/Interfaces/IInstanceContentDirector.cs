@@ -23,3 +23,10 @@ public interface IInstanceContentDirector
 
     void Commence();
 }
+
+// Optional capture at the presentation boundary. Neither callback settles a hit.
+internal interface IEncounterPresentationRecorder
+{
+    void RecordVoice(uint speaker, uint row);
+    void LinkedTimelines(uint requiredModel, float start, float latestStart, System.Action submit);
+}

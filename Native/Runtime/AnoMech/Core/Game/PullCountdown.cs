@@ -1,7 +1,5 @@
 using System;
-using System.Numerics;
-using System.Linq;
-using Dalamud.Bindings.ImGui;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Core.SimObjects;
 
@@ -11,12 +9,10 @@ internal static class PullCountdown
 {
     internal const int Seconds = 15;
 
-    private static readonly string[] Labels = Enumerable.Range(0, Seconds + 1).Select(n => $"距离开战还有 {n} 秒。").ToArray();
-
     internal static float FrameStep(Game game, float frame, float cap) =>
         game.Mode == SessionMode.Local && !game.Paused && game.ActiveScenario != null &&
         game.LastRun is { Ended: false, OpeningCountdownDue: float due }
-            ? OpeningStep(frame, cap, due - game.Events.Elapsed, game.EventTimeScale)
+            ? OpeningStep(frame, cap, due - game.Events.Elapsed, game.ClockRate)
             : Math.Min(frame, cap);
 
     // Recover loading time only up to the pull boundary. Combat keeps the normal stall guard.
@@ -27,32 +23,63 @@ internal static class PullCountdown
     internal static int DisplaySeconds(float remaining) =>
         remaining > 0 && remaining <= Seconds ? (int)MathF.Ceiling(remaining) : 0;
 
-    internal static void Draw()
+    internal sealed class Cues
+    {
+        private object? run;
+        private int last;
+        internal int Observe(object? session, float? remaining)
+        {
+            if (!ReferenceEquals(run, session) || remaining == null)
+            {
+                run = session;
+                last = Seconds + 1;
+            }
+            if (session == null || !remaining.HasValue || !float.IsFinite(remaining.Value) || remaining > Seconds) return -1;
+            int value = DisplaySeconds(remaining.Value);
+            if (value >= last) return -1;
+            bool observed = last <= Seconds;
+            last = value;
+            if (value == 0 && (!observed || remaining < -1.5f)) return -1;
+            return value is Seconds or 10 or <= 5 ? value : -1;
+        }
+    }
+
+    private static readonly Cues Boundaries = new();
+
+    internal static float? Remaining(Game game)
+    {
+        if (game.Opening is { } opening) return opening.Remaining;
+        if (game.ActiveScenario == null || game.LastRun is not { Ended: false, Paused: false } session) return null;
+        if (session.Interactive && !session.Scenario.IncludesPullCountdown)
+            return game.Events.Elapsed < 1.5f ? -game.Events.Elapsed : null; // Carry zero across the handoff.
+        return session.Mode == SessionMode.Peer ? Plugin.Multiplayer?.PeerCountdownRemaining()
+            : session.OpeningCountdownDue - game.Events.Elapsed;
+    }
+
+    internal static void Tick()
     {
         var game = Plugin.Game;
-        if (game?.ActiveScenario == null || game.LastRun is not { Ended: false } session) return;
-        var remaining = session.Mode == SessionMode.Peer
-            ? Plugin.Multiplayer?.PeerCountdownRemaining() : session.OpeningCountdownDue - game.Events.Elapsed;
-        var seconds = DisplaySeconds(remaining ?? 0);
-        if (seconds == 0) return;
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + new Vector2(viewport.Size.X * .5f, viewport.Size.Y * .22f),
-            ImGuiCond.Always, new Vector2(.5f, .5f));
-        var visible = ImGui.Begin("##MoniqiPullCountdown", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs
-            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing
-            | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.AlwaysAutoResize);
-        try
-        {
-            if (visible) ImGui.TextColored(new Vector4(1f, .88f, .55f, 1f), Labels[seconds]);
-        }
-        finally { ImGui.End(); }
+        var owner = game.Opening?.Parameters.Scenario ?? game.ActiveScenario;
+        var remaining = Remaining(game);
+        Natives.PullCountdown?.Tick(owner, remaining, Boundaries.Observe(owner, remaining));
     }
+
+    internal static void Stop()
+    {
+        Boundaries.Observe(null, null);
+        Natives.PullCountdown?.Stop();
+    }
+
+    internal static bool PlayerInitiated(SimWorld world) =>
+        ReferenceEquals(Plugin.Game?.World, world) && Plugin.Game.LastRun is { Interactive: true, Ended: false };
 
     internal static float Start(SimWorld world, Action<float, Action> schedule)
     {
         var due = world.Events.Elapsed + Seconds;
         var game = Plugin.Game;
-        var live = game?.World == world && game.ActiveScenario is DragonsongRun && game.LastRun != null;
+        var live = game?.World == world &&
+            game.ActiveScenario is DragonsongRun or Multiplayer.RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario &&
+            game.LastRun != null;
         if (live) game!.LastRun!.OpeningCountdownDue = due;
         void Announce(int remaining)
         {

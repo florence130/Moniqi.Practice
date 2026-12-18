@@ -4,15 +4,25 @@ namespace AnoMech.Multiplayer;
 
 public sealed partial class MultiplayerManager
 {
-    // Both Dragonsong room variants start at event time zero. Peers skip Scenario.Run,
-    // so late joins read the synchronized clock instead of replaying announcements.
+    internal static float? CountdownDeadline(RunClockState clock, float poseLead)
+    {
+        if (clock.CountdownDue is not > 0 || !float.IsFinite(clock.EventClock) ||
+            clock.CountdownDue > clock.EventClock + PullCountdown.Seconds + .25f ||
+            clock.CountdownDue <= clock.EventClock) return null;
+        return clock.CountdownDue + poseLead;
+    }
+
+    private static void ApplyCountdown(RunClockState clock, float poseLead)
+    {
+        // A delayed pull can start after the first clock. Lock the first valid deadline against jitter.
+        if (Plugin.Game.LastRun is { Mode: SessionMode.Peer, Ended: false } session)
+            session.OpeningCountdownDue ??= CountdownDeadline(clock, poseLead);
+    }
+
     internal float? PeerCountdownRemaining()
     {
         if (!PeerInRun || !peerRunStarted || peerRunStartPending || !eventClockSynced ||
-            hostClockAtStart is not { } clock || Plugin.Game.ActiveScenario is not RoomDragonsongRun { BlockIndex: 0 } ||
-            Plugin.Game.LastRun is not { Ended: false } session) return null;
-        // Freeze the pose correction for this run so ping jitter cannot replay a second.
-        session.OpeningCountdownDue ??= PullCountdown.Seconds + HostClockTarget(clock, hostClockReceivedAt).PoseLead;
-        return System.Math.Min(PullCountdown.Seconds, session.OpeningCountdownDue.Value - Plugin.Game.Events.Elapsed);
+            Plugin.Game.LastRun is not { Ended: false, OpeningCountdownDue: float due }) return null;
+        return System.Math.Min(PullCountdown.Seconds, due - Plugin.Game.Events.Elapsed);
     }
 }

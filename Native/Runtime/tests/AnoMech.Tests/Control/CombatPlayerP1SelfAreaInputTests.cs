@@ -65,6 +65,40 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [Test]
+    public void DragoonConfirmsComboOnceBeforeTheActualHit()
+    {
+        var model = PrepareP1AreaPlayer("DRG", selectedDsr90: true);
+        try
+        {
+            model.BossModWindow = new(Phase: "P1");
+            boss.SetPosition(new Vector3(1, 0, 0));
+            var action = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 75, boss.GameObjectId.Id, SourceSequence: 411);
+            var hp = boss.Health;
+            Assert.That(runtime.BeginPlayerModelInput(action, true, () => { }), Is.True);
+            Assert.That(runtime.CompletePlayerModelInput(action, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Owned),
+                typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime)?.ToString());
+            var packets = fake.BattleCharas.ActionEffects;
+            Assert.That(packets.Count(e => e.Effect.SourceSequence == 411), Is.EqualTo(1));
+            Assert.That(boss.Health, Is.EqualTo(hp));
+            model.Advance(1, false);
+            Assert.That(boss.Health, Is.LessThan(hp));
+            Assert.That(packets.Count(e => e.Effect.SourceSequence == 411), Is.EqualTo(1));
+            Assert.That(packets.Where(e => e.Effect.ActionId == 75).SelectMany(e => e.Effect.Targets ?? [])
+                .SelectMany(t => t.Effects ?? []).Count(e => e.Type == ActionEffectEntry.ActionMarkerType), Is.EqualTo(1));
+            model.Advance(1.55, false);
+            var second = action with { ActionId = 87, SourceSequence = 412 };
+            Assert.That(runtime.BeginPlayerModelInput(second, true, () => { }), Is.True);
+            Assert.That(runtime.CompletePlayerModelInput(second, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            var marker = packets.Single(e => e.Effect.SourceSequence == 412).Effect.Targets!.SelectMany(t => t.Effects ?? [])
+                .Single(e => e.Type == ActionEffectEntry.ActionMarkerType);
+            Assert.That(marker.Param0, Is.EqualTo(1));
+            model.Advance(1, false);
+            Assert.That(packets.Count(e => e.Effect.SourceSequence == 412), Is.EqualTo(1));
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+
+    [Test]
     public void CommittedPlayerArrowAcceptsAWeaveBeforeImpactOnlyForTheMatchingRequest()
     {
         var model = PrepareP1AreaPlayer("BRD", selectedDsr90: true);
@@ -130,6 +164,31 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             model.Advance(2);
             Assert.That(boss.Health, Is.LessThan(health));
             Assert.That(model.Faulted, Is.False, model.Failure);
+        }
+        finally { DisposeP1AreaPlayer(model); }
+    }
+
+    [Test]
+    public void ManualAreaP1UsesLiveCoordinatesAndKeepsTheSelectedKnightFirst()
+    {
+        var model = PrepareP1AreaPlayer("BRD", selectedDsr90: true);
+        try
+        {
+            var other = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerGrinnaux, Level: 90, Targetable: true))!;
+            fake.Frame(.01f, game.Tick);
+            game.Player!.SetPosition(Vector3.Zero);
+            boss.SetPosition(new Vector3(0, 0, 4));
+            other.SetPosition(new Vector3(18, 0, -4));
+            var actor = fake.BattleCharas.Find(other.EntityId)!;
+            var row = CombatJobNativeData.LoadEmbedded().Action(25783)!;
+            uint[] Hits() => ClientCombatRuntime.ManualAreaTokens(game.World, owned, model, game.Player!, boss, row,
+                AnoMech.Core.Combat.Player.PlayerTargeting.EffectArea(row)).Select(t => t.EntityId).ToArray();
+            actor.Position = boss.Proxy!.Position + Vector3.UnitZ;
+            Assert.That(Hits(), Is.EqualTo(new[] { boss.EntityId, other.EntityId }));
+            actor.Position = boss.Proxy.Position + Vector3.UnitX * 20;
+            Assert.That(Hits(), Is.EqualTo(new[] { boss.EntityId }));
+            boss.SetTargetable(false);
+            Assert.That(Hits(), Is.Empty);
         }
         finally { DisposeP1AreaPlayer(model); }
     }

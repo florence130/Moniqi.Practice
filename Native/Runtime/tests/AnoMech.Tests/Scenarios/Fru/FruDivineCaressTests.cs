@@ -18,7 +18,7 @@ public sealed class FruDivineCaressTests
         var damage = new List<AnoMech.Core.EnemyActions.EnemyDamageConfirmation>();
         var pulses = new List<(float Time, uint Healed)>();
         game.World.EnemyDamageConfirmed += batch => damage.AddRange(batch.Where(hit => hit.ActionId == 40170 && hit.Target.Actor == healer));
-        game.EdenParty!.ObserveSettlement = heal =>
+        FruPartyCombat.Of(game)!.ObserveSettlement = heal =>
         {
             if (heal.ActionId == 25863 && heal.AppliedDelta > 0) pulses.Add((game.Events.Elapsed, heal.AppliedDelta));
         };
@@ -46,15 +46,15 @@ public sealed class FruDivineCaressTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         game.StartScenario(new FruEncounterScenario().CreateRun(1079));
         fake.Frame(.04f, game.Tick);
-        var transport = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true) { EdenPartyBarriers = true };
+        var transport = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true) { JobSync = CombatJobSync.Level100Item735V1 };
         var healer = game.World.Party.Get(PartyRole.RegenHealer)!;
         var target = game.World.Party.Get(PartyRole.ShieldHealer)!;
         var other = game.World.Party.Get(PartyRole.MeleeDpsA)!;
         Assert.That(transport.TryBind(healer, out var source), Is.True);
         Assert.That(transport.TryBind(target, out var member), Is.True);
         List<SimCharacter> healed = [];
-        Assert.That(transport.BeginEdenCaress(source!, 90, 30, 10000, (actor, _) => healed.Add(actor)), Is.False);
-        Assert.That(transport.BeginEdenCaress(source!, 100, 30, 10000, (actor, _) => healed.Add(actor)), Is.True);
+        Assert.That(transport.BeginDivineCaress(source!, 90, 30, 10000, (actor, _) => healed.Add(actor)), Is.False);
+        Assert.That(transport.BeginDivineCaress(source!, 100, 30, 10000, (actor, _) => healed.Add(actor)), Is.True);
         Assert.That(transport.TryPrepareShield(member!, 10000, 4000, out var partial, out var reason), Is.True, reason);
         var first = Guid.NewGuid();
         Assert.That(transport.ConsumeShield(first, partial!, out reason), Is.True, reason);
@@ -91,7 +91,7 @@ public sealed class FruDivineCaressTests
         Assert.That(Members().Count(m => Has(m, 3904)), Is.GreaterThanOrEqualTo(5));
         var scholar = Plugin.Game.World.Party.Get(PartyRole.ShieldHealer)!;
         List<CombatResolutionResult> received = [];
-        Plugin.Game.EdenParty!.ObserveSettlement = hit =>
+        FruPartyCombat.Of(Plugin.Game)!.ObserveSettlement = hit =>
         {
             if (hit.ActionId == 37011 && hit.TargetEntityId == scholar.EntityId) received.Add(hit);
         };

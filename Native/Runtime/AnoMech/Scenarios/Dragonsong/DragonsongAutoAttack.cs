@@ -27,6 +27,10 @@ public static class DragonsongAutoAttack
         public const uint HraesvelgrP6 = 27938;
     }
 
+    // Dynamic swings use the same reviewed identifiers as the room recorder.
+    private static readonly uint[] SwingActionIds =
+        [Id.SerAdelphel, Id.SerGrinnaux, Id.KingThordan, Id.Nidhogg, Id.Eye, Id.NidhoggP6, Id.HraesvelgrP6];
+
     // Phase log time of every swing.
     public static class Times
     {

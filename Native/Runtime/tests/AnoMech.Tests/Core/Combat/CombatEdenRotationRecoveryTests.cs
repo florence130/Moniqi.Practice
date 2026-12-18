@@ -9,7 +9,7 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var data = CombatJobNativeData.LoadEmbedded();
         var original = data.Status("RPR", "PERFECTIO_PARATA");
-        var eden = data.WithEdenRecordedParty100().WithJobFollowUps("RPR");
+        var eden = data.WithLevel100Rules().WithJobFollowUps("RPR");
         Assert.That(eden.Status("RPR", "PERFECTIO_PARATA"), Is.EqualTo((ushort)3860));
         Assert.That(eden.Status("RPR", "PERFECTIO_OCCULTA"), Is.EqualTo((ushort)3859));
         Assert.That(data.WithJobFollowUps("RPR").Status("RPR", "PERFECTIO_PARATA"), Is.EqualTo(original));

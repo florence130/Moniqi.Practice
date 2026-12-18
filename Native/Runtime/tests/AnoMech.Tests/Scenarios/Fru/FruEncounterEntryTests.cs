@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
@@ -115,7 +116,7 @@ public sealed class FruEncounterEntryTests
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
-        Assert.That(FruPartyProfile.Instance.TryStats(35, out var redMage), Is.True);
+        Assert.That(CombatGear100.TryStats(35, out var redMage), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = redMage.Hp;
         using var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));

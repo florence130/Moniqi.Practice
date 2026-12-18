@@ -31,7 +31,7 @@ public sealed partial class CombatJobModelBridge
         uint response=0;var started=false;
         try
         {
-            started=true;response=transport.Emit(source,new(input.Rule.ActionId,ActionType.Action,0,(ushort)input.Rule.ActionId,0,0,caster.Rotation,caster.Position,
+            started=true;response=EmitInputEffect(origin, source,new(input.Rule.ActionId,ActionType.Action,0,(ushort)input.Rule.ActionId,0,0,caster.Rotation,caster.Position,
                 AnimationTarget:new GameObjectId{Id=input.Target.GameObjectId},Targets:[new(new GameObjectId{Id=input.Target.GameObjectId},[ActionEffectEntry.ActionMarker(input.Rule.ActionId)])],SourceSequence:NativeSequence(emitted,false)));
             if(response==0)throw new InvalidOperationException("Dispel native response was not emitted.");
             var confirmed=nativeTransport!.CommitDispel(plan,response);

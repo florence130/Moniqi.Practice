@@ -11,7 +11,7 @@ public sealed partial class GameRuntimeControlAdapter
 {
     private unsafe object ValidatePracticeJobGround(uint actionId)
     {
-        if(!PracticeJobProbeContextReady||!practiceJobSupportProbes.CanReserve(game.LastRun,actionId)||!PracticeJobInputIdle()||
+        if(!CanValidatePracticeJobSupport||!practiceJobSupportProbes.CanReserve(game.LastRun,actionId)||!PracticeJobInputIdle()||
             practiceJob.ConfirmedProfile is not{} profile||game.Player?.Proxy is not{Exists:true} player||
             combat?.PlayerGroundProbeAction(actionId) is not{} action||Natives.Data.Action(actionId) is not{TargetArea:true})
             throw new InvalidOperationException("A ready reviewed ground-healing placement and idle contained local source-owned run are required.");

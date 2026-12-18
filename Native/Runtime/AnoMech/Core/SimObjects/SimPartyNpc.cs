@@ -16,6 +16,8 @@ public sealed class SimPartyNpc : SimNpc, ISimPartyMember
     public byte ClassJob { get; }
     public string DisplayName { get; }
     public bool AiEnabled { get; set; } = true;
+    // Yield only automatic actions. Movement and assigned mechanics continue during a manual weave.
+    internal float ManualActionUntil { get; set; } = float.NegativeInfinity;
 
     internal SimPartyNpc(IBattleCharaProxy proxy, Coordinates coordinates, PartyRole role, byte classJob, string name, ObstacleField obstacles)
         : base(proxy, coordinates,

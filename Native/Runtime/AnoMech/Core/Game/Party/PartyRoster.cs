@@ -11,7 +11,7 @@ public abstract record PartySlot;
 
 public sealed record PlayerSlot(PartyRole? JobSeat = null) : PartySlot;
 
-public sealed record BotSlot(PartyMemberPreset Preset) : PartySlot;
+public sealed record BotSlot(PartyMemberPreset Preset, bool PreserveAppearance = false) : PartySlot;
 
 // A seat a real player holds over the network.
 public sealed record PuppetSlot(PartyMemberPreset Preset, bool MirrorsBot = false) : PartySlot;

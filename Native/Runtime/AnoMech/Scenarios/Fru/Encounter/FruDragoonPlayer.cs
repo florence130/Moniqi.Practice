@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using AnoMech.Core.Combat.Player;
+using AnoMech.Core.Combat.Player.Kits;
 using AnoMech.Core;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -13,27 +14,17 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 
 internal static class FruDragoonPlayer
 {
-    internal const string Version = "fru-player-drg-100-il735-v1";
     internal static bool Supports(uint job, int level) => job == 22 && level == 100;
 
-    // xivgear 7.3 FRU BiS, i735 sync, five party roles and food 46003. Medicine is separate.
-    internal static readonly FruPartyProfile.Stats Gear = new(22, Version, 0, 5181, 440, 198, 286, 49234, true, false,
-        440, 3076, 2336, 2031, 420, 420, 420, 161_601);
-    internal static CombatStatsSnapshot EncounterStats(CombatStatsSnapshot actual) => actual with
-    {
-        Strength = Gear.Strength, PrimaryStat = Gear.Strength, AttackPower = Gear.Strength, Determination = Gear.Determination,
-        CriticalHit = Gear.CriticalHit, DirectHit = Gear.DirectHit, SkillSpeed = Gear.SkillSpeed, RawPhysicalDamageAttribute = Numeric.WeaponDamage,
-        Vitality = 5656, PhysicalDefense = 4580, MagicalDefense = 3600, DefenseSource = Version
-    };
-
-    private static readonly CombatNumericProfile Numeric = FruPartyProfile.Numeric(Gear);
+    internal static CombatGear100.Stats Gear => CombatGear100.For(22);
+    private static readonly CombatNumericProfile Numeric = CombatGear100.Numeric(Gear);
     private static readonly CombatHitAttributes Attributes = new(Gear.CriticalHit, Gear.DirectHit, Gear.Determination, Gear.SkillSpeed, Gear.SpellSpeed);
 
     internal static readonly CombatMedicineProfile Medicine = new(Numeric, Attributes, Gear.Job, Gear.MedicineItem);
-    internal static readonly CombatAutoAttackProfile Weapon = FruPartyProfile.Weapon(Gear);
+    internal static readonly CombatAutoAttackProfile Weapon = CombatGear100.Weapon(Gear);
 
     internal static CombatHitResult RollSwing(CombatHitInput snapshot, CombatHitRolls rolls) =>
-        CombatAutoSettlement.RecordedEdenDamage(Numeric, Gear.Job, Weapon, snapshot, rolls, Medicine, 100);
+        CombatAutoSettlement.Damage100(Numeric, Gear.Job, Weapon, snapshot, rolls, Medicine, 100);
 
     internal static CombatHitInput SwingSnapshot(double time, double multiplier, double critBonus)
     {
@@ -59,6 +50,13 @@ internal static class FruDragoonPlayer
     {
         var hit = CombatHitSettlement.Direct(Numeric, DirectFormula.PhysicalDamage, snapshot, rolls, Medicine);
         return new(hit.Amount, hit.Critical, hit.Direct);
+    }
+
+    internal static DamageRoll SecondWind(double time, int potency, CombatHealingRolls rolls)
+    {
+        var input = AttackSnapshot(time, potency, 1, 1, 0, false) with { CanDirect = false, Factors = [] };
+        var heal = CombatHealingSettlement.Direct(CombatHealingSettlement.Level100, Numeric, input, rolls);
+        return new(heal.Amount, heal.Critical, false);
     }
 
     internal static uint SpringDamage(CombatHitInput snapshot, CombatHitRolls rolls) => CombatPeriodicSettlement.Damage(
@@ -93,7 +91,153 @@ internal static class FruDragoonPlayer
         System.Numerics.Vector3.Distance(player.Position, enemy.Position) - player.HitboxRadius - enemy.HitboxRadius;
 
     // Keep the two bosses' HP balanced among targets reachable with the same type of attack.
-    internal static int AttackRangeBand(float distance) => distance <= 3 ? 2 : distance <= 15 ? 1 : 0;
+    internal static int AttackRangeBand(float distance) => distance <= 3 ? 2 : distance <= 15 ? 1 : distance <= 20 ? 0 : -1;
+
+    private static readonly DragoonKit Kit = new();
+
+    // Crystallize Time hides the two originals separately. Their return has no scripted hide.
+    private const double UsurperHide = 98.65, OracleHide = 99.65;
+    internal static double? JointTargetableFor(EdenActor actor, double elapsed)
+    {
+        // The hide callback can run a frame after its deadline.
+        if (!(elapsed >= 0 && elapsed <= OracleHide + CombatAutomaticInput.DecisionInterval)) return null;
+        return actor switch
+        {
+            EdenActor.JointUsurper => Math.Max(0, UsurperHide - elapsed),
+            EdenActor.JointOracle => Math.Max(0, OracleHide - elapsed),
+            _ => null
+        };
+    }
+
+    internal static bool PreferJointTarget(double elapsed, EdenActor candidate, int band, int bestBand, uint health, uint bestHealth)
+    {
+        if (band != bestBand) return band > bestBand;
+        // Target selection precedes combo selection. Leave room for Spiral Blow and native acknowledgement.
+        if (JointTargetableFor(EdenActor.JointUsurper, elapsed) is { } left && left <= Kit.Actions[36955].HitDelay + .15)
+            return candidate == EdenActor.JointOracle;
+        return health > bestHealth;
+    }
+
+    // Party damage accelerates as the other lights break. Only shorten the weave window on a dying light.
+    internal static double? LightTargetableFor(uint health, uint maximum, double? estimate) =>
+        health > 0 && health <= maximum / 16 && estimate is > 0 and <= 1.5 ? estimate * .75 : null;
+
+    internal static uint ReachableWeaponskill(float distance, uint melee) => distance switch
+    {
+        <= 3 => melee,
+        <= 20 => 90,
+        _ => 0
+    };
+
+    // At Pandora's scripted pull the party closes from 14y into melee in under a second.
+    // Starting the combo there moves the last Raiden Thrust and its second Focus up by most of a GCD.
+    internal static bool WaitForPandoraMelee(double? elapsed, float distance, float destinationDistance) =>
+        elapsed is >= 0 and < .9 && distance is > 3 and <= 8.5f && destinationDistance <= 3;
+
+    // ObserveRecovery ignores zero. After a native refusal at the recast boundary, retry on the
+    // next frame instead of waiting for the normal 100 ms decision interval. Never change the recast.
+    private const double PandoraRetry = 1d / 120;
+    internal static double? RecoveryCheck(bool pandora, double? remaining) =>
+        pandora && (remaining == 0 || remaining is > PandoraRetry and <= .1) ? PandoraRetry : remaining;
+
+    // Only defer a due swing on an original with sustained uptime. Ice and the joint
+    // execute can lose the current target before the next native request settles.
+    internal static bool CanYieldEarlySwing(EdenPhase phase, EdenActor actor, uint health, double elapsed,
+        double? untilHidden, bool holdUsurperBurst)
+    {
+        if (!(elapsed >= 0) || health == 0 || untilHidden is <= 2) return false;
+        return (phase, actor) switch
+        {
+            (EdenPhase.Fatebreaker, EdenActor.Fatebreaker) => health > FruEncounterRules.Maximum(actor) / 20,
+            (EdenPhase.Usurper, EdenActor.Usurper) => !holdUsurperBurst,
+            (EdenPhase.Oracle, EdenActor.Oracle) => !FruEncounterRules.PassesMemorysEnd(health),
+            (EdenPhase.Both, EdenActor.JointUsurper or EdenActor.JointOracle) => JointTargetableFor(actor, elapsed) > 2,
+            _ => false
+        };
+    }
+
+    // In the 2411 pull, 18 late GCDs followed swings 45-147 ms before recovery.
+    // Allow a frame of margin. A stalled recast must not keep renewing the hold.
+    internal sealed class PandoraSwingOrder
+    {
+        private double? deadline;
+        private double? sample;
+
+        internal void Observe(double? elapsed, double? remaining, bool canSubmit)
+        {
+            sample = null;
+            if (!canSubmit || elapsed is not { } now || remaining is not (> 0 and <= .20))
+            {
+                deadline = null;
+                return;
+            }
+            deadline ??= now + .25;
+            if (now < deadline) sample = now;
+        }
+
+        internal bool YieldOnce(double? elapsed, double? releaseIn = null)
+        {
+            var defer = sample != null && sample == elapsed && releaseIn is not <= 2;
+            sample = null;
+            return defer;
+        }
+    }
+
+    internal enum BurstPlan { Scheduled, Finish, SaveForIce }
+
+    internal readonly record struct AttackWindow(BurstPlan Plan, double SecondsLeft, double? BlastburnIn = null,
+        bool PrioritizeNastrond = false, bool ReserveLitany = false, bool Pandora = false)
+    {
+        private double HitMargin => Pandora ? .15 : .1;
+
+        // Allow for native acknowledgement and a slow frame at the end of the animation lock.
+        private bool Fits(double gcdLeft, double animationLock) =>
+            CombatJobActionPolicy.WeaveFits(gcdLeft, animationLock + (Pandora ? .08 : 0));
+
+        // The first weave after the next weaponskill would land after Paradise Lost.
+        internal bool LastWyrmwindSlot(double gcdLeft) => Pandora && CanWeave(25773, gcdLeft) &&
+            Kit.Find(25773, 100) is { } wind && SecondsLeft <= gcdLeft + .7 + wind.HitDelay + HitMargin;
+
+        internal bool CanWeave(uint action, double gcdLeft)
+        {
+            if (ReserveLitany && action == 3557) return false;
+            // Ready follow-ups expire during the transition. Keep the cooldowns and Focus that survive it.
+            if (Plan == BurstPlan.SaveForIce && action is 83 or 85 or 3557 or 3555 or 96 or 16478 or 25773) return false;
+            // The tower approach is in melee range, but the fire sword pushes us out before the next GCD.
+            if (action == 83 && BlastburnIn <= gcdLeft) return false;
+            if (PrioritizeNastrond && action is 83 or 85 or 3557) return false;
+            if (Kit.Find(action, 100) is not { Weaponskill: false } ability ||
+                !Fits(gcdLeft, ability.Lock)) return false;
+            if (action is 83 or 85 or 3557 && SecondsLeft <= gcdLeft + .6) return false;
+            return SecondsLeft > ability.HitDelay + HitMargin;
+        }
+
+        internal bool CanDose(double gcdLeft) => !PrioritizeNastrond && Plan != BurstPlan.SaveForIce && SecondsLeft > gcdLeft + .6 &&
+            Fits(gcdLeft, 1.1);
+    }
+
+    // Require both low HP and a short estimate from continuous damage on this life of the boss.
+    internal static double? FatebreakerKillIn(uint health, uint maximum, double? estimate) =>
+        health > 0 && health <= maximum / 20 && estimate is > 0 and <= 8 ? estimate : null;
+
+    internal static AttackWindow Window(EdenPhase phase, bool holdUsurperBurst, double? untilHidden, double? enrageIn,
+        double? blastburnIn = null, double? killIn = null, bool nastrondReady = false, bool reserveForPandora = false)
+    {
+        if (phase != EdenPhase.Fatebreaker || untilHidden != null) killIn = blastburnIn = null;
+        // After Light Rampant the original stays available until Absolute Zero snapshots HP.
+        var plan = phase switch
+        {
+            EdenPhase.Usurper when holdUsurperBurst => BurstPlan.SaveForIce,
+            EdenPhase.Usurper when untilHidden == null || enrageIn != null => BurstPlan.Finish,
+            EdenPhase.Fatebreaker when enrageIn != null || killIn != null => BurstPlan.Finish,
+            _ => BurstPlan.Scheduled
+        };
+        var deadline = Math.Min(untilHidden ?? double.PositiveInfinity, enrageIn ?? double.PositiveInfinity);
+        // Release Geirskogul before enrage. Allow for a slowdown in party damage before rejecting a late hit.
+        if (killIn is { } estimate) deadline = Math.Min(deadline, estimate * 1.5);
+        return new(plan, deadline, blastburnIn, killIn != null && nastrondReady,
+            ReserveLitany: phase == EdenPhase.Both && reserveForPandora, Pandora: phase == EdenPhase.Pandora);
+    }
 
     internal static uint Weaponskill(uint combo, bool draconianFire, float ownDotSeconds) => combo switch
     {
@@ -109,13 +253,50 @@ internal static class FruDragoonPlayer
 
 internal sealed partial class FruPartyCombat
 {
+    internal static bool HoldIceDive(EdenPhase? phase, double elapsed, string key) =>
+        phase == EdenPhase.Ice && elapsed is >= 19 and < 47.2 && key is "DRAGONFIRE_DIVE" or "STARDIVER";
+    internal bool HoldDragoonDive(string key) => HoldIceDive(phase, world.Events.Elapsed - entered, key);
+    internal double? DragoonPandoraElapsed => phase == EdenPhase.Pandora && !preparing ? world.Events.Elapsed - entered : null;
+
+    internal double? DragoonSwingElapsed => !preparing && phase == encounter.CombatPhase &&
+        phase is EdenPhase.Fatebreaker or EdenPhase.Usurper or EdenPhase.Oracle or EdenPhase.Both or EdenPhase.Pandora
+        ? world.Events.Elapsed - entered : null;
+
+    internal FruDragoonPlayer.AttackWindow DragoonWindow(SimEnemy target)
+    {
+        var untilHidden = encounter.TargetableFor(target);
+        var currentPhase = encounter.CombatPhase;
+        if (currentPhase == EdenPhase.Both && phase == currentPhase && !preparing)
+            untilHidden ??= FruDragoonPlayer.JointTargetableFor((EdenActor)target.BNpcBaseId, world.Events.Elapsed - entered);
+        if (currentPhase == EdenPhase.Ice && target.BNpcBaseId == (uint)EdenActor.Light && target.HealthFloor == 0)
+            untilHidden ??= FruDragoonPlayer.LightTargetableFor(target.Health, target.MaxHealth,
+                target.EstimatedTargetableSeconds(world.DamageContext, world.Events.Elapsed));
+        double? blastburnIn = null, killIn = null;
+        bool nastrondReady = false;
+        if (encounter is FruEncounterScenario { CombatPhase: EdenPhase.Fatebreaker } opening && untilHidden == null &&
+            target.BNpcBaseId == (uint)EdenActor.Fatebreaker && world.Party.Player is { } player)
+        {
+            blastburnIn = player.IsForcedMoving ? 0 : opening.TimeUntilTowerBlastburn;
+            // Start observation on return so the target has a damage history before low HP.
+            var estimate = target.EstimatedTargetableSeconds(world.DamageContext, world.Events.Elapsed);
+            if (target.HealthFloor == 0) killIn = FruDragoonPlayer.FatebreakerKillIn(target.Health, target.MaxHealth, estimate);
+            nastrondReady = killIn != null && player.FindStatus(3844, player.GameObjectId) is { IsActive: true } &&
+                FruDragoonPlayer.DistanceToHitbox(player, target) <= 15;
+        }
+        // Pandora's own cast ends early. Only the helper's release closes the damage window.
+        double? enrageIn = currentPhase == EdenPhase.Pandora ? (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease :
+            target.Casting.ActionId is 40128 or 40224 ? target.Casting.Total * (1 - target.Casting.Progress) : null;
+        return FruDragoonPlayer.Window(currentPhase, HoldUsurperBurst, untilHidden, enrageIn,
+            blastburnIn, killIn, nastrondReady, reserveForPandora: currentPhase == EdenPhase.Both && ReserveForPandora);
+    }
+
+    internal FruDragoonPlayer.PandoraSwingOrder PandoraSwing { get; } = new();
     internal CombatAutomaticInput DragoonInputs { get; } = new();
     internal bool DragoonAiActive { get; set; }
 
     private readonly Dictionary<(PartyRole Seat, uint Action), double> plannedSeatInputs = [];
     private CombatCooldownPlanner.Window[] playerBuffWindows = [];
-    private CombatJobModelBridge? dragoonMedicine;
-    private float medicineUpdated;
+    private bool waitingForMedicine;
 
     private void RefreshPlayerBurstPlan()
     {
@@ -126,11 +307,15 @@ internal sealed partial class FruPartyCombat
     internal bool PlayerBurstWindowOpen(uint action, double recast, double duration, double recovery) =>
         SeatBurstWindowOpen(world.Party.Player?.Role ?? PartyRole.MeleeDpsA, action, recast, duration, recovery);
 
+    internal bool PreparingCountdown => preparing && encounter is FruEncounterScenario { StartingPhase: EdenPhase.Fatebreaker, CountdownRemaining: > 0 and <= 1.6f };
+
     internal bool SeatBurstWindowOpen(PartyRole seat, uint action, double recast, double duration, double recovery)
     {
         if (phase == null || preparing) return false;
         double at = world.Events.Elapsed - entered;
-        var uptime = FruPartyProfile.Instance.TargetableWindows(phase.Value);
+        var uptime = recast < 90
+            ? FruPartyProfile.Instance.PhaseTargetableWindows(phase.Value)
+            : FruPartyProfile.Instance.TargetableWindows(phase.Value);
         if (at + recovery > uptime[^1].End) return true;
         if (!plannedSeatInputs.TryGetValue((seat, action), out var first))
         {
@@ -145,74 +330,51 @@ internal sealed partial class FruPartyCombat
 
     internal void SeatBurstInputAccepted(PartyRole seat, uint id) => plannedSeatInputs.Remove((seat, id));
 
-    private void AdvanceDragoonMedicine(float now)
+    internal bool MedicineLocksDragoon
     {
-        if (dragoonMedicine is not { Faulted: false } model || now <= medicineUpdated) return;
-        var elapsed = now - medicineUpdated;
-        medicineUpdated = now;
-        model.Advance(Math.Min(30, elapsed), false);
+        get
+        {
+            if (!waitingForMedicine) return false;
+            if (world.Party.Player is { } player && models.TryGetValue(player, out var model) && !model.Faulted &&
+                !model.SourceCanAct) return true;
+            waitingForMedicine = false;
+            return false;
+        }
     }
 
-    internal bool MedicineLocksDragoon => dragoonMedicine is { Faulted: false, SourceCanAct: false };
-
-    internal bool TryDragoonMedicine(SimPlayer player)
+    internal bool TryDragoonMedicine(SimPlayer player, bool finish = false)
     {
+        if (!DragoonAiActive || disposed || !current() || !ReferenceEquals(world.Party.Player, player) ||
+            player.Proxy is not { Exists: true, Level: 100, ClassJob: 22 } || PlayerGear is not { MedicineItem: > 0 } gear ||
+            Model(player) is not { Faulted: false } model) return false;
         var now = world.Events.Elapsed;
-        uint item = FruDragoonPlayer.Gear.MedicineItem;
-        if (!OwnsKitWeapon(player) || dragoonMedicine is { Faulted: true } ||
-            dragoonMedicine?.SecondsToNextCharge("cd_TINCTURE") > 0 || !PlayerBurstWindowOpen(item, 270, 30, 1.1)) return false;
-        if (dragoonMedicine == null)
-        {
-            if (!transport.TryBind(player, out var source) || source == null) return false;
-            var gear = FruDragoonPlayer.Gear;
-            dragoonMedicine = new(engine.Dispatch, transport, id => Metadata(player, id), _ => { },
-                $"fru-dose-{source.InstanceId:N}", "DRG", source, FruPartyProfile.Numeric(gear), DirectFormula.PhysicalDamage,
-                new { criticalHit = gear.CriticalHit, directHit = gear.DirectHit, determination = gear.Determination,
-                    skillSpeed = gear.SkillSpeed, spellSpeed = gear.SpellSpeed }, localPlayer: true, hitSettlement: new(CombatHitSettlement.Level100,
-                    new(gear.CriticalHit, gear.DirectHit, gear.Determination, gear.SkillSpeed, gear.SpellSpeed),
-                    () => throw new InvalidOperationException("Medicine has no hit roll."), Medicine: FruDragoonPlayer.Medicine));
-            medicineUpdated = now;
-        }
-        AdvanceDragoonMedicine(now);
-        if (dragoonMedicine.Faulted || !dragoonMedicine.TryUseEdenMedicine(item)) return false;
-        PlayerBurstInputAccepted(item);
+        uint item = gear.MedicineItem;
+        bool countdownDose = PreparingCountdown;
+        if (model.SecondsToNextCharge("cd_TINCTURE") > 0 ||
+            !countdownDose && !finish && !PlayerBurstWindowOpen(item, 270, 30, 1.1)) return false;
+        AdvanceModel(player, model, now);
+        if (model.Faulted || !model.TryUseMedicine100(item)) return false;
+        waitingForMedicine = !model.SourceCanAct;
+        if (!countdownDose) PlayerBurstInputAccepted(item);
         DiagnosticLog.Info($"[FruMedicine] {player.Role} item={item} phase={phase} time={now - entered:F3}");
         return true;
     }
 
-    private ActionActorSnapshot? kitTarget;
-    private DamageEventContext? kitTargetContext;
-    private long kitOwnerLife;
-
-    internal bool OwnsKitWeapon(SimPlayer player) => !disposed && current() && ReferenceEquals(world.Party.Player, player) &&
-        PlayerGear == FruDragoonPlayer.Gear && player.Proxy is { Exists: true, Level: 100, ClassJob: 22 };
-
-    internal void ConfirmKitTarget(SimPlayer player, SimEnemy enemy)
+    // Only the AI's scheduling decision is encounter-specific. The model owns the target,
+    // weapon clock, damage roll and confirmation during both manual and automatic play.
+    internal bool HoldDragoonSwing(SimPlayer player, CombatActorToken? target)
     {
-        if (!OwnsKitWeapon(player)) return;
-        kitTarget = ActionActorSnapshot.Capture(enemy);
-        kitTargetContext = world.DamageContext;
-        kitOwnerLife = player.LifeRevision;
-    }
-
-    internal SimEnemy? KitSwingTarget(SimPlayer player, ulong manualTarget)
-    {
-        if (!OwnsKitWeapon(player) || encounter.PartyPreparation || !player.IsAlive() || player.ActionsLocked ||
-            player.Casting.IsBusy || world.Party.IsUsingLimitBreak(player)) return null;
-        var enemy = DragoonAiActive
-            ? kitTargetContext == world.DamageContext && kitOwnerLife == player.LifeRevision && kitTarget is { IsCurrent: true }
-                ? kitTarget.Actor as SimEnemy : null
-            : manualTarget == 0 ? null : encounter.DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == manualTarget);
-        return enemy != null && CombatAttackTarget.Available(enemy) && CombatAttackTarget.InRange(player, enemy, FruDragoonPlayer.Weapon.Range) &&
-            encounter.CanApplyPartyDamage(world, player, enemy, FruDragoonPlayer.Weapon.ActionId, world.DamageContext) ? enemy : null;
-    }
-
-    internal DamageRoll RollKitSwing(SimPlayer player, SimEnemy enemy, double damageMultiplier, double critBonus)
-    {
-        var snapshot = FruDragoonPlayer.SwingSnapshot(world.Events.Elapsed, damageMultiplier, critBonus);
-        var rolls = world.Stream("fru100.player.dragoon.swings");
-        var hit = FruDragoonPlayer.RollSwing(SnapshotDragoonPartyEffects(snapshot, player, enemy), CombatHitRolls.Draw(rolls.NextDouble));
-        return new(hit.Amount, hit.Critical, hit.Direct);
+        if (!DragoonAiActive) return false;
+        if (target == null || encounter.PartyPreparation || world.Party.IsUsingLimitBreak(player)) return true;
+        var enemy = encounter.DamageTargets.FirstOrDefault(e => e.EntityId == target.EntityId);
+        if (enemy == null || !CombatAttackTarget.Available(enemy) ||
+            !encounter.CanApplyPartyDamage(world, player, enemy, FruDragoonPlayer.Weapon.ActionId, world.DamageContext)) return true;
+        if (DragoonSwingElapsed is not { } elapsed ||
+            !PandoraSwing.YieldOnce(elapsed, (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease)) return false;
+        return phase == EdenPhase.Pandora || enemy.Casting.ActionId is not (40128 or 40224 or 40300) &&
+            ReferenceEquals(enemy, DragoonTarget(player)) &&
+            FruDragoonPlayer.CanYieldEarlySwing(encounter.CombatPhase, (EdenActor)enemy.BNpcBaseId, enemy.Health,
+                elapsed, encounter.TargetableFor(enemy), HoldUsurperBurst);
     }
 
     internal SimEnemy? DragoonTarget(SimPlayer player)
@@ -223,13 +385,14 @@ internal sealed partial class FruPartyCombat
         if (phase == EdenPhase.Ice)
             return FruIceSequence.LightForSeat(player.Role, targets) ?? targets.FirstOrDefault(t => t.BNpcBaseId == (uint)EdenActor.Veil);
         if (phase != EdenPhase.Both || targets.Count < 2) return targets.FirstOrDefault();
+        double elapsed = world.Events.Elapsed - entered;
         SimEnemy best = targets[0];
         var bestBand = FruDragoonPlayer.AttackRangeBand(FruDragoonPlayer.DistanceToHitbox(player, best));
         for (int i = 1; i < targets.Count; i++)
         {
             var other = targets[i];
             int band = FruDragoonPlayer.AttackRangeBand(FruDragoonPlayer.DistanceToHitbox(player, other));
-            if (band > bestBand || (band == bestBand && other.Health > best.Health))
+            if (FruDragoonPlayer.PreferJointTarget(elapsed, (EdenActor)other.BNpcBaseId, band, bestBand, other.Health, best.Health))
             {
                 best = other;
                 bestBand = band;

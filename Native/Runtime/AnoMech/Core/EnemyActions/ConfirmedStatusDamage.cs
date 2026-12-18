@@ -18,28 +18,36 @@ internal sealed class ConfirmedStatusDamage(DamageEventContext context, uint act
             recipient.Actor.PracticeProtected) return;
         lastTick = ordinal;
         if (amount == 0) return;
-        var shield = world.PrepareEnemyDamageAbsorption?.Invoke(recipient.Actor, amount);
+        var damage = new ConfirmedEnemyDamage(world, source.Actor, recipient.Actor, amount, kind);
         var execution = Guid.NewGuid();
-        if (shield == null || !shield.IsCurrent() || !shield.Commit(execution))
-        {
-            world.Fail("Status damage could not confirm the recipient's shield layers.", freeze: true);
-            return;
-        }
         var proxy = recipient.Proxy;
-        uint before = proxy.Health, maximum = proxy.MaxHealth;
-        var applied = recipient.Actor.ApplyDamage(shield.HealthDamage, action, cause, source.Actor, execution);
-        uint after = proxy.Health;
-        if (applied != Math.Min(before, shield.HealthDamage) || after != before - applied || proxy.MaxHealth != maximum)
+        uint before = proxy.Health, maximum = proxy.MaxHealth, after;
+        try
         {
-            shield.Uncertain(execution);
-            world.Fail("Status damage could not confirm the recipient's health change.", freeze: true);
+            if (world.PrepareEnemyDamageAbsorption == null)
+            {
+                world.ReportUnconfirmedHit(action, recipient.Actor, "Status tick lost its encounter transport");
+                return;
+            }
+            if (!damage.TryPrepare(action) || !damage.TryCommit(execution, action)) return;
+            var applied = damage.ApplyHealth(before, action, execution, source.Actor, out var effective, cause);
+            if (applied != Math.Min(before, effective) || proxy.Health != before - applied || proxy.MaxHealth != maximum)
+                throw new InvalidOperationException("Status damage could not confirm the recipient's health change.");
+            after = proxy.Health;
+            damage.ConfirmDeathProtection(sequence, execution);
+            damage.Confirm(execution);
+        }
+        catch (InvalidOperationException error)
+        {
+            damage.Uncertain(execution);
+            world.ReportUnconfirmedHit(action, recipient.Actor, error.Message);
             return;
         }
-        shield.Confirm(execution);
+        if (damage.Immune) return;
         var hit = new EnemyDamageConfirmation(execution, action, sequence, targetIndex, context, world.Events.Elapsed,
             new(source.Actor, source.EntityId, source.GameObjectId), source.Proxy, source.LifeRevision,
             new(recipient.Actor, recipient.EntityId, recipient.GameObjectId), proxy, recipient.Actor.LifeRevision,
-            before, after, maximum, shield.HealthDamage, false, kind, PeriodicApplication: application);
+            before, after, maximum, damage.HealthDamage, false, kind, PeriodicApplication: application);
         if (hit.IsCurrent(world)) world.ConfirmEnemyDamage([hit]);
     }
 }

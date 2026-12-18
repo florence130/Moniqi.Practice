@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
@@ -16,7 +17,7 @@ public sealed class FruJobMechanicsAuditTests
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 27;
-        fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = FruPartyProfile.Instance.Summoner.Hp;
+        fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = CombatGear100.For(27).Hp;
         using var game = new Game { GodMode = false };
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration());

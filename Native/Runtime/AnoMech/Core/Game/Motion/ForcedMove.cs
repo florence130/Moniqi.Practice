@@ -30,6 +30,44 @@ internal abstract record ForcedMove
 
     public sealed record Teleport(Placement To) : ForcedMove;
 
+    public sealed record Skill(Placement To, uint Action) : ForcedMove
+    {
+        // Known CN windows for missing files and headless sessions without an installed client.
+        // 30 Hz remains an unverified conversion from timeline units to simulation seconds.
+        private const float FramesPerSecond = 30f;
+        internal static (int Start, int Length) Frames(uint action) => action switch
+        {
+            94 or 96 or 7515 => (0, 21),
+            112 => (3, 18),
+            155 or 7419 or 37008 => (0, 20),
+            2262 => (11, 10),
+            7386 or 34646 or 36926 or 36934 or 36951 => (0, 15),
+            7492 => (0, 9),
+            7493 => (4, 17),
+            7506 => (0, 12),
+            16010 => (0, 17),
+            16461 => (0, 16),
+            16480 => (11, 22),
+            24295 => (4, 13),
+            24401 or 24402 or 24403 => (5, 16),
+            25753 => (0, 31),
+            25762 => (5, 9),
+            25777 => (6, 9),
+            25835 => (5, 13),
+            34684 => (2, 19),
+            _ => default,
+        };
+
+        internal Trajectory Travel(Vector3 from)
+        {
+            var (start, length) = Frames(Action);
+            if (length <= 0) throw new ArgumentOutOfRangeException(nameof(Action));
+            if (Natives.Data.Movement(Action) is { } track)
+                return new(from, To.Position, track.Start / FramesPerSecond, track.Length / FramesPerSecond, track.Progress);
+            return new(from, To.Position, start / FramesPerSecond, length / FramesPerSecond, static t => t);
+        }
+    }
+
     // Confusion's chase; a null target hands control back. Re-issued as the target changes, so a
     // motion keeps it as a standing order rather than a one-shot move.
     public sealed record Follow(SimCharacter? Target, float Speed) : ForcedMove;

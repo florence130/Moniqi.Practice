@@ -8,13 +8,17 @@ namespace AnoMech.Core.Native.Implementations;
 
 internal static class CombatNativeStatusPreservation
 {
+    // Jog is a simulator-owned movement effect and must expire when combat starts.
+    internal static bool Retained(ushort id, ushort param) =>
+        id != Combat.CombatCnSprintLifecycle.JogStatus && CombatAttributeReader.NonCombatStatus(id, param);
+
     internal static IReadOnlyList<StatusSlot> Compose(bool actualDsrOwner,IReadOnlyList<StatusSlot> requested,
         IReadOnlyList<StatusSlot> current)
     {
         if(!actualDsrOwner)return requested;
         if(requested.Count>60||current.Count>60)throw new InvalidOperationException("Native status capacity exceeded.");
         var retained=current.Select((status,index)=>(status,index))
-            .Where(s=>CombatAttributeReader.NonCombatStatus(s.status.StatusId,s.status.Param)).ToArray();
+            .Where(s=>Retained(s.status.StatusId,s.status.Param)).ToArray();
         if(retained.Length==0)return requested;
         if(retained.GroupBy(s=>s.status.StatusId).Any(g=>g.Count()!=1))
             throw new InvalidOperationException("Duplicate retained non-combat status.");

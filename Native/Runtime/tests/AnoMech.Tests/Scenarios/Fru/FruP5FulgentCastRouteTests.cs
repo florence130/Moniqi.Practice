@@ -37,7 +37,7 @@ public sealed class FruP5FulgentCastRouteTests
         fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(35, out var stats), Is.True);
+        Assert.That(CombatGear100.TryStats(35, out var stats), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = stats.Hp;
         game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -77,7 +77,7 @@ public sealed class FruP5FulgentCastRouteTests
         void Frame() => fake.Frame(frame, dt => { game.Tick(dt); combat.Tick(); });
         Frame();
         Assert.That(game.ActiveScenario, Is.TypeOf<FruP5FulgentBladeScenario>());
-        Assert.That(game.EdenParty, Is.Null);
+        Assert.That(FruPartyCombat.Of(game), Is.Null);
         var player = game.Player!;
         var start = player.Position;
         for (int i = 0; i < 390 && !game.Paused; i++) Frame();
@@ -246,7 +246,7 @@ public sealed class FruP5FulgentCastRouteTests
         game.StartScenario(scenario.CreateRun(1079));
         var combatStart = FruTestPull.FinishCountdown(fake, game, scenario);
         var boss = scenario.DamageTargets.Single();
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         ushort sequence = 0;
         driver.RequestPlayerInput = (action, player, target, cast) =>
         {

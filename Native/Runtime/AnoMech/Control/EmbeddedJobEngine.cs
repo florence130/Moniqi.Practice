@@ -63,7 +63,7 @@ public sealed class EmbeddedJobEngine : IDisposable
     {
         _ = DispatchRevision;
         dispatchRevision++;
-        var payload = JsonSerializer.SerializeToElement(request);
+        var payload = request is JsonElement element ? element : JsonSerializer.SerializeToElement(request);
         var op = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("op", out var operation) &&
             operation.ValueKind == JsonValueKind.String ? operation.GetString() : null;
         if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("id", out var id) &&

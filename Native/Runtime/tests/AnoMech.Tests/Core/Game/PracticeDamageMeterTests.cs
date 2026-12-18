@@ -23,8 +23,28 @@ public sealed class PracticeDamageMeterTests
         Assert.That(final.seconds, Is.EqualTo(3));
         Assert.That(final.rows[1].damage, Is.EqualTo(150));
         events.SetDamageContext("opening", "P7");
-        Assert.That(events.Meter.Capture(100).rows, Is.Empty);
-        Assert.That(events.Meter.Capture(100).finished, Is.False);
+        Assert.That(events.Meter.Capture(100).rows[1].damage, Is.EqualTo(150));
+        Assert.That(events.Meter.Capture(100).finished, Is.True);
+    }
+
+    [Test]
+    public void ActKeepsThePullClockThroughDowntimeWithoutChangingMechanicTargeting()
+    {
+        var meter = new PracticeDamageMeter();
+        meter.BeginPhase("P4");
+        meter.Add(5,22,true,false,500,10);
+        meter.Add(5,22,true,true,400,12);
+        meter.BeginPhase("P5");
+        Assert.That(meter.DamageForSeat(5), Is.Zero);
+        meter.Add(5,22,true,false,100,82);
+        Assert.That(meter.DamageForSeat(5), Is.EqualTo(100));
+        var live = meter.Capture(90);
+        Assert.That(live.phase, Is.EqualTo("P5"));
+        Assert.That(live.seconds, Is.EqualTo(80));
+        Assert.That(live.rows.Select(r => (r.role, r.damage)), Is.EqualTo(new[] { (5,600L), (8,400L) }));
+        meter.Reset();
+        Assert.That(meter.Capture(0).rows, Is.Empty);
+        Assert.That(meter.DamageForSeat(5), Is.Zero);
     }
 
     [Test]

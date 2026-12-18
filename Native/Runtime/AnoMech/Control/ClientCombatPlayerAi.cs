@@ -15,7 +15,23 @@ namespace AnoMech.Control;
 
 public sealed partial class ClientCombatRuntime
 {
-    public bool PlayerAiEnabled { get; private set; }
+    private Scenarios.Fru.Encounter.FruPartyCombat? EdenParty => Scenarios.Fru.Encounter.FruPartyCombat.Of(game);
+    private bool localPlayerAiEnabled;
+
+    public bool PlayerAiEnabled
+    {
+        get
+        {
+            if (game.Mode == SessionMode.Local) return localPlayerAiEnabled;
+            if (game.Mode == SessionMode.Host)
+                return game.ActiveScenario is Multiplayer.IRoomCombatScenario && DebugBotControl.Enabled &&
+                    Plugin.Multiplayer is { IsRunning: true, DebugBotControlled: true };
+            if (game.Mode == SessionMode.Peer)
+                return EdenRoomPeer && PeerDelegated && Plugin.Multiplayer is { IsRunning: true, DebugBotControlled: true, OwnAiConfirmed: true } &&
+                    (ZoneControl.Current?.IsContained == true || Natives.Zone?.IsActive == true) && !game.Paused;
+            return false;
+        }
+    }
     private bool previousPlayerBotControl;
     private bool ownsPlayerBotControl;
     private CombatAutomaticInput playerAiInput = new();
@@ -23,10 +39,10 @@ public sealed partial class ClientCombatRuntime
     public string PlayerAiStatus => !PlayerAiEnabled ? "已关闭" :
         playerAiInput.Failure ?? playerModelFailure ?? (game.ActiveScenario == null ? "等待开始" :
         game.Paused ? "已暂停" : IsP1Preparing ? "开场准备：仙女与全队护盾" : DragonsongPartyCombat.CeaseFire(game.World) ? "托尔丹投降，停手" :
-        game.EdenParty is { DragoonAiActive: true } drg ? drg.DragoonInputs.Failure ?? $"伊甸龙骑 · 已接受 {drg.DragoonInputs.Accepted} 次主控请求" :
-        game.EdenParty is { } party && game.Player is { } alternate && Scenarios.Fru.Encounter.FruPartyCombat.UsesAlternateRotation(alternate)
+        EdenParty is { DragoonAiActive: true } drg ? drg.DragoonInputs.Failure ?? $"伊甸龙骑 · 已接受 {drg.DragoonInputs.Accepted} 次主控请求" :
+        EdenParty is { } party && game.Player is { } alternate && Scenarios.Fru.Encounter.FruPartyCombat.UsesAlternateRotation(alternate)
             ? $"伊甸{CombatJobCatalog.Find(alternate.Proxy.ClassJob)?.Key} · 已接受 {party.AcceptedPlayerRequests} 次主控请求" :
-        game.EdenParty is { } eden ? game.Player is { Proxy: { Exists: true } proxy } seat &&
+        EdenParty is { } eden ? game.Player is { Proxy: { Exists: true } proxy } seat &&
             !Scenarios.Fru.Encounter.FruRecordedParty.Matches(seat.Role, proxy.ClassJob)
             ? "伊甸走位已开启 · 当前职业无固定队输出记录，请手动释放技能"
             : $"伊甸固定队 · 已接受 {eden.AcceptedPlayerRequests} 次主控请求" :
@@ -59,7 +75,7 @@ public sealed partial class ClientCombatRuntime
             if (!ownsPlayerBotControl) previousPlayerBotControl = DebugBotControl.Enabled;
             ownsPlayerBotControl = true;
             playerAiInput = new();
-            PlayerAiEnabled = true;
+            localPlayerAiEnabled = true;
             DebugBotControl.Enabled = true;
             if (BossModTrainingSelected) nextRunDirectHits = (game.World, true);
         }
@@ -68,26 +84,39 @@ public sealed partial class ClientCombatRuntime
             game.Player?.ClearAiFacing();
             game.Player?.StopMoving();
             DebugBotControl.Enabled = false;
-            PlayerAiEnabled = false;
+            localPlayerAiEnabled = false;
             playerAiInput = new();
             if (BossModTrainingSelected && game.ActiveScenario == null && nextRunDirectHits?.World == game.World)
                 nextRunDirectHits = null;
         }
     }
 
-    private void ClearPlayerAi()
+    private void ResetPlayerAiRunState()
     {
         ClearPlayerPlannedSupport();
         ClearPlayerP1Support();
+        playerAiInput = new();
+        lastPlayerAiRequest = null;
+        submittedInterruptCast = null;
+        playerResistedKnockback = null;
+        playerSequenceMismatchSince = null;
+        playerAiLastAccepted = float.NegativeInfinity;
+        playerAiIdleLoggedAt = float.NegativeInfinity;
+        playerAiGate = null;
+        heldAbilityLoggedAt.Clear();
         lastDiagnosedDragoon = null;
+        lastDragoonDiagnosisAt = 0;
+    }
+
+    private void ClearPlayerAi()
+    {
+        ResetPlayerAiRunState();
         if (!ownsPlayerBotControl) return;
         game.Player?.ClearAiFacing();
         game.Player?.StopMoving();
         DebugBotControl.Enabled = previousPlayerBotControl;
-        PlayerAiEnabled = false;
+        localPlayerAiEnabled = false;
         ownsPlayerBotControl = false;
-        playerAiInput = new();
-        lastPlayerAiRequest = null;
     }
 
     internal const uint Aethercharge = 25800;
@@ -120,6 +149,7 @@ public sealed partial class ClientCombatRuntime
 
     private unsafe void TickPlayerAi(float now)
     {
+        if (RoomCombatPeer) return;
         UpdatePlayerPlannedSupport();
         UpdatePlayerP1Support();
         if (!PlayerAiEnabled || DragonsongPartyCombat.CeaseFire(game.World)) return;
@@ -152,7 +182,7 @@ public sealed partial class ClientCombatRuntime
                 $"cast={manager->CastActionId} area={manager->AreaTargetingActionId} seq={manager->LastUsedActionSequence}/{manager->LastHandledActionSequence}";
         CatchUpPlayerModel();
         var accepted = playerAiInput.Accepted;
-        playerAiInput.Tick(now, ready, SubmitPlayerAiInput);
+        playerAiInput.Tick(now, ready && !manualQueue.HasPending, SubmitPlayerAiInput);
         if (accepted == playerAiInput.Accepted && DragonsongFight && playerModel is { Faulted: false } &&
             playerModelClock is { Faulted: false } && playerModelFailure == null)
         {
@@ -164,6 +194,7 @@ public sealed partial class ClientCombatRuntime
             Core.DiagnosticLog.Info($"[PlayerAiConfirmedInput] previous={previousSequence} next={manager->LastUsedActionSequence} job={playerModelJob}.");
         DiagnosePlayerAiIdle(now, accepted != playerAiInput.Accepted);
     }
+
 
     internal bool IsCommittedPlayerRequest(ushort used)
     {
@@ -520,8 +551,8 @@ public sealed partial class ClientCombatRuntime
             local.GameObjectId != player.GameObjectId.Id || Natives.Data.Action(action) is not { TargetArea: true } ||
             CombatJobCatalog.Find(local.ClassJob.RowId) is not { } job ||
             !CombatPlannedNativeInput.GroundInRange(local.Position, point,
-                (job.Key == "PCT" && action == 34675 && game.EdenParty?.PlayerGear?.Job == 42 ||
-                 job.Key == "BLM" && action is (CombatDsrLeyLinesRules.Action or CombatDsrLeyLinesRules.Retrace) && game.EdenParty?.PlayerGear?.Job == 25) ? 0 :
+                (job.Key == "PCT" && action == 34675 && EdenParty?.PlayerGear?.Job == 42 ||
+                 job.Key == "BLM" && action is (CombatDsrLeyLinesRules.Action or CombatDsrLeyLinesRules.Retrace) && EdenParty?.PlayerGear?.Job == 25) ? 0 :
                     CombatGroundEffectRules.Embedded.Placement(job.Key, action, 100)?.PlacementRange ?? -1) ||
             ActionManager.Addresses.GetActionStatus.Value == 0 || ActionManager.Addresses.UseActionLocation.Value == 0) return false;
         var manager = ActionManager.Instance();
@@ -545,8 +576,8 @@ public sealed partial class ClientCombatRuntime
         var id = partner.GameObjectId.Id;
         if (manager == null || target == null || target->EntityId != partner.EntityId || target->GetGameObjectId().Id != id ||
             target->DrawObject == null) return null;
-        bool edenHostile = game.EdenParty != null && partner is SimEnemy;
-        if (action == 7549 && edenHostile && source is SimPlayer player && game.EdenParty!.OwnsKitWeapon(player) &&
+        bool edenHostile = EdenParty != null && partner is SimEnemy;
+        if (action == 7549 && edenHostile && source is SimPlayer player && EdenParty is { DragoonAiActive: true, OwnsPlayerJobState: true } &&
             (!CombatAutomaticInput.ControlsReady(player.Casting.IsBusy, manager->ActionQueued, manager->AnimationLock,
                 manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed, manager->AreaTargetingActionId != 0) ||
              manager->LastUsedActionSequence != manager->LastHandledActionSequence)) return null;
@@ -566,7 +597,7 @@ public sealed partial class ClientCombatRuntime
             source is SimPlayer { Proxy.ClassJob: 38, MovementLocked: false, IsForcedMoving: false } &&
             PlayerAiEnabled && game.World.Party.IsBotDriven(source)) && status == 0 && allowed && range != 0 &&
             PlayerMustTravel(source) && ActionManager.Addresses.AutoFaceTargetPosition.Value != 0 &&
-            game.EdenParty?.Metadata(source, action) is { CanTargetHostile: true, EffectiveRange: > 0 } row &&
+            EdenParty?.Metadata(source, action) is { CanTargetHostile: true, EffectiveRange: > 0 } row &&
             CombatAttackTarget.InRange(source, (SimEnemy)partner, row.EffectiveRange))
         {
             System.Numerics.Vector3 position = target->Position;
@@ -779,6 +810,9 @@ public sealed partial class ClientCombatRuntime
                     .HoldsP1Axis(game.World,player,playerModel,action),castMoving,!mobileCast && player.MoveDestination!=null,futureGcdAdmission:FutureGcd)
             // P2-P7 used the ability-first generic priority: the player DRG opened with four oGCDs, never took the
             // Vorpal/Heavens' branch (32 Disembowels, 15 Chaotic Springs) and never used Life Surge (game run 2026-11-14 14:14).
+            : ContinuousDragoonFight(player, playerModel) is { } drgFight
+            ? SelectContinuousDragoonOffense(player, playerModel, drgFight, target!, ModelActionMetadata, NativeReady,
+                FutureGcd, player.IsMoving, PlayerMustTravel(player))
             : UsesPlayerDragonsongWeave()
             ? CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, playerModel, target!, ModelActionMetadata,
                 NativeReady, action => HoldPlayerPlannedResource(action), player.IsMoving, PlayerMustTravel(player),

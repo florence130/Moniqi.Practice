@@ -27,20 +27,21 @@ public sealed class CombatMedicineProfile
         BoostedNumeric=BaselineNumeric with{MainStat=checked(BaselineNumeric.MainStat+Bonus(BaselineNumeric.MainStat,medicine))};
     }
 
-    internal uint? EdenItem { get; }
+    internal uint? MedicineItem100 { get; }
+    internal uint ItemId => selection.ItemId;
 
-    internal CombatMedicineProfile(CombatNumericProfile profile, CombatHitAttributes attributes, uint job, uint edenItem)
+    internal CombatMedicineProfile(CombatNumericProfile profile, CombatHitAttributes attributes, uint job, uint medicineItem100)
     {
         var primary = CombatAttributeRules.Embedded.Jobs.Single(j => j.JobId == job).PrimaryStat;
-        var rule = CombatAttributeRules.Embedded.Consumables.Single(c => c.ItemId == edenItem);
-        if (profile.Level != 100 || !profile.Source.StartsWith("fru-100-il735-v1;", StringComparison.Ordinal) ||
-            edenItem is not (49234 or 49235 or 49237 or 49238 or 45999) || !rule.HighQualityAllowed ||
+        var rule = CombatAttributeRules.Embedded.Consumables.Single(c => c.ItemId == medicineItem100);
+        if (profile.Level != 100 || !profile.Source.StartsWith(CombatGear100.Version + ";", StringComparison.Ordinal) ||
+            medicineItem100 is not (49234 or 49235 or 49237 or 49238 or 45999) || !rule.HighQualityAllowed ||
             rule.Kind != "medicine" || rule.Parameters.Length != 1 || rule.Parameters[0].Stat != primary)
-            throw new InvalidOperationException("The recorded Eden medicine must match its level-100 owner and primary stat.");
-        EdenItem = edenItem;
+            throw new InvalidOperationException("The level 100 medicine must match its level-100 owner and primary stat.");
+        MedicineItem100 = medicineItem100;
         BaselineNumeric = profile;
         hitAttributes = attributes;
-        selection = new(edenItem, true);
+        selection = new(medicineItem100, true);
         npcBasePrimary = profile.MainStat;
         BoostedNumeric = profile with { MainStat = checked(profile.MainStat + Bonus(profile.MainStat, selection)) };
     }

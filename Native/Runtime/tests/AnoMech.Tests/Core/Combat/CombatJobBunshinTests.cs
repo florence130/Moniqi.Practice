@@ -6,15 +6,19 @@ namespace AnoMech.Tests;
 
 public sealed partial class CombatJobModelBridgeTests
 {
-    private CombatJobModelBridge BunshinBridge(ObserveTransport observed,Func<CombatHitRolls> roll,int level=90,bool selected=true,CombatAttributeTimeline? timeline=null)
+    private CombatJobModelBridge BunshinBridge(ObserveTransport observed,Func<CombatHitRolls> roll,int level=90,bool selected=true,CombatAttributeTimeline? timeline=null,CombatSyncedJob? preset=null)
     {
         fake.BattleCharas.Player.ClassJob=30;transport.TryBind(game.Player!,out var player);
         var a=timeline?.At(0).Attributes??CombatAttributeProfile.Compose(CombatAttributeProfileTests.Request(30) with{Profile=level==90?CombatAttributeProfile.Dsr90:CombatAttributeProfile.Unsynced100});
-        var s=a.HitAttributes;
-        var model=new CombatJobModelBridge(engine.Dispatch,new BarrageTransport(observed,transport),id=>new(id,100,1),results.Add,"bunshin-numbers","NIN",player!,a.Numeric,DirectFormula.PhysicalDamage,
+        var context=preset?.Settlement(new AnoMech.Scenarios.Rng(1079).Fork)??new CombatHitSettlementContext(
+            level==90?CombatHitSettlement.Level90:CombatHitSettlement.Level100,a.HitAttributes,()=>new(.999m,.999m,1),Timeline:timeline??new(a));
+        var s=context.Attributes;
+        var model=new CombatJobModelBridge(engine.Dispatch,new BarrageTransport(observed,transport),id=>id is 17413 or 17419 or 17420 ? null : id is 2254 or 16488
+            ? new(id,0,1,CanTargetSelf:true,CanTargetHostile:false,CastType:2,EffectRange:5) : new(id,100,1),results.Add,"bunshin-numbers","NIN",player!,preset?.Numeric??a.Numeric,DirectFormula.PhysicalDamage,
             new{criticalHit=s.CriticalHit,directHit=s.DirectHit,determination=s.Determination,skillSpeed=s.SkillSpeed,spellSpeed=s.SpellSpeed},nativeData:CombatJobNativeData.LoadEmbedded(),localPlayer:true,
-            hitSettlement:new(level==90?CombatHitSettlement.Level90:CombatHitSettlement.Level100,s,()=>new(.999m,.999m,1),Timeline:timeline??new(a),
-                BunshinProfileId:selected?level==90?CombatBunshinSettlement.Level90:CombatBunshinSettlement.Level100:null,BunshinRoll:selected?roll:null));
+            autoAttack:preset?.Weapon,autoApplicationProfile:preset==null?null:CombatJobModelBridge.AutoApplication90,
+            hitSettlement:context with {BunshinProfileId=selected?level==90?CombatBunshinSettlement.Level90:CombatBunshinSettlement.Level100:null,
+                BunshinRoll=selected?roll:null});
         bridges.Add(model);model.SetFriendlyParty([player!]);
         for(var i=0;i<10;i++){Assert.That(model.Press("SPINNING_EDGE","setup"+i,[target],nativeSequence:(ushort)(100+i)),Is.True);model.Advance(3);}
         Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.Resource("NINKI"),Is.EqualTo(50));
@@ -24,6 +28,102 @@ public sealed partial class CombatJobModelBridgeTests
     private void FireBunshin(CombatJobModelBridge model,bool deferred=false)=>
         Assert.That(model.Press("SPINNING_EDGE","echo",[target],deferNative:deferred,nativeSequence:181),Is.True);
     private CombatResolutionResult[] BunshinHits()=>results.Where(r=>r.FormulaRevision==CombatBunshinSettlement.Revision&&r.State=="applied").ToArray();
+
+    [Test] public void BunshinConfiguredPresetUsesCalibratedStatsWithoutTimeline()
+    {
+        Assert.That(NpcCombatPresets.TryGet(30,out var original),Is.True);
+        uint[] roster=[30,19,32,24,28,22,38,35];
+        var preset=CombatConfiguredPartyAttributes.ComposeNpc(original!,roster);
+        var job=CombatSyncedJob.Preset90(preset,roster,true);
+        Assert.That(job.Settlement(new AnoMech.Scenarios.Rng(1079).Fork).Timeline,Is.Null);
+        var model=BunshinBridge(new ObserveTransport(transport),()=>new(.999m,.999m,1),preset:job);
+        FireBunshin(model);model.Advance(1);
+        Assert.That(model.Faulted,Is.False,model.Failure);
+        var steps=BunshinHits().Single().CalculationSteps!;
+        Assert.That(steps["criticalHit"],Is.EqualTo(preset.CriticalHit));
+        Assert.That(steps["directHit"],Is.EqualTo(preset.DirectHit));
+        Assert.That(steps["partyMainStatExcluded"],Is.EqualTo(130));
+        Assert.That(steps["baseAmount"],Is.EqualTo(3257));
+        Assert.That(model.Resource("NINKI"),Is.EqualTo(10));
+    }
+
+    private CombatActorToken BunshinSecondTarget()
+    {
+        var other=game.World.Children.OfType<AnoMech.Core.SimObjects.SimEnemy>().First(e=>e!=enemy&&e.Targetable&&!e.Dead&&e.SpawnConfig.IsHostile);
+        Assert.That(transport.TryBind(other,out var second),Is.True);
+        fake.BattleCharas.ActorAt(enemy.Proxy!.Slot)!.Position=fake.BattleCharas.Player.Position;
+        var actor=fake.BattleCharas.ActorAt(other.Proxy!.Slot)!;
+        actor.Position=fake.BattleCharas.Player.Position;
+        actor.MaxHealth=10000000;
+        actor.Health=10000000;
+        return second!;
+    }
+
+    [TestCase(90)] [TestCase(100)]
+    public void BunshinAreaComboKeepsBothWeaponsAvailableAndGrantsOncePerInput(int level)
+    {
+        var observed=new ObserveTransport(transport);var rolls=0;
+        var model=BunshinBridge(observed,()=>++rolls%2==1?new(.999m,.999m,1):new(0,0,1),level,true);
+        var second=BunshinSecondTarget();
+        foreach(var (key,action,pet,count) in new[]{("DEATH_BLOSSOM",2254u,17419u,1),("HAKKE_MUJINSATSU",16488u,17420u,2)})
+        {
+            Assert.That(model.Press(key,key,[target,second],nativeSequence:(ushort)(180+count)),Is.True);
+            Assert.That(model.Resource("NINKI"),Is.EqualTo(count*10-5));
+            model.Advance(3);
+            Assert.That(model.Faulted,Is.False,model.Failure);
+            Assert.That(model.Resource("BUNSHIN"),Is.EqualTo(5-count));
+            Assert.That(model.Resource("NINKI"),Is.EqualTo(count*10));
+            Assert.That(observed.Emitted.Single(e=>e.ActionId==action).Targets,Has.Count.EqualTo(2));
+            Assert.That(rolls,Is.EqualTo(count*2));
+            var packet=observed.Emitted.Single(e=>e.ActionId==pet);
+            Assert.That(packet.SourceSequence,Is.Zero);
+            Assert.That(packet.Targets!.SelectMany(t=>t.Effects!).Where(e=>e.Type==3).Select(e=>e.Param0),Is.EqualTo(new byte[]{0,0x60}));
+            var hits=BunshinHits().Where(r=>r.ActionId==pet).ToArray();
+            Assert.That(hits.Select(r=>r.TargetEntityId),Is.EqualTo(new[]{target.EntityId,second.EntityId}));
+            Assert.That(hits.Select(r=>r.ExecutionId).Distinct().Count(),Is.EqualTo(2));
+            Assert.That(hits.Select(r=>r.GlobalSequence).Distinct().Count(),Is.EqualTo(1));
+            Assert.That(hits.All(r=>r.AppliedDelta>0&&r.CalculationSteps is { } steps&&steps["effectivePotency"]==80&&steps["falloff"]==1),Is.True);
+            Assert.That(model.SettledPetHits,Is.EqualTo(count*2));
+        }
+    }
+
+    [TestCase(90)] [TestCase(100)]
+    public void BunshinDeferredAreaRetiresOnlyTheOriginalFirstLife(int level)
+    {
+        var observed=new ObserveTransport(transport);var rolls=0;
+        var model=BunshinBridge(observed,()=>{rolls++;return new(.999m,.999m,1);},level,true);
+        var second=BunshinSecondTarget();
+        Assert.That(model.Press("DEATH_BLOSSOM","area",[target,second],deferNative:true,nativeSequence:181),Is.True);
+        model.Advance(2);
+        Assert.That(rolls,Is.Zero);
+        Assert.That(model.Resource("NINKI"),Is.EqualTo(5));
+        enemy.ApplyDamage(enemy.Health,1);enemy.ClearRunState();enemy.SetTargetable(true);
+        Assert.That(model.CompleteInput("area"),Is.True,model.Failure);
+        Assert.That(model.Faulted,Is.False,model.Failure);
+        Assert.That(model.Resource("NINKI"),Is.EqualTo(10));
+        Assert.That(rolls,Is.EqualTo(1));
+        Assert.That(BunshinHits(),Has.Length.EqualTo(rolls));
+        Assert.That(BunshinHits().Single().TargetEntityId,Is.EqualTo(second.EntityId));
+    }
+
+    [TestCase(90,false)] [TestCase(90,true)] [TestCase(100,false)] [TestCase(100,true)]
+    public void BunshinAreaOnlyRollsForAdmittedTargetsAndRequiresOneConfirmedHit(int level,bool denyAll)
+    {
+        var observed=new ObserveTransport(transport);var rolls=0;
+        var model=BunshinBridge(observed,()=>{rolls++;return new(.999m,.999m,1);},level,true);
+        var second=BunshinSecondTarget();
+        transport.DamageAdmissionPolicy=(_,to,_,category)=>category==CombatDamageCategory.Pet&&(denyAll||ReferenceEquals(to,enemy))
+            ?new(CombatDamageAdmissionState.Denied,"denied shadow"):CombatDamageAdmissionDecision.Allowed;
+        Assert.That(model.Press("DEATH_BLOSSOM","area",[target,second],nativeSequence:181),Is.True);
+        model.Advance(3);
+        Assert.That(model.Faulted,Is.False,model.Failure);
+        Assert.That(model.Resource("BUNSHIN"),Is.EqualTo(4));
+        Assert.That(model.Resource("NINKI"),Is.EqualTo(denyAll?5:10));
+        Assert.That(rolls,Is.EqualTo(!denyAll?1:0));
+        Assert.That(BunshinHits(),Has.Length.EqualTo(rolls));
+        Assert.That(model.DeniedDamageTargets,Is.EqualTo(denyAll?2:1));
+        if(!denyAll)Assert.That(BunshinHits().Single().TargetEntityId,Is.EqualTo(second.EntityId));
+    }
 
     [TestCase(90)] [TestCase(100)]
     public void BunshinNativeHpAndNinkiFollowIndependentShadowConfirmation(int level)

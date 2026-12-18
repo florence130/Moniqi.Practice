@@ -18,8 +18,9 @@ internal sealed class CombatInputDecisionClock
     // The usual action admission still decides whether the button can be pressed.
     internal void ObserveRecovery(float now, double? remaining)
     {
-        if (remaining is > 0 and < CombatAutomaticInput.DecisionInterval)
-            nextDecision = Math.Min(nextDecision, now + (float)remaining.Value);
+        if (remaining is > 0 and < .25)
+            nextDecision = Math.Min(nextDecision, now + (remaining.Value <= CombatAutomaticInput.DecisionInterval
+                ? (float)remaining.Value : CombatAutomaticInput.PendingInputRetry));
     }
 }
 

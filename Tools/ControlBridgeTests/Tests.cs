@@ -10,6 +10,24 @@ namespace AnoMech.Tests;
 
 public class ControlBridgeTests
 {
+    [Test]
+    public void RoomSelectionAndPersonalAutomationRoundTrip()
+    {
+        var room = new RoomSnapshot { selectedScenario = "fru.p4", selectedDuty = "伊甸 P4", host = false };
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(room.Copy(), ControlJson.Options);
+        var guest = JsonSerializer.Deserialize<RoomSnapshot>(bytes, ControlJson.Options)!;
+        Assert.That(guest.selectedScenario, Is.EqualTo("fru.p4"));
+        Assert.That(guest.host, Is.False);
+        foreach (var command in new[] { new ControlCommand { action = "roomSelect", roomOptions = new RoomOptions { scenario = guest.selectedScenario } },
+            new ControlCommand { action = "setPlayerAi", enabled = true } })
+        {
+            var copy = ControlJson.Copy(command);
+            Assert.That(copy.action, Is.EqualTo(command.action));
+            Assert.That(copy.roomOptions?.scenario, Is.EqualTo(command.roomOptions?.scenario));
+            Assert.That(copy.enabled, Is.EqualTo(command.enabled));
+        }
+    }
+
     [TestCase("start",null,true)] [TestCase("jump",null,true)] [TestCase("restart",null,true)]
     [TestCase("start","training",true)] [TestCase("jump","training",true)] [TestCase("restart","training",true)]
     [TestCase("start","training",false)] [TestCase("jump","training",false)] [TestCase("restart","training",false)]
@@ -67,7 +85,7 @@ public class ControlBridgeTests
         public PracticeJobSnapshot PracticeJob = new();
         public string State = "ready";
         public TeachingFrame? Lesson;
-        public bool CasterMobileCast = true;
+        public bool CasterMobileCast = true; public LimitBreakSnapshot LimitBreak = new() { currentUnits = 20000, barUnits = 10000, barCount = 3, filledBars = 2, locked = false, reserveForPlayer = false, canAdjust = true };
         public PracticeOptionsSnapshot PracticeOptions = new() { slidecastWindow = 0.5f, tankMitigation = true, safeMode = true, openOnInn = true, lastSeed = 2026 };
         public int Begins;
         public int Captures, Ticks;
@@ -87,7 +105,7 @@ public class ControlBridgeTests
             if (FailCapture) throw new InvalidOperationException("lost observation");
             return new() { state = State, practiceJob=PracticeJob, loggedIn = true, capabilities = Capabilities,
                 briefingEnabled = true, lastRun = new LastRunSnapshot { rows = [new LastRunRow { damage = 5000000000L }] },
-                casterMobileCast = CasterMobileCast,
+                casterMobileCast = CasterMobileCast, limitBreak = LimitBreak.Copy(),
                 practiceOptions = PracticeOptions.Copy(),
                 teachingEnabled = Lesson != null, teaching = Lesson, duties = Lesson == null ? [] :
                     [new DutyInfo { phases = [new PhaseInfo { id = "opening", strategy = "test strategy" }] }] };
@@ -740,6 +758,55 @@ public class ControlBridgeTests
     [TestCase("bad",true)] [TestCase("actor:10FFFE01",false)]
     public void SourceSupportCliRejectsMalformedOrUnrelatedTargetsBeforeConnection(string target,bool support)
         =>Assert.That(ControlCli.Run(support?["--validate-practice-job-support","3541","--support-target",target]:["status","--support-target",target]).GetAwaiter().GetResult(),Is.EqualTo(1));
+
+    [Test]
+    public void LimitBreakControlNegotiationAndCommandRoundTripOnlyOnNegotiatedConnection()
+    {
+        adapter.Capabilities = [ControlContract.LimitBreakControlFeature, "command.setLimitBreak"];
+        adapter.CompleteImmediately = true;
+        runtime.Tick();
+        var legacy = runtime.OpenConnection();
+        var legacyHello = legacy.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "hello" });
+        Assert.That(legacyHello.snapshot.limitBreak.locked, Is.Null);
+        Assert.That(legacyHello.snapshot.limitBreak.reserveForPlayer, Is.Null);
+        Assert.That(legacyHello.snapshot.limitBreak.canAdjust, Is.Null);
+        var negotiated = connection.Process(new()
+        {
+            requestId = Guid.NewGuid().ToString(),
+            operation = "status",
+            session = hello.session,
+            queryCommandId = ControlContract.TeachingFeature + "+" + ControlContract.LimitBreakControlFeature
+        });
+        Assert.That(negotiated.snapshot.limitBreak.filledBars, Is.EqualTo(2));
+        Assert.That(negotiated.snapshot.limitBreak.locked, Is.False);
+        Assert.That(negotiated.snapshot.limitBreak.canAdjust, Is.True);
+        var queued = connection.Process(new()
+        {
+            requestId = Guid.NewGuid().ToString(),
+            session = hello.session,
+            operation = "command",
+            command = new()
+            {
+                action = "setLimitBreak",
+                limitBreakControl = new() { bars = 3f, locked = true, reserveForPlayer = true },
+                runtimeId = negotiated.snapshot.runtimeId,
+                expectedGeneration = negotiated.snapshot.generation
+            }
+        });
+        Assert.That(queued.receipt.status, Is.EqualTo("queued"));
+        adapter.LimitBreak = new() { currentUnits = 30000, barUnits = 10000, barCount = 3, filledBars = 3, locked = true, reserveForPlayer = true, canAdjust = true };
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.action, Is.EqualTo("setLimitBreak"));
+        Assert.That(adapter.LastCommand.limitBreakControl.bars, Is.EqualTo(3f));
+        Assert.That(adapter.LastCommand.limitBreakControl.locked, Is.True);
+        Assert.That(adapter.LastCommand.limitBreakControl.reserveForPlayer, Is.True);
+        var updated = connection.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "status", session = hello.session });
+        Assert.That(updated.snapshot.limitBreak.filledBars, Is.EqualTo(3));
+        Assert.That(updated.snapshot.limitBreak.locked, Is.True);
+        Assert.That(updated.snapshot.limitBreak.reserveForPlayer, Is.True);
+        var legacyStatus = legacy.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "status", session = legacyHello.session });
+        Assert.That(legacyStatus.snapshot.limitBreak.locked, Is.Null);
+    }
 }
 
 

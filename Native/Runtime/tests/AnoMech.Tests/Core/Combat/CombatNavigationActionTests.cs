@@ -8,6 +8,19 @@ namespace AnoMech.Tests;
 public sealed class CombatNavigationActionTests
 {
     [Test]
+    public void ReturnUsesTheOwnedCenterWithinJobRangeAndRejectsInvalidPaths()
+    {
+        bool Clear(float distance, float range, System.Func<Vector3, bool>? outside = null) =>
+            OwnedWorldCombatTransport.ClearReturnPath(Vector3.Zero, new(distance, 0, 0), range, ObstacleField.Empty, outside ?? (_ => false));
+        Assert.That(Clear(25, 25), Is.True);
+        Assert.That(Clear(25.1f, 25), Is.False);
+        Assert.That(Clear(30, 30), Is.True);
+        Assert.That(Clear(30.1f, 30), Is.False);
+        Assert.That(Clear(15, 30, p => p.X is > 6 and < 8), Is.False);
+        Assert.That(Clear(float.NaN, 30), Is.False);
+    }
+
+    [Test]
     public void DragoonReservesOnlyTheJumpLockThatWouldOverlapDeparture()
     {
         // The manual DRG had a .97s scheduled wait at 45.299s and pressed Stardiver at 45.544s.

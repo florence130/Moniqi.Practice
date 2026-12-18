@@ -92,6 +92,14 @@ public sealed unsafe partial class ZoneControl : IZoneControl
             && main->TerritoryLoadState == 2 && main->TerritoryTransitionState == 2;
     }
 
+    internal void LogActiveReadinessLoss(uint territoryId)
+    {
+        var main = GameMain.Instance();
+        var state = main == null ? "unavailable" :
+            $"current={main->CurrentTerritoryTypeId} transition={main->TransitionTerritoryTypeId} load={main->TerritoryLoadState} step={main->TerritoryTransitionState}";
+        DiagnosticLog.Warn($"[ActiveZoneReadiness] expected={territoryId} active={IsActive} contained={IsContained} {state}");
+    }
+
     public bool IsReadyForEntry(uint territoryId, bool needsMapEffects)
     {
         if (!IsReady(territoryId)) return false;

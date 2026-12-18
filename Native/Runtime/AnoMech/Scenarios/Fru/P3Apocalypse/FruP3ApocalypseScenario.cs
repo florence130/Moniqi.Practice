@@ -69,7 +69,11 @@ public sealed class FruP3ApocalypseScenario : IScenario
         world.Events.Add(15.3f, () => oracle?.Cast(ActionId.ApocalypseCast));
         world.Events.Add(15.8f, SpawnLights);
         world.Events.Add(WaterMarkerAt(1), () => MarkWaterHolders(LockonId.WaterCountdown, 1));
-        world.Events.Add(20.1f, () => world.Map.AddEffect(MapEffect.OracleFloorApocalypse, MapEffect.OracleFloor));
+        world.Events.Add(20.1f, () =>
+        {
+            world.Map.AddEffect(MapEffect.OracleFloorApocalypse, MapEffect.OracleFloor);
+            world.Map.AddEffect(MapEffect.OracleStageApocalypse, MapEffect.OracleStage);
+        });
         world.Events.Add(21.5f, () => oracle?.Cast(ActionId.SpiritTakerCast, animationLock: 0.2f));
         for (var beat = 0; beat < LightBeatCount; beat++)
         {
@@ -94,7 +98,11 @@ public sealed class FruP3ApocalypseScenario : IScenario
         world.Events.Add(WaterAt(2), () => DarkWater(2));
         world.Events.Add(44f, DarkestDance);
         world.Events.Add(45.1f, () => oracle?.SetPosition(danceLanding));
-        world.Events.Add(45.25f, () => world.Map.AddEffect(MapEffect.OracleFloorAfterApocalypse, MapEffect.OracleFloor));
+        world.Events.Add(45.25f, () =>
+        {
+            world.Map.AddEffect(MapEffect.OracleFloorAfterApocalypse, MapEffect.OracleFloor);
+            world.Map.AddEffect(MapEffect.OracleStageAfterApocalypse, MapEffect.OracleStage);
+        });
         world.Events.Add(45.5f, RemoveLights);
         world.Events.Add(WaterMarkerAt(3), () => MarkWaterHolders(LockonId.WaterCountdown, 3));
         world.Events.Add(46.8f, () => oracle?.Cast(Actions.DarkestDanceKnockback));

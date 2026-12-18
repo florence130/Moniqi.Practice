@@ -103,6 +103,31 @@ class FieldGateTests(unittest.TestCase):
                 self.assertFalse(result['checks']['living_seats_inside_arena'])
                 self.assertEqual(result['boundaryIssues'][0]['role'], seat['role'])
 
+    def test_rolling_logs_require_adjacent_matching_segments_and_keep_late_deaths(self):
+        self.fixture('dragonsong')
+        first = self.root / 'AnoMech-Debug-20261215-045926-AAAAAA.log.gz'
+        last = self.root / 'AnoMech-Debug-20261215-050210-AAAAAA.log.gz'
+        (self.root / 'session.log.gz').rename(first)
+        def write(path, start, size=0, text='', checksum='a'):
+            with gzip.open(path, 'wt', encoding='utf-8') as stream:
+                stream.write('# AnoMech build=' + checksum * 16 + ' started=2026-12-15 ' + start + '\n')
+                stream.write('x' * size + '\n' + text)
+        write(first, '04:45:45')
+        write(last, '04:59:26')
+        self.assertFalse(self.result()['checks']['installed_build_in_log'])
+        write(first, '04:45:45', 10 * 1024 * 1024)
+        self.assertTrue(self.result()['accepted'])
+        write(last, '04:59:28')
+        self.assertFalse(self.result()['checks']['installed_build_in_log'])
+        write(last, '04:59:26', checksum='b')
+        self.assertFalse(self.result()['checks']['installed_build_in_log'])
+        write(last, '04:59:26', text='05:02:03.282 [Game] Kill: OffTank died at (4,0)')
+        result = self.result()
+        self.assertTrue(result['checks']['installed_build_in_log'])
+        self.assertFalse(result['accepted'])
+        self.assertEqual(len(result['reportedDeaths']), 1)
+        self.assertEqual(len(result['logSha256']), 2)
+
     def test_death_report_between_healthy_samples(self):
         self.fixture('fru')
         self.rows[-1]['issues'] = ['RunIssue { Time = 10, Description = 学者塔塔露因「绝对零度」倒下了。 }']

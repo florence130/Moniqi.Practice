@@ -14,6 +14,7 @@ internal static class GameNatives
         Natives.EventObjects = new EventObjects();
         Natives.PlayerInput = new LocalPlayerInputHooks(Plugin.GameInterop);
         Natives.UserActions = new UserActions.UserActions(Natives.PlayerInput);
+        Natives.GroundVfx = new GroundVfx();
         Natives.TimelinePreload = new ActionTimelinePreload();
         Natives.MapEffects = new MapEffects();
         Natives.Layout = new LayoutFunctions();
@@ -26,5 +27,6 @@ internal static class GameNatives
         Natives.LimitBreak = new LimitBreakController();
         Natives.Waymarks = new Waymarks();
         Natives.Bgm = new Bgm();
+        Natives.PullCountdown = new NativePullCountdown();
     }
 }

@@ -31,7 +31,7 @@ public static class CombatAutoSettlement
         return speed;
     }
 
-    internal static CombatHitResult RecordedEdenDamage(CombatNumericProfile p, uint jobId, CombatAutoAttackProfile weapon,
+    internal static CombatHitResult Damage100(CombatNumericProfile p, uint jobId, CombatAutoAttackProfile weapon,
         CombatHitInput input, CombatHitRolls rolls, CombatMedicineProfile? medicine, int primaryPercent)
     {
         ValidateProfile(Level100, input.Profile, p);
@@ -41,7 +41,7 @@ public static class CombatAutoSettlement
         var bonus = 0;
         if (input.TinctureRequiresAttributeProfile)
         {
-            if (medicine?.EdenItem == null) throw new InvalidOperationException("Missing recorded Eden medicine for weapon swing.");
+            if (medicine?.MedicineItem100 == null) throw new InvalidOperationException("Missing level 100 medicine for weapon swing.");
             medicine.Validate(p, input.Attributes, primaryPercent);
             if (job.PrimaryStat is 1 or 2) bonus = medicine.BoostedWithPrimaryPenalty(primaryPercent).MainStat - p.MainStat;
         }

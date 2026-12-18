@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.Map;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -14,7 +15,7 @@ using AnoMech.Scenarios.Dragonsong.P6Dragons;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
-public class DragonsongRun : IScenario
+public class DragonsongRun : IScenario, IPartyEnmitySource
 {
     private readonly string label;
     private readonly IReadOnlyList<IScenario> blocks;
@@ -37,6 +38,27 @@ public class DragonsongRun : IScenario
     private DragonsongProgression? progression;
     private DragonsongLimitBreak? limitBreak;
     public IScenario Current => blocks[index];
+
+    SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
+    {
+        if (ended || transitioning || DragonsongFight.Of(world) is not
+            { P1Preparing: false, P2Preparing: false, OpeningPrecast: false } fight) return null;
+        SimCharacter? assigned;
+        if (Current is P1Knights.DragonsongP1KnightsScenario knights)
+        {
+            assigned = knights.Holder(enemy);
+            if (assigned == null) return null;
+        }
+        else
+        {
+            if (!DragonsongPhaseActors.Owns(world, enemy)) return null;
+            // Use the opening swing assignment until the first Hold tick. Tank() writes the holder.
+            assigned = world.Party.Get(enemy.BNpcBaseId is DragonsongConstants.BNpcBaseId.LeftEye or DragonsongConstants.BNpcBaseId.HraesvelgrP6
+                ? PartyRole.OffTank : PartyRole.MainTank);
+        }
+        return fight.Holder(enemy) is { } held && held.IsAlive() && world.Party.AllMembers().Contains(held)
+            ? held : assigned;
+    }
     internal IScenario Opening => blocks[0];
     // The peer receives actors and director updates from the host. Only its presentation cursor advances here.
     internal bool FollowPhase(string phase)
@@ -63,6 +85,7 @@ public class DragonsongRun : IScenario
         if (Opening is P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario { FromIntermission: true } thordan)
             thordan.CountdownEnabled = true;
     }
+    bool IScenario.IncludesPullCountdown => HasOpeningCountdown;
     private bool HasOpeningCountdown => Opening is P1Knights.DragonsongP1KnightsScenario { CountdownEnabled: true }
         or P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario { CountdownEnabled: true };
     public string Name => $"连续练习 {label} · " + Current.Name;
@@ -99,6 +122,8 @@ public class DragonsongRun : IScenario
                 opening.FromIntermission = true;
     }
 
+    protected bool UseEntryHealth { get; init; }
+
     public void Run(SimWorld world, int? ai)
     {
         if (blockRunning) RetireBlock();
@@ -107,7 +132,7 @@ public class DragonsongRun : IScenario
         this.world = world;
         index = 0;
         selectedAi = ai;
-        entryHealth = this is DragonsongRunFrom ? EntryHealth(blocks[0]) : null;
+        entryHealth = (this is DragonsongRunFrom || UseEntryHealth) ? EntryHealth(blocks[0]) : null;
         ended = false;
         transitioning = false;
         finalVictory = false;
@@ -283,6 +308,7 @@ public class DragonsongRun : IScenario
         transitioning = true;
         RetireBlock();
         CleanupActors();
+        if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(2.5f);
         var next = NextPhaseIndex();
         blockScope = world.Events.CreateScope();
         blockScope.Run(() =>
@@ -302,8 +328,11 @@ public class DragonsongRun : IScenario
         var actor = progression!.DefeatedActor;
         var nextAt = progression.DefeatedAt + PhaseThreeInterlude;
         transitioning = true;
+        if (actor != null)
+            DragonsongZone.Talk(world, actor, DragonsongConstants.BattleTalkLine.HumanThought, DragonsongConstants.BNpcNameId.Nidhogg);
         RetireBlock();
         CleanupActors();
+        if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(3f);
         actor?.PlayActionTimeline(DragonsongP3DiveFromGraceScenario.NidhoggLeaves);
         var next = NextPhaseIndex();
         blockScope = world.Events.CreateScope();
@@ -315,13 +344,17 @@ public class DragonsongRun : IScenario
         var deathAt = progression!.DefeatedAt + PhaseFourDeathDelay;
         transitioning = true;
         RetireBlock();
-        CleanupActors();
         var next = NextPhaseIndex();
         blockScope = world.Events.CreateScope();
         blockScope.Run(() =>
         {
-            world.Events.Add(MathF.Max(0, deathAt + 6.03f - world.Events.Elapsed),
-                () => world.PlaceGroundVfx(1285, System.Numerics.Vector3.Zero));
+            world.Events.Add(MathF.Max(0, deathAt + 5.8f - world.Events.Elapsed),
+                () => { if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(2.5f); });
+            world.Events.Add(MathF.Max(0, deathAt + 6.03f - world.Events.Elapsed), () =>
+            {
+                CleanupActors();
+                world.PlaceGroundVfx(1285, System.Numerics.Vector3.Zero);
+            });
             world.Events.Add(MathF.Max(0, deathAt + 6.7f - world.Events.Elapsed),
                 () => DragonsongZone.Narrate(world, DragonsongConstants.BattleTalkLine.MiracleNarration, 6f));
             world.Events.Add(MathF.Max(0, deathAt + RescueOpeningOffset - world.Events.Elapsed), () => MoveTo(next));
@@ -345,13 +378,13 @@ public class DragonsongRun : IScenario
             // UNVERIFIED: the yield line's exact offset from the HP-triggered animation.
             world.Yell(actor, DragonsongConstants.NpcYellId.IYield);
             void At(float time, Action action) => world.Events.Add(MathF.Max(0, time - world.Events.Elapsed), action);
-            At(untargetableAt, () =>
+            At(untargetableAt, () => actor?.SetTargetable(false));
+            At(untargetableAt + 1.56f, () => world.Yell(actor, DragonsongConstants.NpcYellId.Naive));
+            At(untargetableAt + DragonsongP5DeathOfTheHeavensState.WarpOutAfter, () =>
             {
-                actor?.SetTargetable(false);
-                world.Yell(actor, DragonsongConstants.NpcYellId.Naive);
+                DragonsongChoreography.Stage.Hide(actor);
+                if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(2.5f);
             });
-            At(untargetableAt + DragonsongP5DeathOfTheHeavensState.WarpOutAfter,
-                () => DragonsongChoreography.Stage.Hide(actor));
             At(untargetableAt + 10.6f - 5.45f,
                 () => DragonsongZone.Narrate(world, DragonsongConstants.BattleTalkLine.P6Narration));
             At(untargetableAt + 10.6f - 4.8f, () =>

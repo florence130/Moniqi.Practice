@@ -33,7 +33,10 @@ public sealed partial class CombatJobModelBridge
     private bool OriginalPeriodicApplicationFailed(JsonElement potency,CombatActorToken target)
     {
         var origin=OriginOf(potency);
-        return origin!=null&&hostileApplications.TryGetValue((origin,target,"periodic-application"),out var original)&&original.State is "denied" or "unresolved";
+        if (origin == null || !hostileApplications.TryGetValue((origin, target, "periodic-application"), out var original)) return false;
+        return original.State is "denied" or "unresolved" ||
+            original.StatusKey is { } key && transport is OwnedWorldCombatTransport owned &&
+            (selectedJob90 || UsesLevel100JobRules) && owned.HostileGrantRemoved(source, target, key, origin);
     }
     private void ConfirmHostileStatusApplications(JsonElement potency)
     {

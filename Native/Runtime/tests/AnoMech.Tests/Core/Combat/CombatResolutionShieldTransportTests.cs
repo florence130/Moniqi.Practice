@@ -21,6 +21,27 @@ public sealed class CombatResolutionShieldTransportTests
     [TearDown]public void Stop(){transport.ClearExactShields();game.Dispose();}
     private byte? Hud()=>((ICombatShieldReadback)actor.Proxy!).ReadCombatShieldPercent();
     private void Register(float duration=10)=>Assert.That(transport.RegisterExactShield(token,token,1457,20000,duration,"explicit synthetic20000HP shield fixture",out var reason),Is.True,reason);
+    [TestCase(true)] [TestCase(false)]public void StemTheTideCoexistsInEitherRegistrationOrderAndDefersToExplicitOrder(bool warriorFirst)
+    {
+        fake.BattleCharas.ActorAt(actor.Proxy!.Slot)!.ClassJob=21;
+        if(!warriorFirst)Register();
+        Assert.That(transport.RegisterWarriorBarrier(token,token,4000,20,out var reason),Is.True,reason);
+        if(warriorFirst)Register();
+        Assert.That(transport.RegisterWarriorBarrier(token,token,8000,20,out _),Is.False);
+        Assert.That(transport.TryPrepareShield(token,24000,1000,[1457u,2680u],"Explicit fixture",out var custom,out reason),Is.True,reason);
+        Assert.That(custom!.Preview.Entries.First().Key.StatusId,Is.EqualTo(1457));
+        Assert.That(transport.TryPrepareShield(token,24000,5000,out var plan,out reason),Is.True,reason);
+        Assert.That(plan!.Preview.Evidence,Does.Contain("Conservative simulation"));
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(),plan,out reason),Is.True,reason);
+        Assert.That(actor.FindStatus(2680,actor.GameObjectId),Is.Null);Assert.That(actor.FindStatus(1457,actor.GameObjectId),Is.Not.Null);
+        Assert.That(Hud(),Is.EqualTo(SimCharacter.ExactShieldDisplayPercent(19000,actor.MaxHealth)));
+    }
+    [Test]public void StemTheTideRejectsAnUnregisteredShield()
+    {
+        fake.BattleCharas.ActorAt(actor.Proxy!.Slot)!.ClassJob=21;actor.AddStatus(297,10,sourceObject:actor.GameObjectId);
+        Assert.That(transport.RegisterWarriorBarrier(token,token,4000,20,out _),Is.False);
+        Assert.That(actor.FindStatus(2680,actor.GameObjectId),Is.Null);
+    }
     [Test]public void ConfirmedShieldReadinessRequiresCurrentCensusSourceDurationAndPositiveAmount()
     {
         Register(20);

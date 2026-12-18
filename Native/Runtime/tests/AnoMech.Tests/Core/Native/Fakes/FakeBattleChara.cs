@@ -18,12 +18,12 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
     public bool Exists => Actor != null;
     public bool TryReadCombatLife(out CombatNativeLifeReadback state){var a=Actor;state=a==null?new(0,0,0,0,0):new((byte)a.CharacterMode,a.Health,a.Mana,a.MaxHealth,a.MaxMana);return a!=null;}
     public CombatPetIdentity? ReadPetIdentity()=>Actor is{} actor?new(actor.EntityId,actor.PetOwnerEntityId,actor.PetModelCharaId,actor.PetSubKind):null;
-    public bool AcquireEffectOwnership(CombatEffectLeaseIdentity identity,uint global,out string reason){if(Actor is{} a)return a.EffectLease.Acquire(identity,global,a.EntityId,a.GameObjectId.Id,out reason);reason="Fake actor absent";return false;}
-    public bool AcquirePendingInputOwnership(CombatEffectLeaseIdentity identity,ushort sequence,out string reason){if(Actor is{} a)return a.EffectLease.Acquire(identity,sequence,a.EntityId,a.GameObjectId.Id,out reason,false);reason="Fake actor absent";return false;}
-    public bool BeginEffectMutation(CombatEffectLeaseIdentity identity,out string reason){if(Actor is{} a)return a.EffectLease.Begin(identity,a.EntityId,a.GameObjectId.Id,out reason);reason="Fake actor absent";return false;}
-    public bool EffectOwnershipCurrent(CombatEffectLeaseIdentity identity,out string reason){reason=Actor is{} a?a.EffectLease.Validate(a.EntityId,a.GameObjectId.Id)??"":"Fake actor absent";return reason.Length==0&&Actor?.EffectLease.Identity==identity;}
-    public void FailEffectOwnership(CombatEffectLeaseIdentity identity,string reason)=>Actor!.EffectLease.Fail(identity,reason);
-    public bool ReleaseEffectOwnership(CombatEffectLeaseIdentity identity,out string reason){if(Actor is{} a)return a.EffectLease.Release(identity,a.EntityId,a.GameObjectId.Id,out reason);reason="Fake actor absent";return false;}
+    public bool AcquireEffectOwnership(CombatEffectLeaseIdentity identity,uint global,out string reason){if(Actor is{} a)return a.EffectOwners.Acquire(identity,global,a.EntityId,a.GameObjectId.Id,out reason);reason="Fake actor absent";return false;}
+    public bool AcquirePendingInputOwnership(CombatEffectLeaseIdentity identity,ushort sequence,out string reason){if(Actor is{} a)return a.EffectOwners.Acquire(identity,sequence,a.EntityId,a.GameObjectId.Id,out reason,false);reason="Fake actor absent";return false;}
+    public bool BeginEffectMutation(CombatEffectLeaseIdentity identity,out string reason){if(Actor is{} a)return a.EffectOwners.Begin(identity,a.EntityId,a.GameObjectId.Id,out reason);reason="Fake actor absent";return false;}
+    public bool EffectOwnershipCurrent(CombatEffectLeaseIdentity identity,out string reason){reason=Actor is{} a?a.EffectOwners.Validate(a.EntityId,a.GameObjectId.Id)??"":"Fake actor absent";return reason.Length==0&&Actor?.EffectOwners.Contains(identity)==true;}
+    public void FailEffectOwnership(CombatEffectLeaseIdentity identity,string reason)=>Actor!.EffectOwners.Fail(identity,reason);
+    public bool ReleaseEffectOwnership(CombatEffectLeaseIdentity identity,out string reason){if(Actor is{} a)return a.EffectOwners.Release(identity,a.EntityId,a.GameObjectId.Id,out reason);reason="Fake actor absent";return false;}
     public bool TryWriteVitalState(CombatVitalWrite write,IReadOnlyList<StatusSlot> statuses,uint mana,byte shield,out string reason)
     {
         reason="Fake native vital source, recipient or packet is unavailable.";if(Actor is not{} actor||actor.Mana!=mana||statuses.Count!=60)return false;
@@ -118,6 +118,9 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
     internal Func<ActionEffectData, uint?>? ActionEffectReceiptOverride { get; set; }
 
     // The client pushes its own player from a knockback entry the moment it applies it.
+    public void ShowDirectDamage(IBattleCharaProxy target, uint action, uint amount, byte flags)
+        => owner.DirectDamageText.Add((EntityId, target.EntityId, action, amount, flags));
+
     public uint ReceiveActionEffect(ActionEffectData effect)
     {
         if (ActionEffectReceiptOverride?.Invoke(effect) is { } receipt) return receipt;

@@ -141,6 +141,8 @@ internal sealed class FruMirrorMirror : IDisposable
         actors.At(23.25f, () => movement?.Move(RedSpot, role => role == PartyRole.RegenHealer,
             arriveBy: world.Events.Elapsed + 3.8f));
         actors.At(23.8f, () => movement?.Move(RedSpot, role => role.IsTank()));
+        actors.At(25.6f, () => movement?.Move(RedSpot, role => world.Party.Get(role) is { } m &&
+            Vector3.Distance(m.Position, RedSpot(role)) > .75f));
         actors.At(27.81f, () => { Proteans(redA); Proteans(redB); });
         actors.At(28.26f, () =>
         {
@@ -199,11 +201,24 @@ internal sealed class FruMirrorMirror : IDisposable
         0 => "北", 1 => "东北", 2 => "东", 3 => "东南", 4 => "南", 5 => "西南", 6 => "西", _ => "西北"
     };
 
+    private readonly List<byte> activeMirrorSlots = [];
+
     private SimEnemy Mirror(int octant)
     {
+        // ContentDirectorManagedSG 181: slot 0 is a leftover E8S south mirror; slots 1..8 map octants 0..7 (N..NW).
+        byte slot = (byte)(MapEffect.MirrorFirstSlot + (octant & 7));
+        activeMirrorSlots.Add(slot);
+        world.Map.AddEffect(MapEffect.MirrorShow, slot);
         var position = FruMirrorLayout.Position(octant);
-        return actors.Spawn(new(17825, NameId: 9317, Level: 100,
+        var mirror = actors.Spawn(new(17825, NameId: 9317, Level: 100,
             EnemyList: EnemyListMode.Never, Placement: new Placement(position, 0).Face(Vector3.Zero)));
+        mirror.WhenSpawned(() => mirror.PlayActionTimeline(TimelineId.MirrorShow));
+        actors.At(29.5f, () =>
+        {
+            mirror.PlayActionTimeline(TimelineId.MirrorHide);
+            if (activeMirrorSlots.Remove(slot)) world.Map.AddEffect(MapEffect.MirrorHide, slot);
+        });
+        return mirror;
     }
 
     private void Proteans(SimEnemy? caster)
@@ -235,5 +250,10 @@ internal sealed class FruMirrorMirror : IDisposable
         movement?.Move(role => layout.FromRedAxes(Return[(int)role]), arriveBy: world.Events.Elapsed + 3.13f);
     }
 
-    public void Dispose() => actors.Dispose();
+    public void Dispose()
+    {
+        foreach (var slot in activeMirrorSlots) world.Map.AddEffect(MapEffect.MirrorHide, slot);
+        activeMirrorSlots.Clear();
+        actors.Dispose();
+    }
 }

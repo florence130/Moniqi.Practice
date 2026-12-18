@@ -67,6 +67,27 @@ public sealed class DragonsongP6PlumeTankSeatTests
         return entry;
     }
 
+    [TestCase(19, 32, 3636u, 7393u)]
+    [TestCase(32, 21, 44u, 25751u)]
+    [TestCase(21, 37, 16148u, 25758u)]
+    [TestCase(21, 19, 22u, 25746u)]
+    public void PlumeDefenseBelongsToTheBaitingTank(int main, int off, uint defense, uint shortAction)
+    {
+        Start(new TankParty((byte)main, (byte)off), 22, false);
+        var tank = game.World.Party.Get(PartyRole.OffTank)!;
+        void CheckSelf(float at, string key, uint action)
+        {
+            At(at);
+            var entry = fight.PlannedP6Support(game.World, tank, out _).Single(e => e.Step.Key == key);
+            Assert.That(entry.Action, Is.EqualTo(action));
+            Assert.That(entry.Recipient!.Actor, Is.SameAs(tank));
+        }
+        CheckSelf(42f, "plume1-pld-rampart", 7531);
+        CheckSelf(49f, "plume1-pld-holy-sheltron", shortAction);
+        CheckSelf(115f, "plume2-pld-bulwark", defense);
+        CheckSelf(117.5f, "plume2-pld-holy-sheltron", shortAction);
+    }
+
     [Test]
     public void BothPlumesFollowTankSeats([Values(19, 21, 32, 37)] int main, [Values(19, 21, 32, 37)] int off)
     {

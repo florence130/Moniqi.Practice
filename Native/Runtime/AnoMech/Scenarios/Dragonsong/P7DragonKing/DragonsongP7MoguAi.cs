@@ -89,12 +89,15 @@ public sealed class DragonsongP7MoguAi : IScenarioAi<DragonsongP7State>
             {
                 // Straight to the first stop (clear of every start): timed to arrive just before
                 // Flames/Ice, the path crossed a start as it went off whenever the client lagged.
-                ai.Move(cycle.ExaflareCastAt + 0.2f, () => ByRole(_ => plan[0]), jitter: 0.2f, casterArrivalTime: cycle.ExaflareFirstAt - .8f);
+                Vector3[]? opening = null;
+                Vector3 Stop(int step) => DragonsongFight.Of(world) is { SourceOwnsActions: true, HasFinalRaidPlan90: true }
+                    ? (opening ??= MeleeExaflares(cycle, plan))[step] : plan[step];
+                ai.Move(cycle.ExaflareCastAt + 0.2f, () => ByRole(_ => Stop(0)), jitter: 0.2f, casterArrivalTime: cycle.ExaflareFirstAt - .8f);
                 for (var k = 1; k < 4; k++)
                 {
-                    var at = plan[k];
+                    var step = k;
                     // The first stop holds through Flames/Ice, 0.27s after the first explosions.
-                    ai.Move(k == 1 ? cycle.InOut1At + 0.05f : cycle.Step(k - 1) + 0.05f, () => ByRole(_ => at), sprint: true, jitter: 0.2f);
+                    ai.Move(k == 1 ? cycle.InOut1At + 0.05f : cycle.Step(k - 1) + 0.05f, () => ByRole(_ => Stop(step)), sprint: true, jitter: 0.2f);
                 }
             }
             var trinityAt = plan?[4] ?? new Vector3(0, 0, 9);
@@ -159,6 +162,41 @@ public sealed class DragonsongP7MoguAi : IScenarioAi<DragonsongP7State>
             if (step != 4) break;
         }
         return false;
+    }
+
+    internal static Vector3[] MeleeExaflares(DragonsongP7Cycle cycle, Vector3[] path)
+    {
+        const float radius = 10.6f;
+        const float reach = StepReach - .4f;
+        if (cycle.Ice[0] || path[0].Length() <= radius) return path;
+        var starts = cycle.Spots;
+        var next = cycle.Explosions(1).ToArray();
+        var first = new List<Vector3>();
+        var second = new List<Vector3>();
+        for (var x = -10; x <= 10; x++)
+            for (var z = -10; z <= 10; z++)
+            {
+                var point = new Vector3(x, 0, z);
+                if (point.Length() > radius) continue;
+                if (point.Length() >= 9.5f && starts.All(b => Vector3.Distance(point, b) >= ExplosionClear)) first.Add(point);
+                if (path[1].Length() > radius && Vector3.Distance(point, path[2]) <= reach &&
+                    next.All(b => Vector3.Distance(point, b) >= ExplosionClear)) second.Add(point);
+            }
+        if (path[1].Length() <= radius) second.Add(path[1]);
+        var best = float.MaxValue;
+        var result = path;
+        foreach (var a in first)
+            foreach (var b in second)
+            {
+                var hop = Vector3.Distance(a, b);
+                var cost = hop + Vector3.Distance(b, path[2]);
+                if (hop > reach || cost >= best) continue;
+                best = cost;
+                if (ReferenceEquals(result, path)) result = [.. path];
+                result[0] = a;
+                result[1] = b;
+            }
+        return result;
     }
 
     // The party's stop at each explosion step 0..3, then the Trinity centre held through steps 4

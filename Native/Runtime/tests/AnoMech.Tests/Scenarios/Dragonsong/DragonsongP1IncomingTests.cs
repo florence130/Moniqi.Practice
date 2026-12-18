@@ -1,3 +1,5 @@
+using AnoMech.Control;
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -5,12 +7,53 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
+using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
 
 public sealed class DragonsongP1IncomingTests
 {
+    [Test]
+    public void PartyEnmityFollowsEachKnightAndNeverAssignsATank()
+    {
+        using var f = new Fixture();
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        var axe = world.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.SerGrinnaux);
+        var sword = f.Sword;
+        var original = fight.Holder(sword);
+        world.SimEvents.Meter.BeginPhase("test");
+        world.SimEvents.Meter.Add(7, 25, false, false, 500, 1);
+        world.SimEvents.Meter.Add(6, 23, false, true, 900, 1);
+        Assert.That(PartyEnmity.Seats(world, sword), Is.EqualTo(new byte[] { 0, 1, 7, 2, 3, 4, 5, 6 }));
+        Assert.That(PartyEnmity.Seats(world, axe)[0], Is.EqualTo(1));
+        Assert.That(fight.Holder(sword), Is.SameAs(original));
+        fight.Provoke(sword, world.Party.Get(PartyRole.OffTank)!);
+        Assert.That(PartyEnmity.Seats(world, sword)[0], Is.EqualTo(1));
+        world.Party.Get(PartyRole.OffTank)!.Die(0);
+        Assert.That(PartyEnmity.Seats(world, sword), Is.EqualTo(new byte[] { 0, 7, 2, 3, 4, 5, 6 }));
+        sword.SetTargetable(false);
+        Assert.That(PartyEnmity.Seats(world, sword), Is.Empty);
+        sword.SetTargetable(true);
+        world.SimEvents.Meter.Finish();
+        Assert.That(PartyEnmity.Seats(world, sword), Is.Empty);
+    }
+
+    [Test]
+    public void ConfiguredPartySurvivesLatePlayerSeatProjection()
+    {
+        uint[] roster = [19, 32, 24, 28, 22, 39, 23, 25];
+        uint[] incomplete = [19, 32, 24, 28, 22, 39, 23, 0];
+        Assert.That(NpcCombatPresets.TryGet(22, out var preset), Is.True);
+        var expected = CombatConfiguredPartyAttributes.ComposeNpc(preset!, roster);
+        var selected = ClientCombatRuntime.DragonsongPlayerPreset(preset!, roster, incomplete);
+        Assert.That(selected, Is.EqualTo(expected));
+        Assert.That(CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset!, selected!), Is.EqualTo(69011u));
+        Assert.That(ClientCombatRuntime.DragonsongPlayerPreset(preset!, null, incomplete), Is.Null);
+        Assert.That(ClientCombatRuntime.DragonsongPlayerPreset(preset!, null, roster), Is.EqualTo(expected));
+    }
+
     [Test]
     public void SelectedNumericalP1ConsumesExactShieldsOnceBeforeHpLoss()
     {
@@ -37,6 +80,57 @@ public sealed class DragonsongP1IncomingTests
         Assert.That(DragonsongNumbersTests.Shown(f.Fake, 28531)[tank.GameObjectId.Id], Is.EqualTo(nominal - 1000));
     }
 
+    [TestCase(ActionId.PlanarPrison)]
+    [TestCase(ActionId.Brightwing)]
+    [TestCase(ActionId.PureOfHeart)]
+    public void PrisonOrdinaryHitsSpendTheDisplayedDamage(uint actionId)
+    {
+        using var f = new Fixture();
+        var fight = DragonsongFight.Of(f.Game.World)!;
+        fight.SourceOwnsActions = true;
+        var numbers = DragonsongNumbers.For("P1.5", fight)!;
+        Assert.That(numbers, Is.SameAs(fight));
+        var hit = DragonsongNumbers.Unmitigated("P1.5", actionId)!.Value;
+        var tank = f.Game.World.Party.Get(PartyRole.MainTank)!;
+        var before = tank.Health;
+        Assert.That(f.Sword.TryResolveAndReleaseNow(DragonsongAutoAttack.Swing(actionId), tank), Is.True);
+        f.Advance(1.5f);
+        Assert.That(before - tank.Health, Is.InRange(hit.Tank * .94, hit.Tank * 1.06));
+        Assert.That(DragonsongNumbersTests.Shown(f.Fake, actionId)[tank.GameObjectId.Id], Is.EqualTo(before - tank.Health));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OneUnconfirmedShieldCannotFreezeThePartyOrTheNextHit(bool rejectAtCommit)
+    {
+        using var f = new Fixture();
+        var world = f.Game.World;
+        DragonsongFight.Of(world)!.SourceOwnsActions = true;
+        var tank = world.Party.Get(PartyRole.MainTank)!;
+        var other = world.Party.Get(PartyRole.OffTank)!;
+        var before = tank.Health;
+        var otherBefore = other.Health;
+        bool failed = false, reject = true;
+        world.Failed += (_, _) => failed = true;
+        world.PrepareEnemyDamageAbsorption = (recipient, amount) =>
+        {
+            var bad = reject && ReferenceEquals(recipient, tank);
+            if (bad && !rejectAtCommit) return null;
+            return new EnemyDamageAbsorption(amount, () => true, _ => !bad, _ => { }, _ => { });
+        };
+        Assert.That(f.Sword.TryResolveAndReleaseNow(DragonsongP1Actions.HoliestOfHoly, f.Sword), Is.True);
+        f.Advance(1.1f);
+        Assert.That(failed, Is.False);
+        Assert.That(world.UnconfirmedHits, Is.EqualTo(1));
+        Assert.That(tank.Health, Is.EqualTo(before));
+        Assert.That(other.Health, Is.LessThan(otherBefore));
+        reject = false;
+        Assert.That(f.Sword.TryResolveAndReleaseNow(DragonsongP1Actions.AdelphelAttack, tank), Is.True);
+        f.Advance(.7f);
+        Assert.That(tank.Health, Is.LessThan(before));
+        Assert.That(failed, Is.False);
+    }
+
     [Test]
     public void ProtectionDoesNotSpendAnExactShield()
     {
@@ -48,11 +142,240 @@ public sealed class DragonsongP1IncomingTests
         Assert.That(DragonsongNumbersTests.Shown(f.Fake, ActionId.HoliestOfHoly).Values, Is.All.Zero);
     }
 
+    private sealed class PaladinDarkKnightParty : IPartyProvider
+    {
+        public IReadOnlyList<PartySlot?> Roster(uint playerJob)
+        {
+            var slots = new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }.Roster(playerJob).ToArray();
+            slots[0] = new BotSlot(PartyPresets.Standard[0] with { ClassJob = 19 });
+            slots[1] = new BotSlot(PartyPresets.Standard[1] with { ClassJob = 32 });
+            return slots;
+        }
+    }
+
+    [TestCase(9f, 3200, 0, false)]
+    [TestCase(29f, 3200, 0, true)]
+    [TestCase(109f, 5400, 0, true)]
+    [TestCase(188f, 5999, 0, true)]
+    [TestCase(188f, 6000, 0, false)]
+    [TestCase(188f, 3300, 1, false)]
+    [TestCase(194f, 3500, 0, false)]
+    public void FinalTowersReserveOnePaidNight(float time, int mana, int arts, bool expected)
+    {
+        Assert.That(DragonsongFight.ReserveDarkKnightShield("P7", time, mana, arts, [25.01f, 103.89f, 183.84f]), Is.EqualTo(expected));
+        Assert.That(DragonsongFight.ReserveDarkKnightShield("P7", time, mana, arts), Is.False);
+    }
+
+    [TestCase("P2", 23f, 3200, 0, false)]
+    [TestCase("P2", 30f, 3200, 0, true)]
+    [TestCase("P2", 57f, 5000, 1, false)]
+    [TestCase("P2", 60f, 4000, 0, false)]
+    [TestCase("P2", 75f, 5500, 0, true)]
+    [TestCase("P2", 84f, 5500, 0, false)]
+    [TestCase("P5", 145f, 5999, 0, true)]
+    [TestCase("P5", 145f, 6000, 0, false)]
+    [TestCase("P5", 145f, 3400, 1, false)]
+    [TestCase("P5", 157f, 3500, 0, false)]
+    [TestCase("P6", 43f, 3500, 0, true)]
+    [TestCase("P6", 115f, 3500, 0, true)]
+    [TestCase("P6", 60f, 3500, 0, false)]
+    [TestCase("P1", 145f, 3500, 0, false)]
+    public void FinalMightsReserveOnlyPaidShadowSpenders(string phase, float time, int mana, int arts, bool expected) =>
+        Assert.That(DragonsongFight.ReserveDarkKnightShield(phase, time, mana, arts), Is.EqualTo(expected));
+
+    [Test]
+    public void FinalMightsCoverTheDarkKnightAfterThePaladinSpentHallowedGround()
+    {
+        using var f = new Fixture(party: new PaladinDarkKnightParty());
+        var world = f.Game.World;
+        var fight = (DragonsongFight)DragonsongNumbers.For("P5")!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var pld = (SimPartyNpc)world.Party.Get(PartyRole.MainTank)!;
+        var drk = (SimPartyNpc)world.Party.Get(PartyRole.OffTank)!;
+        foreach (var bot in world.Party.AllMembers().OfType<SimPartyNpc>()) bot.AiEnabled = true;
+        var boss = f.Sword;
+        var start = world.Events.Elapsed;
+        fight.Provoke(boss, pld);
+        fight.ConfirmPlannedAction(pld, DragonsongFight.Move.Invulnerability, boss, start - 83f);
+        fight.ConfirmPlannedAction(pld, DragonsongFight.Move.Reprisal, boss, start - 2f);
+        var casts = new List<(SimPartyNpc Source, DragonsongFight.Move Move, SimCharacter? Target)>();
+        var protectedBeforeHeel = false;
+        world.Events.Add(8f, () => protectedBeforeHeel = casts.Any(c => c.Source == pld && c.Move == DragonsongFight.Move.Major));
+        DragonsongFight.PlanFinalHeel(world, 8, () => boss);
+        for (var frame = 0; frame < 300; ++frame)
+        {
+            world.Events.Tick(.05f);
+            fight.PressDue(world, _ => true, (bot, move, enemy, target) =>
+            {
+                if (fight.RechargingAt(bot, move, world.Events.Elapsed)) return false;
+                casts.Add((bot, move, target));
+                fight.ConfirmPlannedAction(bot, move, enemy, world.Events.Elapsed);
+                return true;
+            });
+        }
+        Assert.That(protectedBeforeHeel, Is.True, "The major must already be active when Heel lands.");
+        Assert.That(casts.Any(c => c.Source == pld && c.Move == DragonsongFight.Move.Bulwark));
+        Assert.That(DragonsongFight.Tank(world, boss, PartyRole.OffTank), Is.SameAs(drk));
+        Assert.That(casts.Any(c => c.Source == drk && c.Move == DragonsongFight.Move.Reprisal));
+        Assert.That(casts.Any(c => c.Source == drk && c.Move == DragonsongFight.Move.Short));
+        Assert.That(casts.Any(c => c.Source == drk && c.Move == DragonsongFight.Move.TankCover && c.Target == drk));
+        Assert.That(casts.Any(c => c.Source == pld && c.Move == DragonsongFight.Move.TankCover && c.Target == drk));
+    }
+
+    private sealed class DarkKnightWarriorParty : IPartyProvider
+    {
+        public IReadOnlyList<PartySlot?> Roster(uint playerJob)
+        {
+            var slots = new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }.Roster(playerJob).ToArray();
+            slots[0] = new BotSlot(PartyPresets.Standard[0] with { ClassJob = 32 });
+            slots[1] = new BotSlot(PartyPresets.Standard[1] with { ClassJob = 21 });
+            return slots;
+        }
+    }
+
+    [TestCase("P2", true, 0f, .7f)]
+    [TestCase("P2", false, 1.5f, 2.2f)]
+    [TestCase("P5", true, 1.5f, 2.2f)]
+    public void WhiteMageCoversHeelBeforeTheNextGlare(string phase, bool owned, float veil, float shield)
+    {
+        using var f = new Fixture(party: new DarkKnightWarriorParty());
+        var world = f.Game.World;
+        var fight = (DragonsongFight)DragonsongNumbers.For(phase)!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = owned;
+        var healer = (SimPartyNpc)world.Party.Get(PartyRole.RegenHealer)!;
+        healer.AiEnabled = true;
+        var start = world.Events.Elapsed;
+        var actions = new List<(DragonsongFight.Move Move, float Time)>();
+        DragonsongFight.HeelSwap(world, 0, () => f.Sword, true);
+        for (var i = 0; i < 70; ++i)
+        {
+            world.Events.Tick(.05f);
+            fight.PressDue(world, bot => bot == healer, (_, move, _, target) =>
+            {
+                Assert.That(target, Is.SameAs(world.Party.Get(PartyRole.MainTank)));
+                actions.Add((move, world.Events.Elapsed - start));
+                return true;
+            });
+        }
+        Assert.That(actions.Select(a => a.Move), Is.EqualTo(new[] { DragonsongFight.Move.TankCooldown, DragonsongFight.Move.TankShield }));
+        Assert.That(actions[0].Time, Is.EqualTo(veil).Within(.06f));
+        Assert.That(actions[1].Time, Is.EqualTo(shield).Within(.06f));
+    }
+
+    [TestCase(true, PartyRole.OffTank, 21u, 47.6f)]
+    [TestCase(true, PartyRole.MainTank, 21u, 48.8f)]
+    [TestCase(true, PartyRole.OffTank, 32u, 48.8f)]
+    [TestCase(false, PartyRole.OffTank, 21u, 46.26f)]
+    public void WarriorShortCoversLastDanceAndReturnsBeforeMights(bool owned, PartyRole seat, uint job, float expected)
+    {
+        var at = DragonsongP2StrengthOfTheWardScenario.DanceShortAt(owned, seat, job);
+        Assert.That(at, Is.EqualTo(expected).Within(.001f));
+        if (!owned || seat != PartyRole.OffTank || job != 21) return;
+        Assert.That(at + 8, Is.GreaterThan(DragonsongP2StrengthOfTheWardState.BashAt +
+            DragonsongP2StrengthOfTheWardScenario.LastBladedanceHitAfterBash));
+        Assert.That(at + .7f + 25f + .8f, Is.LessThan(74.4f));
+    }
+
+    [TestCase("P2", true, 7.85f, true)]
+    [TestCase("P2", true, 9.3f, false)]
+    [TestCase("P2", false, 7.85f, false)]
+    [TestCase("P5", true, 7.85f, false)]
+    public void WhiteMageCanShieldWarriorAfterCureReleases(string phase, bool owned, float available, bool expected)
+    {
+        using var f = new Fixture(party: new DarkKnightWarriorParty());
+        var world = f.Game.World;
+        var fight = (DragonsongFight)DragonsongNumbers.For(phase)!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = owned;
+        var healer = (SimPartyNpc)world.Party.Get(PartyRole.RegenHealer)!;
+        healer.AiEnabled = true;
+        var start = world.Events.Elapsed;
+        var casts = new List<(DragonsongFight.Move Move, SimCharacter? Target)>();
+        DragonsongFight.HeelSwap(world, 0, () => f.Sword, true);
+        for (var i = 0; i < 200; ++i)
+        {
+            world.Events.Tick(.05f);
+            var t = world.Events.Elapsed - start;
+            fight.PressDue(world, bot => bot == healer && (t >= 2.25f && t < 5 || t >= available), (_, move, _, target) =>
+            {
+                casts.Add((move, target));
+                return true;
+            });
+        }
+        var off = world.Party.Get(PartyRole.OffTank);
+        Assert.That(casts.Count(c => c.Move == DragonsongFight.Move.TankShield && c.Target == off), Is.EqualTo(expected ? 1 : 0));
+        if (owned && phase == "P2") Assert.That(casts.First().Move, Is.EqualTo(DragonsongFight.Move.TankCooldown));
+    }
+
+    [Test]
+    public void StrengthLeavesBothMajorsUnavailableForWarriorSwap()
+    {
+        using var f = new Fixture(party: new DarkKnightWarriorParty());
+        var world = f.Game.World;
+        var fight = (DragonsongFight)DragonsongNumbers.For("P2")!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var drk = (SimPartyNpc)world.Party.Get(PartyRole.MainTank)!;
+        var war = (SimPartyNpc)world.Party.Get(PartyRole.OffTank)!;
+        foreach (var bot in world.Party.AllMembers().OfType<SimPartyNpc>()) bot.AiEnabled = true;
+        var boss = f.Sword;
+        var start = world.Events.Elapsed;
+        fight.Provoke(boss, drk);
+        fight.ConfirmPlannedAction(drk, DragonsongFight.Move.Invulnerability, boss, start - 83f);
+        fight.ConfirmPlannedAction(drk, DragonsongFight.Move.Reprisal, boss, start - 2f);
+        var casts = new List<(SimPartyNpc Source, DragonsongFight.Move Move, SimCharacter? Target)>();
+        fight.ConfirmPlannedAction(war, DragonsongFight.Move.Major, boss, start - 22f);
+        DragonsongFight.HeelSwap(world, 0, () => boss, true);
+        for (var frame = 0; frame < 300; ++frame)
+        {
+            world.Events.Tick(.05f);
+            fight.PressDue(world, _ => true, (bot, move, enemy, target) =>
+            {
+                if (fight.RechargingAt(bot, move, world.Events.Elapsed)) return false;
+                casts.Add((bot, move, target));
+                fight.ConfirmPlannedAction(bot, move, enemy, world.Events.Elapsed);
+                return true;
+            });
+        }
+        Assert.That(casts.Any(c => c.Source == war && c.Move == DragonsongFight.Move.ThrillOfBattle));
+        Assert.That(casts.Any(c => c.Source == war && c.Move == DragonsongFight.Move.Equilibrium));
+        Assert.That(casts.Any(c => c.Source == drk && c.Target == war && c.Move == DragonsongFight.Move.TankCover));
+    }
+
+    [TestCase(8f, 46, false, false, true)]
+    [TestCase(8f, 45, false, false, false)]
+    [TestCase(5.1f, 55, false, false, true)]
+    [TestCase(5.1f, 54, false, false, false)]
+    [TestCase(5.1f, 55, false, true, false)]
+    [TestCase(5f, 60, true, false, true)]
+    [TestCase(5f, 60, false, false, false)]
+    [TestCase(3f, 60, true, false, false)]
+    [TestCase(9f, 55, false, true, false)]
+    [TestCase(float.PositiveInfinity, 22, false, false, true)]
+    public void DragonKingKeepsUrgentHeals(float lead, int hp, bool casting, bool danger, bool defer) =>
+        Assert.That(DragonsongFight.FinalRecoveryCanWait(lead, hp / 100m, casting, danger), Is.EqualTo(defer));
+
+    [TestCase(60, 12, false, 72)]
+    [TestCase(60, 12, true, 60)]
+    [TestCase(45, 30, false, 45)]
+    public void DragonKingCountsAppliedBarriersOutsideDanger(int hp, int shield, bool danger, int expected) =>
+        Assert.That(DragonsongFight.FinalRecoveryRatio((uint)hp, (uint)shield, 100, danger), Is.EqualTo(expected / 100m));
+
+    [TestCase(375, 0, 0, true)]
+    [TestCase(375, 1, 0, false)]
+    [TestCase(6000, 0, .9, true)]
+    [TestCase(6000, 0, .4, false)]
+    [TestCase(9500, 0, 1, false)]
+    public void DragonKingWeavesThinAirOrRecoversEmptyMp(int mp, int active, double gcd, bool use) =>
+        Assert.That(DragonsongFight.FinalThinAir(mp, active, gcd), Is.EqualTo(use));
+
     private sealed class Fixture : IDisposable
     {
         internal readonly FakeGame Fake = FakeGame.Install();
         internal readonly Game Game = new();
-        internal Fixture(bool protection = false, byte? mainTankJob = null)
+        internal Fixture(bool protection = false, byte? mainTankJob = null, IPartyProvider? party = null)
         {
             DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
             DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
@@ -61,7 +384,7 @@ public sealed class DragonsongP1IncomingTests
             Game.GodMode = protection;
             var run = new DragonsongRun();
             Game.ZoneIn(run.Phase.Zone, SessionMode.Local);
-            Game.StartScenario(new(run, new LocalPartyProvider { RoleOverride = mainTankJob.HasValue ? PartyRole.MainTank : null }, null, 0, 2026));
+            Game.StartScenario(new(run, party ?? new LocalPartyProvider { RoleOverride = mainTankJob.HasValue ? PartyRole.MainTank : null }, null, 0, 2026));
             Advance(.2f);
         }
         internal SimEnemy Sword => Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.SerAdelphel);
@@ -199,6 +522,59 @@ public sealed class DragonsongP1IncomingTests
             });
         }
         Assert.That(targetAtCast, Is.SameAs(world.Party.Get(expected)));
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void PaladinDarkKnightHeelsReserveBothDivesOnlyWhenP6Follows(bool continues, bool rejectShort)
+    {
+        using var f = new Fixture(party: new PaladinDarkKnightParty());
+        var world = f.Game.World;
+        world.Events.Clear();
+        var fight = (DragonsongFight)DragonsongNumbers.For("P5")!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        if (continues) fight.Progression = new DragonsongProgression(world, fight, new DragonsongPhaseActors(world, fight));
+        var pld = (SimPartyNpc)world.Party.Get(PartyRole.MainTank)!;
+        var drk = (SimPartyNpc)world.Party.Get(PartyRole.OffTank)!;
+        foreach (var bot in world.Party.AllMembers().OfType<SimPartyNpc>()) bot.AiEnabled = true;
+        var boss = f.Sword;
+        fight.Provoke(boss, pld);
+        var start = world.Events.Elapsed;
+        var actions = new List<(SimPartyNpc Actor, DragonsongFight.Move Move, float Time)>();
+        var targets = new List<SimCharacter?>();
+        DragonsongFight.PlanHeel(world, 9, () => boss, true, allowPrecastProvoke: true);
+        if (continues) DragonsongFight.PlanFinalHeel(world, 93.6f, () => boss);
+        foreach (var at in new[] { 9f, 93.6f })
+        {
+            world.Events.Add(at, () => targets.Add(DragonsongFight.Tank(world, boss, PartyRole.MainTank)));
+            foreach (var delta in new[] { 7.27f, 8.92f, 10.56f })
+                world.Events.Add(at + delta, () => targets.Add(DragonsongFight.Tank(world, boss, PartyRole.OffTank)));
+        }
+        for (var i = 0; i < (continues ? 1060 : 200); i++)
+        {
+            world.Events.Tick(.1f);
+            fight.PressDue(world, _ => true, (actor, move, enemy, _) =>
+            {
+                if (rejectShort && actor == pld && move == DragonsongFight.Move.Short) return false;
+                if (fight.RechargingAt(actor, move, world.Events.Elapsed)) return false;
+                actions.Add((actor, move, world.Events.Elapsed - start));
+                fight.ConfirmPlannedAction(actor, move, enemy, world.Events.Elapsed);
+                return true;
+            });
+        }
+        Assert.That(actions.Any(a => a.Move == DragonsongFight.Move.Invulnerability), Is.EqualTo(!continues));
+        if (!continues) return;
+        Assert.That(targets, Is.EqualTo(new[] { pld, drk, drk, drk, pld, drk, drk, drk }));
+        foreach (var tank in new[] { pld, drk })
+        {
+            Assert.That(actions.Count(a => a.Actor == tank && a.Move == DragonsongFight.Move.Rampart), Is.EqualTo(2));
+            Assert.That(actions.Single(a => a.Actor == tank && a.Move == DragonsongFight.Move.Major).Time, Is.InRange(89f, 97f));
+            Assert.That(fight.RechargingAt(tank, DragonsongFight.Move.Invulnerability, start + 278), Is.False);
+        }
+        Assert.That(actions.Any(a => a.Actor == pld && a.Move == DragonsongFight.Move.Bulwark && a.Time < 9), Is.True);
+        Assert.That(actions.Count(a => a.Actor == drk && a.Move == DragonsongFight.Move.Short), Is.EqualTo(2));
     }
 
     [TestCase(true)]

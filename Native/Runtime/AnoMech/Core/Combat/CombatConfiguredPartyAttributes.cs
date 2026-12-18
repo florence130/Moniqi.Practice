@@ -37,12 +37,12 @@ public static class CombatConfiguredPartyAttributes
             composed.HitPointsJobModifier, composed.Profile.TenacityApplies);
     }
 
-    internal static CombatAttributeSnapshot SummonerPetOwner(CombatAttributeSnapshot equipment, NpcCombatPreset preset)
+    internal static CombatAttributeSnapshot PresetPetOwner(CombatAttributeSnapshot equipment, NpcCombatPreset preset)
     {
-        if (equipment.JobId != 27 || preset.JobId != 27 || equipment.Profile != CombatAttributeProfile.Dsr90 ||
+        if (equipment.JobId is not (27 or 31 or 32) || preset.JobId != equipment.JobId || equipment.Profile != CombatAttributeProfile.Dsr90 ||
             equipment.Level != 90 || equipment.ItemLevel != 605 || equipment.Food != null || equipment.Medicine != null ||
             (equipment.Numeric with { Source = preset.Profile.Source }) != preset.Profile)
-            throw new InvalidOperationException("Summoner pet settlement requires the configured level 90 owner equipment.");
+            throw new InvalidOperationException("Pet settlement requires matching level 90 owner equipment.");
         // The configured actor uses calibrated critical and direct hit values for every action.
         // These secondary stats receive no party bonus. Main stat inheritance stays gear based.
         var hit = equipment.HitAttributes with { CriticalHit = preset.CriticalHit, DirectHit = preset.DirectHit };

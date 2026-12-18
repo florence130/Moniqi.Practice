@@ -158,6 +158,48 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         runtime.CancelPrepared(source,support.Cast);
     }
 
+    [Test]
+    public void RescueMedicaUsesTheWoundedRangedPairBeforeTheMeleeHit()
+    {
+        var ally = StartRescueHealth();
+        P6Fight.SourceOwnsActions = P6Fight.SourceOwnsP1Support = true;
+        var enemy = game.World.Children.OfType<SimEnemy>().Single(e => e.Casting.ActionId == 25316);
+        var cast = fake.BattleCharas.ActorAt(enemy.Proxy!.Slot)!;
+        cast.CurrentCastTime = cast.TotalCastTime - 9.9f;
+        fake.BattleCharas.ActorAt(ally.Proxy!.Slot)!.Health = 86842;
+        var ranged = game.World.Party.Get(PartyRole.PhysRangedDps)!;
+        var caster = game.World.Party.Get(PartyRole.CasterDps)!;
+        fake.BattleCharas.ActorAt(ranged.Proxy!.Slot)!.Health = (uint)(ranged.MaxHealth * (53785m / 68225));
+        fake.BattleCharas.ActorAt(caster.Proxy!.Slot)!.Health = (uint)(caster.MaxHealth * (43813m / 62077));
+        Assert.That(PrepareP6Support()?.Cast.ActionId, Is.EqualTo(133u));
+    }
+
+    [TestCase(9.15f, 2, 65779u, true, true)]
+    [TestCase(12f, 2, 65779u, true, false)]
+    [TestCase(2.9f, 2, 65779u, true, false)]
+    [TestCase(9.15f, 1, 65779u, true, false)]
+    [TestCase(9.15f, 0, 65779u, true, false)]
+    [TestCase(9.15f, 2, 16000u, true, false)]
+    [TestCase(9.15f, 2, 65779u, false, false)]
+    public void RescueMedicaUsesOneReservationBeforePureOfHeart(float remaining, int wounded, uint health, bool managed, bool expected)
+    {
+        var ally = StartRescueHealth();
+        P6Fight.SourceOwnsActions = P6Fight.SourceOwnsP1Support = managed;
+        var charibert = game.World.Children.OfType<SimEnemy>().Single(enemy => enemy.Casting.ActionId == 25316);
+        var cast = fake.BattleCharas.ActorAt(charibert.Proxy!.Slot)!;
+        cast.CurrentCastTime = cast.TotalCastTime - remaining;
+        fake.BattleCharas.ActorAt(ally.Proxy!.Slot)!.Health = health;
+        foreach (var member in game.World.Party.ActiveMembers())
+            fake.BattleCharas.ActorAt(member.Proxy!.Slot)!.Health = wounded-- > 0 ? member.MaxHealth * 3 / 4 : member.MaxHealth;
+        float? Slot() => P6Fight.NextGroupHealSlot(game.World, source, 133, 2, 20);
+        Assert.That(Slot().HasValue, Is.EqualTo(expected));
+        if (!expected) return;
+        Assert.That(P6Fight.GroupHealApproaching(game.World, source, 133), Is.True);
+        Assert.That(Slot(), Is.EqualTo(46.525f));
+        P6Fight.ConfirmGroupHealSlot(source, "P4.5", 133, 46.525f);
+        Assert.That(Slot(), Is.Null);
+    }
+
     [TestCase(0d)]
     [TestCase(166d)]
     [TestCase(167.2d)]

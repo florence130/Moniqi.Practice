@@ -17,7 +17,8 @@ internal sealed class FakeCharacter(uint entityId, string name)
     public byte ClassJob { get; set; }
     public byte Level { get; set; }=90;
     public AnoMech.Core.Native.Interfaces.CombatNativeVitalLease VitalLease { get; }=new();
-    public AnoMech.Core.Native.Interfaces.CombatNativeEffectLease EffectLease {get;}=new();
+    public AnoMech.Core.Native.Interfaces.CombatActorEffectLeases EffectOwners {get;}=new();
+    public AnoMech.Core.Native.Interfaces.CombatNativeEffectLease EffectLease => EffectOwners.Primary;
     public bool FailVitalAfterMaximum { get; set; }
 
     public Vector3 Position { get; set; }

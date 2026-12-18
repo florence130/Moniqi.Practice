@@ -14,6 +14,16 @@ namespace AnoMech.Network;
 // parses a forwarded body, so every check on message content is the receiving client's.
 public static class RelayWire
 {
+    // Read only the fixed-width destination on private job-clock frames. All shared
+    // events, including casts, effects and movement, stay on the room-wide stream.
+    public static Guid? SeatDestination(ReadOnlySpan<byte> frame)
+    {
+        ReadOnlySpan<byte> prefix = "{\"t\":\"seatInputs\",\"Owner\":\""u8;
+        if (!frame.StartsWith(prefix) || frame.Length < prefix.Length + 38 ||
+            !frame.Slice(prefix.Length + 36, 2).SequenceEqual("\","u8)) return null;
+        return System.Buffers.Text.Utf8Parser.TryParse(frame.Slice(prefix.Length, 36), out Guid owner, out var read, 'D') && read == 36 ? owner : null;
+    }
+
     public const int Version = 1;
     public const int PrefixBytes = 22;
 
@@ -172,7 +182,7 @@ public static class RelayWire
     public static readonly IReadOnlySet<string> PeerMessageTypes = new HashSet<string>
     {
         "hello", "claim", "release", "pose", "pong", "startCheckResponse", "startAbort", "entered", "sessionEnded",
-        "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost", "acted",
+        "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost", "acted", "peerCombatResult", "peerCombatOwnership", "peerStatusResult", "seatChoices",
     };
 
     // Before typed deserialization. A host message only needs its type here: the host already

@@ -34,7 +34,7 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var model = PlayerPolicyModel(job, new ObserveTransport(transport));
         var before = model.Snapshot.GetRawText();
-        var old = PlayerPolicyAction(model);
+        var old = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata, shortCircuitAdmission: true);
         var chosen = P1Action(model, 2);
         if (job == "WHM") Assert.That(model.Resource("BLOOD_LILY"), Is.EqualTo(3), "The pinned source default starts with three blood lilies.");
         Assert.That(old?.Kind, Is.EqualTo("ability"));

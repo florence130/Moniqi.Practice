@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -7,7 +7,8 @@ namespace AnoMech.Core.Combat;
 public readonly record struct CombatShieldActor(Guid WorldId, long Generation, Guid InstanceId, uint EntityId);
 public readonly record struct CombatShieldKey(CombatShieldActor Target, Guid SourceInstanceId, uint StatusId);
 public enum CombatShieldReplacement { RejectExisting, ReplaceSameKey }
-public sealed record CombatShieldEntry(CombatShieldKey Key, uint RemainingHp, double ExpiresAt, string Evidence);
+public sealed record CombatShieldEntry(CombatShieldKey Key, uint RemainingHp, double ExpiresAt, string Evidence,
+    double AppliedAt = 0, long ApplicationOrder = 0);
 public sealed record CombatShieldRegistration(CombatShieldKey Key,uint AbsoluteHp,double ExpiresAt,CombatShieldReplacement Replacement,string Evidence);
 public sealed record CombatShieldConsumption(CombatShieldKey Key, uint Before, uint Absorbed, uint After);
 public sealed record CombatShieldContext(bool Complete, IReadOnlyList<CombatShieldKey> ObservedKeys, string Evidence);
@@ -41,24 +42,35 @@ public sealed class CombatShieldLedger
     private Guid world;
     private long generation;
     private long epoch;
+    private long applicationOrder;
     private double observedAt=double.NegativeInfinity;
     public CombatShieldLedger(int capacity=256,int executionCapacity=16384)
     { if(capacity<=0||executionCapacity<=0)throw new ArgumentOutOfRangeException(nameof(capacity));this.capacity=capacity;this.executionCapacity=executionCapacity; }
     public void Reset(Guid worldId,long runGeneration)
     {
         if(worldId==Guid.Empty||runGeneration<0)throw new ArgumentException("Explicit world and generation required.");
-        world=worldId;generation=runGeneration;epoch++;owner=new();entries.Clear();revisions.Clear();uncertain.Clear();consumed.Clear();observedAt=double.NegativeInfinity;
+        world=worldId;generation=runGeneration;epoch++;applicationOrder=0;owner=new();entries.Clear();revisions.Clear();uncertain.Clear();consumed.Clear();observedAt=double.NegativeInfinity;
     }
     private bool Valid(CombatShieldActor actor)=>world!=Guid.Empty&&actor.WorldId==world&&actor.Generation==generation&&actor.InstanceId!=Guid.Empty&&actor.EntityId is not(0 or 0xE0000000);
     private long Revision(CombatShieldActor actor)=>revisions.GetValueOrDefault(actor,epoch<<32);
     private void Changed(CombatShieldActor actor)=>revisions[actor]=Revision(actor)+1;
+    // An ambiguous hit stays consumed. Only a later, independently confirmed
+    // empty census may admit a new quote for this actor. Keep execution history.
+    internal bool RecoverEmpty(CombatShieldActor target)
+    {
+        if (!Valid(target) || !uncertain.Contains(target) || entries.Keys.Any(k => k.Target == target)) return false;
+        uncertain.Remove(target);
+        Changed(target);
+        return true;
+    }
+
     public bool Register(CombatShieldKey key,uint absoluteHp,double now,double expiresAt,CombatShieldReplacement replacement,string evidence)
     {
         if(!Valid(key.Target)||uncertain.Contains(key.Target)||key.SourceInstanceId==Guid.Empty||key.StatusId==0||absoluteHp==0||
             !double.IsFinite(now)||now<observedAt||!double.IsFinite(expiresAt)||expiresAt<=now||string.IsNullOrWhiteSpace(evidence)||!Enum.IsDefined(replacement))return false;
         Expire(now);
         if(entries.ContainsKey(key)&&replacement!=CombatShieldReplacement.ReplaceSameKey||!entries.ContainsKey(key)&&entries.Count>=capacity)return false;
-        entries[key]=new(key,absoluteHp,expiresAt,evidence);Changed(key.Target);return true;
+        entries[key]=new(key,absoluteHp,expiresAt,evidence,now,++applicationOrder);Changed(key.Target);return true;
     }
     public bool Dispel(CombatShieldKey key)
     { if(!Valid(key.Target)||!entries.Remove(key))return false;Changed(key.Target);return true; }
@@ -75,7 +87,7 @@ public sealed class CombatShieldLedger
         if(entries.Count+keys.Count(key=>!entries.ContainsKey(key))>capacity ||
             batch.Any(registration=>entries.ContainsKey(registration.Key)&&registration.Replacement!=CombatShieldReplacement.ReplaceSameKey))return false;
         foreach(var registration in batch)
-        {entries[registration.Key]=new(registration.Key,registration.AbsoluteHp,registration.ExpiresAt,registration.Evidence);Changed(registration.Key.Target);}
+        {entries[registration.Key]=new(registration.Key,registration.AbsoluteHp,registration.ExpiresAt,registration.Evidence,now,++applicationOrder);Changed(registration.Key.Target);}
         return true;
     }
     public void Expire(double now)
@@ -114,10 +126,10 @@ public sealed class CombatShieldLedger
         if(consumed.TryGetValue(key,out var prior))
         {
             if(!ReferenceEquals(prior.Plan,preview))return new("conflict",0,preview.Damage,"Execution/target already reserved with another preview; current actor blocked without consumption.");
-            var result=prior.Result with {State="uncertain",Reason="Native outcome uncertain; actor context blocked until explicit run reset."};
+            var result=prior.Result with {State="uncertain",Reason="Native outcome uncertain; actor blocked until an independently confirmed empty shield census or reset."};
             consumed[key]=(preview,result);return result;
         }
-        var uncertainResult=new CombatShieldConsumeResult("uncertain",0,preview.Damage,"Native outcome uncertain even though the quote may be stale; actor context blocked until explicit run reset.");
+        var uncertainResult=new CombatShieldConsumeResult("uncertain",0,preview.Damage,"Native outcome uncertain even though the quote may be stale; actor blocked until an independently confirmed empty shield census or reset.");
         if(consumed.Count<executionCapacity)consumed.Add(key,(preview,uncertainResult));
         return uncertainResult;
     }
@@ -128,7 +140,7 @@ public sealed class CombatShieldLedger
             new("conflict",0,preview.Damage,"Execution/target already reserved with another immutable preview; not repeated.");
         if(executionId==Guid.Empty||consumed.Count>=executionCapacity||!IsCurrent(preview))return new("rejected",0,preview.Damage,"Stale preview, invalid execution or retention capacity exhausted.");
         var result=new CombatShieldConsumeResult(outcomeUncertain?"uncertain":"consumed",outcomeUncertain?0:preview.Absorbed,
-            outcomeUncertain?preview.Damage:preview.RemainingDamage,outcomeUncertain?"Do not retry. Target shield context is invalid until the owned run is reset.":"Exact HP shield allocation consumed once.");
+            outcomeUncertain?preview.Damage:preview.RemainingDamage,outcomeUncertain?"Do not retry. Target blocked until an independently confirmed empty shield census or reset.":"Exact HP shield allocation consumed once.");
         consumed.Add(key,(preview,result));
         if(outcomeUncertain)uncertain.Add(preview.Target);
         else foreach(var allocation in preview.Entries)

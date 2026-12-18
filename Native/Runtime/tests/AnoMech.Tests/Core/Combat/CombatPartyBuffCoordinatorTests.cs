@@ -67,6 +67,22 @@ public sealed class CombatPartyBuffCoordinatorTests
         Assert.That(buffs.ForRecipient(replacement, 0), Is.Empty);
     }
 
+    [Test] public void HealingOnlyReconcilesRoundoffFromTheMatchingAdvance()
+    {
+        const double returned = 11.999999999999996;
+        var tick = new CombatJobModelBridge.HealingTick(12, returned);
+        var buffs = Coordinator();
+        var effect = new CombatPartyBuffObservation(Actor(1), Actor(2), 1878, 1, 10, 0, false);
+        buffs.Observe(12, [effect]);
+        var time = tick.ObservationTime(returned);
+        buffs.Observe(time, [effect]);
+        Assert.That(buffs.ForRecipient(effect.Target, time).Single().End, Is.EqualTo(22));
+        Assert.That(buffs.Revision, Is.EqualTo(1));
+        Assert.Throws<InvalidOperationException>(() => buffs.Observe(tick.ObservationTime(Math.BitDecrement(returned)), []));
+        var reversed = new CombatJobModelBridge.HealingTick(12, 11.999);
+        Assert.Throws<InvalidOperationException>(() => buffs.Observe(reversed.ObservationTime(11.999), []));
+    }
+
     [Test] public void OneUlpSourceTickRoundoffDoesNotReverseOrRefreshObservedWindows()
     {
         var buffs=Coordinator();var source=Actor(1);var target=Actor(2);

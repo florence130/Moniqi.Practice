@@ -10,15 +10,13 @@ namespace AnoMech.Core.Combat;
 public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
 {
     private sealed record ExactShield(CombatActorToken Source,CombatActorToken Target,Guid OriginalBarrierExecution,CombatShieldKey Key,SimStatus Status,long StatusRevision,double Expiry, bool SelectedDsrShake = false, bool DsrCriticalAdlo = false, bool SelectedDsrSeraphicVeil = false);
-    internal bool EdenPartyBarriers { get; init; }
     internal CombatBarrierOrderProfile BarrierOrderProfile { get; init; }
-    private bool UsesPartyBarrierOrder100 => BarrierOrderProfile == CombatBarrierOrderProfile.Party100V1 || EdenPartyBarriers;
-    internal bool NumericalDragonsongBarriers { get; init; }
+    private bool UsesPartyBarrierOrder100 => BarrierOrderProfile == CombatBarrierOrderProfile.Party100V1 || UsesLevel100Rules;
     private readonly CombatShieldLedger exactShields=new();
     private readonly Dictionary<CombatActorToken,List<ExactShield>> shieldOwners=new();
     private long shieldGeneration=long.MinValue;
     private static CombatShieldActor ShieldActor(CombatActorToken token)=>new(token.WorldId,token.Generation,token.InstanceId,token.EntityId);
-    private bool IsShieldStatus(ushort id)=>UsesPartyBarrierOrder100 && id == 1362 || EdenPartyBarriers && id is (3830 or 1218 or 3903) || id is 1898 or 297 or 1918 or 2607 or 2608 or 2609 || CombatHealerBarrierRules.LoadEmbedded().ContainsStatus(id)||CombatHealerBarrierRules.LoadPet().ContainsStatus(id)||CombatLayeredBarrierRules.Embedded.IsShield(id)||CombatPercentBarrierRules.Embedded.ContainsStatus(id)||Mitigation.ByStatusId.TryGetValue(id,out var m)&&m.IsShield;
+    private bool IsShieldStatus(ushort id)=>UsesPartyBarrierOrder100 && id == 1362 || UsesLevel100Rules && id is (3830 or 1218 or 3903) || id is 1898 or 297 or 1918 or 2607 or 2608 or 2609 || CombatHealerBarrierRules.LoadEmbedded().ContainsStatus(id)||CombatHealerBarrierRules.LoadPet().ContainsStatus(id)||CombatLayeredBarrierRules.Embedded.IsShield(id)||CombatPercentBarrierRules.Embedded.ContainsStatus(id)||Mitigation.ByStatusId.TryGetValue(id,out var m)&&m.IsShield;
     private bool ShieldReady(out string reason)
     {
         reason="Owned Framework world required.";if(!Ready)return false;
@@ -36,7 +34,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
                     exactShields.Dispel(tracked.Key);
                     if (tracked.Status.IsActive)
                     {
-                        if (EdenPartyBarriers && tracked.Key.StatusId == 3903 && tracked.Expiry <= world.Events.Elapsed)
+                        if (UsesLevel100Rules && tracked.Key.StatusId == 3903 && tracked.Expiry <= world.Events.Elapsed)
                             tracked.Status.End(Game.StatusLossReason.Expired);
                         else tracked.Status.Despawn();
                     }
@@ -47,10 +45,10 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         }
         reason="";return true;
     }
-    private bool Census(CombatActorToken token,IReadOnlyList<ExactShield>? tracked,out string reason,bool ownedCorpse=false)
+    private bool Census(CombatActorToken token,IReadOnlyList<ExactShield>? tracked,out string reason,bool ownedCorpse=false, bool reconcileDisplay=false)
     {
         reason="Unregistered or mismatched native/logical shield.";
-        if(!TryRead(token,out var state,out _)||state==null||state.MaxHealth==0||!state.Alive&&!(ownedCorpse&&state is{Health:0,PartyMember:true,Hostile:false,LocalPlayer:false}&&Get(token).Actor is SimPartyNpc{Dead:true}))return false;
+        if(!TryRead(token,out var state,out _)||state==null||state.MaxHealth==0||!state.Alive&&!(ownedCorpse&&state is{Health:0,PartyMember:true,Hostile:false}&&Get(token).Actor is (SimPartyNpc or SimPlayer or SimNetworkPuppet) and {Dead:true}))return false;
         var b=Get(token);
         var logical=b.Actor.ActiveStatuses.Where(s=>IsShieldStatus(s.StatusId)).ToArray();
         var expected=tracked??[];
@@ -62,27 +60,49 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             var shields=native.Where(s=>IsShieldStatus(s.StatusId)).ToArray();
             if(shields.Length!=expected.Count||expected.Any(s=>shields.Count(n=>n.StatusId==s.Key.StatusId&&n.SourceEntityId==s.Source.EntityId)!=1))return false;
         }
-        var amount=exactShields.Snapshot(ShieldActor(token)).Aggregate(0UL,(sum,s)=>sum+s.RemainingHp);
-        if(amount>uint.MaxValue||b.Proxy is not ICombatShieldReadback hud||hud.ReadCombatShieldPercent() is not{} percent||
-            percent!=SimCharacter.ExactShieldDisplayPercent((uint)amount,state.MaxHealth))return false;
-        reason="";return true;
+        var entries = exactShields.Snapshot(ShieldActor(token));
+        var amount = entries.Aggregate(0UL, (sum, entry) => sum + entry.RemainingHp);
+        if (amount > uint.MaxValue || b.Proxy is not ICombatShieldReadback hud || hud.ReadCombatShieldPercent() is not { } percent)
+            return false;
+        var display = SimCharacter.ExactShieldDisplayPercent((uint)amount, state.MaxHealth);
+        if (percent != display)
+        {
+            // Correct a stale display only when the same live, owned layers
+            // agree in the model and in the native status list. A HUD-only
+            // shield never supplies an amount or permission to clear it.
+            if (!reconcileDisplay || expected.Count == 0 || b.Proxy is not ICombatStatusReadback ||
+                expected.Count != entries.Count || entries.Any(row => !expected.Any(layer => layer.Key == row.Key))) return false;
+            b.Actor.RefreshExactShieldDisplay(this);
+            return Census(token, tracked, out reason, ownedCorpse);
+        }
+        if (reconcileDisplay && amount == 0 && expected.Count == 0 && b.Proxy is ICombatStatusReadback)
+            exactShields.RecoverEmpty(ShieldActor(token));
+        reason = "";
+        return true;
     }
+
     public bool RegisterExactShield(CombatActorToken source,CombatActorToken target,ushort status,uint absoluteHp,float duration,string evidence,out string reason)
     {
         reason="Only explicit positive exact HP owned NPC shield1457 with finite duration is supported.";
         if(!ShieldReady(out var readyReason)){reason=readyReason;return false;}
         if(status!=1457||absoluteHp==0||!float.IsFinite(duration)||duration<=0||string.IsNullOrWhiteSpace(evidence)||
             !TryRead(source,out var from,out _)||from is not{Alive:true}||!TryRead(target,out var to,out _)||to is not{Alive:true}||
-            Get(target).Actor is not SimPartyNpc||shieldOwners.ContainsKey(target)||!Census(target,null,out reason))return false;
+            Get(target).Actor is not SimPartyNpc)return false;
+        shieldOwners.TryGetValue(target,out var existing);
+        if(!Census(target,existing,out reason))return false;
+        if(existing?.Any(s=>!IsTankSupplement(s.Key))==true||absoluteHp>uint.MaxValue-ExactShieldHp(target))
+        {reason="An incompatible shield or an excessive total prevents registration.";return false;}
         var key=new CombatShieldKey(ShieldActor(target),source.InstanceId,status);
         if(!exactShields.Register(key,absoluteHp,world.Events.Elapsed,world.Events.Elapsed+duration,CombatShieldReplacement.RejectExisting,evidence))return false;
         var actor=Get(target).Actor;
         var added=actor.AddStatus(status,duration,1,overrideStacks:true,sourceObject:Get(source).Actor.GameObjectId);
         if(added==null){exactShields.Dispel(key);reason="Native logical status attachment rejected.";return false;}
-        var tracked=new ExactShield(source,target,Guid.NewGuid(),key,added,added.Revision,world.Events.Elapsed+duration);shieldOwners.Add(target,[tracked]);
+        var tracked=new ExactShield(source,target,Guid.NewGuid(),key,added,added.Revision,world.Events.Elapsed+duration);
+        if(existing==null)shieldOwners.Add(target,existing=[]);
+        existing.Add(tracked);
         actor.SetExactShieldDisplay(this,()=>exactShields.Snapshot(key.Target).Aggregate(0u,(sum,s)=>checked(sum+s.RemainingHp)));
         actor.RefreshExactShieldDisplay(this);
-        if(!Census(target,[tracked],out reason)){reason="Shield registered but native census/readback uncertain; no retry or consumption allowed.";BlockShield(tracked);return false;}
+        if(!Census(target,existing,out reason)){reason="Shield registered but native census/readback uncertain; no retry or consumption allowed.";BlockShield(tracked);return false;}
         reason="Exact HP source-owned shield registered; no percentage-to-HP inference.";return true;
     }
     private void BlockShield(ExactShield tracked)
@@ -91,14 +111,35 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         var preview=exactShields.Preview(tracked.Key.Target,0,world.Events.Elapsed,new(true,keys,"Registered ledger keys only; native outcome uncertain"),keys,"single owned shield",out _);
         if(preview!=null)exactShields.MarkUncertain(Guid.NewGuid(),preview);
     }
+    private static bool ReviewedDsrHealerShields(IReadOnlyList<ExactShield> tracked, IReadOnlyList<CombatShieldEntry> rows)
+    {
+        if (rows.Count == 0 || rows.Select(row => row.Key.StatusId).Distinct().Count() != rows.Count) return false;
+        foreach (var row in rows)
+        {
+            switch (row.Key.StatusId)
+            {
+                case 1218 when row.Evidence == CombatDsrHealerSupportRules.Profile90:
+                case 297:
+                case 1917 when tracked.Any(s => s.Key == row.Key && s.SelectedDsrSeraphicVeil):
+                    break;
+                case 1918 when tracked.Any(s => s.Key == row.Key && s.DsrCriticalAdlo && tracked.Any(g =>
+                    g.Key.StatusId == 297 && g.DsrCriticalAdlo && g.Source == s.Source &&
+                    g.OriginalBarrierExecution == s.OriginalBarrierExecution)):
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return !rows.Any(r => r.Key.StatusId == 1918) || !rows.Any(r => r.Key.StatusId == 1917);
+    }
     public bool TryPrepareShield(CombatActorToken target,uint expectedShield,uint beforeShieldDamage,out CombatOwnedShieldPlan? plan,out string reason)
         =>TryPrepareShield(target,expectedShield,beforeShieldDamage,null,"",out plan,out reason);
     public bool TryPrepareShield(CombatActorToken target,uint expectedShield,uint beforeShieldDamage,IReadOnlyList<uint>? statusOrder,string orderEvidence,
-        out CombatOwnedShieldPlan? plan,out string reason)
+        out CombatOwnedShieldPlan? plan,out string reason, bool reconcileDisplay = false)
     {
         plan=null;if(!ShieldReady(out reason))return false;
         shieldOwners.TryGetValue(target,out var tracked);
-        if(!Census(target,tracked,out reason)||!TryRead(target,out var actor,out _))return false;
+        if(!Census(target,tracked,out reason, reconcileDisplay: reconcileDisplay)||!TryRead(target,out var actor,out _))return false;
         var rows=exactShields.Snapshot(ShieldActor(target));var sum=rows.Aggregate(0UL,(n,s)=>n+s.RemainingHp);
         if (sum != expectedShield)
         {
@@ -108,7 +149,26 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         }
         var keys=rows.Select(s=>s.Key).ToArray();
         var damage=actor!.PracticeProtected?0:beforeShieldDamage;
-        var order=keys;
+        if(!TryShieldOrder(target,tracked,rows,damage,statusOrder,ref orderEvidence,out var order,out reason))return false;
+        var preview=exactShields.Preview(ShieldActor(target),damage,world.Events.Elapsed,
+            new(true,keys,"Fresh native HUD and source-aware logical/native shield census"),order,orderEvidence,out reason);
+        if(preview==null)return false;plan=new(target,(uint)sum,preview);return true;
+    }
+    private static bool IsTankSupplement(CombatShieldKey key) => key.StatusId==2680 ||
+        key.StatusId==1898 && key.SourceInstanceId!=key.Target.InstanceId;
+
+    // Empty-census grants can coexist with these two independent, non-triggering shields.
+    // Still quote the complete ledger so any later balance change invalidates the plan.
+    private uint TankSupplementBalance(CombatActorToken target) =>
+        shieldOwners.TryGetValue(target,out var layers)&&layers.All(s=>IsTankSupplement(s.Key)) ? ExactShieldHp(target) : 0;
+
+    private bool TryShieldOrder(CombatActorToken target,IReadOnlyList<ExactShield>? tracked,IReadOnlyList<CombatShieldEntry> rows,
+        uint damage,IReadOnlyList<uint>? statusOrder,ref string orderEvidence,out CombatShieldKey[] order,out string reason)
+    {
+        reason="";
+        var keys=rows.Select(s=>s.Key).ToArray();
+        var sum=rows.Aggregate(0UL,(total,row)=>total+row.RemainingHp);
+        order=keys;
         if(statusOrder!=null)
         {
             if(string.IsNullOrWhiteSpace(orderEvidence)||statusOrder.Count!=keys.Length||statusOrder.Distinct().Count()!=keys.Length||
@@ -122,25 +182,25 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             order = keys.OrderBy(k => Array.IndexOf(observed.Statuses, k.StatusId)).ToArray();
             orderEvidence = observed.Evidence;
         }
-        else if (EdenPartyBarriers && keys.Any(key => key.StatusId == 1917) &&
+        else if (UsesLevel100Rules && keys.Any(key => key.StatusId == 1917) &&
             CombatPartyBarrierOrder100.HasScholarPartyOrder(keys.Select(key => key.StatusId).ToArray()))
         {
             order = keys.OrderBy(key => CombatPartyBarrierOrder100.ScholarPartyPriority(key.StatusId)).ToArray();
             orderEvidence = CombatPartyBarrierOrder100.ScholarPartyEvidence;
         }
-        else if (EdenPartyBarriers && keys.Length > 1 && keys.All(key => key.StatusId is 1218 or 297) &&
+        else if (UsesLevel100Rules && keys.Length > 1 && keys.All(key => key.StatusId is 1218 or 297) &&
             keys.Select(key => key.StatusId).Distinct().Count() == keys.Length)
         {
             order = keys.OrderBy(key => key.StatusId == 1218 ? 0 : 1).ToArray();
             orderEvidence = "6MaK1w4hXbt3cZvQ/6 +41.723 s: Divine Benison 35083 then Galvanize 24868";
         }
-        else if (EdenPartyBarriers && keys.Length > 1 && keys.All(key => key.StatusId is 2597 or 1362 or 297) &&
+        else if (UsesLevel100Rules && keys.Length > 1 && keys.All(key => key.StatusId is 2597 or 1362 or 297) &&
             keys.Select(key => key.StatusId).Distinct().Count() == keys.Length)
         {
             order = keys.OrderBy(key => key.StatusId switch { 2597 => 0, 1362 => 1, _ => 2 }).ToArray();
             orderEvidence = "6MaK1w4hXbt3cZvQ/6 +15.770 s: Crest of Time Borrowed, Divine Veil, Galvanize";
         }
-        else if (EdenPartyBarriers && keys.Length == 3 && keys.Select(k => k.StatusId).ToHashSet().SetEquals([1362u, 1918u, 297u]) &&
+        else if (UsesLevel100Rules && keys.Length == 3 && keys.Select(k => k.StatusId).ToHashSet().SetEquals([1362u, 1918u, 297u]) &&
             tracked != null && tracked.Where(s => s.Key.StatusId is 1918 or 297).Select(s => (s.Source, s.OriginalBarrierExecution)).Distinct().Count() == 1)
         {
             order = keys.OrderBy(key => key.StatusId switch { 1362 => 0, 1918 => 1, _ => 2 }).ToArray();
@@ -148,7 +208,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         }
         else if (tracked is [var left, var right] && left.Source == right.Source &&
             (left.Key.StatusId, right.Key.StatusId) is (297, 1918) or (1918, 297) &&
-            (EdenPartyBarriers || left.DsrCriticalAdlo && right.DsrCriticalAdlo && left.OriginalBarrierExecution == right.OriginalBarrierExecution))
+            (UsesLevel100Rules || left.DsrCriticalAdlo && right.DsrCriticalAdlo && left.OriginalBarrierExecution == right.OriginalBarrierExecution))
         {
             order = keys.OrderBy(key => CombatHealerBarrierRules.ScholarShieldPriority(key.StatusId)).ToArray();
             orderEvidence = "Catalyze before Galvanize: AC7c3KW9BjwT8mLN/6; refreshed Galvanize: 8twVRLbdkzqMFpy1/1 +308.205 s";
@@ -185,6 +245,33 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             order = keys.OrderBy(key => key.StatusId == 1457 ? 0 : 1).ToArray();
             orderEvidence = CombatShieldDefinitions.DsrShakeProfile + ": Shake It Off before Galvanize";
         }
+        else if (UsesLevel90Rules && tracked is { Count: 2 } && rows.Count == 2 &&
+            tracked.Any(shield => shield.SelectedDsrShake && shield.Key.StatusId == 1457 && shield.Source != target) &&
+            rows.Any(row => row.Key.StatusId == 1898 && row.Key.SourceInstanceId == target.InstanceId &&
+                row.Evidence == CombatHealerBarrierRules.ComboProfile))
+        {
+            order = keys.OrderBy(key => key.StatusId == 1898 ? 0 : 1).ToArray();
+            orderEvidence = CombatHealerBarrierRules.DsrShellOrderEvidence;
+        }
+        else if (UsesLevel90Rules && rows.Count == 2 &&
+            rows[0].Key.SourceInstanceId != rows[1].Key.SourceInstanceId &&
+            rows.Any(row => row.Key.StatusId == CombatDsrHealerSupportRules.BenisonStatus && row.Evidence == CombatDsrHealerSupportRules.Profile90) &&
+            rows.Any(row => row.Key.StatusId == 3365 && row.Evidence == CombatHealerBarrierRules.CurrentProfile))
+        {
+            // Project the observed relative order only onto this exact pair, regardless of application order.
+            order = keys.OrderBy(key => key.StatusId == CombatDsrHealerSupportRules.BenisonStatus ? 0 : 1).ToArray();
+            orderEvidence = CombatHealerBarrierRules.DsrHolosOrderEvidence;
+        }
+        else if (UsesLevel90Rules && tracked != null && rows.Count > 1 &&
+            rows.Any(row => row.Key.StatusId == 1178 && row.Key.SourceInstanceId == target.InstanceId &&
+                row.Evidence == CombatPercentBarrierRules.CurrentProfile) &&
+            ReviewedDsrHealerShields(tracked, rows.Where(row => row.Key.StatusId != 1178).ToArray()))
+        {
+            order = keys.OrderBy(key => key.StatusId switch { 1178 => 0, 1218 => 1, 1917 or 1918 => 2, _ => 3 }).ToArray();
+            orderEvidence = "2Z1pFWzmDcfwQ3LV-3 target 5 at 1189931: TBN 24301, Benison 11807, Galvanize 2082. " +
+                "t81byMvQwKdRkX3P-4 at 12666761: TBN, Benison, Seraphic Veil, Galvanize. " +
+                "2RhT1P6F4qrXbNHJ-14 target 6 at 7826891 and 8442855: TBN, Benison, Catalyze, Galvanize.";
+        }
         else if (rows.Count == 2 && rows.Any(row => row.Key.StatusId == CombatDsrHealerSupportRules.BenisonStatus &&
                 row.Evidence == CombatDsrHealerSupportRules.Profile90) && keys.Any(key => key.StatusId == 297))
         {
@@ -192,12 +279,37 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             order = keys.OrderBy(key => key.StatusId == CombatDsrHealerSupportRules.BenisonStatus ? 0 : 1).ToArray();
             orderEvidence = "TH9p6FDMGnZ3Q87h-10 events 27034-27035, 27240-27241: Divine Benison before Galvanize";
         }
+        else if (UsesLevel90Rules && damage < sum && rows.Count == 3 && tracked is { Count: 3 } &&
+            rows.FirstOrDefault(row => row.Key.StatusId == 297 && row.Evidence == CombatHealerBarrierRules.CurrentProfile) is { } galvanize &&
+            damage >= sum - galvanize.RemainingHp &&
+            rows.Any(row => row.Key.StatusId == CombatDsrHealerSupportRules.BenisonStatus && row.Evidence == CombatDsrHealerSupportRules.Profile90) &&
+            tracked.Any(shield => shield.SelectedDsrShake && shield.Key.StatusId == 1457 && rows.Any(row => row.Key == shield.Key)))
+        {
+            // Both reviewed pairs put Galvanize last. Only when both other shields break is their mutual priority irrelevant.
+            order = keys.OrderBy(key => key == galvanize.Key).ToArray();
+            orderEvidence = CombatShieldDefinitions.DsrShakeProfile + " and TH9p6FDMGnZ3Q87h-10 events 27034-27035: " +
+                "Shake It Off and Divine Benison both fully absorbed before Galvanize, in either order";
+        }
+        else if(keys.Length>1 && damage>0 && damage<sum && keys.Any(IsTankSupplement))
+        {
+            // Unverified simulation. Spend these non-triggering shields first to avoid granting
+            // premature break effects. Preserve the normal order and evidence for every other layer.
+            var supplements=rows.Where(r=>IsTankSupplement(r.Key)).OrderByDescending(r=>r.Key.StatusId).ToArray();
+            var absorbed=supplements.Aggregate(0u,(total,row)=>checked(total+row.RemainingHp));
+            var rest=rows.Where(r=>!IsTankSupplement(r.Key)).ToArray();
+            if(!TryShieldOrder(target,tracked?.Where(s=>!IsTankSupplement(s.Key)).ToList(),rest,
+                damage>absorbed?damage-absorbed:0,null,ref orderEvidence,out var remaining,out reason))return false;
+            order=supplements.Select(r=>r.Key).Concat(remaining).ToArray();
+            orderEvidence="Conservative simulation: Stem the Tide, copied Brutal Shell, then existing order. "+orderEvidence;
+        }
         else if(keys.Length>1&&damage>0&&damage<sum)
-        {reason="Partial multi-barrier absorption requires an explicitly reviewed order.";return false;}
+        {
+            // Unreviewed combinations consume the barrier buff applied to the recipient first.
+            order=rows.OrderBy(row=>row.AppliedAt).ThenBy(row=>row.ApplicationOrder).Select(row=>row.Key).ToArray();
+            orderEvidence="Earlier-applied recipient barrier consumes first (unreviewed partial multi-barrier rule)";
+        }
         else orderEvidence="Single barrier or zero/full absorption; per-status result is independent of ordering";
-        var preview=exactShields.Preview(ShieldActor(target),damage,world.Events.Elapsed,
-            new(true,keys,"Fresh native HUD and source-aware logical/native shield census"),order,orderEvidence,out reason);
-        if(preview==null)return false;plan=new(target,(uint)sum,preview);return true;
+        return true;
     }
     public bool ShieldPlanCurrent(CombatOwnedShieldPlan plan,out string reason)
     {
@@ -278,9 +390,9 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         return deployed;
     }
 
-    internal bool DeployEdenGalvanize(CombatActorToken scholar, CombatActorToken shielded, float radius)
+    internal bool DeployGalvanize100(CombatActorToken scholar, CombatActorToken shielded, float radius)
     {
-        if (!EdenPartyBarriers || !float.IsFinite(radius) || radius <= 0 || !ShieldReady(out _) ||
+        if (!UsesLevel100Rules || !float.IsFinite(radius) || radius <= 0 || !ShieldReady(out _) ||
             !TryRead(scholar, out var source, out _) || source is not { Alive: true, PartyMember: true } ||
             Get(scholar).Proxy.ClassJob != 28 || !HasConfirmedShield(scholar, shielded, 297, 0)) return false;
         var donor = shieldOwners[shielded].Single(s => s.Source == scholar && s.Key.StatusId == 297);
@@ -296,7 +408,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             if (existing != null && (existing.Source != scholar ||
                 exactShields.Snapshot(existing.Key.Target).Single(s => s.Key == existing.Key).RemainingHp >= amount)) continue;
             if (!RegisterPartyShield(scholar, [to], 297, amount, donor.Expiry, donor.OriginalBarrierExecution,
-                    "Eden Deployment Tactics from the original Galvanize", replaceGalvanize: existing != null)) return false;
+                    "Deployment Tactics from the original Galvanize", replaceGalvanize: existing != null)) return false;
         }
         return true;
     }
@@ -312,25 +424,26 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             if (!TryBind(actor, out var to) || to == null) return false;
             shieldOwners.TryGetValue(to, out var present);
             if (!Census(to, present, out var reason) || present?.Any(s => s.Key.StatusId == 1362) == true)
-            { DiagnosticLog.Warn($"[EdenVeil] recipient={to.EntityId:X} {reason}"); return false; }
+            { DiagnosticLog.Warn($"[DivineVeil] recipient={to.EntityId:X} {reason}"); return false; }
             recipients.Add(to);
         }
         return recipients.Count > 0 && RegisterPartyShield(paladin, recipients, 1362, owner.MaxHealth / 10,
             world.Events.Elapsed + 30, execution, "Party 100 Divine Veil, ten percent of caster maximum HP");
     }
 
-    internal bool RegisterEdenPotencyShield(CombatActorToken source, CombatActorToken target, uint action, uint amount)
+    internal bool RegisterPotencyShield100(CombatActorToken source, CombatActorToken target, uint action, uint amount)
     {
-        if (!EdenPartyBarriers || amount == 0 || !ShieldReady(out _) || !TryRead(source, out var caster, out _) ||
+        if (!UsesLevel100Rules || amount == 0 || !ShieldReady(out _) || !TryRead(source, out var caster, out _) ||
             caster is not { Alive: true } || !TryRead(target, out var recipient, out _) || recipient is not { Alive: true, PartyMember: true }) return false;
         ushort status = (action, Get(source).Proxy.ClassJob) switch { (36920, 19) when source == target => 3830, (7432, 24) => 1218, _ => 0 };
         if (status == 0 || !Census(target, shieldOwners.GetValueOrDefault(target), out _)) return false;
-        return RegisterPartyShield(source, [target], status, amount, world.Events.Elapsed + 15, Guid.NewGuid(), "Eden 100 source potency shield");
+        return RegisterPartyShield(source, [target], status, amount, world.Events.Elapsed + 15, Guid.NewGuid(), "Level 100 source potency shield");
     }
 
     private bool RegisterPartyShield(CombatActorToken source, IReadOnlyList<CombatActorToken> recipients, ushort statusId,
         uint amount, double expiry, Guid execution, string evidence, bool replaceGalvanize = false)
     {
+        if (!replaceGalvanize && recipients.Any(to => amount > uint.MaxValue - ExactShieldHp(to))) return false;
         var replacement = replaceGalvanize ? CombatShieldReplacement.ReplaceSameKey : CombatShieldReplacement.RejectExisting;
         var grants = recipients.Select(to => new CombatShieldRegistration(new(ShieldActor(to), source.InstanceId, statusId),
             amount, expiry, replacement, evidence)).ToArray();

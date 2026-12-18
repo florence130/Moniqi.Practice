@@ -46,7 +46,7 @@ public sealed class FruControlDuty : IControlDuty
         ? Entries.Single(entry => entry.Phase == encounter.StartingPhase).Id : scenario.GetType().Name;
 
     public bool OwnsCurrentSession => game.Zone == FruZone.Instance;
-    public string CurrentPhaseId => game.ActiveScenario is { } active && active.Phase.Zone == FruZone.Instance ? Id(active) : "";
+    public string CurrentPhaseId => (game.ActiveScenario ?? game.Opening?.Parameters.Scenario) is { } active && active.Phase.Zone == FruZone.Instance ? Id(active) : "";
 
     public DutyInfo Describe() => new()
     {
@@ -108,22 +108,26 @@ public sealed class FruControlDuty : IControlDuty
         }
         var entry = Entries.FirstOrDefault(candidate => candidate.Id == phaseId);
         if (entry != null && !DevelopmentAvailable) { completed(new(false, entry.Validation)); return; }
-        IScenario? scenario = entry switch
-        {
-            null => Scenarios.FirstOrDefault(s => Id(s) == phaseId),
-            { Phase: EdenPhase.Fatebreaker } => new FruEncounterScenario(),
-            _ => FruEncounterScenario.FromStage(entry.Phase)
-        };
-        if (scenario == null) { completed(new(false, "Unknown Futures Rewritten entry")); return; }
+        if (entry == null && !Scenarios.Any(s => Id(s) == phaseId)) { completed(new(false, "Unknown Futures Rewritten entry")); return; }
         if (!OwnsCurrentSession) { completed(new(false, "Enter Futures Rewritten before starting")); return; }
-        var run = scenario is FruEncounterScenario encounter ? encounter.CreateRun(seed) with { Party = NpcControlService.For(game).CreateEncounterParty() } :
-            new RunScenarioParams(scenario, NpcControlService.For(game).CreateLocalParty(), 0, 0, seed);
-        if (scenario is FruEncounterScenario { StartingPhase: EdenPhase.Fatebreaker } continuous && persistCheckpoint != null)
-            continuous.PhaseEntered += phase => { if (!game.GodMode) RecordProgress(phase, seed); };
-        game.StartScenario(run, error =>
+        var controls = NpcControlService.For(game);
+        RunScenarioParams Create()
+        {
+            IScenario scenario = entry switch
+            {
+                null => Scenarios.First(s => Id(s) == phaseId),
+                { Phase: EdenPhase.Fatebreaker } => new FruEncounterScenario(),
+                _ => FruEncounterScenario.FromStage(entry.Phase)
+            };
+            if (scenario is FruEncounterScenario { StartingPhase: EdenPhase.Fatebreaker } continuous && persistCheckpoint != null)
+                continuous.PhaseEntered += phase => { if (!game.GodMode) RecordProgress(phase, seed); };
+            var party = entry == null ? controls.CreateLocalParty() : controls.CreateEncounterParty();
+            return new(scenario, party, 0, 0, seed);
+        }
+        game.SelectPractice(Create, error =>
         {
             if (error == null) lastPhaseId = phaseId;
-            completed(new(error == null, error ?? "Started " + scenario.DisplayName()));
+            completed(new(error == null, error ?? (game.Opening != null ? "已就位，请在游戏内点击倒计时。" : "Started " + phaseId)));
         });
     }
 

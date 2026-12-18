@@ -28,9 +28,11 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
 
     private sealed class Tower(SimEnemy actor, int wave, Vector3 position)
     {
-        public readonly SimEnemy Actor = actor;
-        public readonly long Life = actor.LifeRevision;
+        public SimEnemy Actor = actor;
+        public long Life = actor.LifeRevision;
         public readonly int Wave = wave;
+        public SimEnemy Caster = actor;
+        public long CasterLife = actor.LifeRevision;
         public Vector3 Position = position;
         public int Count = 1;
         public long? CastRevision;
@@ -129,8 +131,8 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             var budget = float.PositiveInfinity;
             if (assignments.GetValueOrDefault(role) is { Order: > 0 } assignment && assignment.Order > jumpWave)
                 budget = assignment.JumpDue - world.Events.Elapsed - .3f;
-            foreach (var tower in towers.Where(t => !t.Cancelled && !t.Resolved && Soaks(role, t) && t.Actor.Proxy is { IsCasting: true }))
-                budget = MathF.Min(budget, Remaining(tower.Actor) - .3f);
+            foreach (var tower in towers.Where(t => !t.Cancelled && !t.Resolved && Soaks(role, t) && t.Caster.Proxy is { IsCasting: true }))
+                budget = MathF.Min(budget, Remaining(tower.Caster) - .3f);
             foreach (var ray in rays) budget = MathF.Min(budget, Remaining(ray) - .3f);
             if (role is PartyRole.MainTank or PartyRole.OffTank)
             {
@@ -173,9 +175,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
                 (world.Party.SwapJobSeat(role) is PartyRole.CasterDps or PartyRole.RegenHealer or PartyRole.ShieldHealer || npc.ClassJob == 34);
             var castDeadline = float.PositiveInfinity;
             if (caster && rays.Length == 0 && links.Length == 0 && lance == null && wheelStep == 2 && facing == null && !HoldingJumpFacing(member))
-                foreach (var tower in towers.Where(t => !t.Cancelled && !t.Resolved && t.Actor.Proxy is { IsCasting: true } &&
-                    t.CastRevision == t.Actor.Casting.Revision && Vector3.DistanceSquared(t.Position, desired) <= 9f))
-                    castDeadline = MathF.Min(castDeadline, Remaining(tower.Actor) - .3f);
+                foreach (var tower in towers.Where(t => !t.Cancelled && !t.Resolved && t.Caster.Proxy is { IsCasting: true } &&
+                    t.CastRevision == t.Caster.Casting.Revision && Vector3.DistanceSquared(t.Position, desired) <= 9f))
+                    castDeadline = MathF.Min(castDeadline, Remaining(tower.Caster) - .3f);
             // A visible Lance gives the same travel deadline as a tower cast. An assigned
             // directional jump also has a visible countdown; arrive before its facing lock.
             if (caster && rays.Length == 0 && links.Length == 0 && wheelStep == 2 && !HoldingJumpFacing(member))
@@ -184,13 +186,13 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
                     castDeadline = MathF.Min(castDeadline, Remaining(lance) - .3f);
                 else if (assignments.TryGetValue(role, out var jumping) && jumping.Order > jumpWave &&
                          (facing != null || jumping.Kind == JumpKind.High) &&
-                         !towers.Any(t => !t.Cancelled && !t.Resolved && t.Actor.Proxy is { IsCasting: true }))
+                         !towers.Any(t => !t.Cancelled && !t.Resolved && t.Caster.Proxy is { IsCasting: true }))
                     castDeadline = MathF.Min(castDeadline, jumping.JumpDue - world.Events.Elapsed - 1f);
             }
             var distance = Vector3.Distance(Flat(member.Position), desired);
             if (sourceParty && regroup && wheelStep == 2 && member.MoveDestination is null && member.Casting.IsCasting &&
                 wheelReturnCast == (member.Casting, member.Casting.Revision) && rays.Length == 0 && links.Length == 0 && lance == null &&
-                !towers.Any(t => !t.Cancelled && !t.Resolved && t.Actor.Proxy is { IsCasting: true }))
+                !towers.Any(t => !t.Cancelled && !t.Resolved && t.Caster.Proxy is { IsCasting: true }))
             {
                 var stationary = member.Casting.Total * (1f - member.Casting.Progress) - .5f;
                 if (stationary > 0 && stationary + distance / AiManager.RunSpeed + .3f < budget) continue;
@@ -304,33 +306,51 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
 
     private void ObserveTowers(SimEnemy[] enemies)
     {
-        foreach (var actor in enemies.Where(e => e.BNpcBaseId == BNpcBaseId.NidhoggDrake))
+        foreach (var drake in enemies.Where(e => e.BNpcBaseId == BNpcBaseId.NidhoggDrake && MathF.Abs(e.Position.Y) < 100f))
+            if (towers.LastOrDefault(t => t.Wave == 4 && !t.Cancelled && Vector3.DistanceSquared(t.Position, Flat(drake.Position)) < 4f) is { } landed &&
+                !ReferenceEquals(landed.Actor, drake))
+            {
+                landed.Actor = drake;
+                landed.Life = drake.LifeRevision;
+            }
+        foreach (var actor in enemies.Where(e => e.BNpcBaseId is BNpcBaseId.NidhoggDrake or BNpcBaseId.Helper))
         {
             if (actor.Proxy is not { IsCasting: true } bar) continue;
             var id = bar.CastActionId;
-            if (id == ActionId.Geirskogul)
+            if (actor.BNpcBaseId == BNpcBaseId.NidhoggDrake && id == ActionId.Geirskogul)
             {
                 if (towers.LastOrDefault(t => ReferenceEquals(t.Actor, actor) && !t.Cancelled) is { } bait) bait.RayStarted = true;
                 continue;
             }
             if (id != ActionId.DarkdragonDive && (id < ActionId.DarkdragonDiveForOne || id > ActionId.DarkdragonDiveForOne + 3)) continue;
-            var tower = towers.LastOrDefault(t => ReferenceEquals(t.Actor, actor) && !t.Resolved && !t.Cancelled);
+            var at = Flat(actor.Position);
+            var tower = id == ActionId.DarkdragonDive
+                ? towers.LastOrDefault(t => t.Wave < 4 && !t.Resolved && !t.Cancelled &&
+                    (ReferenceEquals(t.Caster, actor) && t.CastRevision == actor.Casting.Revision ||
+                     t.CastRevision is null && Vector3.DistanceSquared(t.Position, at) < 4f))
+                : towers.LastOrDefault(t => t.Wave == 4 && !t.Resolved && !t.Cancelled && ReferenceEquals(t.Caster, actor));
             if (tower is null || tower.CastRevision is { } revision && revision != actor.Casting.Revision)
             {
-                if (tower is not null) tower.Cancelled = true;
-                tower = new(actor, id == ActionId.DarkdragonDive ? jumpWave : 4, Flat(actor.Position));
-                towers.Add(tower);
+                if (tower is not null && id != ActionId.DarkdragonDive) tower.Cancelled = true;
+                if (tower is null || tower.Cancelled)
+                {
+                    tower = new(actor, id == ActionId.DarkdragonDive ? jumpWave : 4, at);
+                    towers.Add(tower);
+                }
             }
-            tower.Position = Flat(actor.Position);
+            tower.Caster = actor;
+            tower.CasterLife = actor.LifeRevision;
+            tower.Position = at;
             tower.Count = id == ActionId.DarkdragonDive ? 1 : (int)(id - ActionId.DarkdragonDiveForOne + 1);
             tower.CastRevision = actor.Casting.Revision;
             tower.Execution = actor.Casting.ActionExecutionId;
         }
         foreach (var tower in towers.Where(t => !t.Cancelled))
         {
-            if (!tower.Actor.IsActive || !tower.Actor.IsAlive() || tower.Actor.LifeRevision != tower.Life) tower.Cancelled = true;
+            if (!tower.Actor.IsActive || !tower.Actor.IsAlive() || tower.Actor.LifeRevision != tower.Life ||
+                !tower.Caster.IsActive || !tower.Caster.IsAlive() || tower.Caster.LifeRevision != tower.CasterLife) tower.Cancelled = true;
             else if (!tower.Resolved && tower.CastRevision is { } revision &&
-                (tower.Actor.Casting.Revision != revision || tower.Actor.Proxy is not { IsCasting: true })) tower.Cancelled = true;
+                (tower.Caster.Casting.Revision != revision || tower.Caster.Proxy is not { IsCasting: true })) tower.Cancelled = true;
             if (tower.RayStarted && !tower.RayResolved && !Casting(tower.Actor, ActionId.Geirskogul)) tower.RayStarted = false;
         }
     }
@@ -354,9 +374,10 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         {
             if (towers.LastOrDefault(t => ReferenceEquals(t.Actor, actor) && !t.Cancelled) is { } tower) tower.RayResolved = true;
         }
-        else if (actor.BNpcBaseId == BNpcBaseId.NidhoggDrake && (id == ActionId.DarkdragonDive || id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForOne + 3))
+        else if (actor.BNpcBaseId is BNpcBaseId.NidhoggDrake or BNpcBaseId.Helper &&
+            (id == ActionId.DarkdragonDive || id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForOne + 3))
         {
-            var tower = towers.LastOrDefault(t => ReferenceEquals(t.Actor, actor) && t.Life == actor.LifeRevision &&
+            var tower = towers.LastOrDefault(t => ReferenceEquals(t.Caster, actor) && t.CasterLife == actor.LifeRevision &&
                 (resolved.ExecutionId is { } execution ? t.Execution == execution : !t.Cancelled));
             if (tower != null) { tower.Cancelled = false; tower.Resolved = true; }
         }

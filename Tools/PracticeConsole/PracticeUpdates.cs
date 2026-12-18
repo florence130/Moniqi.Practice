@@ -24,7 +24,7 @@ namespace Moniqi.Desktop
             string.Equals(gameHash, imageHash, StringComparison.OrdinalIgnoreCase);
         public string keepaliveReferenceHash { get; set; }
         internal string PracticeAvailability => keepaliveReferenceHash != null && !string.Equals(keepaliveReferenceHash, gameHash, StringComparison.OrdinalIgnoreCase)
-            ? " Moniqi 尚未适配此客户端，练习暂不可用。" : "";
+            ? " 塔塔露帮手尚未适配此客户端，练习暂不可用。" : "";
         public string frameworkGameVersion { get; set; }
         public string frameworkVersion { get; set; }
         public string frameworkArchive { get; set; }
@@ -39,10 +39,13 @@ namespace Moniqi.Desktop
         public string consoleZipUrl { get; set; }
         internal string Repository => string.IsNullOrWhiteSpace(pluginRepository) ? DalamudRepository.PublisherIndex : pluginRepository;
         internal string FeedPackageUrl => string.IsNullOrWhiteSpace(updateBaseUrl) || string.IsNullOrWhiteSpace(pluginHash)
-            ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + pluginHash.ToLowerInvariant() + "/Moniqi.Practice.zip").AbsoluteUri;
+            ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + pluginHash.ToLowerInvariant() + "/tataruhelper.zip").AbsoluteUri;
         internal string FeedConsoleZipUrl => string.IsNullOrWhiteSpace(updateBaseUrl) || string.IsNullOrWhiteSpace(consoleZipHash)
             ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + consoleZipHash.ToLowerInvariant() + "/Moniqi-Practice-Windows.zip").AbsoluteUri;
-        static readonly string[] PackageFiles = { "Moniqi.Practice.dll", "Moniqi.Practice.json", "Moniqi.Practice.deps.json", "AnoMech.Relay.dll", "NAudio.Core.dll", "NAudio.WinMM.dll", "NVorbis.dll", "LICENSE.AnoMech.md", "NOTICE.txt" };
+        static readonly string[] PackageFiles = { "tataruhelper.dll", "tataruhelper.json", "tataruhelper.deps.json", "AnoMech.Relay.dll", "NAudio.Core.dll", "NAudio.WinMM.dll", "NVorbis.dll", "LICENSE.AnoMech.md", "NOTICE.txt" };
+        internal const string LegacyName = "Moniqi.Practice";
+        // Read 0.x receipts to migrate existing profiles. They are never installation candidates.
+        internal bool IsLegacy => files != null && files.ContainsKey(LegacyName + ".dll");
         internal static bool IsGameVersion(string value) => Regex.IsMatch(value ?? "", @"\A[0-9]{4}(\.[0-9]{2}){2}(\.[0-9]{4}){2}\z");
         internal static Uri Https(string text)
         {
@@ -62,7 +65,8 @@ namespace Moniqi.Desktop
         {
             if (revision <= 0 || !IsGameVersion(gameVersion) || (ManifestGameVersion != "any" && ManifestGameVersion != gameVersion) || !IsGameVersion(frameworkGameVersion ?? gameVersion) || !Version.TryParse(version, out var numeric) || version != numeric.ToString() ||
                 !Regex.IsMatch(frameworkVersion ?? "", @"\A[0-9]+(\.[0-9]+){3}(-[0-9]+-g[0-9a-fA-F]{7,40})?\z") ||
-                files == null || files.Count != PackageFiles.Length || !PackageFiles.All(files.ContainsKey) ||
+                files == null || files.Count != PackageFiles.Length ||
+                !PackageFiles.All(file => files.ContainsKey(numeric.Major == 0 ? file.Replace("tataruhelper.", LegacyName + ".") : file)) ||
                 !files.Values.Concat(new[]{pluginHash,gameHash,frameworkArchive,frameworkHashList,frameworkDll,structsDll}).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
                 string.IsNullOrWhiteSpace(frameworkMetadata) || !FrameworkMatches(frameworkMetadata))
                 throw new InvalidDataException("发布清单不完整，或其中的组件版本不一致。");
@@ -79,14 +83,15 @@ namespace Moniqi.Desktop
         }
         private sealed class FeedEntry
         {
+            public ReleaseInfo tataruHelperRelease { get; set; }
             public ReleaseInfo currentConsoleRelease { get; set; }
         }
         internal static ReleaseInfo ParseOffer(string text)
         {
-            var current = new JavaScriptSerializer { MaxJsonLength = 65536 }.Deserialize<FeedEntry>(text)?.currentConsoleRelease;
-            if (current == null) return Parse(text);
+            var entry = new JavaScriptSerializer { MaxJsonLength = 65536 }.Deserialize<FeedEntry>(text);
+            var current = entry?.tataruHelperRelease ?? entry?.currentConsoleRelease ?? Parse(text);
             current.Validate();
-            return current;
+            return current.IsLegacy ? null : current;
         }
         internal static ReleaseInfo Parse(string text)
         {
@@ -158,13 +163,12 @@ namespace Moniqi.Desktop
         private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
             string updateSource, bool forPracticeLogin = false)
         {
-            bool MatchesClient(ReleaseInfo candidate) => forPracticeLogin
-                ? AcceptsPracticeLogin(candidate, version, imageHash)
-                : candidate != null && candidate.AcceptsGame(version, imageHash);
+            bool MatchesClient(ReleaseInfo candidate) => candidate != null && !candidate.IsLegacy &&
+                (forPracticeLogin ? AcceptsPracticeLogin(candidate, version, imageHash) : candidate.AcceptsGame(version, imageHash));
 
             var installed = ReadInstalledRelease(profile);
             var selected = release.gameVersion == version ? release : null;
-            if (installed?.gameVersion == version && (selected == null || installed.revision > selected.revision)) selected = installed;
+            if (installed?.gameVersion == version && !installed.IsLegacy && (selected == null || installed.revision > selected.revision)) selected = installed;
             string packageDir = bundle;
             string packageUrl = null;
             var source = string.IsNullOrWhiteSpace(updateSource) ? release.updateBaseUrl : updateSource.Trim();
@@ -196,7 +200,7 @@ namespace Moniqi.Desktop
                     {
                         if (string.IsNullOrWhiteSpace(offered.updateBaseUrl)) offered.updateBaseUrl = feed.AbsoluteUri.TrimEnd('/');
                         packageUrl = string.IsNullOrWhiteSpace(offered.pluginUrl)
-                            ? new Uri(feed, relative + "Moniqi.Practice.zip").AbsoluteUri : offered.pluginUrl;
+                            ? new Uri(feed, relative + "tataruhelper.zip").AbsoluteUri : offered.pluginUrl;
                     }
                 }
             }
@@ -250,7 +254,8 @@ namespace Moniqi.Desktop
 
         private bool PracticeLoginFilesReady(ReleaseInfo selected)
         {
-            var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
+            if (selected == null || selected.IsLegacy || Directory.Exists(LegacyPluginRoot)) return false;
+            var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
             var verifier = new EnvironmentInstaller(profile, cache, bundle, selected);
             return verifier.PracticeFilesReady(plugin, selected) &&
                 LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected) &&
@@ -258,7 +263,7 @@ namespace Moniqi.Desktop
         }
 
         private static bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
-            selected != null && selected.AcceptsGame(version, imageHash) &&
+            selected != null && !selected.IsLegacy && selected.AcceptsGame(version, imageHash) &&
             string.Equals(selected.keepaliveReferenceHash, imageHash, StringComparison.OrdinalIgnoreCase);
 
         internal async Task<System.Diagnostics.ProcessStartInfo> PreparePracticeLogin(string configuredGame, string updateSource,
@@ -272,13 +277,13 @@ namespace Moniqi.Desktop
             bool compareBundle = installed != null && string.IsNullOrWhiteSpace(updateSource) &&
                 string.IsNullOrWhiteSpace(zipOverride) && release.gameVersion == version &&
                 AcceptsPracticeLogin(release, version, imageHash);
-            if (compareBundle && release.revision == installed.revision &&
+            if (compareBundle && !installed.IsLegacy && release.revision == installed.revision &&
                 !string.Equals(release.pluginHash, installed.pluginHash, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("同一发布编号对应了不同的插件包。");
 
             (ReleaseInfo selected, string packageDir, string packageUrl) offer;
-            if (compareBundle && release.revision > installed.revision &&
-                Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), release.pluginHash))
+            if (compareBundle && (installed.IsLegacy || release.revision > installed.revision) &&
+                Matches(Path.Combine(bundle, "tataruhelper.zip"), release.pluginHash))
             {
                 progress.Report("正在更新随帮手提供的练习组件…");
                 offer = (release, bundle, null);
@@ -295,7 +300,7 @@ namespace Moniqi.Desktop
                 }
                 catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
                 {
-                    if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), release.pluginHash))
+                    if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, "tataruhelper.zip"), release.pluginHash))
                         throw new IOException("暂时无法连接练习更新服务。请稍后重试，或用常用启动器登录正式游戏。", ex);
                     offer = (release, bundle, null);
                 }
@@ -304,7 +309,7 @@ namespace Moniqi.Desktop
             if (!AcceptsPracticeLogin(selected, version, imageHash))
                 throw new IOException("游戏 " + version + " 的客户端文件尚无匹配的练习适配包。请用常用启动器登录正式游戏，或稍后重试练习入口。");
 
-            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, "Moniqi.Practice.zip"), selected.pluginHash))
+            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, "tataruhelper.zip"), selected.pluginHash))
                 packageDir = bundle;
             var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
             await installer.Install(game, packageUrl ?? zipOverride, false, progress).ConfigureAwait(false);
@@ -330,12 +335,12 @@ namespace Moniqi.Desktop
             if (!selected.AcceptsGame(version, imageHash)) return "游戏文件与版本 " + version + " 的发布清单不匹配。";
             var updates = new List<string>();
             var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected);
-            var plugin = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", selected.version);
+            var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
             var installed = ReadInstalledRelease(profile);
-            if (!verifier.PracticeFilesReady(plugin, installed))
-                updates.Add("Moniqi.Practice " + selected.version);
+            if (Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed))
+                updates.Add("塔塔露帮手插件 " + selected.version);
             else if (!DalamudRepository.Configure(profile, selected.version, selected.Repository, false))
-                updates.Add("卫月的 Moniqi 插件仓库");
+                updates.Add("卫月的塔塔露帮手插件仓库");
             if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
             if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
             if (IsLiveConsoleBundle)
@@ -348,7 +353,7 @@ namespace Moniqi.Desktop
                 installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase)))
                 updates.Add("练习启动配置");
             return (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
-                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查并更新」安装。") + selected.PracticeAvailability;
+                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查更新」安装。") + selected.PracticeAvailability;
         }
 
         internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress)
@@ -360,7 +365,7 @@ namespace Moniqi.Desktop
             {
                 return false;
             }
-            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,"Moniqi.Practice.zip"), selected.pluginHash)) packageDir = bundle;
+            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,"tataruhelper.zip"), selected.pluginHash)) packageDir = bundle;
             var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
             await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
             if (IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected))

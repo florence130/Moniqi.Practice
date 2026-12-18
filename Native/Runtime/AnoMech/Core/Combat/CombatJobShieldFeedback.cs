@@ -34,6 +34,20 @@ public sealed partial class CombatJobModelBridge
             sourceShields.Add((execution,target,status),new(execution,target,status,instance,amount));
             ReadState(reply.GetProperty("state"));
     }
+    // Party transports deliver these receipts immediately. The local level 90 clock drains its own queue.
+    internal static void RouteSageShieldBreak<T>(Dictionary<T, CombatJobModelBridge> models,
+        CombatConfirmedShieldBreak receipt, Action<T, string> report) where T : notnull
+    {
+        if (receipt.StatusId is not (2607 or 2609)) return;
+        foreach (var (actor, model) in models)
+        {
+            if (model.SourceActor != receipt.Source || model.Faulted) continue;
+            try { model.ObserveShieldBroken(receipt); }
+            catch (Exception error) { report(actor, error.Message); }
+            return;
+        }
+    }
+
     public bool ObserveShieldBroken(CombatConfirmedShieldBreak receipt,double? sourceEventTime=null)
     {
         Guard();

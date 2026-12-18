@@ -40,13 +40,6 @@ internal sealed class MultiplayerUi
         hostPort = Plugin.Config.EmbeddedRelayPort;
     }
 
-    // ObjectTable.LocalPlayer is main-thread-only, so the name is read at Host/Join time.
-    private void UseCharacterName()
-    {
-        if (Plugin.ObjectTable.LocalPlayer?.Name.TextValue is { Length: > 0 } name)
-            mp.DisplayName = name;
-    }
-
     // ---- Setup screen ---------------------------------------------------------------------
 
     internal void DrawSetupScreen(Action back, bool roomsOnly)
@@ -68,7 +61,7 @@ internal sealed class MultiplayerUi
         ImGui.TextWrapped("使用队友能连到的局域网或虚拟局域网地址。跨网直连时，填写已映射到此端口的公网地址。");
         if (ImGui.Button("创建房间"))
         {
-            UseCharacterName();
+            mp.SetRoomAlias(null);
             embeddedError = mp.CreateRoom(advertisedAddress, hostPort);
         }
         ImGui.Separator();
@@ -78,7 +71,7 @@ internal sealed class MultiplayerUi
         {
             if (RoomInvite.TryParse(inviteText, out var invite))
             {
-                UseCharacterName();
+                mp.SetRoomAlias(null);
                 embeddedError = null;
                 mp.JoinRoom(invite!);
             }
@@ -99,7 +92,7 @@ internal sealed class MultiplayerUi
         ImGui.BeginDisabled(!canConnect);
         if (ImGui.Button(hostLabel, new Vector2(buttonWidth, 0)))
         {
-            UseCharacterName();
+            mp.SetRoomAlias(null);
             embeddedError = null;
             codeError = null;
             mp.HostSession(group is null
@@ -133,7 +126,7 @@ internal sealed class MultiplayerUi
             codeError = problem is null ? null : (code, problem);
             if (problem is null)
             {
-                UseCharacterName();
+                mp.SetRoomAlias(null);
                 embeddedError = null;
                 mp.JoinSession(RelayGroups.JoinUrl(group, code, relayUrl), code);
             }
@@ -367,7 +360,7 @@ internal sealed class MultiplayerUi
             return;
         }
 
-        var blocked = StartBlockedReason(selection);
+        var blocked = StartBlockedReason(mp, selection);
         ImGui.BeginDisabled(blocked != null);
         MainWindow.PushSemanticColors(MainWindow.StartColor);
         if (ImGui.Button($"{(mp.StartWaitingOn != null || mp.IsStartCheckPending ? "Waiting to start..." : "Start")}###start", size))
@@ -413,7 +406,7 @@ internal sealed class MultiplayerUi
                 ImGui.TextColored(CodeColor, $"Waiting for {waitingOn} to settle...");
             else if (mp.StartCheckFailureReason is { } startFail)
                 ImGui.TextColored(BadColor, startFail);
-            else if (mp.IsConnected && StartBlockedReason(selection) is { } blocked && !mp.Session.Started)
+            else if (mp.IsConnected && StartBlockedReason(mp, selection) is { } blocked && !mp.Session.Started)
                 ImGui.TextColored(WarnColor, $"⚠ {blocked}");
             else if (OwnStartRefusal() is { } own)
                 ImGui.TextColored(WarnColor, own);
@@ -436,7 +429,7 @@ internal sealed class MultiplayerUi
             ? $"⚠ You can't start a run yet: {blocked}."
             : null;
 
-    internal string? StartBlockedReason(ScenarioSelection? selection)
+    internal static string? StartBlockedReason(MultiplayerManager mp, ScenarioSelection? selection)
     {
         if (!mp.IsConnected) return "Not connected to the server.";
         if (selection is not { Scenario: { } scenario } || !mp.CanHost(scenario))
@@ -447,11 +440,11 @@ internal sealed class MultiplayerUi
             return $"The fight can't produce these settings together:\n{string.Join("\n", conflicts)}";
         if (mp.Session.ClaimedBy.Values.Any(mp.IsVersionMismatched))
             return "A player is on a different plugin build -- everyone needs to match.";
-        if (mp.MyClaimedRole == null) return "Take a seat in the Party panel first.";
+        if (mp.MyClaimedRole == null) return "请先在控制台锁定自己的位置。";
         // A connected person without a seat would be left behind at Start.
         var seated = mp.Session.ClaimedBy.Values.ToHashSet();
         if (mp.Session.Names.Keys.FirstOrDefault(id => !seated.Contains(id)) is var unseated && unseated != Guid.Empty)
-            return $"{mp.Session.NameOf(unseated)} hasn't taken a seat.";
+            return $"{mp.Session.NameOf(unseated)} 尚未选择队伍位置。";
         return null;
     }
 

@@ -164,4 +164,61 @@ public class DragonsongPresentationTests
         Assert.That(run.Passed, Is.True, run.ToString);
         Assert.That(checkedModel, Is.True);
     }
+
+    [Test]
+    public void DiveFromGraceDrakesStayOffstageDuringTowerCastsAndLandAtResolution()
+    {
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceScenario), 0, 2026, new()
+        {
+            StopAt = AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState.FourTowersAt + 1f,
+            Probe = p =>
+            {
+                var drakes = p.World.Children.OfType<SimEnemy>()
+                    .Where(e => e.IsActive && e.BNpcBaseId == DragonsongConstants.BNpcBaseId.NidhoggDrake).ToArray();
+                if (p.Crossed(AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState.TowersAt[0] - 1.2f))
+                {
+                    Assert.That(drakes.All(d => d.Position.Y <= -900f && !d.InEnemyList), Is.True);
+                    checks++;
+                }
+                if (p.Crossed(AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState.TowersAt[0] + 0.1f))
+                {
+                    Assert.That(drakes.Count(d => MathF.Abs(d.Position.Y) < 1f && d.InEnemyList), Is.EqualTo(3));
+                    checks++;
+                }
+                if (p.Crossed(AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState.FourTowersAt - 2.0f))
+                {
+                    Assert.That(drakes.All(d => d.Position.Y <= -900f && !d.InEnemyList), Is.True);
+                    checks++;
+                }
+                if (p.Crossed(AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState.FourTowersAt + 0.1f))
+                {
+                    Assert.That(drakes.Count(d => MathF.Abs(d.Position.Y) < 1f && d.InEnemyList), Is.EqualTo(4));
+                    checks++;
+                }
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void DragonKingRevealsAtPhaseStartWithoutLongInvisibleLeadInTimeline()
+    {
+        var run = ScenarioRun.Execute(typeof(AnoMech.Scenarios.Dragonsong.P7DragonKing.DragonsongP7Scenario), 0, 2026, new()
+        {
+            StopAt = 2f,
+            Probe = p =>
+            {
+                var fake = (FakeBattleCharas)AnoMech.Core.Native.Interfaces.Natives.BattleCharas;
+                foreach (var actor in p.World.Children.OfType<SimEnemy>())
+                    if (actor.Proxy is { } proxy && fake.ActorAt(proxy.Slot) is { } native)
+                    { native.HasDrawObject = true; native.IsModelReady = true; }
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        var rows = ((FakeBattleCharas)AnoMech.Core.Native.Interfaces.Natives.BattleCharas).Timeline.Rows;
+        Assert.That(rows.Any(r => r["kind"] == "ac" && r["id"] == "0x197" && r["p"].StartsWith("0x11D1")), Is.False);
+        Assert.That(rows.Any(r => r["kind"] == "ac" && r["id"] == "0x24"), Is.True);
+    }
 }

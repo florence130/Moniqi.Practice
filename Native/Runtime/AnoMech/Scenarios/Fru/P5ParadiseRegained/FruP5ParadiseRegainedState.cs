@@ -13,6 +13,9 @@ public sealed class FruP5ParadiseRegainedState
     public const float TowerRadius = 3f;
     public static float TowerShowAt(int tower) => 6f + 3.5f * tower;
     public static float TowerHitAt(int tower) => 15.7f + 3.5f * tower;
+    internal const float SecondWingMoveAt = 16.5f;
+    internal static float LineSetupAt(float lineShift) => MathF.Max(TowerHitAt(2) + .1f, 25.5f + lineShift);
+    internal static float EncounterLineShift(bool second) => second ? -5.32f : -.13f;
 
     public static float LinesAt(int round) => 36.9f + 4.6f * round;
     public static float PathsCastAt(int round) => LinesAt(round) + 2.05f;

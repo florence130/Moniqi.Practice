@@ -24,7 +24,7 @@ public interface ICombatHostileStatusApplicationTransport
 
 public sealed partial class OwnedWorldCombatTransport:ICombatFriendlyLinkTransport,ICombatHostileStatusApplicationTransport
 {
-    private sealed record NativeFriendlyLink(CombatActorToken Target,CombatFriendlyLinkRule Rule,SimStatus SourceStatus,SimStatus RecipientStatus);
+    private sealed record NativeFriendlyLink(CombatActorToken Target,CombatFriendlyLinkRule Rule,SimStatus SourceStatus,SimStatus RecipientStatus,SimStatus? StemTheFlow=null);
     private readonly Dictionary<(CombatActorToken Source,string Resource),NativeFriendlyLink> friendlyLinks=[];
     private readonly HashSet<(string Job,string Resource)> ownedFriendlyResources=[];
     public void ConfigureFriendlyLinkResources(IReadOnlyList<CombatFriendlyLinkRule> rules){foreach(var rule in rules){ownedFriendlyResources.Add((rule.Job,rule.Resource));ownedFriendlyResources.Add((rule.Job,rule.RecipientEffect));}}
@@ -51,14 +51,41 @@ public sealed partial class OwnedWorldCombatTransport:ICombatFriendlyLinkTranspo
         if(rule.TimedSourceResource){caster.FlushPendingStatuses();selected.FlushPendingStatuses();}
         if(previous!=null)
         {
+            if(previous.StemTheFlow is {IsActive:true} priorFlow)priorFlow.Despawn();
             if(previous.RecipientStatus!=linked&&previous.RecipientStatus.IsActive)previous.RecipientStatus.Despawn();
             if(previous.SourceStatus!=self&&previous.SourceStatus.IsActive)previous.SourceStatus.Despawn();
         }
     }
+    internal void ApplyNascentFlow(CombatActorToken source,CombatActorToken target)
+    {
+        var key=(source,"NASCENT_FLASH");
+        if(!friendlyLinks.TryGetValue(key,out var link)||link.Target!=target||link.Rule.ActionId!=16464||
+            link.StemTheFlow!=null||!FriendlyLinkPresent(source,link.Rule,target))return;
+        // The first four seconds of the original eight-second link include an additional reduction.
+        var duration=Math.Min(4f,link.RecipientStatus.RemainingTime-4f);
+        if(!float.IsFinite(duration)||duration<=0)return;
+        var recipient=Get(target).Actor;
+        var flow=recipient.AddStatus(CombatDsrTankStatusRules.StemTheFlow,duration,1,true,Get(source).Actor.GameObjectId,broadcastAddEvent:false);
+        if(flow==null)return;
+        friendlyLinks[key]=link with {StemTheFlow=flow};
+        recipient.FlushPendingStatuses();
+    }
+    private bool ConfirmedNascentStatus(CombatActorToken target,ushort sid,uint provider)
+    {
+        if(sid is not (1858 or CombatDsrTankStatusRules.StemTheFlow))return false;
+        foreach(var (key,link) in friendlyLinks)
+        {
+            if(key.Source.EntityId!=provider||link.Target!=target||link.Rule.ActionId!=16464||!FriendlyLinkPresent(key.Source,link.Rule,target))continue;
+            var status=sid==1858?link.RecipientStatus:link.StemTheFlow;
+            return status is {IsActive:true}&&ReferenceEquals(status,Get(target).Actor.FindStatus(sid,Get(key.Source).Actor.GameObjectId))&&
+                NativeFriendlyStatus(key.Source,target,sid);
+        }
+        return false;
+    }
     public bool FriendlyLinkSourcePresent(CombatActorToken source,CombatFriendlyLinkRule rule)
         =>friendlyLinks.TryGetValue((source,rule.Resource),out var link)&&link.Rule==rule&&TryRead(source,out var owner,out _)&&owner is{Alive:true,PartyMember:true,Hostile:false}&&link.SourceStatus.IsActive&&NativeFriendlyStatus(source,source,rule.SourceStatusId)&&ReferenceEquals(Get(source).Actor.FindStatus(rule.SourceStatusId,Get(source).Actor.GameObjectId),link.SourceStatus);
     public void RetireFriendlyLinkRecipient(CombatActorToken source,string resource)
-    {if(friendlyLinks.TryGetValue((source,resource),out var link)&&link.RecipientStatus.IsActive){link.RecipientStatus.Despawn();if(Ready&&TryRead(link.Target,out _,out _))Get(link.Target).Actor.FlushPendingStatuses();}}
+    {if(friendlyLinks.TryGetValue((source,resource),out var link)&&link.RecipientStatus.IsActive){if(link.StemTheFlow is {IsActive:true} flow)flow.Despawn();link.RecipientStatus.Despawn();if(Ready&&TryRead(link.Target,out _,out _))Get(link.Target).Actor.FlushPendingStatuses();}}
     public bool FriendlyLinkPresent(CombatActorToken source,CombatFriendlyLinkRule rule,CombatActorToken target)
     {
         return friendlyLinks.TryGetValue((source,rule.Resource),out var link)&&link.Rule==rule&&link.Target==target&&
@@ -73,6 +100,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatFriendlyLinkTranspo
     public void ClearFriendlyLink(CombatActorToken source,string resource)
     {
         if(!friendlyLinks.Remove((source,resource),out var link))return;
+        if(link.StemTheFlow is {IsActive:true} flow)flow.Despawn();
         if(link.SourceStatus.IsActive)link.SourceStatus.Despawn();
         if(link.RecipientStatus.IsActive)link.RecipientStatus.Despawn();
     }

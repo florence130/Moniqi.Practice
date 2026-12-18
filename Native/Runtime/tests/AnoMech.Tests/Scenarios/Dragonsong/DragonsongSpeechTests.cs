@@ -10,7 +10,8 @@ namespace AnoMech.Tests;
 // appears (block clock).
 public class DragonsongSpeechTests
 {
-    [TestCase(typeof(DragonsongP3DiveFromGraceScenario), new[] { 32607u, 32608u }, new[] { 0.4f, 7.0f })]
+    [TestCase(typeof(DragonsongP3DiveFromGraceScenario), new[] { 32607u, 32608u, 32614u, 32602u },
+        new[] { 0.4f, 7.0f, DragonsongP3DiveFromGraceState.RevengeOfTheHordeAt, DragonsongP3DiveFromGraceState.NidhoggFallsAt })]
     [TestCase(typeof(DragonsongP6WyrmsbreathScenario), new[] { 32610u, 32611u }, new[] { 0.1f + DragonsongP6State.DescentLead, 26.5f + DragonsongP6State.DescentLead })]
     // The allies' NpcYell lines are balloons, not boxes (DragonsongPhaseEndingTests).
     [TestCase(typeof(DragonsongP6TouchdownScenario), new[] { 32612u, 32615u, 32626u }, new[] { 64.8f, 86.2f, 113.5f })]

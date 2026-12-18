@@ -253,7 +253,11 @@ public sealed partial class CombatJobModelBridgeTests
     public void SelectedGenericBatchKeepsTheOriginalSelectorAndCallerAdmission(string job)
     {
         var model = PlayerPolicyModel(job, new ObserveTransport(transport));
-        var first = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata, shortCircuitAdmission: true);
+        // Compare query strategies under the same GCD and duty admission rules.
+        // Bard only enables GCD windows in an active Dragonsong phase; this fixture has none.
+        var gcdAware = job != "BRD";
+        bool Excluded(CombatJobModelAction a) => job == "DRG" && (a.ActionId == 90 || a.Key == "PIERCING_TALON");
+        var first = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata, Excluded, shortCircuitAdmission: true, gcdAware: gcdAware);
         foreach (var denial in new[] { "none", "first", "all" })
         {
             bool Held(CombatJobModelAction action) => denial == "all" || denial == "first" && action.Key == first?.Key;
@@ -262,7 +266,7 @@ public sealed partial class CombatJobModelBridgeTests
             var before = model.Snapshot.GetRawText();
             // Explicitly no batch profile here: this is the retained original full-row selector.
             var original = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata,
-                action => { originalChecks.Add(action.Key); return Held(action); }, shortCircuitAdmission: true);
+                action => { if (Excluded(action)) return true; originalChecks.Add(action.Key); return Held(action); }, shortCircuitAdmission: true, gcdAware: gcdAware);
             var selected = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata,
                 action => { selectedChecks.Add(action.Key); return Held(action); });
             Assert.That(JsonSerializer.Serialize(selected), Is.EqualTo(JsonSerializer.Serialize(original)), job + "/" + denial);

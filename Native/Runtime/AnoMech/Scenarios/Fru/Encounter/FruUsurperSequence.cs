@@ -33,6 +33,7 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
     private readonly FruPositioning? movement;
     private readonly SimWorld world;
     private readonly SimEnemy boss;
+    internal SimEnemy Original => boss;
     private readonly FruEncounterRules rules;
     private readonly FruMechanicActors actors;
     private EventScheduler.Scope? block;

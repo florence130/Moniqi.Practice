@@ -3,6 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Duty,
     [Parameter(Mandatory)][string]$RunName,
     [int]$Job = 23,
+    [int]$RosterSeed,
+    [guid]$ReviewBuild,
     [ValidateRange(1, 7200)][int]$Seconds = 3600,
     [string]$Phase,
     [int]$Seed = 1079,
@@ -13,9 +15,21 @@ $ErrorActionPreference = 'Stop'
 $specs = Get-Content -LiteralPath 'Tools/encounter-validation/continuous-duties.json' -Raw | ConvertFrom-Json -AsHashtable
 $spec = $specs[$Duty]
 if (!$spec) { throw "Unknown continuous duty $Duty" }
-if ($spec.fieldHold) { throw $spec.fieldHold }
+$randomize = $PSBoundParameters.ContainsKey('RosterSeed')
+$initialParty = $null
+if ($spec.fieldHold -and !$ReviewBuild) { throw $spec.fieldHold }
+. (Join-Path $PSScriptRoot '../Use-ProjectCache.ps1')
 if (!$Phase) { $Phase = $spec.entry }
 $binding = Get-Content -LiteralPath (Join-Path $Stage 'field-binding.json') -Raw | ConvertFrom-Json
+if ($ReviewBuild) {
+    $frozen = Get-Content -LiteralPath (Join-Path $Stage 'frozen-binaries.json') -Raw | ConvertFrom-Json
+    $installed = Get-Content -LiteralPath (Join-Path $Stage 'installed.json') -Raw | ConvertFrom-Json
+    if ($ReviewBuild -eq [guid]::Empty -or $ReviewBuild -ne $binding.buildId -or $ReviewBuild -ne $frozen.pluginBuildId -or
+        $ReviewBuild -ne $installed.buildId -or !$installed.locations -or $installed.sha256 -ne $frozen.pluginDll) { throw 'Inconsistent field review build.' }
+    foreach ($path in $installed.locations) {
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $frozen.pluginDll) { throw 'Installed plugin changed.' }
+    }
+}
 $client = Get-Process -Id $binding.processId
 if ($client.MainWindowHandle -ne $binding.window -or ([guid]$binding.runtime) -eq [guid]::Empty) {
     throw 'The recorded client binding is unavailable.'
@@ -23,8 +37,17 @@ if ($client.MainWindowHandle -ne $binding.window -or ([guid]$binding.runtime) -e
 $cli = (Resolve-Path Tools/ControlBridgeCli/bin/Release/net10.0-windows/ControlBridgeCli.exe).Path
 function Invoke-Control([string[]]$Arguments) {
     $lines = @(& $cli --pipe $binding.pipe --expect-runtime $binding.runtime @Arguments)
-    if ($LASTEXITCODE) { throw "Control request failed: $Arguments" }
+    if ($LASTEXITCODE) { throw "Control request failed: $Arguments $((($lines | Select-Object -Last 1) | ConvertFrom-Json).receipt.message)" }
     ($lines[-1] | ConvertFrom-Json).snapshot
+}
+
+function Set-FieldRoster([int[]]$Jobs, [int]$Partner) {
+    $null = Invoke-Control @('--duty', $Duty, '--set-party', ($Jobs -join ','), [string]$Partner)
+    $actual = Invoke-Control @('--party')
+    if (($actual.partySetup.job -join ',') -ne ($Jobs -join ',') -or $actual.dancePartnerSeat -ne $Partner) {
+        throw 'Formation readback mismatch.'
+    }
+    $actual
 }
 
 function Restore-FieldControls($Original) {
@@ -39,6 +62,33 @@ function Restore-FieldControls($Original) {
         $state = Invoke-Control @('status')
     }
     if ($state.dutyId -or $state.state -ne 'offline') { throw 'The client has not returned to the inn.' }
+    $restoreFailure = $null
+    if ($initialParty) {
+        for ($i = 0; $i -lt 60 -and ($state.busy -or $state.capabilities -notcontains 'command.enter'); $i++) {
+            Start-Sleep -Milliseconds 500
+            $state = Invoke-Control @('status')
+        }
+        try {
+            # Restoring the formation creates a second arena and a separate non-combat log.
+            $capture.RestoreStarted = Get-Date
+            $null = Invoke-Control @('--enter', $Duty)
+            for ($i = 0; $i -lt 24; $i++) {
+                $ready = Invoke-Control @('status')
+                if ($ready.state -eq 'ready') { break }
+                Start-Sleep -Milliseconds 450
+            }
+            $reverted = Set-FieldRoster $initialParty $initialPartner
+            $reverted | Select-Object partySetup,dancePartnerSeat | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $out 'formation-restored.json')
+        } catch { $restoreFailure = $_ } finally {
+            $state = Invoke-Control @('status')
+            if ($state.dutyId -eq $Duty) { $null = Invoke-Control @('--leave') }
+            for ($i = 0; $i -lt 24; $i++) {
+                $state = Invoke-Control @('status')
+                if ($state.state -eq 'offline' -and !$state.practiceJob.restorationPending -and !$state.busy -and $state.capabilities -contains 'command.enter') { break }
+                Start-Sleep -Milliseconds 450
+            }
+        }
+    }
     if ($state.playerAiEnabled -ne $Original.playerAiEnabled) {
         $null = Invoke-Control @('--set-player-ai', $Original.playerAiEnabled.ToString().ToLowerInvariant())
         $state = Invoke-Control @('status')
@@ -52,6 +102,7 @@ function Restore-FieldControls($Original) {
         $state = Invoke-Control @('status')
     }
     $state | ConvertTo-Json -Depth 14 | Set-Content -LiteralPath (Join-Path $out 'return.json')
+    if ($restoreFailure) { throw $restoreFailure }
     if ($state.runtimeId -ne $Original.runtimeId -or !$state.loggedIn -or $state.dutyId -or $state.state -ne 'offline' -or
         $state.invincible -ne $Original.invincible -or $state.playerAiEnabled -ne $Original.playerAiEnabled -or $state.speed -ne $Original.speed -or
         $state.practiceJob.effectiveLevel -ne $Original.practiceJob.effectiveLevel -or $state.practiceJob.effectiveJob -ne $Original.practiceJob.effectiveJob -or
@@ -61,14 +112,16 @@ function Restore-FieldControls($Original) {
 }
 
 $original = Invoke-Control @('status')
+if ($ReviewBuild -and $ReviewBuild -ne $original.pluginBuildId) { throw 'Wrong running build.' }
 if ($original.state -ne 'offline' -or !$original.loggedIn -or $original.dutyId -or $original.busy -or
     $null -eq $original.speed -or $original.speed -lt 0.1 -or $original.speed -gt 3 -or
     $original.invincible -isnot [bool] -or $original.playerAiEnabled -ne $false -or
     $original.practiceJob.effectiveJob -ne $Job) { throw 'Unexpected entry state.' }
 $out = (New-Item -ItemType Directory -Path (Join-Path $Stage $RunName)).FullName
 $original | ConvertTo-Json -Depth 14 | Set-Content -LiteralPath (Join-Path $out 'entry.json')
-[ordered]@{ duty = $Duty; start = $Phase; seed = $Seed; job = $Job; level = $spec.level; runtimeId = $original.runtimeId } |
+[ordered]@{ duty = $Duty; start = $Phase; seed = $Seed; rosterSeed = $RosterSeed; build = $original.pluginBuildId; job = $Job; level = $spec.level; runtimeId = $original.runtimeId } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'selection.json')
+$capture = @{ RestoreStarted = $null }
 $start = Get-Date
 try {
     $null = Invoke-Control @('--enter',$Duty)
@@ -86,6 +139,24 @@ try {
         $s = Invoke-Control @('status')
     }
     if ($s.practiceJob.effectiveLevel -ne $spec.level -or $s.practiceJob.effectiveJob -ne $Job) { throw 'The selected practice job or level differs from the duty.' }
+    if ($randomize) {
+        $s = Invoke-Control @('--party')
+        if ($s.partySetup.Count -ne 8) { throw 'No ready formation.' }
+        $rng = [Random]::new($RosterSeed)
+        for ($attempt = 0; $attempt -lt 256; $attempt++) {
+            $jobs = @(foreach ($seat in $s.partySetup) {
+                $choices = @($seat.choices | Sort-Object -Unique)
+                $choices[$rng.Next($choices.Count)]
+            })
+            if (($jobs | Sort-Object -Unique).Count -eq 8) { break }
+        }
+        if ($attempt -eq 256) { throw 'No eligible unique formation.' }
+        $initialParty = $s.partySetup.job
+        $initialPartner = $s.dancePartnerSeat
+        $s | Select-Object partySetup,dancePartnerSeat | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $out 'formation-before.json')
+        $s = Set-FieldRoster $jobs -1
+        Write-Output "Verified roster $jobs (seed $RosterSeed)"
+    }
     $s | ConvertTo-Json -Depth 14 | Set-Content -LiteralPath (Join-Path $out 'ready.json')
     if ($s.speed -ne 1) { $null = Invoke-Control @('--set-speed','1') }
     if ($s.invincible) { $null = Invoke-Control @('--set-invincible','false') }
@@ -124,13 +195,19 @@ try {
             $elapsed = ((Get-Date) - $ending).TotalSeconds
             [pscustomobject]@{ time = (Get-Date).ToString('o'); seconds = $elapsed; state = $s.state; duty = $s.dutyId; complete = $s.dutyComplete } |
                 ConvertTo-Json -Compress | Add-Content -LiteralPath (Join-Path $out 'ending.jsonl')
-        } while ($s.dutyId -eq $Duty -and $elapsed -lt 90)
+        } while (($s.dutyId -eq $Duty -or $s.state -eq 'stopping' -or $s.practiceJob.restorationPending) -and $elapsed -lt 120)
     }
 } finally {
     try { Restore-FieldControls $original } finally {
         $logs = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient/pluginConfigs/Moniqi.Practice/anomech-logs'
         if (Test-Path -LiteralPath $logs) {
-            Get-ChildItem -LiteralPath $logs -Filter '*.log.gz' | Where-Object LastWriteTime -ge $start | Copy-Item -Destination $out
+            foreach ($log in (Get-ChildItem -LiteralPath $logs -Filter '*.log.gz' | Where-Object LastWriteTime -ge $start)) {
+                $destination = $out
+                if ($capture.RestoreStarted -and $log.LastWriteTime -ge $capture.RestoreStarted) {
+                    $destination = (New-Item -ItemType Directory -Path (Join-Path $out 'roster-restore') -Force).FullName
+                }
+                Copy-Item -LiteralPath $log.FullName -Destination $destination
+            }
         }
         if ($Phase -eq $spec.entry -and (Test-Path -LiteralPath (Join-Path $out 'run.jsonl'))) {
             try {

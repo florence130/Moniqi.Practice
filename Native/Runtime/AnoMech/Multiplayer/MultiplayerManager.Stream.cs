@@ -21,12 +21,9 @@ public sealed partial class MultiplayerManager
     // once it's back.
     private Task Send(MpMessage message)
     {
-        if (stream != null)
-        {
-            message = stream.Number(message);
-            if (message.Seq != 0) StreamSent?.Invoke(message);
-        }
-        return relay is { IsConnected: true } client ? client.SendAsync(message) : Task.CompletedTask;
+        var frame = stream?.Prepare(message) ?? new OutboundMessage(message);
+        if (stream != null && frame.Message.Seq != 0) StreamSent?.Invoke(frame.Message);
+        return relay is { IsConnected: true } client ? client.SendFrameAsync(frame) : Task.CompletedTask;
     }
 
     // As it is: a stream answer, or a message going out again.

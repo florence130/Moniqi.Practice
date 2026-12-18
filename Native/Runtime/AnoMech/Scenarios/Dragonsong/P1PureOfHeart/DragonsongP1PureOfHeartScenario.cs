@@ -61,6 +61,7 @@ public sealed class DragonsongP1PureOfHeartScenario : DragonsongPureOfHeartScena
     {
         DragonsongFight.Clock(world, 0);
         pureHeartReleased = false;
+        world.Events.Add(PureOfHeartCastAt + .5f, () => DragonsongFight.Of(world)?.PlanPrisonRecovery(world, charibert));
         // cactbot P1.5 prison at 500, P2 targetable at 541.5; our prison is at +3.6.
         // Keep the final Skyblind and the departure before changing arena/starting P2.
         world.Events.Add(45.1f, () => { });
@@ -114,6 +115,11 @@ public sealed class DragonsongP1PureOfHeartScenario : DragonsongPureOfHeartScena
         {
             foreach (var actor in new[] { zephirin, adelphel, charibert })
                 actor?.FadeOut();
+        });
+        world.Events.Add(41.8f, () => DragonsongZone.Narrate(world, BattleTalkLine.P2Narration));
+        world.Events.Add(42.1f, () =>
+        {
+            if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(2.5f);
         });
     }
 

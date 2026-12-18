@@ -48,10 +48,28 @@ public class CombatAttributeProfileTests
             var selected = CombatConfiguredPartyAttributes.ComposeNpc(plain!, roster);
             var frame = CombatAutoAttackProfiles.ConfiguredWeaponFrame(selected, roster);
             var reference = CombatAttributeProfile.Compose(Request(job) with { PartyBonusPercent = CombatConfiguredPartyAttributes.Bonus(roster) });
+            if (roster.Length == 1)
+            {
+                var practice = CombatAutoAttackProfiles.PracticeWeaponFrame(plain!);
+                Assert.That(practice.PartyBonusPercent, Is.Zero);
+                Assert.That(practice.Attributes, Is.EquivalentTo(reference.Attributes));
+                Assert.That(practice.Weapon with { Source = reference.Weapon.Source }, Is.EqualTo(reference.Weapon));
+            }
             Assert.That(frame.Attributes, Is.EquivalentTo(reference.Attributes));
             Assert.That(frame.Weapon.DelayMilliseconds, Is.EqualTo(reference.Weapon.DelayMilliseconds));
             Assert.That(frame.Weapon.PhysicalDamage, Is.EqualTo(reference.Weapon.PhysicalDamage));
         }
+    }
+
+    [Test]
+    public void PracticeWeaponAndPetRejectAlteredOrMismatchedOwners()
+    {
+        NpcCombatPresets.TryGet(31, out var machinist);
+        NpcCombatPresets.TryGet(32, out var darkKnight);
+        var weapon = CombatAutoAttackProfiles.PracticeWeaponFrame(machinist!);
+        var altered = machinist! with { DirectHit = machinist.DirectHit + 1 };
+        Assert.Throws<InvalidOperationException>(() => CombatAutoAttackProfiles.PracticeWeaponFrame(altered));
+        Assert.Throws<InvalidOperationException>(() => CombatConfiguredPartyAttributes.PresetPetOwner(weapon, darkKnight!));
     }
 
     [TestCaseSource(nameof(Jobs))]

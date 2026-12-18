@@ -348,6 +348,44 @@ public sealed class DragonsongP5ProgressionTests
         Assert.That(strategy.Target(world, healer, [near, far], false), Is.SameAs(far));
     }
 
+    [TestCase(4.9f)]
+    [TestCase(2.5f)]
+    public void MeteorCastersLeaveTheBardsFlankToCoverTheIsolatedMeteor(float remaining)
+    {
+        using var f = new Fixture(ai: true);
+        f.Until(46);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        world.Party.LimitBreak.Set(0);
+        var strategy = new DragonsongP5DeathOfTheHeavensAi();
+        strategy.BeginMeteorWindow(world, remaining);
+        var targets = f.Meteors;
+        var north = targets[0];
+        var west = targets[6];
+        var isolated = targets[7];
+        f.LowerTo(north, 26579, f.Game.Player);
+        f.LowerTo(west, 38007, f.Game.Player);
+        f.LowerTo(isolated, 24341, f.Game.Player);
+        var southwest = targets[5];
+        f.LowerTo(southwest, 37440, f.Game.Player);
+        foreach (var member in world.Party.ActiveMembers().Where(DragonsongPartyCombat.MeleeOrTank))
+            member.SetPosition(ReferenceEquals(member, world.Party.Get(PartyRole.OffTank)) ? west.Position : southwest.Position);
+        var bard = world.Party.Get(PartyRole.PhysRangedDps)!;
+        bard.SetPosition(new Vector3(9.48f, 0, -7.33f));
+        SimEnemy[] live = [north, southwest, west, isolated];
+        var shield = world.Party.Get(PartyRole.ShieldHealer)!;
+        shield.SetPosition(Vector3.Zero);
+        Assert.That(strategy.Target(world, shield, [north, isolated], false), Is.SameAs(north));
+        Assert.That(strategy.Target(world, bard, live, false), Is.SameAs(north));
+        foreach (var role in new[] { PartyRole.RegenHealer, PartyRole.CasterDps })
+        {
+            var caster = world.Party.Get(role)!;
+            caster.SetPosition(Vector3.Zero);
+            Assert.That(strategy.Target(world, caster, live, false), Is.SameAs(isolated));
+        }
+    }
+
     [Test]
     public void MeteorOpeningReservesXenoglossyUntilTheThreeTargetLaneIsKnown()
     {

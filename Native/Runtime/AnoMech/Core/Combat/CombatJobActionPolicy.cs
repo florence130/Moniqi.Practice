@@ -40,7 +40,7 @@ public static class CombatJobActionPolicy
         "BRD" => CombatBardSongPolicy.Level100,
         "DNC" or "NIN" or "SAM" => Level100Rotation(job),
         "PLD" or "WAR" or "DRK" or "GNB" or "WHM" or "SCH" or "AST" or "SGE" or
-        "MNK" or "RPR" or "VPR" or "MCH" or "BLM" or "SMN" or "RDM" or "PCT" => "cn-manual-job-gauge100-v1",
+        "MNK" or "DRG" or "RPR" or "VPR" or "MCH" or "BLM" or "SMN" or "RDM" or "PCT" => "cn-manual-job-gauge100-v1",
         _ => null
     };
 
@@ -540,7 +540,7 @@ public static class CombatJobActionPolicy
         if (redMageDive && moving && !CombatRedMageActionPolicy.HasInstantSpellGrant(model))
             order = ["ACCELERATION", ..order];
         order = order.Distinct(StringComparer.Ordinal).ToArray();
-        var all=actionQueryProfile==null?model.Actions():model.ActionsForPriority(actionQueryProfile,order);
+        var all=model.RotationActions(actionQueryProfile,order);
         var ranks=order.Select((key,index)=>(key,index)).ToDictionary(entry=>entry.key,entry=>entry.index);
         if (redMageShared && CombatRedMageActionPolicy.ChooseWhiteLongSpell(
                 model.Resource("WHITE_MANA"), model.Resource("BLACK_MANA"),
@@ -643,7 +643,8 @@ public static class CombatJobActionPolicy
                 actions.Any(other => other.Kind != "ability" && other.DamagePotency > 0 && Admitted(other) &&
                     OutputFits(other, model) && !(other.Key == "CRIMSON_CYCLONE" && moving))) return false;
             if (finishIfrit && action.ActionId is 25839 or 25840) return false;
-            if ((summoner90 || summoner100) && action.Key == "CRIMSON_CYCLONE" && moving) return false;
+            if ((summoner90 || summoner100) && action.Key == "CRIMSON_CYCLONE" &&
+                (moving || !finishIfrit && model.BossModActor(model.SourceActor) != null && model.BossModActor(target) != null)) return false;
             if (model.JobRotationProfile == Sage100 && action.Key == "EUKRASIA")
                 return model.HostileEffectRemaining("EUKRASIAN_DOSIS_III", target) <= 3 && targetLifetime is not (<= 12);
             if (monk100 && action.Key switch
@@ -663,8 +664,16 @@ public static class CombatJobActionPolicy
             {
                 if ((action.ResolvedKey ?? action.Key) == "QUEEN_OVERDRIVE" && !finishQueen) return false;
                 if ((action.ResolvedKey ?? action.Key) == "DETONATOR" && !finalWildfire) return false;
+                bool toolReadySoon = model.Resource("EXCAVATOR_READY") > 0 ||
+                    model.SecondsToNextCharge("cd_AIR_ANCHOR") <= gcdRemaining + .1 ||
+                    model.SecondsToNextCharge("cd_CHAINSAW") <= gcdRemaining + .1;
+                if (action.Key == "WILDFIRE" && action.ResolvedKey is null or "WILDFIRE" &&
+                    targetLifetime is not (> 0 and <= 15) && model.Resource("OVERHEATED") == 0 &&
+                    ((model.Resource("HYPERCHARGED") == 0 && model.Resource("HEAT_GAUGE") < 50) ||
+                     toolReadySoon || partyBurst is { Left: <= 0, UntilNext: > 0 and <= 8 })) return false;
                 if (action.Key == "HYPERCHARGE")
                 {
+                    if (targetLifetime is not (> 0 and <= 10) && toolReadySoon) return false;
                     var freeCharge = model.Snapshot.GetProperty("resources").EnumerateArray().First(r => r.GetProperty("key").ValueEquals("HYPERCHARGED"));
                     double? expires = freeCharge.GetProperty("value").GetInt32() > 0 && freeCharge.GetProperty("remaining") is { ValueKind: JsonValueKind.Number } left ? left.GetDouble() : null;
                     if (ReserveHypercharge(model.SecondsToNextCharge("cd_WILDFIRE"), model.Resource("HEAT_GAUGE"), expires, targetLifetime)) return false;
@@ -677,6 +686,8 @@ public static class CombatJobActionPolicy
                         model.Resource("EXCAVATOR_READY") == 0 && model.SecondsToNextCharge("cd_DRILL") > nextGcd &&
                         model.SecondsToNextCharge("cd_AIR_ANCHOR") > nextGcd && model.SecondsToNextCharge("cd_CHAINSAW") > nextGcd) return false;
                 }
+                // Avoid summoning Queen right before an untargetable vanish; still summon before lethal enrage.
+                if (action.Key == "AUTOMATON_QUEEN" && enrageReleaseIn == null && targetLifetime is > 0 and < 9) return false;
                 // Leave room for the next 20 battery tool. A larger Queen finishes inside the party window.
                 if (action.Key == "AUTOMATON_QUEEN" && model.Resource("BATTERY_GAUGE") < 80 &&
                     targetLifetime is not (>= 0 and <= 20) && partyBurst is not { Left: > 0 } &&
@@ -954,7 +965,10 @@ public static class CombatJobActionPolicy
                 .ThenByDescending(a => garudaFavor && a.Key == "SLIPSTREAM" && a.CastSeconds == 0)
                 .ThenByDescending(a => machinist ? a.Key switch
                 {
-                    "BLAZING_SHOT" when model.Resource("OVERHEATED") > 0 => 5,
+                    "BLAZING_SHOT" when model.Resource("OVERHEATED") > 0 => 6,
+                    "DRILL" when model.Snapshot.GetProperty("cooldowns").EnumerateArray()
+                        .FirstOrDefault(cd => cd.GetProperty("key").ValueEquals("cd_DRILL")) is { ValueKind: JsonValueKind.Object } drillCd &&
+                        drillCd.GetProperty("stacks").GetInt32() >= drillCd.GetProperty("maxStacks").GetInt32() => 5,
                     "AIR_ANCHOR" => 4,
                     "CHAIN_SAW" or "EXCAVATOR" => 3,
                     "FULL_METAL_FIELD" => 2,
@@ -979,6 +993,23 @@ public static class CombatJobActionPolicy
                 model.Resource("FIRESTARTER") > 0 && readyGcds.FirstOrDefault(a => a.Key == "BLIZZARD_IV") is { } ice)
                 return ice;
             if (gcd != null) return gcd;
+            // Only fill a lost GCD when movement blocks an otherwise legal Midare. Keep all normal GCDs first.
+            if (samurai90 && inMelee && actionQueryProfile == CombatJobModelBridge.PriorityQuery90 &&
+                model.BossModWindow is { } samWindow && CombatJobModelBridge.SelectedDsrPhase(samWindow.Phase) &&
+                model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3 &&
+                actions.Any(a => a.Key == "MIDARE_SETSUGEKKA" && a.CastSeconds - .5f > samWindow.MaxCastTime &&
+                    Admitted(a) && OutputFits(a, model)))
+            {
+                // Enpi preserves Meikyo stacks and an earned finisher. Never overwrite a Sen.
+                var preserveCombo = meikyo || model.Resource("GEKKO_READY") > 0 || model.Resource("KASHA_READY") > 0;
+                var secondStep = model.Resource("SAM_TWO_READY") > 0;
+                var senFiller = actions.Where(a => a.CastSeconds == 0 && (a.Key == "ENPI" ||
+                        !preserveCombo && (secondStep ? a.Key is "JINPU" or "SHIFU" : a.Key == "HAKAZE")))
+                    .Where(a => Admitted(a) && OutputFits(a, model))
+                    .OrderBy(a => a.Key == "ENPI" && model.Resource("ENHANCED_ENPI") == 0)
+                    .ThenBy(a => ranks[a.Key]).FirstOrDefault();
+                if (senFiller != null) return senFiller;
+            }
             if (samurai100 && model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3)
             {
                 // A full gauge can survive an instant combo until the next safe Iaijutsu.

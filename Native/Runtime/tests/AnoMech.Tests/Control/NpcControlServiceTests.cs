@@ -9,6 +9,33 @@ namespace AnoMech.Tests;
 
 public sealed class NpcControlServiceTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RecommendedJobsMatchFirstRunAndSavedJobsTakePriority(bool eden)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        fake.BattleCharas.Player.ClassJob = 22;
+        game.ZoneIn(eden ? AnoMech.Scenarios.Fru.FruZone.Instance : AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance, SessionMode.Local);
+        fake.Frame(.04f, game.Tick);
+        var service = new NpcControlService(game, () => true);
+        var preview = service.PartySetup();
+        int[] recommended = eden ? [32, 19, 24, 28, 30, 22, 31, 25] : [21, 19, 24, 28, 22, 34, 23, 25];
+        int player = eden ? 5 : 4;
+        int[] Actual()
+        {
+            var roster = (eden ? service.CreateEncounterParty() : service.CreateLocalParty(true)).Roster(22);
+            Assert.That(roster[player], Is.TypeOf<PlayerSlot>());
+            return roster.Select(s => s is BotSlot bot ? (int)bot.Preset.ClassJob : 22).ToArray();
+        }
+        Assert.That(preview.Select(s => s.job), Is.EqualTo(recommended));
+        Assert.That(Actual(), Is.EqualTo(recommended));
+        recommended[6] = 38;
+        service.SetPartySetup(new() { dutyId = eden ? "fru" : "dragonsong", playerJob = 22, role = player, partyJobs = recommended });
+        Assert.That(Actual(), Is.EqualTo(recommended));
+        Assert.That(service.PartySetup().Select(s => s.job), Is.EqualTo(recommended));
+    }
+
     [Test]
     public void CapturedDsrPartyUsesTheSameRosterBeforeNativeAttributeActivation()
     {

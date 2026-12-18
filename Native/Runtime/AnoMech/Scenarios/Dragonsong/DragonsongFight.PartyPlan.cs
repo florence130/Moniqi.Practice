@@ -24,6 +24,7 @@ public sealed partial class DragonsongFight
 {
     // Successful cast timestamps in TH9p6FDMGnZ3Q87h fights 12 (after the knights) and 10 (P2-P7).
     // Reference times are cast completions. The selected bot must start its actual cast before that point.
+    private const float RescueMedica = 46.525f;
     private static readonly Dictionary<(string Phase, uint Action), float[]> GroupHealCasts = new()
     {
         [("P1.5", 133)] = [1.787f],
@@ -34,7 +35,7 @@ public sealed partial class DragonsongFight
         [("P3", 186)] = [18.993f],
         [("P4", 133)] = [1.783f],
         [("P4", 186)] = [45.132f],
-        [("P4.5", 133)] = [4.147f, 46.525f],
+        [("P4.5", 133)] = [4.147f, RescueMedica],
         [("P4.5", 186)] = [3.390f, 55.076f, 68.759f],
         [("P5", 133)] = [53.736f, 99.425f, 158.977f],
         [("P5", 186)] = [53.603f, 93.616f, 113.301f, 171.992f],
@@ -88,14 +89,42 @@ public sealed partial class DragonsongFight
         SourceOwnsP6Healing && Phase == "P6" && LogTime(world) > P6Dragons.DragonsongP6State.PassAt[3] + .5f &&
         Progression?.TwinEnrageRemaining() > 0 && world.Party.ActiveMembers().All(m => m.IsAlive() && m.Health > .3m * m.MaxHealth);
 
+    // One recovery cast after the meteors, with room for the heal and its regen
+    // before Ancient Quaga. The next recorded Medica II is after Heavenly Heel.
+    private bool AfterMeteors(SimCharacter source, uint action, float now) =>
+        Phase == "P5" && SourceOwnsActions && SourceOwnsP1Support && action == 133 && now is >= 128f and < 140f &&
+        !completedGroupHeals.Contains((source, Phase, action, 140f));
+
+    // The second Medica II can miss its narrow reference slot after a rescue cast.
+    // Use the same reservation while the party is wounded and Pure of Heart is visible.
+    private bool RescueMedicaWindow(SimWorld world, SimCharacter source, uint action) =>
+        Phase == "P4.5" && SourceOwnsActions && SourceOwnsP1Support && action == 133 &&
+        source is SimPartyNpc { ClassJob: 24 } && !completedGroupHeals.Contains((source, Phase, action, RescueMedica)) &&
+        RescueRecipient is { IsCurrent: true, Actor: var ally } && ally.Health > .30m * ally.MaxHealth &&
+        ObservesRaidwide(world, 11f, actionId: DragonsongConstants.ActionId.PureOfHeart);
+
     internal bool GroupHealApproaching(SimWorld world, SimCharacter source, uint action)
-        => !TwinBurnHealingCanWait(world) && LogTime(world) is { } now && (UltimateEndMedicaWindow(action, now) ||
+        => !TwinBurnHealingCanWait(world) && LogTime(world) is { } now && (RescueMedicaWindow(world, source, action) ||
+            PrisonHealSlot(world, source, action, now, 0, float.PositiveInfinity) != null ||
+            AfterMeteors(source, action, now) || UltimateEndMedicaWindow(action, now) ||
             EyeRecoverySlot(now, action) is { } eye && !completedGroupHeals.Contains((source, Phase, action, eye)) ||
             GroupSlots(action).Any(at => at >= now - .65f && at <= now + 3.2f && !completedGroupHeals.Contains((source, Phase, action, at))));
 
     internal float? NextGroupHealSlot(SimWorld world, SimCharacter source, uint action, float castSeconds, float radius = 0)
     {
         if (LogTime(world) is not { } now || TwinBurnHealingCanWait(world)) return null;
+        if (PrisonHealSlot(world, source, action, now, castSeconds, radius) is { } prison) return prison;
+        if (RescueMedicaWindow(world, source, action) && radius > 0 && source.MoveDestination == null &&
+            !ObservesRaidwide(world, castSeconds + 1f, actionId: DragonsongConstants.ActionId.PureOfHeart) &&
+            source.CastFitsBeforeDeparture(world.Events.Elapsed, castSeconds) &&
+            world.Party.ActiveMembers().Count(member => member.IsAlive() && member.MaxHealth > 0 &&
+                member.Health + (long)member.ConfirmedShieldHp < .80m * member.MaxHealth &&
+                System.Numerics.Vector3.Distance(member.Position, source.Position) <= radius) >= 2) return RescueMedica;
+        if (AfterMeteors(source, action, now) && now + castSeconds <= 140f && radius > 0 && source.MoveDestination == null &&
+            source.CastFitsBeforeDeparture(world.Events.Elapsed, castSeconds) &&
+            world.Party.ActiveMembers().Count(member => member.IsAlive() && member.MaxHealth > 0 &&
+                member.Health + (long)member.ConfirmedShieldHp < .70m * member.MaxHealth &&
+                System.Numerics.Vector3.Distance(member.Position, source.Position) <= radius) >= 2) return 140f;
         if (EyeRecoverySlot(now, action) is { } eye && now + castSeconds + 1f < eye &&
             (castSeconds == 0 || source.MoveDestination == null &&
                 source.CastFitsBeforeDeparture(world.Events.Elapsed, castSeconds)) &&
@@ -211,18 +240,50 @@ public sealed partial class DragonsongFight
     internal float? ThordanBurnRemaining(SimWorld world) => (phase is "P2" or "P5") && SourceOwnsActions && SourceOwnsP1Support &&
         ThordanEnrageReleaseAt is { } end ? System.Math.Max(0f, end - world.Events.Elapsed) : null;
 
+    // The dedicated Trinity, towers and Gigaflare checks run before discretionary recovery.
+    // Allow another damage cast in the gaps while HoTs and the fairy are working.
+    private float[]? finalImpacts;
+    private float[]? finalTowerCasts;
+    internal void SetFinalImpacts(P7DragonKing.DragonsongP7State state)
+    {
+        finalTowerCasts = state.Cycles.Select(cycle => cycle.AkhMornCastAt).ToArray();
+        finalImpacts = state.Cycles.SelectMany((cycle, i) => cycle.TrinityA.Concat(cycle.TowerAt)
+            .Concat(cycle.TrinityB).Concat(i < 2 ? cycle.GigaflareAt.Concat(cycle.TrinityC) : []))
+            .OrderBy(at => at).ToArray();
+    }
+    internal float? FinalRecoveryLead(SimWorld world)
+    {
+        if (!HasFinalRaidPlan90 || !SourceOwnsActions || finalImpacts == null || LogTime(world) is not { } now) return null;
+        // Allow the impact to settle, then use the next hit, even while the
+        // previous animation is still playing. Multi-hit protection is independent.
+        foreach (var hit in finalImpacts) if (hit + .25f >= now) return hit - now;
+        return float.PositiveInfinity;
+    }
+    internal static bool FinalRecoveryCanWait(float? lead, decimal ratio, bool castingHeal, bool danger) =>
+        !danger && (lead == float.PositiveInfinity || ratio > .45m && (lead > 7f || ratio >= .55m && lead > 5f || castingHeal && lead > 3.5f));
+    // Count only an applied shield. Keep raw HP for emergency triage and every
+    // multi-hit window, where the first hit can consume the entire barrier.
+    internal static decimal FinalRecoveryRatio(uint health, uint shield, uint maximum, bool danger) =>
+        (danger || health <= .45m * maximum ? health : health + (decimal)shield) / maximum;
+    internal static bool FinalThinAir(decimal mana, decimal active, double gcd) =>
+        active == 0 && mana < 7500 && (gcd >= .75 || mana < 400 && gcd <= 0);
+
     private float? finalOutputDeadline;
     private float[]? finalRaidWindows;
     internal bool HasFinalRaidPlan90 => phase == "P7" && finalRaidWindows != null;
+
+    internal static bool FinalRaidBuff(string? key, bool managed) =>
+        key is "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "DOKUMORI" ||
+        managed && key is "ARCANE_CIRCLE" or "EMBOLDEN";
 
     internal void InitializeFinalRaidPlan(SimWorld world, IEnumerable<CombatJobModelBridge> models)
     {
         if (phase != "P7" || finalRaidWindows != null || finalOutputDeadline is not { } end || LogTime(world) is not { } now) return;
         var party = models.ToArray();
         if (party.Length is < 7 or > 8 || party.Any(m => m.Faulted || m.Snapshot.GetProperty("level").GetInt32() != 90)) return;
-        var keys = new[] { "cd_CHAIN_STRATAGEM", "cd_BATTLE_LITANY", "cd_BATTLE_VOICE", "cd_RADIANT_FINALE", "cd_DOKUMORI" };
         var readiness = party.SelectMany(m => m.Snapshot.GetProperty("cooldowns").EnumerateArray())
-            .Where(c => keys.Contains(c.GetProperty("key").GetString()))
+            .Where(c => c.GetProperty("key").GetString() is { } key && key.StartsWith("cd_", System.StringComparison.Ordinal) &&
+                FinalRaidBuff(key[3..], SourceOwnsActions))
             .GroupBy(c => c.GetProperty("key").GetString())
             .Select(g => g.Min(c => (double)now + (c.GetProperty("stacks").GetInt32() > 0 ? 0 : c.GetProperty("nextStack").GetDouble())))
             .ToArray();
@@ -230,6 +291,11 @@ public sealed partial class DragonsongFight
         var first = CombatRaidBurstPlanner.First(end, readiness, System.Math.Max(2.5, now));
         finalRaidWindows = Enumerable.Range(0, 16).Select(i => (float)(first + i * 120)).Where(at => at + .7 < end).ToArray();
     }
+    // Chain can return one animation lock before Battle Voice. Use that gap before
+    // Gigaflare forces a sequence of healing casts and the next two-minute window drifts.
+    internal bool FinalChainOpening(SimWorld world) => SourceOwnsActions && HasFinalRaidPlan90 &&
+        LogTime(world) is { } now && finalRaidWindows!.Any(at => now >= at - 1.4f && now < at + 4f);
+
     internal bool InLastFinalBurst(SimWorld world) => HasFinalRaidPlan90 && finalRaidWindows is { Length: > 0 } windows &&
         LogTime(world) >= windows[^1];
 
@@ -255,8 +321,24 @@ public sealed partial class DragonsongFight
     internal static bool CanCarrySenToNidhogg(uint hp, uint maxHp, float seconds)
         => hp > 0 && maxHp > 0 && seconds is > 3f and < 16f && hp <= .04 * maxHp && hp <= .005 * maxHp * (seconds - 2f);
 
+    // Preserve one Blackest Night for Heel, Plume and the planned Akh Morn defense.
+    // A free Edge consumes Dark Arts instead of the reserved MP.
+    internal static bool ReserveDarkKnightShield(string phase, float time, decimal mana, decimal darkArts,
+        float[]? towerCasts = null) =>
+        mana < 6000 && darkArts <= 0 && (phase switch
+        {
+            "P2" => time is >= 24f and < 59f or >= 65f and < 84f,
+            "P5" => time is >= 123f and < 157f,
+            "P6" => time is >= 22f and < 51f or >= 90f and < 118.5f,
+            "P7" => towerCasts != null && towerCasts.Any(at => time >= at - 15f && time < at + 9.4f),
+            _ => false
+        });
+
     public bool? PartyPlanHolds(SimWorld world, SimCharacter actor, byte job, CombatJobModelAction action, CombatJobModelBridge model)
     {
+        if (job == 32 && SourceOwnsActions && (phase == "P7" ? HasFinalRaidPlan90 : SourceOwnsP1Support) && action.ActionId is 16470 or 16469 &&
+            model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) is { } shieldClock &&
+            ReserveDarkKnightShield(phase, shieldClock, model.Resource("MANA"), model.Resource("DARK_ARTS"), finalTowerCasts)) return true;
         // During eye colours a dash to the other eye can carry a stationary holder out of its slot.
         if (phase == "P4" && SourceOwnsActions && SourceOwnsP1Support && job == 35 && action.ActionId == 7506 &&
             model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) is { } eyeClock &&
@@ -374,15 +456,15 @@ public sealed partial class DragonsongFight
             if (action.ActionId is 85 or 3557 or 7387 && ThordanBurnRemaining(world) is > 1f and var untilEnrage &&
                 RecoverFinalP2Weave(p2Seat, action.ActionId, clock, untilEnrage, cooldownSeconds)) return false;
         }
+        var raidBuff = phase == "P7" && FinalRaidBuff(action.Key, SourceOwnsActions && HasFinalRaidPlan90);
         if (phase == "P7" && recovery is { } recast && finalOutputDeadline is { } end && LogTime(world) is { } now && now < end &&
-            action.Key is "INNER_RELEASE" or "FIGHT_OR_FLIGHT" or "REQUIESCAT" or "LANCE_CHARGE" or "UPHEAVAL" or "ASSIZE" or
-                "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "RAGING_STRIKES" or "PRESENCE_OF_MIND" or "DRAGONFIRE_DIVE" or "GEIRSKOGUL" or
-                "AMPLIFIER" or "BARRAGE" or "SIDEWINDER" or "DOKUMORI" or "IKISHOTEN" or "HISSATSU_SENEI")
+            (raidBuff || action.Key is "INNER_RELEASE" or "FIGHT_OR_FLIGHT" or "REQUIESCAT" or "LANCE_CHARGE" or "UPHEAVAL" or "ASSIZE" or
+                "RAGING_STRIKES" or "PRESENCE_OF_MIND" or "DRAGONFIRE_DIVE" or "GEIRSKOGUL" or
+                "AMPLIFIER" or "BARRAGE" or "SIDEWINDER" or "IKISHOTEN" or "HISSATSU_SENEI"))
         {
-            var raidBuff = action.Key is "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "DOKUMORI";
             if (raidBuff && finalRaidWindows == null) return true;
-            var duration = action.Key switch { "INNER_RELEASE" or "PRESENCE_OF_MIND" => 15d,
-                "FIGHT_OR_FLIGHT" or "LANCE_CHARGE" or "RAGING_STRIKES" or "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "DOKUMORI" => 20d,
+            var duration = raidBuff ? 20d : action.Key switch { "INNER_RELEASE" or "PRESENCE_OF_MIND" => 15d,
+                "FIGHT_OR_FLIGHT" or "LANCE_CHARGE" or "RAGING_STRIKES" => 20d,
                 "REQUIESCAT" or "BARRAGE" => 10d, _ => 0d };
             var duplicatePlayerLitany = action.Key == "BATTLE_LITANY" && actor is SimPlayer &&
                 world.Party.AllMembers().OfType<SimPartyNpc>().Any(member => member.ClassJob == 22);
@@ -394,7 +476,12 @@ public sealed partial class DragonsongFight
             var plan = CombatCooldownPlanner.Solve(now, recast, end, .7, duration, [new(now, end)], buffs);
             return plan.Uses > 0 && plan.First > now + .05;
         }
-        return PartyPlanHold(phase, LogTime(world), PartyPlanSeatForJob(world, actor, job), job, action.ActionId, recovery);
+        // The burst plan ends at cast start. Only the bot's ready Assize can use this last weave.
+        var swordCastAt = SourceOwnsActions && HasFinalRaidPlan90 && actor is SimPartyNpc && job == 24 &&
+            action.ActionId == 3571 && recovery != null && DragonsongPartyCombat.Target(world, actor) is
+            { BNpcBaseId: DragonsongConstants.BNpcBaseId.DragonKingThordan, Casting: { IsCasting: true, ActionId: DragonsongConstants.ActionId.MornAfahsEdge } }
+            ? finalOutputDeadline : null;
+        return PartyPlanHold(phase, LogTime(world), PartyPlanSeatForJob(world, actor, job), job, action.ActionId, recovery, swordCastAt);
     }
 
     // Set up during Ultimate End so the damaging finishers land under Thordan's Discomposed status.
@@ -431,11 +518,15 @@ public sealed partial class DragonsongFight
         return final != null && next != null && clock > final.ClosesAt && recast + .7f <= remaining + next.ClosesAt;
     }
 
-    internal static bool? PartyPlanHold(string? phase, float? logTime, string seat, byte job, uint actionId, float? recoveryRecast = null)
+    internal static bool? PartyPlanHold(string? phase, float? logTime, string seat, byte job, uint actionId,
+        float? recoveryRecast = null, float? swordCastAt = null)
     {
         if (phase == null || !PartyPlanPhases.Contains(phase) || !PartyPlanSeats.TryGetValue(seat, out var plan) ||
             plan.Job != job || !plan.Actions.Contains(actionId)) return null;
         if (logTime is not { } now) return true;
+        // Leave time for the hit to apply before the first sacrifice (0.632-0.743s in the 2411 field run).
+        if (phase == "P7" && job == 24 && actionId == 3571 && recoveryRecast is > 0 && swordCastAt is { } start &&
+            now >= start && now < start + P7DragonKing.DragonsongP7State.FirstSwordDelay - .8f) return false;
         var slots = plan.Slots.Where(s => s.Action == actionId && s.Phase == phase).ToArray();
         if (slots.Any(s => now >= s.OpensAt && now <= s.ClosesAt)) return false;
         // An insertion is safe only when it recovers before the next reserved slot opens.

@@ -53,6 +53,8 @@ public sealed partial class CombatJobModelBridge
         if(!links.FriendlyLinkPresent(source,input.Rule,input.Selection.Target))throw new InvalidOperationException("Confirmed friendly-link statuses were not readable.");
         var confirmed=friendlyBindings[input.Rule.Resource].Binding.Confirm(origin,input.Selection.Instance);
         if(confirmed==null)throw new InvalidOperationException("The confirmed friendly-link recipient no longer belongs to this source lifetime.");
+        if(job=="WAR"&&profile.Level is 90 or 100&&input.Rule.ActionId==16464&&links is OwnedWorldCombatTransport owned)
+            owned.ApplyNascentFlow(source,input.Selection.Target);
         FriendlyLinkReason="The original source application selected its confirmed owned recipient.";return true;
     }
     private double? FriendlyLinkRemaining(CombatFriendlyLinkRule rule)=>rule.TimedSourceResource?snapshot.GetProperty("resources").EnumerateArray().Where(r=>r.GetProperty("key").GetString()==rule.Resource&&r.GetProperty("enabled").GetBoolean()&&r.GetProperty("value").GetDecimal()>0).Select(r=>r.GetProperty("remaining").ValueKind==JsonValueKind.Number?r.GetProperty("remaining").GetDouble():0d).DefaultIfEmpty(0).Single():null;

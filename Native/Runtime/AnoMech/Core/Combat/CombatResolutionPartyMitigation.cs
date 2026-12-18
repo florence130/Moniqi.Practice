@@ -36,6 +36,36 @@ public sealed partial class OwnedWorldCombatTransport
         var collected=new List<IncomingDamageStage>();var identities=new List<string>();var groups=new HashSet<string>();
         foreach(var status in logical)
         {
+            if(status.StatusId==1858||status.StatusId==CombatDsrTankStatusRules.StemTheFlow&&status.SourceObject!=Get(target).Actor.GameObjectId)
+            {
+                var provider=(uint)status.SourceObject.Id;
+                if(!ConfirmedNascentStatus(target,status.StatusId,provider)||status.Stacks!=1||
+                    !float.IsFinite(status.RemainingTime)||status.RemainingTime<=0||
+                    readback.Count(s=>s.StatusId==status.StatusId&&s.SourceEntityId==provider&&s.Param==1&&float.IsFinite(s.RemainingTime)&&s.RemainingTime>0)!=1)
+                {reason="Nascent Flash requires the original Warrior and linked recipient.";return false;}
+                collected.Add(new(IncomingDamageStageKind.Mitigation,9,10,"Confirmed WAR link "+status.StatusId));
+                identities.Add(status.StatusId+":"+provider+":"+status.Revision);continue;
+            }
+            if(status.StatusId is 1209 or 84 or 735 or 2678 or CombatDsrTankStatusRules.StemTheFlow)
+            {
+                var sid=status.StatusId;
+                var job=Get(target).Proxy.ClassJob;
+                var confirmed=sid switch
+                {
+                    1209=>HasConfirmedArmsLength(target),
+                    84=>CombatJobCatalog.Find(job)?.Role=="melee"&&HasSelfRecoveryModelStatus(target,sid,"BLOODBATH"),
+                    735=>job==21&&HasSelfRecoveryModelStatus(target,sid,"RAW_INTUITION"),
+                    2678=>job==21&&HasSelfRecoveryModelStatus(target,sid,"BLOODWHETTING"),
+                    _=>job==21&&HasSelfRecoveryModelStatus(target,sid,"STEM_THE_FLOW")
+                };
+                if(!confirmed||status.SourceObject!=Get(target).Actor.GameObjectId||status.Stacks!=1||
+                    !float.IsFinite(status.RemainingTime)||status.RemainingTime<=0||
+                    readback.Count(s=>s.StatusId==sid&&s.SourceEntityId==target.EntityId&&s.Param==1&&float.IsFinite(s.RemainingTime)&&s.RemainingTime>0)!=1)
+                {reason="Personal mitigation requires a confirmed self status and native provider: "+sid;return false;}
+                if(sid is 735 or 2678 or CombatDsrTankStatusRules.StemTheFlow)
+                    collected.Add(new(IncomingDamageStageKind.Mitigation,9,10,"Confirmed WAR status "+sid));
+                identities.Add(sid+":"+target.EntityId+":"+status.Revision);continue;
+            }
             if(status.StatusId==CombatMantraRules.Embedded.Rule.StatusId)
             {
                 try

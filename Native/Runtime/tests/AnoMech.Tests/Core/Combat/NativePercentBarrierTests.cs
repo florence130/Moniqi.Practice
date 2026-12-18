@@ -39,6 +39,20 @@ public sealed class NativePercentBarrierTests
         return new(plan.Execution,"applied","Explicit synthetic confirmed status release",HealthBefore:state!.Health,HealthAfter:state.Health,
             GlobalSequence:23,ResponseEmissionStarted:true,ActionId:action,SourceEntityId:source.EntityId,TargetEntityId:token.EntityId);
     }
+    [TestCase(true)] [TestCase(false)]public void StemTheTideAndBlackestNightKeepIndependentBalances(bool warriorFirst)
+    {
+        fake.BattleCharas.ActorAt(target.Proxy!.Slot)!.ClassJob=21;
+        void GrantWarriorShield()=>Assert.That(transport.RegisterWarriorBarrier(recipient,source,4000,20,out var why),Is.True,why);
+        if(warriorFirst)GrantWarriorShield();
+        var plan=Prepare();Assert.That(transport.CommitPercentBarrier(plan,Receipt(plan)).State,Is.EqualTo("registered"));
+        if(!warriorFirst)GrantWarriorShield();
+        Assert.That(transport.TryPrepareShield(source,plan.Amount+4000,4000,out var hit,out var reason),Is.True,reason);
+        var breaks=new List<CombatConfirmedShieldBreak>();transport.ShieldBroken+=breaks.Add;
+        var execution=Guid.NewGuid();Assert.That(transport.ConsumeShield(execution,hit!,out reason),Is.True,reason);
+        transport.ConfirmShieldConsumption(execution,hit!);
+        Assert.That(breaks.Single().StatusId,Is.EqualTo(2680));Assert.That(transport.ExactShieldHp(source),Is.EqualTo(plan.Amount));
+        Assert.That(transport.HasConfirmedShield(source,source,1178,0),Is.True);
+    }
     [TestCase(32u,7393u,1178,25,7)] [TestCase(30u,2241u,488,20,20)]
     [TestCase(25u,157u,168,30,20)] [TestCase(42u,34685u,3686,20,10)]
     [TestCase(39u,24404u,2597,10,5)]

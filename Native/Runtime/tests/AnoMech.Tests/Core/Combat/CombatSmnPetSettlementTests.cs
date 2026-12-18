@@ -10,6 +10,19 @@ public class CombatSmnPetSettlementTests
     private static CombatHitInput Input(CombatAttributeSnapshot a,int potency=150,uint action=7428)
         =>CombatPetSettlementTests.Input(a,potency,action) with{Pet=new("summoner",action)};
 
+    [TestCase(75)]
+    [TestCase(50)]
+    public void ResurrectionPenaltyPreservesPetDamageAtReducedMainStat(int percent)
+    {
+        var a = CombatAttributeProfile.Compose(Request());
+        var skill = Input(a);
+        var normal = CombatSmnPetSettlement.Damage(Contract(90), a.Numeric, a, skill, new(0,0,1));
+        var weak = CombatSmnPetSettlement.Damage(Contract(90), CombatAttributeProfile.WithPrimaryPenalty(a,percent),
+            a, skill, new(0,0,1), primaryPercent:percent);
+        Assert.That(weak.Amount, Is.GreaterThan(0).And.LessThan(normal.Amount));
+        Assert.That(weak.Steps["primaryAttributePercent"], Is.EqualTo(percent));
+    }
+
     [TestCase(90,150,7428u,3428)] [TestCase(90,150,16519u,3428)]
     [TestCase(90,750,25852u,17169)] [TestCase(90,750,25853u,17169)] [TestCase(90,750,25854u,17169)]
     [TestCase(90,1300,7449u,29772)] [TestCase(90,1300,16518u,29772)]

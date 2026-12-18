@@ -6,10 +6,39 @@ import json
 import math
 import re
 from pathlib import Path
+from datetime import datetime
 
 DUTIES = Path(__file__).with_name('continuous-duties.json')
 PHASE_CHECKS = ('job_output', 'incoming_healing_mitigation', 'mechanics', 'arena_and_boss', 'music_and_sound', 'transition', 'frame_timing')
 ENDING_CHECKS = ('original_boss_defeat', 'ending_playback')
+
+
+def continuous_archives(logs, installed):
+    if len(logs) == 1:
+        return True
+    previous = None
+    for index, path in enumerate(logs):
+        name = re.fullmatch(r'AnoMech-Debug-(\d{8}-\d{6})-([0-9A-Fa-f]{6})\.log\.gz', path.name)
+        if not name or name[2].lower() != installed[:6]:
+            return False
+        with gzip.open(path, 'rb') as source:
+            header = source.readline().decode('utf-8-sig').strip()
+            match = re.fullmatch(r'# AnoMech build=([0-9a-fA-F]{16,64}) started=(.+)', header)
+            if not match or not installed.startswith(match[1].lower()):
+                return False
+            try:
+                start = datetime.strptime(match[2], '%Y-%m-%d %H:%M:%S')
+                end = datetime.strptime(name[1], '%Y%m%d-%H%M%S')
+            except ValueError:
+                return False
+            if end < start or previous and not 0 <= (start - previous).total_seconds() <= 1:
+                return False
+            # DiagnosticLog rotates at 10 MiB or on leave. A short intermediate file
+            # means multiple sessions, even when both sessions used the same DLL.
+            if index + 1 < len(logs) and source.seek(0, 2) < 10 * 1024 * 1024:
+                return False
+            previous = end
+    return bool(logs)
 
 
 def digest(path):
@@ -100,7 +129,7 @@ def audit(directory, duty, spec, review_path=None):
                     faults.append(line.strip())
     settings = ('invincible', 'playerAiEnabled', 'speed')
     checks = {
-        'installed_build_in_log': bool(re.fullmatch(r'[0-9a-f]{64}', installed) and len(matches) == 1 and len(logs) == 1),
+        'installed_build_in_log': bool(re.fullmatch(r'[0-9a-f]{64}', installed) and len(matches) == len(logs) and continuous_archives(logs, installed)),
         'same_client': bool(runtime and all(s.get('runtimeId') == runtime for s in snapshots)),
         'ordinary_entry': bool(selection.get('duty') == duty and selection.get('start') == spec['entry'] and
                                selection.get('runtimeId') == runtime and ready.get('dutyId') == duty and
@@ -154,8 +183,8 @@ def audit(directory, duty, spec, review_path=None):
     comparison = {}
     if duty == "fru":
         from fru_field_comparison import compare_pull
-        comparison["purpleComparison"] = compare_pull(rows, observed, matches[0] if checks["installed_build_in_log"] else None)
-    return dict(**comparison, duty=duty, pluginSha256=installed, runSha256=pull_digest, observedPhases=observed,
+        comparison["purpleComparison"] = compare_pull(rows, observed, matches if checks["installed_build_in_log"] else None)
+    return dict(**comparison, logSha256={p.name: digest(p) for p in logs}, duty=duty, pluginSha256=installed, runSha256=pull_digest, observedPhases=observed,
                 checks=checks, sampledHpByPhase=health, boundaryIssues=boundary_issues, reportedDeaths=sorted(deaths), faults=faults, missingReview=missing, accepted=all(checks.values()) and not missing)
 
 

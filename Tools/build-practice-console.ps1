@@ -47,13 +47,14 @@ if (!$PluginDirectory) {
 if ($PluginUrl -and ([uri]$PluginUrl).Scheme -ne 'https') { throw 'PluginUrl must be HTTPS.' }
 if ($UpdateBaseUrl -and (([uri]$UpdateBaseUrl).Scheme -ne 'https' -or ([uri]$UpdateBaseUrl).UserInfo -or ([uri]$UpdateBaseUrl).Query -or ([uri]$UpdateBaseUrl).Fragment)) { throw 'UpdateBaseUrl must be an HTTPS directory URL.' }
 $stage=New-Item -ItemType Directory -Path (Join-Path $qa ([guid]::NewGuid().ToString('N')))
-$files=@('Moniqi.Practice.dll','Moniqi.Practice.json','Moniqi.Practice.deps.json','AnoMech.Relay.dll','NAudio.Core.dll','NAudio.WinMM.dll','NVorbis.dll','LICENSE.AnoMech.md','NOTICE.txt')
+$files=@('tataruhelper.dll','tataruhelper.json','tataruhelper.deps.json','AnoMech.Relay.dll','NAudio.Core.dll','NAudio.WinMM.dll','NVorbis.dll','LICENSE.AnoMech.md','NOTICE.txt')
 foreach($name in $files){Copy-Item -LiteralPath (Join-Path $PluginDirectory $name) -Destination $stage.FullName}
-$manifest=Get-Content -Raw -Encoding utf8 (Join-Path $stage.FullName 'Moniqi.Practice.json')|ConvertFrom-Json
-if($manifest.InternalName -ne 'Moniqi.Practice' -or $manifest.DalamudApiLevel -ne 15){throw 'Unexpected plugin identity.'}
-if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'Moniqi.Practice.dll')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Practice assembly version differs from the manifest.' }
+$manifest=Get-Content -Raw -Encoding utf8 (Join-Path $stage.FullName 'tataruhelper.json')|ConvertFrom-Json
+if($manifest.InternalName -cne 'tataruhelper' -or $manifest.Name -cne '塔塔露帮手' -or
+    [Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'tataruhelper.dll')).Name -cne 'tataruhelper' -or $manifest.DalamudApiLevel -ne 15){throw 'Unexpected plugin identity.'}
+if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'tataruhelper.dll')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Practice assembly version differs from the manifest.' }
 if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -notin 'any',$clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
-$identity = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'AnoMechReuse/integration/Moniqi.Practice.json') | ConvertFrom-Json
+$identity = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'AnoMechReuse/integration/tataruhelper.json') | ConvertFrom-Json
 foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')) {
     $manifest | Add-Member -Force -NotePropertyName $field -NotePropertyValue $identity.$field
 }
@@ -65,15 +66,15 @@ if ($GitHubRepository) {
     $manifest.RepoUrl = "https://github.com/$GitHubRepository"
     $repoIndex = "https://raw.githubusercontent.com/$GitHubRepository/updates/dalamud-repo.json"
     if (!$UpdateBaseUrl) { $UpdateBaseUrl = "https://raw.githubusercontent.com/$GitHubRepository/updates" }
-    if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi.Practice.zip" }
+    if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper.zip" }
 }
-$manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $stage.FullName 'Moniqi.Practice.json')
-$payload=Join-Path $release 'Moniqi.Practice.zip'
+$manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $stage.FullName 'tataruhelper.json')
+$payload=Join-Path $release 'tataruhelper.zip'
 Write-Package -Files @(Get-ChildItem $stage.FullName -File | ForEach-Object FullName) -Destination $payload
 $hashes=[ordered]@{};foreach($name in $files){$hashes[$name]=(Get-FileHash (Join-Path $stage.FullName $name)).Hash}
 $descriptor=Join-Path $stage.FullName 'release.json'
 $pluginHash=(Get-FileHash $payload).Hash
-$moduleId = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $stage.FullName 'Moniqi.Practice.dll'))).ManifestModule.ModuleVersionId.ToString('D')
+$moduleId = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $stage.FullName 'tataruhelper.dll'))).ManifestModule.ModuleVersionId.ToString('D')
 [ordered]@{pluginBuildId=$moduleId;pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;pluginRepository=$repoIndex;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
@@ -96,7 +97,7 @@ $consoleZipUrl=if ($GitHubRepository) { "https://github.com/$GitHubRepository/re
 # Transport the content first. The per-game manifest is the final publication step.
 $feed=Join-Path $BuildRoot 'practice-updates'
 $package=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$pluginHash.ToLowerInvariant())) -Force
-Copy-Item -LiteralPath $payload -Destination (Join-Path $package.FullName 'Moniqi.Practice.zip') -Force
+Copy-Item -LiteralPath $payload -Destination (Join-Path $package.FullName 'tataruhelper.zip') -Force
 $consolePackage=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$consoleZipHash.ToLowerInvariant())) -Force
 Copy-Item -LiteralPath $zip -Destination (Join-Path $consolePackage.FullName 'Moniqi-Practice-Windows.zip') -Force
 if ($repoIndex) {
@@ -106,38 +107,23 @@ if ($repoIndex) {
 }
 $entry=Join-Path $feed ($clientBuild.GameVersion+'.json')
 $tempEntry=$entry+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
-# 0.8.2.0 reads the root descriptor and expects the exact game date in its ZIP.
-# The Windows bundle and the Dalamud index use the original cross-date package.
-if ($repoIndex -and $manifest.ApplicableVersion -eq 'any') {
-    $legacyDir = New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'legacy-console')
-    $legacyManifest = $manifest.PSObject.Copy()
-    $legacyManifest.ApplicableVersion = $clientBuild.GameVersion
-    $legacyManifestPath = Join-Path $legacyDir.FullName 'Moniqi.Practice.json'
-    $legacyManifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $legacyManifestPath
-    $legacyZip = Join-Path $BuildRoot 'Moniqi.Practice-legacy-console.zip'
-    $legacyFiles = foreach ($name in $files) {
-        if ($name -eq 'Moniqi.Practice.json') { $legacyManifestPath } else { Join-Path $stage.FullName $name }
+# The 0.x updater checks its nine-file allowlist before updating its own EXE.
+# Preserve its last valid payload and offer the new complete desktop bundle.
+$modern = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
+$modern | Add-Member -NotePropertyName consoleHash -NotePropertyValue $consoleHash
+$modern | Add-Member -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
+if ($consoleZipUrl) { $modern | Add-Member -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
+$published = $modern
+if ($GitHubRepository -ceq 'florence130/Moniqi.Practice' -and $UpdateBaseUrl.TrimEnd('/') -ceq "https://raw.githubusercontent.com/$GitHubRepository/updates" -and
+    $PluginUrl -ceq "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper.zip") {
+    $bridge = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/legacy-upgrade-0.8.7.json') | ConvertFrom-Json
+    if ($bridge.gameVersion -eq $modern.gameVersion -and $bridge.gameHash -eq $modern.gameHash) {
+        if ($bridge.currentConsoleRelease.version -ne '0.8.7.0' -or !$bridge.currentConsoleRelease.files.'Moniqi.Practice.dll' -or
+            $bridge.currentConsoleRelease.gameHash -ne $modern.gameHash -or $bridge.currentConsoleRelease.revision -ge $modern.revision) { throw 'Invalid legacy installer bridge.' }
+        foreach ($field in 'consoleHash','consoleZipHash','consoleZipUrl') { $bridge.currentConsoleRelease.$field = $modern.$field }
+        $bridge | Add-Member -NotePropertyName tataruHelperRelease -NotePropertyValue $modern
+        $published = $bridge
     }
-    Write-Package -Files $legacyFiles -Destination $legacyZip
-    $modern = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
-    $modern | Add-Member -Force -NotePropertyName consoleHash -NotePropertyValue $consoleHash
-    $modern | Add-Member -Force -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
-    if ($consoleZipUrl) { $modern | Add-Member -Force -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
-    $legacy = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
-    $legacy.pluginHash = (Get-FileHash -LiteralPath $legacyZip).Hash
-    $legacy.pluginGameVersion = $clientBuild.GameVersion
-    $legacy.pluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi.Practice-legacy-console.zip"
-    $legacy.files.'Moniqi.Practice.json' = (Get-FileHash -LiteralPath $legacyManifestPath).Hash
-    $legacy.revision = $modern.revision - 1
-    $legacy | Add-Member -NotePropertyName currentConsoleRelease -NotePropertyValue $modern
-    $legacy | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
-    $legacyPackage = New-Item -ItemType Directory -Path (Join-Path $feed ('packages/' + $legacy.pluginHash.ToLowerInvariant())) -Force
-    Copy-Item -LiteralPath $legacyZip -Destination (Join-Path $legacyPackage.FullName 'Moniqi.Practice.zip') -Force
-} else {
-    $standalone = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
-    $standalone | Add-Member -Force -NotePropertyName consoleHash -NotePropertyValue $consoleHash
-    $standalone | Add-Member -Force -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
-    if ($consoleZipUrl) { $standalone | Add-Member -Force -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
-    $standalone | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
 }
+$published | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
 if ([IO.File]::Exists($entry)) { [IO.File]::Replace($tempEntry,$entry,$tempEntry+'.previous'); [IO.File]::Delete($tempEntry+'.previous') } else { [IO.File]::Move($tempEntry,$entry) }

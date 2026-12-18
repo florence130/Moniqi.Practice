@@ -30,7 +30,7 @@ namespace Moniqi.Desktop
                 {
                     var release = Parse(text.ReadToEnd());
                     var contract = CnClientRelease.Current;
-                    if (!string.Equals(release.keepaliveReferenceHash, contract.KeepaliveReference.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
+                    if (release.IsLegacy || !string.Equals(release.keepaliveReferenceHash, contract.KeepaliveReference.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
                         release.gameVersion != contract.GameVersion || !string.Equals(release.gameHash, contract.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(release.structsDll, contract.FfcsSha256, StringComparison.OrdinalIgnoreCase) || !string.Equals(release.frameworkDll, contract.DalamudSha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("随包发布清单与游戏适配信息不一致。");
@@ -59,13 +59,13 @@ namespace Moniqi.Desktop
         internal async Task Install(string game, string url, bool looks, IProgress<string> progress)
         {
             var version = ReadGameVersion(game);
-            if (!release.AcceptsGame(version, Hash(game)))
+            if (release.IsLegacy || !release.AcceptsGame(version, Hash(game)))
                 throw new IOException("所选游戏与此练习发布包的客户端版本或文件不匹配。");
             Directory.CreateDirectory(cache);
             using (var gate = new FileStream(Path.Combine(cache,"installation.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
             {
                 var previous = ReadInstalledRelease(profile);
-                if (previous != null && (previous.gameVersion == release.gameVersion || previous.AcceptsGame(version, release.gameHash)) && (previous.revision > release.revision || (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
+                if (previous != null && !previous.IsLegacy && (previous.gameVersion == release.gameVersion || previous.AcceptsGame(version, release.gameHash)) && (previous.revision > release.revision || (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
                     throw new IOException("已有更新的练习版本，请重新检查更新。");
                 progress.Report("正在检查卫月版本…");
                 var framework = FrameworkFolder(profile, release);
@@ -205,21 +205,24 @@ namespace Moniqi.Desktop
         }
         internal async Task InstallPlugin(string url, IProgress<string> progress)
         {
-            var destination = Path.Combine(profile,"installedPlugins","Moniqi.Practice",release.version);
+            if (release.IsLegacy) throw new InvalidDataException("请使用塔塔露帮手 1.0 或更新的插件包。");
+            var destination = Path.Combine(profile,"installedPlugins","tataruhelper",release.version);
             if (PracticeFilesReady(destination, ReadInstalledRelease(profile)))
             {
+                RetireLegacyPlugin();
+                SyncOlderPracticeFolders(destination);
                 DalamudRepository.Configure(profile, release.version, release.Repository, true);
                 return;
             }
             progress.Report("正在校验练习插件…");
-            var zip = Path.Combine(bundle,"Moniqi.Practice.zip");
+            var zip = Path.Combine(bundle,"tataruhelper.zip");
             if (!Matches(zip, release.pluginHash))
             {
                 var customOverride = !string.IsNullOrWhiteSpace(url) && !string.Equals(url.Trim(), release.pluginUrl, StringComparison.OrdinalIgnoreCase);
                 var source = string.IsNullOrWhiteSpace(url) ? release.pluginUrl : url.Trim();
                 var fallback = customOverride ? null : release.FeedPackageUrl;
                 if (string.IsNullOrWhiteSpace(source)) source = fallback;
-                if (string.IsNullOrWhiteSpace(source)) throw new IOException("缺少配套插件。请将 Moniqi.Practice.zip 放回控制台旁，或填写该版本的 HTTPS 下载地址。");
+                if (string.IsNullOrWhiteSpace(source)) throw new IOException("缺少配套插件。请将 tataruhelper.zip 放回控制台旁，或填写该版本的 HTTPS 下载地址。");
                 zip = await Fetch(source, release.pluginHash, progress, fallback);
             }
             Stage(destination, temp => {
@@ -233,28 +236,63 @@ namespace Moniqi.Desktop
                     }
                 }
                 if (!release.files.All(p => Matches(Child(temp,p.Key),p.Value))) throw new InvalidDataException("插件完整性校验失败。");
-                var metadata = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(temp,"Moniqi.Practice.json")));
-                if (!Equals(metadata["ApplicableVersion"],release.ManifestGameVersion) || !Equals(metadata["AssemblyVersion"],release.version)) throw new InvalidDataException("练习插件包版本与更新清单不匹配。");
-                WriteInstallIdentity(temp,"Moniqi.Practice",release.Repository,Directory.Exists(destination) ? destination : PreviousPracticeFolder());
-            });
+                var metadata = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(temp,"tataruhelper.json")));
+                var assembly = AssemblyName.GetAssemblyName(Path.Combine(temp, "tataruhelper.dll"));
+                if (assembly.Name != "tataruhelper" || assembly.Version.ToString() != release.version || !Equals(metadata["Name"],"塔塔露帮手") ||
+                    !Equals(metadata["ApplicableVersion"],release.ManifestGameVersion) || !Equals(metadata["AssemblyVersion"],release.version)) throw new InvalidDataException("练习插件包版本与更新清单不匹配。");
+                WriteInstallIdentity(temp,"tataruhelper",release.Repository,Directory.Exists(destination) ? destination : PreviousPracticeFolder());
+            }, RetireLegacyPlugin);
+            SyncOlderPracticeFolders(destination);
             DalamudRepository.Configure(profile, release.version, release.Repository, true);
+        }
+
+        private void SyncOlderPracticeFolders(string sourceDirectory)
+        {
+            var root = Path.Combine(profile, "installedPlugins", "tataruhelper");
+            Version currentVersion;
+            if (!Directory.Exists(root) || !Directory.Exists(sourceDirectory) || !Version.TryParse(release.version, out currentVersion)) return;
+            foreach (var dir in Directory.GetDirectories(root))
+            {
+                Version dirVersion;
+                if (!Version.TryParse(Path.GetFileName(dir), out dirVersion) || dirVersion >= currentVersion) continue;
+                foreach (var entry in release.files)
+                {
+                    if (string.Equals(entry.Key, "tataruhelper.json", StringComparison.OrdinalIgnoreCase)) continue;
+                    var src = Child(sourceDirectory, entry.Key);
+                    if (!File.Exists(src) || InstalledFileMatches(dir, entry.Key, entry.Value)) continue;
+                    try
+                    {
+                        var dst = Child(dir, entry.Key);
+                        Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                        File.Copy(src, dst, true);
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
         }
         private bool PracticeFilesReady(string directory, ReleaseInfo installed)
         {
-            return installed?.version == release.version && installed.ManifestGameVersion == release.ManifestGameVersion &&
-                string.Equals(installed.files["Moniqi.Practice.json"], release.files["Moniqi.Practice.json"], StringComparison.OrdinalIgnoreCase) &&
+            return !release.IsLegacy && installed?.version == release.version && !installed.IsLegacy && installed.ManifestGameVersion == release.ManifestGameVersion &&
+                string.Equals(installed.files["tataruhelper.json"], release.files["tataruhelper.json"], StringComparison.OrdinalIgnoreCase) &&
                 release.files.All(p => InstalledFileMatches(directory, p.Key, p.Value));
         }
 
         private string PreviousPracticeFolder()
         {
             var previous = ReadInstalledRelease(profile);
-            var root = Path.Combine(profile,"installedPlugins","Moniqi.Practice");
-            if (previous != null && Directory.Exists(Path.Combine(root,previous.version))) return Path.Combine(root,previous.version);
-            if (!Directory.Exists(root)) return null;
-            return Directory.GetDirectories(root)
-                .Where(dir => Version.TryParse(Path.GetFileName(dir),out _) && File.Exists(Path.Combine(dir,"Moniqi.Practice.json")))
-                .OrderByDescending(dir => Version.Parse(Path.GetFileName(dir))).FirstOrDefault();
+            var root = Path.Combine(profile,"installedPlugins","tataruhelper");
+            foreach (var folder in new[] { root, LegacyPluginRoot })
+            {
+                if (!Directory.Exists(folder)) continue;
+                var manifest = Path.GetFileName(folder) + ".json";
+                var found = Directory.GetDirectories(folder)
+                    .Where(dir => Version.TryParse(Path.GetFileName(dir),out _) && File.Exists(Path.Combine(dir,manifest)))
+                    .OrderByDescending(dir => Path.GetFileName(dir) == previous?.version)
+                    .ThenByDescending(dir => Version.Parse(Path.GetFileName(dir))).FirstOrDefault();
+                if (found != null) return found;
+            }
+            return null;
         }
         private static void WriteInstallIdentity(string temp,string name,string from,string previousDirectory=null)
         {
@@ -263,16 +301,17 @@ namespace Moniqi.Desktop
             if((string)manifest["InternalName"]!=name || Convert.ToInt32(manifest["DalamudApiLevel"])!=15)throw new InvalidDataException("插件版本不兼容。");
             var identity = Guid.Empty;
             bool disabled = false;
-            var previous = previousDirectory == null ? null : Path.Combine(previousDirectory,name+".json");
+            var previousName = previousDirectory != null && Path.GetFileName(Path.GetDirectoryName(previousDirectory)) == ReleaseInfo.LegacyName
+                ? ReleaseInfo.LegacyName : name;
+            var previous = previousDirectory == null ? null : Path.Combine(previousDirectory,previousName+".json");
             if (File.Exists(previous))
             {
                 try
                 {
                     var installed = serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(previous));
-                    if (installed != null && installed.TryGetValue("InternalName",out var internalName) && Equals(internalName,name) &&
-                        installed.TryGetValue("WorkingPluginId",out var existing))
+                    if (installed != null && installed.TryGetValue("InternalName",out var internalName) && Equals(internalName,previousName))
                     {
-                        Guid.TryParse(existing as string,out identity);
+                        if (installed.TryGetValue("WorkingPluginId",out var existing)) Guid.TryParse(existing as string,out identity);
                         disabled = installed.TryGetValue("Disabled", out var value) && Equals(value, true);
                     }
                 }
@@ -287,11 +326,11 @@ namespace Moniqi.Desktop
         {
             var file=Child(root,name);
             if(Matches(file,hash))return true;
-            if(name!="Moniqi.Practice.json" || !File.Exists(file))return false;
+            if(name!="tataruhelper.json" || !File.Exists(file))return false;
             try
             {
                 var manifest=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(file));
-                return manifest != null && Equals(manifest["InternalName"],"Moniqi.Practice") && Equals(manifest["AssemblyVersion"],release.version) &&
+                return manifest != null && Equals(manifest["InternalName"],"tataruhelper") && Equals(manifest["Name"],"塔塔露帮手") && Equals(manifest["AssemblyVersion"],release.version) &&
                     Equals(manifest["ApplicableVersion"],release.ManifestGameVersion) && Equals(manifest["DalamudApiLevel"],15) &&
                     manifest.TryGetValue("WorkingPluginId",out var existing) && Guid.TryParse(existing as string,out var id) && id != Guid.Empty;
             }
@@ -373,7 +412,7 @@ namespace Moniqi.Desktop
             finally { if (File.Exists(partial)) File.Delete(partial); }
         }
 
-        private void Stage(string destination, Action<string> fill)
+        private void Stage(string destination, Action<string> fill, Func<Action> beforePublish = null)
         {
             // Stage outside the loader's plugin/version discovery directories, on the same volume.
             var work=Directory.CreateDirectory(Path.Combine(profile,"moniqi-install")).FullName;
@@ -388,12 +427,19 @@ namespace Moniqi.Desktop
                     backup=Path.Combine(work,"backup-"+Guid.NewGuid().ToString("N"));
                     MoveDirectory(destination,backup);
                 }
+                Action undo = null;
                 try
                 {
                     if (backup != null) ArchiveRollback(backup);
+                    undo = beforePublish?.Invoke();
                     MoveDirectory(staging,destination);
                 }
-                catch {if(backup!=null&&!Directory.Exists(destination))MoveDirectory(backup,destination);throw;}
+                catch
+                {
+                    if(backup!=null&&!Directory.Exists(destination))MoveDirectory(backup,destination);
+                    undo?.Invoke();
+                    throw;
+                }
                 if (backup != null) Directory.Delete(backup, true);
             }
             finally {if(Directory.Exists(staging) && Path.GetDirectoryName(staging)==work)Directory.Delete(staging,true);}

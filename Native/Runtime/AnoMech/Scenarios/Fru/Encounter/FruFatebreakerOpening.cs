@@ -131,6 +131,7 @@ internal sealed class FruFatebreakerOpening : IDisposable
     {
         var marked = currentAggro();
         if (marked == null) return;
+        marked.AttachLockonVfx(218, "导火线死刑");
         boss.Cast(Powder, marked);
         actors.At(21.1f, () =>
         {
@@ -149,8 +150,14 @@ internal sealed class FruFatebreakerOpening : IDisposable
         bool onTanks = rng.NextBool();
         actors.At(4f, () =>
         {
+            // Let 40154/40155's AnimationEnd (4577, m0683_hide_sp005_c0v.avfx 90KB cloud shroud) play uninterrupted
+            // while transitioning Territory 1238 into Weather 4 (UtopianFog) so the outer clones are shrouded in mist.
             boss.SetTargetable(false);
-            boss.PlayActionTimeline(ActionTimelineId.WarpStart);
+            world.Map.SetWeather(FruConstants.WeatherId.UtopianFog, 1.2f);
+        });
+        actors.At(6.55f, () =>
+        {
+            if (!boss.Targetable) boss.PlayActionTimeline(ActionTimelineId.WarpStart);
         });
         float start = world.Events.Elapsed;
         // At +33 the reference melee are still hitting the original in its hitbox.
@@ -168,8 +175,11 @@ internal sealed class FruFatebreakerOpening : IDisposable
             for (int octant = 0; octant < armed.Length; octant++)
             {
                 var inward = new Placement(FruMirrorLayout.Position(octant), 0).Face(Vector3.Zero);
+                // Status 1621 (Concealed / 潜伏, param 0x1) natively hides distant clones in the mist until approached.
                 var image = actors.Spawn(new(17820, NameId: ImageName, Level: 100,
-                    EnemyList: EnemyListMode.Never, Placement: inward, ModelState: (byte)(armed[octant] ? 4 : 0)));
+                    EnemyList: EnemyListMode.Never, Placement: inward,
+                    Statuses: [new SpawnStatus(1621, 0x1)],
+                    ModelState: (byte)(armed[octant] ? 4 : 0)));
                 images.Add(image);
                 if (armed[octant])
                 {
@@ -178,7 +188,13 @@ internal sealed class FruFatebreakerOpening : IDisposable
                 }
             }
         });
-        actors.At(18.25f, () => { foreach (var blade in blades) blade.Cast(BlastingZone); });
+        actors.At(18.25f, () =>
+        {
+            foreach (var blade in blades) blade.RemoveStatus(1621);
+            foreach (var blade in blades) blade.Cast(BlastingZone);
+        });
+        actors.At(19.2f, () => world.Map.SetWeather(FruConstants.WeatherId.Fatebreaker, 1.5f));
+        actors.At(20.6f, () => { foreach (var image in images) image.FadeOut(); });
         actors.At(22f, () => { foreach (var image in images) image.Despawn(); images.Clear(); });
         actors.At(19.05f, () => Circles(stacks ? SinboundFire : SinboundThunder,
             role => !stacks || !role.IsDps() && role.IsTank() == onTanks));

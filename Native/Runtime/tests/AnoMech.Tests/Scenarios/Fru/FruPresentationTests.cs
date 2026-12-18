@@ -28,9 +28,9 @@ public sealed class FruPresentationTests
             Game.World.Announced += text => Messages.Add((Game.Events.Elapsed, text));
         }
 
-        internal void Start(FruEncounterScenario scenario)
+        internal void Start(FruEncounterScenario scenario, int seed = 1079)
         {
-            Game.StartScenario(scenario.CreateRun(1079));
+            Game.StartScenario(scenario.CreateRun(seed));
             Frame();
             // This fixture supplies the HP inputs and isolates the presentation from job rotations.
             foreach (var bot in Game.World.Party.AllMembers().OfType<SimPartyNpc>()) bot.AiEnabled = false;
@@ -101,6 +101,53 @@ public sealed class FruPresentationTests
         Assert.That(Breakers(), Is.Empty);
     }
 
+    [Test]
+    public void TowerBlastburnForecastFollowsTheActualFireHelperAndExpires()
+    {
+        using var pull = new Pull();
+        pull.Start(new FruEncounterScenario(), 92008128);
+        pull.Target(EdenActor.Fatebreaker, 17);
+        Assert.That(pull.Scenario.TimeUntilTowerBlastburn, Is.Null);
+        pull.Until(() => pull.Scenario.TimeUntilTowerBlastburn != null, 140);
+        var helper = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.IsCasting && e.CastActionId == 40130);
+        Assert.That(pull.Scenario.TimeUntilTowerBlastburn, Is.EqualTo(8.2f).Within(.1f));
+        pull.Until(() => pull.Scenario.TimeUntilTowerBlastburn < 1f, 8);
+        Assert.That(pull.Scenario.TimeUntilTowerBlastburn, Is.EqualTo(helper.CastTotalSeconds * (1 - helper.CastProgress)).Within(.01f));
+        pull.Until(() => !helper.IsCasting, 1.2f);
+        Assert.That(pull.Scenario.TimeUntilTowerBlastburn, Is.Null);
+    }
+
+    [TestCase(true, 0f, 0f)]
+    [TestCase(true, 6f, -16f)]
+    [TestCase(false, 0f, 0f)]
+    public void FusionPlayerArrivesBeforeCorrectionOnlyWithAutomaticInput(bool automatic, float x, float z)
+    {
+        using var pull = new Pull();
+        pull.Game.GodMode = false;
+        pull.Game.PrepareRun(FruEncounterScenario.FromStage(EdenPhase.Both).CreateRun(1079));
+        pull.Frame();
+        var player = pull.Game.World.Party.Player!;
+        var start = new System.Numerics.Vector3(x, 0, z);
+        var goal = new System.Numerics.Vector3(0, 0, 14);
+        player.SetPosition(start);
+        FruEncounterScenario.StartFusionMove(player, automatic);
+        for (int i = 0; i < 15; ++i) pull.Frame();
+        // FakeCharacter uses quadratic ease-out. Check the intermediate point on the
+        // trajectory for both a normal pull and a long pull capped at 2.4 seconds.
+        var duration = MathF.Min(System.Numerics.Vector3.Distance(start, goal) / 10f, 2.4f);
+        var remaining = 1f - .6f / duration;
+        var expected = System.Numerics.Vector3.Lerp(start, goal, automatic ? 1f - remaining * remaining : 0f);
+        Assert.That(System.Numerics.Vector3.Distance(expected, player.Position), Is.LessThan(.05f));
+        for (int i = 0; i < 48; ++i) pull.Frame();
+        Assert.That(System.Numerics.Vector3.Distance(automatic ? goal : start, player.Position), Is.LessThan(.2f));
+        player.SetPosition(goal + new System.Numerics.Vector3(.1f, 0, 0));
+        FruEncounterScenario.FinishFusionMove(player, automatic);
+        Assert.That(player.Position.X, Is.EqualTo(automatic ? .1f : 0f).Within(.02f));
+        player.SetPosition(start);
+        FruEncounterScenario.FinishFusionMove(player, automatic);
+        Assert.That(System.Numerics.Vector3.Distance(player.Position, goal), Is.LessThan(.02f));
+    }
+
     [TestCase(EdenPhase.Both)]
     [TestCase(EdenPhase.Pandora)]
     public void StageStartsWhenEnemyModelsArriveThreeFramesLater(EdenPhase stage)
@@ -128,6 +175,10 @@ public sealed class FruPresentationTests
         pull.Until(() => Images().Length == 8, 45);
         var ring = Images();
         Assert.That(ring.Select(e => e.Position).Distinct().Count(), Is.EqualTo(8));
+        Assert.That(ring.All(e => e.SpawnConfig.Statuses?.Any(s => s.StatusId == 1621 && s.Param == 0x1) == true), Is.True,
+            "All 8 Utopian Sky clones must spawn with retail Status 1621 (Concealed, param 0x1).");
+        Assert.That(pull.Fake.Timeline.Rows.Any(r => r["kind"] == "weather" && r["id"] == "4"), Is.True,
+            "Utopian Sky must shroud Territory 1238 in Weather 4 (UtopianFog).");
         var blades = ring.Where(e => e.SpawnConfig.ModelState == 4).ToArray();
         Assert.That(blades.Length, Is.EqualTo(3));
         var releases = pull.Fake.Timeline.Rows.Where(row => row["kind"] == "ability" && row["id"] == "40157");
@@ -158,6 +209,71 @@ public sealed class FruPresentationTests
             SimTimeline.Params(0x80000027, (uint)line, 2, 9707, actor.EntityId, 0, 0))));
     }
 
+    private static string[] CenterEffects(Pull pull) => pull.Fake.Timeline.Rows
+        .Where(r => r["kind"] == "map_effect" && r["id"] is "24" or "25")
+        .Select(r => r["id"] + "/" + r["detail"].Split("flags=").Last()).ToArray();
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void IceBreaksOnceAtHalfDamageFromPartyOrGaia(bool loseDark, bool lethal)
+    {
+        using var pull = new Pull();
+        pull.StartAfterCountdown(EdenPhase.Ice);
+        float start = pull.Game.Events.Elapsed;
+        var center = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == 17823 && e.IsActive);
+        Assert.That(CenterEffects(pull), Is.Empty);
+        for (int i = 0; i < 4; i++) pull.Hit(pull.Target(EdenActor.Light, 21));
+        if (loseDark) pull.Hit(pull.Target(EdenActor.Dark, 1));
+        var veil = pull.Target(EdenActor.Veil, 1);
+        var intact = new[] { "24/0x20001", "25/0x20001" };
+        var cracked = intact.Append("25/0x80004");
+        var cleared = cracked.Append("24/0x80004");
+        if (lethal)
+        {
+            void PartyHit(uint amount)
+            {
+                Assert.That(veil.ApplyDamage(amount, 4243, source: pull.Game.World.Party.Player), Is.EqualTo(amount));
+                pull.Frame();
+            }
+            PartyHit(1_256_901);
+            Assert.That(CenterEffects(pull), Is.EqualTo(intact));
+            PartyHit(1);
+            Assert.That(CenterEffects(pull), Is.EqualTo(cracked));
+            PartyHit(1);
+        }
+        pull.Until(() => pull.Game.Events.Elapsed >= start + 63, 45);
+        Assert.That(CenterEffects(pull), Is.EqualTo(lethal ? cracked : intact));
+        Assert.That(center.HasStatus(1150), Is.True);
+        pull.Until(() => pull.Game.Events.Elapsed >= start + 64.6f, 2);
+        Assert.That(veil.Health, Is.EqualTo(loseDark ? veil.MaxHealth : lethal ? 0u : 1_256_903u));
+        Assert.That(center.HasStatus(1150), Is.EqualTo(!lethal));
+        Assert.That(CenterEffects(pull), Is.EqualTo(loseDark ? intact : lethal ? cleared : cracked));
+        if (!lethal) pull.Hit(veil);
+        Assert.That(CenterEffects(pull), Is.EqualTo(loseDark ? intact.Concat(new[] { "24/0x80004", "25/0x100004" }) : cleared));
+        Assert.That(center.HasStatus(1150), Is.False);
+    }
+
+    [Test]
+    public void IceRestartRetiresPendingImpactAndDirectOracleHasNoBreak()
+    {
+        using var pull = new Pull();
+        pull.StartAfterCountdown(EdenPhase.Ice);
+        float start = pull.Game.Events.Elapsed;
+        for (int i = 0; i < 4; i++) pull.Hit(pull.Target(EdenActor.Light, 21));
+        pull.Until(() => pull.Game.Events.Elapsed >= start + 63, 45);
+        pull.Start(FruEncounterScenario.FromStage(EdenPhase.Oracle));
+        int afterRestart = CenterEffects(pull).Length;
+        pull.Until(() => pull.Game.World.Children.OfType<SimEnemy>().Any(e => e.IsActive && e.BNpcBaseId == 17823), 8);
+        var speaker = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == 17823);
+        Assert.That(speaker.SpawnConfig.ModelCharaId, Is.EqualTo(4375u));
+        Assert.That(speaker.HasStatus(1150), Is.False);
+        pull.Target(EdenActor.Oracle, FruPartyProfile.OraclePreparationMs / 1000f + 1);
+        Assert.That(CenterEffects(pull).Length, Is.EqualTo(afterRestart));
+        Assert.That(CenterEffects(pull).Count(s => s == "25/0x80004"), Is.Zero);
+        Assert.That(CenterEffects(pull).Count(s => s == "25/0x100004"), Is.LessThanOrEqualTo(1));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void IceKeepsGaiaThroughJunctionAndRetiresHerCuesOnRestart(bool muted)
@@ -166,18 +282,43 @@ public sealed class FruPresentationTests
         pull.StartAfterCountdown(EdenPhase.Ice);
         var gaia = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == 17830);
         var actorId = gaia.EntityId;
-        for (int i = 0; i < 4; i++) pull.Hit(pull.Target(EdenActor.Light, 20));
+        var center = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == 17823 && e.IsActive);
+        Assert.That(center.SpawnConfig.ModelCharaId, Is.EqualTo(4375u));
+        Assert.That(center.SpawnConfig.ModelState, Is.EqualTo(4));
+        Assert.That(center.FindStatus(2273)?.Stacks, Is.EqualTo(546));
+        pull.Until(() => center.HasStatus(1150), 3f);
+        Assert.That(CenterEffects(pull), Is.EqualTo(new[] { "24/0x20001", "25/0x20001" }));
+        Assert.That(center.Position, Is.EqualTo(System.Numerics.Vector3.Zero));
+        Assert.That(center.Targetable, Is.False);
+        Assert.That(center.SpawnConfig.EnemyList, Is.EqualTo(EnemyListMode.Never));
+        pull.Target(EdenActor.Light, 18);
+        Assert.That(CenterEffects(pull), Is.EqualTo(new[] { "24/0x20001", "25/0x20001" }));
+        Assert.That(center.HasStatus(1150), Is.True);
+        Assert.That(pull.Scenario.DamageTargets, Does.Not.Contain(center));
+        var crystals = pull.Game.World.Children.OfType<SimEnemy>().Where(e => e.IsActive).ToArray();
+        foreach (var (kind, name, count) in new[] { (EdenActor.Light, 13555u, 4), (EdenActor.Dark, 13556u, 4), (EdenActor.Veil, 9358u, 1) })
+            Assert.That(crystals.Where(e => e.BNpcBaseId == (uint)kind).Select(e => e.SpawnConfig.NameId), Is.EqualTo(Enumerable.Repeat(name, count)));
+        var timelines = pull.Fake.Timeline.Rows.Where(r => r["actor"] == actorId.ToString("X8") && r["id"] == "0x197").Select(r => r["p"]);
+        Assert.That(timelines, Is.EqualTo(new[] { SimTimeline.Params(3206), SimTimeline.Params(7654) }));
+        var weather = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "weather").Select(r => r["id"]).TakeLast(3);
+        Assert.That(weather, Is.EqualTo(new[] { "141", "106", "142" }));
+        for (int i = 0; i < 4; i++) pull.Hit(pull.Target(EdenActor.Light, 1));
         pull.Hit(pull.Target(EdenActor.Veil, 1));
         pull.Until(() => pull.Fake.Timeline.Rows.Any(r => r["p"] == SimTimeline.Params(0x80000027, 23, 2, 9326, actorId, 0, 0)), 1);
         Assert.That(gaia.IsActive, Is.True);
+        Assert.That(CenterEffects(pull), Is.EqualTo(new[] { "24/0x20001", "25/0x20001", "24/0x80004", "25/0x100004" }));
+        Assert.That(center.IsActive, Is.True);
+        Assert.That(center.HasStatus(1150), Is.False);
+        Assert.That(pull.Game.World.Children.OfType<SimEnemy>().Count(e => e.IsActive && e.BNpcBaseId == 17823), Is.EqualTo(1));
         Assert.That(pull.Fake.Timeline.Rows.Count(r => r["kind"] == "spawn" && r["id"] == "17830"), Is.EqualTo(1));
         Assert.That(pull.Fake.Timeline.Rows.Count(r => r["kind"] == "yell" && r["id"] == "18313"), Is.EqualTo(1));
         var tracks = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "bgm").Select(r => r["id"]);
-        Assert.That(tracks, Is.EqualTo(muted ? Array.Empty<string>() : new[] { "20136", "20105" }));
+        Assert.That(tracks, Is.EqualTo(muted ? Array.Empty<string>() : new[] { "20136", "fade" }));
         pull.StartAfterCountdown(EdenPhase.Pandora);
         int restarted = pull.Fake.Timeline.Rows.Count;
         pull.Until(() => pull.Game.Events.Elapsed > 31f, 32);
         Assert.That(gaia.IsActive, Is.False);
+        Assert.That(center.IsActive, Is.False);
         Assert.That(pull.Fake.Timeline.Rows.Skip(restarted).Any(r => r["p"].StartsWith("0x80000027,0x18,") || r["id"] == "20105"), Is.False);
     }
 
@@ -299,6 +440,8 @@ public sealed class FruPresentationTests
         pull.StartAfterCountdown(EdenPhase.Pandora);
         var boss = pull.Target(EdenActor.Pandora, 1);
         var player = pull.Game.World.Party.Player!;
+        var entryMusic = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "bgm" && r["id"] == "20099");
+        Assert.That(entryMusic.Select(r => r["detail"]), Is.EqualTo(mute ? Array.Empty<string>() : new[] { "seconds_in=23.44" }));
         // A retired entrance actor can have used this slot before Pandora spawned.
         int afterSpawn = pull.Fake.Timeline.Rows.Count;
         pull.Messages.Clear();
@@ -348,6 +491,150 @@ public sealed class FruPresentationTests
         Assert.That(pull.Scenario.CanComplete, Is.False);
     }
 
+    private static (SimEnemy Usurper, SimEnemy Oracle, float Stun) StartFusion(Pull pull)
+    {
+        pull.StartAfterCountdown(EdenPhase.Both);
+        var oracle = pull.Target(EdenActor.JointOracle, 30);
+        var usurper = pull.Target(EdenActor.JointUsurper, 1);
+        pull.Hit(oracle);
+        pull.Hit(usurper);
+        pull.Until(() => pull.Fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == 40232), 12);
+        return (usurper, oracle, pull.Game.Events.Elapsed);
+    }
+
+    private static bool Track(Dictionary<string, string> row, uint id) =>
+        row["kind"] == "ac" && row["id"] == "0x197" && row["p"] == SimTimeline.Params(id);
+
+    private static bool FusionTrack(Dictionary<string, string> row) =>
+        Track(row, 4578) || Track(row, 4573) || Track(row, 4561);
+
+    [TestCase(0, 8)]  // Model loads after the packet, while Pandora is still hidden.
+    [TestCase(3, 0)]  // Ready on the first actor tick.
+    [TestCase(3, -1)] // Model never reports ready.
+    public void FusionPlaysSynchronizedNativeTracksBeforeArenaAndCombat(int spawnFrames, int readyFrame)
+    {
+        using var pull = new Pull();
+        pull.Frame();
+        pull.Fake.BattleCharas.PacketSpawnFrames = (spawnFrames, spawnFrames);
+        var (usurper, oracle, stun) = StartFusion(pull);
+        var rows = pull.Fake.Timeline.Rows;
+        pull.Until(() => pull.Game.World.Children.OfType<SimEnemy>().Any(e =>
+            e.BNpcBaseId == (uint)EdenActor.Pandora && e.Proxy is { Exists: true }), 1);
+        var pandora = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == (uint)EdenActor.Pandora);
+        var native = pull.Fake.BattleCharas.Find(pandora.EntityId)!;
+        // The fake installs delayed packets after Game.Tick. WhenSpawned runs on the next tick.
+        if (readyFrame == 0)
+        {
+            Assert.That(pandora.PacketSpawnPending, Is.True);
+            native.IsModelReady = true;
+        }
+        pull.Until(() => !pandora.PacketSpawnPending, .1f);
+        float start = pull.Game.Events.Elapsed;
+        Assert.That(start - stun, Is.InRange(0f, .3f));
+        Assert.That(pandora.SpawnConfig.Visibility, Is.EqualTo(SpawnVisibility.HiddenUntilShown));
+        if (readyFrame != 0)
+        {
+            for (int i = 0; i < (readyFrame < 0 ? 24 : readyFrame); i++) pull.Frame();
+            Assert.That(rows.Any(FusionTrack), Is.False);
+            Assert.That(native.IsDrawObjectVisible, Is.False);
+            native.IsModelReady = readyFrame > 0;
+            pull.Until(() => rows.Any(FusionTrack), .12f);
+        }
+        var show = rows.Single(r => Track(r, 4561));
+        float Offset(Dictionary<string, string> row) => float.Parse(row["t"], System.Globalization.CultureInfo.InvariantCulture) - start;
+        // A 50 ms poll falls on every second 40 ms frame. Readiness changes after frame 8.
+        if (readyFrame == 0) Assert.That(Offset(show), Is.EqualTo(0f).Within(.001f));
+        else if (readyFrame < 0) Assert.That(Offset(show), Is.InRange(.999f, 1.041f));
+        else Assert.That(Offset(show), Is.EqualTo((readyFrame + 2) * .04f).Within(.001f));
+        Assert.That(show["actor"], Is.EqualTo(pandora.EntityId.ToString("X8")));
+        foreach (var (actor, id) in new[] { (usurper, 4578u), (oracle, 4573u) })
+        {
+            var hide = rows.Single(r => Track(r, id) && r["actor"] == actor.EntityId.ToString("X8"));
+            Assert.That(hide["t"], Is.EqualTo(show["t"]));
+        }
+        Assert.That(pandora.Targetable || pandora.InEnemyList, Is.False);
+        bool Music(Dictionary<string, string> r) => r["kind"] == "bgm" && r["id"] == "20099";
+        bool Reveal(Dictionary<string, string> r) => r["kind"] == "map_effect" && r["id"] == "47" && r["detail"].EndsWith("flags=0x20001");
+        void AssertFusionState()
+        {
+            if (pandora.Targetable || pandora.InEnemyList || pandora.HealthFloor != uint.MaxValue)
+                Assert.Fail($"Pandora entered combat during fusion at {pull.Game.Events.Elapsed - start:F3}s.");
+        }
+        pull.Until(() =>
+        {
+            AssertFusionState();
+            return pull.Game.Events.Elapsed - start >= 65f;
+        }, 66);
+        Assert.That(Offset(rows.Single(r => r["kind"] == "weather" && r["id"] == "132")), Is.EqualTo(12f).Within(.08f));
+        Assert.That(Offset(rows.Single(r => r["kind"] == "weather" && r["id"] == "108")), Is.EqualTo(1745f / 30f).Within(.08f));
+        Assert.That(Offset(rows.Single(Music)), Is.EqualTo(1320f / 30f).Within(.08f));
+        Assert.That(Offset(rows.Single(Reveal)), Is.EqualTo(1745f / 30f).Within(.08f));
+        foreach (var (line, frame) in new[] { (55, 40), (56, 360), (57, 550), (58, 945), (59, 1075), (60, 1225), (61, 1440), (33, 1655) })
+        {
+            var subtitle = rows.Single(r => r["kind"] == "director" && r["id"] == "0x80000027" &&
+                Convert.ToUInt32(r["p"].Split(',')[1], 16) == line);
+            Assert.That(Offset(subtitle), Is.EqualTo(frame / 30f).Within(.08f), $"BattleTalk {line}");
+        }
+        Assert.That(usurper.IsActive && oracle.IsActive, Is.True);
+        pull.Until(() =>
+        {
+            if (pull.Scenario.CombatPhase == EdenPhase.Pandora) return true;
+            AssertFusionState();
+            return false;
+        }, 3);
+        Assert.That(pull.Scenario.DamageTargets.Single(), Is.SameAs(pandora));
+        Assert.That(pandora.HealthFloor, Is.Zero);
+        Assert.That(pull.Game.Events.Elapsed - stun, Is.EqualTo(67.44f).Within(.08f));
+        Assert.That(usurper.IsActive || oracle.IsActive, Is.False);
+        Assert.That(pandora.InEnemyList && pandora.Targetable, Is.True);
+        Assert.That(rows.Count(Music), Is.EqualTo(1));
+        Assert.That(rows.Count(Reveal), Is.EqualTo(1));
+        Assert.That(rows.Count(FusionTrack), Is.EqualTo(3));
+    }
+
+    [TestCase(3f)]  // A 65 s track would finish after the 67.44 s handoff.
+    [TestCase(68f)] // The handoff itself is already due.
+    public void FusionRetryCannotOverlapPandoraCombat(float stalledSeconds)
+    {
+        using var pull = new Pull();
+        StartFusion(pull);
+        pull.Until(() => pull.Game.World.Children.OfType<SimEnemy>().Any(e =>
+            e.BNpcBaseId == (uint)EdenActor.Pandora && !e.PacketSpawnPending), 1);
+        Assert.That(pull.Fake.Timeline.Rows.Any(FusionTrack), Is.False);
+        pull.Game.Events.Advance(stalledSeconds);
+        pull.Frame();
+        Assert.That(pull.Fake.Timeline.Rows.Any(FusionTrack), Is.False);
+        if (stalledSeconds < 67.44f)
+        {
+            Assert.That(pull.Scenario.CombatPhase, Is.EqualTo(EdenPhase.Both));
+            pull.Game.Events.Advance(68f - stalledSeconds);
+            pull.Frame();
+        }
+        Assert.That(pull.Scenario.CombatPhase, Is.EqualTo(EdenPhase.Pandora));
+        Assert.That(pull.Fake.Timeline.Rows.Any(FusionTrack), Is.False);
+    }
+
+    [TestCase(.2f)]
+    [TestCase(15f)]
+    public void RestartCancelsPendingFusionCues(float restartAt)
+    {
+        using var pull = new Pull();
+        var (usurper, oracle, stun) = StartFusion(pull);
+        pull.Until(() => pull.Game.Events.Elapsed - stun > restartAt, 16);
+        Assert.That(pull.Fake.Timeline.Rows.Count(FusionTrack), Is.EqualTo(restartAt < 1f ? 0 : 3));
+        var pandora = pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == (uint)EdenActor.Pandora);
+        int restart = pull.Fake.Timeline.Rows.Count;
+        pull.StartAfterCountdown(EdenPhase.Both);
+        Assert.That(pandora.IsActive || usurper.IsActive || oracle.IsActive, Is.False);
+        float until = pull.Game.Events.Elapsed + 54f;
+        pull.Until(() => pull.Game.Events.Elapsed >= until, 55);
+        Assert.That(pull.Scenario.CombatPhase, Is.EqualTo(EdenPhase.Both));
+        var subsequent = pull.Fake.Timeline.Rows.Skip(restart);
+        Assert.That(subsequent.Any(FusionTrack), Is.False);
+        Assert.That(subsequent.Any(r => r["kind"] == "bgm" && r["id"] == "20099"), Is.False);
+        Assert.That(subsequent.Any(r => r["kind"] == "map_effect" && r["id"] == "47" && r["detail"].EndsWith("flags=0x20001")), Is.False);
+    }
+
     [Test]
     public void ContinuousEntryFinishesOnlyAfterTheOriginalPandoraDeathPresentation()
     {
@@ -355,7 +642,16 @@ public sealed class FruPresentationTests
         pull.Start(new FruEncounterScenario());
         // Exercise the regular HP and phase gates with controlled party damage and protected seats.
         pull.Hit(pull.Target(EdenActor.Fatebreaker, 16));
-        pull.Hit(pull.Target(EdenActor.Usurper, 6));
+        var original = pull.Target(EdenActor.Usurper, 6);
+        pull.Hit(original);
+        pull.Target(EdenActor.Light, 220);
+        Assert.That(pull.Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == 17823), Is.SameAs(original));
+        Assert.That(original.ActiveStatuses.Single(s => s.StatusId == 2273).Stacks, Is.EqualTo(546));
+        Assert.That(original.HasStatus(1150), Is.True);
+        Assert.That(original.Position, Is.EqualTo(System.Numerics.Vector3.Zero));
+        Assert.That(original.Targetable || original.InEnemyList, Is.False);
+        Assert.That(pull.Scenario.DamageTargets, Does.Not.Contain(original));
+        Assert.That(original.ApplyDamage(1, 4243, source: pull.Game.World.Party.Player), Is.Zero);
         for (int i = 0; i < 4; i++) pull.Hit(pull.Target(EdenActor.Light, 220));
         pull.Hit(pull.Target(EdenActor.Veil, 2));
         pull.Hit(pull.Target(EdenActor.Oracle, 31));
@@ -368,16 +664,15 @@ public sealed class FruPresentationTests
         Assert.That(arriving.ApplyDamage(arriving.MaxHealth, 1), Is.Zero);
         var fusionTalks = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "director" && r["id"] == "0x80000027")
             .Select(r => Convert.ToUInt32(r["p"].Split(',')[1], 16)).Where(line => line >= 54 || line == 33);
-        Assert.That(fusionTalks, Is.EqualTo(new[] { 54, 55, 57 }));
-        var boss = pull.Target(EdenActor.Pandora, 40);
-        Assert.That(fusionTalks, Is.EqualTo(new[] { 54, 55, 57, 58, 59, 60, 61, 33 }));
+        Assert.That(fusionTalks, Is.EqualTo(new[] { 54 }));
+        var boss = pull.Target(EdenActor.Pandora, 70);
+        Assert.That(fusionTalks, Is.EqualTo(new[] { 54, 55, 56, 57, 58, 59, 60, 61, 33 }));
         Assert.That(boss, Is.SameAs(arriving));
         var talks = pull.Fake.Timeline.Rows.Where(r => r["kind"] == "director" && r["id"] == "0x80000027");
-        var ryneLines = talks.Where(r => Convert.ToUInt32(r["p"].Split(',')[1], 16) is 58 or 60)
-            .Select(r => r["p"].Split(',')).ToList();
-        Assert.That(ryneLines.Select(parts => Convert.ToUInt32(parts[1], 16)), Is.EqualTo(new[] { 58, 60 }));
-        Assert.That(ryneLines.Select(parts => Convert.ToUInt32(parts[3], 16)), Is.All.EqualTo(FruConstants.RyneBattleTalk));
-        Assert.That(ryneLines.Select(parts => Convert.ToUInt32(parts[4], 16)), Is.All.EqualTo(0xE0000000u));
+        foreach (var line in new uint[] { 58, 60 })
+            Assert.That(talks.Count(r => r["p"] == SimTimeline.Params(0x80000027, line, 2, FruConstants.RyneBattleTalk, 0xE0000000)), Is.EqualTo(1));
+        foreach (var line in new uint[] { 57, 59 })
+            Assert.That(talks.Count(r => r["p"] == SimTimeline.Params(0x80000027, line, 2, FruConstants.GaiaBattleTalk, 0xE0000000)), Is.EqualTo(1));
         foreach (var line in new uint[] { 61, 33 })
             Assert.That(talks.Count(r => r["p"] == SimTimeline.Params(0x80000027, line, 2, FruConstants.BNpcNameId.Pandora, boss.EntityId, 0, 0)), Is.EqualTo(1));
         pull.Hit(boss);
@@ -392,7 +687,7 @@ public sealed class FruPresentationTests
         Assert.That(GameRuntimeControlAdapter.DutyComplete(pull.Scenario, SessionStatus.Succeeded), Is.True);
         Assert.That(boss.IsActive, Is.False);
         Assert.That(pull.Fake.Timeline.Rows.Where(r => r["kind"] == "bgm").Select(r => r["id"]),
-            Is.EqualTo(new[] { "20134", "20135", "20136", "20105", "20137", "20099", "fade", "18" }));
+            Is.EqualTo(new[] { "20134", "20135", "20136", "fade", "20105", "20137", "fade", "20099", "fade", "18" }));
         Assert.That(pull.Messages.Count(m => m.Text == "光暗未来绝境战通关！"), Is.EqualTo(1));
     }
 }

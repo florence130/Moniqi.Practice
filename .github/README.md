@@ -1,29 +1,29 @@
-# Moniqi Practice
+# 塔塔露帮手 1.0
 
-Moniqi maintains the Windows practice console and the CN practice plugin. The native simulator is a source fork of Anomek's AnoMech at commit `5d5dce2309efafae0338099e17f0fd5007eddf04`. The plugin is built from the source under `Native/Runtime`. Its upstream license and attributions are retained in the repository and plugin package. Changes from the upstream project can be reviewed and integrated independently of CN compatibility releases.
+**[下载 Windows 完整包](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip)**  ·  [更新说明](https://github.com/florence130/Moniqi.Practice/releases/latest)  ·  [首次使用](../Tools/PracticeConsole/首次使用.txt)  ·  [Build and verification](../README.md)
 
-## Windows player download
+在国服《最终幻想 XIV》的旅馆环境里练习龙诗、伊甸和木人。可以从指定阶段反复练习，也可以和好友开房，由 AI 补齐空位。手动操作覆盖 21 个标准战斗职业。AI 队友可选职业以控制台为准。
 
-The [Moniqi Dalamud plugin repository](https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json) lists the public plugin release. The Windows console registers this index for the dedicated practice login and records it as the plugin source. One-click repair also updates existing installations that stored the ZIP download URL as their source.
+这是非官方第三方练习工具。模拟结果可能与正式副本有差异。使用前请了解游戏规则和账号风险。练习登录会使用实际游戏账号，可能消耗游戏时长。请勿公开房间邀请码或个人配置。
 
-For a local source build, run `Tools/build-practice-console.ps1`, then open `启动模拟器.cmd`. The root aliases `启动机制工作台.cmd` and `启动龙诗模拟器.cmd` launch the same Windows executable in `Builds/PracticeConsole/`.
+## 第一次使用
 
-The player distribution is `Moniqi-Practice-Windows.zip` under Releases (and mirrored under `packages/<sha256>/` on the `updates` branch). Extract the complete archive on any drive (including single-drive `C:\` systems) and open `MoniqiConsole.exe` (`塔塔露帮手`). Select or confirm the auto-detected game executable under 环境设置 and click 一键检查更新. The console checks the selected game against the publisher's per-build manifest, provisions the matching Dalamud framework, portable x64 `.NET 10` runtime, launcher configuration (`GamePath` + `InGameAddonEnabled`), `Moniqi.Practice` plugin (`0.8.7.0`), and in-place console self-updates with HTTPS mirror fallbacks and full SHA-256 verification. Both 练习登录 and 免登录启动 inject the verified sandboxed Dalamud framework automatically. The control badge 练习控制已连接 requires a reply from the in-game plugin.
+1. 下载并完整解压 `Moniqi-Practice-Windows.zip`。打开 **MoniqiConsole.exe**，保留旁边的 `tataruhelper.zip`。
+2. 在 **环境设置** 确认国服 `game\ffxiv_dx11.exe`，点 **一键检查更新**。默认更新源留空。
+3. 点 **练习登录**，自行登录并进入旅馆房间。等控制台连接后，从 **副本练习** 选择副本、入口和阶段，点 **进入场地**。
+4. 准备好职业、站位和小队后，选择开场。输入 `/tataruhelper` 打开游戏内面板，点 **开始倒计时**。15 秒后开战。团灭会回到所选开场，等待再次倒计时。木人直接开始。
 
-The 0.8.2.0 diagnostic baseline could identify a practice startup failure on the November 25 CN build. It has no verified arena entry on that build. Check the release notes for the client version and field status of each download.
+插件显示名称为 **塔塔露帮手**，卫月加载标识为 `tataruhelper`。保留 `/moniqi` 兼容命令。旧控制台如已自更新，请在重启后再点一次 **一键检查更新**。首次更名后请重新启动练习客户端。若旧版无法更新，可直接下载 Windows 完整包。无需再装一份插件。
 
-The 0.8.5.0 source candidate was built for CN build `2026.11.25.0000.0000` and framework `15.0.4.2`. Once Dalamud loads the plugin, a failed game, framework or heartbeat check leaves the console connected for diagnostics. The badge reads 插件已连接 · 练习待适配. Detailed initialization errors are in the practice log. Practice actions become available after compatibility checks and runtime initialization succeed. The new client still needs heartbeat qualification and an in-game entry and return.
+## 联机、复盘和悬浮窗
 
-## Checking a client update
+- **联机房间**　全员使用相同版本。房主填写队友可直连的 IPv4 地址和端口，创建房间并私发完整邀请码。队员加入后确定职业、锁定位置。房主选择副本与阶段并开始入场，全员就位后由房主倒计时。
+- **战绩历史**　查看八席输出、本局事件和过往练习。使用固定种子复现点名，换一组点名时可点 **换点名**。
+- **Cactbot**　开启本机 ACT 的 OverlayPlugin WebSocket 服务与 raidboss 页面。在 **环境设置** 核对地址，默认 `ws://127.0.0.1:10501/ws`。选择语音和时间轴，重载 cactbot，并在 raidboss 启用音频与语音。
+- **ACT 练习 DPS**　勾选 **同步练习 DPS**，先选本地 `bars`。点 **复制地址**，粘贴到 ACT 的 MiniParse 悬浮窗 URL，重载后点 **预览测试**。在线样式可能读到练习名和伤害数据。
 
-Run `Tools/check-practice-compatibility.ps1 -GameExecutable <full-path-to-ffxiv_dx11.exe> -FrameworkDirectory <framework-directory>` in PowerShell. It reads the installed game, the selected framework and Moniqi's checked-in compatibility data. Each row shows the expected and observed values. The plugin manifest accepts any game date. When a patch changes only the date and the executable still matches, the new console can install or reuse the same plugin and framework even without a feed entry for the new date. Native startup checks the game and framework binaries once during preflight. Packages made for a specific date retain their original scope. A changed executable requires verification against the new build. The report can be run before compiling the simulator. It does not launch the game.
+## Source and distribution
 
-The desktop checks the installed components individually. A new feed revision or a change to an appearance dependency can reuse the installed practice plugin if its published files match. A changed plugin manifest or damaged file triggers a verified package update that preserves the launcher's plugin identity. The package builder checks the framework before compiling native code.
+2026-12-18 JST · The desktop provisions a dedicated practice profile for the supported CN client. A changed executable needs its own compatibility verification. The [plugin index](https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json) contains the single `tataruhelper` identity. [DEPRECATED] The old `Moniqi.Practice` loader name is accepted only for migration. Existing URLs, the desktop executable name and local IPC contracts remain stable.
 
-## Building a version
-
-Use PowerShell on Windows with Git, the .NET 10 SDK, and the CN framework files matching `Native/Runtime/AnoMech/Cn/cn-client-build.json`. Pass the local framework directory to `Tools/build-practice-console.ps1`. The builder verifies framework file hashes and generates the plugin package, the portable Windows distribution, and a release manifest for the specified game build.
-
-The default build uses `florence130/Moniqi.Practice` for the plugin homepage, per-game manifests on `updates`, and downloads from GitHub Releases. Moniqi provides its own installed plugin manifest. The package includes the upstream license and attribution in `LICENSE.AnoMech.md` and `NOTICE.txt`. Publish the Windows ZIP and `Moniqi.Practice.zip` as release assets under the tag `v<four-part assembly version>`. Upload the matching `practice-updates/<game-build>.json` to the root of the `updates` branch after the asset is accessible. Preserve older client manifests. The public feed and assets must be readable by a fresh player installation. Keep diagnostic builds labeled with their actual field status. Record the source commit, binary identities, and field entry/exit result with the release.
-
-The version in `Tools/AnoMechReuse/integration/SinglePath.targets` identifies the plugin. The framework is pinned by the CN client contract. `Tools/PracticeConsole/appearance-packages.json` sets the versions and archive hashes for the two supported appearance plugins. The packed job engine is included in the source baseline so normal plugin builds do not require regenerating the job data.
+The native simulator is a source fork of [Anomek's AnoMech](https://github.com/anomek/AnoMech) at `5d5dce2309efafae0338099e17f0fd5007eddf04`. The modified source is in [Native/Runtime](../Native/Runtime) under [AGPL-3.0-or-later](../Native/Runtime/LICENSE.md). The plugin includes the upstream license and attribution. See [third-party notices](../Tools/PracticeConsole/THIRD-PARTY-NOTICES.txt) and the [verification ledger](../Sources/DEVELOPMENT-HANDOFF.md).

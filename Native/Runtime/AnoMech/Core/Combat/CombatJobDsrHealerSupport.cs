@@ -85,7 +85,7 @@ public sealed partial class CombatJobModelBridge
                 if(plan==null){RejectedBarriers++;DsrHealerSupportReason=reason;RetireDsrBenisonInput(origin);continue;}
                 var request=localPlayer&&nativeSequences.TryGetValue(origin,out var input)?input:(ushort)0;
                 releasedSequences.Add(origin);
-                var response=transport.Emit(source,new(CombatDsrHealerSupportRules.BenisonAction,ActionType.Action,0,(ushort)CombatDsrHealerSupportRules.BenisonAction,0,0,actor.Rotation,actor.Position,
+                var response=EmitInputEffect(origin, source,new(CombatDsrHealerSupportRules.BenisonAction,ActionType.Action,0,(ushort)CombatDsrHealerSupportRules.BenisonAction,0,0,actor.Rotation,actor.Position,
                     AnimationTarget:new GameObjectId{Id=token.GameObjectId},Targets:[new(new GameObjectId{Id=token.GameObjectId},[ActionEffectEntry.ActionMarker(CombatDsrHealerSupportRules.BenisonAction)])],SourceSequence:request));
                 if(response==0)throw new InvalidOperationException("Benison native original-action response was not emitted.");
                 transport.Confirm(token,response,0,target.Health);

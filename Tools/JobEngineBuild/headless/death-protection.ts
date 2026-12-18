@@ -1,13 +1,14 @@
+import superbolideRule from "../../../Sources/Combat/Rules/cn-2026.10.06/superbolide.json";
 import immuneRule from "../../../Sources/Combat/Rules/cn-2026.10.06/hallowed-ground.json";
 import floorRule from "../../../Sources/Combat/Rules/cn-2026.10.06/holmgang.json";
 import livingRule from "../../../Sources/Combat/Rules/cn-2026.10.06/death-protection.json";
-import { getResourceInfo } from "../../../Sources/Combat/External/xivintheshell/src/Game/Resources";
+import { Event, getResourceInfo } from "../../../Sources/Combat/External/xivintheshell/src/Game/Resources";
 import { Potency, Modifiers } from "../../../Sources/Combat/External/xivintheshell/src/Game/Potency";
 import { Aspect } from "../../../Sources/Combat/External/xivintheshell/src/Game/Common";
 import { getAllSkills } from "../../../Sources/Combat/External/xivintheshell/src/Game/Skills";
 import { captureReceivedHealing } from "./received-healing";
 
-function ruleFor(s:any):any{return s.game.job===floorRule.Job?floorRule:s.game.job===immuneRule.Job?immuneRule:livingRule;}
+function ruleFor(s:any):any{return s.game.job===superbolideRule.Job?superbolideRule:s.game.job===floorRule.Job?floorRule:s.game.job===immuneRule.Job?immuneRule:livingRule;}
 export function deathRule(s:any,key:string){const rule=ruleFor(s);return s.ownedDeathProtection&&s.game.job===rule.Job&&key===rule.ActionKey&&s.game.config.level>=rule.MinimumLevel?rule:undefined;}
 function resources(s:any){const r=ruleFor(s);return [...new Set([r.LivingResource,r.WalkingResource,r.RebirthResource])];}
 function clear(s:any,key:string){const r=s.game.resources.get(key);r.removeTimer();r.consume(r.availableAmountIncludingDisabled());}
@@ -21,12 +22,24 @@ function bounded(value:any,positive=false){if(!Number.isInteger(value)||value<0|
 export function prepareDeathProtection(s:any,node:any){if(deathRule(s,node.info.skillName))node.nativeDeathInstance="death:"+node.nativeSequence;}
 export function applyDeathProtection(s:any,node:any,report:(p:any)=>void){const rule=ruleFor(s);
  if(!node.nativeDeathInstance||node.nativeCancelled||node.nativeDeathCancelled)return;
- const r=s.game.resources.get(rule.LivingResource);if(!r.pendingChange||r.availableAmount()!==1||r.pendingChange.timeTillEvent<=0)throw Error("Living Dead lost its original application/resource timer");
+ // GNB queues its zero-delay gain in onConfirm, while onApplication runs synchronously.
+ // Follow that event in the same source tick so we observe the original timer exactly once.
+ if(rule===superbolideRule && !s.game.resources.get(rule.LivingResource).availableAmount()){
+  s.game.addEvent(new Event("confirm Superbolide gain",0,()=>{
+   if(node.nativeCancelled||node.nativeDeathCancelled){clear(s,rule.LivingResource);return;}
+   recordApplication(s,node,rule,report);
+  }));
+  return;
+ }
+ recordApplication(s,node,rule,report);
+}
+function recordApplication(s:any,node:any,rule:any,report:(p:any)=>void){
+ const r=s.game.resources.get(rule.LivingResource);if(!r.pendingChange||r.availableAmount()!==1||r.pendingChange.timeTillEvent<=0)throw Error("Death protection lost its original application/resource timer");
  if(s.deathProtection&&!s.deathProtection.retired&&s.deathProtection.phase!=="finished")throw Error("A previous death protection instance remains owned");
  s.deathProtection={instance:node.nativeDeathInstance,origin:node.nativeSequence,phase:rule.Mode==="immune"?"immune":rule.Mode==="floor"?"floor":"living",revision:1,confirmed:false,retired:false,threshold:0,credited:0,effective:0,expires:s.game.getDisplayTime()+r.pendingChange.timeTillEvent};
  report({skill:rule.ActionKey,actionId:rule.ActionId,originSequence:node.nativeSequence,instance:node.nativeDeathInstance,applicationTime:s.game.getDisplayTime()});
 }
-export function confirmDeathProtection(s:any,r:any){const e=s.deathProtection;if(!e||e.retired||e.instance!==r.instance||e.origin!==r.origin||!s.sequence.get(r.origin)?.receipt.accepted||!Number.isInteger(r.global)||r.global<=0)throw Error("Living Dead needs its actual native-confirmed original input");e.confirmed=true;return {confirmed:true};}
+export function confirmDeathProtection(s:any,r:any){const e=s.deathProtection;if(!e||e.retired||e.instance!==r.instance||e.origin!==r.origin||!s.sequence.get(r.origin)?.receipt.accepted||!Number.isInteger(r.global)||r.global<=0)throw Error("Death protection needs its actual native-confirmed original input");e.confirmed=true;return {confirmed:true};}
 export function deathProtectionState(s:any){const rule=ruleFor(s);const e=s.deathProtection;if(!e)return null;if((e.phase==="living"||e.phase==="floor"||e.phase==="immune")&&e.confirmed&&s.game.resources.get(rule.LivingResource).availableAmount()===0){e.phase="finished";e.revision++;}const resource=(e.phase==="living"||e.phase==="floor"||e.phase==="immune")?rule.LivingResource:e.phase==="walking"?rule.WalkingResource:e.phase==="rebirth"?rule.RebirthResource:null;return {...e,profile:rule.Profile,statusId:(e.phase==="living"||e.phase==="floor"||e.phase==="immune")?rule.LivingStatus:e.phase==="walking"?rule.WalkingStatus:e.phase==="rebirth"?rule.RebirthStatus:0,remaining:resource?Math.max(0,s.game.resources.get(resource).pendingChange?.timeTillEvent??0):0};}
 export function previewDeathDamage(s:any,r:any){const rule=ruleFor(s);
  const e=current(s,r),state=deathProtectionState(s)!;const hp=bounded(r.health,true),max=bounded(r.maximum,true),damage=bounded(r.damage);if(hp>max||state.remaining<=0)throw Error("Death protection snapshot is no longer current");

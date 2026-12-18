@@ -11,6 +11,7 @@ public sealed partial class DragonsongP1KnightsScenario
     private Func<SimWorld, bool>? nextPreparation;
     private bool nextPrepareFormation;
     private bool nextPrecast;
+    private bool nextMixedRoom;
     private EventScheduler.Scope? preparation;
     private DragonsongFight? preparationFight;
     internal bool CountdownEnabled { get; set; }
@@ -19,8 +20,9 @@ public sealed partial class DragonsongP1KnightsScenario
     internal bool PreparationFailed { get; private set; }
     internal const float PreparationTimeout = 20f;
 
-    internal void ConfigurePreparation(Func<SimWorld, bool>? ready, bool prepareFormation = false, bool precast = false)
+    internal void ConfigurePreparation(Func<SimWorld, bool>? ready, bool prepareFormation = false, bool precast = false, bool mixedRoom = false)
     {
+        nextMixedRoom = mixedRoom;
         nextPrecast = precast;
         nextPreparation = ready;
         nextPrepareFormation = prepareFormation;
@@ -28,16 +30,21 @@ public sealed partial class DragonsongP1KnightsScenario
 
     private void StartAfterPreparation(int? selectedAi)
     {
+        var mixedRoom = nextMixedRoom;
+        nextMixedRoom = false;
         var precast = nextPrecast;
         nextPrecast = false;
         var ready = nextPreparation;
         var prepareFormation = nextPrepareFormation;
+        // Even an initially all-AI room can release a seat before the pull.
+        var liveFormation = prepareFormation && (mixedRoom || world.SimEvents.Listener is Multiplayer.RoomDragonsongCombatRun);
         nextPreparation = null;
         nextPrepareFormation = false;
         CancelPreparation();
         StartedAt = null;
         PreparationFailed = false;
         float? earliestPull = CountdownEnabled ? DragonsongPullCountdown.Start(world) : null;
+        var manualCountdown = earliestPull.HasValue && PullCountdown.PlayerInitiated(world);
         void Pull(bool actorsReady)
         {
             PreparationPending = false;
@@ -50,7 +57,18 @@ public sealed partial class DragonsongP1KnightsScenario
             if (earliestPull is { } due && due > world.Events.Elapsed)
             {
                 PreparationPending = true;
-                mechanics!.Run(() => DragonsongPullCountdown.WaitForPull(world, due, spawn, () => Pull(true)));
+                // Shield confirmation ends the readiness poll, but seats can still change until pull.
+                void RefreshFormation()
+                {
+                    if (!PreparationPending || world.Events.Elapsed >= due) return;
+                    DragonsongP1KnightsMoguAi.Prepare(world, mixedRoom: true);
+                    world.Events.Add(.05f, RefreshFormation);
+                }
+                mechanics!.Run(() =>
+                {
+                    if (liveFormation) world.Events.Add(.05f, RefreshFormation);
+                    DragonsongPullCountdown.WaitForPull(world, due, spawn, () => Pull(true));
+                });
             }
             else if (ready == null) Pull(false);
             else
@@ -96,20 +114,36 @@ public sealed partial class DragonsongP1KnightsScenario
             bool complete = false;
             try
             {
-                if (current && !formationStarted && world.Party.AllMembers().Count() == 8 &&
-                    world.Party.AllMembers().All(member => member.IsAlive() && member.Proxy is { Exists: true }))
+                if (current && prepareFormation && (formationStarted ? liveFormation :
+                    world.Party.AllMembers().Count() == 8 && world.Party.AllMembers().All(member => member.IsAlive() && member.Proxy is { Exists: true })))
                 {
-                    DragonsongP1KnightsMoguAi.Prepare(world);
+                    DragonsongP1KnightsMoguAi.Prepare(world, liveFormation);
                     formationStarted = true;
                 }
-                var positioned = formationStarted && (!prepareFormation || DragonsongP1KnightsMoguAi.PreparationReady(world));
+                var positioned = formationStarted && (!prepareFormation || DragonsongP1KnightsMoguAi.PreparationReady(world, liveFormation));
                 if (current && fight != null) fight.WaitingForOpeningFormation = !positioned;
                 complete = current && positioned && ready(world);
             }
             catch (Exception error)
             {
                 DiagnosticLog.Warn("[P1Preparation] Original preparation failed: " + error.Message);
+                if (current && manualCountdown && error is InvalidOperationException)
+                {
+                    CancelPreparation();
+                    TimedPull(ActivateKnights);
+                    return;
+                }
                 current = false;
+            }
+            // Optional shields cannot own the pull deadline. The confirmed layers
+            // still settle normally, even when only part of the party was in range.
+            if (current && !complete && earliestPull is { } due && world.Events.Elapsed >= due &&
+                (manualCountdown || (liveFormation ? world.Party.AllMembers().Any(member => !world.Party.IsBotDriven(member)) : mixedRoom)))
+            {
+                DiagnosticLog.Warn("[P1Preparation] Countdown ended without a confirmed full party shield; starting with observed effects.");
+                CancelPreparation();
+                TimedPull(ActivateKnights);
+                return;
             }
             if (current && complete && world.Events.Elapsed < deadline)
             {
@@ -120,7 +154,7 @@ public sealed partial class DragonsongP1KnightsScenario
                     mechanics!.Run(() =>
                     {
                         ActivateKnights();
-                        fight.WaitForOpeningCast(world, () => Pull(true), earliestPull);
+                        fight.WaitForOpeningCast(world, () => Pull(true), earliestPull, fixedTime: manualCountdown);
                     });
                 }
                 else TimedPull(ActivateKnights);

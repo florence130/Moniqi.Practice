@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
+    <Compile Include="FormationRecommendationTests.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/FormationRecommendation.cs" />
     <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Control/PracticeCompatibilityConnectionTests.cs" />
     <Compile Include="../ControlBridgeCli/Program.cs" />
     <Compile Include="../../Native/Runtime/AnoMech/Control/ControlRuntime.cs" />

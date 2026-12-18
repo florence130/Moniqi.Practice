@@ -79,8 +79,10 @@ public sealed partial class DragonsongFight
         new("p1-blaze-kerachole",40,24298,PartyRole.ShieldHealer,20f,25.5f),
         new("p1-blaze-ixochole",40,24299,PartyRole.ShieldHealer,29.5f,34f,Recovery:true),
         new("p1-second-holy-kerachole",40,24298,PartyRole.ShieldHealer,54.2f,59f),
-        new("p1-flame-physis",40,24302,PartyRole.ShieldHealer,80f,85f),
-        new("p1-flame-ixochole",40,24299,PartyRole.ShieldHealer,88.9f,93f,Recovery:true),
+        // Apply Holos while stacked, even at full HP. Wait for the return from knockback to heal.
+        new("p1-flame-physis",40,24302,PartyRole.ShieldHealer,78f,82f),
+        new("p1-flame-holos",40,24310,PartyRole.ShieldHealer,81.5f,85f),
+        new("p1-flame-ixochole",40,24299,PartyRole.ShieldHealer,90.5f,94f,Recovery:true),
         new("p1-third-holy-kerachole",40,24298,PartyRole.ShieldHealer,91f,97f),
         new("p1-blaze-aspected-helios",33,3601,PartyRole.RegenHealer,13.5f,18.8f,Recovery:true,ReferenceGcd:0,ReferenceAt:16.3f),
         new("p1-after-blaze-aspected-helios",33,3601,PartyRole.RegenHealer,27.5f,32f,Recovery:true,ReferenceGcd:1,ReferenceAt:29.6f),
@@ -193,8 +195,15 @@ public sealed partial class DragonsongFight
 
     internal static IEnumerable<P1SupportStep> P1PartySteps(SimWorld world)
     {
-        if (!P1ReferenceTankPair(world))
-            return P1SupportSteps.Select(step => step.Key switch
+        var executionRole = P1ExecutionTank(world);
+        var steps = P1SupportSteps.Select(step => step.Key switch
+        {
+            "p1-post-execution-dignity" => step with { RecipientRole = executionRole },
+            "p1-ref-benediction" => step with { RecipientRole = executionRole, Until = 75.5f, Recovery = true },
+            _ => step,
+        });
+        if (executionRole == PartyRole.OffTank)
+            return steps.Select(step => step.Key switch
             {
                 "p1-blaze-shake" or "p1-late-knights-holy4-shake" when world.Party.Get(PartyRole.MainTank) is { } mt && P1Job(mt) != 21 =>
                     step with { Job = 0, Action = 0, Move = Move.TankParty, ExactRole = true },
@@ -203,14 +212,24 @@ public sealed partial class DragonsongFight
                 "p1-execution-hallowed" when world.Party.Get(PartyRole.OffTank) is { } executionTank && P1Job(executionTank) != 19 =>
                     step with { Job = 0, Action = 0, Move = Move.Invulnerability, ExactRole = true, From = 63.2f, Until = 66.5f },
                 "p1-bash-holmgang" => step with { Job = 0, Action = 0, Move = Move.Invulnerability, ExactRole = true },
-                "p1-opening-mt-rampart" or "p1-final-holy-rampart" => step with { Job = 0, Action = 7531, ExactRole = true },
+                "p1-opening-ot-bulwark" when world.Party.Get(PartyRole.OffTank) is { } off && P1Job(off) != 19 =>
+                    step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true, From = 15f, Until = 18f },
+                "p1-opening-ot-sheltron" => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true, From = 23.5f, Until = 26.5f },
+                "p1-after-flame-sheltron" => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
+                "p1-late-autos-sentinel" when world.Party.Get(PartyRole.OffTank) is { } late && P1Job(late) != 19 =>
+                    step with { Job = 0, Action = 0, Move = P1Job(late) == 21 ? Move.ThrillOfBattle : Move.SecondaryDefense, ExactRole = true },
+                // With Paladin on the axe in the main seat, the opener is at 5–7 s.
+                // Its 90 s Rampart cannot reliably weave in the off-tank's 92–95 s slot.
+                "p1-after-flame-rampart" when world.Party.Get(PartyRole.MainTank) is { } axe && P1Job(axe) == 19 =>
+                    step with { Role = PartyRole.MainTank, ExactRole = true, From = 95f, Until = 102f },
+                "p1-opening-ot-rampart" or "p1-opening-mt-rampart" or "p1-final-holy-rampart" => step with { Job = 0, Action = 7531, ExactRole = true },
                 "p1-bash-bloodwhetting" or "p1-holy2-bloodwhetting" or "p1-late-autos-bloodwhetting" or "p1-final-autos-bloodwhetting" =>
                     step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
                 "p1-late-autos-vengeance" => step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true },
                 _ => step,
             });
         var alternativeMainTank = P1Job(world.Party.Get(PartyRole.MainTank)!) != 21;
-        return P1SupportSteps.Select(step => step.Key switch
+        return steps.Select(step => step.Key switch
         {
             "p1-execution-hallowed" when alternativeMainTank => new("p1-execution-invulnerability",0,0,PartyRole.MainTank,63.2f,66.5f,Move.Invulnerability,ExactRole:true),
             "p1-opening-mt-rampart" or "p1-final-holy-rampart" when alternativeMainTank => step with { Job = 0, Action = 7531, ExactRole = true },
@@ -219,8 +238,11 @@ public sealed partial class DragonsongFight
             "p1-late-autos-vengeance" when alternativeMainTank => step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true },
             "p1-bash-holmgang" => new("p1-bash-hallowed",19,30,PartyRole.OffTank,20.5f,22.4f),
             "p1-execution-hallowed" => new("p1-execution-holmgang",21,43,PartyRole.MainTank,63.2f,66.5f),
-            "p1-ref-benediction" => step with { RecipientRole = PartyRole.MainTank, Until = 75.5f, Recovery = true },
             "p1-ref-excog" => step with { RecipientRole = PartyRole.OffTank },
+            // The axe swings at 77.6 and 92.8 can precede the delayed grants. Keep Sentinel
+            // through the 89.8 swing and let Rampart bridge its expiry on the original recast.
+            "p1-late-autos-sentinel" => step with { From = 74.75f },
+            "p1-after-flame-rampart" => step with { From = 90.75f, Until = 93.5f },
             _ => step,
         }).Concat([
             new("p1-post-holy-sheltron",19,25746,PartyRole.OffTank,60.8f,63),
@@ -306,7 +328,10 @@ public sealed partial class DragonsongFight
         if(!P1PlanClock(world,out now))return [];
         var time=now;
         return p1SupportEntries.Where(e=>ReferenceEquals(e.Owner?.Actor,source)&&P1Eligible(world,e.Owner)&&e.State==P1SupportState.Planned&&
-            time>=e.Step.From&&time<=e.Step.Until&&(e.Step.ReferenceGcd<0||IsNextP1ReferenceGcd(e,time)))
+            time>=e.Step.From&&time<=e.Step.Until&&(e.Step.ReferenceGcd<0||IsNextP1ReferenceGcd(e,time))&&
+            (e.Step.Key != "p1-ref-assize2" || time >= 45.4f || time < 44.87f && world.Party.AllMembers().Any(member =>
+                member is { Dead: false, MaxHealth: > 0 } && P1Job(member) is not (19 or 21 or 32 or 37) &&
+                P1RecoveryRatio(member) < .6m && Vector3.Distance(member.Position, source.Position) <= 15)))
             .OrderBy(e=>P1RecoveryGcdDue(e,time)?0:e.Step.ReferenceGcd>=0?1:2).ThenBy(e=>e.Step.Until).ToArray();
     }
     // Tengentsu and Riddle of Earth are personal. Give Intervention to the other melee
@@ -364,6 +389,13 @@ public sealed partial class DragonsongFight
             metadata.EffectiveRange+source.HitboxRadius+candidate.HitboxRadius)return false;
         if(entry.Step.Axis==P1AxisKind.RaidBuff&&entry.Step.BossBase==0&&
             !P1AxisPartyInRange(world,source,metadata.EffectRange))return false;
+        if (entry.Action == 24299 && entry.State == P1SupportState.Planned &&
+            !world.Party.AllMembers().Any(member => member.IsAlive() && member.Health < .9m * member.MaxHealth &&
+                Vector3.Distance(member.Position, source.Position) <= metadata.EffectRange))
+        {
+            entry.Reason = "Waiting for an injured party member in Ixochole range";
+            return false;
+        }
         target=candidate;return true;
     }
     internal bool TryP1GroundPosition(SimWorld world,SimCharacter source,CombatGroundEffectRule rule,out Vector3 global,P1SupportEntry? entry=null)
@@ -407,7 +439,7 @@ public sealed partial class DragonsongFight
             if(model.Summons.Count>0||model.Resource(pet.Resource)>0||pet.SuppressedResources.Concat(pet.InputBlockedResources).Any(k=>model.Resource(k)>0)||
                 model.Resource("IN_COMBAT")>0&&world.Children.OfType<SimEnemy>().Any(e=>e.IsAlive()&&e.Targetable&&e.SpawnConfig.IsHostile))return P1SupportReadiness.Waiting;
         }
-        if(entry.Action==16545&&!model.Summons.Any(p=>p.PetRow==6&&p.State=="ready")||
+        if((entry.Action is 16543 or 16545)&&!model.Summons.Any(p=>p.PetRow==6&&p.State=="ready")||
             entry.Action is 16537 or 16538&&!model.Summons.Any(p=>p.PetRow is 6 or 15&&p.State=="ready")||
             entry.Action==16546&&!model.Summons.Any(p=>p.PetRow==15&&p.State=="ready"))return P1SupportReadiness.Waiting;
         if(entry.Step.Flow>0&&model.Resource("AETHERFLOW")<entry.Step.Flow&&!(entry.Action==3583&&model.Resource("RECITATION")>0))return P1SupportReadiness.Waiting;
@@ -416,6 +448,11 @@ public sealed partial class DragonsongFight
             var targets=entry.Step.RecipientRole is{} role?new[]{world.Party.Get(role)}:world.Party.AllMembers().Cast<SimCharacter?>().ToArray();
             if(!targets.Any(a=>a is {Dead:false,MaxHealth:>0}&&a.Health/(decimal)a.MaxHealth<.9m))
             {reason="No injured actual recipient";return now>=entry.Step.Until-.1f?P1SupportReadiness.Skip:P1SupportReadiness.Waiting;}
+        }
+        if (entry.Action is 24298 or 24299 && model.Resource("ADDERSGALL") <= 1)
+        {
+            reason = "Wait for Addersgall to recharge without consuming the last stack";
+            return P1SupportReadiness.Waiting;
         }
         return P1SupportReadiness.Ready;
     }
@@ -444,6 +481,49 @@ public sealed partial class DragonsongFight
         {entry.State=reservation.Current()&&!failed()?P1SupportState.Planned:P1SupportState.Missed;entry.Reason="Input rejected/cancelled; no fabricated effect";return;}
         entry.Confirmed=confirmed;entry.Failed=failed;entry.Released=released;P1PlanClock(world,out _);
     }
+    internal readonly record struct P1SageReserve(bool Addersgall, bool Ixochole, bool Physis, bool Holos)
+    {
+        internal bool Holds(uint action) => action switch
+        {
+            24296 or 24298 or 24303 => Addersgall,
+            24299 => Addersgall || Ixochole,
+            24302 => Physis,
+            24310 => Holos,
+            _ => false,
+        };
+    }
+
+    internal P1SageReserve P1SageReservations(SimWorld world, SimCharacter source, CombatJobModelBridge model)
+    {
+        if (P1Job(source) != 40 || !P1PlanClock(world, out var now) || !P1Eligible(world, ActionActorSnapshot.Capture(source)))
+            return default;
+
+        // The source model cancels the recurring timer at zero. Keep one stack plus the
+        // cost of each upcoming sequence that cannot be replenished before its first weave.
+        var reserve = 1;
+        var spends = 0;
+        var ixochole = false;
+        var physis = false;
+        var holos = false;
+        foreach (var entry in p1SupportEntries)
+        {
+            if (entry.Step.Job != 40 || !ReferenceEquals(entry.Owner?.Actor, source) ||
+                entry.State is not (P1SupportState.Planned or P1SupportState.Pending)) continue;
+            var lead = Math.Max(0f, entry.Step.From - now);
+            ixochole |= entry.Action == 24299 && lead <= 30f;
+            physis |= entry.Action == 24302 && lead <= 60f;
+            holos |= entry.Action == 24310;
+            // Sage steps are in pull order. Count only complete 20s ticks, allowing one GCD for input.
+            if (entry.Action is 24298 or 24299)
+            {
+                spends++;
+                var ticks = (int)(Math.Max(0f, lead - 2.5f) / 20f);
+                reserve = Math.Max(reserve, 1 + spends - ticks);
+            }
+        }
+        return new(model.Resource("ADDERSGALL") <= reserve, ixochole, physis, holos);
+    }
+
     internal int P1ReservedAetherflow(SimWorld world,SimCharacter source,CombatJobModelBridge? model=null)
     {
         if(!P1PlanClock(world,out var now)||P1Job(source)!=28)return 0;

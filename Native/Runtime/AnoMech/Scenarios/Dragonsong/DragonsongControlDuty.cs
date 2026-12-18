@@ -33,7 +33,7 @@ public sealed class DragonsongControlDuty : IControlDuty
 
     public bool OwnsCurrentSession => game.Zone == DragonsongZone.Instance;
     // A phase started on its own runs as DragonsongRunFrom; it still reads as the phase that was chosen.
-    public string CurrentPhaseId => game.ActiveScenario is { } active && active.Phase.Zone == DragonsongZone.Instance
+    public string CurrentPhaseId => (game.ActiveScenario ?? game.Opening?.Parameters.Scenario) is { } active && active.Phase.Zone == DragonsongZone.Instance
         ? active is DragonsongRunFrom ? lastPhaseId : Id(active) : "";
 
     public DutyInfo Describe() => new()
@@ -72,18 +72,23 @@ public sealed class DragonsongControlDuty : IControlDuty
         }
         if (scenarios.FirstOrDefault(s => Id(s) == phaseId) is not { } scenario) { completed(new(false, "Unknown Dragonsong phase")); return; }
         if (!OwnsCurrentSession) { completed(new(false, "Enter Dragonsong before starting")); return; }
-        // One phase alone would end its boss on the block's clock; run on from it, HP-gated.
-        var run = scenario as DragonsongRun ?? new DragonsongRunFrom(scenario);
-        run.EnableOpeningCountdown();
-        run.PhaseReached += phase =>
+        // Each retry owns a new script, while the chosen phase, seed and party stay fixed.
+        RunScenarioParams Create()
         {
-            if (game.ActiveScenario == run && !game.GodMode && game.Status == SessionStatus.Running &&
-                DragonsongFight.Of(game.World) != null) progress.Record(phase, seed);
-        };
-        game.StartScenario(new RunScenarioParams(run, NpcControlService.For(game).CreateLocalParty(), 0, 0, seed), error =>
+            var entry = Scenarios.First(s => Id(s) == phaseId);
+            var run = entry as DragonsongRun ?? new DragonsongRunFrom(entry);
+            run.EnableOpeningCountdown();
+            run.PhaseReached += phase =>
+            {
+                if (game.ActiveScenario == run && !game.GodMode && game.Status == SessionStatus.Running &&
+                    DragonsongFight.Of(game.World) != null) progress.Record(phase, seed);
+            };
+            return new(run, NpcControlService.For(game).CreateLocalParty(selectedDsr90: true), 0, 0, seed);
+        }
+        game.SelectPractice(Create, error =>
         {
             if (error == null) lastPhaseId = phaseId;
-            completed(new(error == null, error ?? "Started " + run.DisplayName()));
+            completed(new(error == null, error ?? (game.Opening != null ? "已就位，请在游戏内点击倒计时。" : "Started " + scenario.DisplayName())));
         });
     }
 

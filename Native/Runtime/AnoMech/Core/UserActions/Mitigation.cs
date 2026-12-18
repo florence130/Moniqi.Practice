@@ -27,6 +27,8 @@ public readonly record struct Mitigation(
     public static readonly IReadOnlyDictionary<ushort, Mitigation> ByStatusId = new Dictionary<ushort, Mitigation>
     {
         // Tank role
+        [194]  = new(Damage: 0.20f),   // Shield Wall (Tank LB1)
+        [195]  = new(Damage: 0.40f),   // Stronghold (Tank LB2)
         [1191] = new(Damage: 0.20f),   // Rampart
         [1193] = new(Damage: 0.10f),   // Reprisal (on the enemy)
         [1203] = new(Magic: 0.10f, Physical: 0.05f),   // Addle (on the enemy)

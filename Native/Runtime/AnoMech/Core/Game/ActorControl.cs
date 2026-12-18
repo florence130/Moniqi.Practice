@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Numerics;
 using AnoMech.Core.Native.Interfaces;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -133,6 +133,12 @@ public sealed class ActorControl
     // what it selects is UNVERIFIED, 0 is the more common value.
     public void LoseEffect(ushort statusId, ushort param, GameObjectId source)
         => Send(LoseEffectCategory, statusId, param, source == default ? NoTarget : source.ObjectId);
+
+    public void ReviveFromSpell()
+    {
+        SetMode(CharacterModes.Normal);
+        Send(ReviveCategory);
+    }
 
     // Retail's revive on a wipe reset, all on one tick. 0x3C is seen only there; what it does
     // on its own is UNVERIFIED.

@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Map;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Fru;
+using AnoMech.Core.Native.Implementations;
 using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Training;
@@ -28,7 +30,7 @@ public sealed class TrainingZone : IZone
     public DutyInitData DutyInitData => FruReplayData.DutyInitData;
 }
 
-public sealed class TrainingScenario(int count, byte level = 100, bool movement = false) : IScenario
+public class TrainingScenario(int count, byte level = 100, bool movement = false) : IScenario
 {
     // Retail's striking dummy (BNpcBase 11744, BNpcName 541, recorded on a level-100 dummy).
     private const uint DummyBase = 11744;
@@ -39,19 +41,27 @@ public sealed class TrainingScenario(int count, byte level = 100, bool movement 
         [new(0, 0, 0), new(-2, 0, 0), new(2, 0, 0), new(0, 0, -2), new(0, 0, 2)];
 
     private readonly List<SimEnemy> dummies = [];
+    protected IReadOnlyList<SimEnemy> Dummies => dummies;
+    internal bool OwnsDummy(SimEnemy enemy) => dummies.Contains(enemy);
 
     public static int[] Counts { get; } = [1, 3, 5];
 
     public string Name => movement ? "Movement Dummy" : $"{count} Dummies";
     public IPhase Phase => TrainingZone.Ground;
+    internal bool CloseRange { get; init; }
+    internal bool UsesSelectedProfile { get; init; }
+    // Manual practice has no scripted finish. An empty event queue must not stop the job clock.
+    public bool CanComplete => !UsesSelectedProfile && this is not Training100Scenario;
     public bool SupportsSolo => true;
     public IReadOnlyList<IScenarioAi> AiStrats => [];
 
     public void Run(SimWorld world, int? selectedAi)
     {
         dummies.Clear();
-        foreach (var position in Layout.Take(count))
+        foreach (var layoutPoint in Layout.Take(count))
         {
+            var position = CloseRange && world.Party.Player is { } trainee
+                ? trainee.Position - new Vector3(0, 0, 2.5f) : layoutPoint;
             // Rotation 0 faces south, toward the entrance the player arrives from.
             var dummy = world.SpawnEnemy(new EnemySpawnConfig(DummyBase, NameId: DummyName, Level: level, Targetable: true,
                 Placement: new Placement(position, 0), MaxHealth: DummyHealth));
@@ -81,6 +91,19 @@ public sealed class TrainingScenario(int count, byte level = 100, bool movement 
     }
 }
 
+// The unsynced manual player uses the shared 100/i735 action engine without raid inputs or HP sync.
+internal sealed class Training100Scenario(int count, bool movement) : TrainingScenario(count, 100, movement), ICombatEncounter100
+{
+    internal static bool Supports(uint job, int level) => CombatGear100.Find(job, level) != null;
+    public IReadOnlyList<SimEnemy> DamageTargets => Dummies;
+    public bool CanApplyPartyDamage(SimWorld world, SimCharacter source, SimEnemy target, uint actionId, DamageEventContext acceptedContext) =>
+        actionId != 0 && world.DamageContext == acceptedContext && Dummies.Contains(target) &&
+        target is { IsActive: true, Dead: false, Targetable: true } && source.Proxy is { Exists: true } &&
+        world.Party.Player is { } player && (ReferenceEquals(source, player) ||
+            source is SimEnemy { IsActive: true, SpawnConfig: { IsHostile: false, PetOwnership: { } pet } } &&
+            pet.OwnerEntityId == player.EntityId && world.Children.Contains(source));
+}
+
 public sealed class TrainingControlDuty(Game game) : IControlDuty
 {
     private string lastPhaseId = Id(TrainingScenario.Counts[0]);
@@ -93,6 +116,7 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
         id = "training", name = "木人练习场", available = true, validation = Validation,
         phases = TrainingScenario.Counts.Select(count => new PhaseInfo
             { id = Id(count), name = $"{count} 个木人", available = true, validation = Validation })
+            .Append(new PhaseInfo { id = "close1", name = "近距离木人", available = true, validation = Validation })
             .Append(new PhaseInfo { id = "movement1", name = "移动木人", available = true, validation = Validation }).ToArray()
     };
 
@@ -105,9 +129,14 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
     {
         var movement = phaseId == "movement1";
-        if (!movement && !TrainingScenario.Counts.Any(c => Id(c) == phaseId)) { completed(new(false, "Unknown dummy count")); return; }
+        var close = phaseId == "close1";
+        if (!movement && !close && !TrainingScenario.Counts.Any(c => Id(c) == phaseId)) { completed(new(false, "Unknown dummy count")); return; }
         if (!OwnsCurrentSession) { completed(new(false, "Enter the training ground before starting")); return; }
-        var scenario = new TrainingScenario(movement ? 1 : TrainingScenario.Counts.First(c => Id(c) == phaseId), ClientCombatRuntime.NumericalTrainingLevel, movement);
+        var count = movement || close ? 1 : TrainingScenario.Counts.First(c => Id(c) == phaseId);
+        // One owned-model path for training: default Lv.100 reads the same i735 gear contract as
+        // an explicitly selected profile; the level-90 preset path stays the same owned runtime.
+        TrainingScenario scenario = new TrainingScenario(count, ClientCombatRuntime.NumericalTrainingLevel, movement)
+            { UsesSelectedProfile = true, CloseRange = close };
         game.StartScenario(new RunScenarioParams(scenario, new LocalPartyProvider { Solo = true }, null, 0, seed), error =>
         {
             if (error == null) lastPhaseId = phaseId;
@@ -119,5 +148,5 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
     public void Jump(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed);
 
     private static string Id(int count) => "dummies" + count;
-    private const string Validation = "默认等级不同步；准备阶段可在战斗数据页选择实际装备90／605数值模式，再开始木人记录。";
+    private const string Validation = "默认使用当前 100 级职业的装等 735 基准配装，等级和生命上限不同步。准备阶段也可选 90 级练习配装或实际装备同步 90／605。";
 }

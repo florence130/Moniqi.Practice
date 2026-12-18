@@ -15,6 +15,11 @@ public interface IScenario : IWorldEventListener
     // Its phase — usually `=> TopZone.P5`.
     IPhase Phase { get; }
 
+    // The waiting arena can differ from the first timeline phase. Encounters with
+    // a scripted countdown keep ownership of their casts, target and pull clock.
+    IPhase PreparationPhase => Phase;
+    bool IncludesPullCountdown => false;
+
     bool SupportsSolo => false;
 
     bool CanComplete => true;

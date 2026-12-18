@@ -1,3 +1,5 @@
+using AnoMech.Core.Combat;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -20,11 +22,28 @@ internal sealed class SprintHandler : IUserActionHandler
             if (Plugin.Game?.Player is { } player) Apply(player, SprintDuration);
     }
 
+    // A queued input can be owned before it is released. Only the model's confirmed
+    // status response grants movement. It already handled the action and cooldown.
+    internal static void ApplyConfirmed(SimPlayer player, PlayerAction action, CombatJobModelBridge model, string sequence)
+    {
+        if (action is not { Step: PlayerActionStep.Resolved, ActionType: ActionType.Action, ActionId: SprintActionId } ||
+            model.Faulted || !model.HasConfirmedPlannedInput(sequence) ||
+            !player.IsActive || player.Dead || player.ResurrectionActionLocked || player.Proxy is not { Exists: true, Health: > 0 } ||
+            model.SourceActor.GameObjectId != player.GameObjectId.Id || player.HasStatus(SprintStatusId)) return;
+        Grant(player, SprintDuration);
+    }
+
     public static void Apply(SimCharacter character, float duration)
     {
-        if (!character.IsActive || character.Dead || character.Proxy is not { Exists: true, Health: > 0 }) return;
+        if (!character.IsActive || character.Dead || character.ResurrectionActionLocked || character.Proxy is not { Exists: true, Health: > 0 }) return;
         character.ObserveActionBegin(SprintActionId);
-        character.AddStatus(SprintStatusId, duration, SprintStatusParam);
+        Grant(character, duration);
+    }
+
+    private static void Grant(SimCharacter character, float duration)
+    {
+        // Movement checks use HasStatus(50), which looks up the default source.
+        if (character.AddStatus(SprintStatusId, duration, SprintStatusParam) == null) return;
         if (character is ISimPartyMember member) HostReport.RoleStatus([member.Role], SprintStatusId, duration, SprintStatusParam);
     }
 }

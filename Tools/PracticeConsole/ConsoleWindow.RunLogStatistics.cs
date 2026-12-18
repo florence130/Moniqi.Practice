@@ -141,6 +141,7 @@ namespace Moniqi.Desktop
 
         private string LogRating(LastRunRow row)
         {
+            if (!historyLoaded) LoadLogHistory();
             var run = displayedRun;
             if (row == null) return "Logs · 缺少该席结算";
             if (!ValidSeconds(run.seconds)) return "Logs · 无有效战斗时长";

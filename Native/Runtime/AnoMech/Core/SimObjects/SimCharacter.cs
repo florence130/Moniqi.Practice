@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Motion;
 using AnoMech.Core.Native.Interfaces;
@@ -33,6 +34,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal void ObserveActionBegin(uint actionId) => ActionBegan?.Invoke(actionId);
 
     private protected CharacterMotion Motion { get; }
+    internal SimulatedMotion? SimulatedWalk => Motion as SimulatedMotion;
 
     internal SimCast Casting { get; }
 
@@ -58,6 +60,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     {
         statusList.Update(deltaSeconds);
         FlushStatusList();
+        ResurrectionOffer?.Tick();
         Casting.Tick(deltaSeconds);
         Motion.Tick(deltaSeconds, new MotionGates(this.IsAlive(), MovementLocked, AnimationLock || CastMovePauseRemaining > 0,
             LimitSprintSpeed && !HasStatus(50) ? AnoMech.Core.Game.Ai.AiManager.RunSpeed : float.PositiveInfinity));
@@ -202,9 +205,11 @@ public abstract class SimCharacter : ISimObject, IPositioned
     {
         if (IsForcedMoving || NeedsCastTravel || ClientPosition is not { } displayed) return false;
         if (PlannedDepartureAt is { } departure && departure <= now + Combat.CombatDsrLeyLinesRules.ApplicationDelay) return false;
-        return this is not SimPartyNpc || stationaryOrigin is { } origin && stationarySeconds >= ModelSync.SendInterval &&
-            Vector3.DistanceSquared(displayed, origin) <= .0025f;
+        return this is not SimPartyNpc || HasStationarySample(displayed);
     }
+
+    internal bool HasStationarySample(Vector3 displayed) => stationaryOrigin is { } origin &&
+        stationarySeconds >= ModelSync.SendInterval && Vector3.DistanceSquared(displayed, origin) <= .0025f;
 
     internal bool ReadyForStationaryCast(float now, float castSeconds)
     {
@@ -221,9 +226,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
             CastMovePauseRemaining = stationary;
             return true;
         }
-        return (Vector3.DistanceSquared(displayed, Position) <= .0025f ||
-            stationarySeconds >= ModelSync.SendInterval && stationaryOrigin.HasValue &&
-            Vector3.DistanceSquared(displayed, stationaryOrigin.Value) <= .0025f);
+        return Vector3.DistanceSquared(displayed, Position) <= .0025f || HasStationarySample(displayed);
     }
 
     internal bool TryPauseNavigationForCast(float now, float castSeconds)
@@ -292,6 +295,12 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // A mechanic's snap, which a remote player's own client has to make; SetPosition is the
     // engine-side one. Replay and sim: ActorSetPos.
     public void TeleportTo(Placement placement) => Force(new ForcedMove.Teleport(placement));
+
+    internal void MoveBySkill(Placement landing, uint action)
+    {
+        if (ForcedMove.Skill.Frames(action).Length > 0)
+            Force(new ForcedMove.Skill(landing, action), keepInPractice: true);
+    }
 
     // Replay (UMAD P1 Confusion): the confused player's own movement, nothing that names the
     // target. Live, never in a replay: forced-move end + follow {target, 1} to the confused player
@@ -473,16 +482,17 @@ public abstract class SimCharacter : ISimObject, IPositioned
         else chara.ReceiveStatusList(slots, health, mana, shield);
     }
 
-    private object? vitalOwner;private Action? retireVitals;
+    private object? vitalOwner;private Action? retireVitals;private uint? vitalBaselineMaxHealth;
     internal void SetVitalOwner(object owner,Action retire){if(vitalOwner!=null&&!ReferenceEquals(vitalOwner,owner))throw new InvalidOperationException("Another vital lease owns this actor.");vitalOwner=owner;retireVitals=retire;}
-    internal void ClearVitalOwner(object owner){if(ReferenceEquals(vitalOwner,owner)){vitalOwner=null;retireVitals=null;}}
+    internal void ClearVitalOwner(object owner){if(ReferenceEquals(vitalOwner,owner)){vitalOwner=null;retireVitals=null;vitalBaselineMaxHealth=null;}}
     private readonly Dictionary<object,Action> lifeCleanups=[];
     internal void RegisterLifeCleanup(object owner,Action cleanup){if(!lifeCleanups.TryAdd(owner,cleanup))throw new InvalidOperationException("Life cleanup owner already registered");}
     internal void UnregisterLifeCleanup(object owner)=>lifeCleanups.Remove(owner);
-    private void EndVitalOwner(){foreach(var cleanup in lifeCleanups.Values.ToArray())cleanup();retireVitals?.Invoke();}
+    private void EndVitalOwner(){foreach(var cleanup in lifeCleanups.Values.ToArray())cleanup();retireVitals?.Invoke();vitalBaselineMaxHealth=null;}
     internal void ApplyVitalWrite(CombatVitalWrite write)
     {
         if(Proxy is not{Exists:true} proxy||proxy.EntityId!=write.Identity.EntityId||proxy.GameObjectId.Id!=write.Identity.GameObjectId||proxy.Health!=write.ExpectedHealth||proxy.MaxHealth!=write.ExpectedMaximum)throw new InvalidOperationException("Vital compare-and-swap owner changed.");
+        vitalBaselineMaxHealth=write.Release?null:write.BaselineMaximum;
         SendStatusList(write.Health,proxy.Mana,write);
     }
     private object? exactShieldOwner;
@@ -499,6 +509,19 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     public uint Health => Proxy?.Health ?? 0;
     public uint MaxHealth => Proxy?.MaxHealth ?? 0;
+    internal uint BaseMaxHealth => vitalBaselineMaxHealth is > 0 and var baseline ? baseline : MaxHealth;
+
+    // Publish the HP cost with the new status. This is neither damage nor healing and consumes no shields.
+    internal void ApplySuperbolideCost()
+    {
+        if (this is not ISimPartyMember || Dead || Proxy is not { Exists: true, ClassJob: 37, Health: > 0, MaxHealth: > 0 } actor)
+            throw new InvalidOperationException("Superbolide requires its living Gunbreaker.");
+        var maximum = actor.MaxHealth;
+        var health = Math.Min(actor.Health, maximum - maximum / 2);
+        SendStatusList(health, actor.Mana);
+        if (!ReferenceEquals(Proxy, actor) || !actor.Exists || actor.Health != health || actor.MaxHealth != maximum)
+            throw new InvalidOperationException("Superbolide HP readback failed.");
+    }
 
     public uint ApplyDamage(uint amount, uint actionId, string? explanation = null, SimCharacter? source = null, Guid? executionId = null)
     {
@@ -523,7 +546,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
         {
             hostile.ObservePartyDamage(context, world.Events.Elapsed, before, remaining);
             world.SimEvents.Meter.Add((int)partySource.Role, partyProxy.ClassJob, source is SimPlayer,
-                AnoMech.Core.UserActions.LimitBreakHandler.IsMeleeThree(actionId) || AnoMech.Core.UserActions.LimitBreakHandler.RangedDamage(actionId).Damage > 0,
+                AnoMech.Core.UserActions.LimitBreakHandler.IsDamageLimitBreak(actionId),
                 taken, world.Events.Elapsed, actionId, chara.EntityId);
         }
         SimEvents?.Raise(new DamageApplied(executionId, actionId, sourceIdentity, identity, before, remaining, taken, statuses, context));
@@ -601,7 +624,19 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // A status's Lock* flags don't stop anyone client-side: the local player only through the
     // server's conditions (SimPlayer), doppels not at all, so the sheet is read here.
     public bool MovementLocked => !PracticeProtected && AnyActiveStatusRow(row => row.LockMovement || row.LockControl);
-    public bool ActionsLocked => !PracticeProtected && AnyActiveStatusRow(row => row.LockActions || row.LockControl);
+    internal CombatResurrectionOffer? ResurrectionOffer { get; set; }
+    internal long? DeclinedAutoRaiseLife { get; set; }
+    internal bool ResurrectionPending => ResurrectionOffer != null;
+    internal bool DecideResurrection(bool accept) => ResurrectionOffer?.Decide(accept) == true;
+    // Room, party and local combat models can bind the same character through separate transports.
+    internal List<OwnedWorldCombatTransport.ResurrectionWindow> ResurrectionWindows { get; } = [];
+    internal long? ConfirmedResurrectionLife { get; set; }
+    internal long? SpellResurrectionLife { get; private set; }
+    internal SimStatus? ResurrectionProtection { get; set; }
+    internal float RemoteResurrectionProtectionUntil { get; set; }
+    internal bool ResurrectionActionLocked => !Dead && (ResurrectionProtection is { IsActive: true } ||
+        RemoteResurrectionProtectionUntil > 0 && Plugin.Game?.World.Events.Elapsed < RemoteResurrectionProtectionUntil);
+    public bool ActionsLocked => ResurrectionActionLocked || !PracticeProtected && AnyActiveStatusRow(row => row.LockActions || row.LockControl);
 
     private static bool IsControlStatus(ushort id)
         => Natives.Data.Status(id) is { } row && (row.LockMovement || row.LockActions || row.LockControl);
@@ -648,10 +683,21 @@ public abstract class SimCharacter : ISimObject, IPositioned
         return true;
     }
 
+    protected bool GoDownWithTimeline(ushort timelineId)
+    {
+        if (!MarkDead()) return false;
+        SetTargetable(false);
+        EndStatuses(StatusLossReason.Died);
+        SendStatusList(0, 0);
+        PlayActionTimeline(timelineId);
+        return true;
+    }
+
     // Split from PlayDeath for a death the client animates later than the server records it.
     protected bool MarkDead()
     {
         if (Dead) return false;
+        RemoteResurrectionProtectionUntil = 0;
         LastDeathStatuses = ActiveStatuses.Select(s => s.StatusId).ToArray();
         Dead = true;
         if (SimEvents?.Raidboss is { Enabled: true } log) log.Death(this);
@@ -670,22 +716,33 @@ public abstract class SimCharacter : ISimObject, IPositioned
         SendStatusList(0, 0);
     }
 
-    internal void AcceptOwnedNpcResurrection(long deathRevision, uint health, uint mana)
+    internal void AcceptOwnedResurrection(long deathRevision, uint health, uint mana)
     {
-        if (this is not SimPartyNpc || !Dead || LifeRevision != deathRevision || Proxy is not { Exists: true, Health: 0 } native || health == 0 || health > native.MaxHealth || mana > native.MaxMana)
-            throw new InvalidOperationException("Resurrection requires its exact owned NPC death instance and bounded accepted HP/MP");
+        if (this is not (SimPartyNpc or SimPlayer or SimNetworkPuppet) || !Dead || LifeRevision != deathRevision || Proxy is not { Exists: true, Health: 0 } native || health == 0 || health > native.MaxHealth || mana > native.MaxMana)
+            throw new InvalidOperationException("Resurrection requires its exact owned party death instance and bounded accepted HP/MP");
         Dead = false;
         LifeRevision++;
-        ActorControl.SetMode(CharacterModes.Normal);
+        SpellResurrectionLife = LifeRevision;
+        ActorControl.ReviveFromSpell();
         SendStatusList(health, mana);
     }
+
+    // Host packets already carried the animation and will supply the exact HP, MP and statuses.
+    internal void MirrorNetworkResurrection()
+    {
+        if (!Dead) return;
+        ResurrectionOffer?.Dispose();
+        Dead = false;
+        LifeRevision++;
+        LastDeathStatuses = [];
+    }
+
+    internal void ReviveFromLimitBreak() => Revive();
 
     protected void Revive()
     {
         if (!Dead) return;
-        Dead = false;
-        LifeRevision++;
-        LastDeathStatuses = [];
+        MirrorNetworkResurrection();
         ActorControl.Revive();
         if (Proxy is { } chara) SendStatusList(chara.MaxHealth, chara.MaxMana);
     }
@@ -694,6 +751,9 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal virtual void ClearRunState()
     {
         LastDeathStatuses = [];
+        RemoteResurrectionProtectionUntil = 0;
+        ResurrectionWindows.Clear();
+        ConfirmedResurrectionLife = SpellResurrectionLife = null;
         LimitSprintSpeed = false;
         PlannedDepartureAt = null;
         ClearCastMove();
@@ -704,7 +764,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
         confusedChaseHold = 0f;
         Motion.Clear();
         if (Dead) Revive();
-        else if (Proxy is { } chara) SendStatusList(chara.MaxHealth, chara.MaxMana);
+        else if (Proxy is { Exists: true } chara) SendStatusList(chara.MaxHealth, chara.MaxMana);
     }
 
     private ActorControl? actorControl;

@@ -15,6 +15,7 @@ public sealed class FruJointEntryTests
         internal readonly FakeGame Fake = FakeGame.Install();
         internal readonly Game Game = new();
         internal readonly TraceLog Log;
+        internal readonly float Opening;
         internal readonly FruEncounterScenario Scenario = FruEncounterScenario.FromStage(EdenPhase.Both);
         internal SimWorld World => Game.World;
         internal SimEnemy Usurper => Enemy(EdenActor.JointUsurper);
@@ -34,6 +35,7 @@ public sealed class FruJointEntryTests
             Step(.08f);
             if (!recordedInputs)
                 foreach (var npc in World.Party.AllMembers().OfType<SimPartyNpc>()) npc.AiEnabled = false;
+            Opening = FruTestPull.FinishCountdown(Fake, Game, Scenario);
         }
 
         private SimEnemy Enemy(EdenActor actor) => World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == (uint)actor);
@@ -151,11 +153,11 @@ public sealed class FruJointEntryTests
             Assert.That(Vector3.Distance(scholar.Position, dark.Position), Is.GreaterThan(5f + dark.HitboxRadius));
 
             List<(float At, uint Target)> hits = [];
-            pull.Game.EdenParty!.ObserveSettlement = hit =>
+            FruPartyCombat.Of(pull.Game)!.ObserveSettlement = hit =>
             {
                 if (hit.SourceEntityId == scholar.EntityId && hit.ActionId == 25866 && hit.State == "applied" &&
                     hit.HealthAfter < hit.HealthBefore && hit.HealthBefore - hit.HealthAfter == hit.AppliedDelta)
-                    hits.Add((pull.Game.Events.Elapsed, hit.TargetEntityId));
+                    hits.Add((pull.Game.Events.Elapsed - pull.Opening, hit.TargetEntityId));
             };
             pull.Step(1.4f); // At the first recorded input, before the HP writes.
             foreach (var boss in new[] { ice, dark })
@@ -222,10 +224,15 @@ public sealed class FruJointEntryTests
         Assert.That(pull.Scenario.OnNpcProvokeReleased(knight, dark, context with { Generation = context.Generation - 1 }, execution, 17), Is.False);
         var decoy = pull.World.SpawnEnemy(new((uint)EdenActor.JointOracle, Level: 100, Targetable: true))!;
         Assert.That(pull.Scenario.OnNpcProvokeReleased(knight, ActionActorSnapshot.Capture(decoy), context, execution, 17), Is.False);
+        Assert.That(PartyEnmity.Seats(pull.World, decoy), Is.Empty);
+        Assert.That(PartyEnmity.Seats(pull.World, first)[0], Is.EqualTo(0));
+        Assert.That(PartyEnmity.Seats(pull.World, second)[0], Is.EqualTo(1));
         Assert.That(pull.Scenario.OnNpcProvokeReleased(knight, dark, context, execution, 17), Is.True);
         Assert.That(pull.Scenario.OnNpcProvokeReleased(knight, ice, context, execution, 18), Is.False);
         Assert.That(pull.Scenario.OnNpcProvokeReleased(paladin, dark, context, Guid.NewGuid(), 17), Is.False);
         Assert.That(pull.Scenario.OnNpcProvokeReleased(paladin, ice, context, Guid.NewGuid(), 18), Is.True);
+        Assert.That(PartyEnmity.Seats(pull.World, first)[0], Is.EqualTo(1));
+        Assert.That(PartyEnmity.Seats(pull.World, second)[0], Is.EqualTo(0));
         int start = pull.Fake.BattleCharas.ActionEffects.Count;
         pull.Step(2.5f);
         var swings = pull.Fake.BattleCharas.ActionEffects.Skip(start).Where(p => p.Effect.ActionId is 40177 or 40178).ToArray();
@@ -240,7 +247,7 @@ public sealed class FruJointEntryTests
     {
         using var pull = new Pull(recordedInputs: false);
         pull.Step(26.2f);
-        var party = pull.Game.EdenParty!;
+        var party = FruPartyCombat.Of(pull.Game)!;
         var player = pull.World.Party.Player!;
         party.DragoonAiActive = true;
         var ice = pull.Usurper;
@@ -303,10 +310,14 @@ public sealed class FruJointEntryTests
         Assert.That(Cue("46", "flags=0x100004"), Is.True);
         Assert.That(Cue("47", "flags=0x20001"), Is.False);
         pull.Step(17f);
-        Assert.That(Cue("47", "flags=0x20001"), Is.True);
+        Assert.That(Cue("47", "flags=0x20001"), Is.False);
+        Assert.That(first.IsActive && second.IsActive, Is.True);
         var reveal = pull.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == (uint)EdenActor.Pandora);
         Assert.That(reveal.Targetable, Is.False);
-        pull.Step(37.5f);
+        pull.Step(29f);
+        Assert.That(Cue("47", "flags=0x20001"), Is.True);
+        Assert.That(reveal.Targetable, Is.False);
+        pull.Step(8.5f);
         Assert.That(pull.Scenario.DamageTargets.Single(), Is.SameAs(reveal));
         Assert.That(pull.Scenario.CombatPhase, Is.EqualTo(EdenPhase.Pandora));
         Assert.That(first.IsActive, Is.False);
@@ -329,7 +340,7 @@ public sealed class FruJointEntryTests
         Assert.That(original.IsActive && original.Dead, Is.True);
         var next = FruEncounterScenario.FromStage(EdenPhase.Both);
         pull.Game.StartScenario(next.CreateRun(1077));
-        pull.Step(.08f);
+        FruTestPull.FinishCountdown(pull.Fake, pull.Game, next);
         var live = next.DamageTargets.Single();
         Assert.That(live.BNpcBaseId, Is.EqualTo((uint)EdenActor.JointUsurper));
         Assert.That(live, Is.Not.SameAs(original));

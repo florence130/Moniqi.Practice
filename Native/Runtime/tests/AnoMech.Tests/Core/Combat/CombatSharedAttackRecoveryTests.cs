@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Tests;
@@ -20,7 +21,13 @@ public sealed partial class CombatJobModelBridgeTests
             model.Advance(3, false);
         }
         Assert.That(model.Resource("FUKA"), Is.EqualTo(1));
+        // Enhanced Fuka is delivered on the hit, not by a separate pre-impact marker.
         var kasha = observed.Emitted.Single(e => e.ActionId == 7482);
+        Assert.That(kasha.SourceSequence, Is.EqualTo(913));
+        var marker = kasha.Targets!.Single().Effects!.Last();
+        Assert.That(marker.Type, Is.EqualTo(ActionEffectEntry.ActionMarkerType));
+        Assert.That(marker.Value, Is.EqualTo(7482));
+        Assert.That(kasha.Targets!.Single().Effects!.Select(e => e.Type), Is.EqualTo(new byte[] { 0x03, 0x0F, ActionEffectEntry.ActionMarkerType }));
         Assert.That(kasha.Targets!.Single().Effects!.Any(e => e.Type == 0x0F && e.Param0 == 243 && e.Param4 == 0x80 && e.Value == 1299), Is.True);
         Assert.That(observed.Emitted.Where(e => e.ActionId != 7482).SelectMany(e => e.Targets ?? [])
             .SelectMany(t => t.Effects ?? []).Any(e => e.Type == 0x0F && e.Value == 1299), Is.False);

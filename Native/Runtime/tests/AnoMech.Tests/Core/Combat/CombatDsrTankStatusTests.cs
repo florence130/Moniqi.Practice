@@ -109,6 +109,37 @@ public sealed class CombatDsrTankStatusTests
         Assert.That(enemies[0].FindStatus(1195, actor.GameObjectId), Is.Null);
     }
 
+    [TestCase("VPR", 16.4f, 19.458f, 24.49f)]
+    [TestCase("NIN", 21.7f, 24.49f, 29.522f)]
+    public void BrightwingHelperUsesOnlyConfirmedPrisonFeint(string job, float press, float first, float second)
+    {
+        var model = Model(job, selection: null, dsrRole: true);
+        model.BossModWindow = new(Phase: "P1.5");
+        var enemies = game.World.Children.OfType<SimEnemy>().Where(e => e.Targetable && e.IsAlive()).Take(2).ToArray();
+        var boss = enemies[0];
+        var helper = enemies[1];
+        var fight = (DragonsongFight)DragonsongNumbers.For("P1.5")!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var wing = fight.Hit(DragonsongActions.Brightwing, helper)!.Value;
+        var patient = game.World.Party.Get(PartyRole.RegenHealer)!;
+        uint Quote() => IncomingDamage.Taken(patient, wing, DamageKind.Magic, new Rng(4025), true,
+            ((IDutyNumbers)fight).EnemyDebuffs(helper), includeShields: false, numbers: fight);
+        var bare = Quote();
+        Assert.That(owned.TryBind(boss, out var target), Is.True);
+        Assert.That(model.Press("FEINT", "prison", [target!], false, true), Is.True, model.Failure);
+        Assert.That(Quote(), Is.EqualTo(bare));
+        Assert.That(model.CompleteInput("prison"), Is.True);
+        fight.ConfirmPlannedAction(actor, DragonsongFight.Move.Feint, boss);
+        Step(model, first - press);
+        Assert.That(boss.FindStatus(1195, actor.GameObjectId), Is.Not.Null);
+        Assert.That(helper.FindStatus(1195, actor.GameObjectId), Is.Null);
+        Assert.That(Quote(), Is.EqualTo(bare * .95f).Within(1));
+        Step(model, second - first);
+        Assert.That(Quote(), Is.EqualTo(bare * .95f).Within(1));
+        Step(model, 11f - (second - press));
+        Assert.That(Quote(), Is.EqualTo(bare));
+    }
+
     [Test]
     public void FurtherRuinRequiresEnergyDrainConfirmationAndIsConsumedByRuinIV()
     {
@@ -137,7 +168,10 @@ public sealed class CombatDsrTankStatusTests
         Assert.That(Has(status),Is.False,"A predicted source resource must not become native mitigation before input confirmation.");
         Assert.That(PlumeQuote(),Is.EqualTo(bare));
         Assert.That(model.CompleteInput("tank"),Is.True,model.Failure);Step(model,.6);
-        Assert.That(Has(status),Is.True);Assert.That(Has(2680),Is.False,"No guessed Stem the Tide shield.");
+        Assert.That(Has(status),Is.True);
+        var expectsShield=action=="BLOODWHETTING";
+        Assert.That(Has(2680),Is.EqualTo(expectsShield));
+        Assert.That(owned.HasConfirmedShield(source,source,2680,0),Is.EqualTo(expectsShield));
         Assert.That(Resource(model,resource).GetProperty("remaining").GetDouble(),Is.EqualTo(duration+delay-.7).Within(.001));
         Assert.That(model.ConfirmedGrants().Any(g=>g.StatusId==status&&g.SourceKey==resource&&g.Sequence=="tank"),Is.True);
         Assert.That(PlumeQuote(),Is.EqualTo(bare*firstMultiplier).Within(2));

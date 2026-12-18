@@ -60,7 +60,7 @@ public sealed partial class CombatJobModelBridge
             !transport.TryRead(source,out var owner,out _)||owner is not{Alive:true}||!transport.TryRead(recipient,out var target,out _)||target==null)
             throw new InvalidOperationException("Leg Sweep application lost its exact accepted owner, action or target.");
         var native=localPlayer?nativeSequences[origin]:(ushort)0;
-        var global=transport.Emit(source,new(7863,ActionType.Action,0,7863,0,0,owner.Rotation,owner.Position,
+        var global=EmitInputEffect(origin, source,new(7863,ActionType.Action,0,7863,0,0,owner.Rotation,owner.Position,
             AnimationTarget:new GameObjectId{Id=recipient.GameObjectId},Targets:[new(new GameObjectId{Id=recipient.GameObjectId},[ActionEffectEntry.ActionMarker(7863)])],SourceSequence:native));
         if(global==0)throw new InvalidOperationException("Leg Sweep original native response was not emitted.");
         var applied=((ICombatMeleeControlTransport)transport).ApplyConfirmedLegSweep(source,recipient,Guid.NewGuid(),global,out var reason);

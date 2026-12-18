@@ -48,9 +48,16 @@ public sealed partial class ClientCombatRuntime
             throw new InvalidOperationException("Encounter feedback cannot rewind or invent elapsed source time.");
         incomingModelWorldTimes[model] = worldTime;
         dragonsongCombat?.CancelUnavailable(game.World);
-        if (elapsed > 0) model.Advance(elapsed, !AnoMech.Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World));
         foreach (var (actor, candidate) in liveJobModels)
-            if (ReferenceEquals(candidate, model)) { SynchronizeNpcModelMana(actor, model); break; }
+        {
+            if (!ReferenceEquals(candidate, model)) continue;
+            if (elapsed > 0) AdvanceNpcClock(actor, model, elapsed);
+            SynchronizeNpcModelMana(actor, model);
+            return;
+        }
+        if (elapsed > 0) model.Advance(elapsed,
+            !(ReferenceEquals(model, playerModel) && playerModelActor?.ResurrectionActionLocked == true) &&
+            !AnoMech.Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World));
     }
 
     private static void SynchronizeNpcModelMana(SimPartyNpc actor, CombatJobModelBridge model)

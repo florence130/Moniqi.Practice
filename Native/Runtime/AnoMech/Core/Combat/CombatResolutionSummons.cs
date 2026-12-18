@@ -7,7 +7,10 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.Game;
 using AnoMech.Core.SimObjects;
 namespace AnoMech.Core.Combat;
-public sealed record CombatJobSummonInstance(Guid ModelLifetime,string Sequence,long Revision,CombatTimedSummonRule Rule,int Level,double SourceClock,double? Remaining,CombatActorToken? Target);
+public sealed record CombatJobSummonInstance(Guid ModelLifetime,string Sequence,long Revision,CombatTimedSummonRule Rule,int Level,double SourceClock,double? Remaining,CombatActorToken? Target)
+{
+    internal bool ShadowstrideStarted { get; init; }
+}
 public sealed record CombatSummonView(Guid ModelLifetime,string Sequence,long Revision,string Resource,uint PetRow,uint ModelCharaId,CombatActorToken? Pawn,string State,string Reason);
 public interface ICombatSummonTransport
 {
@@ -39,19 +42,27 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
         return context.OwnerEntityId == owner.EntityId && listed == true && context.LookupPet == pet;
     }
 
+    // An inn summon precedes the model lifetime: no in-run Carbuncle spell will have
+    // registered it. Snapshot only a unique verified native Buddy before the first demi.
+    internal void ObserveEntryCarbuncle(CombatActorToken owner)
+    {
+        if (!ObserveRegisteredSummonerPet || enteredCarbuncle != null || !Ready || !IsFrameworkThread ||
+            !TryRead(owner, out var actor, out _) || actor is not { LocalPlayer: true, Alive: true, PartyMember: true } ||
+            Get(owner).Proxy.ClassJob != 27 || Natives.BattleCharas is not ICombatPetRegistry registry ||
+            registry.ReadOwnedPets(owner.EntityId) is not [var only] || !RegisteredCarbuncle(owner, only)) return;
+        enteredCarbuncle = only;
+    }
+
     private readonly Dictionary<CombatActorToken,SummonSlot> summonedPawns=[];
     private readonly HashSet<SummonKey> retiredSummons=[];
     private readonly List<(CombatActorToken Owner,SimEnemy Pawn)> retiringSummonPawns=[];
-    public int PendingSummonRetirements=>(Natives.BattleCharas as ICombatPetRetirement)?.PendingPetRetirements??retiringSummonPawns.Count(p=>p.Pawn.IsActive);
-    internal const string EdenScholarPets100 = "fru-100-sch-eos-seraph-v1";
-    internal string? ScholarPetProfile { get; init; }
-    internal const string EdenQueen100 = "fru-100-mch-automaton-queen-v1";
-    internal string? QueenProfile { get; init; }
-    internal bool EdenSummoner { get; init; }
+    public int PendingSummonRetirements=>Natives.BattleCharas?.PetRetirement?.PendingPetRetirements??retiringSummonPawns.Count(p=>p.Pawn.IsActive);
     private bool SupportsPet(CombatJobSummonInstance summon) => summon.Level == 90 ||
-        EdenSummoner && summon.Level == 100 && summon.Rule.JobId == 27 && summon.Rule.PetRow is (10 or 14 or 23 or 30 or 31 or 32 or 46) ||
-        QueenProfile == EdenQueen100 && summon.Level == 100 && (summon.Rule.JobId, summon.Rule.Resource, summon.Rule.PetRow) == (31u, "QUEEN", 18u) ||
-        ScholarPetProfile == EdenScholarPets100 && summon.Level == 100 && summon.Rule.JobId == 28 &&
+        summon.Level == 100 && summon.Rule is { Job: "DRK", JobId: 32, Resource: "ESTEEM_TRACKER", PetRow: 17,
+            ModelCharaId: 2621, BNpcBaseId: 10489, NameId: 8229 } ||
+        UsesLevel100Rules && summon.Level == 100 && summon.Rule.JobId == 27 && summon.Rule.PetRow is (10 or 14 or 23 or 30 or 31 or 32 or 46) ||
+        UsesLevel100Rules && summon.Level == 100 && (summon.Rule.JobId, summon.Rule.Resource, summon.Rule.PetRow) == (31u, "QUEEN", 18u) ||
+        UsesLevel100Rules && summon.Level == 100 && summon.Rule.JobId == 28 &&
         (summon.Rule.Resource, summon.Rule.PetRow) is ("MONIQI_PERSISTENT_EOS", 6) or ("SERAPH_SUMMON_TIMER", 15);
     private const double SummonNativeReadyDeadline=5;
     public void SynchronizeSummons(CombatActorToken owner,Guid modelLifetime,IReadOnlyList<CombatJobSummonInstance> summons)
@@ -79,11 +90,13 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
         }
         if(slot.Pawn==null&&slot.State=="pending")
         {
-            if((Natives.BattleCharas as ICombatPetRetirement)?.HasPendingPetOwner(owner.EntityId)==true||retiringSummonPawns.Any(p=>p.Owner==owner&&p.Pawn.IsActive)){slot.Reason="Waiting for the previous reserved pet spawn to retire safely.";return;}
+            if(Natives.BattleCharas?.PetRetirement?.HasPendingPetOwner(owner.EntityId)==true||retiringSummonPawns.Any(p=>p.Owner==owner&&p.Pawn.IsActive)){slot.Reason="Waiting for the previous reserved pet spawn to retire safely.";return;}
             if(Get(owner).Proxy.ClassJob!=rule.JobId||!SupportsPet(state)||Natives.BattleCharas is not ICombatPetRegistry registry||registry.ReadOwnedPets(owner.EntityId) is not{} prior)
-            {RetireSummon(slot,"unsupported",ScholarPetProfile == EdenScholarPets100 ? "Eden scholar pet registry/provider identity is unavailable." : "Native level90 pet registry/provider identity is unavailable.");return;}
+            {RetireSummon(slot,"unsupported",UsesLevel100Rules ? "Level 100 pet registry/provider identity is unavailable." : "Native level90 pet registry/provider identity is unavailable.");return;}
+            if (actor.LocalPlayer && rule.JobId == 27 && enteredCarbuncle == null && prior.Count == 1)
+                ObserveEntryCarbuncle(owner);
             if (prior is [var existing] && actor.LocalPlayer && rule.JobId == 27 && RegisteredCarbuncle(owner, existing) &&
-                (rule.PetRow == 23 || (rule.PetRow is 10 or 14 or 30 or 31 or 32 || EdenSummoner && rule.PetRow == 46) && enteredCarbuncle == existing))
+                (rule.PetRow == 23 || (rule.PetRow is 10 or 14 or 30 or 31 or 32 || UsesLevel100Rules && rule.PetRow == 46) && enteredCarbuncle == existing))
             {
                 if (rule.PetRow == 23)
                 {
@@ -95,7 +108,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
             }
             else if(prior.Count>0){RetireSummon(slot,"unsupported","An existing native pet belongs to this owner; it will not be adopted, replaced or despawned.");return;}
             var spawn=new EnemySpawnConfig(rule.BNpcBaseId,NameId:rule.NameId,Level:(byte)state.Level,Targetable:false,EnemyList:EnemyListMode.Never,
-                Placement:new(world.Coordinates.ToLocal(actor.Position),actor.Rotation),ModelCharaId:rule.ModelCharaId,IsHostile:false,
+                Placement:new(SummonSpawnPosition(actor, rule),actor.Rotation),ModelCharaId:rule.ModelCharaId,IsHostile:false,
                 MaxHealth:actor.MaxHealth,InitialHealth:actor.MaxHealth,PetOwnership:new(owner.EntityId,rule.PetRow));
             slot.Pawn=world.SpawnEnemy(spawn);
             if(slot.Pawn==null){RetireSummon(slot,"unsupported","Native pet spawn was rejected; no substitute actor was used.");return;}
@@ -113,15 +126,13 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
             Natives.BattleCharas is not ICombatPetRegistry currentRegistry||currentRegistry.ReadOwnedPets(owner.EntityId) is not{} pets||!ExpectedSummonCensus(pets, native, actor.LocalPlayer, owner, rule)||Get(owner).Proxy.ClassJob!=rule.JobId||!TryBind(pawn,out var token))
         {RetireSummon(slot,"unsupported","Owned pet owner/subkind/model/slot readback changed; no foreign actor was modified.");return;}
         slot.Token=token;slot.State="ready";slot.Reason="Owned native Pet pawn and exact owner/model identity read back.";
-        if(rule.FollowTarget&&state.Target is{} target&&TryRead(target,out var enemy,out _)&&enemy is{Alive:true,Hostile:true,Targetable:true})
-            pawn.MoveTo(world.Coordinates.ToLocal(enemy.Position));
-        else pawn.StopMoving();
+        PositionSummon(pawn, state);
     }
     private bool ExpectedSummonCensus(IReadOnlyList<CombatPetIdentity> pets, CombatPetIdentity pawn,
         bool localPlayer, CombatActorToken owner, CombatTimedSummonRule rule)
     {
         if (pets is [var only]) return only == pawn;
-        return localPlayer && rule.JobId == 27 && (rule.PetRow is 10 or 14 or 30 or 31 or 32 || EdenSummoner && rule.PetRow == 46) && pets.Count == 2 &&
+        return localPlayer && rule.JobId == 27 && (rule.PetRow is 10 or 14 or 30 or 31 or 32 || UsesLevel100Rules && rule.PetRow == 46) && pets.Count == 2 &&
             enteredCarbuncle is { } original && original.EntityId != pawn.EntityId &&
             pets.Contains(pawn) && pets.Contains(original) && RegisteredCarbuncle(owner, original);
     }
@@ -136,7 +147,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
                 identity.EntityId==pawn.ExpectedPacketEntityId)pawn.Despawn();
             else
             {
-                if(pawn.Proxy is{} foreign&&Natives.BattleCharas is ICombatPetRetirement retirement)
+                if(pawn.Proxy is{} foreign&&Natives.BattleCharas?.PetRetirement is { } retirement)
                 {
                     retirement.RetirePendingPet(new(foreign.Slot,pawn.ExpectedPacketEntityId,slot.Key.Owner.EntityId,slot.Source.Rule.ModelCharaId));
                     pawn.AbandonNativeOwnership(false);
@@ -159,6 +170,14 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
         {RetireSummon(slot,"retired","Pet emitter or its source owner is no longer alive/current.");reason=slot.Reason;return slot.State;}
         emitter=slot.Token;return "ready";
     }
+    internal void FaceSummonVictim(CombatActorToken owner, Guid lifetime, CombatActorToken emitter, CombatActorToken target)
+    {
+        if (!summonedPawns.TryGetValue(owner, out var slot) || slot.Key.ModelLifetime != lifetime ||
+            slot.State != "ready" || slot.Token != emitter || slot.Pawn is not { IsActive: true } pawn ||
+            !TryRead(target, out var actor, out _) || actor is not { Alive: true, Hostile: true, Targetable: true }) return;
+        pawn.Face(world.Coordinates.ToLocal(actor.Position));
+    }
+
     public IReadOnlyList<CombatSummonView> CaptureSummons(CombatActorToken owner)=>summonedPawns.TryGetValue(owner,out var slot)?
         [new(slot.Key.ModelLifetime,slot.Key.Sequence,slot.Key.Revision,slot.Source.Rule.Resource,slot.Source.Rule.PetRow,slot.Source.Rule.ModelCharaId,slot.Token,slot.State,slot.Reason)]:[];
     public void ClearSummons(CombatActorToken owner,Guid modelLifetime)

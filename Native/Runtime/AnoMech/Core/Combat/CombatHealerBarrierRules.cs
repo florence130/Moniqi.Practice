@@ -17,6 +17,11 @@ public sealed record CombatHealerBarrierAmount(string Profile,uint Job,uint Acti
 
 public sealed class CombatHealerBarrierRules
 {
+    internal const string DsrShellShake90 = "cn-2026.10.06-dsr-brutal-shell-shake90-v1";
+    internal const string DsrShellOrderEvidence = "KhP3V2qRFDYfHZN8-4 target 8 at 686732: Brutal Shell 3509, Shake It Off 0. " +
+        "cXFZCvJL3j8KYM4n-33 target 2942 at 55210390: pre-existing Brutal Shell 5114, Shake It Off 0";
+    internal const string DsrHolosBenison90 = "cn-2026.10.06-dsr-holos-benison90-v1";
+    internal const string DsrHolosOrderEvidence = "xVPK8gR21qap63Ff-6 target 8 at 1436956: Benison 12517, Eukrasian Prognosis 12051, Holosakos 0; Holosakos 7353 at 1438780";
     public const string DsrPetStacking90="cn-2026.10.06-owned-dsr-sch-pet-stacking90-v1";
     internal static bool CanStackDsrPet(string? selected,CombatHealerBarrierAmount amount,CombatShieldActor source,IReadOnlyList<CombatShieldEntry> current)
         => selected == DsrPetStacking90 && amount is { Job: 28, Level: 90 } && (amount.Action switch
@@ -25,11 +30,19 @@ public sealed class CombatHealerBarrierRules
             185 or 186 => !amount.EmergencyTactics && current is [{ Key.StatusId: 1917 } veil] && veil.Key.SourceInstanceId == source.InstanceId,
             _ => false,
         });
-    internal const string EdenAdloStacking100 = "owned-eden-100-adlo-stacking-v1";
+    internal const string AdloStacking100 = "owned-eden-100-adlo-stacking-v1";
     internal static bool CanStackHealerBarriers(string? profile, CombatHealerBarrierAmount amount,
         CombatShieldActor source, IReadOnlyList<CombatShieldEntry> current)
     {
-        if (profile != EdenAdloStacking100) return CanStackDsrPet(profile, amount, source, current);
+        if (profile == DsrShellShake90)
+            return amount is { Profile: ComboProfile, Job: 37, Level: 90, Action: 16139, Barriers: [{ Status: 1898 }] } &&
+                current is [{ Key.StatusId: 1457, Evidence: CombatPercentBarrierRules.CurrentProfile } shake] &&
+                shake.Key.SourceInstanceId != source.InstanceId;
+        if (profile == DsrHolosBenison90)
+            return amount is { Job: 40, Level: 90, Action: 24310, Barriers: [{ Status: 3365 }] } &&
+                current is [{ Key.StatusId: CombatDsrHealerSupportRules.BenisonStatus, Evidence: CombatDsrHealerSupportRules.Profile90 } benison] &&
+                benison.Key.SourceInstanceId != source.InstanceId;
+        if (profile != AdloStacking100) return CanStackDsrPet(profile, amount, source, current);
         if (amount is { Job: 28, Level: 100, Action: 37013, EmergencyTactics: false } &&
             amount.Barriers is [{ Status: 297 }] && current.Count > 0)
         {

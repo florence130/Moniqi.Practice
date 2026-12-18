@@ -29,9 +29,12 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(GamePacketsMessage), "packets")]
 [JsonDerivedType(typeof(RolesSnapshotMessage), "rolesSnapshot")]
 [JsonDerivedType(typeof(RoleKilledMessage), "killed")]
+[JsonDerivedType(typeof(ResurrectionOfferMessage), "resurrectionOffer")]
 [JsonDerivedType(typeof(AttractMessage), "attract")]
 [JsonDerivedType(typeof(KnockbackMessage), "knockback")]
 [JsonDerivedType(typeof(TeleportMessage), "teleport")]
+[JsonDerivedType(typeof(SkillMoveMessage), "skillMove")]
+[JsonDerivedType(typeof(IceSlideMessage), "iceSlide")]
 [JsonDerivedType(typeof(PushMessage), "push")]
 [JsonDerivedType(typeof(CarryMessage), "carry")]
 [JsonDerivedType(typeof(FollowMessage), "follow")]
@@ -68,6 +71,11 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(PeerAppliedRoleStatusMessage), "peerAppliedRoleStatus")]
 [JsonDerivedType(typeof(KickMessage), "kick")]
 [JsonDerivedType(typeof(ActedMessage), "acted")]
+[JsonDerivedType(typeof(PeerCombatResultMessage), "peerCombatResult")]
+[JsonDerivedType(typeof(PeerCombatOwnershipMessage), "peerCombatOwnership")]
+[JsonDerivedType(typeof(PeerStatusResultMessage), "peerStatusResult")]
+[JsonDerivedType(typeof(SeatInputsMessage), "seatInputs")]
+[JsonDerivedType(typeof(SeatChoicesMessage), "seatChoices")]
 [JsonDerivedType(typeof(StreamStateMessage), "streamState")]
 [JsonDerivedType(typeof(StreamGapMessage), "streamGap")]
 [JsonDerivedType(typeof(StreamLostMessage), "streamLost")]
@@ -146,14 +154,31 @@ public sealed record LobbyStateMessage(
     List<string>? ScenarioSettings = null,
     string? ScenarioSettingsJson = null,
     RunClockState? Clock = null,
-    List<Guid>? DebugBots = null, string? RoomPhase = null, Guid PullId = default) : MpMessage, IHostOnlyMessage;
+    List<Guid>? DebugBots = null, string? RoomPhase = null, Guid PullId = default,
+    bool Checking = false) : MpMessage, IHostOnlyMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? OpeningSeconds { get; init; }
+    // Only a local, hostless preview can use aliases without a build roster.
+    [JsonIgnore] internal bool LocalPreview { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LiveSeatAi { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Dictionary<Guid, Guid>? SeatAiRevisions { get; init; }
+}
 
 // The host's event clock when the message left. A peer starts its run from it instead of from
 // zero, which would leave it behind by the host's load time plus the travel time. FrameSeconds is
 // the host's average frame, part of the lead the peer takes on top.
-public sealed record RunClockState(float EventClock, float FrameSeconds, string? RunId = null);
+public sealed record RunClockState(float EventClock, float FrameSeconds, string? RunId = null, float? CountdownDue = null);
 
-public sealed record ClaimRoleMessage(Guid PeerId, PartyRole Role) : MpMessage, IPeerMessage;
+public sealed record ClaimRoleMessage(Guid PeerId, PartyRole Role) : MpMessage, IPeerMessage
+{
+    // A numbered update to an existing claim cannot acquire or release a role.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid Pull { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatAiRequest { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool? SeatAi { get; init; }
+    // The relay already authenticates this reliable seat envelope. A reply never changes the claim.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid ResurrectionId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool? AcceptResurrection { get; init; }
+}
 public sealed record ReleaseRoleMessage(Guid PeerId) : MpMessage, IPeerMessage;
 
 // The named peer leaves on receipt. Banned: the host also drops everything it sends afterwards,
@@ -161,35 +186,47 @@ public sealed record ReleaseRoleMessage(Guid PeerId) : MpMessage, IPeerMessage;
 public sealed record KickMessage(Guid PeerId, bool Banned = false) : MpMessage, IHostOnlyMessage;
 
 // After the start check: everyone zones in and sets the run's stage (Game.PrepareRun), answering
-// with EnteredMessage; the host starts once all have.
-public sealed record EnterMessage : MpMessage, IHostOnlyMessage;
+// with EnteredMessage. Once seated, the host can start the countdown.
+public sealed record EnterMessage(Guid Pull = default) : MpMessage, IHostOnlyMessage;
 
-public sealed record EnteredMessage(Guid PeerId) : MpMessage, IPeerMessage;
+public sealed record EnteredMessage(Guid PeerId, Guid Pull = default) : MpMessage, IPeerMessage;
 
-public sealed record StartMessage(RunClockState? Clock = null) : MpMessage, IHostOnlyMessage;
+public sealed record StartMessage(RunClockState? Clock = null, Guid Pull = default) : MpMessage, IHostOnlyMessage;
 
+// Each attempt has its own id so a delayed reply cannot approve a later roster.
 // Sent before StartMessage; every claimed peer answers, so "can't start" reaches the host
 // instead of the peer's own start refusing it unseen.
-public sealed record StartCheckMessage : MpMessage, IHostOnlyMessage;
+public sealed record StartCheckMessage(Guid CheckId = default) : MpMessage, IHostOnlyMessage;
 
-public sealed record StartCheckResponseMessage(Guid PeerId, bool Ready, string? Reason) : MpMessage, IPeerMessage;
+public sealed record StartCheckResponseMessage(Guid PeerId, bool Ready, string? Reason, Guid CheckId = default) : MpMessage, IPeerMessage;
 
 // The start check is advisory (a host can skip it, and state changes in between), so the
 // receiver re-checks on Start; the host then ends the run for everyone and names the reason.
-public sealed record StartAbortMessage(Guid PeerId, string Reason) : MpMessage, IPeerMessage;
+public sealed record StartAbortMessage(Guid PeerId, string Reason, Guid Pull = default) : MpMessage, IPeerMessage;
 
 // Peer -> host. Applied to that peer's SimNetworkPuppet and republished in the next Roles list.
 // VX/VZ: the player's own velocity over the ground, so the others' copies carry on at their pace
 // between poses and know when they stopped. Jumping: their own client has them in a jump.
-public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping, Guid Pull = default, uint AutoTarget = 0) : MpMessage, IPeerMessage, IUnsequencedMessage;
+public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping, Guid Pull = default, uint AutoTarget = 0) : MpMessage, IPeerMessage, IUnsequencedMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SteeringManually { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
+}
 
 // The players' seats, the host's own included, where the host has them.
-public sealed record RoleState(PartyRole Role, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping);
+public sealed record RoleState(PartyRole Role, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
+}
 
-public sealed record RolesSnapshotMessage(List<RoleState> Roles) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
+public sealed record RolesSnapshotMessage(List<RoleState> Roles, Guid Pull = default) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
 
 // One per Game.PartyMemberKilled; the recipient kills whatever holds that role locally.
 public sealed record RoleKilledMessage(PartyRole Role, string Cause) : MpMessage, IHostOnlyMessage;
+
+// Zero seconds withdraws only the matching prompt. Life and status changes remain game packets.
+internal sealed record ResurrectionOfferMessage(Guid Owner, PartyRole Role, Guid Pull, Guid Id,
+    string Caster, string Spell, float Seconds) : MpMessage, IHostOnlyMessage;
 
 // One per knockback on a SimNetworkPuppet, applied to whoever holds that role locally. Row: the
 public sealed record AttractMessage(PartyRole Role, float X, float Y, float Z, float Speed) : MpMessage, IHostOnlyMessage;
@@ -200,7 +237,9 @@ public sealed record KnockbackMessage(PartyRole Role, float SourceX, float Sourc
 // The other forced movements a scenario applies to a party member, each from the matching
 // ForcedMove on a SimNetworkPuppet. Push takes DurationSeconds when > 0, else Distance / Speed;
 // Follow with a null TargetRole releases the follow.
+public sealed record SkillMoveMessage(PartyRole Role, float X, float Y, float Z, float Rotation, uint Action) : MpMessage, IHostOnlyMessage;
 public sealed record TeleportMessage(PartyRole Role, float X, float Y, float Z, float Rotation) : MpMessage, IHostOnlyMessage;
+public sealed record IceSlideMessage(PartyRole Role, float X, float Y, float Z, float DurationSeconds) : MpMessage, IHostOnlyMessage;
 public sealed record PushMessage(PartyRole Role, float Heading, float Distance, float Speed, float DurationSeconds) : MpMessage, IHostOnlyMessage;
 public sealed record CarryMessage(PartyRole Role, float X, float Y, float Z) : MpMessage, IHostOnlyMessage;
 public sealed record FollowMessage(PartyRole Role, PartyRole? TargetRole, uint TargetEnemy, float Speed) : MpMessage, IHostOnlyMessage;
@@ -208,13 +247,15 @@ public sealed record FollowMessage(PartyRole Role, PartyRole? TargetRole, uint T
 // ReturnedToInn distinguishes Reset() (stays in-zone) from Leave() (unloads); both clear
 // ActiveScenario identically. Reason is set only when the group couldn't otherwise explain
 // the end (see StartAbortMessage).
-public sealed record EndMessage(bool ReturnedToInn, string? Reason = null) : MpMessage, IHostOnlyMessage;
+public sealed record EndMessage(bool ReturnedToInn, string? Reason = null, Guid Pull = default) : MpMessage, IHostOnlyMessage;
 
-// Every PingIntervalSeconds, lobby included. SentAtMs is the host's own clock and only the
+// Lobby pings run every two seconds, combat pings every half second. SentAtMs is the host's own clock and only the
 // host compares it. StreamSent: the host's latest message; StreamReceived: how far it has taken
 // each peer's. Clock: the run's, while one is up.
 public sealed record RoomMeterRow(int Role, int Job, long Damage);
-public sealed record RoomMeter(Guid Pull, string Phase, float Seconds, bool Finished, List<RoomMeterRow> Rows);
+public sealed record RoomEnmity(uint Enemy, byte[] Seats);
+public sealed record RoomMeter(Guid Pull, string Phase, float Seconds, bool Finished, List<RoomMeterRow> Rows,
+    List<RoomEnmity>? Enmity = null);
 public sealed record PingMessage(long SentAtMs, long StreamSent = 0, List<StreamCursor>? StreamReceived = null, RunClockState? Clock = null, RoomMeter? Meter = null)
     : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
 
@@ -229,7 +270,7 @@ public sealed record PeerStatusMessage(Dictionary<Guid, PeerStatusEntry> Statuse
 public sealed record SessionEndedMessage(Guid PeerId) : MpMessage, IPeerMessage;
 
 // Peer -> host. The host resets its authoritative run, which reaches everyone via EndMessage.
-public sealed record ResetRequestMessage(Guid PeerId) : MpMessage, IPeerMessage;
+public sealed record ResetRequestMessage(Guid PeerId, Guid Pull = default) : MpMessage, IPeerMessage;
 
 // Peer -> host: end the run for everyone; the session stays up. SessionEndedMessage instead
 // disconnects the sender.
@@ -359,6 +400,43 @@ public sealed record PeerAppliedEnemyStatusMessage(Guid PeerId, List<uint> Enemi
 // client, and the host decides who lives from the statuses on its own copies.
 public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> Roles, ushort StatusId, float Duration, ushort Param = 0) : MpMessage, IPeerMessage;
 
+internal sealed record SeatInputsMessage(Guid Owner, Guid Pull, Guid Stream, int Serial, System.Text.Json.JsonElement[] Inputs) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
+internal sealed record SeatChoicesMessage(Guid PeerId, Guid Pull, Guid Stream, int Serial, ulong Fingerprint, string[] Keys) : MpMessage, IPeerMessage, IUnsequencedMessage;
+
 // Peer -> host: a step of this player's own action (IUserActions.Acted), which the host shows on
 // the peer's seat for the rest of the party. Target names an actor as a GamePacket does.
-public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds, Guid Pull = default, ushort Input = 0) : MpMessage, IPeerMessage;
+public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds, Guid Pull = default, ushort Input = 0,
+    float? GroundX = null, float? GroundY = null, float? GroundZ = null) : MpMessage, IPeerMessage
+{
+    internal System.Numerics.Vector3? Ground => GroundX is { } x && GroundY is { } y && GroundZ is { } z &&
+        NetGuard.TryPosition(x, y, z, out var point) ? point : null;
+
+    // The seat owner settled this action locally. The host shows it for the rest of the party
+    // but applies only the owner-result message instead of pressing a host-side job model.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OwnerSettled { get; init; }
+}
+
+// Peer -> host. One entry per owner-settled hit, heal or periodic result. Target uses the host's
+// actor naming: PacketActor.Seat(role) for a party member or the host's enemy entity id.
+// ExecutionId is the owner's result identity; repeated delivery applies once per pull.
+public sealed record PeerCombatResultEntry(Guid ExecutionId, uint Target, uint Amount, uint AppliedDelta,
+    uint HealthBefore, uint HealthAfter, uint ShieldAbsorbed, uint ShieldRemaining, bool Healing,
+    bool Critical, bool Direct, bool Automatic = false);
+
+public sealed record PeerCombatResultMessage(Guid PeerId, Guid Pull, ushort Input, uint ActionId,
+    List<PeerCombatResultEntry> Results) : MpMessage, IPeerMessage;
+
+// An older control revision cannot revoke or reclaim a newly assigned seat.
+public sealed record PeerCombatOwnershipMessage(Guid PeerId, Guid Pull, bool OwnsJob, bool OwnsAi) : MpMessage, IPeerMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid SeatRevision { get; init; }
+}
+
+// Peer -> host: owner-applied status add/refresh/remove on a shared actor. Target and Source use
+// the host's actor naming; Source falls back to Target when the owner source has no host identity.
+public sealed record PeerStatusResultEntry(uint Target, uint Source, ushort StatusId, ushort Stacks,
+    float RemainingTime, bool Hidden, bool Active);
+
+public sealed record PeerStatusResultMessage(Guid PeerId, Guid Pull, List<PeerStatusResultEntry> Changes) : MpMessage, IPeerMessage;

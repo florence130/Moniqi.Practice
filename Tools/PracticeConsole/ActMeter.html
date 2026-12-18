@@ -71,7 +71,7 @@ section{display:grid;grid-template-columns:3em 1fr auto;gap:6px;padding:0 5px;ma
     if (frame) frame.hidden = !loaded || (mini ? !ready && port !== undefined && style !== 'ZeffUI' : !practice);
     main.className = frame && !frame.hidden ? 'preview' : '';
     if (main.hidden) { rows.replaceChildren(); return; }
-    note.textContent = error || (style.startsWith('Cactbot ') && practice && (practice.isActive === false || !(Number(data.Encounter.encdps) > 0)) ? '等待有效战斗输出，显示本地统计' : style === 'ZeffUI' && practice ? 'ZeffUI 为监控窗，未订阅 DPS 时显示本地统计' : mini ? `${style} ${practice ? "未连接" : "仅用于练习"}，显示本地统计` : '');
+    note.textContent = error || (style.startsWith('Cactbot ') && practice && (practice.isActive === false || practice.isActive === 'false' || !(Number(data.Encounter.encdps) > 0)) ? '等待有效战斗输出，显示本地统计' : style === 'ZeffUI' && practice ? 'ZeffUI 为监控窗，未订阅 DPS 时显示本地统计' : mini ? `${style} ${practice ? "未连接" : "仅用于练习"}，显示本地统计` : '');
     const header = document.createElement('header');
     header.textContent = `${data.Encounter.duration}　${data.Encounter.title || '战斗'}　${data.Encounter.encdps} DPS`;
     rows.replaceChildren(header);
@@ -111,7 +111,7 @@ section{display:grid;grid-template-columns:3em 1fr auto;gap:6px;padding:0 5px;ma
         mount(remote.get(style)); // Older consoles only supplied a postMessage preview.
       }
     }
-    const waiting = style.startsWith('Cactbot ') && (practice?.isActive === false || !(Number(practice?.Encounter.encdps) > 0));
+    const waiting = style.startsWith('Cactbot ') && (practice?.isActive === false || practice?.isActive === 'false' || !(Number(practice?.Encounter.encdps) > 0));
     ready = valid && connected === true && !!frame && !waiting;
   }
   function applySelection(key, page) {
@@ -161,17 +161,25 @@ section{display:grid;grid-template-columns:3em 1fr auto;gap:6px;padding:0 5px;ma
   }
   const endpoint = params.get('OVERLAY_WS');
   const subscription = JSON.stringify({call:'subscribe',events:['CombatData','BroadcastMessage']});
-  if (endpoint) {
+  function connectWs(wsUrl) {
     const connect = () => {
-      const current = socket = new WebSocket(endpoint);
+      const current = socket = new WebSocket(wsUrl);
       current.onopen = () => current.send(subscription);
       current.onmessage = e => { if (current === socket) event(e.data); };
       current.onclose = () => { if (current === socket) { socket = null; setTimeout(connect, 1000); } };
     };
     connect();
+  }
+  if (endpoint) {
+    connectWs(endpoint);
   } else {
+    let retries = 0;
     const attach = () => {
-      if (!window.OverlayPluginApi?.ready) { setTimeout(attach, 300); return; }
+      if (!window.OverlayPluginApi?.ready) {
+        if (++retries === 5 && typeof WebSocket === 'function') connectWs('ws://127.0.0.1:10501/ws');
+        else setTimeout(attach, 300);
+        return;
+      }
       window.__OverlayCallback = event;
       window.OverlayPluginApi.callHandler(subscription, () => {});
     };

@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Cn/cn-client-build.json" LogicalName="Moniqi.CnClientBuild.json" />
     <EmbeddedResource Include="../../../Sources/Encounters/Fru/party-100-v1.json" LogicalName="Moniqi.Fru.Party100.v1.json" />
     <EmbeddedResource Include="../../../Sources/Encounters/Fru/party-inputs-100-v1.json.gz" LogicalName="Moniqi.Fru.Inputs100.v1.gz" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/equipment-100-i735-v1.json" LogicalName="Moniqi.Combat.Equipment100.v1.json" />
     <EmbeddedResource Include="../../../Sources/Combat/all-jobs-npc605-profiles-v4.json" LogicalName="Moniqi.Combat.Preset605Equipment.json" />
     <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/attributes.json" LogicalName="Moniqi.Combat.Attributes.json" />
     <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/bunshin-timing.json" LogicalName="Moniqi.Combat.Bunshin.json" />
@@ -33,6 +34,7 @@
     <ProjectReference Include="../../BossModAdapter/Moniqi.BossModAdapter.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../AnoMech.Relay/AnoMech.Relay.csproj" />
     <Compile Include="../../Shared/ControlProtocol/ControlContract.cs" Link="Control/Protocol/ControlContract.cs" />
+    <Compile Include="../../Shared/ControlProtocol/FormationRecommendation.cs" Link="Control/Protocol/FormationRecommendation.cs" />
     <Compile Include="../../Shared/ControlProtocol/LocalPipeSecurity.cs" Link="Control/LocalPipeSecurity.cs" />
     <Using Include="System" />
     <Using Include="System.IO" />
@@ -94,6 +96,7 @@
 <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/death-protection.json" LogicalName="Moniqi.Combat.DeathProtection.json" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/holmgang.json" LogicalName="Moniqi.Combat.Holmgang.json" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/hallowed-ground.json" LogicalName="Moniqi.Combat.HallowedGround.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/superbolide.json" LogicalName="Moniqi.Combat.Superbolide.json" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/resurrection.json" LogicalName="Moniqi.Combat.Resurrection.json" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/mnk100.json" LogicalName="Moniqi.Combat.Mnk100.json" /></ItemGroup>
 </Project>

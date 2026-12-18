@@ -55,6 +55,14 @@ public sealed class DragonsongZone : IZone
     // TalkSubtitle mode (a dark box); here it is a speech box under the poet's name (ENpcResident
     // "异国的诗人"): UIModule.ShowTalkSubtitle and BattleTalk style 6 showed nothing in game.
     internal const uint PoetName = 1000533;
+    // Only this duty's authored text rows may be replayed by a room client.
+    private const uint PoetResidentNameId = PoetName;
+    private static readonly IEnumerable<uint> BattleTextIds = DialogueRows();
+    private static IEnumerable<uint> DialogueRows()
+    {
+        foreach (var field in typeof(BattleTalkLine).GetFields())
+            if (field.IsLiteral && field.GetRawConstantValue() is uint line) yield return TextStart + line;
+    }
 
     internal static void Narrate(SimWorld world, uint line, float seconds = TalkSeconds)
         => world.Talk(TextStart + line, PoetName, residentName: true, seconds, style: 0);
@@ -65,9 +73,14 @@ public sealed class DragonsongZone : IZone
         {
             // The room replays mechanics on the host. Local numeric combat requires a confirmed solo profile.
             world.Numbers = (world.SimEvents.Listener is Multiplayer.RoomDragonsongCombatRun || world.SimEvents.Listener is not Multiplayer.RoomDragonsongRun && Plugin.Config.DragonsongRealDamage) ? DragonsongNumbers.For(name, DragonsongFight.Of(world)) : null;
-            if (layoutArg1 is { } a1 && layoutArg2 is { } a2) world.Map.DirectorUpdate(LayoutUpdate, a1, a2);
-            if (map is { } m) world.Map.DirectorUpdate(MapChange, m);
-        });
+        })
+        {
+            Layout = world =>
+            {
+                if (layoutArg1 is { } a1 && layoutArg2 is { } a2) world.Map.DirectorUpdate(LayoutUpdate, a1, a2);
+                if (map is { } m) world.Map.DirectorUpdate(MapChange, m);
+            }
+        };
 
     // P2 and P5 are fought on a round arena.
     public const float RoundRadius = 21f;
@@ -79,7 +92,7 @@ public sealed class DragonsongZone : IZone
     public IReadOnlyList<WaymarkLayout> WaymarkPresets { get; } = [new("None", [])];
 
     // The entrance barrier the existing DSR checked against the client's PlanMap (ARENA-SOURCE-AUDIT.md).
-    public DutyInitData DutyInitData { get; } = new(new EntranceBarrier(2007457, 8870882, 8870880, new(100, 2.384186E-07f, 118), 0), [], [], []);
+    public DutyInitData DutyInitData { get; } = new(new EntranceBarrier(2007457, 8870882, 8870880, new(100, 2.384186E-07f, 118), 0), [4, 4, 4, 4, 4, 4, 4, 4, 4], [], []);
 
     // UNVERIFIED: the square arenas' walls are not enforced yet; SimArenaBoundary only knows circles.
 }

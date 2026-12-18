@@ -19,6 +19,19 @@ public sealed partial class CombatJobModelBridgeTests
         bridges.Add(model); return model;
     }
 
+    // NumericBridge has no selected duty profile. Its single response includes the outcome and marker.
+    private ActionEffectEntry DragoonOutcome(ObserveTransport observed, ushort request)
+    {
+        var packet = observed.Emitted.Single();
+        Assert.That(packet.SourceSequence, Is.EqualTo(request));
+        Assert.That(packet.ActionId, Is.EqualTo(75));
+        var hit = packet.Targets!.Single();
+        Assert.That(hit.Id.Id, Is.EqualTo(target.GameObjectId));
+        Assert.That(hit.Effects, Has.Count.EqualTo(2));
+        Assert.That(hit.Effects![1], Is.EqualTo(ActionEffectEntry.ActionMarker(75)));
+        return hit.Effects[0];
+    }
+
     [TestCaseSource(nameof(HitCases))]
     public void AllJobsSettleOneDiscreteHitAndDoNotRepeat(uint job, string key, bool critical, bool direct)
     {
@@ -31,7 +44,9 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(model.CompleteInput("hit"), Is.True); model.Advance(1);
         Assert.That(model.Faulted, Is.False, model.Failure);
         var receipt = results.Single(r => r.FormulaRevision == CombatHitSettlement.Revision);
-        var effect = observed.Emitted.Single(e => e.SourceSequence == 91).Targets!.Single().Effects!.Single(e => e.Type == 3);
+        var effect = key == "DRG" ? DragoonOutcome(observed, 91) :
+            observed.Emitted.Single(e => e.SourceSequence == 91).Targets!.Single().Effects!.Single(e => e.Type == 3);
+        Assert.That(effect.Type, Is.EqualTo(3));
         Assert.That(effect.Param0, Is.EqualTo((critical ? 0x20 : 0) | (direct ? 0x40 : 0)));
         Assert.That((uint)effect.Value | (uint)effect.Param3 << 16, Is.EqualTo(receipt.NominalAmount));
         Assert.That(before - enemy.Health, Is.EqualTo(receipt.NominalAmount)); Assert.That(receipt.AppliedDelta, Is.EqualTo(receipt.NominalAmount));
@@ -48,7 +63,8 @@ public sealed partial class CombatJobModelBridgeTests
         var before = enemy.Health; model.Press("TRUE_THRUST", "denied", [target], deferNative: true, nativeSequence: 92);
         model.Advance(2); model.CompleteInput("denied");
         Assert.That(model.Faulted, Is.False, model.Failure); Assert.That(enemy.Health, Is.EqualTo(before));
-        Assert.That(rolls, Is.Zero); Assert.That(model.SettledDirectHits, Is.Zero); Assert.That(observed.Emitted, Has.Count.EqualTo(1));
+        Assert.That(rolls, Is.Zero); Assert.That(model.SettledDirectHits, Is.Zero);
+        Assert.That(DragoonOutcome(observed, 92), Is.EqualTo(ActionEffectEntry.Invulnerable()));
     }
 
     [Test] public void FailedConfirmationRetainsOneIssuedOutcomeWithoutPublishingAConfirmedHit()
@@ -58,7 +74,8 @@ public sealed partial class CombatJobModelBridgeTests
         model.Press("TRUE_THRUST", "uncertain", [target], deferNative: true, nativeSequence: 93); model.Advance(2); model.CompleteInput("uncertain");
         Assert.That(model.Faulted, Is.True); Assert.That(model.SettledDirectHits, Is.Zero); Assert.That(rolls, Is.EqualTo(1));
         Assert.Throws<InvalidOperationException>(() => model.CompleteInput("uncertain")); Assert.That(rolls, Is.EqualTo(1));
-        Assert.That(observed.Emitted, Has.Count.EqualTo(1)); Assert.That(results.Any(r => r.State == "partial"), Is.True);
+        Assert.That(DragoonOutcome(observed, 93).Type, Is.EqualTo(3));
+        Assert.That(results.Any(r => r.State == "partial"), Is.True);
     }
 
     [Test] public void AreaRecipientsRollSeparatelyUnderOneConfirmedActionSequence()

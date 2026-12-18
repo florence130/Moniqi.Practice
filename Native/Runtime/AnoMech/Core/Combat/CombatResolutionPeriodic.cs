@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -15,6 +15,7 @@ public interface ICombatPeriodicTransport : ICombatResolutionTransport
     bool AddPeriodicStatus(CombatActorToken source, CombatActorToken target, ushort status, float duration);
     CombatPeriodicStatusState PeriodicStatusState(CombatActorToken source, CombatActorToken target, ushort status);
     void RemovePeriodicStatus(CombatActorToken source, CombatActorToken target, ushort status);
+    void PresentDirectDamage(CombatActorToken source, CombatActorToken target, uint action, uint amount, byte flags) { }
     void PresentPeriodicTick(CombatActorToken target, uint amount, bool healing);
 }
 public sealed record CombatPeriodicRequest(Guid ExecutionId, CombatActorToken Source, CombatActorToken Target,

@@ -204,10 +204,10 @@ internal sealed class FruPositioning(SimWorld world)
         var origin = boss.Placement();
         Move(role => role switch
         {
-            PartyRole.MainTank => origin.MoveForward(3).Position,
-            PartyRole.OffTank => origin.MoveForward(2).MoveRight(1).Position,
-            PartyRole.MeleeDpsA => origin.MoveForward(-3).Position,
-            PartyRole.MeleeDpsB => origin.MoveRight(3).Position,
+            PartyRole.MainTank => origin.MoveForward(2.2f).Position,
+            PartyRole.OffTank => origin.MoveForward(1.6f).MoveRight(1).Position,
+            PartyRole.MeleeDpsA => origin.MoveForward(-2.2f).Position,
+            PartyRole.MeleeDpsB => origin.MoveRight(2.2f).Position,
             _ => origin.MoveForward(-4).Position
         }, arriveBy: world.Events.Elapsed + 5f);
     }

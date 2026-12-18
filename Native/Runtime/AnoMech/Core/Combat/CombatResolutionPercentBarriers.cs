@@ -53,6 +53,10 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
         var current = job == 25 && action == 157 && level == 90 && source == target &&
             shieldOwners.TryGetValue(target, out var shields) && shields is [{ SelectedDsrShake: true, Key.StatusId: 1457 }]
             ? ExactShieldHp(target) : 0u;
+        if (UsesLevel90Rules && level == 90 && job == 32 && action == 7393 && source == target &&
+            shieldOwners.TryGetValue(target, out var pending) &&
+            ReviewedDsrHealerShields(pending, exactShields.Snapshot(ShieldActor(target))))
+            current = ExactShieldHp(target);
         if (UsesPartyBarrierOrder100 && level == 100 && (job, action) is (32, 7393) or (30, 2241) or (39, 24404) or (38, 25789) &&
             CombatPercentBarrierRules.Embedded.Find(job, action, level) is { } rule &&
             shieldOwners.TryGetValue(target, out var existing) &&
@@ -72,7 +76,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
     private CombatNativePercentBarrierPlan? PreparePercentBarrierCore(CombatActorToken source,CombatActorToken target,uint job,uint action,
         int level,double remaining,uint expectedShield,out string reason,Guid? executionId,CombatPercentBarrierRule? selectedRule=null)
     {
-        reason="A reviewed source-confirmed percent barrier with a complete empty native shield census is required.";
+        reason="A reviewed source-confirmed percent barrier with a compatible native shield census is required.";
         var rule=selectedRule??CombatPercentBarrierRules.Embedded.Find(job,action,level);
         if(rule==null||!double.IsFinite(remaining)||remaining<=0||remaining>rule.MaximumDuration+.001||
             executionId==Guid.Empty||!ShieldReady(out reason)||percentBarrierPlans.Count>=8192||
@@ -80,9 +84,11 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
             !TryRead(target,out var to,out _)||to is not{Alive:true,PartyMember:true,MaxHealth:>0}||
             Get(target).Actor is not ISimPartyMember||Get(target).Proxy is not ICombatStatusReadback||
             target!=source&&!rule.PartyTarget)return null;
+        if(expectedShield==0)expectedShield=TankSupplementBalance(target);
         if(!TryPrepareShield(target,expectedShield,0,out var census,out reason))return null;
         var amount=(uint)((ulong)to.MaxHealth*(uint)rule.Percent/100);
         if(amount==0){reason="The absolute barrier amount is zero.";return null;}
+        if(amount>uint.MaxValue-expectedShield){reason="The combined barrier amount exceeds the exact ledger range.";return null;}
         var plan=new CombatNativePercentBarrierPlan(source,target,rule,executionId??Guid.NewGuid(),to.MaxHealth,amount,
             world.Events.Elapsed+remaining,census!);
         percentBarrierPlans.Add(plan);reason="Prepared without native writes; source owns duration, MP and cooldown.";return plan;
@@ -105,6 +111,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
         if(!TryRead(plan.Source,out var source,out _)||source is not{Alive:true}||Get(plan.Source).Proxy.ClassJob!=plan.Rule.Job||
             !TryRead(plan.Target,out var target,out _)||target is not{Alive:true}||target.MaxHealth!=plan.Maximum||
             target.Health!=release.HealthAfter||world.Events.Elapsed>=plan.Expires)return Stop("The source, target, maximum HP, expiry or confirmed HP changed.");
+        if(plan.Amount>uint.MaxValue-plan.Census.TotalBefore)return Stop("The adjusted shield exceeds the exact ledger range.");
         var key=new CombatShieldKey(ShieldActor(plan.Target),plan.Source.InstanceId,plan.StatusId);
         if(!exactShields.Register(key,plan.Amount,world.Events.Elapsed,plan.Expires,CombatShieldReplacement.RejectExisting,
             CombatPercentBarrierRules.CurrentProfile))return Stop("The exact ledger rejected registration.");

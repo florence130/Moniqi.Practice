@@ -453,10 +453,13 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
         if (obj == null || obj->EntityId is 0 or NoTarget) return null;
         var entity = obj->EntityId;
         var rows = ImmutableArray.CreateBuilder<CombatStatusReadback>();
+        var preserve = PreserveNativeStatuses(obj);
         foreach (var status in obj->StatusManager.Status)
         {
             if (status.StatusId == 0) continue;
             if (!float.IsFinite(status.RemainingTime)) return null;
+            // Retained account bonuses are outside the simulator's combat status list.
+            if (preserve && CombatNativeStatusPreservation.Retained(status.StatusId, status.Param)) continue;
             rows.Add(new(status.StatusId, status.Param, status.RemainingTime, status.SourceObject.ObjectId));
         }
         var after = Ptr;
@@ -467,14 +470,14 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
 
     public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
         ReferenceEquals(this, LocalPlayer) && Plugin.Framework.IsInFrameworkUpdateThread &&
-        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode == Game.SessionMode.Local &&
-        Plugin.Game.Zone == Scenarios.Fru.FruZone.Instance && Plugin.Game.Player?.EntityId == entity &&
+        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode is (Game.SessionMode.Local or Game.SessionMode.Host) &&
+        Plugin.Game.Zone == Scenarios.Fru.FruZone.Instance && (Plugin.Game.Player == null || Plugin.Game.Player.EntityId == entity) &&
         EntityId == entity && entity is not (0 or NoTarget) && MaxHealth == expected && SetPracticeHealth(maximum);
 
     public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
         ReferenceEquals(this, LocalPlayer) && Plugin.Framework.IsInFrameworkUpdateThread &&
-        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode == Game.SessionMode.Local &&
-        Plugin.Game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance && Plugin.Game.Player?.EntityId == entity &&
+        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode is (Game.SessionMode.Local or Game.SessionMode.Host) &&
+        Plugin.Game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance && (Plugin.Game.Player == null || Plugin.Game.Player.EntityId == entity) &&
         EntityId == entity && entity is not (0 or NoTarget) && MaxHealth == expected && SetPracticeHealth(maximum);
 
     private bool SetPracticeHealth(uint maximum)
@@ -490,16 +493,30 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
         return Ptr != null && Ptr->EntityId == entity && Ptr->MaxHealth == maximum && Ptr->Health == maximum;
     }
 
+    private bool PreserveNativeStatuses(BattleChara* obj) =>
+        Slot<0&&(PracticeJobOverride.Current?.OwnsActualDsrStatusList((nint)obj,obj->EntityId)==true ||
+            ZoneControl.Current?.IsContained==true && Plugin.Game?.Player?.EntityId==obj->EntityId &&
+            (Plugin.Game.PartyCombat!=null || PracticeJobOverride.Current?.Active==true || vitalLease.Active));
+
     private void ReceiveStatusListCore(IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield, uint? maximum)
     {
         var obj = Ptr;
         if (obj == null) return;
-        if(Slot<0&&PracticeJobOverride.Current?.OwnsActualDsrStatusList((nint)obj,obj->EntityId)==true)
+        if (PreserveNativeStatuses(obj))
         {
-            var current=new List<StatusSlot>();
-            foreach(var s in obj->StatusManager.Status)
-                current.Add(new(s.StatusId,s.Param,s.RemainingTime,s.SourceObject.ObjectId));
-            statuses=CombatNativeStatusPreservation.Compose(true,statuses,current);
+            StatusSlot[]? current = null;
+            var index = 0;
+            foreach (var s in obj->StatusManager.Status)
+            {
+                if (index >= 60) throw new InvalidOperationException("Native status capacity exceeded.");
+                if (CombatNativeStatusPreservation.Retained(s.StatusId, s.Param))
+                {
+                    current ??= new StatusSlot[60];
+                    current[index] = new(s.StatusId, s.Param, s.RemainingTime, s.SourceObject.ObjectId);
+                }
+                index++;
+            }
+            if (current != null) statuses = CombatNativeStatusPreservation.Compose(true, statuses, current);
         }
         var packet = new StatusEffectListDoublePacket
         {

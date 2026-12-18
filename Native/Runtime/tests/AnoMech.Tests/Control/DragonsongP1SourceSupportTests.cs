@@ -537,6 +537,18 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(other.Health, Is.LessThan(hp));
     }
 
+    [TestCase(PartyRole.MainTank, 99f)]
+    [TestCase(PartyRole.OffTank, 93f)]
+    public void P1PaladinRampartFollowsTheOpeningSeat(PartyRole role, float clock)
+    {
+        StartP1Source("PLD", role);
+        SetP6Clock(clock);
+        var entry = P6Fight.PlannedP1Support(game.World, source, out _).Single(e => e.Step.Key == "p1-after-flame-rampart");
+        Assert.That(entry.Action, Is.EqualTo(7531u));
+        Assert.That(entry.Owner?.Actor, Is.SameAs(source));
+        Assert.That(entry.Step.Until, Is.EqualTo(role == PartyRole.MainTank ? 102f : 95f));
+    }
+
     [TestCase("GNB", 16152u)]
     [TestCase("DRK", 3638u)]
     public void AlternateMainTankGetsItsOwnInvulnerabilityForExecution(string job, uint expected)
@@ -934,7 +946,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
     }
 
-    [TestCase(47.5f)] [TestCase(93.5f)]
+    [TestCase(5.05f)] [TestCase(47.5f)] [TestCase(91.89f)] [TestCase(93.5f)] [TestCase(94.6f)]
     public void P1AssizeUsesItsExpiringOpportunityBeforeAnotherReadyGcd(float now)
     {
         StartP1Source("WHM"); SetP6Clock(now);
@@ -947,17 +959,44 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
     }
 
-    [Test]
-    public void P1FullHealthStillUsesExpiringTemperanceBeforeTheIncomingHit()
+    [TestCase(39.7f)]
+    [TestCase(43f)]
+    public void P1FullHealthStillUsesExpiringTemperanceBeforeTheIncomingHit(float at)
     {
         StartP1Source("WHM");
-        SetP6Clock(43);
+        // The early opportunity uses an open weave. The expiring one can preempt a ready GCD.
+        if (at < 40) PrimeP6Weave();
+        SetP6Clock(at);
         Assert.That(game.World.Party.AllMembers().All(m => m.Health == m.MaxHealth), Is.True);
         var support = PrepareP6Support();
         Assert.That(support?.Cast.ActionId, Is.EqualTo(16536));
         Assert.That(BeginP6Support(support!), Is.True);
         Assert.That(ReleaseP6Support(support!), Is.True);
         Assert.That(bridge.Actions(16536).Single(a => a.Key == "TEMPERANCE").Ready, Is.False);
+        Assert.That(bridge.Faulted, Is.False, bridge.Failure);
+    }
+
+    [TestCase(44.56f, 52, true)]
+    [TestCase(44.56f, 100, false)]
+    [TestCase(44.95f, 52, false)]
+    public void P1SecondAssizeCanPrecedeSlashAfterBellWhenAPartyMemberIsLow(float time, int percent, bool expected)
+    {
+        StartP1Source("WHM");
+        SetP6Clock(43.76f);
+        var patient = game.World.Party.Get(PartyRole.CasterDps)!;
+        fake.BattleCharas.ActorAt(patient.Proxy!.Slot)!.Health = patient.MaxHealth * (uint)percent / 100;
+        var bell = PrepareP6Support();
+        Assert.That(bell?.Cast.ActionId, Is.EqualTo(25862));
+        Assert.That(BeginP6Support(bell!), Is.True);
+        Assert.That(ReleaseP6Support(bell!), Is.True);
+        AdvanceP6Pet(.8);
+        SetP6Clock(time);
+        var next = PrepareP6Support();
+        Assert.That(next?.Cast.ActionId == 3571, Is.EqualTo(expected));
+        if (!expected) return;
+        Assert.That(BeginP6Support(next!), Is.True);
+        Assert.That(ReleaseP6Support(next!), Is.True);
+        Assert.That(bridge.Actions(3571).Single(a => a.Key == "ASSIZE").Ready, Is.False);
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
     }
 

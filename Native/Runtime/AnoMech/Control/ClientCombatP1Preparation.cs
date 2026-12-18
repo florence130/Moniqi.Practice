@@ -54,10 +54,14 @@ public sealed partial class ClientCombatRuntime
         }).ToArray()
     };
 
-    private void ClearP1Preparation() => p1PreparationAttempts.Clear();
+    private void ClearP1Preparation()
+    {
+        p1PendingTankHeal = default;
+        p1PreparationAttempts.Clear();
+    }
 
     private bool ManualPlayerTimedOut(SimCharacter member) =>
-        member is SimPlayer && !game.World.Party.IsBotDriven(member) &&
+        !RoomCombatHost && member is SimPlayer && !game.World.Party.IsBotDriven(member) &&
         p1PreparationAttempts.Values.SelectMany(a => a).Select(a => (float?)a.ReservedAt).Min() is { } firstAt &&
         game.World.Events.Elapsed - firstAt >= 4f;
 
@@ -70,11 +74,14 @@ public sealed partial class ClientCombatRuntime
         if (!ReferenceEquals(world, game.World) || !IsP1Preparing || transport == null ||
             !DragonsongPlayerReady || playerModelActor != world.Party.Player || playerModel == null) return false;
         var party = world.Party.AllMembers().ToArray();
-        if (party.Length != 8 || party.Any(member => member.Dead || member.ActionsLocked || member.Casting.IsBusy ||
+        if (party.Length != 8 || party.Any(member => member.Dead ||
+            ((!RoomCombatHost || world.Party.IsBotDriven(member)) && (member.ActionsLocked || member.Casting.IsBusy)) ||
             member.Proxy is not { Exists: true } || !transport.TryBind(member, out _))) return false;
         var models = new List<(SimCharacter Actor, CombatJobModelBridge Model)>();
         foreach (var member in party)
         {
+            // Manual players still receive shields but have no host-owned action plan to wait for.
+            if (RoomCombatHost && !world.Party.IsBotDriven(member)) continue;
             CombatJobModelBridge? model;
             if (member is SimPartyNpc bot)
             {

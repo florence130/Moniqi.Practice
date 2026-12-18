@@ -63,6 +63,13 @@ internal sealed class PeerBriefings
     private PartyRole? seat;
     private readonly HashSet<int> seen = [];
     private bool settled;
+    private readonly List<PracticeCue> cues = [];
+    internal PracticeCueSheet? Read(float now)
+    {
+        if (settled || run == null || seat == null) return null;
+        cues.RemoveAll(c => now >= c.until);
+        return new() { runId = run, seconds = now, items = cues.ConvertAll(c => c.Copy()).ToArray() };
+    }
 
     internal void Begin(string? id, PartyRole? role)
     {
@@ -70,6 +77,7 @@ internal sealed class PeerBriefings
         run = id;
         seat = role;
         seen.Clear();
+        cues.Clear();
         settled = false;
     }
 
@@ -84,7 +92,14 @@ internal sealed class PeerBriefings
             !float.IsFinite(message.Until) || now >= message.Until) return null;
         foreach (var item in message.Seats)
             if (item != null && item.Peer == peer && item.Role == role && seen.Add(message.Lesson))
-                return NetGuard.Clean(item.Instruction);
+            {
+                var text = NetGuard.Clean(item.Instruction);
+                cues.RemoveAll(c => c.until <= now);
+                if (cues.Count >= 16) cues.RemoveAt(0);
+                cues.Add(new() { id = message.Lesson, from = now, until = message.Until, personal = true,
+                    title = NetGuard.Clean(message.Title), instruction = text });
+                return text;
+            }
         return null;
     }
 
@@ -114,6 +129,8 @@ internal sealed class PeerBriefings
 public sealed partial class MultiplayerManager
 {
     private readonly PeerBriefings peerBriefings = new();
+    internal PracticeCueSheet? PeerCues => !IsHost && peerRunStarted && !peerRunStartPending
+        ? peerBriefings.Read(Plugin.Game.Events.Elapsed) : null;
     private static readonly string[] BriefSeats = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
 
     private static void PrintBrief(PartyRole role, string title, string instruction)
@@ -167,6 +184,9 @@ public sealed partial class MultiplayerManager
     private void PublishRunReport(LastRunSnapshot snapshot)
     {
         if (IsHost && running && hostScenarioStarted && snapshot.runId == Plugin.Game.World.Teaching.RunId)
+        {
+            if (Plugin.Game.ActiveScenario is IRoomCombatScenario) SendPingAndRefreshStatuses();
             _ = Send(RunReportMessage.From(snapshot));
+        }
     }
 }

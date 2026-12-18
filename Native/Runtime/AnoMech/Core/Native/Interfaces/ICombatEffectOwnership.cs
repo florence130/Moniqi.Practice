@@ -27,3 +27,36 @@ public sealed class CombatNativeEffectLease
  public bool Release(CombatEffectLeaseIdentity identity,uint entity,ulong gameObject,out string reason)
  {reason=Validate(entity,gameObject)??"";if(reason.Length!=0||Identity!=identity)return false;Identity=null;NativeSequence=0;AcceptedInputSequence=0;ResponseConfirmed=false;MutationStarted=false;reason="Original effect owner retired";return true;}
 }
+
+// Weakness can outlast a tank cooldown. Each effect keeps its original transport identity
+// and lifetime. No other pair, pending input or duplicate family may share a native actor.
+public sealed class CombatActorEffectLeases
+{
+    private readonly CombatNativeEffectLease first = new();
+    private readonly CombatNativeEffectLease second = new();
+    public CombatNativeEffectLease Primary => first.Active ? first : second;
+    public bool Active => first.Active || second.Active;
+    public System.Collections.Generic.IEnumerable<CombatNativeEffectLease> Owners
+    {
+        get { if (first.Active) yield return first; if (second.Active) yield return second; }
+    }
+    public bool Contains(CombatEffectLeaseIdentity id) => first.Identity == id || second.Identity == id;
+    private CombatNativeEffectLease For(CombatEffectLeaseIdentity id) => first.Identity == id ? first : second;
+    public string? Validate(uint entity, ulong obj)
+    {
+        if (!Active) return "Effect ownership is absent";
+        if (first.Active && first.Validate(entity, obj) is { } error) return error;
+        return second.Active ? second.Validate(entity, obj) : null;
+    }
+    public bool Acquire(CombatEffectLeaseIdentity id, uint sequence, uint entity, ulong obj, out string reason, bool confirmed = true)
+    {
+        reason = "An exact confirmed owned effect identity is required";
+        if (Active && (!confirmed || Validate(entity, obj) != null || first.Active && second.Active ||
+            !Primary.ResponseConfirmed || !Primary.MutationStarted || Primary.Identity!.Family != "source-resurrection-reference" ||
+            id.Family != "source-death-protection" || id.LeaseId == Primary.Identity.LeaseId)) return false;
+        return (first.Active ? second : first).Acquire(id, sequence, entity, obj, out reason, confirmed);
+    }
+    public bool Begin(CombatEffectLeaseIdentity id, uint entity, ulong obj, out string reason) => For(id).Begin(id, entity, obj, out reason);
+    public void Fail(CombatEffectLeaseIdentity id, string reason) => For(id).Fail(id, reason);
+    public bool Release(CombatEffectLeaseIdentity id, uint entity, ulong obj, out string reason) => For(id).Release(id, entity, obj, out reason);
+}

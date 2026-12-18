@@ -33,7 +33,7 @@ public sealed class TataruPartyAppearanceTests
         Assert.That(members.Select(p => p.Name).Distinct().Count(), Is.EqualTo(21));
         foreach (var member in members)
         {
-            Assert.That(member.Name, Does.EndWith("塔塔露"));
+            Assert.That(member.Name, Does.Not.EndWith("塔塔露"));
             Assert.That(Encoding.UTF8.GetByteCount(member.Name), Is.LessThan(32));
             foreach (byte level in new byte[] { 50, 60, 70, 80, 90, 100 })
             {

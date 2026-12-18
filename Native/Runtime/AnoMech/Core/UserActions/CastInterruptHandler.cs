@@ -56,5 +56,5 @@ internal sealed unsafe class CastInterruptHandler : IUserActionHandler
 
     private static bool PermitsSteeredCast(uint action, ulong target, ushort sequence) =>
         (Natives.UserActions as UserActions)?.DirectResponseResolver?.PermitsSteeredCast(action, target, sequence) == true ||
-        Plugin.Game?.EdenParty?.PermitsSteeredCast(action, target, sequence) == true;
+        Plugin.Game?.PartyCombat?.PermitsSteeredCast(action, target, sequence) == true;
 }

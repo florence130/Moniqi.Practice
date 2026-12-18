@@ -335,6 +335,7 @@ public sealed partial class CombatJobModelBridgeTests
         var bridge=Bridge(24);var before=enemy.Health;
         Assert.That(bridge.Press("GLARE_III","cancelled",[target],deferNative:true),Is.True);
         bridge.Advance(.25);Assert.That(bridge.CancelInput("cancelled"),Is.True);bridge.Advance(4);
+        Assert.That(bridge.CompleteInput("cancelled"), Is.False, "A late response cannot confirm an interrupted cast");
         Assert.That(enemy.Health,Is.EqualTo(before));Assert.That(bridge.Resource("MANA"),Is.EqualTo(10000));
         Assert.That(bridge.Press("GLARE_III","replacement",[target],deferNative:true),Is.True);
         bridge.Advance(2);bridge.CompleteInput("replacement");bridge.Advance(2);

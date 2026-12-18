@@ -157,12 +157,19 @@ public sealed class EnemyActionContext
     internal sealed record ImpactStatusApplication(ActionActorSnapshot Recipient, ushort StatusId, float Duration);
     internal IReadOnlyList<ImpactStatusApplication> ImpactStatuses => impactStatuses;
     internal IReadOnlyCollection<TargetOutcome> Outcomes => outcomes.Values;
-    internal void TakeConfirmedHealth(SimWorld world, SimCharacter who, uint amount, DamageKind kind, uint beforePartyDefense = 0)
+
+    // Scripted HP amounts (mechanic failure and fixed NPC damage) bypass tank protection.
+    internal void TakeConfirmedHealth(SimWorld world, SimCharacter who, uint amount, DamageKind kind)
+        => TakeConfirmedHealth(world, who, amount, kind, 0, admitTankProtection: false);
+
+    internal void TakeConfirmedHealth(SimWorld world, SimCharacter who, uint amount, DamageKind kind,
+        uint beforePartyDefense, bool admitTankProtection = true)
     {
         var outcome = Outcome(who);
         if (outcome.ConfirmedDamage != null || outcome.HealthDamage != 0 || outcome.Killed)
             throw new InvalidOperationException("One recipient cannot combine confirmed and default health settlement.");
-        outcome.ConfirmedDamage = new(world, Caster, who, amount, kind, ResolvesProtectionAtImpact, beforePartyDefense);
+        outcome.ConfirmedDamage = new(world, Caster, who, amount, kind, admitTankProtection && ResolvesProtectionAtImpact,
+            beforePartyDefense, admitTankProtection);
         outcome.Damage = (amount, kind);
     }
     internal IReadOnlyList<(SimStatus Status, float RevealAt)> HiddenStatuses => hiddenStatuses;

@@ -27,7 +27,15 @@ public sealed partial class ClientCombatRuntime
     internal bool HasActualDsrCapture => attributeCapture is{Current.Food:null,Current.Medicine:null,EquipmentIdentity.Length:64};
     internal bool IsDsrAttributeWorld => game.Zone==AnoMech.Scenarios.Dsr.DsrZone.Instance||game.Zone==AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance||game.Zone==AnoMech.Scenarios.Training.TrainingZone.Instance;
     private bool ActualDsrRun => IsDsrAttributeWorld&&PracticeJobOverride.Current?.OwnsActualDsr==true&&game.ActiveScenario!=null;
-    public static byte NumericalTrainingLevel => PracticeJobOverride.Current?.ConfirmedActualDsr!=null?(byte)90:(byte)100;
+    public static byte NumericalTrainingLevel => PracticeJobOverride.Current?.ConfirmedProfile is { Level: 90 } ? (byte)90 : (byte)100;
+
+    private bool SelectedTrainingRun => game.Mode == Core.Game.SessionMode.Local &&
+        game.Zone == Scenarios.Training.TrainingZone.Instance && game.ActiveScenario is Scenarios.Training.TrainingScenario { UsesSelectedProfile: true };
+
+    internal bool TrainingPlayerReady => game.ActiveScenario is Scenarios.Training.TrainingScenario &&
+        (game.PartyCombat is { } party ? party.OwnsPlayerJobState
+            : SelectedTrainingRun && DragonsongPlayerReady);
+
     internal IReadOnlyList<uint> ConfiguredAttributeParty()
     {
         if(!IsDsrAttributeWorld||game.Mode!=AnoMech.Core.Game.SessionMode.Local)

@@ -12,7 +12,10 @@ public sealed partial class OwnedWorldCombatTransport:ICombatAuraHealingTranspor
 public sealed partial class CombatJobModelBridge
 {
  public const string AuraProfile="cn-2026.10.06-source-dynamic-aura-reference-v1";
- private sealed record AuraInput(CombatAuraHealingRule Rule,string Instance,ImmutableArray<CombatActorToken> Recipients,Vector3 Position,float Rotation);
+ private sealed record AuraInput(CombatAuraHealingRule Rule,string Instance,ImmutableArray<CombatActorToken> Recipients,Vector3 Position,float Rotation)
+ {
+  internal bool ChannelEnded;
+ }
  private readonly List<CombatAuraHealingRule> auraHealingRules=[];
  private readonly Dictionary<string,AuraInput> auraInputs=[];
  private readonly HashSet<string> retiredAuras=[];
@@ -43,7 +46,7 @@ public sealed partial class CombatJobModelBridge
   {
    if(!transport.TryRead(source,out var owner,out _)||owner is not{Alive:true}){RetireAura(input);continue;}
    var valid=input.Recipients.Select((t,i)=>(t,i)).Where(v=>friendlyParty.Contains(v.t)&&transport.TryRead(v.t,out var a,out _)&&a is{Alive:true,PartyMember:true,Hostile:false}).ToArray();
-   dispatch(new{op="auraGeometry",id,instance=input.Instance,inside=valid.Where(v=>AuraInside(input,v.t)).Select(v=>v.i+1).ToArray(),valid=valid.Select(v=>v.i+1).ToArray(),cancelChannel=owner.Position!=input.Position||owner.Rotation!=input.Rotation});
+   dispatch(new{op="auraGeometry",id,instance=input.Instance,inside=valid.Where(v=>AuraInside(input,v.t)).Select(v=>v.i+1).ToArray(),valid=valid.Select(v=>v.i+1).ToArray(),cancelChannel=!input.ChannelEnded && (owner.Position!=input.Position||owner.Rotation!=input.Rotation)});
   }
  }
  private bool ApplyAuraApplication(JsonElement emitted)
@@ -70,7 +73,12 @@ public sealed partial class CombatJobModelBridge
   {
    var origin=row.GetProperty("origin").GetString()!;if(!auraInputs.TryGetValue(origin,out var input)||row.GetProperty("instance").GetString()!=input.Instance)throw new InvalidOperationException("Dynamic aura state references another input lifetime");
    if(retiredAuras.Contains(input.Instance)||!row.GetProperty("applied").GetBoolean()||!confirmedInputs.Contains(origin)||pendingInputs.Contains(origin))continue;
-   if(row.GetProperty("channel").GetBoolean())Keep(input,source,input.Rule.ChannelStatusId,row.GetProperty("remaining").GetDouble());
+   // The engine's cancel operation affects the current channel globally. Old inputs
+   // may still own a lingering HoT but must never cancel a subsequent channel.
+   if(!row.GetProperty("channel").GetBoolean())input.ChannelEnded=true;
+   if(!input.ChannelEnded)Keep(input,source,input.Rule.ChannelStatusId,row.GetProperty("remaining").GetDouble());
+   else if(!row.GetProperty("recipients").EnumerateArray().Any(t=>t.GetProperty("valid").GetBoolean()&&t.GetProperty("value").GetDecimal()>0&&t.GetProperty("remaining").GetDouble()>0))
+   {retiredAuras.Add(input.Instance);continue;}
    foreach(var t in row.GetProperty("recipients").EnumerateArray())
    {
     var i=t.GetProperty("index").GetInt32()-1;if(i<0||i>=input.Recipients.Length||t.GetProperty("token").GetString()!=input.Recipients[i].InstanceId.ToString("N"))throw new InvalidOperationException("Dynamic aura recipient identity changed");

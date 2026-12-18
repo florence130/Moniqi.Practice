@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using AnoMech.Core.Combat;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.Native.Implementations.Pointers;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -14,6 +15,21 @@ namespace AnoMech.Core.Native.Implementations;
 
 internal static unsafe class SourceJobGaugeMirror
 {
+    // One interpretation of the local job model for training and party combat.
+    // Registered pets and pending demi-summons must not expose Return prematurely.
+    internal static (byte? ReturnPet, bool HasOwnedSummon) SummonerState(
+        CombatJobModelBridge model, uint jobId, bool ownsSummons)
+    {
+        if (jobId != 27 || !ownsSummons) return (null, false);
+        var owned = model.Summons is [{ State: "pending" or "ready" }];
+        if (!owned && model.Summons is not [{ State: "registered" }] &&
+            !(Natives.BattleCharas is ICombatPetCommandContext pets &&
+              pets.ReadPetCommandContext(model.SourceActor.EntityId).LocalSummonerBuddyListed == true))
+            return (null, false);
+        return (model.Summons is [{ State: "ready", Pawn: not null, PetRow: 10 or 14 or 30 or 31 or 32 or 46 }]
+            ? (byte)23 : (byte)0, owned);
+    }
+
     private readonly record struct MirroredBuddyPetLease(
         uint OwnerEntityId,
         uint OriginalEntityId,
@@ -216,11 +232,11 @@ internal static unsafe class SourceJobGaugeMirror
     internal static bool TryApply(uint sourceEntityId, uint jobId, JsonElement snapshot, out string reason, string? dragoon90Profile = null, bool samuraiFollowUps = false, byte? returnPet = null, string? localGaugeProfile = null, bool hasOwnedArenaSummon = false)
     {
         reason = "A live owned local-player source session is required for global job gauge presentation.";
+        if (ZoneControl.Current?.IsContained != true || !Plugin.Framework.IsInFrameworkUpdateThread) return false;
         var player = Plugin.ObjectTable.LocalPlayer;
         var live = JobGaugeManager.Instance();
         if (localGaugeProfile != null && player?.Level != 100) return false;
-        if (!Plugin.Framework.IsInFrameworkUpdateThread || ZoneControl.Current?.IsContained != true ||
-            Plugin.Game.ActiveScenario == null || Plugin.Game.LastRun is not { Ended: false } ||
+        if (Plugin.Game.ActiveScenario == null || Plugin.Game.LastRun is not { Ended: false } ||
             player == null || player.EntityId != sourceEntityId || player.ClassJob.RowId != jobId ||
             Plugin.Game.Player?.Proxy?.EntityId != sourceEntityId || live == null ||
             live->CurrentGauge == null || live->ClassJobId != jobId) return false;
@@ -256,21 +272,33 @@ internal static unsafe class SourceJobGaugeMirror
             throw new InvalidOperationException("The source gauge job/level does not match its native owner.");
         if(dragoon90Profile!=null)CombatDsrDragoonNativeRules.Validate(dragoon90Profile,identity.Key,snapshot.GetProperty("level").GetInt32());
         var resources = snapshot.GetProperty("resources").EnumerateArray().ToDictionary(r => r.GetProperty("key").GetString()!, r => r);
+        static bool Enabled(JsonElement resource) => !resource.TryGetProperty("enabled", out var enabled) || enabled.GetBoolean();
         int Value(string key, int maximum = 255)
         {
             if (!resources.TryGetValue(key, out var resource)) throw new InvalidOperationException("Source gauge resource is missing: " + key);
-            if (resource.TryGetProperty("enabled", out var enabled) && !enabled.GetBoolean()) return 0;
+            if (!Enabled(resource)) return 0;
             var value = resource.GetProperty("value").GetDouble();
             if (!double.IsFinite(value) || value < 0 || value > maximum) throw new InvalidOperationException("Invalid source gauge value: " + key);
             return (int)Math.Floor(value);
         }
         int Optional(string key, int maximum = 255) => resources.ContainsKey(key) ? Value(key, maximum) : 0;
-        int Milliseconds(string key)
+        int Milliseconds(string key, string field = "remaining")
         {
-            if (!resources.TryGetValue(key, out var resource) || !resource.TryGetProperty("remaining", out var remaining) || remaining.ValueKind == JsonValueKind.Null) return 0;
-            var seconds = remaining.GetDouble();
+            if (!resources.TryGetValue(key, out var resource) || !resource.TryGetProperty(field, out var time) || time.ValueKind == JsonValueKind.Null) return 0;
+            var seconds = time.GetDouble();
             if (!double.IsFinite(seconds) || seconds < 0 || seconds > 65.535) throw new InvalidOperationException("Invalid source gauge timer: " + key);
             return (int)Math.Floor(seconds * 1000);
+        }
+        // A pending event alone is not an active status. Refill clocks and DRG life
+        // have separate contracts and may tick even when the displayed amount is zero.
+        int ActiveMilliseconds(string key, int maximum = 1) => Value(key, maximum) > 0 ? Milliseconds(key) : 0;
+        short SummonMilliseconds(int duration)
+        {
+            if (!snapshot.TryGetProperty("summonTimeRemaining", out var remaining)) return 0;
+            var seconds = remaining.GetDouble();
+            if (!double.IsFinite(seconds) || seconds < 0 || seconds > duration + 1e-6)
+                throw new InvalidOperationException("Invalid source summon timer.");
+            return checked((short)Math.Floor(seconds * 1000));
         }
         int ElapsedMilliseconds(string timer, string amount, int maximum)
         {
@@ -289,19 +317,24 @@ internal static unsafe class SourceJobGaugeMirror
             case 19:
                 gauge->Paladin.OathGauge = (byte)Value("OATH_GAUGE",100);
                 gauge->Paladin.ConfiteorComboStep = (byte)Value("PLD_CONFITEOR_COMBO_TRACKER",3);
-                gauge->Paladin.ConfiteorComboTimer = (ushort)Milliseconds("PLD_CONFITEOR_COMBO_TRACKER");
+                gauge->Paladin.ConfiteorComboTimer = gauge->Paladin.ConfiteorComboStep > 0
+                    ? (ushort)Milliseconds("PLD_CONFITEOR_COMBO_TRACKER") : (ushort)0;
                 break;
             case 21: gauge->Warrior.BeastGauge = (byte)Value("BEAST_GAUGE",100); break;
             case 32:
                 gauge->DarkKnight.Blood = (byte)Value("BLOOD_GAUGE",100);
                 gauge->DarkKnight.DarkArtsState = (byte)Value("DARK_ARTS",1);
-                gauge->DarkKnight.DarksideTimer = (ushort)Milliseconds("DARKSIDE");
+                gauge->DarkKnight.DarksideTimer = (ushort)ActiveMilliseconds("DARKSIDE");
+                gauge->DarkKnight.ShadowTimer = (ushort)SummonMilliseconds(22);
                 gauge->DarkKnight.DeliriumStep = (ushort)Value("DRK_DELIRIUM_COMBO_TRACKER",2);
                 break;
             case 37:
                 gauge->Gunbreaker.Ammo = (byte)Value("POWDER_GAUGE",3);
                 var reign = localGaugeProfile == null ? 0 : Value("GNB_REIGN_COMBO_TRACKER", 2);
-                gauge->Gunbreaker.AmmoComboStep = (byte)(reign > 0 ? 2 + reign : Value("GNB_GNASHING_COMBO_TRACKER",2));
+                var route = reign > 0 ? "GNB_REIGN_COMBO_TRACKER" : "GNB_GNASHING_COMBO_TRACKER";
+                gauge->Gunbreaker.AmmoComboStep = (byte)(reign > 0 ? 2 + reign : Value(route, 2));
+                gauge->Gunbreaker.MaxTimerDuration = gauge->Gunbreaker.AmmoComboStep > 0
+                    ? checked((short)Milliseconds(route, "timerDuration")) : (short)0;
                 break;
             case 24:
                 gauge->WhiteMage.Lily = (byte)Value("LILLIES",3);
@@ -311,7 +344,7 @@ internal static unsafe class SourceJobGaugeMirror
             case 28:
                 gauge->Scholar.Aetherflow = (byte)Value("AETHERFLOW",3);
                 gauge->Scholar.FairyGauge = (byte)Value("FAERIE_GAUGE",100);
-                gauge->Scholar.SeraphTimer = (short)Math.Min(short.MaxValue,Milliseconds("SERAPH_SUMMON_TIMER"));
+                gauge->Scholar.SeraphTimer = (short)Math.Min(short.MaxValue, ActiveMilliseconds("SERAPH_SUMMON_TIMER"));
                 break;
             case 33:
                 var astral = Value("NEXT_DRAW",1) == 0;
@@ -334,20 +367,17 @@ internal static unsafe class SourceJobGaugeMirror
                 gauge->Monk.BeastChakra2 = (BeastChakraType)Value("BEAST_CHAKRA_2",3);
                 gauge->Monk.BeastChakra3 = (BeastChakraType)Value("BEAST_CHAKRA_3",3);
                 gauge->Monk.Nadi = (Value("LUNAR_NADI",1) != 0 ? NadiFlags.Lunar : 0) | (Value("SOLAR_NADI",1) != 0 ? NadiFlags.Solar : 0);
-                var beasts = new[] {gauge->Monk.BeastChakra1,gauge->Monk.BeastChakra2,gauge->Monk.BeastChakra3};
-                gauge->Monk.BeastChakraStacks = (byte)(beasts.Count(v=>v==BeastChakraType.OpoOpo) | beasts.Count(v=>v==BeastChakraType.Raptor)<<2 | beasts.Count(v=>v==BeastChakraType.Coeurl)<<4);
-                if(mnk100!=null || localGaugeProfile != null)
-                {
-                    gauge->Monk.OpoOpoStacks=Value("OPO_OPOS_FURY",1);
-                    gauge->Monk.RaptorStacks=Value("RAPTORS_FURY",1);
-                    gauge->Monk.CoeurlStacks=Value("COEURLS_FURY",2);
-                }
-                gauge->Monk.BlitzTimeRemaining = (ushort)Milliseconds("BEAST_CHAKRA_3");
+                // The three packed pairs hold Fury, independent of the ordered Blitz slots.
+                gauge->Monk.OpoOpoStacks = Value("OPO_OPOS_FURY", 1);
+                gauge->Monk.RaptorStacks = Value("RAPTORS_FURY", 1);
+                gauge->Monk.CoeurlStacks = Value("COEURLS_FURY", 2);
+                gauge->Monk.BlitzTimeRemaining = gauge->Monk.BeastChakra3 != BeastChakraType.None
+                    ? (ushort)Milliseconds("BEAST_CHAKRA_3") : (ushort)0;
                 break;
             case 22:
                 gauge->Dragoon.FirstmindsFocusCount = (byte)Value("FIRSTMINDS_FOCUS",2);
                 gauge->Dragoon.LotdTimer = (short)Math.Min(short.MaxValue,Milliseconds("LIFE_OF_THE_DRAGON"));
-                gauge->Dragoon.LotdState = (byte)(Value("LIFE_OF_THE_DRAGON",1) * (dragoon90Profile == null ? 1 : 2));
+                gauge->Dragoon.LotdState = (byte)(Value("LIFE_OF_THE_DRAGON",1) * (dragoon90Profile == null && localGaugeProfile == null ? 1 : 2));
                 break;
             case 30:
                 gauge->Ninja.Ninki = (byte)Value("NINKI",100); gauge->Ninja.Kazematoi = (byte)Value("KAZEMATOI",5); break;
@@ -377,12 +407,20 @@ internal static unsafe class SourceJobGaugeMirror
                 break;
             case 39:
                 gauge->Reaper.Soul = (byte)Value("SOUL",100); gauge->Reaper.Shroud = (byte)Value("SHROUD",100);
-                gauge->Reaper.LemureShroud = (byte)Value("LEMURE_SHROUD",5); gauge->Reaper.VoidShroud = (byte)Value("VOID_SHROUD",8);
-                gauge->Reaper.EnshroudedTimeRemaining = (ushort)Milliseconds("ENSHROUDED");
+                // Communio and timeout can leave unspent stacks in the source after Enshroud ends.
+                var enshroud = ActiveMilliseconds("ENSHROUDED");
+                var lemure = Value("LEMURE_SHROUD", 5);
+                var voidShroud = Value("VOID_SHROUD", 5);
+                gauge->Reaper.EnshroudedTimeRemaining = (ushort)enshroud;
+                gauge->Reaper.LemureShroud = (byte)(enshroud > 0 ? lemure : 0);
+                gauge->Reaper.VoidShroud = (byte)(enshroud > 0 ? voidShroud : 0);
                 break;
             case 41:
                 gauge->Viper.RattlingCoilStacks = (byte)Value("RATTLING_COIL",3); gauge->Viper.SerpentOffering = (byte)Value("SERPENT_OFFERINGS",100);
-                gauge->Viper.AnguineTribute = (byte)Value("ANGUINE_TRIBUTE",5); gauge->Viper.ReawakenedTimer = (ushort)Milliseconds("REAWAKENED");
+                var reawakened = ActiveMilliseconds("REAWAKENED");
+                var tribute = Value("ANGUINE_TRIBUTE", 5);
+                gauge->Viper.AnguineTribute = (byte)(reawakened > 0 ? tribute : 0);
+                gauge->Viper.ReawakenedTimer = (ushort)reawakened;
                 var legacy = Value("LEGACY_READY",4);
                 var tail = legacy > 0 ? (SerpentCombo)((int)SerpentCombo.FirstLegacy + legacy - 1) :
                     Value("DEATH_RATTLE_READY", 1) > 0 ? SerpentCombo.DeathRattle :
@@ -412,12 +450,33 @@ internal static unsafe class SourceJobGaugeMirror
                 break;
             case 23:
                 gauge->Bard.SoulVoice = (byte)Value("SOUL_VOICE",100);
-                var song = Value("WANDERERS_MINUET",1)>0 ? SongFlags.WanderersMinuet : Value("MAGES_BALLAD",1)>0 ? SongFlags.MagesBallad : Value("ARMYS_PAEON",1)>0 ? SongFlags.ArmysPaeon : SongFlags.None;
-                gauge->Bard.SongFlags = song | (Value("WANDERERS_CODA",1)>0 ? SongFlags.WanderersMinuetCoda : 0) | (Value("MAGES_CODA",1)>0 ? SongFlags.MagesBalladCoda : 0) | (Value("ARMYS_CODA",1)>0 ? SongFlags.ArmysPaeonCoda : 0);
-                gauge->Bard.Repertoire = (byte)(song==SongFlags.WanderersMinuet ? Value("PITCH_PERFECT",3) : Value("REPERTOIRE",4));
-                gauge->Bard.SongTimer = (ushort)Math.Max(Milliseconds("WANDERERS_MINUET"),Math.Max(Milliseconds("MAGES_BALLAD"),Milliseconds("ARMYS_PAEON")));
+                var minuet = ActiveMilliseconds("WANDERERS_MINUET");
+                var ballad = ActiveMilliseconds("MAGES_BALLAD");
+                var paeon = ActiveMilliseconds("ARMYS_PAEON");
+                var (song, songTime, repertoire) = minuet > 0 ? (SongFlags.WanderersMinuet, minuet, Value("PITCH_PERFECT", 3)) :
+                    ballad > 0 ? (SongFlags.MagesBallad, ballad, 0) :
+                    paeon > 0 ? (SongFlags.ArmysPaeon, paeon, Value("REPERTOIRE", 4)) : (SongFlags.None, 0, 0);
+                gauge->Bard.SongFlags = song | (Value("WANDERERS_CODA", 1) > 0 ? SongFlags.WanderersMinuetCoda : 0) |
+                    (Value("MAGES_CODA", 1) > 0 ? SongFlags.MagesBalladCoda : 0) | (Value("ARMYS_CODA", 1) > 0 ? SongFlags.ArmysPaeonCoda : 0);
+                gauge->Bard.Repertoire = (byte)repertoire;
+                gauge->Bard.SongTimer = (ushort)songTime;
+                // RADIANT_CODA caches the spent count even after Finale and Encore have expired.
+                var finale = Optional("RADIANT_FINALE", 1) > 0 && Milliseconds("RADIANT_FINALE") > 0;
+                var encore = level == 100 && Optional("RADIANT_ENCORE_READY", 1) > 0 && Milliseconds("RADIANT_ENCORE_READY") > 0;
+                gauge->Bard.RadiantFinaleCoda = (byte)(finale || encore ? Value("RADIANT_CODA", 3) : 0);
                 break;
-            case 31: gauge->Machinist.Heat = (byte)Value("HEAT_GAUGE",100); gauge->Machinist.Battery = (byte)Value("BATTERY_GAUGE",100); break;
+            case 31:
+                gauge->Machinist.Heat = (byte)Value("HEAT_GAUGE", 100);
+                gauge->Machinist.Battery = (byte)Value("BATTERY_GAUGE", 100);
+                var overheat = ActiveMilliseconds("OVERHEATED", 5);
+                var summon = Value("QUEEN", 7) > 0 ? SummonMilliseconds(12) : (short)0;
+                var queen = summon > 0;
+                gauge->Machinist.OverheatTimeRemaining = checked((short)overheat);
+                gauge->Machinist.SummonTimeRemaining = summon;
+                gauge->Machinist.LastSummonBatteryPower = (byte)(queen && Value("QUEEN_FINISHERS", 2) > 0
+                    ? 50 + Value("BATTERY_BONUS", 50) : 0);
+                gauge->Machinist.TimerActive = (byte)((gauge->Machinist.TimerActive & ~3) | (overheat > 0 ? 1 : 0) | (queen ? 2 : 0));
+                break;
             case 38:
                 gauge->Dancer.Feathers = (byte)Value("FEATHER_GAUGE",4); gauge->Dancer.Esprit = (byte)Value("ESPRIT_GAUGE",100);
                 var steps = Value("TECHNICAL_STEP",1)>0 ? 4 : Value("STANDARD_STEP",1)>0 ? 2 : 0;
@@ -429,7 +488,9 @@ internal static unsafe class SourceJobGaugeMirror
                 gauge->BlackMage.UmbralHearts = (byte)Value("UMBRAL_HEART",3); gauge->BlackMage.PolyglotStacks = (byte)Value("POLYGLOT",3);
                 gauge->BlackMage.EnochianActive = Value("ENOCHIAN",1)>0; gauge->BlackMage.ParadoxActive = Value("PARADOX",1)>0;
                 gauge->BlackMage.AstralSoulStacks = Value("ASTRAL_SOUL",6);
-                gauge->BlackMage.EnochianTimer = (short)Math.Min(short.MaxValue,Milliseconds("POLYGLOT"));
+                // POLYGLOT schedules a recurring tick even before Enochian starts.
+                gauge->BlackMage.EnochianTimer = gauge->BlackMage.EnochianActive && Enabled(resources["POLYGLOT"])
+                    ? (short)Math.Min(short.MaxValue, Milliseconds("POLYGLOT")) : (short)0;
                 break;
             case 27:
                 if (returnPet.HasValue) gauge->Summoner.ReturnSummon = returnPet.Value;
@@ -445,7 +506,7 @@ internal static unsafe class SourceJobGaugeMirror
                 gauge->Summoner.AetherFlags = (flow>=1 ? AetherFlags.Aetherflow1 : 0) | (flow>=2 ? AetherFlags.Aetherflow2 : 0) |
                     (Value("RUBY_ARCANUM",1)>0 ? AetherFlags.IfritReady : 0) | (Value("TOPAZ_ARCANUM",1)>0 ? AetherFlags.TitanReady : 0) |
                     (Value("EMERALD_ARCANUM",1)>0 ? AetherFlags.GarudaReady : 0) | primed;
-                gauge->Summoner.SummonTimer = (ushort)Milliseconds("ACTIVE_DEMI");
+                gauge->Summoner.SummonTimer = (ushort)ActiveMilliseconds("ACTIVE_DEMI", 3);
                 var attunement = Value("FIRE_ATTUNEMENT",2)>0 ? "FIRE_ATTUNEMENT" : Value("EARTH_ATTUNEMENT",4)>0 ? "EARTH_ATTUNEMENT" : Value("WIND_ATTUNEMENT",4)>0 ? "WIND_ATTUNEMENT" : null;
                 gauge->Summoner.AttunementType = attunement=="FIRE_ATTUNEMENT" ? (byte)1 : attunement=="EARTH_ATTUNEMENT" ? (byte)2 : attunement=="WIND_ATTUNEMENT" ? (byte)3 : (byte)0;
                 gauge->Summoner.AttunementCount = attunement==null ? (byte)0 : (byte)Value(attunement,4);

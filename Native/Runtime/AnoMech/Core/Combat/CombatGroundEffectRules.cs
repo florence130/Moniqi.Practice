@@ -32,7 +32,16 @@ public sealed class CombatGroundEffectRules
                 throw new InvalidDataException("Invalid source ground effect identity or geometry.");
         Rules=Array.AsReadOnly(document.Rules);
     }
-    public CombatGroundEffectRule? Placement(string job,uint action,int level)=>Rules.FirstOrDefault(rule=>rule.Job==job&&rule.PlacementAction==action&&level>=rule.MinimumLevel);
+    // Both timers and potency events already belong to the job engine.
+    // Only Star uses a ground cursor. Neither uses the Bell confirmation protocol.
+    private bool includeNativeStar;
+    internal static readonly CombatGroundEffectRule Star = new("AST", "EARTHLY_DOMINANCE", "EARTHLY_STAR", 7439,
+        "STELLAR_DETONATION", 8324, "STELLAR_DETONATION", 7441, 62, 30, 20, "star");
+    internal static readonly CombatGroundEffectRule Salt = new("DRK", "SALTED_EARTH", "SALTED_EARTH", 3639,
+        "SALT_AND_DARKNESS", 25755, "", 0, 52, 0, 5, "salt");
+    public CombatGroundEffectRule? Placement(string job,uint action,int level)=>
+        includeNativeStar&&job==Star.Job&&action==Star.PlacementAction&&level>=Star.MinimumLevel ? Star :
+        Rules.FirstOrDefault(rule=>rule.Job==job&&rule.PlacementAction==action&&level>=rule.MinimumLevel);
     public CombatGroundEffectRule? Pop(string job,uint action,int level)=>Rules.FirstOrDefault(rule=>rule.Job==job&&rule.PopInputAction==action&&level>=rule.MinimumLevel);
     private static CombatGroundEffectRules ReadEmbedded()
     {
@@ -44,6 +53,7 @@ public sealed class CombatGroundEffectRules
         if(document.Profile!="cn-2026.10.06-source-ground-fields-v1"||document.GameVersion!=CombatPeriodicDefinitions.GameVersion||document.SourceCommit!="a880ff8721bc1f159bbadb1b8276b428f72a6fd7"||document.Rules.Length==0||
             document.Rules.Any(r=>r.Kind!="periodic"||!CombatJobCatalog.Jobs.Any(j=>j.Key==r.Job)||r.PlacementAction==0||r.HealingAction!=r.PlacementAction||string.IsNullOrWhiteSpace(r.Resource)||string.IsNullOrWhiteSpace(r.PlacementKey)||string.IsNullOrWhiteSpace(r.PeriodicResource)||r.MinimumLevel is <1 or >100||r.StatusMinimumLevel is <1 or >100||r.RecipientStatus==0||r.PlacementRange is <=0 or >100||r.HealingRadius is <=0 or >100||!float.IsFinite(r.PlacementRange)||!float.IsFinite(r.HealingRadius))||
             document.Rules.Select(r=>(r.Job,r.PlacementAction)).Distinct().Count()!=document.Rules.Length)throw new InvalidDataException("Unreviewed ground field profile.");
+        result.includeNativeStar = true;
         result.Rules=Array.AsReadOnly(result.Rules.Concat(document.Rules).ToArray());return result;
     }
 }

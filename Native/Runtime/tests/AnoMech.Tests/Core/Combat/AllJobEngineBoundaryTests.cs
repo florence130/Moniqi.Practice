@@ -49,6 +49,58 @@ public sealed class AllJobEngineBoundaryTests
         Assert.Throws<InvalidOperationException>(()=>engine.Dispatch(new {op="press",id="one",action="MAIM",sequence="1"}));
     }
 
+    [TestCase(90)]
+    [TestCase(100)]
+    public void InterruptedRuinCanRestartImmediatelyWithoutRefundingOtherRecasts(int level)
+    {
+        using var engine = new EmbeddedJobEngine();
+        const string id = "interrupt";
+        engine.Dispatch(new { op = "create", id, job = "SMN", level, ownedParty = true,
+            numericProfile = $"cn-2026.10.06-numeric{level}-v1" });
+        void Press(string action, string sequence) => Assert.That(engine.Dispatch(new { op = "press", id, action, sequence })
+            .GetProperty("accepted").GetBoolean(), Is.True, sequence);
+        System.Text.Json.JsonElement Advance(double seconds) => engine.Dispatch(new { op = "advance", id, seconds });
+        double Recast(string key) => engine.Dispatch(new { op = "snapshot", id }).GetProperty("cooldowns")
+            .EnumerateArray().Single(c => c.GetProperty("key").GetString() == key).GetProperty("nextStack").GetDouble();
+        Press("ENERGY_DRAIN", "ability");
+        Advance(1);
+        Press("RUIN_III", "first");
+        Advance(.6);
+        var ability = Recast("cd_ENERGY_DRAIN");
+        Assert.That(ability, Is.Positive);
+        Assert.That(Recast("cd_GCD"), Is.Positive);
+        var cancel = new { op = "cancelInput", id, sequence = "first" };
+        engine.Dispatch(cancel);
+        Assert.That(Recast("cd_GCD"), Is.Zero);
+        Assert.That(Recast("cd_ENERGY_DRAIN"), Is.EqualTo(ability));
+        Press("RUIN_III", "retry");
+        engine.Dispatch(cancel);
+        Assert.That(Recast("cd_GCD"), Is.Positive);
+        var hits = Advance(3).GetProperty("events").EnumerateArray().Where(e => e.GetProperty("kind").ValueEquals("damage"))
+            .Select(e => e.GetProperty("args")[0]).Where(p => p.GetProperty("skill").ValueEquals("RUIN_III"));
+        Assert.That(hits.Select(p => p.GetProperty("originSequence").GetString()), Is.EqualTo(new[] { "retry" }));
+    }
+
+    [Test]
+    public void SummonerPhysickIsScopedToOwnedNumericSessions()
+    {
+        using var engine = new EmbeddedJobEngine();
+        foreach (var level in new[] { 70, 80, 90, 100 })
+        foreach (var owned in level >= 90 ? new[] { true, false } : new[] { false })
+        {
+            var id = $"physick-{level}-{owned}";
+            if (owned) engine.Dispatch(new { op = "create", id, job = "SMN", level, ownedParty = true,
+                numericProfile = $"cn-2026.10.06-numeric{level}-v1" });
+            else engine.Dispatch(new { op = "create", id, job = "SMN", level });
+            var rows = engine.Dispatch(new { op = "actions", id, actionId = 16230 }).GetProperty("actions");
+            Assert.That(rows.GetArrayLength(), Is.EqualTo(owned ? 1 : 0));
+            var seats = engine.Dispatch(new { op = "seatCandidates", id }).GetProperty("keys");
+            Assert.That(seats.EnumerateArray().Any(k => k.GetString() == "PHYSICK"), Is.EqualTo(owned));
+            if (owned) Assert.That(rows[0].GetProperty("availability").GetProperty("capturedManaCost").GetInt32(), Is.EqualTo(400));
+            else Assert.Throws<InvalidOperationException>(() => engine.Dispatch(new { op = "press", id, action = "PHYSICK", sequence = "1" }));
+        }
+    }
+
     [Test]
     public void DisposedSessionAndForeignJobActionsCannotBeReused()
     {

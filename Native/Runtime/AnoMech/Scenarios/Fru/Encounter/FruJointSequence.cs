@@ -31,6 +31,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     private FruP4CrystallizeTimeScenario? crystallize;
     private const float DarklitAt = 12.93f;
     private readonly float oracleTargetableAt;
+    private readonly float jointStart;
     private float blockStart;
     private bool canDragUsurper, finalAfah;
     private readonly FruPositioning? movement;
@@ -41,6 +42,19 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     private ActionActorSnapshot? originalUsurper;
     internal FruDamageReceipts Receipts { get; }
     internal bool NeedsEnrageBurst { get; private set; }
+    // Before the measured closing rate is available, bound both the total work
+    // and the slower target. A small HP imbalance is normal after Crystallize Time.
+    internal bool SaveForPandora => CanCarryBurst(world.Events.Elapsed - jointStart, usurper.Health, oracle.Health,
+        FruEncounterRules.Maximum(EdenActor.JointUsurper), NeedsEnrageBurst);
+
+    internal static bool CanCarryBurst(float elapsed, uint first, uint second, uint maximum, bool needsBurst)
+    {
+        if (elapsed < 140f || maximum == 0 || needsBurst) return false;
+        if (elapsed >= 165.68f) return true; // The measured closing rate now owns the decision.
+        var combined = Math.Min(.42f, .33f - (elapsed - 154f) * .020f);
+        var single = Math.Min(.215f, .175f - (elapsed - 154f) * .010f);
+        return (long)first + second <= maximum * combined && Math.Max(first, second) <= maximum * single;
+    }
     internal float? TimeUntilSecondOriginal => !concluded && !oracle.Targetable && world.Events.Elapsed < oracleTargetableAt
         ? oracleTargetableAt - world.Events.Elapsed : null;
     internal double? TimeUntilOriginalsReturn => crystallize != null && !concluded && !usurper.Targetable && !oracle.Targetable &&
@@ -57,6 +71,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     internal FruJointSequence(SimWorld world, FruEncounterRules rules, int? ai, SimEnemy? opening = null)
     {
         this.world = world;
+        jointStart = world.Events.Elapsed;
         context = world.DamageContext;
         this.rules = rules;
         this.ai = ai;
@@ -79,6 +94,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         usurper.WhenSpawned(() => originalUsurper = ActionActorSnapshot.Capture(usurper));
         // The defeated original still owns 40231 after the other boss dies. Stage teardown owns its despawn.
         usurper.RetainDefeatedBodyUntilDespawn = true;
+        oracle.RetainDefeatedBodyUntilDespawn = true;
         fragmentHits = new(world, fragment, actors, Receipts);
         helper = actors.Helper(new(Vector3.Zero, MathF.PI), BNpcNameId.Usurper);
         if (ai != null)
@@ -124,6 +140,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         });
         actors.At(165.68f, () =>
         {
+            if (concluded) return; // The originals may already be playing their fusion tracks.
             // Only carry Shroud into P5 if the party is on track to finish both
             // originals within the first three 1.5s Enshroud weaponskills.
             long remaining = (long)usurper.Health + oracle.Health;
@@ -145,6 +162,9 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         else return;
         boss.SetTarget(source, follow: false);
     }
+
+    internal SimCharacter? Holder(SimEnemy enemy) => enemy == usurper ? Tank(PartyRole.MainTank) :
+        enemy == oracle ? Tank(PartyRole.OffTank) : null;
 
     private SimCharacter? Tank(PartyRole seat)
     {
@@ -346,11 +366,21 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     }
 
     internal const float FusionStunDuration = 67.24f;
+    internal const float PandoraCombatAt = 67.44f;
+
+    // m0914/show/mon_sp001.tmb, 30 Hz. TMFC cuts at 1320 after the quiet interval in the
+    // linked show SCD and at 1745 on its final accent (31 frames + 57.1 s). The score cue is
+    // inferred from that cut and the 294.87 s score ending near Paradise Lost, not a BGM opcode.
+    private const float FusionMusicAt = 1320f / 30f;
+    private const float FusionArenaAt = 1745f / 30f;
+    internal const float PandoraBgmOffset = PandoraCombatAt - FusionMusicAt;
 
     private void ScheduleExit()
     {
         if (exitScheduled || !rules.BothDefeated || rules.DarkCrystalsDestroyed != 0 || rules.Health(new(EdenActor.Fragment)) == 0) return;
         exitScheduled = true;
+        // The defeated Usurper's lead-in precedes the voiced line at frame 40 of the hide track.
+        if (IsOriginalBody(originalUsurper)) FruZone.BattleTalk(world, 54, BNpcNameId.Usurper, usurper);
         // A late kill waits for the defeat animation. An Afah already in flight must finish first.
         float delay = MathF.Max(7.71f, lastAfahRelease + 10.94f - world.Events.Elapsed);
         actors.At(delay, () =>
@@ -379,38 +409,71 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         return actor;
     }
 
-    // The cut-in is anchored to the second fusion line. Camera shots still require their authored track.
-    internal void StageFusion()
+    internal void StageFusion(Action? onFusionMusicStart = null)
     {
-        actors.At(.5f, () => FruZone.BattleTalk(world, 54, BNpcNameId.Usurper, usurper));
-        actors.At(6f, () => FruZone.BattleTalk(world, 55, BNpcNameId.Usurper, usurper));
-        actors.At(12f, () =>
+        if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(2.5f);
+        var pandora = actors.Spawn(new(BNpcBaseId.Pandora, NameId: BNpcNameId.Pandora, Level: 100,
+            LayoutId: LayoutId.PandoraP5, MaxHealth: FruEncounterRules.Maximum(EdenActor.Pandora),
+            Placement: new(Vector3.Zero, 0), Engaged: false, EnemyList: EnemyListMode.Manual,
+            Visibility: SpawnVisibility.HiddenUntilShown));
+        pandora.HealthFloor = uint.MaxValue;
+        arrivingPandora = pandora;
+        // Even after a stalled frame, all 1950 frames must fit before the P5 handoff.
+        float latestStart = world.Events.Elapsed + PandoraCombatAt - 1950f / 30f;
+        pandora.WhenSpawned(() =>
         {
-            world.Map.AddEffect(MapEffect.FragmentFusionFade, MapEffect.FragmentOfFate);
-            fragment.FadeOut();
-            usurper.FadeOut();
-        });
-        // Ryne and Gaia speak from within the fusion, even when Pandora is the only visible body.
-        actors.At(23f, () => FruZone.BattleTalk(world, 57, GaiaBattleTalk));
-        actors.At(29f, () =>
-        {
-            world.Map.AddEffect(MapEffect.PandoraMonitorReveal, MapEffect.PandoraArena);
-            var pandora = actors.Spawn(new(BNpcBaseId.Pandora, NameId: BNpcNameId.Pandora, Level: 100,
-                LayoutId: LayoutId.PandoraP5, MaxHealth: FruEncounterRules.Maximum(EdenActor.Pandora),
-                Placement: new(Vector3.Zero, 0), Engaged: false));
-            pandora.HealthFloor = uint.MaxValue;
-            arrivingPandora = pandora;
-            pandora.WhenSpawned(() => pandora.PlayActionTimeline(ActionTimelineId.WarpEnd));
-            actors.At(23f, () => FruZone.BattleTalk(world, 61, BNpcNameId.Pandora, pandora));
-            actors.At(30f, () =>
+            // Packet arrival can precede model loading. Delay only the three linked tracks.
+            float deadline = world.Events.Elapsed + 1f;
+            void PlayFusionTracks()
+            {
+                if (!ReferenceEquals(arrivingPandora, pandora) || world.Events.Elapsed > latestStart ||
+                    pandora.Proxy is not { Exists: true } proxy) return;
+                float remaining = deadline - world.Events.Elapsed;
+                if (!proxy.IsModelReady && remaining > 0f)
+                {
+                    actors.At(MathF.Min(.05f, remaining), PlayFusionTracks);
+                    return;
+                }
+
+                // Keep both defeated actors alive for their attached effects even when transparent.
+                world.LinkedTimelines(pandora, latestStart, () =>
+                {
+                    usurper.PlayActionTimeline(TimelineId.UsurperFusionHide);
+                    oracle.PlayActionTimeline(TimelineId.OracleFusionHide);
+                    pandora.PlayActionTimeline(TimelineId.PandoraFusionShow);
+                });
+            }
+            PlayFusionTracks();
+
+            // Keep the director lines until C216 subtitle display is verified in the practice
+            // client. Match the voice/subtitle frames in 4578 and 4561, without extra actors.
+            actors.At(40f / 30f, () => FruZone.BattleTalk(world, 55, BNpcNameId.Usurper, usurper));
+            actors.At(550f / 30f, () => FruZone.BattleTalk(world, 57, GaiaBattleTalk));
+            actors.At(945f / 30f, () => FruZone.BattleTalk(world, 58, RyneBattleTalk));
+            actors.At(1075f / 30f, () => FruZone.BattleTalk(world, 59, GaiaBattleTalk));
+            actors.At(1225f / 30f, () => FruZone.BattleTalk(world, 60, RyneBattleTalk));
+            actors.At(1440f / 30f, () => FruZone.BattleTalk(world, 61, BNpcNameId.Pandora, pandora));
+            actors.At(1655f / 30f, () => FruZone.BattleTalk(world, 33, BNpcNameId.Pandora, pandora));
+            actors.At(12f, () =>
+            {
+                FruZone.BattleTalk(world, 56, BNpcNameId.Usurper, usurper);
+                world.Map.AddEffect(MapEffect.FragmentFusionFade, MapEffect.FragmentOfFate);
+                world.Map.AddEffect(MapEffect.OracleStageHide, MapEffect.OracleStage);
+                world.Map.AddEffect(MapEffect.OracleFloorHide, MapEffect.OracleFloor);
+                world.Map.SetWeather(WeatherId.VoidBlackout, 1.5f);
+                fragment.FadeOut();
+            });
+            actors.At(FusionMusicAt, () =>
             {
                 FruZone.PlayMusic(world, BgmId.Pandora);
-                FruZone.BattleTalk(world, 33, BNpcNameId.Pandora, pandora);
+                onFusionMusicStart?.Invoke();
+            });
+            actors.At(FusionArenaAt, () =>
+            {
+                world.Map.SetWeather(WeatherId.Pandora, 1.8f);
+                world.Map.AddEffect(MapEffect.PandoraMonitorReveal, MapEffect.PandoraArena);
             });
         });
-        actors.At(36f, () => FruZone.BattleTalk(world, 58, RyneBattleTalk));
-        actors.At(40f, () => FruZone.BattleTalk(world, 59, GaiaBattleTalk));
-        actors.At(45f, () => FruZone.BattleTalk(world, 60, RyneBattleTalk));
     }
 
     private void EndBlock()

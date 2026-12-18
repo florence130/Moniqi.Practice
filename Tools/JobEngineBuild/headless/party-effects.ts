@@ -17,26 +17,33 @@ const identities:any = {
 const sources=new Map<string,Set<number>>(Object.entries(identities).map(([key,names]:any)=>[
     (BuffType as any)[key],new Set(names.map((name:string)=>(Modifiers as any)[name].source))]));
 export function partyCatalog(){return {buffs:buffInfos,bossStatusIds:[...BOSS_DEBUFF_STATUS_IDS]};}
-export function resolvePartyBuff(statusId:number,stacks?:number){
+const technicalSteps=[Modifiers.SingleTechnicalFinish,Modifiers.DoubleTechnicalFinish,
+    Modifiers.TripleTechnicalFinish,Modifiers.QuadrupleTechnicalFinish];
+export function resolvePartyBuff(statusId:number,stacks?:number,owned=false){
     if(statusId===2964&&![1,2,3].includes(stacks??0))throw Error("Radiant Finale requires its observed tier");
     const original=getBuffInfoByStatusId(statusId,stacks);
     if(!original)return undefined;
     const info=new Buff(original.name).info;
+    if(owned && original.name===BuffType.TechnicalFinish && stacks!=null && stacks!==0){
+        const step=technicalSteps[stacks-1];
+        if(!step)throw Error("Technical Finish requires one to four completed steps");
+        return {...info,damageFactor:step.potencyFactor};
+    }
     if(original.name!==BuffType.StandardFinish)return info;
     if(stacks!==1&&stacks!==2)throw Error("Standard Finish requires its source-confirmed one/two-step tier");
     return {...info,damageFactor:(stacks===1?Modifiers.SingleStandardFinish:Modifiers.DoubleStandardFinish).potencyFactor};
 }
-export function setPartyEffects(session:any,windows:any[]){
+export function setPartyEffects(session:any,windows:any[],owned=false){
     if(!Array.isArray(windows)||windows.length>16384)throw Error("Invalid party effect capacity");
     session.partyEffects=windows.map(window=>{
         if(!Number.isFinite(window.start)||!Number.isFinite(window.end)||window.end<=window.start||
             !Number.isInteger(window.statusId)||!Number.isInteger(window.stacks)||window.stacks<0)throw Error("Invalid party effect window");
-        const info=resolvePartyBuff(window.statusId,window.stacks);
+        const info=resolvePartyBuff(window.statusId,window.stacks,owned);
         if(!info)throw Error("Unknown source party effect status");
         const targets=window.targets??null;
         if(BOSS_DEBUFF_STATUS_IDS.has(window.statusId)!==(targets!==null)||targets!==null&&
             (!Array.isArray(targets)||targets.length<1||targets.length>16||new Set(targets).size!==targets.length||targets.some((t:any)=>!Number.isInteger(t)||t<1||t>16)))throw Error("Invalid party effect target scope");
-        return {...window,targets,name:info.name};
+        return {...window,targets,name:info.name,damageFactor:info.damageFactor};
     });
 }
 export function partyBuffs(session:any,time:number,modifiers:any[],target:number|undefined,markers:any[],healing=false){
@@ -55,8 +62,12 @@ export function partyBuffs(session:any,time:number,modifiers:any[],target:number
         const status=new Buff(name).info.statusId;
         if(statuses.has(status))buffs.delete(name);else statuses.add(status);
     }
-    const standard=wanted.findLast((window:any)=>window.name===BuffType.StandardFinish);
-    if(standard&&buffs.has(BuffType.StandardFinish))
-        buffs.set(BuffType.StandardFinish,{...buffs.get(BuffType.StandardFinish),potencyFactor:resolvePartyBuff(standard.statusId,standard.stacks)!.damageFactor});
+    // The marker only carries a name. Recover the completed step count from
+    // the corresponding window after excluding the dancer's own modifiers.
+    for(const name of [BuffType.StandardFinish,BuffType.TechnicalFinish]){
+        if(!buffs.has(name))continue;
+        const dance=wanted.findLast((window:any)=>window.name===name);
+        if(dance)buffs.set(name,{...buffs.get(name),potencyFactor:dance.damageFactor});
+    }
     return buffs;
 }

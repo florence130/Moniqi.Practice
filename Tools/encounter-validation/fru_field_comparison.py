@@ -32,6 +32,12 @@ PLAYER_INPUT_CHECK = re.compile(r'\[EdenPlayerInput\] action=(\d+) target=[0-9a-
 PARTY_HIT = re.compile(r'\[PartyHit\] seat=(\d+) job=(\d+) action=(\d+) target=([0-9A-F]+) damage=(\d+)')
 
 
+def archive_lines(log):
+    for path in log if isinstance(log, (list, tuple)) else [log]:
+        with gzip.open(path, 'rt', encoding='utf-8-sig') as stream:
+            yield from stream
+
+
 def field_events(log, start, end, player_input_checks=None, initial_phase=None, party_hits=None):
     # Log lines have only local time of day. Pulls are shorter than one day.
     events, death, origins, entities, failures = [], None, {}, {}, []
@@ -40,7 +46,8 @@ def field_events(log, start, end, player_input_checks=None, initial_phase=None, 
     recent_hits = deque()
     death_hits = []
     if log:
-        with gzip.open(log, 'rt', encoding='utf-8-sig') as stream:
+        from contextlib import closing
+        with closing(archive_lines(log)) as stream:
             for line in stream:
                 if not re.match(r'^\d\d:\d\d:\d\d\.\d{3} ', line):
                     continue

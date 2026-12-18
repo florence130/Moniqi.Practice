@@ -64,11 +64,11 @@ public sealed partial class DragonsongFight
         },
         ["P7"] = new()
         {
-            [28054] = new(0, 0f, 0.810f, [Move.HealerField]), // Akh Morn's Edge
-            [28058] = new(28058, 9.4f, 0.810f, [Move.HealerField, Move.HealerBig]), // Gigaflare's Edge
-            [28114] = new(0, 0f, 0.810f, [Move.HealerField, Move.HealerBig]), // Gigaflare's Edge
-            [28115] = new(0, 0f, 0.810f, [Move.HealerField, Move.HealerBig]), // Gigaflare's Edge
-            [29453] = new(29453, 6.8f, 1f, [Move.TankParty, Move.HealerField]), // Akh Morn's Edge
+            [28054] = new(0, 0f, 0.810f, []), // Akh Morn's Edge
+            [28058] = new(28058, 9.4f, 0.810f, []), // Gigaflare's Edge
+            [28114] = new(0, 0f, 0.810f, []), // Gigaflare's Edge
+            [28115] = new(0, 0f, 0.810f, []), // Gigaflare's Edge
+            [29453] = new(29453, 6.8f, 1f, [Move.TankParty]), // Akh Morn's Edge
         },
     };
 }

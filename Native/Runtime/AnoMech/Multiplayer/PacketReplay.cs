@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Core.UserActions;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using CharacterModes = FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes;
 
 namespace AnoMech.Multiplayer;
 
@@ -19,9 +22,10 @@ namespace AnoMech.Multiplayer;
 // What it spawns also gets a mirror in this client's world (SimEnemy, SimEventObject, SimTether
 // on silent proxies), and the host's bots' seats follow their packets there: a debug bot here
 // reads that world, so it acts on what this client was shown.
-internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRole myRole)
+internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, PartyRole myRole)
 {
     private const uint NoTarget = 0xE0000000;
+    private const uint ReviveCategory = 0x5F9;
     private const uint SetTetherCategory = 0x23;
     private const uint ClearTetherCategory = 0x2F;
     private const uint MarkingCategory = 0x1F6;
@@ -47,6 +51,48 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     }
 
     private readonly Dictionary<uint, Spawned> spawned = new();
+    private readonly Dictionary<uint, IDisposable> fields = new();
+    private uint lastField;
+    private readonly Dictionary<PartyRole, GroundPresentation> shadows = new();
+
+    private void ShadowCharges(ShadowChargesPacket packet)
+    {
+        if (!PacketActor.IsSeat(packet.Owner, out var seat) || packet.Charges is < 0 or > 5) return;
+        if (packet.Charges == 0)
+        {
+            if (shadows.Remove(seat, out var old)) old.Dispose();
+            return;
+        }
+        if (world.Party.Get(seat) is not { Proxy: { Exists: true, ClassJob: 30 } proxy } owner) return;
+        if (!shadows.TryGetValue(seat, out var view) || view.Disposed)
+        {
+            view = new GroundPresentation(world, owner, CombatJobModelBridge.ShadowCharges, proxy.Position,
+                reason => DiagnosticLog.Warn($"[Multiplayer] Peer Bunshin: {reason}"));
+            view.Start(proxy.Level);
+            shadows[seat] = view;
+        }
+        view.SetShadowCharges(packet.Charges);
+    }
+
+    private void GroundField(GroundFieldPacket packet)
+    {
+        if (packet.Id == 0) return;
+        try
+        {
+            if (packet.Row == 0)
+            {
+                if (fields.Remove(packet.Id, out var field)) field.Dispose();
+                return;
+            }
+            // Ordered delivery lets us reject duplicates even after a field expired.
+            if (packet.Id <= lastField || fields.Count >= 64 || !GroundPresentation.KnownField(packet.Row) ||
+                !NetGuard.TryPosition(packet.X, packet.Y, packet.Z, out var point)) return;
+            lastField = packet.Id;
+            if (Natives.GroundVfx.Place(packet.Row, point) is { } lease) fields.Add(packet.Id, lease);
+            else DiagnosticLog.Warn($"[Multiplayer] Peer field VFX {packet.Row} unavailable.");
+        }
+        catch (Exception error) { DiagnosticLog.Warn($"[Multiplayer] Peer field {packet.Id} failed: {error.Message}"); }
+    }
     // Each status's source as this client was first shown it, kept while the status lasts: the
     // host's list goes on naming an applier that has despawned, or whose id a later spawn took.
     private readonly Dictionary<(uint Actor, ushort StatusId, uint Source), uint> statusSources = new();
@@ -55,7 +101,8 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     private readonly Queue<uint> effectOrder = new();
     // An effect waiting for its caster holds back the results that name it.
     private readonly Dictionary<uint, uint> waitingEffects = new();
-    private readonly Dictionary<uint, (Queue<GamePacket> Packets, int Frames)> waiting = new();
+    private readonly record struct Deferred(GamePacket Packet, float At);
+    private readonly Dictionary<uint, (Queue<Deferred> Packets, int Frames)> waiting = new();
     // Map effects and director updates, in the host's order, each retried until the zone takes it.
     private readonly Queue<GamePacket> arena = new();
     private int arenaFrames;
@@ -66,7 +113,7 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     public IReadOnlyDictionary<int, SimEventObject> Props
         => spawned.Where(s => s.Value.Prop != null).ToDictionary(s => (int)s.Key, s => s.Value.Prop!);
 
-    public int Waiting => waiting.Values.Sum(w => w.Packets.Count) + arena.Count;
+    public int Waiting => waiting.Values.Sum(w => w.Packets.Count) + arena.Count + linked.Count;
 
     // A copy spawned here: its entity id, and the host actor it stands for.
     public event Action<uint, uint>? Copied;
@@ -93,13 +140,39 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     // The host's enemy (by its entity id) or seat, as this client's world has it.
     public SimCharacter? MirrorOfHost(uint actor) => actor == PacketActor.None ? null : MirrorOf(actor);
 
+    // A host sequence is global. Only a matching outstanding request on this seat can answer native input.
+    private readonly Dictionary<ushort, uint> responses = new();
+    private readonly Queue<ushort> responseOrder = new();
+
+    internal void ExpectResponse(ushort sequence, uint action)
+    {
+        if (sequence == 0 || responseOrder.Contains(sequence)) return;
+        responses.Add(sequence, action);
+        responseOrder.Enqueue(sequence);
+        if (responseOrder.Count > 64) responses.Remove(responseOrder.Dequeue());
+    }
+
+    private bool MatchesResponse(EffectPacket effect) => effect.ShownBy == myRole && effect.OwnerInput != 0 &&
+        effect.Actor == PacketActor.Seat(myRole) && effect.ActionType == FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action &&
+        responses.TryGetValue(effect.OwnerInput, out var issued) &&
+        (effect.IssuedAction == 0 ? issued == effect.ActionId : issued == effect.IssuedAction &&
+            MultiplayerManager.IsJobButton(issued) && MultiplayerManager.IsJobButton(effect.ActionId));
+
     public void Apply(GamePacket packet)
     {
-        if (packet.ShownBy == myRole) return;
+        if (packet.ShownBy == myRole && (packet is not EffectPacket response || !MatchesResponse(response))) return;
         switch (packet)
         {
+            case LinkedTimelinesPacket p: QueueTimelines(p); return;
+            case SpeechPacket p when !SimAssets.AllowsSpeech(p): return;
+            case SpeechPacket { Kind: SpeechKind.BattleTalk } p: Speech(p); return;
+            case DespawnPacket p when PacketActor.IsSpawned(p.Actor): Despawn(p.Actor); return;
+            case ShadowChargesPacket p: ShadowCharges(p); return;
+            case GroundFieldPacket p: GroundField(p); return;
             case SpawnNpcPacket p: SpawnNpc(p); return;
             case SpawnObjPacket p: SpawnObject(p); return;
+            case DirectorUpdatePacket { Category: 0x80000027, Arg4: not (0 or NoTarget) }:
+                break; // Speaker must arrive before this line, independently of arena layout.
             case MapEffectPacket or MapEffectSnapshotPacket or DirectorUpdatePacket:
                 QueueArena(packet);
                 return;
@@ -114,7 +187,7 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
 
         var actor = ActorOf(packet);
         if (packet is EffectResultPacket result && waitingEffects.TryGetValue(result.Sequence, out var caster)) actor = caster;
-        if (waiting.ContainsKey(actor) || !Arrived(packet))
+        if (waiting.ContainsKey(actor) || !Arrived(packet) || !ModelReady(packet))
         {
             Wait(actor, packet);
             return;
@@ -126,19 +199,33 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     {
         foreach (var actor in waiting.Keys.ToList())
         {
-            var (packets, frames) = waiting[actor];
-            while (packets.TryPeek(out var head) && (Arrived(head) || frames >= MaxWaitFrames))
+            if (!waiting.TryGetValue(actor, out var queue)) continue;
+            var (packets, frames) = queue;
+            while (packets.TryPeek(out var deferred))
             {
+                var head = deferred.Packet;
+                if (frames < MaxWaitFrames && (!Arrived(head) ||
+                    !ModelReady(head) && world.Events.Elapsed - deferred.At < ModelGraceSeconds)) break;
                 packets.Dequeue();
                 if (head is EffectPacket effect) waitingEffects.Remove(effect.Sequence);
                 if (Readiness(ActorOf(head)) == false)
                     DiagnosticLog.Warn($"[Multiplayer] Peer: dropping the host's {head.GetType().Name} for actor 0x{ActorOf(head):X} -- it never arrived here.");
+                // Keep the actor visible when an entrance animation has expired.
+                // Cast/effect packets still carry independent state and result IDs.
+                if (!ModelReady(head))
+                {
+                    DiagnosticLog.Warn($"[Multiplayer] Model wait expired for {head.GetType().Name} actor=0x{ActorOf(head):X}.");
+                    if (head is ControlPacket { Category: 0x197 }) { frames = 0; continue; }
+                    if (head is ControlPacket { Category: 0x24 } show) head = show with { Args = new uint[8] };
+                }
                 Play(head);
                 frames = 0;
             }
             if (packets.Count == 0) waiting.Remove(actor);
             else waiting[actor] = (packets, frames + 1);
         }
+        DrainTimelines();
+        CorrectLatePoses();
         DrainArena();
     }
 
@@ -157,14 +244,30 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         }
     }
 
+    private (SimPlayer Player, long Life, float At)? localRise;
+
+    internal void ClearResurrectionProtection()
+    {
+        if (localRise is { } rise) rise.Player.RemoteResurrectionProtectionUntil = 0;
+        localRise = null;
+    }
+
     // Whatever the host's own despawns didn't reach: the run ended, the host left, or we did.
     public void Clear()
     {
+        ClearResurrectionProtection();
+        responses.Clear();
+        responseOrder.Clear();
+        foreach (var shadow in shadows.Values) shadow.Dispose();
+        shadows.Clear();
+        lastField = 0;
+        foreach (var id in fields.Keys.ToArray()) GroundField(new(id, 0));
         foreach (var actor in spawned.Keys.ToList()) Despawn(actor);
         foreach (var tether in tethers.Values) tether.Despawn();
         tethers.Clear();
         waiting.Clear();
         waitingEffects.Clear();
+        ClearPresentation();
         arena.Clear();
         effectSequences.Clear();
         effectOrder.Clear();
@@ -175,12 +278,15 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
 
     private static uint ActorOf(GamePacket packet) => packet switch
     {
+        SpeechPacket p => p.Actor,
+        DirectorUpdatePacket { Category: 0x80000027 } p => p.Arg4,
         DespawnPacket p => p.Actor,
         SetPosPacket p => p.Actor,
         MovePacket p => p.Actor,
         NpcKnockbackPacket p => p.Actor,
         CastPacket p => p.Actor,
         EffectPacket p => p.Actor,
+        DirectDamageTextPacket p => p.Actor,
         EffectResultPacket p => p.Actor,
         ControlPacket p => p.Actor,
         ControlTargetPacket p => p.Actor,
@@ -192,6 +298,7 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     // Every actor the packet names besides its own, which it can't show without.
     private static IEnumerable<uint> Named(GamePacket packet) => packet switch
     {
+        DirectDamageTextPacket p => [p.Target],
         CastPacket p => [p.Target, p.Ballista],
         EffectPacket p => [p.AnimationTarget, p.Ballista, .. NetGuard.Cap(p.Targets, MaxEffectTargets).Select(t => t?.Target ?? PacketActor.None)],
         ControlPacket p => [p.ArgActor],
@@ -215,16 +322,20 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
             return world.Party.Get(role) is { } member ? member.Proxy is { Exists: true } : null;
         }
         if (!spawned.TryGetValue(actor, out var copy)) return null;
-        return copy.Object != null || copy.Character is { Exists: true };
+        if (copy.Object != null) return copy.Object.EntityId == copy.LocalEntityId ? true : null;
+        if (copy.Enemy?.PacketSpawnFailed == true) return null;
+        if (copy.Enemy?.PacketSpawnPending == true) return false;
+        if (copy.Character is not { Exists: true } character) return false;
+        return character.EntityId == copy.LocalEntityId ? true : null;
     }
 
     private bool IsOurSeat(uint actor) => actor == PacketActor.Self || (PacketActor.IsSeat(actor, out var role) && role == myRole);
 
     private void Wait(uint actor, GamePacket packet)
     {
-        if (!waiting.TryGetValue(actor, out var queue)) waiting[actor] = queue = (new Queue<GamePacket>(), 0);
+        if (!waiting.TryGetValue(actor, out var queue)) waiting[actor] = queue = (new Queue<Deferred>(), 0);
         if (queue.Packets.Count >= NetGuard.MaxQueuedMessages) return;
-        queue.Packets.Enqueue(packet);
+        queue.Packets.Enqueue(new(packet, world.Events.Elapsed));
         if (packet is EffectPacket effect) waitingEffects[effect.Sequence] = actor;
     }
 
@@ -234,10 +345,10 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         if (IsOurSeat(actor)) return natives.LocalPlayer.Inner;
         if (PacketActor.IsSeat(actor, out var role))
             return world.Party.Get(role)?.Proxy is PeerProxy seat ? seat.Inner : null;
-        return spawned.GetValueOrDefault(actor)?.Character;
+        return Readiness(actor) == true ? spawned.GetValueOrDefault(actor)?.Character : null;
     }
 
-    private uint EntityOf(uint actor)
+    internal uint EntityOf(uint actor)
     {
         if (actor == PacketActor.None) return NoTarget;
         if (Character(actor) is { Exists: true } chara) return chara.EntityId;
@@ -274,17 +385,37 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         if (!SimAssets.Allow(SimAssetKind.BNpcBase, p.BNpcBaseId, "NPC spawn")) return;
         if (p.ModelCharaId != 0 && !SimAssets.Allow(SimAssetKind.ModelChara, p.ModelCharaId, "NPC spawn model")) return;
         if (p.LayoutId != 0 && !SimAssets.Allow(SimAssetKind.Layout, p.LayoutId, "NPC spawn layout")) return;
-        if (spawned.ContainsKey(p.Actor)) Despawn(p.Actor);
+        CombatPetSpawnOwnership? pet = null;
+        if (p.PetOwner != 0 || p.PetRow != 0)
+        {
+            if (!PacketActor.IsSeat(p.PetOwner, out _) || p.Targetable || p.IsHostile || p.EnemyList != EnemyListMode.Never ||
+                !CombatJobModelBridge.MatchesSummon(p.PetRow, p.BNpcBaseId, p.ModelCharaId, p.NameId)) return;
+            var owner = EntityOf(p.PetOwner);
+            if (owner is 0 or NoTarget) return;
+            pet = new(owner, p.PetRow);
+        }
         var placement = new Placement(position, NetGuard.Rotation(p.Rotation));
         var config = new EnemySpawnConfig(p.BNpcBaseId, p.NameId, p.Level, p.Targetable, p.EnemyList, p.Visibility,
             world.Coordinates.ToLocal(placement), p.ModelCharaId, p.InitialModeAttributeFlags, p.DisplayFlags, p.Engaged, p.LayoutId, p.IsHostile,
-            p.Appearance, p.Statuses is { } statuses ? NetGuard.Cap(statuses, SpawnStatuses).ToList() : null, p.ModelState, p.ModelScale);
+            p.Appearance, p.Statuses is { } statuses ? NetGuard.Cap(statuses, SpawnStatuses).ToList() : null, p.ModelState, p.ModelScale,
+            MaxHealth: p.MaxHealth, InitialHealth: p.InitialHealth, PetOwnership: pet,
+            ProtectWithParty: p.ProtectWithParty, BattalionOverride: p.BattalionOverride);
+        if (!config.HasValidHealth || p.MaxHealth > NetGuard.MaxHp || p.BattalionOverride is not (null or 4) ||
+            p.BattalionOverride != null && (p.IsHostile || pet != null) ||
+            p.ProtectWithParty && (p.IsHostile || pet != null)) return;
+        if (spawned.ContainsKey(p.Actor)) Despawn(p.Actor);
         if (natives.RealCharas.SpawnBattleNpcFromPacket(config, placement, out var entityId) is not { } chara)
         {
             DiagnosticLog.Warn($"[Multiplayer] Peer: the host's BNpcBase {p.BNpcBaseId} (0x{p.Actor:X}) didn't spawn here -- its packets will be dropped.");
             return;
         }
         var enemy = natives.Adopting(chara, entityId, () => world.SpawnEnemy(config));
+        if (enemy == null)
+        {
+            if (!chara.Exists || chara.EntityId == entityId) chara.Despawn();
+            return;
+        }
+        enemy.AllowReplaySpawnFrames(MaxWaitFrames);
         spawned[p.Actor] = new Spawned { LocalEntityId = entityId, Character = chara, Enemy = enemy };
         Copied?.Invoke(entityId, p.Actor);
     }
@@ -327,12 +458,16 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
 
     private void Despawn(uint actor)
     {
+        RetirePresentation(actor);
         if (tethers.Remove(actor, out var tether)) tether.Despawn();
         ForgetStatusSources(actor, null);
         if (!spawned.Remove(actor, out var copy)) return;
+        // The adopted enemy uses a silent proxy. Replay owns the real copy unless a pending
+        // pet was handed to retirement, the packet timed out or the slot changed occupants.
         copy.Enemy?.Despawn();
+        if (copy.Enemy?.PacketSpawnFailed != true && copy.Character is { } chara &&
+            (!chara.Exists || chara.EntityId == copy.LocalEntityId)) chara.Despawn();
         copy.Prop?.Despawn();
-        copy.Character?.Despawn();
         copy.Object?.Despawn();
     }
 
@@ -342,23 +477,37 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
     {
         switch (packet)
         {
-            case DespawnPacket p:
-                Despawn(p.Actor);
+            case SpeechPacket p: Speech(p); break;
+            case DirectorUpdatePacket { Category: 0x80000027 } p:
+                QueueArena(p);
+                break;
+            // Claimed AI seats follow pull-scoped poses, never unscoped NPC movement.
+            case SetPosPacket s when s.Actor != PacketActor.Self && IsOurSeat(s.Actor):
+            case MovePacket move when move.Actor != PacketActor.Self && IsOurSeat(move.Actor):
+            case NpcKnockbackPacket kb when kb.Actor != PacketActor.Self && IsOurSeat(kb.Actor):
                 break;
             case SetPosPacket p when NetGuard.TryPosition(p.X, p.Y, p.Z, out var position):
+                ObserveLatePose(p.Actor, position, NetGuard.Rotation(p.Rotation), 0);
                 Character(p.Actor)?.SetPos(position, NetGuard.Rotation(p.Rotation));
                 Follow(p.Actor, position, NetGuard.Rotation(p.Rotation));
                 break;
             case MovePacket p when NetGuard.TryPosition(p.X, p.Y, p.Z, out var position):
+                ObserveLatePose(p.Actor, position, NetGuard.Rotation(p.Rotation), TravelSeconds(p.Actor, position, p.Speed));
                 Character(p.Actor)?.Move(position, NetGuard.Rotation(p.Rotation), p.Flags, NetGuard.Clamp(p.Speed, 0f, 100f));
                 Follow(p.Actor, position, NetGuard.Rotation(p.Rotation));
                 break;
             case NpcKnockbackPacket p when NetGuard.TryPosition(p.X, p.Y, p.Z, out var position):
+                ObserveLatePose(p.Actor, position, NetGuard.Rotation(p.Rotation), NetGuard.Clamp(p.DurationSeconds, 0f, 10f));
                 Character(p.Actor)?.NpcKnockback(position, NetGuard.Rotation(p.Rotation), NetGuard.Clamp(p.DurationSeconds, 0f, 10f));
                 Follow(p.Actor, position, NetGuard.Rotation(p.Rotation));
                 break;
             case CastPacket p: Cast(p); break;
             case EffectPacket p: Effect(p); break;
+            case DirectDamageTextPacket p:
+                if (p.Actor == PacketActor.Seat(myRole) && p.Amount is > 0 and <= 0xFFFFFF && (p.Flags & ~0x60) == 0 &&
+                    Character(p.Target) is { Exists: true } target && SimAssets.AllowAction(p.ActionId, "damageText"))
+                    natives.LocalPlayer.Inner.ShowDirectDamage(target, p.ActionId, p.Amount, p.Flags);
+                break;
             case EffectResultPacket p: EffectResult(p); break;
             case ControlPacket p: Control(p); break;
             case ControlTargetPacket p: ControlTarget(p); break;
@@ -398,9 +547,20 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
             .Select(t => new ActionEffectTarget(ObjectIdOf(t.Target) ?? new GameObjectId { ObjectId = NoTarget, Type = 0 },
                 t.Effects == null ? null : NetGuard.Cap(t.Effects, MaxEntriesPerTarget).ToList()))
             .ToList();
+        ushort sourceSequence = 0;
+        if (p.ShownBy == myRole)
+        {
+            if (!MatchesResponse(p) || !responses.Remove(p.OwnerInput)) return;
+            sourceSequence = p.OwnerInput;
+            if (targets.Count == 0 || targets.All(t => t.Effects is not { Count: > 0 }))
+            {
+                var marker = ActionEffectEntry.ActionMarker(p.ActionId, PlayerCombo.IsActiveContinuation(p.ActionId));
+                targets = [new ActionEffectTarget(ObjectIdOf(p.AnimationTarget) ?? caster.GameObjectId, [marker])];
+            }
+        }
         var sequence = caster.ReceiveActionEffect(new ActionEffectData(p.ActionId, p.ActionType, NetGuard.Clamp(p.AnimationLock, 0f, 60f),
             p.SpellId, p.AnimationVariation, p.Flags, NetGuard.Rotation(p.Rotation), position, ObjectIdOf(p.AnimationTarget),
-            p.Targets == null ? null : targets, ObjectIdOf(p.Ballista)));
+            p.Targets == null && sourceSequence == 0 ? null : targets, ObjectIdOf(p.Ballista), sourceSequence));
         if (effectSequences.TryAdd(p.Sequence, sequence)) effectOrder.Enqueue(p.Sequence);
         while (effectOrder.Count > RememberedEffects) effectSequences.Remove(effectOrder.Dequeue());
     }
@@ -419,10 +579,69 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         if (p.ArgIndex is >= 0 and < 8) args[p.ArgIndex] = EntityOf(p.ArgActor);
         if (p.Category == SetTetherCategory && !SimAssets.Allow(SimAssetKind.Tether, args[1], "tether")) return;
         if (Character(p.Actor) is { } chara)
+        {
             chara.ActorControl(p.Category, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
+            if (p.Category == 0x36 && args[0] <= 1)
+                spawned.GetValueOrDefault(p.Actor)?.Enemy?.ObserveTargetable(args[0] == 1);
+            if (p.Category == ReviveCategory) MirrorRise(p.Actor);
+        }
         else if (spawned.GetValueOrDefault(p.Actor)?.Object is { } obj)
             obj.ActorControl(p.Category, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
         MirrorTether(p);
+    }
+
+    // RoleKilled normally advances the simulated death revision. If only the native packets
+    // arrived, require both the death mode and zero HP before mirroring that transition once.
+    internal bool IsResurrectionTarget(SimPlayer player)
+    {
+        if (player.Role != myRole || !ReferenceEquals(player, world.Party.Player) || !player.IsActive) return false;
+        var proxy = natives.LocalPlayer;
+        if (!ReferenceEquals(player.Proxy, proxy)) return false;
+        if (proxy.Inner is not ICombatLifeReadback reader || !reader.TryReadCombatLife(out var life))
+            return player.Dead && proxy.Health == 0;
+        if (life.Health != 0 || life.MaximumHealth == 0 || life.Mode != (byte)CharacterModes.Dead) return false;
+        if (!player.Dead)
+        {
+            var seat = proxy.Seat;
+            proxy.Seat = PeerSeat.Silent;
+            try { player.OnKilled(byEnvironment: false); }
+            finally { proxy.Seat = seat; }
+        }
+        return player.Dead;
+    }
+
+    private void MirrorRise(uint actor)
+    {
+        var member = IsOurSeat(actor) ? world.Party.Player :
+            PacketActor.IsSeat(actor, out var role) ? world.Party.Get(role) : null;
+        if (member is not { Dead: true, Proxy: PeerProxy }) return;
+        member.MirrorNetworkResurrection();
+        if (IsOurSeat(actor) && member is SimPlayer player)
+            localRise = (player, player.LifeRevision, world.Events.Elapsed);
+    }
+
+    private void MirrorResurrectionProtection(StatusSlot[] slots, uint health)
+    {
+        if (localRise is not { } rise) return;
+        var player = rise.Player;
+        if (!ReferenceEquals(player, world.Party.Player) || player.Dead || player.LifeRevision != rise.Life || health == 0)
+        {
+            ClearResurrectionProtection();
+            return;
+        }
+        // The first HP list can precede the immunity list. Later snapshots must never restart its timer.
+        var rules = CombatResurrectionRules.Embedded.Data;
+        var now = world.Events.Elapsed;
+        var limit = rise.At + rules.TranscendentSeconds;
+        var remaining = Array.Find(slots, s => s.StatusId == rules.TranscendentStatus).RemainingTime;
+        if (now >= limit || remaining <= 0 && player.RemoteResurrectionProtectionUntil > 0)
+            ClearResurrectionProtection();
+        else if (remaining > 0)
+        {
+            var until = Math.Min(limit, now + remaining);
+            player.RemoteResurrectionProtectionUntil = player.RemoteResurrectionProtectionUntil > 0
+                ? Math.Min(player.RemoteResurrectionProtectionUntil, until) : until;
+        }
     }
 
     // The tethers this client shows, as world objects the debug bot can grab.
@@ -473,7 +692,12 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
             }
         ForgetStatusSources(p.Actor, listed);
         var health = Scale(p.Health, p.MaxHealth, chara.MaxHealth);
-        if (IsOurSeat(p.Actor)) natives.LocalPlayer.ApplyHostStatuses(slots, health, p.Mana, p.Shield);
+        if (IsOurSeat(p.Actor))
+        {
+            natives.LocalPlayer.ApplyHostStatuses(slots, health, p.Mana, p.Shield);
+            if (health == 0 && world.Party.Player is { Dead: false } player) IsResurrectionTarget(player);
+            MirrorResurrectionProtection(slots, health);
+        }
         else chara.ReceiveStatusList(slots, health, p.Mana, p.Shield);
     }
 
@@ -502,6 +726,9 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
             {
                 MapEffectPacket m => natives.RealMap.Apply(m.PacketFlags, m.Index),
                 MapEffectSnapshotPacket s => natives.RealMap.ApplySnapshot(s.States, s.ZoneIn),
+                DirectorUpdatePacket { Category: 0x80000027, Arg4: not (0 or NoTarget) } d =>
+                    EntityOf(d.Arg4) is not (0 or NoTarget) and var speaker &&
+                    natives.RealDirector.ProcessDirectorUpdate(d.Category, d.Arg1, d.Arg2, d.Arg3, speaker, d.Arg5, d.Arg6),
                 DirectorUpdatePacket d => natives.RealDirector.ProcessDirectorUpdate(d.Category, d.Arg1, d.Arg2, d.Arg3, d.Arg4, d.Arg5, d.Arg6),
                 _ => true,
             };

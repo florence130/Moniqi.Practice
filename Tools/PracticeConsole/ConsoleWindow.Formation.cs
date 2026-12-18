@@ -43,6 +43,7 @@ namespace Moniqi.Desktop
             {
                 bool canEdit = view.Can("setPartySetup");
                 ApplyFormation.IsEnabled = canEdit;
+                PresetRecommendedBtn.IsEnabled = canEdit;
                 PresetStandardBtn.IsEnabled = canEdit;
                 PresetDualCasterBtn.IsEnabled = canEdit;
                 PresetHighMobilityBtn.IsEnabled = canEdit;
@@ -51,6 +52,11 @@ namespace Moniqi.Desktop
                 if (key != formationKey)
                 {
                     formationKey = key;
+                    var recommendation = FormationRecommendation.ForDuty(current.dutyId);
+                    PresetRecommendedBtn.Visibility = recommendation == null ? Visibility.Collapsed : Visibility.Visible;
+                    PresetRecommendedBtn.Content = recommendation?.Label;
+                    PresetRecommendedBtn.ToolTip = recommendation?.Describe(JobName);
+                    RecommendationHint.Visibility = Visibility.Collapsed;
                     FormationSeats.Children.Clear();
                     formationPlayer = Array.FindIndex(seats, s => s.player);
                     formationJobs = new ComboBox[seats.Length];
@@ -117,7 +123,11 @@ namespace Moniqi.Desktop
                         card.Child = panel;
                         FormationSeats.Children.Add(card);
                     }
-                    foreach (var box in formationJobs) box.SelectionChanged += (sender, args) => UpdatePartner();
+                    foreach (var box in formationJobs) box.SelectionChanged += (sender, args) =>
+                    {
+                        RecommendationHint.Visibility = Visibility.Collapsed;
+                        UpdatePartner();
+                    };
                     UpdatePartner(current.dancePartnerSeat ?? -1);
                 }
             }
@@ -129,9 +139,26 @@ namespace Moniqi.Desktop
             RenderLiveParty(view);
         }
 
+        private void ApplyRecommendedFormation(object sender, RoutedEventArgs e)
+        {
+            if (formationJobs == null || current == null || current.dutyId != Id(Duty) || !client.View.Can("setPartySetup")) return;
+            var recommendation = FormationRecommendation.ForDuty(current.dutyId);
+            if (recommendation == null || !recommendation.TryFill(current.partySetup, out var jobs, out var exact))
+            {
+                Notice.Text = "当前席位无法组成推荐阵容，请手动选择。";
+                return;
+            }
+            for (int i = 0; i < jobs.Length; i++) formationJobs[i].SelectedValue = jobs[i];
+            UpdatePartner(-1);
+            RecommendationHint.Text = (exact ? "" : "已保留主控并调整配队，与实测阵容不同。")
+                + "点击「保存阵容」生效。";
+            RecommendationHint.Visibility = Visibility.Visible;
+        }
+
         private void ApplyFormationPreset(object sender, RoutedEventArgs e)
         {
             if (formationJobs == null || current?.partySetup == null) return;
+            RecommendationHint.Visibility = Visibility.Collapsed;
             string preset = (string)((Button)sender).Tag;
             // Preferred jobs per seat (MT, ST, H1, H2, D1, D2, D3, D4) with graceful fallbacks to each seat's allowed choices
             int[][] preferences;
@@ -211,8 +238,10 @@ namespace Moniqi.Desktop
         private void RenderLiveParty(ControlClientView view)
         {
             if (LivePartyCard == null || LivePartyRows == null) return;
+            bool inRoom = RoomDisplay.InRoom(current);
+            BotAiActions.Visibility = inRoom ? Visibility.Collapsed : Visibility.Visible;
             var partyActors = (current?.actors ?? new ActorSnapshot[0])
-                .Where(a => a != null && (a.kind == "player" || a.kind == "bot") && a.role >= 0 && a.role < 8)
+                .Where(a => a != null && (a.kind == "player" || a.kind == "bot" || (inRoom && a.kind == "peer")) && a.role >= 0 && a.role < 8)
                 .OrderBy(a => a.role)
                 .ToArray();
             if (partyActors.Length == 0 || current?.state == "offline")
@@ -221,13 +250,15 @@ namespace Moniqi.Desktop
                 return;
             }
             LivePartyCard.Visibility = Visibility.Visible;
-            bool canBotAi = view.CanNpc("ai");
+            bool canBotAi = !inRoom && view.CanNpc("ai");
             AllBotsAiOnBtn.IsEnabled = canBotAi && partyActors.Any(a => a.kind == "bot" && !a.aiEnabled);
             AllBotsAiOffBtn.IsEnabled = canBotAi && partyActors.Any(a => a.kind == "bot" && a.aiEnabled);
 
             LivePartyRows.Children.Clear();
             foreach (var actor in partyActors)
             {
+                bool self = RoomDisplay.IsSelf(current, actor.role, actor.kind == "player");
+                var member = inRoom ? RoomDisplay.Member(current.room, actor.role) : null;
                 var rowBorder = new Border
                 {
                     CornerRadius = new CornerRadius(7),
@@ -235,8 +266,8 @@ namespace Moniqi.Desktop
                     Margin = new Thickness(0, 0, 0, 6),
                     BorderThickness = new Thickness(1)
                 };
-                rowBorder.SetResourceReference(Border.BackgroundProperty, actor.kind == "player" ? "AccentSoft" : "CardAlt");
-                rowBorder.SetResourceReference(Border.BorderBrushProperty, actor.kind == "player" ? "Accent" : "Line");
+                rowBorder.SetResourceReference(Border.BackgroundProperty, self ? "AccentSoft" : "CardAlt");
+                rowBorder.SetResourceReference(Border.BorderBrushProperty, self ? "Accent" : "Line");
 
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
@@ -270,9 +301,9 @@ namespace Moniqi.Desktop
                 }
                 nameStack.Children.Add(new TextBlock
                 {
-                    Text = JobName(actor.classJob) + (actor.kind == "player" ? " ★" : ""),
+                    Text = JobName(actor.classJob) + (self ? " ★" : ""),
                     FontSize = 12,
-                    FontWeight = actor.kind == "player" ? FontWeights.SemiBold : FontWeights.Normal,
+                    FontWeight = self ? FontWeights.SemiBold : FontWeights.Normal,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
                 Grid.SetColumn(nameStack, 1);
@@ -310,7 +341,7 @@ namespace Moniqi.Desktop
                 Grid.SetColumn(hpStack, 2);
                 grid.Children.Add(hpStack);
 
-                if (actor.kind == "bot")
+                if (!inRoom && actor.kind == "bot")
                 {
                     var aiBtn = new Button
                     {
@@ -328,14 +359,20 @@ namespace Moniqi.Desktop
                 }
                 else
                 {
+                    bool ai = self ? current.playerAiEnabled : member?.ai ?? actor.aiEnabled;
+                    var status = member?.disconnected == true ? "已断开"
+                        : self && inRoom && current.playerAiStatus == "同步中" ? "同步中"
+                        : self ? (ai ? "主控托管" : "手动操作")
+                        : member != null ? (ai ? "AI 托管" : "手动操作")
+                        : actor.kind == "bot" ? "AI 补位" : "队友";
                     var meTag = new TextBlock
                     {
-                        Text = current.playerAiEnabled ? "主控托管" : "手动操作",
+                        Text = status,
                         FontSize = 11,
                         Margin = new Thickness(4, 0, 2, 0),
                         VerticalAlignment = VerticalAlignment.Center
                     };
-                    meTag.SetResourceReference(TextBlock.ForegroundProperty, current.playerAiEnabled ? "Gold" : "Muted");
+                    meTag.SetResourceReference(TextBlock.ForegroundProperty, ai ? "Gold" : "Muted");
                     Grid.SetColumn(meTag, 3);
                     grid.Children.Add(meTag);
                 }

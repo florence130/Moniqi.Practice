@@ -19,11 +19,11 @@ $targets = Join-Path $integrationRoot 'SinglePath.targets'
 if ($LASTEXITCODE -ne 0) { throw "Single-path build failed: $LASTEXITCODE" }
 $package = Join-Path $candidateRoot 'single-path-candidate'
 New-Item -ItemType Directory -Force $package | Out-Null
-$files = @('Moniqi.Practice.dll', 'Moniqi.Practice.deps.json', 'AnoMech.Relay.dll', 'NAudio.Core.dll', 'NAudio.WinMM.dll', 'NVorbis.dll')
+$files = @('tataruhelper.dll', 'tataruhelper.deps.json', 'AnoMech.Relay.dll', 'NAudio.Core.dll', 'NAudio.WinMM.dll', 'NVorbis.dll')
 foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package }
-$pluginManifest = Get-Content -Raw -Encoding utf8 (Join-Path $integrationRoot 'Moniqi.Practice.json') | ConvertFrom-Json
+$pluginManifest = Get-Content -Raw -Encoding utf8 (Join-Path $integrationRoot 'tataruhelper.json') | ConvertFrom-Json
 $pluginManifest | Add-Member -NotePropertyMembers @{
-    AssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $package 'Moniqi.Practice.dll')).Version.ToString()
+    AssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $package 'tataruhelper.dll')).Version.ToString()
     ApplicableVersion = 'any'
     DalamudApiLevel = 15
     LoadRequiredState = 0
@@ -32,14 +32,14 @@ $pluginManifest | Add-Member -NotePropertyMembers @{
     LoadPriority = 0
     AcceptsFeedback = $false
 }
-$pluginManifest | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 (Join-Path $package 'Moniqi.Practice.json')
+$pluginManifest | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 (Join-Path $package 'tataruhelper.json')
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'LICENSE.md') -Destination (Join-Path $package 'LICENSE.AnoMech.md')
 @'
 AnoMech by Anomek; https://github.com/anomek/AnoMech
 Upstream commit: 5d5dce2309efafae0338099e17f0fd5007eddf04
 License: AGPL-3.0-or-later (see LICENSE.AnoMech.md).
 This local CN fork adds exact build binding, local Framework control, CN transport and lifecycle adaptations, and assembly/manifest identity. Modified source is maintained in Native/Runtime; the original pinned archive and attribution are retained under Tools/AnoMechReuse/integration.
-See the Moniqi release notes for the client build and verified in-game status.
+See the Tataru Helper release notes for the client build and verified in-game status.
 Dependencies: NAudio.Core 2.2.1 and NAudio.WinMM 2.2.1 (MIT); NVorbis 0.10.5 (MIT).
 '@ | Set-Content -Encoding utf8 (Join-Path $package 'NOTICE.txt')
 Write-Output "Built isolated candidate: $package"

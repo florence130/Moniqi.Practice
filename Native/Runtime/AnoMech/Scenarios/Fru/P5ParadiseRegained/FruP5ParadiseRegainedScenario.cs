@@ -58,7 +58,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
             new FruP5ParadiseRegainedStateOverrides { DarkFirst = darkFirst });
         // Offsets from 40319 in three retail clears: 40316 at 28.87-28.94s in round one
         // and 23.60-23.83s in round two, with both possible first-wing orders.
-        var lineShift = existingBoss == null ? 0f : second ? -5.32f : -.13f;
+        var lineShift = existingBoss == null ? 0f : EncounterLineShift(second);
         // In 6MaK/6 the first cleave releases before the first tower (56.760 vs 56.894).
         // Both independent clears show the same separation and a 0.80s helper delay.
         var firstCleaveAt = encounterWings && !second ? 15.52f : TowerHitAt(0);

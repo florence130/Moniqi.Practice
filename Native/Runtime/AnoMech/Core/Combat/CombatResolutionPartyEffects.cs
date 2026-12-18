@@ -22,7 +22,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPartyEffectTransp
     {
         if (!TryRead(source, out var actor, out _) ||
             actor is not { Alive: true, PartyMember: true, Hostile: false } ||
-            (profile is CombatEncounterPartyDefense.EdenProfile100 or CombatEncounterPartyDefense.EdenDarkKnight100) && !EdenPartyBarriers || !CombatEncounterPartyDefense.Supports(profile, Get(source).Proxy.ClassJob, level))
+            (profile is CombatEncounterPartyDefense.PartyDefense100 or CombatEncounterPartyDefense.DarkMissionary100) && !UsesLevel100Rules || !CombatEncounterPartyDefense.Supports(profile, Get(source).Proxy.ClassJob, level))
             throw new InvalidOperationException("Encounter party defense requires the actual owned party defense provider.");
         encounterPartyDefenseSources[source] = profile;
     }

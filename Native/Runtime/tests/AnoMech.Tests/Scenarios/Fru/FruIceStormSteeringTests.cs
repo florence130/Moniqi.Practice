@@ -6,6 +6,16 @@ namespace AnoMech.Tests;
 
 public sealed class FruIceStormSteeringTests
 {
+    [TestCase("DRAGONFIRE_DIVE", 35.2, true)]
+    [TestCase("STARDIVER", 38.4, true)]
+    [TestCase("HIGH_JUMP", 35.2, false)]
+    [TestCase("STARDIVER", 47.3, false)]
+    public void SettledBaitsCannotDiveBackToTheCrystal(string key, double time, bool hold)
+    {
+        Assert.That(FruPartyCombat.HoldIceDive(EdenPhase.Ice, time, key), Is.EqualTo(hold));
+        Assert.That(FruPartyCombat.HoldIceDive(EdenPhase.Usurper, time, key), Is.False);
+    }
+
     [TestCase(PartyRole.MainTank, 15, 0)]
     [TestCase(PartyRole.OffTank, 0, -15)]
     [TestCase(PartyRole.MeleeDpsA, 0, 15)]

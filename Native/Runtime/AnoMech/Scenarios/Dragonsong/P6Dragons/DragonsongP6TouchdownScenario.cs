@@ -33,7 +33,7 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
     private readonly Dictionary<SimCharacter, Vector3> pyretic = [];
     private EnemyDamageSourceAuthority? resentment;
     private SimEnemy? kingThordan, dragonKing, estinien, alphinaud, leftEye, rightEye;
-    private SimEnemy? firstAbsorption, secondAbsorption;
+    private SimEnemy? firstAbsorption, secondAbsorption, shockwaveCaster, alternativeEndCaster;
     private readonly List<SimTether> eyeTethers = [];
     private const uint EstinienBase = 0x333F, EstinienName = 11312, AlphinaudBase = 0x35C9, AlphinaudName = 4130;
     // The eyes start beside Estinien (29050's logged spots) and stand 10y out after it.
@@ -76,7 +76,7 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         resentment = new(world, () => estinien, ActionId.Resentment);
         pyretic.Clear();
         kingThordan = dragonKing = estinien = alphinaud = leftEye = rightEye = null;
-        firstAbsorption = secondAbsorption = null;
+        firstAbsorption = secondAbsorption = shockwaveCaster = alternativeEndCaster = null;
         eyeTethers.Clear();
         nidhoggDeparted = hraesvelgrDeparted = interludeStarted = sceneComplete = false;
     }
@@ -112,11 +112,17 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
     private void PrepareTransformation()
     {
         kingThordan = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.KingThordanP5, NameId: BNpcNameId.KingThordan, Level: Level,
-            EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.HiddenUntilPopIn, Placement: new Placement(ThordanSpot, Facing(180f))));
+            EnemyList: EnemyListMode.Manual, Visibility: SpawnVisibility.HiddenUntilPopIn, Placement: new Placement(ThordanSpot, Facing(180f))));
         dragonKing = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.DragonKingThordan, NameId: BNpcNameId.DragonKingThordan, Level: Level,
             EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.HiddenUntilPopIn, Placement: new Placement(ThordanSpot, Facing(180f))));
         firstAbsorption = AbsorptionCarrier();
         secondAbsorption = AbsorptionCarrier();
+        shockwaveCaster = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper, NameId: BNpcNameId.KingThordan,
+            Level: Level, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper,
+            Placement: new Placement(ThordanSpot, 0f)));
+        alternativeEndCaster = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper, NameId: BNpcNameId.DragonKingThordan,
+            Level: Level, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper,
+            Placement: new Placement(ThordanSpot, 0f)));
     }
 
     private void ShowTransformation()
@@ -135,12 +141,13 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             dragonKing.PlayActionTimeline(DragonKingTransforms);
             kingThordan.ActorControl.PopIn(0);
             dragonKing.ActorControl.PopIn(0);
+            kingThordan.SetVisibleInEnemyList(true);
         }
         Reveal();
     }
 
     private SimEnemy? AbsorptionCarrier() => world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper,
-        Level: Level, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper,
+        Level: Level, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.HiddenUntilShown,
         ModelCharaId: AbsorptionModel, Placement: new Placement(ThordanSpot, 0f)));
 
     private void Absorb(SimEnemy? carrier, uint action)
@@ -150,14 +157,15 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         world.Events.Add(AbsorptionLifetime, () => carrier.Despawn());
     }
 
-    // Lifted in 0.1s steps; the game has no vertical glide for them.
+    // Lifted in 60 Hz steps so the rise has no visible 10 Hz staircase.
     private void Rise()
     {
-        var steps = (int)(RiseSeconds / 0.1f);
+        const float stepSeconds = 1f / 60f;
+        var steps = (int)MathF.Round(RiseSeconds / stepSeconds);
         for (var i = 1; i <= steps; i++)
         {
             var at = new Placement(ThordanSpot + new Vector3(0, RiseHeight * i / steps, 0), Facing(180f));
-            world.Events.Add(0.1f * i, () =>
+            world.Events.Add(stepSeconds * i, () =>
             {
                 if (kingThordan is { IsActive: true }) kingThordan.SetPosition(at);
                 if (dragonKing is { IsActive: true }) dragonKing.SetPosition(at);
@@ -231,12 +239,24 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         at(FloorChangesAt, () => world.Map.SetWeather(DragonKingWeather, 1f));
         at(TransformAt - 2f, PrepareTransformation);
         at(TransformAt, ShowTransformation);
-        at(ShockwaveAt - 0.4f, () => helpers.At(ThordanSpot)?.Cast(Actions.ShockwaveP7));
-        at(AlternativeEndAt - 0.4f, () => helpers.At(ThordanSpot)?.Cast(Actions.AlternativeEnd));
+        at(ShockwaveAt - 0.4f, () => (shockwaveCaster ?? helpers.At(ThordanSpot))?.Cast(Actions.ShockwaveP7));
+        at(ShockwaveAt, () => world.Map.SetWeather(PhaseEnvironment.EvilSkyWeather, 1.2f));
+        at(AlternativeEndAt - 0.4f, () => (alternativeEndCaster ?? helpers.At(ThordanSpot))?.Cast(Actions.AlternativeEnd));
+        at(AlternativeEndAt, () =>
+        {
+            kingThordan?.SetVisibleInEnemyList(false);
+            world.Party.LimitBreak.CreditDragonsongAlternativeEnd();
+        });
         at(MusicFadesAt, () => { if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(MusicFadeSeconds); });
         at(193.2f, () => DragonsongZone.Talk(world, kingThordan, BattleTalkLine.Witness, BNpcNameId.KingThordan));
         at(NarrationAt, () => DragonsongZone.Narrate(world, BattleTalkLine.P7Narration));
-        at(EndAt - 1.4f, () => { kingThordan?.Despawn(); dragonKing?.Despawn(); });
+        at(EndAt - 1.4f, () =>
+        {
+            kingThordan?.Despawn();
+            dragonKing?.Despawn();
+            shockwaveCaster?.Despawn();
+            alternativeEndCaster?.Despawn();
+        });
         at(EndAt, () => sceneComplete = true);
     }
 
@@ -295,6 +315,16 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         });
         At(RevengeCastAt, () =>
         {
+            if (UsesKillGate)
+            {
+                if (nidhogg != null)
+                {
+                    nidhogg.RetainDefeatedBodyUntilDespawn = true;
+                    nidhogg.CustomDefeatTimeline = NidhoggLeaves;
+                }
+                if (hraesvelgr != null)
+                    hraesvelgr.RetainDefeatedBodyUntilDespawn = true;
+            }
             nidhogg?.Cast(Actions.Shown(ActionId.RevengeOfTheHordeP6));
             hraesvelgr?.Cast(Actions.Shown(ActionId.RevengeOfTheHordeP6));
         });
@@ -326,9 +356,7 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             {
                 nidhoggDeparted = true;
                 nid?.SetTargetable(false);
-                nid?.PlayActionTimeline(NidhoggLeaves);
                 AfterKill(nidAt + NidhoggLeavesSeconds, () => nid?.Despawn());
-                EyesArrive(AfterKill, nidAt + 3.8f);
             }
             if (!hraesvelgrDeparted && progress.TryDefeat(BNpcBaseId.HraesvelgrP6, out var hrae, out var hraeAt))
             {
@@ -340,6 +368,7 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             {
                 interludeStarted = true;
                 var at = progress.DefeatedAt + InterludeAfterLastKill;
+                EyesArrive(AfterKill, at - (EyesMoveAt - EyesAt));
                 stage.Play(world, DragonsongChoreography.P6,
                     offset: EyesMoveAt - (at - world.Events.Elapsed), from: EyesMoveAt, to: EndAt);
                 InterludeAfterTheDragons((time, action) => AfterKill(at + time - EyesMoveAt, action));
@@ -370,7 +399,9 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         resentment?.Retire();
         firstAbsorption?.Despawn();
         secondAbsorption?.Despawn();
-        firstAbsorption = secondAbsorption = null;
+        shockwaveCaster?.Despawn();
+        alternativeEndCaster?.Despawn();
+        firstAbsorption = secondAbsorption = shockwaveCaster = alternativeEndCaster = null;
         pyretic.Clear();
     }
 }

@@ -12,26 +12,62 @@ namespace AnoMech.Tests;
 public class DragonsongP2StrengthOfTheWardScenarioTests
 {
     [TestCase(2026)][TestCase(7)][TestCase(31)]
-    public void OuterPartySeparatesMercyBearingsBeforeTheThirdRingResolves(int seed)
+    public void EachHalfStacksMercyBaitAndDodgesBeforeConesResolve(int seed)
     {
-        var checkedBearings = false;
+        Vector2[] baitedAxes = [];
+        var checkedBait = false;
+        var checkedDodge = false;
         const float lead = DragonsongP2StrengthOfTheWardScenario.IntroLead;
         var run = ScenarioRun.Execute(typeof(DragonsongP2StrengthOfTheWardScenario), 0, seed, new()
         {
-            StopAt = lead + 40f,
+            StopAt = lead + 40.5f,
             Probe = p =>
             {
-                if (!p.Crossed(lead + 36.6f)) return;
-                var outer = p.World.Party.AllMembers().Where(m => m.Position.Length() > 18f).Select(m => Vector3.Normalize(m.Position)).ToArray();
-                Assert.That(outer.Length, Is.EqualTo(6));
-                foreach (var (bearing, index) in outer.Select((v, i) => (v, i)))
-                    Assert.That(outer.Skip(index + 1).All(other => Vector3.Dot(bearing, other) < MathF.Cos(MathF.PI / 9)), Is.True);
-                checkedBearings = true;
+                if (p.Crossed(lead + DragonsongP2StrengthOfTheWardState.MercyConesAt))
+                {
+                    var spots = p.World.Party.AllMembers()
+                        .Select(m => new Vector2(m.Position.X, m.Position.Z))
+                        .ToArray();
+                    Assert.That(spots.Select(s => s.Length()), Has.All.InRange(8f, 12f));
+                    var dirs = spots.Select(Vector2.Normalize).ToArray();
+                    var firstHalf = dirs.Where(d => Vector2.Dot(d, dirs[0]) > 0f).ToArray();
+                    var secondHalf = dirs.Where(d => Vector2.Dot(d, dirs[0]) <= 0f).ToArray();
+                    Assert.That(firstHalf, Has.Length.EqualTo(4));
+                    Assert.That(secondHalf, Has.Length.EqualTo(4));
+                    Assert.That(firstHalf.All(d => Vector2.Dot(d, firstHalf[0]) >= MathF.Cos(MathF.PI / 180f)), Is.True);
+                    Assert.That(secondHalf.All(d => Vector2.Dot(d, secondHalf[0]) >= MathF.Cos(MathF.PI / 180f)), Is.True);
+                    Assert.That(Vector2.Dot(firstHalf[0], secondHalf[0]), Is.LessThanOrEqualTo(-MathF.Cos(MathF.PI / 180f)));
+                    baitedAxes = [firstHalf[0], secondHalf[0]];
+                    checkedBait = true;
+                }
+                if (p.Crossed(lead + DragonsongP2StrengthOfTheWardState.MercyConesAt + 1.1f))
+                {
+                    var spots = p.World.Party.AllMembers()
+                        .Select(m => new Vector2(m.Position.X, m.Position.Z))
+                        .ToArray();
+                    Assert.That(spots.Select(s => s.Length()), Has.All.LessThan(18f));
+                    foreach (var dir in spots.Select(Vector2.Normalize))
+                        foreach (var axis in baitedAxes)
+                            Assert.That(Vector2.Dot(dir, axis), Is.LessThan(MathF.Cos(20f * MathF.PI / 180f)));
+                    checkedDodge = true;
+                }
             }
         });
         Assert.That(run.Passed, Is.True, run.ToString());
-        Assert.That(checkedBearings, Is.True);
+        Assert.That(checkedBait, Is.True);
+        Assert.That(checkedDodge, Is.True);
+        var mercyEffects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects
+            .Where(e => e.Effect.ActionId == ActionId.AscalonsMercyConcealedAoe)
+            .ToArray();
+        Assert.That(mercyEffects, Has.Length.EqualTo(16));
+        Assert.That(mercyEffects.Sum(e => e.Effect.Targets?.Count ?? 0), Is.EqualTo(0));
     }
+
+    [Test]
+    public void StayingInBaitedMercyConeDies()
+        => Negative<DragonsongP2StrengthOfTheWardScenario>(PartyRole.CasterDps)
+            .FreezeAt(DragonsongP2StrengthOfTheWardState.MercyConesAt + DragonsongP2StrengthOfTheWardScenario.IntroLead)
+            .ShouldKill(ActionId.AscalonsMercyConcealedAoe, PartyRole.CasterDps);
 
     [Test]
     public void SourceTanksHoldBothCleaveDirectionsWhileTheTowerPartyReturns()

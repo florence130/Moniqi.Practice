@@ -55,7 +55,11 @@ public sealed partial class ClientCombatRuntime
         => playerModelActor != null && Fight.Of(game.World)?.PartyPlanHolds(game.World, playerModelActor, (byte)playerModelJob, action, playerModel!) == true ||
             PlayerOwnsP6Support && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
             Fight.Of(game.World)!.P6ReservedAetherflow(game.World, playerModelActor!, playerModel) is > 0 and var reserved &&
-            playerModel!.Resource("AETHERFLOW") <= reserved;
+            playerModel!.Resource("AETHERFLOW") <= reserved ||
+            PlayerAiEnabled && DragonsongFight && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
+            Fight.Of(game.World) is { } soilFight && soilFight.SoilReserved(game.World) &&
+            playerModel!.Resource("AETHERFLOW") <= (soilFight is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true }
+                ? P7ReservedSoilStacks(soilFight, game.World, playerModel) : 1);
 
     private unsafe bool TrySubmitPlayerPlannedSupport(out (bool Accepted, ushort Before, ushort After)? result)
     {

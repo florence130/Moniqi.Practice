@@ -15,8 +15,10 @@ using static AnoMech.Scenarios.Fru.FruConstants;
 namespace AnoMech.Scenarios.Fru.Encounter;
 
 // A single local ScenarioSession owns the roster, random streams, world and HP for the pull.
-internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter, IFruPandoraWingEnmity
+internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFruPartyCombatEncounter, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
 {
+    public byte RequiredLevel => 100;
+    public bool AllowsJobOverride => false;
     internal const string StrategyName = "国服野队（双竖排 / 六芒星 / 四四分摊）";
     private sealed class DefaultMovement : IScenarioAi { public string Name => StrategyName; }
     private FruEncounterNumbers? numbers;
@@ -60,8 +62,12 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
     // The defeated joint originals leave several actionable seconds before 40232 applies 2408.
     internal bool JointVictoryBeforeStun => CombatPhase == EdenPhase.Both && !changing && rules.BothDefeated &&
         rules.DarkCrystalsDestroyed == 0 && rules.Health(new(EdenActor.Fragment)) > 0;
-    public (double TargetableFor, double HiddenFor)? NextIntermission(SimEnemy enemy) =>
-        (sequence as FruUsurperSequence)?.NextIntermission(enemy);
+    public (double TargetableFor, double HiddenFor)? NextIntermission(SimEnemy enemy) => sequence switch
+    {
+        FruFatebreakerSequence fatebreaker => fatebreaker.NextIntermission(enemy),
+        FruUsurperSequence usurper => usurper.NextIntermission(enemy),
+        _ => null
+    };
     public double? TargetableFor(SimEnemy enemy) => NextIntermission(enemy)?.TargetableFor;
     internal float? TimeUntilSecondOriginal => (sequence as FruJointSequence)?.TimeUntilSecondOriginal;
     internal double? TimeUntilSingleOriginalReturn => sequence switch
@@ -71,6 +77,7 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
         _ => null
     };
     internal double? TimeUntilOriginalsReturn => (sequence as FruJointSequence)?.TimeUntilOriginalsReturn;
+    internal float? TimeUntilTowerBlastburn => (sequence as FruFatebreakerSequence)?.TimeUntilTowerBlastburn;
     internal float? TimeUntilPandoraRelease => (sequence as FruPandoraSequence)?.TimeUntilFinalRelease;
     internal FruIceSequence? ActiveRays => sequence is FruIceSequence { RaysPending: true } ice ? ice : null;
     internal bool PreparingJunction => CombatPhase == EdenPhase.Ice && PreparingEntry(EdenPhase.Oracle) &&
@@ -85,12 +92,21 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
 
     public string Name => StartingPhase == EdenPhase.Fatebreaker ? "Futures Rewritten (Ultimate)" : $"Futures Rewritten ({StartingPhase} practice)";
     public IPhase Phase => FruZone.Opening;
+    bool IScenario.IncludesPullCountdown => true;
+    IPhase IScenario.PreparationPhase => StartingPhase switch
+    {
+        EdenPhase.Usurper or EdenPhase.Ice or EdenPhase.Oracle => FruZone.P2,
+        EdenPhase.Both => FruZone.P4,
+        EdenPhase.Pandora => FruZone.P5,
+        _ => FruZone.Opening
+    };
     public bool FreezeOnPartyDeath => false;
     public bool PartyPreparation { get; private set; }
     public bool CanComplete => terminal && defeatedPandora == null && CombatPhase == EdenPhase.Clear;
     public IReadOnlyList<IScenarioAi> AiStrats { get; } = [new DefaultMovement()];
     public EdenPhase CombatPhase { get; private set; }
     internal event Action<EdenPhase>? PhaseEntered;
+    internal bool SaveForPandora => sequence is FruJointSequence { SaveForPandora: true };
     internal bool NeedsJointEnrageBurst => sequence is FruJointSequence { NeedsEnrageBurst: true };
     public IReadOnlyList<SimEnemy> DamageTargets => receipts?.DamageTargets ?? [];
     public bool CanApplyPartyDamage(SimWorld currentWorld, SimCharacter source, SimEnemy target, uint actionId, DamageEventContext acceptedContext)
@@ -117,7 +133,7 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
         {
             ApplyArena(FruZone.P2);
             world.SetDamageContext("Eden Oracle practice preparation");
-            AnnouncePull("Oracle practice: prepare during the transition.");
+            AnnouncePull("暗之巫女即将登场，请在转场期间做好准备。");
             At(FruPartyProfile.OraclePracticeLeadMs / 1000f, () => BeginOracleTransition(null));
             return;
         }
@@ -164,7 +180,7 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
             }
             Begin(StartingPhase);
             CountdownTarget = null;
-            AnnouncePull("战斗开始！");
+            world.Announce("战斗开始！");
             if (StartingPhase == EdenPhase.Fatebreaker && selectedAi != null) At(.22f, () => new FruPositioning(world).ApproachFatebreaker());
         });
     }
@@ -177,15 +193,26 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
 
     SimCharacter? IFruPandoraWingEnmity.CurrentEnmityTarget => Aggro();
 
+    SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
+    {
+        if (PartyPreparation || terminal || CombatPhase == EdenPhase.Ice || !DamageTargets.Contains(enemy)) return null;
+        return sequence is FruJointSequence joint ? joint.Holder(enemy) : Aggro();
+    }
+
     private SimCharacter? Aggro() => tank is { } current && current.IsAlive() ? current :
         world.Party.Get(PartyRole.MainTank) is { } mt && mt.IsAlive() ? mt :
         world.Party.Get(PartyRole.OffTank) is { } st && st.IsAlive() ? st : world.Party.ActiveMembers().FirstOrDefault();
 
     public void OnPlayerAction(PlayerAction action)
     {
+        if (world?.Party.Player is { } player) OnMemberAction(player, action);
+    }
+
+    internal void OnMemberAction(SimCharacter caster, PlayerAction action)
+    {
         if (action.Step == PlayerActionStep.Resolved && action.ActionId == 7533 &&
             DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId) is { } target &&
-            world.Party.Player is { } player && player.IsAlive()) Provoke(target, player);
+            caster.IsAlive()) Provoke(target, caster);
     }
 
     // Called by the recorded driver after its original 7533 response receives a global sequence.
@@ -225,6 +252,7 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
 
     public void Tick(float delta, float elapsed)
     {
+        if (world is null) return;
         if (terminal)
         {
             // The original owns its normal death animation, fade and despawn. No retail cue delay is known.
@@ -255,7 +283,7 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
 
     private void ObserveResult()
     {
-        if (changing || terminal || rules.Phase == CombatPhase) return;
+        if (world is null || rules is null || changing || terminal || rules.Phase == CombatPhase) return;
         changing = true;
         receipts = null;
         if (rules.Phase == EdenPhase.Clear) { Finish(); return; }
@@ -273,6 +301,7 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
                 opening.Dispose();
                 sequence = null;
                 world.Map.AddEffect(MapEffect.P2PlatformReveal, MapEffect.P2Platform);
+                world.Map.SetWeather(WeatherId.Usurper, 2.5f);
                 const float untilUsurper = 4.2f;
                 stageActors!.At(untilUsurper - SimEnemy.CorpseFadeDuration, opening.Original.ActorControl.FadeCorpse);
                 At(untilUsurper, () => Begin(next));
@@ -283,31 +312,68 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
                 At(.24f, () => Begin(next, world.Events.Elapsed - zeroRelease));
                 break;
             case EdenPhase.Oracle when sequence is FruIceSequence ice:
-                var gaia = ice.TakeGaia();
+                var speakers = ice.TakeJunctionActors();
                 RetireStage();
-                BeginOracleTransition(gaia);
+                BeginOracleTransition(speakers);
                 break;
             case EdenPhase.Both when sequence is FruOracleSequence oracle:
                 At(oracle.JointEntryAt - world.Events.Elapsed, () => Begin(next));
                 break;
             case EdenPhase.Pandora when sequence is FruJointSequence joint:
-                joint.StageFusion();
-                At(2.9f, () => { foreach (var member in world.Party.ActiveMembers()) member.SetPosition(new Vector3(0, 0, 14)); });
-                At(67.44f, () => Begin(next));
+                NotifyRoomCue("BothFusion");
+                joint.StageFusion(() => NotifyRoomCue("PandoraBgm"));
+                At(.35f, () => { foreach (var member in world.Party.ActiveMembers()) StartFusionMove(member, DrivesFusionPlayer(member)); });
+                At(2.9f, () => { foreach (var member in world.Party.ActiveMembers()) FinishFusionMove(member, DrivesFusionPlayer(member)); });
+                At(FruJointSequence.PandoraCombatAt, () => Begin(next));
                 break;
         }
     }
 
-    private void BeginOracleTransition(SimEnemy? iceGaia)
+    private static readonly Vector3 FusionDestination = new(0, 0, 14);
+
+    private bool DrivesFusionPlayer(SimCharacter member) => member is SimPlayer { PracticeProtected: false } &&
+        Plugin.Game is { Mode: SessionMode.Local, PartyCombat: FruPartyCombat { RequestPlayerInput: not null } } game &&
+        game.World == world && DebugBotControl.Enabled && world.Party.IsBotDriven(member);
+
+    internal static void StartFusionMove(SimCharacter member, bool automaticPlayer)
+    {
+        // Fusion has no ActionEffect to move the client. Attract clears navigation and holds
+        // player input, while NPCs already simulate the pull themselves.
+        member.ApplyAttract(FusionDestination, 10f);
+        if (!automaticPlayer) return;
+        var delta = FusionDestination - member.Position;
+        float distance = new Vector2(delta.X, delta.Z).Length();
+        if (distance > .2f) member.Push(MathF.Atan2(delta.X, delta.Z), distance, MathF.Min(distance / 10f, 2.4f));
+    }
+
+    internal static void FinishFusionMove(SimCharacter member, bool automaticPlayer)
+    {
+        if (automaticPlayer && Vector3.DistanceSquared(member.Position, FusionDestination) <= .2f * .2f) return;
+        member.SetPosition(FusionDestination);
+    }
+
+    private static void NotifyRoomCue(string cuePhase)
+    {
+        if (Plugin.Multiplayer is { InSession: true, IsHost: true } mp)
+        {
+            mp.Session.RoomPhase = cuePhase;
+            mp.BroadcastLobbyState();
+        }
+    }
+
+    private void BeginOracleTransition((SimEnemy Gaia, SimEnemy Usurper)? speakers)
     {
         junctionAt = world.Events.Elapsed + 13.34f;
         stageActors = new(world);
         var helper = stageActors.Helper(new(Vector3.Zero, 0), BNpcNameId.Usurper);
-        FruZone.PlayMusic(world, BgmId.Oracle);
-        if (iceGaia != null) stageActors.Adopt(iceGaia);
-        var gaia = iceGaia ?? FruIceSequence.SpawnGaia(stageActors);
-        var usurper = stageActors.Spawn(new(BNpcBaseId.UsurperP2, NameId: BNpcNameId.Usurper, Level: 100,
-            Engaged: false, EnemyList: EnemyListMode.Never, Placement: new(Vector3.Zero, 0)));
+        if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(2.0f);
+        if (speakers is { } carried)
+        {
+            stageActors.Adopt(carried.Gaia);
+            stageActors.Adopt(carried.Usurper);
+        }
+        var gaia = speakers?.Gaia ?? FruIceSequence.SpawnGaia(stageActors);
+        var usurper = speakers?.Usurper ?? FruIceSequence.SpawnUsurper(stageActors);
         void Talk(SimEnemy actor, uint name, uint line) => FruZone.BattleTalk(world, line, name, actor);
         At(.5f, () => { Talk(gaia, GaiaBattleTalk, 23); gaia.MovePreciselyTo(new Vector3(0, 0, 4), 2); });
         At(9.3f, () => { usurper.Face(gaia); Talk(usurper, BNpcNameId.Usurper, 24); });
@@ -317,8 +383,18 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
             helper.Cast(new EnemyAction(40226) { Effects = [EnemyActionEffects.Damage()] });
             gaia.PlayActionTimeline(ActionTimelineId.WarpStart);
             usurper.PlayActionTimeline(TimelineId.UsurperHide);
+            world.Map.AddEffect(MapEffect.P2PlatformHide, MapEffect.P2Platform);
+            world.Map.SetWeather(WeatherId.VoidBlackout, 0.8f);
+            FruZone.PlayMusic(world, BgmId.Oracle);
+            NotifyRoomCue("Oracle");
         });
         At(15f, () => { gaia.FadeOut(); usurper.FadeOut(); });
+        At(16f, () =>
+        {
+            world.Map.SetWeather(WeatherId.Oracle, 1.8f);
+            world.Map.AddEffect(MapEffect.OracleStageReveal, MapEffect.OracleStage);
+            world.Map.AddEffect(MapEffect.OracleFloorReveal, MapEffect.OracleFloor);
+        });
         var duration = FruPartyProfile.OracleTransitionMs / 1000f;
         if (PartyPreparation)
         {
@@ -354,6 +430,8 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
     private void Begin(EdenPhase phase, float sinceZeroRelease = 0f)
     {
         var arrivingPandora = phase == EdenPhase.Pandora && sequence is FruJointSequence joint ? joint.TakePandora() : null;
+        var frozenOriginal = phase == EdenPhase.Ice && sequence is FruUsurperSequence p2 ? p2.Original : null;
+        if (frozenOriginal != null) stageActors!.Release(frozenOriginal);
         if (CountdownTarget == null) RetireStage();
         acceptedProvokes.Clear();
         acceptedProvokePackets.Clear();
@@ -381,27 +459,34 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
             case EdenPhase.Usurper:
                 if (StartingPhase != EdenPhase.Usurper) world.Map.SetWeather(WeatherId.Usurper, 0f);
                 FruZone.PlayMusic(world, BgmId.Usurper);
-                var usurper = new FruUsurperSequence(world, CountdownTarget ?? Boss(EdenActor.Usurper, BNpcNameId.Usurper, LayoutId.UsurperP2), rules, Aggro, selectedAi);
+                var usurperBoss = CountdownTarget ?? Boss(EdenActor.Usurper, BNpcNameId.Usurper, LayoutId.UsurperP2);
+                if (CountdownTarget == null && StartingPhase != EdenPhase.Usurper)
+                    usurperBoss.WhenSpawned(() => usurperBoss.PlayActionTimeline(TimelineId.UsurperShow));
+                var usurper = new FruUsurperSequence(world, usurperBoss, rules, Aggro, selectedAi);
                 sequence = usurper; receipts = usurper.Receipts;
                 break;
             case EdenPhase.Ice:
-                var ice = new FruIceSequence(world, rules, selectedAi != null, sinceZeroRelease, freshUsurper: StartingPhase is EdenPhase.Ice or EdenPhase.Usurper);
+                var ice = new FruIceSequence(world, rules, selectedAi != null, sinceZeroRelease, freshUsurper: StartingPhase is EdenPhase.Ice or EdenPhase.Usurper,
+                    original: frozenOriginal);
                 sequence = ice; receipts = ice.Receipts;
                 break;
             case EdenPhase.Oracle:
                 ApplyArena(FruZone.P3);
+                if (StartingPhase == EdenPhase.Oracle) FruZone.PlayMusic(world, BgmId.Oracle);
                 var oracleBoss = CountdownTarget ?? Boss(EdenActor.Oracle, BNpcNameId.Oracle, LayoutId.OracleP3, Appearance.Oracle);
-                stageActors.At(.1f, () =>
-                {
+                if (CountdownTarget == null)
                     oracleBoss.WhenSpawned(() => oracleBoss.PlayActionTimeline(TimelineId.OracleShow));
-                    FruZone.BattleTalk(world, 26, BNpcNameId.Oracle, oracleBoss);
-                });
+                stageActors.At(.1f, () => FruZone.BattleTalk(world, 26, BNpcNameId.Oracle, oracleBoss));
                 stageActors.At(6.1f, () => FruZone.BattleTalk(world, 27, BNpcNameId.Oracle, oracleBoss));
                 var oracle = new FruOracleSequence(world, oracleBoss, rules, Aggro, selectedAi);
                 sequence = oracle; receipts = oracle.Receipts;
                 break;
             case EdenPhase.Both:
-                if (StartingPhase != EdenPhase.Both) ApplyArena(FruZone.P4);
+                if (StartingPhase != EdenPhase.Both)
+                {
+                    ApplyArena(FruZone.P4);
+                    world.Map.AddEffect(MapEffect.FragmentReveal, MapEffect.FragmentOfFate);
+                }
                 FruZone.PlayMusic(world, BgmId.OracleAndUsurper);
                 if (CountdownTarget != null) stageActors.Release(CountdownTarget);
                 var both = new FruJointSequence(world, rules, selectedAi, CountdownTarget);
@@ -409,13 +494,14 @@ internal sealed class FruEncounterScenario : IScenario, IFruPartyCombatEncounter
                 break;
             case EdenPhase.Pandora:
                 if (StartingPhase != EdenPhase.Pandora) ApplyArena(FruZone.P5);
-                if (arrivingPandora == null) FruZone.PlayMusic(world, BgmId.Pandora);
+                if (arrivingPandora == null && !Plugin.Config.SuppressBgm) world.PlayPhaseBgm(BgmId.Pandora, FruJointSequence.PandoraBgmOffset);
                 tank = null;
                 var finalBoss = arrivingPandora ?? CountdownTarget ?? Boss(EdenActor.Pandora, BNpcNameId.Pandora, LayoutId.PandoraP5);
                 if (arrivingPandora != null)
                 {
                     stageActors.Adopt(finalBoss);
                     finalBoss.HealthFloor = 0;
+                    finalBoss.SetVisibleInEnemyList(true);
                     finalBoss.SetTargetable(true);
                     finalBoss.ActorControl.SetWeaponDrawn(true);
                     finalBoss.ActorControl.SetInCombat(true);

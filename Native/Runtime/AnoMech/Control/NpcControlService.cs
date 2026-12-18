@@ -25,7 +25,7 @@ public sealed partial class NpcControlService
         PracticeJobOverride.Current is { Active: true, EffectiveLevel: 90 };
     internal bool FixedDpsPractice => IsDragonsong90 && LocalPartyProvider.IsPracticeDps(Natives.BattleCharas.LocalPlayer.ClassJob);
     public int PlayerRoleOverride => requestedRole is >= 0 and < (int)PartyRole.MeleeDpsA && FixedDpsPractice ? -1 : requestedRole;
-    public IPartyProvider CreateLocalParty(bool selectedDsr90 = false) => ConfigureRun(Wrap(LocalRoster(selectedDsr90)), eden: false);
+    public IPartyProvider CreateLocalParty(bool selectedDsr90 = false) => ConfigureRun(Wrap(LocalRoster(selectedDsr90)), eden: false, previewDsr: selectedDsr90);
 
     private LocalPartyProvider LocalRoster(bool selectedDsr90 = false) => new()
         { RoleOverride = PlayerRoleOverride < 0 ? null : (PartyRole)PlayerRoleOverride,

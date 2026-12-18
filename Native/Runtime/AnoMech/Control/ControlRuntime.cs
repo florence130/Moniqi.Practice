@@ -202,6 +202,12 @@ public sealed class ControlRuntime : IDisposable
                          (request.queryCommandId ?? "").Split('+').Contains(token[1..], StringComparer.Ordinal))
                     report.logs = Array.Empty<LastRunLog>();
                 if (!connection.PracticeOptions) snapshot.practiceOptions = null;
+                if (!connection.LimitBreakControl && snapshot.limitBreak != null)
+                {
+                    snapshot.limitBreak.locked = null;
+                    snapshot.limitBreak.reserveForPlayer = null;
+                    snapshot.limitBreak.canAdjust = null;
+                }
                 if (!connection.CasterMobileCast) snapshot.casterMobileCast = null;
                 if (!connection.Formation) { snapshot.partySetup = null; snapshot.dancePartnerSeat = null; }
                 if (!connection.DesktopRooms) snapshot.room = null;
@@ -244,6 +250,7 @@ public sealed class ControlRuntime : IDisposable
                 if (tokens.Contains(ControlContract.BriefingFeature, StringComparer.Ordinal)) connection.Briefing = true;
                 if (tokens.Contains(ControlContract.LastRunFeature, StringComparer.Ordinal)) connection.LastRun = true;
                 if (tokens.Contains(ControlContract.PracticeOptionsFeature, StringComparer.Ordinal)) connection.PracticeOptions = true;
+                if (tokens.Contains(ControlContract.LimitBreakControlFeature, StringComparer.Ordinal)) connection.LimitBreakControl = true;
                 return Reply(true, "status", "Framework snapshot.");
             }
             if (request.operation == "receipt")
@@ -296,7 +303,7 @@ public sealed class ControlConnection
 {
     private readonly ControlRuntime runtime;
     internal readonly string Session = Guid.NewGuid().ToString("D");
-    internal bool Handshaken, Briefing, LastRun, Formation, CasterMobileCast, PracticeOptions, DesktopRooms, Teaching, Cues, Raidboss;
+    internal bool Handshaken, Briefing, LastRun, Formation, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss;
     internal ControlConnection(ControlRuntime runtime) => this.runtime = runtime;
     public ControlResponse Process(ControlRequest request) => runtime.Process(this, request);
 }

@@ -10,6 +10,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PersistentPetAiRetriesAfterMovementCancelsAnAppliedButUnreleasedSummon(string job,uint action)
     {
         Start(job);
+        Plugin.Config.CasterAiMobileCast = false;
         resolver.SupportEnabled=true;
         Step(.05);
         Assert.That(resolver.SupportPlans.Single().Cast.ActionId,Is.EqualTo(action));
@@ -26,6 +27,25 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Summons,Has.Count.EqualTo(1));
         Assert.That(bridge.Summons.Single().State,Is.EqualTo("ready"));
         Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Source==source.EntityId&&e.Effect.ActionId==action),Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MobileSummonerFinishesOneSummonWhileMoving()
+    {
+        Start("SMN");
+        Plugin.Config.CasterAiMobileCast = true;
+        Assert.That(source.AiEnabled, Is.True);
+        resolver.SupportEnabled = true;
+        Step(.05);
+        var cast = resolver.SupportPlans.Single().Cast;
+        Assert.That(cast.ActionId, Is.EqualTo(25798));
+        bridge.Advance(cast.CastSeconds + .02);
+        source.SetPosition(source.Position + System.Numerics.Vector3.UnitX);
+        combat.Update(game.World);
+        Step(5);
+        Assert.That(resolver.SupportPlans.Count(p => p.Cast.ActionId == 25798), Is.EqualTo(1));
+        Assert.That(bridge.Summons.Single().State, Is.EqualTo("ready"));
+        Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Source == source.EntityId && e.Effect.ActionId == 25798), Is.EqualTo(1));
     }
 
     [TestCase("SCH", 17215u, 6u)] [TestCase("SMN", 25798u, 23u)]

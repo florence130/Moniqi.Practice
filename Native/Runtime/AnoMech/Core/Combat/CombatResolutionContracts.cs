@@ -31,7 +31,12 @@ public sealed record CombatResolutionResult(Guid ExecutionId, string State, stri
     string FormulaRevision = "", string Calibration = "unsupported", bool NativeValidated = false,
     uint ActionId = 0, uint SourceEntityId = 0, uint TargetEntityId = 0,
     IReadOnlyDictionary<string, decimal>? CalculationSteps = null, uint ShieldAbsorbed = 0, uint ShieldRemaining = 0,
-    Guid? ParentExecutionId = null,uint ParentGlobalSequence = 0,uint NativeEmitterEntityId=0);
+    Guid? ParentExecutionId = null,uint ParentGlobalSequence = 0,uint NativeEmitterEntityId=0)
+{
+    // Local response address for the original model press. ExecutionId, not this
+    // wrapping number, is the peer's exactly-once settlement identity.
+    internal ushort IssuedSequence { get; init; }
+}
 public sealed record CombatIncomingBatchPresentation(CombatActorToken AnimationTarget,Vector3 Position,float Rotation,string Evidence);
 public sealed record CombatIncomingBatchRequest(Guid ExecutionId, CombatActorToken Source, uint ActionId,
     CombatDeliverySpec Delivery, IReadOnlyList<CombatResolutionRequest> Targets, IReadOnlyList<CombatActorToken>? VisualTargets = null, CombatIncomingBatchPresentation? Presentation = null);

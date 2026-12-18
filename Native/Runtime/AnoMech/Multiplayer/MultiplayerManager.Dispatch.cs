@@ -54,6 +54,9 @@ public sealed partial class MultiplayerManager
             if (!TakeFromStream(entry.Message, entry.SenderPeerId)) continue;
             Dispatch(entry.Message, entry.IsFromHost, entry.SenderId, entry.SenderPeerId);
         }
+        // A job change or leave can already be queued behind the final ready reply.
+        if (pendingStartResponses is { Count: 0 } && IsConnected && pendingMessages.IsEmpty)
+            FinishStartCheck();
     }
 
     // The ReferenceEquals guard drops events from superseded clients, and a manual Leave
@@ -64,6 +67,7 @@ public sealed partial class MultiplayerManager
             if (!ReferenceEquals(relay, source)) return;
             source.Dispose();
             relay = null;
+            ClearResurrectionOffers();
             Interlocked.Exchange(ref helloSentMs, 0);
             if (IsHost && SessionCode == null && hostFallbacks.TryDequeue(out var next))
             {
@@ -159,7 +163,10 @@ public sealed partial class MultiplayerManager
                 return;
             }
             if (peerConnectionIds.TryGetValue(claimedId, out var bound) && bound != senderId)
+            {
+                DropResurrectionOffer(claimedId);
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(claimedId)} reconnected on connection #{senderId} (was #{bound}).");
+            }
             peerConnectionIds[claimedId] = senderId;
             if (bannedPeers.ContainsKey(claimedId))
             {
@@ -190,18 +197,41 @@ public sealed partial class MultiplayerManager
                 peerLastSeenMs[hello.PeerId] = NowMs;
                 peerLastHelloMs[hello.PeerId] = NowMs;
                 answeredPingMs[hello.PeerId] = PingClockMs();
-                var build = new PeerBuildInfo(NetGuard.Clean(hello.Version), NetGuard.Clean(hello.Checksum));
-                Session.Names[hello.PeerId] = NetGuard.Clean(hello.DisplayName);
-                Session.Builds[hello.PeerId] = build;
-                if (!Session.Started) Session.Jobs[hello.PeerId] = NetGuard.ClassJob(hello.ClassJob);
-                SetDebugBot(hello.PeerId, hello.DebugBot);
-                DiagnosticLog.Info($"[Multiplayer] Hello from {hello.PeerId} ({Session.NameOf(hello.PeerId)}), build {build.Version} ({build.ShortChecksum}), mismatch={IsVersionMismatched(hello.PeerId)}, debug bot={hello.DebugBot}.");
+                var build = RoomAlias.ReadBuild(hello.Version, hello.Checksum);
+                var verified = RoomAlias.Verified(build);
+                var name = RoomAlias.FromPeer(hello.DisplayName, build);
+                var debugBot = verified && hello.DebugBot;
+                var job = NetGuard.ClassJob(hello.ClassJob);
+                var id = hello.PeerId;
+                // A repeated Hello repairs the stream without invalidating an unchanged check.
+                if (Session.Names.GetValueOrDefault(id) != name || Session.Builds.GetValueOrDefault(id) != build ||
+                    Session.JobOf(id) != job || Session.DebugBots.Contains(id) != debugBot)
+                    CancelChangedLobbyCheck();
+                if (!LobbyLocked || !Session.Names.ContainsKey(id) || !verified)
+                    Session.Names[id] = name;
+                Session.Builds[id] = build;
+                if (!LobbyLocked)
+                {
+                    Session.Jobs[id] = job;
+                    if (!verified && Session.RoleOf(id) is { } seat) Session.ClaimedBy.Remove(seat);
+                    SetDebugBot(id, debugBot);
+                }
+                DiagnosticLog.Info($"[Multiplayer] Hello from {hello.PeerId} ({Session.NameOf(hello.PeerId)}), build {build.Version} ({build.ShortChecksum}), mismatch={IsVersionMismatched(hello.PeerId)}, debug bot={Session.DebugBots.Contains(id)}.");
                 // Before the lobby state, which a fresh join takes as its first message.
                 if (stream != null) Transmit(stream.Hello(hello.PeerId, hello.StreamEpoch, hello.StreamReceived));
                 BroadcastLobbyState();
                 lastRoles = null;
                 break;
             }
+            case ResurrectionOfferMessage offer when !IsHost && senderPeerId == Session.HostId:
+                ReceiveResurrectionOffer(offer);
+                break;
+            case ClaimRoleMessage reply when reply.ResurrectionId != Guid.Empty || reply.AcceptResurrection != null:
+                if (IsHost && !isFromHost) ReceiveResurrectionReply(reply);
+                break;
+            case ClaimRoleMessage change when IsHost && (change.SeatAi != null || change.Pull != Guid.Empty || change.SeatAiRequest != Guid.Empty):
+                ReceiveLiveSeatAi(change);
+                break;
             case ClaimRoleMessage claim when IsHost:
                 peerLastSeenMs[claim.PeerId] = NowMs;
                 if (!Enum.IsDefined(claim.Role))
@@ -241,15 +271,31 @@ public sealed partial class MultiplayerManager
             case StreamStateMessage state when !IsHost && state.PeerId == MyPeerId:
                 if (stream != null) Transmit(stream.State(senderPeerId, state.StreamEpoch, state.Sent, state.Received));
                 break;
+            case SeatInputsMessage batch when !IsHost:
+                ReceiveSeatInputs(batch);
+                break;
+            case SeatChoicesMessage choices when IsHost:
+                ReceiveChoices(choices);
+                break;
             case ActedMessage acted when IsHost:
                 OnPeerActed(acted);
+                break;
+            case PeerCombatResultMessage settled when IsHost:
+                ApplyPeerCombatResult(settled);
+                break;
+            case PeerCombatOwnershipMessage ownership when IsHost:
+                ApplyPeerCombatOwnership(ownership);
+                break;
+            case PeerStatusResultMessage status when IsHost:
+                ApplyPeerStatusResult(status);
                 break;
             // Mitigation reports put statuses on the host's own characters: seated peers only,
             // known ids only, durations clamped.
             case PeerAppliedEnemyStatusMessage applied when IsHost:
             {
                 var who = Session.NameOf(applied.PeerId);
-                if (Session.RoleOf(applied.PeerId) is null) break;
+                if (DelegatedSeat(applied.PeerId) || Session.RoleOf(applied.PeerId) is not { } reporter ||
+                    Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
                 if (!AnoMech.Core.UserActions.Mitigation.ByStatusId.ContainsKey(applied.StatusId))
                 {
                     DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported enemy status {applied.StatusId}, which is no known mitigation -- dropping.");
@@ -273,7 +319,8 @@ public sealed partial class MultiplayerManager
             case PeerAppliedRoleStatusMessage applied when IsHost:
             {
                 var who = Session.NameOf(applied.PeerId);
-                if (Session.RoleOf(applied.PeerId) is not { } reporter) break;
+                if (DelegatedSeat(applied.PeerId) || Session.RoleOf(applied.PeerId) is not { } reporter ||
+                    Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
                 var sprint = applied.StatusId == SprintHandler.SprintStatusId;
                 if (!sprint && !Mitigation.ByStatusId.ContainsKey(applied.StatusId))
                 {
@@ -303,7 +350,16 @@ public sealed partial class MultiplayerManager
             }
 
             case LobbyStateMessage lobby when !IsHost:
+                if (lobby.HostId == Guid.Empty || lobby.HostId != senderPeerId) break;
+                if (Session.ScenarioIndex != lobby.ScenarioIndex || lobby.Started) StartCheckFailureReason = null;
+                if (hostChecking && !lobby.Checking) startCheckReplyWaited = null;
+                hostChecking = lobby.Checking && !lobby.Started;
+                var previousPull = Session.PullId;
+                if (!lobby.Started || previousPull != lobby.PullId) ClearResurrectionOffers(endPull: true);
                 Session.ApplyLobbyState(lobby);
+                ObserveLiveSeatAi(lobby, previousPull);
+                ObserveOpening(lobby);
+                MatchRoomJob();
                 FollowRoomPhase();
                 TagBotSeats();
                 NoteHelloAcknowledged();
@@ -314,32 +370,32 @@ public sealed partial class MultiplayerManager
                 if (lobby.Started && MyClaimedRole != null)
                     OnStartReceived(lobby.Clock);
                 break;
-            case EnterMessage enter when !IsHost:
+            case EnterMessage enter when !IsHost && MatchesPull(enter.Pull):
                 OnEnterReceived(enter);
                 break;
-            case EnteredMessage entered when IsHost:
+            case EnteredMessage entered when IsHost && MatchesPull(entered.Pull):
                 if (pendingEntered?.Remove(entered.PeerId) == true)
                     DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(entered.PeerId)} is in the zone ({pendingEntered.Count} to go).");
                 break;
-            case StartMessage start when !IsHost:
+            case StartMessage start when !IsHost && MatchesPull(start.Pull):
                 OnStartReceived(start.Clock);
                 break;
             case GamePacketsMessage packets when !IsHost:
                 OnGamePacketsReceived(packets);
                 break;
-            case StartCheckMessage when !IsHost:
+            case StartCheckMessage check when !IsHost:
+                if (!hostChecking || check.CheckId == Guid.Empty || MyClaimedRole == null) break;
+                startCheckId = check.CheckId;
                 startCheckReplyWaited = 0f;
                 AnswerStartCheck(0f);
                 break;
             case StartCheckResponseMessage resp when IsHost:
+                if (pendingStartResponses == null || resp.CheckId != startCheckId || !pendingStartResponses.Remove(resp.PeerId)) break;
                 DiagnosticLog.Info($"[Multiplayer] StartCheck reply from {Session.NameOf(resp.PeerId)}: ready={resp.Ready}{(resp.Reason is { } r ? $" ({NetGuard.Clean(r)})" : "")}.");
-                // A duplicate/stale reply, or the timeout already gave up on this peer.
-                if (pendingStartResponses == null || !pendingStartResponses.Remove(resp.PeerId)) break;
                 if (!resp.Ready) startCheckFailures[resp.PeerId] = NetGuard.Clean(resp.Reason) is { Length: > 0 } cleaned ? cleaned : "not ready";
-                if (pendingStartResponses.Count == 0) FinishStartCheck();
                 break;
             // Ending the run beats simulating around a player who never entered.
-            case StartAbortMessage abort when IsHost:
+            case StartAbortMessage abort when IsHost && MatchesPull(abort.Pull):
             {
                 var who = Session.NameOf(abort.PeerId);
                 var reason = $"{who} couldn't start: {NetGuard.Clean(abort.Reason)}";
@@ -361,8 +417,15 @@ public sealed partial class MultiplayerManager
             case KnockbackMessage kb when !IsHost:
                 OnKnockbackReceived(kb);
                 break;
+            case SkillMoveMessage skillMove when !IsHost:
+                OnSkillMoveReceived(skillMove);
+                break;
             case TeleportMessage teleport when !IsHost:
                 OnTeleportReceived(teleport);
+                break;
+            case IceSlideMessage slide when !IsHost:
+                if (PeerInRun && NetGuard.TryPosition(slide.X, slide.Y, slide.Z, out var slideEnd) && slide.DurationSeconds is > 0 and <= 60)
+                    OwnMember(slide.Role, "IceSlide")?.IceSlideTo(slideEnd, slide.DurationSeconds);
                 break;
             case PushMessage push when !IsHost:
                 OnPushReceived(push);
@@ -380,7 +443,8 @@ public sealed partial class MultiplayerManager
                 if (peerBriefings.TakeReport(report, MyClaimedRole) is { } snapshot)
                     Plugin.Game.AcceptLastRun(snapshot);
                 break;
-            case EndMessage end when !IsHost:
+            case EndMessage end when !IsHost && MatchesPull(end.Pull):
+                ClearResurrectionOffers(endPull: true);
                 OnEndReceived(end);
                 break;
             case PingMessage ping when !IsHost:
@@ -390,9 +454,10 @@ public sealed partial class MultiplayerManager
                 var ours = NetGuard.Cap(ping.StreamReceived, NetGuard.MaxSessionPeers).FirstOrDefault(c => c?.PeerId == MyPeerId);
                 if (stream?.Ping(senderPeerId, ping.StreamSent, ours) is { } askHost) Transmit(askHost);
                 if (peerRunStarted && ping.Meter is { Rows.Count: <= 9 } meter && meter.Pull == Session.PullId &&
-                    (remoteMeter == null || ping.SentAtMs >= meterStamp) && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun)
+                    (remoteMeter == null || ping.SentAtMs >= meterStamp) && Plugin.Game.ActiveScenario is IRoomCombatScenario)
                 {
                     meterStamp = ping.SentAtMs;
+                    ApplyEnmity(meter);
                     remoteMeter = new() { phase = NetGuard.Clean(meter.Phase), seconds = NetGuard.Clamp(meter.Seconds, 0, 86400), finished = meter.Finished,
                         rows = meter.Rows.Where(row => row is { Role: >= 0 and <= 8, Damage: >= 0 }).Select(row => new Moniqi.Control.Protocol.DamageMeterRow
                         { role = row.Role, job = row.Job, player = row.Role == (int?)MyClaimedRole, damage = row.Damage }).ToArray() };
@@ -420,6 +485,7 @@ public sealed partial class MultiplayerManager
             }
             case SessionEndedMessage ended when IsHost:
             {
+                DropResurrectionOffer(ended.PeerId);
                 // A leave sent on the way out can still be in flight when the same peer comes
                 // back. Right after a Hello it is held until the peer's silence confirms it.
                 var sinceHello = NowMs - peerLastHelloMs.GetValueOrDefault(ended.PeerId, long.MinValue / 2);
@@ -427,6 +493,11 @@ public sealed partial class MultiplayerManager
                 {
                     DiagnosticLog.Info($"[Multiplayer] Holding a leave from {Session.NameOf(ended.PeerId)} -- they registered {sinceHello}ms ago, so it may have crossed their rejoin.");
                     deferredLeaveMs[ended.PeerId] = NowMs;
+                    if (IsStartCheckPending || StartWaitingOn != null)
+                    {
+                        CancelChangedLobbyCheck();
+                        BroadcastLobbyState();
+                    }
                     break;
                 }
                 RemovePeer(ended.PeerId);
@@ -443,7 +514,7 @@ public sealed partial class MultiplayerManager
                 LobbyChanged?.Invoke();
                 break;
             // Only a seated peer can end the run for everyone.
-            case ResetRequestMessage req when IsHost && Session.RoleOf(req.PeerId) != null:
+            case ResetRequestMessage req when IsHost && MatchesPull(req.Pull) && Session.RoleOf(req.PeerId) != null:
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(req.PeerId)} requested a reset.");
                 Plugin.Game.Reset();
                 break;

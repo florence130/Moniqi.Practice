@@ -15,6 +15,27 @@ namespace AnoMech.Core.Native.Implementations;
 
 internal sealed class GameData : IGameData
 {
+    private readonly System.Collections.Generic.Dictionary<uint, MovementTrack?> movement = new();
+
+    MovementTrack? IGameData.Movement(uint actionId)
+    {
+        if (movement.TryGetValue(actionId, out var cached)) return cached;
+        try
+        {
+            var manager = Plugin.DataManager;
+            if (manager.GetExcelSheet<LuminaAction>().TryGetRow(actionId, out var row) &&
+                row.AnimationEnd.ValueNullable is { } timeline &&
+                manager.GameData.GetFile($"chara/action/{timeline.Key}.tmb")?.Data is { } bytes)
+                cached = MovementTimeline.Read(bytes, actionId is 94 or 112 or 7493 or 7515 or 24402);
+        }
+        catch (System.Exception error)
+        {
+            Plugin.Log.Warning(error, "Could not read movement timeline for {ActionId}", actionId);
+        }
+        if (cached == null) Plugin.Log.Warning("Using fallback movement window for {ActionId}", actionId);
+        return movement[actionId] = cached;
+    }
+
     public ActionRow? Action(uint actionId)
     {
         if (!Plugin.DataManager.GetExcelSheet<LuminaAction>().TryGetRow(actionId, out var row)) return null;

@@ -46,7 +46,7 @@ public sealed class CombatPartyBuffCoordinator(Guid worldId, long generation,
         if (double.IsFinite(now) && now < observedAt && Math.BitIncrement(now) == observedAt)
             now = observedAt;
         if (!double.IsFinite(now) || now < observedAt || observations.Count > 2048)
-            throw new InvalidOperationException("Invalid party-effect observation time or capacity.");
+            throw new InvalidOperationException($"Invalid party-effect observation time or capacity: now={now:R}, previous={observedAt:R}, count={observations.Count}.");
         var wanted = new Dictionary<Key, CombatPartyBuffObservation>();
         foreach (var effect in observations)
         {

@@ -28,11 +28,42 @@ internal sealed class LimitBreakHandler : IUserActionHandler
     // All six level-90 melee LB3 rows have an 8y range, a 4.5s cast and one hostile target.
     // The archived P7 casts apply damage 2.22–2.24s after release at the same reference weapon level.
     internal static bool IsMeleeThree(uint action) => action is 202 or 4242 or 4243 or 7861 or 24858 or 34866;
+    internal static bool IsMeleeDamage(uint action) => action is 200 or 201 || IsMeleeThree(action);
+    internal static bool IsCasterDamage(uint action) => action is 203 or 204 or 205 or 4246 or 7862 or 16578 or 34867;
+    internal static bool IsHealerLimitBreak(uint action, out int level)
+    {
+        level = action switch
+        {
+            206 => 1,
+            207 => 2,
+            208 or 4247 or 4248 or 24859 => 3,
+            _ => 0
+        };
+        return level > 0;
+    }
+    internal static bool IsDamageLimitBreak(uint action) => IsMeleeDamage(action) || RangedDamage(action).Damage > 0 || IsCasterDamage(action);
+    internal static uint FallbackDamage(SimCharacter user, uint actionId)
+    {
+        uint baseThree = user.Proxy?.Level >= 100 ? 1_090_000u : MeleeThreeDamage;
+        if (IsMeleeThree(actionId)) return baseThree;
+        return actionId switch
+        {
+            200 => baseThree * 1000 / 3500,
+            201 => baseThree * 2200 / 3500,
+            4238 => baseThree * 540 / 3500,
+            4239 => baseThree * 1170 / 3500,
+            4244 or 4245 or 17106 => baseThree * 1890 / 3500,
+            203 => baseThree * 600 / 3500,
+            204 => baseThree * 1300 / 3500,
+            205 or 4246 or 7862 or 16578 or 34867 => baseThree * 2100 / 3500,
+            _ => 0,
+        };
+    }
     internal const float MeleeThreeRange = 8f;
     internal const uint MeleeThreeDamage = 380_000;
 
     private (SimParty Party, SimPlayer Player, uint Action, int Level, long Revision, Game.DamageEventContext Context)? pending;
-    internal static bool CanUse(SimParty party, SimPlayer user, uint actionId) => user.Health > 0
+    internal static bool CanUse(SimParty party, SimCharacter user, uint actionId) => user.Health > 0 && !user.ResurrectionActionLocked
         && party.LimitBreak.FilledBars > 0 && ActionId(user.Proxy?.ClassJob ?? 0, party.LimitBreak.FilledBars) == actionId
         && !party.AllMembers().Any(party.IsUsingLimitBreak);
     public void OnScenarioStart() => pending = null;
@@ -100,11 +131,17 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         if (IsMeleeThree(actionId) && Plugin.Game.ActiveScenario is Scenarios.Fru.Encounter.FruEncounterScenario eden)
         {
             var arena = Plugin.Game.World;
-            if (cast is { } started && started.Context == arena.DamageContext &&
-                eden.DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId) is { } original &&
-                arena.Numbers?.MeleeLimitBreakDamage(player, original, actionId) != null &&
-                eden.CanApplyPartyDamage(arena, player, original, actionId, started.Context))
+            if (cast is not { } started || started.Context != arena.DamageContext ||
+                eden.DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId) is not { } original ||
+                !eden.CanApplyPartyDamage(arena, player, original, actionId, started.Context))
+                return;
+            if (arena.Numbers?.MeleeLimitBreakDamage(player, original, actionId) != null)
+            {
                 party.ReleasePlayerDamageLimitBreak(player, actionId, action.TargetId, action.SourceSequence);
+                return;
+            }
+            Resolve(party, player, actionId);
+            original.ApplyDamage(FallbackDamage(player, actionId), actionId, "Limit Break", player);
             return;
         }
         if (RangedDamage(actionId).Damage > 0 || IsMeleeThree(actionId) &&
@@ -115,10 +152,59 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         }
         Resolve(party, player, actionId);
         DiagnosticLog.Info($"[LimitBreak] {Natives.Data.ActionName(actionId)} ({actionId}) resolved -- the gauge is spent.");
-        if (DamageLimitBreaks.TryGetValue(actionId, out var damage) && Plugin.Game?.World is { } world &&
-            world.Children.OfType<SimEnemy>().Where(e => e.IsActive && !e.Dead && e.Targetable && e.SpawnConfig.IsHostile)
-                .OrderByDescending(e => e.Health).FirstOrDefault() is { } boss)
-            DiagnosticLog.Info($"[LimitBreak] {Natives.Data.ActionName(actionId)} hit {boss.DisplayName} for {boss.ApplyDamage(damage, actionId, "Limit Break", player)}.");
+        ApplyFallbackLimitBreakEffect(Plugin.Game?.World, party, player, actionId, action.TargetId);
+    }
+
+    internal static void ApplyFallbackLimitBreakEffect(SimWorld? world, SimParty party, SimCharacter user, uint actionId, ulong targetGameObjectId)
+    {
+        if (world == null) return;
+        if (IsHealerLimitBreak(actionId, out var healLevel))
+        {
+            float range = healLevel == 3 ? 50f : 30f;
+            float ratio = healLevel switch { 1 => 0.25f, 2 => 0.60f, _ => 1.0f };
+            foreach (var member in party.AllMembers())
+            {
+                if (System.Numerics.Vector3.Distance(user.Position, member.Position) > range + member.HitboxRadius) continue;
+                if (member.Dead)
+                {
+                    if (healLevel == 3) member.ReviveFromLimitBreak();
+                }
+                else if (member.MaxHealth > 0)
+                {
+                    member.ApplyHealing((uint)System.Math.Round(member.MaxHealth * ratio));
+                }
+            }
+            return;
+        }
+        var fallback = DamageLimitBreaks.TryGetValue(actionId, out var legacy) ? legacy : FallbackDamage(user, actionId);
+        if (fallback == 0) return;
+        if (Plugin.Game?.ActiveScenario is Scenarios.Fru.Encounter.FruEncounterScenario eden)
+        {
+            var targets = IsCasterDamage(actionId)
+                ? eden.DamageTargets.Where(e => eden.CanApplyPartyDamage(world, user, e, actionId, world.DamageContext)).ToArray()
+                : eden.DamageTargets.Where(e => (targetGameObjectId == 0 || e.GameObjectId.Id == targetGameObjectId) &&
+                    eden.CanApplyPartyDamage(world, user, e, actionId, world.DamageContext)).Take(1).ToArray();
+            foreach (var enemy in targets)
+                enemy.ApplyDamage(fallback, actionId, "Limit Break", user);
+            return;
+        }
+        var candidates = world.Children.OfType<SimEnemy>()
+            .Where(e => e.IsActive && !e.Dead && e.Targetable && e.SpawnConfig.IsHostile)
+            .OrderByDescending(e => e.GameObjectId.Id == targetGameObjectId)
+            .ThenByDescending(e => e.Health)
+            .ToArray();
+        if (candidates.Length == 0) return;
+        if (IsCasterDamage(actionId))
+        {
+            var center = candidates[0].Position;
+            float radius = actionId switch { 203 => 8f, 204 => 10f, _ => 15f };
+            foreach (var enemy in candidates.Where(e => System.Numerics.Vector3.Distance(center, e.Position) <= radius + e.HitboxRadius))
+                enemy.ApplyDamage(fallback, actionId, "Limit Break", user);
+        }
+        else
+        {
+            DiagnosticLog.Info($"[LimitBreak] {Natives.Data.ActionName(actionId)} hit {candidates[0].DisplayName} for {candidates[0].ApplyDamage(fallback, actionId, "Limit Break", user)}.");
+        }
     }
 }
 

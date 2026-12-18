@@ -28,6 +28,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     private float stepSpeed;
 
     private Trajectory? forcedMove;
+    private bool skillTravel;
 
     // The forced move's packet animates the model itself (a server carry, an NPC knockback), so no
     // ActorMove may cut across it.
@@ -129,10 +130,22 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
         forcedMove = null;
     }
 
+    internal Action<ForcedMove>? RelayForcedMove { get; set; }
+    internal Vector3 WalkVelocity { get; private set; }
+
     public override void Force(ForcedMove move)
     {
+        WalkVelocity = default;
+        RelayForcedMove?.Invoke(move);
+        skillTravel = move is ForcedMove.Skill;
         switch (move)
         {
+            case ForcedMove.Skill skill:
+                navigator.Clear();
+                rotation = skill.To.Rotation;
+                forcedMove = skill.Travel(position);
+                forcedByActorControl = false;
+                break;
             case ForcedMove.Attract attract:
                 navigator.Clear();
                 Slide(attract.To, Vector3.Distance(position, attract.To) / attract.Speed);
@@ -200,6 +213,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void Tick(float deltaSeconds, MotionGates gates)
     {
+        WalkVelocity = default;
         if (proxy() is { Exists: true } native)
         {
             var modelPosition = coordinates.ToLocal(native.Position);
@@ -214,11 +228,13 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
             maxModelDivergence = MathF.Max(maxModelDivergence, modelDivergence);
         }
 
+        if (skillTravel && !gates.Alive) forcedMove = null;
         if (forcedMove is { } trajectory)
         {
             trajectory.Advance(deltaSeconds);
             position = trajectory.Position;
-            if (!forcedByActorControl)
+            if (skillTravel) model.SetPos(position, rotation);
+            else if (!forcedByActorControl)
             {
                 stepping = true;
                 model.Glide(trajectory.Ahead(ModelSync.LeadSeconds), ActorMoveFlags.Knockback, forcedSpeed, now: trajectory.Done);
@@ -243,6 +259,8 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     {
         stepping = true;
         stepSpeed = speed;
+        var step = new Vector3(next.X - position.X, 0, next.Z - position.Z);
+        WalkVelocity = !arrived && step.LengthSquared() > 1e-8f ? Vector3.Normalize(step) * speed : default;
         position = next;
         model.Glide(glide, ActorMoveFlags.None, speed);
     }
@@ -253,6 +271,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     // the walk's speed, since the ground controller moves at the speed byte.
     void INavigated.Halt()
     {
+        WalkVelocity = default;
         if (!stepping) return;
         stepping = false;
         model.Glide(position, ActorMoveFlags.None, stepSpeed, now: true);

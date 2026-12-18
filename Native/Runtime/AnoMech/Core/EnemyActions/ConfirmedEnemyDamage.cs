@@ -17,7 +17,8 @@ internal sealed class ConfirmedEnemyDamage
     private readonly ActionActorSnapshot source, target;
     private readonly DamageEventContext context;
     private readonly uint amount;
-    private readonly bool hasSnapshotHpFloor;
+    private readonly bool hasSnapshotHpFloor, resolveProtectionAtImpact;
+    internal bool Immune { get; private set; }
     private readonly OwnedWorldCombatTransport? protection;
     private CombatDeathDamageQuote? deathQuote;
     private EnemyDamageAbsorption? absorption;
@@ -29,7 +30,7 @@ internal sealed class ConfirmedEnemyDamage
     internal DamageKind Kind { get; }
     internal SimCharacter Target => target.Actor;
 
-    internal ConfirmedEnemyDamage(SimWorld world, SimCharacter source, SimCharacter target, uint amount, DamageKind kind, bool resolveProtectionAtImpact = false, uint beforePartyDefense = 0)
+    internal ConfirmedEnemyDamage(SimWorld world, SimCharacter source, SimCharacter target, uint amount, DamageKind kind, bool resolveProtectionAtImpact = false, uint beforePartyDefense = 0, bool admitTankProtection = true)
     {
         this.world = world;
         this.source = ActionActorSnapshot.Capture(source) ?? throw new InvalidOperationException("Incoming source is unavailable.");
@@ -37,7 +38,14 @@ internal sealed class ConfirmedEnemyDamage
         context = world.DamageContext;
         this.amount = amount;
         BeforePartyDefense = beforePartyDefense;
-        hasSnapshotHpFloor = target.ActiveStatusSnapshot.Any(s => IncomingDamage.GivesHpFloor(s.StatusId));
+        hasSnapshotHpFloor = admitTankProtection && this.target.Statuses.Any(IncomingDamage.GivesHpFloor);
+        this.resolveProtectionAtImpact = resolveProtectionAtImpact;
+        Immune = admitTankProtection && target.ResurrectionActionLocked;
+        if (admitTankProtection && world.PrepareEnemyDamageAbsorption?.Target is OwnedWorldCombatTransport owned && owned.HasDeathProtection(target))
+        {
+            protection = owned;
+            Immune |= IncomingDamage.HasSelfImmunity(target);
+        }
         if (resolveProtectionAtImpact)
             protection = world.PrepareEnemyDamageAbsorption?.Target as OwnedWorldCombatTransport
                 ?? throw new InvalidOperationException("Incoming death protection lost its encounter transport.");
@@ -49,20 +57,26 @@ internal sealed class ConfirmedEnemyDamage
     internal uint DamageAtImpact(uint currentHp) => hasSnapshotHpFloor && HealthDamage >= currentHp
         ? (currentHp > 0 ? currentHp - 1 : 0) : HealthDamage;
 
-    internal uint ApplyHealth(uint currentHp, uint action, Guid execution, SimCharacter? damageSource, out uint effective)
+    internal uint ApplyHealth(uint currentHp, uint action, Guid execution, SimCharacter? damageSource, out uint effective, string? explanation = null)
     {
+        // An immune snapshot has already prevented the entire hit before shield consumption.
+        if (Immune) { effective = 0; return 0; }
         effective = DamageAtImpact(currentHp);
         if (protection != null && !target.Actor.PracticeProtected)
         {
-            if (!source.IsCurrent || !protection.TryBind(source.Actor, out var attacker) ||
+            if ((resolveProtectionAtImpact && !source.IsCurrent) || !protection.TryBind(source.Actor, out var attacker) ||
                 !protection.TryBind(target.Actor, out var recipient))
                 throw new InvalidOperationException("Impact lost its original source or recipient.");
             if (!protection.TryPrepareDeathDamage(recipient!, HealthDamage, CombatLethalProtectionApplicability.Eligible,
                     out deathQuote, out var reason)) throw new InvalidOperationException(reason);
             effective = deathQuote?.AppliedDamage ?? HealthDamage;
-            if (deathQuote != null) return protection.ApplyDeathDamage(attacker!, action, execution, deathQuote);
+            if (deathQuote != null)
+            {
+                Immune = deathQuote.Immune;
+                return protection.ApplyDeathDamage(attacker!, action, execution, deathQuote);
+            }
         }
-        return target.Actor.ApplyDamage(effective, action, $"受到 {effective} 点伤害", damageSource, execution);
+        return target.Actor.ApplyDamage(effective, action, explanation ?? $"受到 {effective} 点伤害", damageSource, execution);
     }
 
     internal void ConfirmDeathProtection(uint sequence, Guid execution)
@@ -70,9 +84,37 @@ internal sealed class ConfirmedEnemyDamage
         if (deathQuote != null) protection!.ConfirmDeathDamage(deathQuote, sequence, execution);
     }
 
+    internal bool TryPrepare(uint action)
+    {
+        try
+        {
+            if (Prepare()) return true;
+            world.ReportUnconfirmedHit(action, Target, "Original recipient or shield layers unavailable");
+        }
+        catch (InvalidOperationException error) { world.ReportUnconfirmedHit(action, Target, error.Message); }
+        return false;
+    }
+
+    internal bool TryCommit(Guid execution, uint action)
+    {
+        try
+        {
+            if (Commit(execution)) return true;
+            world.ReportUnconfirmedHit(action, Target, "Shield release no longer confirmed");
+        }
+        catch (InvalidOperationException error) { world.ReportUnconfirmedHit(action, Target, error.Message); }
+        if (commitAttempted) Uncertain(execution);
+        return false;
+    }
+
     internal bool Prepare()
     {
         if (Released || !source.IsCurrent || !TargetCurrent) return false;
+        if (Immune)
+        {
+            absorption = new(0, () => true, _ => true, _ => { }, _ => { });
+            return true;
+        }
         absorption = world.PrepareEnemyDamageAbsorption?.Invoke(target.Actor, amount);
         if (world.PrepareEnemyDamageAbsorption != null) return absorption?.IsCurrent() == true;
         bool Unshielded() => target.Proxy is ICombatShieldReadback read && read.ReadCombatShieldPercent() == 0
@@ -82,9 +124,11 @@ internal sealed class ConfirmedEnemyDamage
         return true;
     }
 
+    private bool commitAttempted;
     internal bool Commit(Guid execution)
     {
-        if (Released || absorption == null || !source.IsCurrent || !TargetCurrent || !absorption.IsCurrent()) return false;
+        if (commitAttempted || absorption == null || !source.IsCurrent || !TargetCurrent || !absorption.IsCurrent()) return false;
+        commitAttempted = true;
         Released = absorption.Commit(execution);
         return Released;
     }
@@ -95,6 +139,10 @@ internal sealed class ConfirmedEnemyDamage
     internal void Uncertain(Guid execution)
     {
         if (deathQuote != null) protection!.MarkDeathDamageUncertain(deathQuote, "Incoming HP settlement could not be confirmed.");
-        absorption?.Uncertain(execution);
+        try { absorption?.Uncertain(execution); }
+        catch (InvalidOperationException error)
+        {
+            DiagnosticLog.Warn("[EnemyAction] Unable to retire unconfirmed shield consumption: " + error.Message);
+        }
     }
 }

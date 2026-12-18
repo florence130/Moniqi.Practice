@@ -88,7 +88,7 @@ internal sealed class FruOfflineParty : IDisposable
         fake.Activate();
         fake.BattleCharas.Player.ClassJob = 35;
         fake.BattleCharas.Player.Level = 100;
-        if (!FruPartyProfile.Instance.TryStats(35, out var stats)) throw new InvalidDataException("Missing the level 100 red mage profile.");
+        if (!CombatGear100.TryStats(35, out var stats)) throw new InvalidDataException("Missing the level 100 red mage profile.");
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = stats.Hp;
         fake.BattleCharas.Player.Mana = fake.BattleCharas.Player.MaxMana = 10_000;
         game = new();
@@ -106,10 +106,10 @@ internal sealed class FruOfflineParty : IDisposable
         Frame = 1;
         fake.Frame(FrameSeconds, game.Tick);
         if (entry?.Succeeded != true || game.ActiveScenario is not FruEncounterScenario encounter ||
-            !encounter.PartyPreparation || encounter.StartingPhase != EdenPhase.Fatebreaker || game.EdenParty == null)
+            !encounter.PartyPreparation || encounter.StartingPhase != EdenPhase.Fatebreaker || FruPartyCombat.Of(game) == null)
             throw new InvalidOperationException(entry?.Message ?? "Offline full-party entry failed.");
         scenario = encounter;
-        game.EdenParty.RequestPlayerInput = AutoInput;
+        FruPartyCombat.Of(game)!.RequestPlayerInput = AutoInput;
         fake.UserActions.Acted += ManualAction;
         lastPose = PlayerPose();
     }
@@ -122,7 +122,7 @@ internal sealed class FruOfflineParty : IDisposable
         if (Environment.CurrentManagedThreadId != thread) throw new InvalidOperationException("Use the offline world on its owning thread.");
         if (!DebugBotControl.Enabled || fake.PlayerInput.MovementInputActive || lastPose != PlayerPose())
             refused ??= "Manual movement or player control prevents saving this automatic Eden pull.";
-        if (game.GodMode || game.EventTimeScale != 1 || game.ActiveScenario != scenario || game.EdenParty?.RequestPlayerInput != AutoInput ||
+        if (game.GodMode || game.EventTimeScale != 1 || game.ActiveScenario != scenario || FruPartyCombat.Of(game)?.RequestPlayerInput != AutoInput ||
             Natives.BattleCharas != fake.BattleCharas || Plugin.Game != game)
             refused ??= "The offline run configuration or automatic driver changed.";
         if (refused != null) throw new InvalidOperationException(refused);
@@ -130,7 +130,7 @@ internal sealed class FruOfflineParty : IDisposable
 
     private bool AutoInput(uint action, SimPlayer player, SimCharacter target, float cast)
     {
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var targetKey = target is ISimPartyMember member ? member.Role.ToString() :
             target is SimEnemy enemy ? $"{Phase}/{enemy.BNpcBaseId}/{enemy.EntityId:X8}" : throw new InvalidDataException("Unknown offline input target.");
         var accepted = new PlayerAction(cast > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
@@ -193,7 +193,7 @@ internal sealed class FruOfflineParty : IDisposable
         return JsonSerializer.SerializeToElement(new
         {
             Frame, phase = Phase.ToString(), scenario.PartyPreparation, scenario.CanComplete, status = game.Status.ToString(),
-            game.Events.Elapsed, game.Events.LastDue, game.World.DamageContext.Generation, playerRequests = game.EdenParty!.AcceptedPlayerRequests,
+            game.Events.Elapsed, game.Events.LastDue, game.World.DamageContext.Generation, playerRequests = FruPartyCombat.Of(game)!.AcceptedPlayerRequests,
             party = game.World.Party.FilledSlots().Select(s => new { seat = s.role.ToString(), job = s.member.Proxy!.ClassJob, actor = Actor(s.member) }),
             enemies = game.World.Children.OfType<SimEnemy>().Where(e => e.IsActive).OrderBy(e => e.EntityId)
                 .Select(e => new { e.BNpcBaseId, e.Targetable, actor = Actor(e) }),

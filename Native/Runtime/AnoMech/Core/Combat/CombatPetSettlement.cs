@@ -46,9 +46,9 @@ public static class CombatPetSettlement
             return CombatSmnPetSettlement.Damage(id,p,attributes,input,rolls,medicine,primaryPercent);
         ValidateProfile(id,input.Profile,p,attributes.JobId);
         CombatHitSettlement.ValidateAttributes(input.Attributes,p);
-        if(primaryPercent!=100||attributes.Medicine!=null||input.Attributes!=attributes.HitAttributes||
-            p!=(attributes.Numeric with{Source=p.Source}))
-            throw new InvalidOperationException("Pet inheritance requires its original unpenalized attribute snapshot.");
+        if(attributes.Medicine!=null||input.Attributes!=attributes.HitAttributes||
+            p!=(CombatAttributeProfile.WithPrimaryPenalty(attributes,primaryPercent) with{Source=p.Source}))
+            throw new InvalidOperationException("Pet inheritance requires its matching owner attribute snapshot.");
         var job=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==attributes.JobId);
         var tribe=CombatAttributeRules.Embedded.Tribes.Single(t=>t.TribeId==attributes.TribeId);
         var stat=job.PrimaryStat;
@@ -63,8 +63,7 @@ public static class CombatPetSettlement
     {
         ValidateProfile(id, input.Profile, p, owner.Job);
         CombatHitSettlement.ValidateAttributes(input.Attributes, p);
-        if (primaryPercent != 100 || owner.BaseAndGear < owner.OwnerBase || owner.PartyBonus < 0 ||
-            owner.BaseAndGear + owner.PartyBonus != p.MainStat)
+        if (!OwnerMatches(p, owner, primaryPercent))
             throw new InvalidOperationException("Pet inheritance differs from its owner's main stat.");
         if(input.Component!="pet"||input.Pet is not{} pet||!input.PetModifier||input.AutoAttack!=null||input.Periodic!=null||
             input.AdditivePotency!=0||input.EffectivePotency!=input.BasePotency||
@@ -82,16 +81,28 @@ public static class CombatPetSettlement
         else if(input.BasePotency!=(pet.ActionId==25881?570:pet.ActionId==36933?620:420)||
             pet.ActionId==36933&&p.Level!=100||pet.ActionId==17915&&p.Level!=90)
             throw new InvalidOperationException("Living Shadow potency differs from the selected level/action contract.");
-        medicine?.Validate(p,input.Attributes);
+        medicine?.Validate(p,input.Attributes,primaryPercent);
         var bonus=0;
         if(input.TinctureRequiresAttributeProfile)
         {
             if(medicine==null)throw new InvalidOperationException("Pet tincture requires its original attribute frame.");
-            bonus=medicine.BoostedNumeric.MainStat-p.MainStat;
+            bonus=medicine.BoostedWithPrimaryPenalty(primaryPercent).MainStat-p.MainStat;
         }
         var petBase = p.BaseMain + (owner.Job == 32 ? 2 : 0);
         var gear = owner.BaseAndGear - owner.OwnerBase;
-        var scaling = new CombatPetScaling(checked(petBase + gear + bonus), bonus, p.MainStat, owner.OwnerBase, petBase, gear, owner.PartyBonus);
-        return CombatHitSettlement.Calculate(p,DirectFormula.PhysicalDamage,input,rolls,null,100,1,false,pet:scaling);
+        var scaling = new CombatPetScaling(checked((petBase + gear) * primaryPercent / 100 + bonus), bonus, p.MainStat, owner.OwnerBase, petBase, gear, owner.PartyBonus);
+        return CombatHitSettlement.Calculate(p,DirectFormula.PhysicalDamage,input,rolls,null,primaryPercent,1,false,pet:scaling);
+    }
+
+    // Recorded owners store the integer party bonus. Reconstruct only a matching bonus tier.
+    internal static bool OwnerMatches(CombatNumericProfile p, CombatPetOwnerStats owner, int percent)
+    {
+        if (owner.BaseAndGear < owner.OwnerBase || owner.PartyBonus < 0) return false;
+        if (percent == 100) return owner.BaseAndGear + owner.PartyBonus == p.MainStat;
+        if (percent is not (75 or 50)) return false;
+        for (var tier = 0; tier <= 5; tier++)
+            if (owner.BaseAndGear * tier / 100 == owner.PartyBonus &&
+                owner.BaseAndGear * percent / 100 * (100 + tier) / 100 == p.MainStat) return true;
+        return false;
     }
 }

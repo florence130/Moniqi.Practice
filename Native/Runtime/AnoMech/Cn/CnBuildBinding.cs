@@ -11,9 +11,9 @@ internal static class CnBuildBinding
     {
         if (!string.Equals(executableName, "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(executableHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"国服游戏客户端与 Moniqi 验证的 {CnClientRelease.Current.GameVersion} 游戏文件不匹配。");
+            throw new InvalidOperationException($"国服游戏客户端与塔塔露帮手验证的 {CnClientRelease.Current.GameVersion} 游戏文件不匹配。");
         if (!string.Equals(ffcsHash, CnClientRelease.Current.FfcsSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("当前卫月的 FFXIVClientStructs.dll 与 Moniqi 验证的文件不匹配。");
+            throw new InvalidOperationException("当前卫月的 FFXIVClientStructs.dll 与塔塔露帮手验证的文件不匹配。");
     }
 
     internal static string VerifyCurrentProcess()
@@ -32,7 +32,7 @@ internal static class CnBuildBinding
     internal static void ValidateDalamudHash(string hash)
     {
         if (!string.Equals(hash, CnClientRelease.Current.DalamudSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("当前卫月的 Dalamud.dll 与 Moniqi 验证的文件不匹配。");
+            throw new InvalidOperationException("当前卫月的 Dalamud.dll 与塔塔露帮手验证的文件不匹配。");
     }
 
     private static void VerifyDalamud(string path)

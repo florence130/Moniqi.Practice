@@ -43,8 +43,8 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
                     polarizing && FruPositioning.CanTimePartyCast(world, member)) ? deadline : null);
         MoveWithCastWindow(2f, () => ByRole(StackUnderFirstTower), 8.3f);
         ai.Move(10f, () => ByRole(role => state.Rotate(FirstWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: firstCleaveAt);
-        ai.Move(16.5f, () => ByRole(role => state.Rotate(SecondWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: TowerHitAt(1));
-        MoveWithCastWindow(MathF.Max(TowerHitAt(2) + .1f, 25.5f + lineShift), () => ByRole(PolarizingPreposition), 30f + lineShift);
+        ai.Move(SecondWingMoveAt, () => ByRole(role => state.Rotate(SecondWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: TowerHitAt(1));
+        MoveWithCastWindow(LineSetupAt(lineShift), () => ByRole(PolarizingPreposition), 30f + lineShift);
         MoveWithCastWindow(30f + lineShift, () => ByRole(role => LineSpot(role, 0, dodged: false)), LinesAimedAt(0) + lineShift, polarizing: true);
         for (var round = 0; round < 4; round++)
         {

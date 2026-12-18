@@ -36,9 +36,9 @@
       "Resource": "", "MinimumLevel": 90, "Status": 0 }
   ],
   "Transfers": [
-    { "Job": 37, "Action": 16161, "MinimumLevel": 68, "Status": 1898, "Resource": "BRUTAL_SHELL", "Duration": 30, "Range": 30,
-      "AmountMode": "unsupported-initial-versus-remaining", "Reason": "Installed CN confirms a copied shield, but neither its description nor the pinned source establishes initial versus remaining shield HP." },
-    { "Job": 37, "Action": 25758, "MinimumLevel": 82, "Status": 1898, "Resource": "BRUTAL_SHELL", "Duration": 30, "Range": 30,
-      "AmountMode": "unsupported-initial-versus-remaining", "Reason": "Installed CN confirms a copied shield, but neither its description nor the pinned source establishes initial versus remaining shield HP." }
+    { "Job": 37, "Action": 16161, "ActionKey": "HEART_OF_STONE", "MinimumLevel": 68, "Status": 1898, "Resource": "BRUTAL_SHELL", "Duration": 30, "Range": 30,
+      "AmountMode": "simulated-remaining-hp", "Reason": "CN confirms a 30s copy. Initial versus remaining HP is unverified. Conservatively simulate a separate shield using only the confirmed remaining HP without consuming or refreshing the original." },
+    { "Job": 37, "Action": 25758, "ActionKey": "HEART_OF_CORUNDUM", "MinimumLevel": 82, "Status": 1898, "Resource": "BRUTAL_SHELL", "Duration": 30, "Range": 30,
+      "AmountMode": "simulated-remaining-hp", "Reason": "CN confirms a 30s copy. Initial versus remaining HP is unverified. Conservatively simulate a separate shield using only the confirmed remaining HP without consuming or refreshing the original." }
   ]
 }

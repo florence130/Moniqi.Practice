@@ -45,16 +45,25 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
 
     // Preparation can run before the first combat tick publishes ownership. Use the same
     // numerical opening positions for movement and arrival throughout that interval.
-    internal static void Prepare(SimWorld world)
+    internal static void Prepare(SimWorld world, bool mixedRoom = false)
     {
         foreach (var (role, member) in world.Party.FilledSlots())
-            if (Uptime(world.Party.SwapJobSeat(role), selected: true) is { } position) member.MovePreciselyTo(position, 6.5f);
+        {
+            if (mixedRoom && !world.Party.IsBotDriven(member)) continue;
+            if (Uptime(world.Party.SwapJobSeat(role), selected: true) is not { } position) continue;
+            // A room may hand a seat to AI mid-countdown. Leave existing walks and settled seats alone.
+            if (mixedRoom && (member.MoveDestination != null || AtOpeningPosition(member, position))) continue;
+            member.MovePreciselyTo(position, 6.5f);
+        }
     }
 
-    internal static bool PreparationReady(SimWorld world)
+    internal static bool PreparationReady(SimWorld world, bool mixedRoom = false)
         => world.Party.AllMembers().Count() == 8 && world.Party.FilledSlots().All(slot =>
-            Uptime(world.Party.SwapJobSeat(slot.role), selected: true) is { } position && slot.member.IsAlive() && slot.member.MoveDestination == null &&
-            Vector3.DistanceSquared(slot.member.Position, position) <= .01f);
+            mixedRoom && !world.Party.IsBotDriven(slot.member) || Uptime(world.Party.SwapJobSeat(slot.role), selected: true) is { } position && slot.member.IsAlive() && slot.member.MoveDestination == null &&
+            AtOpeningPosition(slot.member, position));
+
+    private static bool AtOpeningPosition(SimCharacter member, Vector3 position)
+        => Vector3.DistanceSquared(member.Position, position) <= .01f;
 
     public void Run(DragonsongP1KnightsState stateParam, SimWorld world)
     {
@@ -347,7 +356,7 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
         });
 
         // Inspect the player's landing after knockback travel finishes. A displaced player keeps the normal knockback route.
-        ai.Move(62.3f, () => ByRole(role =>
+        ai.Move(61.5f, () => ByRole(role =>
         {
             if (!CurrentParticipant(role) || !IsLocalMelee(world, role)) return null;
             var player = participants[role].Actor;

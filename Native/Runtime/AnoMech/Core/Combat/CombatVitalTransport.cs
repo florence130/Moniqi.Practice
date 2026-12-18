@@ -2,6 +2,8 @@
 using System;using System.Linq;using System.Collections.Generic;using System.Text.Json;using AnoMech.Core.Native.Interfaces;using AnoMech.Core.SimObjects;
 namespace AnoMech.Core.Combat;
 public sealed record CombatVitalTransition(uint BeforeHealth,uint BeforeMaximum,uint Health,uint Maximum,uint NominalRecovery,uint ActualRecovery,uint ClampedHealth);
+// Only a rejection before attaching a status or writing HP can leave the rest of the job running.
+internal sealed class CombatVitalPreflightRejected(string reason) : InvalidOperationException(reason);
 public interface ICombatVitalTransport
 {
     CombatVitalTransition ApplyVital(CombatActorToken source,CombatActorToken target,CombatMaxHealthRule rule,string instance,double remaining,int sourceLevel,uint globalSequence,Func<object,JsonElement> calculator,Action retired);
@@ -49,10 +51,10 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
         if(!TryRead(source,out var from,out _)||from is not{Alive:true,PartyMember:true,Hostile:false}||!TryRead(target,out var to,out _)||to is not{Alive:true,PartyMember:true,Hostile:false}||globalSequence==0||!double.IsFinite(remaining)||remaining is<=0 or>60||rule.SelfOnly&&source!=target)throw new InvalidOperationException("Vital application requires its actual confirmed source and selected living party recipient.");
         // Another source's status added this frame is still unsent (Aquaveil 14ms before Protraction faulted the
         // SCH model for the whole fight, game run 2026-11-14 11:04:00): send the pending list, then take the exact census.
-        var b=Get(target);b.Actor.FlushPendingStatuses();string reason="";if(b.Proxy is not ICombatVitalState||!VitalCensus(b,out reason))throw new InvalidOperationException("Vital native receiver is unresolved: "+reason);
-        shieldOwners.TryGetValue(target,out var knownShields);if(!Census(target,knownShields,out reason))throw new InvalidOperationException("Unknown exact shield context before maximum HP transition: "+reason);
+        var b=Get(target);b.Actor.FlushPendingStatuses();string reason="";if(b.Proxy is not ICombatVitalState||!VitalCensus(b,out reason))throw new CombatVitalPreflightRejected("Vital native receiver is unresolved: "+reason);
+        shieldOwners.TryGetValue(target,out var knownShields);if(!Census(target,knownShields,out reason))throw new CombatVitalPreflightRejected("Unknown exact shield context before maximum HP transition: "+reason);
         var state=vitalTargets.GetValueOrDefault(target)??new(target,to.MaxHealth);var prior=state.Effects.GetValueOrDefault(rule.StatusId);
-        if(b.Actor.ActiveStatuses.Any(s=>s.StatusId==rule.StatusId&&!ReferenceEquals(prior?.Status,s)))throw new InvalidOperationException("An unowned maximum HP status is preserved.");
+        if(b.Actor.ActiveStatuses.Any(s=>s.StatusId==rule.StatusId&&!ReferenceEquals(prior?.Status,s)))throw new CombatVitalPreflightRejected("An unowned maximum HP status is preserved.");
         var provisional=new VitalEffect(source,rule,instance,globalSequence,calculator,retired,null!,sourceLevel);var after=state.Effects.Keys.Append(rule.StatusId).Distinct().ToArray();var plan=PlanVital(state,b.Proxy,after,provisional,rule.StatusId);
         if(prior!=null)prior.Status.Despawn();
         var status=b.Actor.AddStatus(rule.StatusId,(float)remaining,1,true,Get(source).Actor.GameObjectId,broadcastAddEvent:false)??throw new InvalidOperationException("Vital source status could not attach.");

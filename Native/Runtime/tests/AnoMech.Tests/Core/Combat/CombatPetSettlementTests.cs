@@ -10,6 +10,19 @@ public class CombatPetSettlementTests
             Pet:new(a.JobId==31?"automaton-queen":"living-shadow",action));
     private static string Contract(int level)=>level==90?CombatPetSettlement.Level90:CombatPetSettlement.Level100;
 
+    [TestCase(75)]
+    [TestCase(50)]
+    public void ResurrectionPenaltyPreservesPetDamageAtReducedMainStat(int percent)
+    {
+        var a = CombatAttributeProfile.Compose(CombatAttributeProfileTests.Request(32));
+        var skill = Input(a);
+        var normal = CombatPetSettlement.Damage(Contract(90), a.Numeric, a, skill, new(0,0,1));
+        var weak = CombatPetSettlement.Damage(Contract(90), CombatAttributeProfile.WithPrimaryPenalty(a,percent),
+            a, skill, new(0,0,1), primaryPercent:percent);
+        Assert.That(weak.Amount, Is.GreaterThan(0).And.LessThan(normal.Amount));
+        Assert.That(weak.Steps["primaryAttributePercent"], Is.EqualTo(percent));
+    }
+
     [TestCase(31u,90,120,16504u,2892)] [TestCase(31u,90,240,16504u,5786)]
     [TestCase(31u,90,340,16503u,8198)] [TestCase(31u,90,680,16503u,16399)]
     [TestCase(31u,90,390,25787u,9404)] [TestCase(31u,90,780,25787u,18810)]

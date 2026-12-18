@@ -32,10 +32,16 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
 
     internal const ushort NidhoggLeaves = 4575;
     private const float NidhoggLeavesSeconds = 6.7f;
-    // A copy leaves with m0711's hide/mon_sp001: shown at 0.17s, faded out by 0.83s, the leap between.
-    private const ushort DrakeLeaps = 4573;
-    // UNVERIFIED: the exact release-to-departure interval; original-speed clears only bound it.
+    // 4573 (m0711/hide/mon_sp001) is action 26820 MirageDiveAOE (blinks invisible, drops from sky, slams ground).
+    // Standing copies leave via m0711's own warp_start (cbbm_warp_1 + m0711_warp_1_c0x.avfx + C124 hide).
+    private const ushort DrakeLeaps = ActionTimelineId.WarpStart;
+    private const ushort DrakeTowerLanding = 4562;
+    private const float OffstageY = -1000f;
+    // >= 1.0s real-time even at 3.0x console speed so client-timed hide/warp VFX finish before offstage parking.
+    private const float DrakeParkAfterHideSeconds = 3.0f;
     private const float LeapAfterGeirskogul = 1.5f;
+    // Soul Tether (26396, mon_sp002) and Last Geirskogul (26378, mon_sp003) are 70-frame (2.33s) timelines.
+    private const float LeapAfterSoulTether = 2.35f;
 
     private SimWorld world = null!;
     private DragonsongP3DiveFromGraceState state = null!;
@@ -43,7 +49,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     private readonly DragonsongChoreography.Stage stage = new();
     private readonly DragonsongHelpers helpers = new();
     private readonly List<SimEnemy> drakes = [];
-    private readonly List<(SimEnemy Drake, Vector3 Tower)>[] waves = [[], [], []];
+    private readonly List<(SimEnemy Drake, Vector3 Tower, float Rotation)>[] waves = [[], [], []];
     private readonly List<SimTether> tethers = [];
     private DragonsongP3DiveFromGraceMoguAi? selectedStrategy;
     private sealed record DrakeDeparture(Guid ExecutionId, long CastRevision, long Life, DamageEventContext Context);
@@ -91,11 +97,17 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         {
             var w = wave;
             world.Events.Add(JumpAt[w], () => Jump(w));
-            world.Events.Add(TowersAt[w] - 2.5f, () => { foreach (var (drake, tower) in waves[w]) { drake.SetPosition(new Placement(tower, drake.Rotation)); drake.Cast(Actions.DarkdragonDive); } });
+            world.Events.Add(TowersAt[w] - 2.5f, () =>
+            {
+                foreach (var (_, tower, rotation) in waves[w])
+                    helpers.At(tower, rotation)?.Cast(Actions.DarkdragonDive);
+            });
+            world.Events.Add(TowersAt[w] - 0.05f, () => LandWaveDrakes(w));
             world.Events.Add(GeirskogulAimAt(w), () => AimGeirskoguls(waves[w].Select(t => t.Drake), departAfterRelease: true));
         }
         world.Events.Add(FirstDrachenlanceAt - 3.5f, () => Drachenlance(state.FirstDrachenlanceBearing));
         world.Events.Add(FourTowersAt - 5f, FourTowers);
+        world.Events.Add(MathF.Min(TethersAt, FourTowersAt), LandFourTowerDrakes);
         world.Events.Add(TethersAt, Tethers);
         world.Events.Add(LastGeirskogulAimAt, () => AimGeirskoguls(drakes.Take(4).Where((_, i) => i != state.TetheringDrake)));
         world.Events.Add(SoulTetherAt, SoulTethers);
@@ -123,21 +135,31 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         });
         // The drakes leave once the last Geirskogul and the Soul Tether land (FFLogs: 84.1s).
         // Only the four tower copies are still there; the fifth left after wave 2.
-        world.Events.Add(SoulTetherAt + 1.4f, () => { foreach (var drake in drakes.Take(4)) drake.PlayActionTimeline(DrakeLeaps); });
-        world.Events.Add(SoulTetherAt + 2.4f, () => { foreach (var drake in drakes) drake.Despawn(); });
+        world.Events.Add(SoulTetherAt + LeapAfterSoulTether, () =>
+        {
+            foreach (var drake in drakes.Take(4))
+            {
+                drake.SetVisibleInEnemyList(false);
+                drake.PlayActionTimeline(DrakeLeaps);
+            }
+        });
+        world.Events.Add(SoulTetherAt + LeapAfterSoulTether + DrakeParkAfterHideSeconds, () => { foreach (var drake in drakes) drake.Despawn(); });
         world.Events.Add(LastDrachenlanceAt - 3.5f, () => Drachenlance(180f));
         var fullPhase = DragonsongFight.Of(world)?.Progression is { IsCurrent: true };
         if (fullPhase && DragonsongFight.Of(world) is { } fight &&
             Core.Native.Interfaces.Natives.Data.Action(ActionId.RevengeOfTheHordeP3) is { CastSeconds: > 0 } enrage)
             fight.NidhoggEnrageReleaseAt = world.Events.Elapsed + RevengeOfTheHordeAt + enrage.CastSeconds;
-        world.Events.Add(RevengeOfTheHordeAt, () => nidhogg?.Cast(fullPhase
-            ? Actions.RevengeOfTheHordeP3 : Actions.Shown(ActionId.RevengeOfTheHordeP3)));
+        world.Events.Add(RevengeOfTheHordeAt, () =>
+        {
+            DragonsongZone.Talk(world, nidhogg, BattleTalkLine.EnrageRoar, BNpcNameId.Nidhogg);
+            nidhogg?.Cast(fullPhase ? Actions.RevengeOfTheHordeP3 : Actions.Shown(ActionId.RevengeOfTheHordeP3));
+        });
         // He goes with his hide/mon_sp003: a dark dissolve, a burst 2.33s in, the model gone by 5.7s
         // (video 2: smoke 0.5s after his last frame, the burst 2.4s after).
         if (!fullPhase) world.Events.Add(NidhoggFallsAt, () =>
         {
+            DragonsongZone.Talk(world, nidhogg, BattleTalkLine.HumanThought, BNpcNameId.Nidhogg);
             nidhogg?.Defeat(corpseFadeDelay: NidhoggLeavesSeconds);
-            nidhogg?.PlayActionTimeline(NidhoggLeaves);
         });
         // Holds the block until P4 would begin, so a full run hands over on the logged beat.
         if (!fullPhase) world.Events.Add(EndAt, () => { });
@@ -149,13 +171,18 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     {
         nidhogg = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.Nidhogg, NameId: BNpcNameId.Nidhogg, Level: Level,
             Targetable: false, Placement: new Placement(Vector3.Zero, MathF.PI)));
+        if (nidhogg != null) nidhogg.CustomDefeatTimeline = NidhoggLeaves;
         // Five copies, as in all three kills: three for wave 1, two for wave 2 (wave 1 is still casting
         // Geirskogul when it jumps), wave 1's three again for wave 3, and four of them for the last towers.
         for (var i = 0; i < 5; i++)
+        {
+            var home = FourTower(i % 4);
             if (world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.NidhoggDrake, NameId: BNpcNameId.Nidhogg, Level: Level,
-                    EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.HiddenUntilShown, Placement: new Placement(FourTower(i % 4), 0f))) is { } drake)
+                    EnemyList: EnemyListMode.Manual, Visibility: SpawnVisibility.HiddenUntilShown,
+                    Placement: new Placement(new Vector3(home.X, OffstageY, home.Z), 0f))) is { } drake)
                 drakes.Add(drake);
-        helpers.Spawn(world, 12);
+        }
+        helpers.Spawn(world, 20);
     }
 
     // Cast at the actor itself, as the logs have Final Chorus: its target-side VFX (the blue wings,
@@ -201,10 +228,30 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
             var facing = new Vector3(MathF.Sin(target.Rotation), 0, MathF.Cos(target.Rotation));
             var at = DragonsongHelpers.Flat(target.Position);
             var tower = kind switch { JumpKind.High => at, JumpKind.Forward => at + facing * JumpTowerOffset, _ => at - facing * JumpTowerOffset };
-            drake.SetPosition(new Placement(at, target.Rotation));
+            var rotation = target.Rotation;
+            drake.SetVisibleInEnemyList(false);
+            drake.SetPosition(new Placement(at, rotation));
             drake.Cast(Actions.DarkJumps[(int)kind], target);
+            var jumpRevision = drake.Casting.Revision;
+            var context = world.DamageContext;
+            world.Events.Add(DrakeParkAfterHideSeconds, () =>
+            {
+                if (drake.IsActive && drake.Casting.Revision == jumpRevision && world.DamageContext == context)
+                    drake.SetPosition(new Placement(new Vector3(tower.X, OffstageY, tower.Z), rotation));
+            });
             target.RemoveStatus((ushort)(StatusId.FirstInLine + wave));
-            waves[wave].Add((drake, tower));
+            waves[wave].Add((drake, tower, rotation));
+        }
+    }
+
+    private void LandWaveDrakes(int wave)
+    {
+        foreach (var (drake, tower, rotation) in waves[wave])
+        {
+            if (!drake.IsActive) continue;
+            drake.SetPosition(new Placement(tower, rotation));
+            drake.PlayActionTimeline(DrakeTowerLanding);
+            drake.SetVisibleInEnemyList(true);
         }
     }
 
@@ -243,8 +290,24 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     {
         for (var i = 0; i < 4 && i < drakes.Count; i++)
         {
-            drakes[i].SetPosition(new Placement(FourTower(i), 0f));
-            drakes[i].Cast(Actions.DarkdragonDiveFor[state.FourTowerCounts[i] - 1]);
+            var pos = FourTower(i);
+            var inward = MathF.Atan2(-pos.X, -pos.Z);
+            drakes[i].SetVisibleInEnemyList(false);
+            drakes[i].SetPosition(new Placement(new Vector3(pos.X, OffstageY, pos.Z), inward));
+            helpers.At(pos, inward)?.Cast(Actions.DarkdragonDiveFor[state.FourTowerCounts[i] - 1]);
+        }
+    }
+
+    private void LandFourTowerDrakes()
+    {
+        for (var i = 0; i < 4 && i < drakes.Count; i++)
+        {
+            var drake = drakes[i];
+            if (!drake.IsActive) continue;
+            var pos = FourTower(i);
+            drake.SetPosition(new Placement(pos, MathF.Atan2(-pos.X, -pos.Z)));
+            drake.PlayActionTimeline((ushort)(DrakeTowerLanding + state.FourTowerCounts[i] - 1));
+            drake.SetVisibleInEnemyList(true);
         }
     }
 
@@ -337,7 +400,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     public void OnActionResolved(ActionResolved resolved)
     {
         selectedStrategy?.Observe(resolved);
-        if (resolved.Caster is not SimEnemy { BNpcBaseId: BNpcBaseId.NidhoggDrake } drake) return;
+        if (resolved.Caster is not SimEnemy { BNpcBaseId: BNpcBaseId.NidhoggDrake or BNpcBaseId.Helper }) return;
         var id = resolved.Action.ActionId;
         var expected = id == ActionId.DarkdragonDive ? 1
             : id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForOne + 3 ? (int)(id - ActionId.DarkdragonDiveForOne + 1) : 0;
@@ -354,11 +417,12 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         {
             if (!OwnsDeparture(drake, departure)) return;
             departures.Remove(drake);
+            drake.SetVisibleInEnemyList(false);
             drake.PlayActionTimeline(DrakeLeaps);
-            world.Events.Add(1f, () =>
+            world.Events.Add(DrakeParkAfterHideSeconds, () =>
             {
                 if (drake.IsActive && drake.Casting.Revision == departure.CastRevision && world.DamageContext == departure.Context)
-                    drake.SetPosition(new Placement(new Vector3(0, -1000, 0), 0));
+                    drake.SetPosition(new Placement(new Vector3(drake.Position.X, OffstageY, drake.Position.Z), 0));
             });
         });
     }

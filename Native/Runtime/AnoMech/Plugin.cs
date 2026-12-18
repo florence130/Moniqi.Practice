@@ -47,7 +47,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
 
-    private const string CommandName = "/moniqi";
+    private const string CommandName = "/tataruhelper";
     private const string LegacyCommandName = "/anomech";
     private const string CommandAlias = "/ano";
     private readonly System.Collections.Generic.List<string> registeredCommands = new();
@@ -68,8 +68,6 @@ public sealed class Plugin : IDalamudPlugin
     // without a Plugin reference.
     internal static LogManager LogManager { get; private set; } = null!;
     private ClientBridgeWindow BridgeWindow { get; init; } = null!;
-    private MainWindow? roomWindow;
-    private EdenScenePlayer? edenScenes;
     private FailureBanner? FailureBanner { get; set; }
 #if DEBUG
     private DamageDebugWindow? DamageDebugWindow { get; set; }
@@ -83,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
     private ControlPipeServer? controlPipe;
     private ControlPipeServer? legacyControlPipe;
     private ClientCombatRuntime? combatRuntime;
+    internal GameRuntimeControlAdapter? Controls { get; private set; }
     private CombatCalibrationControl? calibrationControl;
     private DateTimeOffset nextControlPoll;
 
@@ -94,15 +93,15 @@ public sealed class Plugin : IDalamudPlugin
             runtimeControl = new ControlRuntime(() => Framework.IsInFrameworkUpdateThread, TimeSpan.FromMilliseconds(100));
             controlPipe = new ControlPipeServer(runtimeControl, Moniqi.Control.Protocol.ControlContract.ProcessPipe(Environment.ProcessId));
             legacyControlPipe = new ControlPipeServer(runtimeControl, optionalLegacyEndpoint: true);
-            BridgeWindow = new ClientBridgeWindow(() => practiceUnavailable);
+            BridgeWindow = new ClientBridgeWindow(() => practiceUnavailable, this);
             windowSystem.AddWindow(BridgeWindow);
-            if (!RegisterCommand(CommandName, "打开 Moniqi 客户端连接窗口。"))
-                throw new InvalidOperationException("/moniqi 已被占用。");
-            RegisterCommand(CommandAlias, "Alias for /moniqi");
-            RegisterCommand(LegacyCommandName, "Alias for /moniqi");
+            if (!RegisterCommand(CommandName, "打开塔塔露帮手的练习控制台。"))
+                throw new InvalidOperationException("/tataruhelper 已被占用。");
+            RegisterCommand("/moniqi", "兼容命令，等同于 /tataruhelper。");
+            RegisterCommand(CommandAlias, "兼容命令，等同于 /tataruhelper。");
+            RegisterCommand(LegacyCommandName, "兼容命令，等同于 /tataruhelper。");
             PluginInterface.UiBuilder.Draw += windowSystem.Draw;
             PluginInterface.UiBuilder.Draw += MechanicTeachingOverlay.Draw;
-            PluginInterface.UiBuilder.Draw += Core.Game.PullCountdown.Draw;
             PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
             Framework.Update += InitializePractice;
@@ -152,8 +151,11 @@ public sealed class Plugin : IDalamudPlugin
         if (Config.EnableEventLogging) LogManager.Open();
 
         GameNatives.Install();
-        Game = new Game();
-        edenScenes = new EdenScenePlayer(Game, PluginInterface.GetPluginConfigDirectory());
+        Game = new Game { ManualPulls = true };
+        Game.OpeningPrepared += ShowPracticeControls;
+        Game.InstanceEntered += (_, _) => ShowPracticeControls();
+        Game.ResetRequested += Core.Game.PullCountdown.Stop;
+        Game.InstanceExited += Core.Game.PullCountdown.Stop;
         Presentation = new PracticePresentation(Game);
         Practice = new PracticeLoop(Game);
         Multiplayer = new MultiplayerManager();
@@ -187,14 +189,15 @@ public sealed class Plugin : IDalamudPlugin
 
         var controlledDuties = new DutyRegistry();
         combatRuntime = new ClientCombatRuntime(Game);
+        Multiplayer.AssistedDragonsongInput = combatRuntime.ActForAssistedSeat;
         calibrationControl = new CombatCalibrationControl(PluginInterface.GetPluginConfigDirectory());
         controlledDuties.Register(new AnoMech.Scenarios.Dragonsong.DragonsongControlDuty(Game));
         controlledDuties.Register(new AnoMech.Scenarios.Fru.FruControlDuty(Game));
-        controlledDuties.Register(new AnoMech.Scenarios.Uwu.UwuControlDuty(Game));
         controlledDuties.Register(new AnoMech.Scenarios.Training.TrainingControlDuty(Game));
         DiagnosticLog.Info("[Plugin] constructed OK -- all hooks and pointers initialized.");
         Framework.Update += OnFrameworkUpdate;
-        runtimeControl!.Attach(new GameRuntimeControlAdapter(Game, controlledDuties, calibrationControl, combatRuntime, OpenRooms, id => EnsureRoomWindow().StartDesktopScenario(id), Runs.Reset));
+        Controls = new GameRuntimeControlAdapter(Game, controlledDuties, calibrationControl, combatRuntime, MainWindow.StartDesktopScenario, Runs.Reset);
+        runtimeControl!.Attach(Controls);
     }
 
     public void Dispose()
@@ -204,7 +207,7 @@ public sealed class Plugin : IDalamudPlugin
             if (disposed) return;
             disposed = true;
             Framework.Update -= InitializePractice;
-            PluginInterface.UiBuilder.Draw -= Core.Game.PullCountdown.Draw;
+            Core.Game.PullCountdown.Stop();
             PluginInterface.UiBuilder.Draw -= MechanicTeachingOverlay.Draw;
             PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
             PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
@@ -233,20 +236,10 @@ public sealed class Plugin : IDalamudPlugin
         DutyState.DutyCompleted -= OnDutyCompleted;
         try
         {
-            if (roomWindow != null)
-            {
-                windowSystem.RemoveWindow(roomWindow.PartyPanel);
-                windowSystem.RemoveWindow(roomWindow.ScenarioPanel);
-                windowSystem.RemoveWindow(roomWindow);
-                roomWindow.Dispose();
-                roomWindow = null;
-            }
             if (FailureBanner != null) windowSystem.RemoveWindow(FailureBanner);
 #if DEBUG
             if (DamageDebugWindow != null) windowSystem.RemoveWindow(DamageDebugWindow);
 #endif
-            edenScenes?.Dispose();
-            edenScenes = null;
             Presentation?.Dispose();
             Presentation = null;
             calibrationControl?.Dispose();
@@ -314,10 +307,13 @@ public sealed class Plugin : IDalamudPlugin
             Multiplayer.Tick(fw->FrameDeltaTime);
         }
         catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Multiplayer.Tick threw: {e}"); }
+        try { Core.Game.PullCountdown.Tick(); }
+        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Countdown cue failed: {e.Message}"); }
         var timingControl = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             runtimeControl?.Tick();
+            BridgeWindow.Tick();
             if (runtimeControl != null && runtimeControl.SnapshotsCaptured != observedControlSnapshots)
             {
                 observedControlSnapshots = runtimeControl.SnapshotsCaptured;
@@ -533,7 +529,7 @@ public sealed class Plugin : IDalamudPlugin
 
         if (!isInn)
         {
-            BridgeWindow.IsOpen = false;
+            if (Game?.Zone == null) BridgeWindow.IsOpen = false;
             return;
         }
         if (Config.OpenSimMenuOnInn)
@@ -563,13 +559,10 @@ public sealed class Plugin : IDalamudPlugin
         switch (args.Trim())
         {
             case "rooms":
-                if (practiceUnavailable != null || Multiplayer == null || !ClientState.IsLoggedIn ||
-                    !Multiplayer.InSession && (Game.Zone != null || !Natives.Zone.IsInInn()))
-                    ChatGui.Print("[Moniqi] 请在旅馆中打开联机房间。");
-                else OpenRooms();
+                ChatGui.Print("[塔塔露帮手] 请在桌面控制台的「联机房间」页管理房间。");
                 break;
             case "leave":
-                if (practiceUnavailable is { } reason) ChatGui.Print($"[Moniqi] {reason}");
+                if (practiceUnavailable is { } reason) ChatGui.Print($"[塔塔露帮手] {reason}");
                 else Runs.Leave();
                 break;
             // Dragonsong's FFLogs numbers and the bots' fight (Sources/DSR-SIM-PLAN.md); read at the
@@ -585,27 +578,20 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    private MainWindow EnsureRoomWindow()
-    {
-        if (roomWindow == null)
-        {
-            roomWindow = new MainWindow(this, roomsOnly: true);
-            windowSystem.AddWindow(roomWindow);
-            windowSystem.AddWindow(roomWindow.ScenarioPanel);
-            windowSystem.AddWindow(roomWindow.PartyPanel);
-        }
-        return roomWindow;
-    }
-
-    private void OpenRooms()
-    {
-        var window = EnsureRoomWindow();
-        window.OpenMultiplayer();
-        window.BringToFront();
-    }
+    private void ShowPracticeControls() => BridgeWindow.IsOpen = true;
 
     public void ToggleConfigUi() => BridgeWindow?.Toggle();
     public void ToggleMainUi() => BridgeWindow?.Toggle();
+
+    internal bool TryUseQuickMedicine(out string reason)
+    {
+        if (combatRuntime == null)
+        {
+            reason = "战斗模型还没有初始化。";
+            return false;
+        }
+        return combatRuntime.TryUseQuickMedicine(out reason);
+    }
 
     public void OpenSettings()
     {

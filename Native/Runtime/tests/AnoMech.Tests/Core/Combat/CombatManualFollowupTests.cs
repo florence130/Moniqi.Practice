@@ -1,0 +1,231 @@
+using AnoMech.Control;
+using AnoMech.Core.Combat;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Training;
+using FFXIVClientStructs.FFXIV.Client.Game;
+
+namespace AnoMech.Tests;
+
+[NonParallelizable]
+public sealed class CombatManualFollowupTests
+{
+    private static IEnumerable<TestCaseData> Jobs()
+    {
+        foreach (var level in new[] { 90, 100 })
+        foreach (var job in new uint[] { 24, 21, 32, 28, 33, 31 }.Select(id => CombatJobCatalog.Find(id)!))
+            yield return new TestCaseData(level, job.JobId, job.Key).SetName($"ManualFollowup_{level}_{job.Key}");
+    }
+
+    [TestCaseSource(nameof(Jobs))]
+    public void ManualFollowupSettlesOnce(int level, uint job, string key)
+    {
+        var fake = FakeGame.Install();
+        var native = fake.BattleCharas.Player;
+        native.ClassJob = (byte)job;
+        native.Level = (byte)level;
+        native.Mana = native.MaxMana = 10000;
+        native.Health = native.MaxHealth = 150000;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        using var runtime = new ClientCombatRuntime(game);
+        Action<double>? advance = null;
+        void Wait(double seconds)
+        {
+            while (seconds > .000001)
+            {
+                var step = Math.Min(seconds, .05);
+                fake.Frame((float)step, game.Tick);
+                advance?.Invoke(game.Events.Elapsed);
+                seconds -= step;
+            }
+        }
+
+        game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
+        Wait(.1);
+        var sync = level == 90;
+        if (sync)
+            game.StartScenario(new(new TrainingScenario(1, 90) { UsesSelectedProfile = true },
+                new LocalPartyProvider { Solo = true }, null, 0, 7));
+        else
+        game.StartScenario(new(new Training100Scenario(1, false), new LocalPartyProvider { Solo = true }, null, 0, 7));
+        Wait(.5);
+        var dummy = game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive);
+        var player = game.Player!;
+        player.SetPosition(dummy.Position);
+        Wait(.05);
+        var model = sync ? CombatAllJobsManualInputTests.BindPreset(runtime, player, job, out advance) : game.PartyCombat!.Model(player)!;
+        Assert.That(game.World.Party.IsBotDriven(player), Is.False, "Manual player seat required");
+        Assert.That(runtime.TrainingPlayerReady, Is.True);
+        Assert.That(model.NumericProfileId, Is.EqualTo(sync ? CombatHitSettlement.Level90 : CombatHitSettlement.Level100));
+        Assert.That(model.Snapshot.GetProperty("level").GetInt32(), Is.EqualTo(level));
+        Assert.That(model.BaseNumericProfile.WeaponDamage, Is.EqualTo(sync ? 120 : 146));
+        ushort sequence = 0;
+        var firstPacket = fake.BattleCharas.ActionEffects.Count;
+        var issued = new List<(ushort Sequence, uint Action)>();
+
+        CombatResolutionResult[] Press(uint button, SimCharacter target, double wait = 2, bool ground = false,
+            uint? replacement = null)
+        {
+            var action = replacement ?? button;
+            var label = $"{key} Lv.{level} #{++sequence} {button} -> {action}";
+            var skill = model.SelectManualAction(button, allowQueue: false)
+                ?? throw new AssertionException($"{label} unavailable: {model.Failure}");
+            Assert.That(skill.ActionId, Is.EqualTo(action), label);
+            var cast = skill.CastSeconds;
+            var input = new PlayerAction(cast > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
+                ActionType.Action, button, target.GameObjectId.Id, cast, sequence);
+            if (ground)
+            {
+                var point = player.Proxy!.Position;
+                fake.PlayerInput.AcceptedGroundAction = (sequence, action, point);
+                input = input with { TargetId = CombatDsrLeyLinesRules.GroundTarget, GroundPosition = point };
+            }
+            var offset = runtime.Results.Count;
+            Assert.That(runtime.OwnsAction(input), Is.True, label);
+            if (sync) Assert.That(runtime.BeginPlayerModelInput(input, false, () => { }), Is.True, label);
+            else runtime.ObserveAccepted(input);
+            Wait(cast);
+            var release = input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
+            var response = sync ? runtime.CompletePlayerModelInput(release, () => { }) : runtime.Prepare(release)?.Commit();
+            Assert.That(response, Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{label} {model.Failure}");
+            issued.Add((sequence, action));
+            Wait(wait);
+            Assert.That(model.Faulted, Is.False, $"{label} {model.Failure}");
+            return runtime.Results.Skip(offset).ToArray();
+        }
+
+        void CheckDelta(CombatResolutionResult result, SimCharacter target)
+        {
+            Assert.That(result.TargetEntityId, Is.EqualTo(target.EntityId));
+            Assert.That(result.State, Is.EqualTo("applied"), result.Reason);
+            var delta = target == player ? (long)result.HealthAfter - result.HealthBefore
+                : (long)result.HealthBefore - result.HealthAfter;
+            Assert.That(delta, Is.Positive.And.EqualTo(result.AppliedDelta), $"{result.ActionId} HP change");
+            Assert.That(result.NominalAmount, Is.GreaterThanOrEqualTo(result.AppliedDelta));
+        }
+
+        CombatResolutionResult One(CombatResolutionResult[] rows, uint action, SimCharacter target)
+        {
+            var matches = rows.Where(r => r.ActionId == action && r.SourceEntityId == player.EntityId &&
+                r.TargetEntityId == target.EntityId).ToArray();
+            Assert.That(matches, Has.Length.EqualTo(1), $"{action} -> {target.EntityId}: " +
+                string.Join(", ", rows.Select(r => $"{r.ActionId}/{r.TargetEntityId} {r.State} {r.Reason}")));
+            CheckDelta(matches[0], target);
+            return matches[0];
+        }
+
+        if (key != "DRK") player.ApplyDamage(50000, 7);
+        var before = player.Health;
+        var enemyBefore = dummy.Health;
+        switch (key)
+        {
+            case "MCH":
+                var facing = player.Proxy!.Rotation;
+                var forward = new System.Numerics.Vector3(MathF.Sin(facing), 0, MathF.Cos(facing));
+                dummy.SetPosition(player.Position + forward * 7);
+                Wait(.1);
+                var flame = Press(7418, player, 3.1).Where(r => r.ActionId == 7418 && r.AppliedDelta > 0).ToArray();
+                Assert.That(flame, Has.Length.GreaterThanOrEqualTo(2));
+                foreach (var tick in flame) CheckDelta(tick, dummy);
+                var remaining = dummy.Health;
+                dummy.SetPosition(player.Position - forward * 7);
+                Wait(1.2);
+                Assert.That(dummy.Health, Is.EqualTo(remaining));
+                dummy.SetPosition(player.Position + forward * 7);
+                Wait(1.2);
+                Assert.That(dummy.Health, Is.LessThan(remaining));
+                remaining = dummy.Health;
+                player.SetPosition(player.Position + forward);
+                Wait(1.2);
+                Assert.That(dummy.Health, Is.EqualTo(remaining));
+                Assert.That(model.Resource("FLAMETHROWER"), Is.Zero);
+                One(Press(7411, dummy), 7411, dummy);
+                break;
+            case "WHM":
+                var regen = Press(137, player, 0);
+                Assert.That(regen.Any(r => r.ActionId == 137 && r.AppliedDelta != 0), Is.False);
+                Assert.That(player.Health, Is.EqualTo(before));
+                var marker = fake.BattleCharas.ActionEffects.Skip(firstPacket).Single(p => p.Effect.ActionId == 137).Effect;
+                Assert.That(marker.AnimationTarget?.Id, Is.EqualTo(player.GameObjectId.Id));
+                Wait(4);
+                var ticks = runtime.Results.Where(r => r.ActionId == 137 && r.AppliedDelta > 0).ToArray();
+                Assert.That(ticks, Is.Not.Empty);
+                foreach (var tick in ticks) CheckDelta(tick, player);
+                var assize = Press(3571, player);
+                var damage = One(assize, 3571, dummy);
+                var heal = One(assize, 3571, player);
+                Assert.That(heal.GlobalSequence, Is.Positive.And.EqualTo(damage.GlobalSequence));
+                Assert.That(model.SelectManualAction(3571, allowQueue: false), Is.Null);
+                break;
+            case "WAR":
+                var grant = Press(25751, player, 1);
+                Assert.That(grant.Any(r => r.TargetEntityId == player.EntityId && r.HealthAfter > r.HealthBefore), Is.False);
+                Assert.That(player.FindStatus(2678, player.GameObjectId), Is.Not.Null);
+                Assert.That(player.ConfirmedShieldHp, Is.Positive);
+                var swing = Press(31, dummy);
+                var hit = One(swing, 31, dummy);
+                var recovery = One(swing, 31, player);
+                Assert.That(recovery.ParentExecutionId, Is.EqualTo(hit.ExecutionId));
+                Assert.That(recovery.ParentGlobalSequence, Is.Positive.And.EqualTo(hit.GlobalSequence));
+                Assert.That(recovery.GlobalSequence, Is.Zero);
+                Assert.That(recovery.ResponseEmissionStarted, Is.False);
+                Assert.That(model.AppliedWeaponHitRecoveries, Is.EqualTo(1));
+                Wait(8);
+                Assert.That(player.FindStatus(2678, player.GameObjectId), Is.Null);
+                var late = Press(31, dummy);
+                One(late, 31, dummy);
+                Assert.That(late.Any(r => r.ParentExecutionId != null), Is.False);
+                Assert.That(model.AppliedWeaponHitRecoveries, Is.EqualTo(1));
+                break;
+            case "DRK":
+                One(Press(16470, dummy), 16470, dummy);
+                var shadow = Press(16472, player, 24).Where(r => r.FormulaRevision == CombatPetSettlement.Revision).ToArray();
+                Assert.That(shadow.Select(r => r.ActionId), Is.EquivalentTo(new uint[]
+                    { 17904, 25881, 17908, 17909, sync ? 17915u : 36933u }));
+                foreach (var strike in shadow) CheckDelta(strike, dummy);
+                break;
+            case "SCH":
+                One(Press(25865, dummy, 3), 25865, dummy);
+                Press(166, player);
+                Assert.That(model.Resource("AETHERFLOW"), Is.EqualTo(3));
+                var soil = Press(188, player, 7, ground: true).Where(r => r.ActionId == 188 &&
+                    r.SourceEntityId == player.EntityId && r.TargetEntityId == player.EntityId && r.GlobalSequence == 0).ToArray();
+                Assert.That(model.Resource("AETHERFLOW"), Is.EqualTo(2));
+                Assert.That(player.FindStatus(299, player.GameObjectId), Is.Not.Null);
+                Assert.That(soil.Length, Is.GreaterThanOrEqualTo(2));
+                foreach (var tick in soil) CheckDelta(tick, player);
+                Wait(14);
+                Assert.That(player.FindStatus(299, player.GameObjectId), Is.Null);
+                break;
+            case "AST":
+                var placement = Press(7439, player, 11, ground: true);
+                Assert.That(placement.Any(r => r.ActionId == 8324 && r.AppliedDelta > 0), Is.False);
+                Assert.That(model.Resource("GIANT_DOMINANCE"), Is.EqualTo(1));
+                var star = Press(7439, player, 11, replacement: 8324);
+                One(star, 8324, dummy);
+                One(star, 8324, player);
+                Assert.That(model.Resource("GIANT_DOMINANCE"), Is.Zero);
+                break;
+            default: throw new AssertionException(key);
+        }
+        Assert.That(dummy.Health, Is.LessThan(enemyBefore));
+        if (key is not ("DRK" or "MCH")) Assert.That(player.Health, Is.GreaterThan(before));
+        Assert.That(model.Faulted, Is.False, model.Failure);
+
+        // Count across the whole chain, including delayed replays with a missing source sequence.
+        var packets = fake.BattleCharas.ActionEffects.Skip(firstPacket).Where(p => p.Source == player.EntityId &&
+            issued.Any(i => i.Action == p.Effect.ActionId || i.Sequence == p.Effect.SourceSequence)).Select(p => p.Effect).ToArray();
+        Assert.That(packets.Length, Is.EqualTo(issued.Count), $"{key} player animations");
+        for (var i = 0; i < issued.Count; i++)
+        {
+            Assert.That(packets[i].SourceSequence, Is.EqualTo(issued[i].Sequence));
+            Assert.That(packets[i].ActionId, Is.EqualTo(issued[i].Action));
+            Assert.That(packets[i].SpellId, Is.EqualTo(issued[i].Action));
+        }
+    }
+}

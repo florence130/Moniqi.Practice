@@ -32,10 +32,10 @@ public sealed partial class CombatJobModelBridge
 
     private CombatHitResult SettleAutoDamage(CombatNumericProfile numeric, CombatHitInput input, int primaryPercent)
     {
-        if (hitSettlement?.RecordedEdenWeapon is { } observed)
+        if (hitSettlement?.Weapon100 is { } observed)
         {
             var owner = CombatJobCatalog.Jobs.Single(entry => entry.Key == job);
-            return CombatAutoSettlement.RecordedEdenDamage(numeric, owner.JobId, observed, input,
+            return CombatAutoSettlement.Damage100(numeric, owner.JobId, observed, input,
                 hitSettlement.AutoRoll!(), MedicineAt(input), primaryPercent);
         }
         var equipment = AutoAttributesAt(input.SnapshotTime);

@@ -18,7 +18,7 @@ namespace AnoMech.Scenarios.Dragonsong;
 // mitigation); otherwise the bot attacks the block's boss. The strategy keeps the movement: a bot
 // out of reach waits, a cast waits for the bot to stop, and walking out of a cast cancels it.
 // Adapted from Codex's DsrNpcCombat, which reads its own rules engine instead of the world.
-public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int ordinaryDecisionBudget = int.MaxValue)
+public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int ordinaryDecisionBudget = int.MaxValue)
 {
     private readonly int ordinaryBudget = ordinaryDecisionBudget > 0 ? ordinaryDecisionBudget : throw new ArgumentOutOfRangeException(nameof(ordinaryDecisionBudget));
     private int ordinaryCursor;
@@ -46,7 +46,8 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
     private const float IdleReport = 4f;
 
     private sealed record Planned(DragonsongFight Fight, int Generation, DragonsongFight.Move Move, SimEnemy? Boss);
-    private sealed record Pending(Guid Id, SimCharacter Target, Vector3 Origin, DsrNpcCastPlan Plan, bool Support, Planned? Required = null, Guid? InterruptCast = null, float Started = 0f);
+    private sealed record Pending(Guid Id, SimCharacter Target, Vector3 Origin, DsrNpcCastPlan Plan, bool Support, Planned? Required = null,
+        Guid? InterruptCast = null, float Started = 0f, PlayerRaise? Raise = null);
 
     internal static bool CeaseFire(SimWorld world)
         => DragonsongFight.Of(world)?.Progression is { HasSurrenderGate: true, Surrendered: true };
@@ -149,7 +150,9 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
         CancelUnavailable(world);
         var fight = DragonsongFight.Of(world);
         if (fight != null) fight.SourceOwnsActions = resolver.OwnsRequiredActions;
-        var pressed = fight?.PressDue(world, bot => !pending.ContainsKey(bot), resolver.OwnsRequiredActions
+        if (swiftRaise != null && (fight is not { SourceOwnsActions: true, OpeningPrecast: false } || !swiftRaise.Current(world)))
+            swiftRaise = null;
+        var pressed = fight?.PressDue(world, bot => !pending.ContainsKey(bot) && swiftRaise?.Spell.Caster != bot, resolver.OwnsRequiredActions
             ? (bot, move, enemy, target) => TryBeginRequired(world, fight, bot, move, enemy, target)
             : null, RefusalOf) ?? [];
         if (fight?.MeteorStrategy is { } meteors && world.Party.GetByJobSeat(PartyRole.PhysRangedDps) is SimPartyNpc ranged &&
@@ -229,6 +232,13 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
             stats.Decisions++;
             ordinaryCursor = (index + 1) % members.Length;
             decisionAt[source] = now + .1f;
+            if (!preparing && source.ClassJob is 24 or 28 && fight is { SourceOwnsActions: true, OpeningPrecast: false } &&
+                TryRaisePlayer(world, fight, source, preset))
+            {
+                stats.Begun++;
+                continue;
+            }
+            if (swiftRaise?.Spell.Caster == source) continue;
             var support = resolver.TryPrepareSupport(world, source, preset, out var supportPlan) && supportPlan != null;
             if (support) (target, plan) = (supportPlan!.Target, supportPlan.Cast);
             else
@@ -400,9 +410,10 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
     }
 
     private bool Begin(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset,
-        DsrNpcCastPlan plan, bool support, Planned? required = null, Guid? interruptCast = null)
+        DsrNpcCastPlan plan, bool support, Planned? required = null, Guid? interruptCast = null, PlayerRaise? raise = null)
     {
-        if (!support && CeaseFire(world) || !target.IsActive || target.Dead || target is SimEnemy { Targetable: false } ||
+        if (!support && CeaseFire(world) || !target.IsActive || (raise == null ? target.Dead : !raise.Current(world, target)) ||
+            target is SimEnemy { Targetable: false } ||
             !float.IsFinite(plan.CastSeconds) || plan.CastSeconds < 0 || !float.IsFinite(plan.RecastSeconds) || plan.RecastSeconds <= 0 ||
             !float.IsFinite(plan.Range) || plan.Range < 0 || !InReach(source, target, plan) ||
             plan.CastSeconds > 0 && !CombatCastMovement.CanWalkDuringCast(source) && (Moving(source) || !source.ReadyForStationaryCast(world.Events.Elapsed, plan.CastSeconds)) || source.Proxy is not { } proxy || proxy.Mana < plan.ManaCost ||
@@ -414,7 +425,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
             if (required != null) Refuse(source, why);
             return false;
         }
-        var cast = new Pending(Guid.NewGuid(), target, source.Position, plan, support, required, interruptCast, world.Events.Elapsed);
+        var cast = new Pending(Guid.NewGuid(), target, source.Position, plan, support, required, interruptCast, world.Events.Elapsed, raise);
         pending[source] = cast;
         lastBegin[source] = world.Events.Elapsed;
         idleLogged.Remove(source);
@@ -480,7 +491,8 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
         => source.IsActive && source.AiEnabled && !source.Dead && !source.ActionsLocked && world.Party.IsBotDriven(source) &&
             world.Party.AllMembers().Contains(source) && !world.Party.IsUsingLimitBreak(source) &&
             (cast.Support || !CeaseFire(world)) &&
-            cast.Target.IsActive && !cast.Target.Dead && cast.Target is not SimEnemy { Targetable: false } &&
+            cast.Target.IsActive && (cast.Raise == null ? !cast.Target.Dead : cast.Raise.Current(world, cast.Target)) &&
+            cast.Target is not SimEnemy { Targetable: false } &&
             (cast.InterruptCast is not { } interrupted || cast.Target is SimEnemy { IsCasting: true }
                 && cast.Target.Casting.ActionId == DragonsongConstants.ActionId.HoliestHallowing
                 && cast.Target.Casting.ActionExecutionId == interrupted) &&
@@ -508,6 +520,7 @@ public sealed class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int or
             resolved = cast.Support
                 ? resolver.ResolveSupportPrepared(world, source, cast.Target, preset, cast.Id, plan)
                 : resolver.ResolvePrepared(world, source, (SimEnemy)cast.Target, preset, cast.Id, plan);
+            if (resolved && cast.Raise != null) releasedRaise = cast.Raise.Spell;
             if (resolved && UsesOriginalSourceCast(world, preset, plan))
                 completedSourceCasts[source] = (source.Casting.Revision, plan.ActionId);
             if (resolved && cast.Required is { } required) required.Fight.ConfirmPlannedAction(source, required.Move, required.Boss, world.Events.Elapsed);

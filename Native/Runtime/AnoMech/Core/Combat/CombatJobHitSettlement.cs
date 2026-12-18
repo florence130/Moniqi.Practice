@@ -28,7 +28,7 @@ public sealed partial class CombatJobModelBridge
     public string? BunshinProfileId => hitSettlement?.BunshinProfileId;
     public IReadOnlyDictionary<string, int> DeferredNumericComponents => numericDeferred;
 
-    private bool UsesEdenAutoTiming => EdenRecordedParty100 && AutoProfileId == CombatAutoSettlement.Level100;
+    private bool UsesAutoTiming100 => UsesLevel100JobRules && AutoProfileId == CombatAutoSettlement.Level100;
 
     private JsonElement CreateNumericSession(object request)
     {
@@ -41,7 +41,7 @@ public sealed partial class CombatJobModelBridge
         if (HealingProfileId != null) node["healingProfile"] = HealingProfileId;
         if (AutoProfileId != null) node["autoNumericProfile"] = AutoProfileId;
         if (BardProfile != null) node["bardProfile"] = BardProfile;
-        if (UsesEdenAutoTiming)
+        if (UsesAutoTiming100)
             node["edenAutoTiming"] = "fru-recorded-auto-timing-100-v1";
         if (PetProfileId != null) node["petNumericProfile"] = PetProfileId;
         if (BarrageProfileId != null) node["barrageProfile"] = BarrageProfileId;
@@ -62,7 +62,7 @@ public sealed partial class CombatJobModelBridge
         var sourceTime = potency.GetProperty("sourceTime").GetDouble();
         var applicationTime = potency.GetProperty("applicationTime").GetDouble();
         // Compare the normalized numeric time while keeping the original auto receipt for settlement.
-        if (isAuto && (hitSettlement.ProfileId == CombatHitSettlement.Level90 || UsesEdenAutoTiming || BardProfile != null) &&
+        if (isAuto && (hitSettlement.ProfileId == CombatHitSettlement.Level90 || UsesAutoTiming100 || BardProfile != null) &&
             potency.GetProperty("skill").GetString() == "ATTACK" &&
             double.IsFinite(sourceTime) && double.IsFinite(applicationTime) &&
             sourceTime > applicationTime && sourceTime - applicationTime <= 1e-6 + (BardProfile == null ? 0 : 2 * (Math.BitIncrement(sourceTime) - sourceTime)))
@@ -74,8 +74,9 @@ public sealed partial class CombatJobModelBridge
                 i.SourceTime != sourceTime || i.ApplicationTime != potency.GetProperty("applicationTime").GetDouble()))
             throw new InvalidOperationException("The source numerical snapshot differs from its retained session or event identity.");
         foreach(var input in inputs) ValidateEncounterTargetSnapshot(input,healing);
-        if ((profile.Level == 90 && SelectedDsrPhase(BossModWindow?.Phase) ||
-             job == "MCH" && EdenRecordedParty100 && NumericProfileId == CombatHitSettlement.Level100) &&
+        // Only owned job contracts classify delayed direct hits. The encounter clock may have no phase yet.
+        if ((selectedJob90 && NumericProfileId == CombatHitSettlement.Level90 ||
+             JobRotationProfile == CombatJobActionPolicy.Machinist100 && NumericProfileId == CombatHitSettlement.Level100) &&
             !healing && !periodic && !isAuto &&
             potency.TryGetProperty("overTime", out var tag) && tag.ValueKind == JsonValueKind.String)
         {

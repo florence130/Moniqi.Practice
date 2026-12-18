@@ -9,17 +9,14 @@ export function validateBunshin(profile:unknown,level:number,numeric:string|unde
     return profile as string;
 }
 
-export function bunshinReady(s:any,skill:any):boolean {
-    return !s.bunshinProfile||!s.game.hasResourceAvailable("BUNSHIN")||
-        !["DEATH_BLOSSOM","HAKKE_MUJINSATSU"].includes(skill.name);
-}
-
 export function confirmBunshin(s:any,skill:any,node:any,confirm:()=>void) {
     if(!s.bunshinProfile||skill.kind!=="weaponskill"||skill.name==="PHANTOM_KAMAITACHI"||!s.game.hasResourceAvailable("BUNSHIN"))return confirm();
     const game=s.game,rule=rules.Actions.find(r=>r.Key===skill.name),parent=node.getInitialPotency();
     if(!parent?.getDisplayedModifiers().some((m:any)=>m.source===PotencyModifierType.BUNSHIN))return confirm();
-    if(!rule||!parent||!node.nativeSequence||node.targetList.length!==1||parent.base<=0)
-        throw Error("Bunshin requires a reviewed single-target weapon input and its original parent");
+    const targets:number[]=[...node.targetList];
+    const area=rule?.ParentAction===2254||rule?.ParentAction===16488;
+    if(!rule||!parent||!node.nativeSequence||targets.length<1||targets.length>(area?16:1)||parent.base<=0)
+        throw Error("Bunshin requires a reviewed weapon input and its original targets");
     s.bunshinApplications??=new Map();
     if(s.bunshinApplications.size>=8192||s.bunshinApplications.has(node.nativeSequence))throw Error("Bunshin input identity/capacity changed");
     const modifiers=parent.getDisplayedModifiers(),indices=modifiers.map((m:any,i:number)=>m.source===PotencyModifierType.BUNSHIN?i:-1).filter((i:number)=>i>=0);
@@ -39,19 +36,21 @@ export function confirmBunshin(s:any,skill:any,node:any,confirm:()=>void) {
     if(consumed!==1||suppressed!==1||armed)throw Error("Bunshin did not consume one stack and defer one grant");
     modifiers.splice(indices[0],1);
     const tag={profile:s.bunshinProfile,instance:`bunshin:${node.nativeSequence}`,origin:node.nativeSequence,
-        target:node.targetList[0],parentAction:rule.ParentAction,actionId:rule.PetAction,sourceTime:game.getDisplayTime()};
-    const entry:any={tag,retired:false,emitted:false,confirmed:null};
+        target:targets[0],parentAction:rule.ParentAction,actionId:rule.PetAction,sourceTime:game.getDisplayTime()};
+    const entry:any={tag,active:new Set(targets),retired:false,emitted:false,confirmed:null};
     s.bunshinApplications.set(node.nativeSequence,entry);
     game.addEvent(new Event("Bunshin calculation",rules.CalculationDelaySeconds,()=>{
         if(entry.retired||node.nativeCancelled)return;
         const p:any=new Potency({config:game.config,sourceTime:tag.sourceTime,sourceSkill:skill.name,aspect:parent.aspect,
-            basePotency:rule.Potency,snapshotTime:game.getDisplayTime(),targetList:[tag.target],description:"Bunshin independent reference"});
+            basePotency:rule.Potency,snapshotTime:game.getDisplayTime(),targetList:targets,falloff:area?0:undefined,description:"Bunshin independent reference"});
         p.addTargetSpecificModifiers(skill.jobTargetPotencyModifiers(game,node));
         if(game.hasResourceAvailable("TINCTURE"))p.addModifiers(Modifiers.Tincture);
         p.nativeOrigin=node.nativeSequence;p.nativeBunshin={...tag,snapshotTime:p.snapshotTime};
         p.nativeBunshinPartyEffects=(s.partyEffects??[]).map((w:any)=>({...w,targets:w.targets?[...w.targets]:null}));
         p.nativeBunshinMarkers=s.markers.map((m:any)=>({...m}));
-        entry.p=p;s.potencies.add(p);
+        // Preserve the original target order for confirmation. The native bridge checks
+        // each actor lifetime and removes retired victims before applying damage.
+        entry.p=p;
         game.addEvent(new Event("Bunshin application",rule.ApplicationDelaySeconds,()=>{
             if(entry.retired||node.nativeCancelled)return;
             entry.emitted=true;s.resolveBunshin(p);
@@ -88,5 +87,5 @@ export function cancelBunshinInput(s:any,origin:string) {
 
 export function retireBunshinTarget(s:any,target:number) {
     for(const e of s.bunshinApplications?.values()??[])
-        if(e.tag.target===target&&!e.confirmed)e.retired=true;
+        if(!e.confirmed&&e.active.delete(target)&&e.active.size===0)e.retired=true;
 }

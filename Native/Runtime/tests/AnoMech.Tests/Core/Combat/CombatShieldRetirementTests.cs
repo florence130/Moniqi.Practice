@@ -27,8 +27,41 @@ public sealed class CombatShieldRetirementTests
  {
   var model=ShieldedPlayer();var player=Token(game.Player!);var native=Native(player);var baseline=native.MaxHealth;var exact=Shields();Press(model,"PROTRACTION","active-vital",player,2);Step(1);Assert.That(native.MaxHealth,Is.GreaterThan(baseline));Assert.That(Shields(),Is.EqualTo(exact));Assert.That(native.ShieldPercent,Is.GreaterThan(0));game.Leave();fake.Frame(.1f,game.Tick);Assert.That(native.MaxHealth,Is.EqualTo(baseline));Assert.That(native.VitalLease.Active,Is.False);Assert.That(native.ShieldPercent,Is.Zero);Assert.That(native.Statuses,Is.Empty);
  }
- [Test]public void UnknownHudOnlyShieldStillRefusesVitalWithoutChangingItsMaximum()
+ [Test]
+ public void OwnedShieldRepairsDisplayOnlyAfterMatchingNativeStatusCensus()
  {
-  var model=Model(28,game.Player);var player=Token(game.Player!);Native(player).ShieldPercent=21;var baseline=Native(player).MaxHealth;Press(model,"PROTRACTION","unknown-hud",player,1);model.Advance(1);Assert.That(model.Faulted,Is.True);Assert.That(model.Failure,Does.Contain("Unknown exact shield context"));Assert.That(Native(player).MaxHealth,Is.EqualTo(baseline));Assert.That(Native(player).VitalLease.Active,Is.False);Assert.That(Native(player).ShieldPercent,Is.EqualTo(21));
+  ShieldedPlayer();
+  var player = Token(game.Player!);
+  var native = Native(player);
+  var shield = native.ShieldPercent;
+  var exact = Shields();
+  var total = owned.ExactShieldHp(player);
+  native.ShieldPercent = 0;
+  Assert.That(owned.TryPrepareShield(player, total, 90, null, "", out var plan, out var reason, reconcileDisplay: true), Is.True, reason);
+  Assert.That(plan!.Preview.Absorbed, Is.EqualTo(90));
+  Assert.That(native.ShieldPercent, Is.EqualTo(shield));
+  Assert.That(Shields(), Is.EqualTo(exact));
  }
+
+ [Test]
+ public void UnknownHudOnlyShieldStillRefusesVitalWithoutChangingItsMaximum()
+ {
+  var model = Model(28, game.Player);
+  var player = Token(game.Player!);
+  Native(player).ShieldPercent = 21;
+  var baseline = Native(player).MaxHealth;
+  Press(model, "PROTRACTION", "unknown-hud", player, 1);
+  model.Advance(1);
+  Assert.That(model.Faulted, Is.False, model.Failure);
+  Assert.That(results.Single(r => r.State == "rejected").Reason, Does.Contain("Unknown exact shield context"));
+  Assert.That(model.VitalReason, Does.Contain("Unknown exact shield context"));
+  Assert.That(Native(player).MaxHealth, Is.EqualTo(baseline));
+  Assert.That(Native(player).VitalLease.Active, Is.False);
+  Assert.That(Native(player).ShieldPercent, Is.EqualTo(21));
+  Assert.That(owned.TryPrepareShield(player, 0, 90, null, "", out _, out _, reconcileDisplay: true), Is.False);
+  Assert.That(Native(player).ShieldPercent, Is.EqualTo(21));
+  Step(2);
+  Assert.That(model.Faulted, Is.False, model.Failure);
+ }
+
 }

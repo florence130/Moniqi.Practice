@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -85,6 +86,8 @@ public sealed class ScenarioSession
     public SessionMode Mode { get; }
     public float ElapsedSeconds => elapsed;
     internal float? OpeningCountdownDue { get; set; }
+    internal bool Interactive { get; set; }
+    internal bool ReturnToOpening => Interactive && Paused && !Ended && (wipedAt.HasValue || forceFreeze);
     public int ActiveSeed { get; private set; }
 
     // Set once the post-first-death freeze timer fires; Game stops ticking the sim while true.
@@ -175,13 +178,14 @@ public sealed class ScenarioSession
         var seed = run.Seed ?? Random.Shared.Next();
         ActiveSeed = seed;
         world.Reseed(seed);
+        if (Scenario is Multiplayer.IRoomCombatScenario) world.Raidboss.RoomMode = Mode;
         world.Failed += OnMechanicFailed;
         Plugin.Log.Info($"Game: {Scenario.Name} seed {seed}");
         world.Party.ActionLevelCap = run.Party.ActionLevelCap;
         world.Party.DancePartnerSeat = run.Party.DancePartnerSeat;
         world.ApplyParty(roster);
         // ApplyParty's combat packet cannot reach a replacement whose native slot is still empty.
-        if (Mode == SessionMode.Local && Scenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter)
+        if (Mode is SessionMode.Local or SessionMode.Host && Scenario is ICombatEncounter100)
             foreach (var member in world.Party.AllMembers())
                 if (member is SimPartyNpc { PacketSpawnPending: true } pending)
                     pending.EnterCombatOnSpawn = true;
@@ -245,7 +249,7 @@ public sealed class ScenarioSession
     // scenario to report its own completion.
     private void UpdateMechanicResult(float deltaSeconds)
     {
-        if (resultReported) return;
+        if (resultReported || Interactive && freezeScheduled) return;
         if (!Scenario.CanComplete || !world.Events.IsEmpty)
         {
             completionAt = null;
@@ -311,10 +315,11 @@ public sealed class ScenarioSession
             foreach (var player in world.Party.Players()) helper.Cast(actionId, player, animationLock: 0f);
     }
 
-    // A death that took a member down; the first one freezes the run 5s later.
+    // A recoverable death keeps interactive pulls alive. Terminal mechanics and
+    // full wipes still settle after the existing failure presentation window.
     public void OnKilled()
     {
-        if (Scenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter && world.Party.ActiveMembers().Any()) return;
+        if ((Interactive || Scenario is ICombatEncounter100) && world.Party.IsAlive) return;
         deathOccurred = true;
         if (!world.Party.IsAlive) wipedAt = world.Events.Elapsed;
         if (!Scenario.FreezeOnPartyDeath && world.Party.AllMembers().Any(m => m.IsAlive())) return;
@@ -335,8 +340,10 @@ public sealed class ScenarioSession
         world.Events.AddUnowned(FreezeDelaySeconds, () =>
         {
             if (Ended || Plugin.Game.GodMode || generation != freezeGeneration) return;
-            if (!forceFreeze && !Scenario.FreezeOnPartyDeath && world.Party.AllMembers().Any(m => m.IsAlive()))
+            if (!forceFreeze && (Interactive || !Scenario.FreezeOnPartyDeath) && world.Party.IsAlive)
             {
+                wipedAt = null;
+                if (Interactive) deathOccurred = false;
                 freezeScheduled = false;
                 return;
             }

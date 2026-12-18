@@ -43,6 +43,8 @@ public sealed partial class DragonsongFight
         new("sch-eos-preparation", 28, 17215, null, PartyRole.ShieldHealer, -3f, 0f, 65.3f, PreparationGcd: true),
         new("plume1-war-rampart", 21, 7531, null, PartyRole.MainTank, 40f, 42f, 46f),
         new("plume1-pld-rampart", 19, 7531, null, PartyRole.OffTank, 40f, 42f, 46f),
+        // An off-tank Dark Knight can still be recovering Rampart and Shadow Wall from P5 Heel.
+        new("plume1-drk-oblation", 32, 25754, null, PartyRole.OffTank, 44f, 45f, 48.4f),
         new("plume1-war-thrill", 21, 40, null, PartyRole.MainTank, 44f, 45f, 48f),
         new("plume1-pld-benison", 24, 7432, null, PartyRole.RegenHealer, 39.5f, 40.5f, 43f, RecipientRole: PartyRole.OffTank),
         new("plume1-war-aquaveil", 24, 25861, null, PartyRole.RegenHealer, 45f, 46f, 49.5f, RecipientRole: PartyRole.MainTank),
@@ -148,7 +150,23 @@ public sealed partial class DragonsongFight
         => (!step.PreparationGcd || actor is SimPlayer) && actor.Proxy != null && (step.Job != 0 ? P6Job(actor) == step.Job : Kit.For(P6Job(actor), step.Move!.Value) != null);
     private P6SupportEntry AssignP6Support(SimWorld world, P6SupportStep step)
     {
-        var owner = world.Party.AllMembers().Where(actor => P6JobMatches(step, actor) && P6OwnerEligible(world, ActionActorSnapshot.Capture(actor)))
+        var plumeTank = step.Role.IsTank() && step.Key.StartsWith("plume", StringComparison.Ordinal);
+        if (plumeTank && world.Party.Get(step.Role) is { } tank)
+        {
+            var job = P6Job(tank);
+            var move = step.Key switch
+            {
+                "plume1-war-rampart" or "plume1-pld-rampart" => Move.Rampart,
+                "plume1-war-bloodwhetting" or "plume1-pld-holy-sheltron" or
+                "plume2-war-bloodwhetting" or "plume2-pld-holy-sheltron" => Move.Short,
+                "plume1-war-thrill" => job switch { 21 => Move.ThrillOfBattle, 19 => Move.Bulwark, _ => Move.SecondaryDefense },
+                "plume2-pld-bulwark" => job == 19 ? Move.Bulwark : Move.Major,
+                _ => step.Move,
+            };
+            if (move != null) step = step with { Job = 0, Action = 0, Move = move };
+        }
+        var owner = world.Party.AllMembers().Where(actor => (!plumeTank || ReferenceEquals(actor, world.Party.Get(step.Role))) &&
+                P6JobMatches(step, actor) && P6OwnerEligible(world, ActionActorSnapshot.Capture(actor)))
             .OrderBy(actor => (actor as ISimPartyMember)?.Role == world.Party.SwapJobSeat(step.Role) ? 0 : 1)
             .ThenBy(actor => (actor as ISimPartyMember)?.Role).FirstOrDefault();
         // Plume bait follows the mechanic seat. The historical WAR/PLD keys identify timing only.

@@ -52,6 +52,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
     private readonly List<SimEnemy> spheres = [];
     private readonly DragonsongChoreography.Stage stage = new();
     private readonly DragonsongHelpers helpers = new();
+    private byte? activeEyeSlot;
 
     public void Run(SimWorld worldParam, int? selectedAi)
     {
@@ -82,7 +83,13 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         world.Events.Add(KnightsLeaveAt, () => { foreach (var k in Ring) DragonsongChoreography.Stage.Hide(k); });
         world.Events.Add(ThordanLeavesAt, () => DragonsongChoreography.Stage.Hide(thordan));
         world.Events.Add(KnightsLandAt, LandKnights);
-        world.Events.Add(9.44f, MarkSevers);
+        world.Events.Add(9.44f, () =>
+        {
+            MarkSevers();
+            var slot = MapEffectId.EyeSlotForBearing(state.EyeBearing);
+            activeEyeSlot = slot;
+            world.Map.AddEffect(MapEffectId.EyeReveal, slot);
+        });
         // All three kills cast the Gaze from the rim (25y), so he comes back there to cast it.
         world.Events.Add(ThordanAtRimAt, () =>
         {
@@ -92,6 +99,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         });
         world.Events.Add(12.7f, () => thordan?.Cast(Actions.DragonsGaze));
         world.Events.Add(GazeAt, () => Gazes(strategy));
+        world.Events.Add(GazeAt + 2.5f, HideOuterEye);
         for (var hit = 0; hit < SeverHits; hit++)
         {
             var h = hit;
@@ -232,8 +240,16 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         }
     }
 
+    private void HideOuterEye()
+    {
+        if (activeEyeSlot is not { } slot) return;
+        activeEyeSlot = null;
+        world.Map.AddEffect(MapEffectId.EyeHide, slot);
+    }
+
     public void OnRunEnd(SimWorld world)
     {
+        HideOuterEye();
         helpers.Clear();
         foreach (var sphere in spheres) sphere.Despawn();
         spheres.Clear();

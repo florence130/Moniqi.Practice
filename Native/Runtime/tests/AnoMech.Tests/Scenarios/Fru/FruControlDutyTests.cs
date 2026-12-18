@@ -69,7 +69,7 @@ public sealed class FruControlDutyTests
     }
 
     [Test]
-    public void DevelopmentConsoleStartsAndRestartsTheRecordedPartyAtPreparation()
+    public void DevelopmentConsoleStartsAndRestartsTheRecommendedPartyAtPreparation()
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
@@ -92,7 +92,7 @@ public sealed class FruControlDutyTests
         for (int i = 0; i < 381; ++i) fake.Frame(.04f, game.Tick);
         Assert.That(first.DamageTargets.Single().BNpcBaseId, Is.EqualTo((uint)EdenActor.Fatebreaker));
         Assert.That(game.World.Party.AllMembers().Select(p => (int)p.Proxy!.ClassJob),
-            Is.EquivalentTo(new[] { 32, 19, 24, 28, 30, 39, 38, 35 }));
+            Is.EquivalentTo(new[] { 32, 19, 24, 28, 30, 22, 31, 35 }));
         duty.Restart(1077, value => result = value);
         fake.Frame(.04f, game.Tick);
         Assert.That(result?.Succeeded, Is.True);
@@ -145,7 +145,7 @@ public sealed class FruControlDutyTests
     [TestCase("P3", EdenPhase.Oracle, EdenActor.Oracle)]
     [TestCase("P4", EdenPhase.Both, EdenActor.JointUsurper)]
     [TestCase("P5", EdenPhase.Pandora, EdenActor.Pandora)]
-    public void StagePracticeStartsWithTheRecordedRosterAndRestartsAtTheSelectedStage(string suffix, EdenPhase phase, EdenActor actor)
+    public void StagePracticeStartsWithTheRecommendedRosterAndRestartsAtTheSelectedStage(string suffix, EdenPhase phase, EdenActor actor)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
@@ -172,8 +172,19 @@ public sealed class FruControlDutyTests
         Assert.That(first.CombatPhase, Is.EqualTo(phase));
         void CompletePreparation(FruEncounterScenario scenario)
         {
+            if (phase != EdenPhase.Oracle)
+            {
+                Assert.That(scenario.PartyPreparation, Is.True);
+                Assert.That(scenario.CountdownRemaining, Is.InRange(PullCountdown.Seconds - .1f, (float)PullCountdown.Seconds));
+                for (int i = 0; i < PullCountdown.Seconds * 25 - 3; ++i) fake.Frame(.04f, game.Tick);
+                Assert.That(scenario.PartyPreparation, Is.True);
+                for (int i = 0; i < 5; ++i) fake.Frame(.04f, game.Tick);
+                Assert.That(scenario.PartyPreparation, Is.False);
+                Assert.That(scenario.CountdownRemaining, Is.Null);
+            }
             if (phase == EdenPhase.Ice)
             {
+                // The crystals appear after the shared pull countdown and scripted entrance.
                 for (int i = 0; i < 480; ++i) fake.Frame(.04f, game.Tick);
                 Assert.That(scenario.DamageTargets.Count(e => e.BNpcBaseId == (uint)EdenActor.Light), Is.EqualTo(4));
                 Assert.That(scenario.DamageTargets.Count(e => e.BNpcBaseId == (uint)EdenActor.Dark), Is.EqualTo(4));
@@ -195,7 +206,7 @@ public sealed class FruControlDutyTests
         var boss = EntryTarget(first);
         Assert.That(boss.MaxHealth, Is.EqualTo(FruEncounterRules.Maximum(actor)));
         Assert.That(game.World.Party.AllMembers().Select(p => (int)p.Proxy!.ClassJob),
-            Is.EquivalentTo(new[] { 32, 19, 24, 28, 30, 39, 38, 35 }));
+            Is.EquivalentTo(new[] { 32, 19, 24, 28, 30, 22, 31, 35 }));
         if (phase == EdenPhase.Both)
         {
             var beforeHide = first.DamageTargets;

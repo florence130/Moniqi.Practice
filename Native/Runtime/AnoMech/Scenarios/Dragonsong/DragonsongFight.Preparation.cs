@@ -44,7 +44,12 @@ public sealed partial class DragonsongFight
             if (pullAt == null && world.Events.Elapsed >= deadline)
             {
                 OpeningPrecast = false;
-                world.Fail($"{Phase}: the opening caster did not start a spell within ten seconds.", freeze: true);
+                if (Core.Game.PullCountdown.PlayerInitiated(world))
+                {
+                    DiagnosticLog.Warn($"[OpeningPrecast] {Phase}: caster unavailable at the transition deadline. Continuing without a cast.");
+                    pull();
+                }
+                else world.Fail($"{Phase}: the opening caster did not start a spell within ten seconds.", freeze: true);
                 return;
             }
             if (world.Events.Elapsed < (pullAt ?? deadline)) { world.Events.Add(.025f, Poll); return; }
@@ -77,8 +82,13 @@ public sealed partial class DragonsongFight
             alternateOpeningSpell = spell?.ActionId ?? 0;
         }
         if (Phase == "P2" && actor == world.Party.GetByJobSeat(PartyRole.CasterDps) && !pullAt.HasValue)
-            healerCanLeadPrecast = spell == null && model.Actions(id).Any(a => a.ActionId == id && a.Ready &&
+        {
+            bool ReadyInstant(uint actionId) => model.Actions(actionId).Any(a => a.ActionId == actionId && a.Ready &&
                 a.ComboReady && a.Kind == "spell" && a.DamagePotency > 0 && a.CastSeconds == 0);
+            // Three Mana Stacks replace Verthunder III. Let a healer lead while the finisher stays earned.
+            healerCanLeadPrecast = spell == null && (ReadyInstant(id) ||
+                id == 25855 && model.Resource("MANA_STACKS") == 3 && (ReadyInstant(7525) || ReadyInstant(7526)));
+        }
         if (spell == null || world.Events.Elapsed + spell.CastSeconds < earliestPull) return null;
         if (!pullAt.HasValue && CanLeadPrecast(world, actor)) return spell;
         if (!fixedOpeningTime && actor == world.Party.GetByJobSeat(PartyRole.CasterDps)) return null;

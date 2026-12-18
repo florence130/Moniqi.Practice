@@ -19,6 +19,9 @@ public interface IPhase
     // start.
     IReadOnlyDictionary<byte, ushort> ArenaMapEffectOverrides => ImmutableDictionary<byte, ushort>.Empty;
 
+    // Pure arena setup may run while seated, before there is a combat owner.
+    void PrepareArena(SimWorld world) { }
+
     // Optional phase-wide setup, between zone and scenario Run. Default no-op.
     void Run(SimWorld world) { }
 }
@@ -45,5 +48,12 @@ public sealed class Phase : IPhase
     public ushort Bgm { get; }
     public IReadOnlyDictionary<byte, ushort> ArenaMapEffectOverrides { get; }
 
-    public void Run(SimWorld world) => init?.Invoke(world);
+    internal Action<SimWorld>? Layout { get; init; }
+    public void PrepareArena(SimWorld world) => Layout?.Invoke(world);
+
+    public void Run(SimWorld world)
+    {
+        init?.Invoke(world);
+        PrepareArena(world);
+    }
 }

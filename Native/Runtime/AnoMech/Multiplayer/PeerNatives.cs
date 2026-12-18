@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
@@ -48,6 +49,14 @@ internal sealed class PeerNatives
     // the zone-in and its first phase are each client's own.
     public bool HostOwnsArena { get; set; }
 
+    // Only while this client's own combat seat model is alive. Local settlement then reaches
+    // this client's mirrors and presentation; every other peer write remains host-owned.
+    public bool LocalOwnsCombat { get; set; }
+    // A cast can land after its seat has been delegated. This narrower grant
+    // applies only inside the original model's effect callback, never to gauges,
+    // spawns or new input. The effect may commit its target HP with its packet.
+    internal Func<bool>? DeliveringReleasedInput { get; set; }
+
     private (IBattleCharaProxy Chara, uint EntityId)? adoptingCharacter;
     private IEventObjectProxy? adoptingObject;
 
@@ -60,7 +69,7 @@ internal sealed class PeerNatives
         RealHaters = Natives.HaterList;
         RealZone = Natives.Zone;
         RealConditions = Natives.PlayerConditions;
-        LocalPlayer = new PeerProxy(RealCharas.LocalPlayer, PeerSeat.LocalPlayer);
+        LocalPlayer = new PeerProxy(RealCharas.LocalPlayer, PeerSeat.LocalPlayer, this);
     }
 
     public static PeerNatives Install()
@@ -112,27 +121,35 @@ internal sealed class PeerNatives
 
     private sealed class PeerBattleCharas(PeerNatives natives) : IBattleCharas, ICombatPetRegistry, ICombatPetCommandContext
     {
+        public ICombatPetRetirement? PetRetirement => natives.RealCharas.PetRetirement;
         public IReadOnlyList<CombatPetIdentity>? ReadOwnedPets(uint ownerEntityId) => (natives.RealCharas as ICombatPetRegistry)?.ReadOwnedPets(ownerEntityId);
         public CombatPetCommandContext ReadPetCommandContext(uint ownerEntityId) => (natives.RealCharas as ICombatPetCommandContext)?.ReadPetCommandContext(ownerEntityId)
             ?? new(ownerEntityId, null, false, null, null, null, null, "Pet observation unavailable.");
 
         public IBattleCharaProxy LocalPlayer => natives.LocalPlayer;
 
-        // A peer's sim spawns no NPC of its own: every one is the host's.
+        // Only the host spawns encounter actors. The local seat's summon uses
+        // its existing owned transport for census, binding and safe retirement.
         public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
         {
             if (natives.adoptingCharacter is { } adopted)
             {
                 entityId = adopted.EntityId;
-                return new PeerProxy(adopted.Chara, PeerSeat.Silent);
+                return new PeerProxy(adopted.Chara, PeerSeat.Silent, natives);
             }
+            if (natives.LocalOwnsCombat && LocalPlayer is { Exists: true, Level: 90 or 100 } player &&
+                config.PetOwnership is { } pet && pet.OwnerEntityId == player.EntityId && config.Level == player.Level &&
+                config.HasValidHealth && config.BattalionOverride == null && !config.ProtectWithParty &&
+                (pet.PetRowId != 46 || config.Level == 100) &&
+                CombatJobModelBridge.MatchesSummon(pet.PetRowId, config.BNpcBaseId, config.ModelCharaId, config.NameId, player.ClassJob))
+                return natives.RealCharas.SpawnBattleNpcFromPacket(config, placement, out entityId);
             entityId = 0;
-            DiagnosticLog.Warn($"[Multiplayer] Peer: refused a local spawn of BNpcBase {config.BNpcBaseId} -- the host spawns every NPC.");
+            DiagnosticLog.Warn($"[Multiplayer] Peer: refused unowned local spawn of BNpcBase {config.BNpcBaseId}.");
             return null;
         }
 
         public IBattleCharaProxy? SpawnDoppel(PartyMemberPreset preset, byte level, Placement placement, out uint entityId)
-            => natives.RealCharas.SpawnDoppel(preset, level, placement, out entityId) is { } chara ? new PeerProxy(chara, PeerSeat.Bot) : null;
+            => natives.RealCharas.SpawnDoppel(preset, level, placement, out entityId) is { } chara ? new PeerProxy(chara, PeerSeat.Bot, natives) : null;
 
         public bool IsInCharacterManager(uint entityId) => natives.RealCharas.IsInCharacterManager(entityId);
 
@@ -252,10 +269,32 @@ internal sealed class PeerNatives
     }
 }
 
+// Both room wrappers must preserve all read-only combat observations. The wrapped
+// actor is still responsible for validating native identities and lifetimes.
+internal interface IRoomCombatReadback : ICombatStatusReadback, ICombatShieldReadback, ICombatPetReadback, ICombatLifeReadback
+{
+    IBattleCharaProxy Inner { get; }
+    IReadOnlyList<CombatStatusReadback>? ICombatStatusReadback.ReadCombatStatuses() =>
+        (Inner as ICombatStatusReadback)?.ReadCombatStatuses();
+    byte? ICombatShieldReadback.ReadCombatShieldPercent() => (Inner as ICombatShieldReadback)?.ReadCombatShieldPercent();
+    CombatPetIdentity? ICombatPetReadback.ReadPetIdentity() => (Inner as ICombatPetReadback)?.ReadPetIdentity();
+    bool ICombatLifeReadback.TryReadCombatLife(out CombatNativeLifeReadback state)
+    {
+        if (Inner is ICombatLifeReadback reader) return reader.TryReadCombatLife(out state);
+        state = null!;
+        return false;
+    }
+}
+
 // An actor's native as this client's own sim reaches it on a peer (see PeerSeat). Reads always go
 // through: the sim reads what its client shows.
-internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat) : IBattleCharaProxy
+internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? owner = null) : IBattleCharaProxy, IActorModelScale, IRoomCombatReadback
 {
+    private bool LocalOwnsCombat => owner?.LocalOwnsCombat == true;
+    private bool CanApplyEffect => LocalOwnsCombat || owner?.DeliveringReleasedInput?.Invoke() == true;
+
+    public float ModelScale => (inner as IActorModelScale)?.ModelScale ?? 1f;
+    public bool TrySetModelScale(float scale) => (inner as IActorModelScale)?.TrySetModelScale(scale) == true;
     private const int StatusSlots = 60;
     private const uint GainEffectCategory = 0x14;
     private const uint LoseEffectCategory = 0x15;
@@ -285,6 +324,9 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat) : IBattl
     public float TotalCastTime => inner.TotalCastTime;
     public uint Health => inner.Health;
     public uint MaxHealth => inner.MaxHealth;
+    public bool ConfigurePracticeMaxHealth(uint maximum) => inner.ConfigurePracticeMaxHealth(maximum);
+    public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) => inner.TrySetEdenPlayerMaxHealth(entity, expected, maximum);
+    public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) => inner.TrySetDragonsongPlayerMaxHealth(entity, expected, maximum);
     public uint Mana => inner.Mana;
     public uint MaxMana => inner.MaxMana;
     public byte TargetableStatus => inner.TargetableStatus;
@@ -309,9 +351,17 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat) : IBattl
     // Our player's own presses reach the client without coming through here.
     public void ReceiveActorCast(ActorCastData cast) { }
 
-    public uint ReceiveActionEffect(ActionEffectData effect) => 0;
+    public void ShowDirectDamage(IBattleCharaProxy target, uint action, uint amount, byte flags)
+    {
+        if (Seat == PeerSeat.LocalPlayer && CanApplyEffect) inner.ShowDirectDamage(target, action, amount, flags);
+    }
+    public uint ReceiveActionEffect(ActionEffectData effect)
+        => Seat == PeerSeat.LocalPlayer && CanApplyEffect ? inner.ReceiveActionEffect(effect) : 0;
 
-    public void ReceiveEffectResult(uint globalSequence, byte targetIndex, uint health) { }
+    public void ReceiveEffectResult(uint globalSequence, byte targetIndex, uint health)
+    {
+        if (CanApplyEffect) inner.ReceiveEffectResult(globalSequence, targetIndex, health);
+    }
 
     public void ActorControl(uint category, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0, uint arg5 = 0, uint arg6 = 0, uint arg7 = 0, uint arg8 = 0)
     {
@@ -353,9 +403,15 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat) : IBattl
     // is on the host's copy of the seat.
     public void ReceiveStatusList(IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield)
     {
-        if (Seat != PeerSeat.LocalPlayer) return;
-        ownStatuses = Fill(statuses);
-        WriteStatuses(inner.Health, inner.Mana, Math.Max(hostShield, shield));
+        if (Seat == PeerSeat.LocalPlayer)
+        {
+            ownStatuses = Fill(statuses);
+            if (LocalOwnsCombat) WriteStatuses(health, mana, Math.Max(hostShield, shield));
+            else if (CanApplyEffect) WriteStatuses(health, inner.Mana, Math.Max(hostShield, shield));
+            else WriteStatuses(inner.Health, inner.Mana, Math.Max(hostShield, shield));
+            return;
+        }
+        if (CanApplyEffect) inner.ReceiveStatusList(statuses, health, LocalOwnsCombat ? mana : inner.Mana, shield);
     }
 
     // The host's statuses for our seat, with its health already on our scale.
@@ -363,7 +419,9 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat) : IBattl
     {
         hostStatuses = Fill(statuses);
         hostShield = shield;
-        WriteStatuses(health, mana, shield);
+        // The host owns shared HP and status changes. A locally settling seat
+        // spends MP on its own clock, even when a delayed snapshot arrives.
+        WriteStatuses(health, LocalOwnsCombat && health > 0 && inner.Health > 0 ? inner.Mana : mana, shield);
     }
 
     // The host's keep their slots. One of ours fills its own slot, or the next free one, unless

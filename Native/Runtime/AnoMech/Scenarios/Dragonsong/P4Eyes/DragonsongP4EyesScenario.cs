@@ -312,8 +312,17 @@ public sealed class DragonsongP4EyesScenario : IScenario
             var caster = d < drakes.Count ? drakes[d++] : helpers.At(DragonsongHelpers.Flat(target.Position));
             if (caster is null) continue;
             caster.SetPosition(new Placement(DragonsongHelpers.Flat(target.Position), target.Rotation));
-            if (drakes.Contains(caster)) caster.PlayActionTimeline(ActionTimelineId.WarpEnd);
             caster.Cast(WithResourceSnapshot(Actions.MirageDiveAoe), target);
+            if (drakes.Contains(caster))
+            {
+                var diveRevision = caster.Casting.Revision;
+                var context = world.DamageContext;
+                world.Events.Add(3.0f, () =>
+                {
+                    if (caster.IsActive && caster.Casting.Revision == diveRevision && world.DamageContext == context)
+                        caster.SetPosition(new Placement(new Vector3(0, -1000f, 0), 0f));
+                });
+            }
         }
     }
 

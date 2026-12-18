@@ -62,9 +62,16 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHealerBarrierTransp
         if (stackingProfile == null && amount is { Job: 28, Level: 90, Action: 185 or 186, EmergencyTactics: false } &&
             tracked is [{ SelectedDsrSeraphicVeil: true, Key.StatusId: 1917 } veil] && veil.Source == source)
             stackingProfile = CombatHealerBarrierRules.DsrPetStacking90;
-        if (EdenPartyBarriers && amount != null && CombatHealerBarrierRules.CanStackHealerBarriers(
-            CombatHealerBarrierRules.EdenAdloStacking100, amount, ShieldActor(source), exactShields.Snapshot(ShieldActor(target))))
-            stackingProfile = CombatHealerBarrierRules.EdenAdloStacking100;
+        if (UsesLevel90Rules && stackingProfile == null && source == target && amount is { Job: 37, Action: 16139 } &&
+            tracked is [{ SelectedDsrShake: true, Key.StatusId: 1457 }])
+            stackingProfile = CombatHealerBarrierRules.DsrShellShake90;
+        if (UsesLevel90Rules && stackingProfile == null && amount is { Job: 40, Action: 24310 } &&
+            CombatHealerBarrierRules.CanStackHealerBarriers(CombatHealerBarrierRules.DsrHolosBenison90,
+                amount, ShieldActor(source), exactShields.Snapshot(ShieldActor(target))))
+            stackingProfile = CombatHealerBarrierRules.DsrHolosBenison90;
+        if (UsesLevel100Rules && amount != null && CombatHealerBarrierRules.CanStackHealerBarriers(
+            CombatHealerBarrierRules.AdloStacking100, amount, ShieldActor(source), exactShields.Snapshot(ShieldActor(target))))
+            stackingProfile = CombatHealerBarrierRules.AdloStacking100;
         if(amount==null||amount.Barriers.Aggregate(0UL,(sum,b)=>sum+b.Amount)>uint.MaxValue||
             amount.Barriers.Count>0&&exactShields.Snapshot(ShieldActor(target)).Count>0&&
             !CombatHealerBarrierRules.CanStackHealerBarriers(stackingProfile,amount,ShieldActor(source),exactShields.Snapshot(ShieldActor(target))))
@@ -119,7 +126,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHealerBarrierTransp
                     var status=actor.AddStatus(checked((ushort)grant.Status),(float)grant.Duration,1,true,Get(plan.Source).Actor.GameObjectId);
                     if(status==null||status.Slot<0||status.Hidden)throw new InvalidOperationException("Native barrier status slot unavailable.");
                     statuses.Add(new(plan.Source,plan.Target,plan.Execution,new(ShieldActor(plan.Target),plan.Source.InstanceId,grant.Status),
-                        status,status.Revision,world.Events.Elapsed+grant.Duration, DsrCriticalAdlo: NumericalDragonsongBarriers &&
+                        status,status.Revision,world.Events.Elapsed+grant.Duration, DsrCriticalAdlo: UsesLevel90Rules &&
                             plan.Amount is { Job: 28, Action: 185, Level: 90, Critical: true },
                         SelectedDsrSeraphicVeil: grant.Status == 1917 && plan.Effect.StackingProfile == CombatHealerBarrierRules.DsrPetStacking90));
                 }

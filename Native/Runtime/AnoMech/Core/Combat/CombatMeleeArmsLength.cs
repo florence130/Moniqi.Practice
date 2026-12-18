@@ -49,10 +49,13 @@ public sealed partial class OwnedWorldCombatTransport:ICombatMeleeUtilityTranspo
 {
     public int ArmsLengthRetaliations { get; private set; }
     public string? ArmsLengthRetaliationReason { get; private set; }
+    private bool HasConfirmedArmsLength(CombatActorToken provider)
+        => HasOwnedRoleArmsLength(provider) || HasOwnedArmsLength(provider);
+
     private void ApplyArmsLengthRetaliation(CombatConfirmedIncomingDamage receipt)
     {
         if(receipt.DamageType!=IncomingDamageType.Physical||receipt.Protected||receipt.HealthDamage==0&&receipt.ShieldAbsorbed==0||
-            !(HasOwnedArmsLength(receipt.Target)||HasOwnedRoleArmsLength(receipt.Target)))return;
+            !HasConfirmedArmsLength(receipt.Target))return;
         if(!TryRead(receipt.Source,out var attacker,out _)||attacker is not{Alive:true,Hostile:true,LocalPlayer:false}||
             Get(receipt.Source).Actor is not SimEnemy enemy)return;
         var rule=CombatMeleeArmsLengthRules.Rule;

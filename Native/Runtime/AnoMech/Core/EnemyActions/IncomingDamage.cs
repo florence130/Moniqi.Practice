@@ -14,6 +14,7 @@ namespace AnoMech.Core.EnemyActions;
 public interface IDutyNumbers
 {
     bool ConfirmsIncomingDamage => false;
+    bool OwnsHealingStatusExpiry => false;
     bool TracksLethalDamageForLimitBreak => false;
     uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) => null;
     bool ResolvesProtectionAtImpact(uint actionId) => false;
@@ -69,11 +70,13 @@ public static class IncomingDamage
     // Retail's damage variance, both ways.
     public const float Variance = 0.05f;
 
-    // Hallowed Ground and Superbolide take nothing; Holmgang and Living Dead (then Walking Dead)
+    // Hallowed Ground and Superbolide take nothing; Holmgang and Living Dead (including Undead Rebirth)
     // keep the holder at 1 HP or more.
     private static readonly ushort[] Invulnerable = [82, 1836];
-    private static readonly ushort[] Undying = [409, 810, 811];
+    private static readonly ushort[] Undying = [409, 810, 811, 3255];
 
+    internal static bool HasSelfImmunity(SimCharacter target) => Invulnerable.Any(id => target.FindStatus(id, target.GameObjectId) != null);
+    internal static bool HasSelfFloor(SimCharacter target) => Undying.Any(id => target.FindStatus(id, target.GameObjectId) != null);
     internal static bool GivesHpFloor(ushort statusId) => Undying.Contains(statusId);
 
     // HP the hit takes from `target`, varied. `enemyDebuffs`: the statuses on the enemy side that
@@ -104,7 +107,7 @@ public static class IncomingDamage
         beforePartyDefense = 0;
         var variance = (1f + (rng.NextSingle() * 2f - 1f) * Variance) * scale;
         var statuses = target.ActiveStatusSnapshot.Select(s => s.StatusId).ToList();
-        if (statuses.Any(id => Invulnerable.Contains(id))) return 0;
+        if (target.ResurrectionActionLocked || statuses.Any(id => Invulnerable.Contains(id))) return 0;
         if (numbers?.TracksLethalDamageForLimitBreak == true && !statuses.Any(GivesHpFloor))
         {
             var baseDamage = hit.TankDirect && DamageCheck.IsTank(target) ? hit.Tank * variance :
@@ -118,7 +121,8 @@ public static class IncomingDamage
         else
             taken = Through(target, all, hit.LostFor(target) * variance / MathF.Max(0.05f, hit.RetailThrough), kind, includeShields, numbers);
         var amount = (uint)MathF.Round(MathF.Max(0f, taken));
-        if (!deferHpFloor && statuses.Any(GivesHpFloor)) amount = Math.Min(amount, target.Health > 1 ? target.Health - 1 : 0);
+        // Confirmed hits spend exact shields before testing lethality against impact HP.
+        if (!deferHpFloor && (includeShields || numbers?.ConfirmsIncomingDamage != true) && statuses.Any(GivesHpFloor)) amount = Math.Min(amount, target.Health > 1 ? target.Health - 1 : 0);
         return amount;
     }
 
@@ -129,7 +133,7 @@ public static class IncomingDamage
         var shield = 0f;
         foreach (var id in statuses.Distinct())
         {
-            if (Undying.Contains(id)) continue;
+            if (Undying.Contains(id) || Invulnerable.Contains(id)) continue;
             var selectedReduction = numbers?.PartyDamageReduction(id);
             if (!Mitigation.ByStatusId.TryGetValue(id, out var m) && selectedReduction == null) continue;
             amount *= (1f - (selectedReduction ?? m.Damage)) * (1f - kind switch { DamageKind.Magic => m.Magic, DamageKind.Physical => m.Physical, _ => 0f });

@@ -76,7 +76,11 @@ public sealed class FruP2LightRampantScenario : IScenario
 
         world.Events.Add(0f, () => SpawnActors(existingBoss));
         world.Events.Add(0.6f, () => usurper?.SetModelState(4));
-        world.Events.Add(0.6f, () => usurper?.AddStatusParam(TransfigurationStatus, UsurperLightTransformation));
+        world.Events.Add(0.6f, () =>
+        {
+            if (usurper != null && usurper.FindStatus(TransfigurationStatus)?.Stacks != UsurperLightTransformation)
+                usurper.AddStatusParam(TransfigurationStatus, UsurperLightTransformation);
+        });
         world.Events.Add(1.73f, () => usurper?.Cast(ActionId.Unnamed, Vector3.Zero, animationLock: 1.1f));
         world.Events.Add(2.79f, () =>
         {
@@ -167,7 +171,7 @@ public sealed class FruP2LightRampantScenario : IScenario
             if (state.BaitsHammer(role)) member.AttachLockonVfx(LockonId.LuminousHammer, "光锤，连续地火");
         }
         foreach (var role in state.Weights)
-            world.Party.Get(role)?.AddStatus(StatusId.WeightOfLight, 16f);
+            if (world.Party.Get(role) is { } recipient && recipient.IsAlive()) recipient.AddStatus(StatusId.WeightOfLight, 16f);
     }
 
     private List<SimTether> Chain(ushort statusId, ushort tetherId, float duration)
@@ -176,7 +180,7 @@ public sealed class FruP2LightRampantScenario : IScenario
         for (var i = 0; i < 6; i++)
         {
             var (from, to) = state.ChainLink(i);
-            world.Party.Get(from)?.AddStatus(statusId, duration);
+            if (world.Party.Get(from) is { } origin && origin.IsAlive()) origin.AddStatus(statusId, duration);
             chain.Add(world.Tether(world.Party.Get(from), world.Party.Get(to), tetherId, duration));
         }
         links.AddRange(chain);

@@ -164,12 +164,15 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         if (action.CanRelease?.Invoke() == false) return;
         foreach (var outcome in delivery.Outcomes.Where(o => o.ConfirmedDamage != null))
         {
-            if (!outcome.ConfirmedDamage!.Prepare())
+            var incoming = outcome.ConfirmedDamage!;
+            if (!incoming.TryPrepare(action.ActionId))
             {
-                world.Fail("Incoming damage stopped: original recipient or exact shield state is unavailable.", freeze: true);
-                return;
+                // Preserve the rest of the cast, including independent recipients,
+                // pushes and statuses. Never announce a guessed amount.
+                outcome.Damage = null;
+                continue;
             }
-            outcome.Damage = (outcome.ConfirmedDamage.HealthDamage, outcome.ConfirmedDamage.Kind);
+            outcome.Damage = (incoming.HealthDamage, incoming.Kind);
         }
         var id = action.ActionId;
         var listSelf = target == caster && action.Cast.ListSelf;
@@ -210,7 +213,8 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             var effects = new List<ActionEffectEntry>();
             if (outcome?.Damage is { } damage)
             {
-                effects.Add(ActionEffectEntry.Damage(who.PracticeProtected ? 0u : damage.Amount, damage.Kind.AttackType()));
+                effects.Add(outcome.ConfirmedDamage?.Immune == true ? ActionEffectEntry.Invulnerable()
+                    : ActionEffectEntry.Damage(who.PracticeProtected ? 0u : damage.Amount, damage.Kind.AttackType()));
                 confirmations.Add((who, (byte)targets.Count));
             }
             // A push that deals nothing still gets a typeless zero hit, and no EffectResult; an
@@ -243,12 +247,8 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             foreach (var outcome in delivery.Outcomes.Where(o => o.ConfirmedDamage != null))
             {
                 var damage = outcome.ConfirmedDamage!;
-                if (!damage.Commit(delivery.ExecutionId))
-                {
-                    damage.Uncertain(delivery.ExecutionId);
-                    world.Fail("Incoming damage stopped after release: exact shield consumption did not confirm.", freeze: true);
-                    continue;
-                }
+                if (!delivery.Confirmations.Any(c => ReferenceEquals(c.Target, damage.Target))) continue;
+                if (!damage.TryCommit(delivery.ExecutionId, id)) continue;
                 if (damage.ImpactDue) ApplyConfirmedHealth(delivery, damage);
             }
             delivery.SourcePermit = action.SourceAuthority?.Authorize(world, action, delivery.ExecutionId, delivery.Sequence,
@@ -495,20 +495,34 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         catch (InvalidOperationException error)
         {
             damage.Uncertain(delivery.ExecutionId);
-            world.Fail("Incoming damage stopped at impact: " + error.Message, freeze: true);
+            world.ReportUnconfirmedHit(delivery.ActionId, target, error.Message);
             return;
         }
         if (!ReferenceEquals(target.Proxy, native) || !native.Exists || before < native.Health ||
             before - native.Health != applied || applied != (protectedTarget ? 0 : Math.Min(before, effective)) || native.MaxHealth != maximum)
         {
             damage.Uncertain(delivery.ExecutionId);
-            world.Fail("Incoming damage stopped: final recipient HP did not match the released hit.", freeze: true);
+            world.ReportUnconfirmedHit(delivery.ActionId, target, "HP readback changed during impact");
             return;
         }
-        delivery.Health[target] = new(new(target, native.EntityId, native.GameObjectId.Id), native, target.LifeRevision,
+        // Capture HP before a shield break can trigger an independent heal.
+        var health = new AppliedHealth(new(target, native.EntityId, native.GameObjectId.Id), native, target.LifeRevision,
             before, native.Health, maximum, damage.HealthDamage, protectedTarget, damage.Kind, world.Events.Elapsed);
-        damage.Confirm(delivery.ExecutionId);
-        if (target.IsAlive()) world.Numbers?.Damaged(target);
+        // A released hit can outlive its caster. Publish only receipts whose
+        // death protection and shield callbacks completed for this recipient.
+        try
+        {
+            damage.ConfirmDeathProtection(delivery.Sequence, delivery.ExecutionId);
+            damage.Confirm(delivery.ExecutionId);
+        }
+        catch (InvalidOperationException error)
+        {
+            damage.Uncertain(delivery.ExecutionId);
+            world.ReportUnconfirmedHit(delivery.ActionId, target, error.Message);
+            return;
+        }
+        delivery.Health[target] = health;
+        if (!damage.Immune && target.IsAlive()) world.Numbers?.Damaged(target);
     }
 
     private void ConfirmDamage(Delivery delivery)
@@ -532,14 +546,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                     health.Target, health.Proxy, health.LifeRevision, health.Before, health.After, health.Maximum,
                     health.Nominal, health.Protected, health.Kind, delivery.SourcePermit, damage?.BeforePartyDefense ?? 0);
                 if (!receipt.IsCurrent(world)) continue;
-                try { damage?.ConfirmDeathProtection(delivery.Sequence, delivery.ExecutionId); }
-                catch (InvalidOperationException error)
-                {
-                    damage!.Uncertain(delivery.ExecutionId);
-                    world.Fail("Incoming death protection could not confirm: " + error.Message, freeze: true);
-                    continue;
-                }
-                confirmed.Add(receipt);
+                if (damage?.Immune != true) confirmed.Add(receipt);
             }
         if (confirmed.Count > 0) world.ConfirmEnemyDamage(confirmed);
     }

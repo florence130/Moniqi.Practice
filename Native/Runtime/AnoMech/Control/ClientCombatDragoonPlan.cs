@@ -28,6 +28,7 @@ public sealed partial class ClientCombatRuntime
         public Action<CombatJobConfirmedAction>? ReceiptObserver;
         public void Retire(string reason)
         {
+            Choice = null; EligibleChoice = null;
             Plan.Retire(reason);
             if (ReceiptObserver != null) Model.ActionConfirmed -= ReceiptObserver;
             ReceiptObserver = null;
@@ -75,6 +76,36 @@ public sealed partial class ClientCombatRuntime
         model.ActionConfirmed += binding.ReceiptObserver;
         dragoonPlans.Add(model, binding);
         return binding;
+    }
+
+    private Fight? ContinuousDragoonFight(SimPlayer source, CombatJobModelBridge model)
+    {
+        if (playerModelJob != 22 || PlayerOwnsP1Support || !PlayerAiEnabled || !DragonsongPlayerReady || !OwnsDsrPlayerModel ||
+            !directHitsEnabled || ConfirmedPracticeProfile is not { Level: 90, JobId: 22 } ||
+            game.ActiveScenario is not DragonsongRun { Opening: DragonsongP1KnightsScenario } ||
+            Fight.Of(game.World) is not { Phase: "P2" or "P3" or "P4" or "P4.5" or "P5" or "P6" or "P7",
+                SourceOwnsActions: true, SourceOwnsP1Support: true, P2Preparing: false } fight ||
+            !ReferenceEquals(source, playerModelActor) || !ReferenceEquals(model, playerModel) ||
+            source.Dead || source.ActionsLocked || model.Snapshot.GetProperty("level").GetInt32() != 90 ||
+            model.Snapshot.GetProperty("job").GetString() != "DRG" || transport == null ||
+            !transport.TryBind(source, out var token) || token != model.SourceActor) return null;
+        return fight;
+    }
+
+    private CombatJobModelAction? SelectContinuousDragoonOffense(SimPlayer actor, CombatJobModelBridge model,
+        Fight fight, CombatActorToken target, Func<uint, CombatJobActionMetadata?> metadata,
+        Func<CombatJobModelAction, bool> admitted, Func<CombatJobModelAction, bool> futureGcdAdmission,
+        bool moving, bool movementRequired)
+    {
+        double? swordIn = null;
+        if (fight.Phase == "P7" && game.World.Children.OfType<SimEnemy>().FirstOrDefault(e =>
+                e.EntityId == target.EntityId && e.BNpcBaseId == DragonsongConstants.BNpcBaseId.DragonKingThordan &&
+                e.Targetable && e.IsAlive() && e.Casting.IsCasting && e.Casting.ActionId == DragonsongConstants.ActionId.MornAfahsEdge)
+                is { } king && transport != null && transport.TryBind(king, out var current) && current == target)
+            swordIn = king.Casting.Total * (1f - king.Casting.Progress);
+        return CombatDragonsong90DragoonRotation.Select(model, target, metadata, admitted, futureGcdAdmission,
+            HoldPlayerPlannedResource, moving, movementRequired, fight.Phase, swordIn,
+            fight.Phase == "P7" ? fight.FinalMovementIn(actor) : float.MaxValue);
     }
 
     private static bool DragoonOpeningLitanyActive(SimCharacter source)

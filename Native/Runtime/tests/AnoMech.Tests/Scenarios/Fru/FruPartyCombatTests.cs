@@ -14,6 +14,43 @@ namespace AnoMech.Tests;
 
 public sealed class FruPartyCombatTests
 {
+    [TestCase(56.2f, 1f, true)]
+    [TestCase(57.1f, 1f, false)]
+    [TestCase(174.8f, 1f, false)]
+    [TestCase(174.8f, 0f, true)]
+    [TestCase(177.9f, 1f, true)]
+    [TestCase(180.5f, 1f, false)]
+    [TestCase(181.6f, 1f, true)]
+    public void PandoraHealerCastAccountsForBothWingDepartures(float at, float stationary, bool fits) =>
+        Assert.That(FruPandoraSequence.HealerCastFitsWings(at, stationary), Is.EqualTo(fits));
+
+    [TestCase(144.34f, 2484914, 2406053)]
+    [TestCase(144.06f, 2393633, 2128851)]
+    [TestCase(153.41f, 1821887, 1846130)]
+    [TestCase(155.68f, 1499101, 1599238)]
+    public void PandoraCarryUsesBothOriginalsDuringTheMeasuredFullPull(float time, int first, int second)
+    {
+        var maximum = FruEncounterRules.Maximum(EdenActor.JointUsurper);
+        Assert.That(FruJointSequence.CanCarryBurst(time, (uint)first, (uint)second, maximum, false), Is.True);
+        Assert.That(FruJointSequence.CanCarryBurst(time, (uint)second, (uint)first, maximum, true), Is.False);
+    }
+
+    [TestCase(30f, 15, 15, false, false)]
+    [TestCase(145f, 19, 16, false, true)]
+    [TestCase(145f, 17, 20, false, true)]
+    [TestCase(145f, 17, 22, false, false)]
+    [TestCase(145f, 20, 21, false, true)]
+    [TestCase(145f, 21, 21, false, true)]
+    [TestCase(145f, 21, 22, false, false)]
+    [TestCase(154f, 16, 17, false, true)]
+    [TestCase(154f, 17, 17, false, false)]
+    [TestCase(155f, 12, 13, false, true)]
+    [TestCase(160f, 12, 8, false, false)]
+    [TestCase(166f, 3, 2, true, false)]
+    [TestCase(166f, 3, 2, false, true)]
+    public void PandoraCarryUsesBothOriginalsAndReleasesForEnrage(float time, int first, int second, bool pressure, bool carry) =>
+        Assert.That(FruJointSequence.CanCarryBurst(time, (uint)first, (uint)second, 100, pressure), Is.EqualTo(carry));
+
     [TestCase((byte)27, "ENERGY_DRAIN", null, 2701, "RUIN_IV")]
     [TestCase((byte)42, "FIRE_IN_RED", null, 3675, "AERO_IN_GREEN")]
     [TestCase((byte)39, "SOUL_SLICE", "BLOOD_STALK", 2587, "GIBBET")]
@@ -41,7 +78,7 @@ public sealed class FruPartyCombatTests
         var arena = new Training();
         game.StartScenario(new(arena, FruRecordedParty.Create(), null, 0, 1079));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.Player!;
         player.SetPosition(arena.Boss.Position);
         var model = driver.Model(player)!;
@@ -61,6 +98,8 @@ public sealed class FruPartyCombatTests
             var input = new PlayerAction(action.CastSeconds > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
                 FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, action.ActionId,
                 driver.Metadata(player, action.ActionId) is { CanTargetSelf: true, CanTargetHostile: false } ? player.GameObjectId.Id : arena.Boss.GameObjectId.Id, action.CastSeconds, ++sequence);
+            if (action.ActionId == 34675)
+                input = input with { TargetId = CombatDsrLeyLinesRules.GroundTarget, GroundPosition = player.Proxy!.Position };
             driver.AcceptPlayer(input);
             if (action.CastSeconds > 0) Advance(action.CastSeconds + .05f);
             Assert.That(driver.ReleasePlayer(input with { Step = PlayerActionStep.Resolved }), Is.EqualTo(PlayerActionResponseDisposition.Owned), model.Failure);
@@ -122,7 +161,7 @@ public sealed class FruPartyCombatTests
         var player = game.Player!;
         var target = onTank ? game.World.Party.Get(PartyRole.MainTank)! : player;
         player.SetPosition(target.Position);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var input = new PlayerAction(PlayerActionStep.Resolved, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,
             action, target.GameObjectId.Id, 0, 10);
         Assert.That(target.FindStatus((ushort)status, player.GameObjectId), Is.Null);
@@ -160,7 +199,7 @@ public sealed class FruPartyCombatTests
         fake.Frame(.04f, game.Tick);
         var player = game.Player!;
         player.SetPosition(arena.Boss.Position);
-        var party = game.EdenParty!;
+        var party = FruPartyCombat.Of(game)!;
         var hits = new List<CombatResolutionResult>();
         party.ObserveSettlement = hits.Add;
         DriveRecordedPlayer(game, party);
@@ -198,7 +237,7 @@ public sealed class FruPartyCombatTests
         var caster = game.World.Party.Get(PartyRole.CasterDps)!;
         caster.SetPosition(arena.Boss.Position);
         bool landed = false, granted = false;
-        game.EdenParty!.ObserveSettlement = hit => landed |= hit.State == "applied" && hit.SourceEntityId == caster.EntityId &&
+        FruPartyCombat.Of(game)!.ObserveSettlement = hit => landed |= hit.State == "applied" && hit.SourceEntityId == caster.EntityId &&
             hit.TargetEntityId == arena.Boss.EntityId && hit.HealthAfter < hit.HealthBefore;
         for (int i = 0; i < 1000 && !(landed && granted); i++)
         {
@@ -224,6 +263,20 @@ public sealed class FruPartyCombatTests
     }
 
     [Test]
+    public void ReturningCasterHasTimeForBlackestNightBeforeCyclonicBreak()
+    {
+        var shield = FruPartyProfile.Instance.Inputs(EdenPhase.Fatebreaker)
+            .Single(r => r.Seat == PartyRole.MainTank && r.Action == 7393 && r.Target == -8 && r.TimeMs is > 50000 and < 58000);
+        Assert.That(shield.TimeMs, Is.EqualTo(54500));
+        Assert.That(shield.TimeMs + 1200, Is.LessThan(56950));
+        var heal = FruPartyProfile.Instance.Inputs(EdenPhase.Fatebreaker)
+            .Where(r => r.Seat == PartyRole.RegenHealer && r.TimeMs is >= 52680 and < 56950).ToArray();
+        Assert.That(heal.Select(r => r.Action), Is.EqualTo(new uint[] { 16534, 7561, 37010 }));
+        Assert.That(heal[1].TimeMs - heal[0].TimeMs, Is.GreaterThan(800));
+        Assert.That(heal[2].TimeMs - heal[1].TimeMs, Is.GreaterThan(800));
+    }
+
+    [Test]
     public void PartySetupSavesDragoonAndSummonerWithTheirLevel100Models()
     {
         var fake = FakeGame.Install();
@@ -244,7 +297,7 @@ public sealed class FruPartyCombatTests
         control.SetPartySetup(new() { dutyId = "fru", playerJob = 30, role = 4, partyJobs = jobs, dancePartnerSeat = -1 });
         Assert.That(control.PartySetup().Select(slot => slot.job), Is.EqualTo(jobs));
         Assert.That(FruRecordedParty.RecordedMember(22).EncounterMaximumHealth, Is.EqualTo(FruDragoonPlayer.Gear.Hp));
-        Assert.That(FruRecordedParty.RecordedMember(27).EncounterMaximumHealth, Is.EqualTo(FruPartyProfile.Instance.Summoner.Hp));
+        Assert.That(FruRecordedParty.RecordedMember(27).EncounterMaximumHealth, Is.EqualTo(CombatGear100.For(27).Hp));
     }
 
     [TestCase(-2)]
@@ -262,6 +315,7 @@ public sealed class FruPartyCombatTests
         var parties = NpcControlService.For(game);
         var jobs = parties.PartySetup().Select(s => s.job).ToArray();
         jobs[5] = 34;
+        jobs[(int)PartyRole.PhysRangedDps] = 38;
         var setup = new Moniqi.Control.Protocol.ControlCommand { dutyId = "fru", playerJob = 30, role = 4,
             partyJobs = jobs, dancePartnerSeat = partner };
         parties.SetPartySetup(setup);
@@ -312,7 +366,7 @@ public sealed class FruPartyCombatTests
         var input = new FruPartyProfile.Input(0, PartyRole.PhysRangedDps, 16012, -7, 0);
         Assert.That(FruPartyCombat.AcceptsAlternateRecording(input, job), Is.True);
         Assert.That(FruPartyCombat.AcceptsAlternateRecording(input with { Action = 16005 }, job), Is.False);
-        var dose = input with { Action = 0, MedicineItem = FruPartyProfile.Instance.AlternateStats(job)!.MedicineItem };
+        var dose = input with { Action = 0, MedicineItem = CombatGear100.Find(job)!.MedicineItem };
         Assert.That(FruPartyCombat.AcceptsAlternateRecording(dose, job), Is.True);
         Assert.That(FruPartyCombat.AcceptsAlternateRecording(dose with { MedicineItem = 49237 }, job), Is.False);
     }
@@ -386,7 +440,7 @@ public sealed class FruPartyCombatTests
     {
         using var pull = FruOfflineParty.Start(1079);
         var models = new Dictionary<PartyRole, CombatJobModelBridge>();
-        Plugin.Game.EdenParty!.ObserveRecordedInput = (input, model, _) =>
+        FruPartyCombat.Of(Plugin.Game)!.ObserveRecordedInput = (input, model, _) =>
         {
             if (model != null) models[input.Seat] = model;
         };
@@ -433,7 +487,7 @@ public sealed class FruPartyCombatTests
     }
 
     [Test]
-    public void EquippedDragoonDoseUsesItsRealApplicationDelayAndLeavesWeaponOwnershipWithTheKit()
+    public void EquippedDragoonDoseUsesItsRealApplicationDelayAndSharedWeaponClock()
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 22;
@@ -449,7 +503,9 @@ public sealed class FruPartyCombatTests
         for (int i = 0; i < 700; i++)
         {
             fake.Frame(.04f, game.Tick);
-            if (scenario.DamageTargets.Count != 0 && game.World.Party.Player is { } owner && game.EdenParty?.TryDragoonMedicine(owner) == true)
+            if (FruPartyCombat.Of(game) is not { } driver) continue;
+            driver.DragoonAiActive = true;
+            if (scenario.DamageTargets.Count != 0 && game.World.Party.Player is { } owner && driver.TryDragoonMedicine(owner))
             {
                 dosed = true;
                 break;
@@ -457,7 +513,7 @@ public sealed class FruPartyCombatTests
         }
         Assert.That(dosed, Is.True);
         var player = game.World.Party.Player!;
-        var party = game.EdenParty!;
+        var party = FruPartyCombat.Of(game)!;
         var boss = scenario.DamageTargets.Single();
         var direct = FruDragoonPlayer.AttackSnapshot(0, 400, 1, 1, 0, false);
         var rolls = new CombatHitRolls(.99m, .99m, 1m);
@@ -471,12 +527,12 @@ public sealed class FruPartyCombatTests
         Assert.That(FruDragoonPlayer.SpringDamage(dot with { TinctureRequiresAttributeProfile = true }, rolls), Is.GreaterThan(FruDragoonPlayer.SpringDamage(dot, rolls)));
         Assert.That(FruDragoonPlayer.RollSwing(swing with { TinctureRequiresAttributeProfile = true }, rolls).Amount, Is.GreaterThan(FruDragoonPlayer.RollSwing(swing, rolls).Amount));
         Assert.That(party.TryDragoonMedicine(player), Is.False);
-        Assert.That(party.OwnsAutomaticSwings(player), Is.False);
-        Assert.That(party.OwnsKitWeapon(player), Is.True);
+        Assert.That(party.OwnsAutomaticSwings(player), Is.True);
+        Assert.That(party.OwnsPlayerJobState, Is.True);
     }
 
     [Test]
-    public void EquippedKitWeaponUsesOneClockAndDebitsOnlyItsCurrentOriginal()
+    public void EquippedDragoonUsesOneClockAndDropsRetiredTargets()
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 22;
@@ -489,7 +545,7 @@ public sealed class FruPartyCombatTests
         var scenario = new FruEncounterScenario();
         game.StartScenario(scenario.CreateRun(1079));
         for (int i = 0; i < 460; i++) fake.Frame(.04f, game.Tick);
-        var party = game.EdenParty!;
+        var party = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         var boss = scenario.DamageTargets.Single();
         player.SetPosition(boss.Position);
@@ -500,37 +556,29 @@ public sealed class FruPartyCombatTests
         Assert.That(FruDragoonPlayer.CanReceiveFeint(caster, null, player, boss), Is.False);
         Assert.That(FruDragoonPlayer.CanReceiveFeint(caster, aimed! with { LifeRevision = aimed.LifeRevision - 1 }, player, boss), Is.False);
         Assert.That(FruDragoonPlayer.CanReceiveFeint(caster! with { LifeRevision = caster.LifeRevision - 1 }, aimed, player, boss), Is.False);
-        var weapon = new AnoMech.Core.UserActions.AutoAttackHandler((_, _) => (1, 0));
+        var weapon = new AnoMech.Core.UserActions.AutoAttackHandler();
         var hits = 0;
-        weapon.Swung += (id, target) => { Assert.That((id, target), Is.EqualTo((7u, boss.GameObjectId.Id))); hits++; };
-        party.DragoonAiActive = true;
+        weapon.Swung += (_, _) => hits++;
+        var model = party.Model(player)!;
         var before = boss.Health;
-        weapon.OnTick(.04f);
-        Assert.That(boss.Health, Is.EqualTo(before));
-        party.ConfirmKitTarget(player, boss);
-        weapon.OnTick(.04f);
-        Assert.That(boss.Health, Is.LessThan(before));
-        before = boss.Health;
-        weapon.OnTick(1.4f);
-        Assert.That(boss.Health, Is.EqualTo(before));
-        player.SetPosition(boss.Position + new System.Numerics.Vector3(30, 0, 0));
-        weapon.OnTick(1.41f);
-        Assert.That(boss.Health, Is.EqualTo(before));
-        player.SetPosition(boss.Position);
-        weapon.OnTick(.04f);
-        Assert.That(hits, Is.EqualTo(2));
-        party.DragoonAiActive = false;
-        weapon.OnTick(3f);
-        Assert.That(hits, Is.EqualTo(2), "Manual attacks require the selected auto target.");
         fake.PlayerInput.AutoAttackTargetId = boss.GameObjectId.Id;
-        weapon.OnTick(.04f);
-        Assert.That(hits, Is.EqualTo(3));
-        party.DragoonAiActive = true;
+        Assert.That(party.ManualSwingTarget(player)?.EntityId, Is.EqualTo(boss.EntityId));
+        foreach (var automatic in new[] { true, false, true, false })
+        {
+            party.DragoonAiActive = automatic;
+            Assert.That(party.OwnsAutomaticSwings(player), Is.True);
+            Assert.That(party.Model(player), Is.SameAs(model));
+            weapon.OnTick(3f);
+            Assert.That(hits, Is.Zero);
+            Assert.That(boss.Health, Is.EqualTo(before));
+        }
+        fake.PlayerInput.AutoAttackTargetId = 0;
+        Assert.That(party.ManualSwingTarget(player), Is.Null);
+        fake.PlayerInput.AutoAttackTargetId = player.GameObjectId.Id;
+        Assert.That(party.ManualSwingTarget(player), Is.Null);
+        fake.PlayerInput.AutoAttackTargetId = boss.GameObjectId.Id;
         game.World.SetDamageContext("replacement");
-        weapon.OnTick(3f);
-        Assert.That(hits, Is.EqualTo(3));
-        party.DragoonAiActive = false;
-        Assert.That(party.KitSwingTarget(player, 0), Is.Null);
+        Assert.That(party.ManualSwingTarget(player), Is.Null);
     }
 
     [TestCase((byte)23, 7406u)]
@@ -554,8 +602,8 @@ public sealed class FruPartyCombatTests
             var scenario = new FruEncounterScenario();
             game.StartScenario(scenario.CreateRun(1079));
             fake.Frame(.04f, game.Tick);
-            var driver = game.EdenParty!;
-            Assert.That(fake.BattleCharas.Player.MaxHealth, Is.EqualTo(FruPartyProfile.Instance.AlternateStats(job)!.Hp));
+            var driver = FruPartyCombat.Of(game)!;
+            Assert.That(fake.BattleCharas.Player.MaxHealth, Is.EqualTo(CombatGear100.Find(job)!.Hp));
             var hits = new List<CombatResolutionResult>();
             driver.ObserveSettlement = hits.Add;
             var presented = new HashSet<string>();
@@ -685,8 +733,13 @@ public sealed class FruPartyCombatTests
             proxy.SetPos(anchor + .12f * i * System.Numerics.Vector3.UnitX, proxy.Rotation);
             fake.Frame(.04f, game.Tick);
             Assert.That(mage.ReadyForLeyLines(game.Events.Elapsed), Is.False);
+            if (i > 0) Assert.That(mage.HasStationarySample(mage.ClientPosition!.Value), Is.False);
         }
         proxy.SetPos(anchor, proxy.Rotation);
+        fake.Frame(.04f, game.Tick);
+        Assert.That(mage.HasStationarySample(mage.ClientPosition!.Value), Is.False);
+        for (int i = 0; i < 10; i++) fake.Frame(.04f, game.Tick);
+        Assert.That(mage.HasStationarySample(mage.ClientPosition!.Value), Is.True);
         arena.Admit = true;
         for (int i = 0; i < 500 && mage.FindStatus(737, mage.GameObjectId) == null; i++) fake.Frame(.04f, game.Tick);
         Assert.That(mage.FindStatus(737, mage.GameObjectId), Is.Not.Null, string.Join("\n", log.Warnings));
@@ -717,12 +770,12 @@ public sealed class FruPartyCombatTests
         var scenario = new FruEncounterScenario();
         game.StartScenario(scenario.CreateRun(1080));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         Assert.That(player.Role, Is.EqualTo(PartyRole.CasterDps));
         var gear = driver.PlayerGear!;
         Assert.That((gear.CriticalHit, gear.DirectHit, gear.Determination, gear.SpellSpeed), Is.EqualTo((3024, 2198, 1892, 803)));
-        Assert.That(FruPartyProfile.Instance.AlternateStats(25), Is.SameAs(gear));
+        Assert.That(CombatGear100.Find(25), Is.SameAs(gear));
         var hits = new List<uint>();
         driver.ObserveSettlement = hit =>
         {
@@ -763,7 +816,7 @@ public sealed class FruPartyCombatTests
         var scenario = new FruEncounterScenario();
         game.StartScenario(scenario.CreateRun(1080));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         Assert.That(player.Role, Is.EqualTo(PartyRole.CasterDps));
         Assert.That(driver.PlayerGear!.MedicineItem, Is.EqualTo(49237));
@@ -813,7 +866,7 @@ public sealed class FruPartyCombatTests
             game.StartScenario(scenario.CreateRun(1079));
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             var player = game.World.Party.Player!;
             var sen = 0;
             var kenki = 0;
@@ -883,7 +936,7 @@ public sealed class FruPartyCombatTests
             game.StartScenario(scenario.CreateRun(1079));
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             var player = game.World.Party.Player!;
             var presentedNinki = new List<decimal>();
             ((FakeUserActions)Natives.UserActions).GaugePresented = model =>
@@ -939,7 +992,7 @@ public sealed class FruPartyCombatTests
             game.StartScenario(scenario.CreateRun(1079));
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             var player = game.World.Party.Player!;
             int completed = 0, required = 0;
             uint nextStep = 0;
@@ -1004,7 +1057,7 @@ public sealed class FruPartyCombatTests
             game.StartScenario(scenario.CreateRun(1079));
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             var player = game.World.Party.Player!;
             DriveRecordedPlayer(game, driver);
             var submit = driver.RequestPlayerInput!;
@@ -1050,7 +1103,7 @@ public sealed class FruPartyCombatTests
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
             var player = game.World.Party.Player!;
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             Assert.That(player.Role, Is.EqualTo(PartyRole.MeleeDpsB));
             Assert.That(driver.PlayerGear!.MedicineItem, Is.EqualTo(medicine));
             var feint = new FruPartyProfile.Input(0, player.Role, 7549, (int)EdenActor.Fatebreaker, 0);
@@ -1083,13 +1136,13 @@ public sealed class FruPartyCombatTests
         finally { DebugBotControl.Enabled = saved; }
     }
 
-    [Test]
-    public void CountdownFinishersAndManaficationComboHitTheOriginalFatebreaker()
+    // These checks require the recorded dancer and red mage, independent of the lobby recommendation.
+    private static void WithRecordedOpening(Action<FakeGame, Game, FruEncounterScenario, FruPartyCombat> check)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(35, out var stats), Is.True);
+        Assert.That(CombatGear100.TryStats(35, out var stats), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = stats.Hp;
         using var game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -1104,8 +1157,18 @@ public sealed class FruPartyCombatTests
         {
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             DriveRecordedPlayer(game, driver);
+            check(fake, game, scenario, driver);
+        }
+        finally { DebugBotControl.Enabled = saved; }
+    }
+
+    [Test]
+    public void CountdownFinishersAndManaficationComboHitTheOriginalFatebreaker()
+    {
+        WithRecordedOpening((fake, game, scenario, driver) =>
+        {
             var receipts = new List<CombatResolutionResult>();
             driver.ObserveSettlement = row => receipts.Add(row);
             for (int i = 0; i < 370; i++) fake.Frame(.04f, game.Tick);
@@ -1119,26 +1182,26 @@ public sealed class FruPartyCombatTests
                 Assert.That(hits.Count(r => r.ActionId == action), Is.EqualTo(1), $"Original boss hits for {action}");
             Assert.That(hits.Where(r => r.ActionId is >= 45960 and <= 45962).Select(r => r.SourceEntityId).Distinct(),
                 Is.EquivalentTo(new[] { game.World.Party.Player!.GameObjectId.Id }));
-        }
-        finally { DebugBotControl.Enabled = saved; }
+        });
     }
 
     [Test]
     public void StandardFinishRefreshKeepsTheSameNinjaEarningEspritPastTheFirstMinute()
     {
-        using var pull = FruOfflineParty.Start(1079);
-        var driver = Plugin.Game.EdenParty!;
-        CombatJobModelBridge? dancer = null;
-        driver.ObserveRecordedInput = (input, model, _) => { if (input.Seat == PartyRole.PhysRangedDps) dancer = model; };
-        pull.Advance(76 * 25);
-        Assert.That(dancer?.DancePartner?.EntityId, Is.EqualTo(Plugin.Game.World.Party.Get(PartyRole.MeleeDpsA)!.EntityId));
-        var earlier = dancer!.ObservedPartyActions;
-        pull.Advance(26 * 25);
-        var grants = dancer.ConfirmedPartyResourceGrants();
-        Assert.That(grants.Any(g => g.Resource == "ESPRIT_TECHNICAL" && g.End > 76 && g.Start < 102), Is.False);
-        Assert.That(grants.Where(g => g.Resource == "ESPRIT_PARTNER" && g.End > 102)
-            .Any(g => g.Recipients.Count == 1 && g.Recipients[0] == dancer.DancePartner), Is.True);
-        Assert.That(dancer.ObservedPartyActions, Is.GreaterThan(earlier));
+        WithRecordedOpening((fake, game, _, driver) =>
+        {
+            CombatJobModelBridge? dancer = null;
+            driver.ObserveRecordedInput = (input, model, _) => { if (input.Seat == PartyRole.PhysRangedDps) dancer = model; };
+            for (int i = 0; i < 76 * 25; i++) fake.Frame(.04f, game.Tick);
+            Assert.That(dancer?.DancePartner?.EntityId, Is.EqualTo(game.World.Party.Get(PartyRole.MeleeDpsA)!.EntityId));
+            var earlier = dancer!.ObservedPartyActions;
+            for (int i = 0; i < 26 * 25; i++) fake.Frame(.04f, game.Tick);
+            var grants = dancer.ConfirmedPartyResourceGrants();
+            Assert.That(grants.Any(g => g.Resource == "ESPRIT_TECHNICAL" && g.End > 76 && g.Start < 102), Is.False);
+            Assert.That(grants.Where(g => g.Resource == "ESPRIT_PARTNER" && g.End > 102)
+                .Any(g => g.Recipients.Count == 1 && g.Recipients[0] == dancer.DancePartner), Is.True);
+            Assert.That(dancer.ObservedPartyActions, Is.GreaterThan(earlier));
+        });
     }
 
     [Test]
@@ -1146,7 +1209,7 @@ public sealed class FruPartyCombatTests
     {
         using var pull = FruOfflineParty.Start(1079);
         List<CombatResolutionResult> hits = [];
-        Plugin.Game.EdenParty!.ObserveSettlement = hits.Add;
+        FruPartyCombat.Of(Plugin.Game)!.ObserveSettlement = hits.Add;
         pull.Advance(350 - pull.Frame);
         var scenario = (FruEncounterScenario)Plugin.Game.ActiveScenario!;
         var original = scenario.CountdownTarget!;
@@ -1203,7 +1266,7 @@ public sealed class FruPartyCombatTests
     {
         using var pull = FruOfflineParty.Start(1079);
         var hits = new List<CombatResolutionResult>();
-        Plugin.Game.EdenParty!.ObserveSettlement = hits.Add;
+        FruPartyCombat.Of(Plugin.Game)!.ObserveSettlement = hits.Add;
         pull.Advance(700 - pull.Frame);
         var scenario = (FruEncounterScenario)Plugin.Game.ActiveScenario!;
         var target = scenario.DamageTargets.Single();
@@ -1237,7 +1300,7 @@ public sealed class FruPartyCombatTests
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 30;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(30, out var ninja), Is.True);
+        Assert.That(CombatGear100.TryStats(30, out var ninja), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = ninja.Hp;
         using var game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -1251,16 +1314,16 @@ public sealed class FruPartyCombatTests
         {
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            DriveRecordedPlayer(game, game.EdenParty!);
+            DriveRecordedPlayer(game, FruPartyCombat.Of(game)!);
             var bursts = new List<(EdenPhase Phase, uint Action)>();
-            game.EdenParty!.ObserveRecordedInput = (input, _, accepted) =>
+            FruPartyCombat.Of(game)!.ObserveRecordedInput = (input, _, accepted) =>
             {
                 if (accepted && input.Action is 7521 or 7520 or 16011)
                     bursts.Add((scenario.CombatPhase, input.Action));
             };
             var dancer = game.World.Party.Get(PartyRole.PhysRangedDps)!;
             var starfallHits = new HashSet<EdenPhase>();
-            game.EdenParty.ObserveSettlement = hit =>
+            FruPartyCombat.Of(game)!.ObserveSettlement = hit =>
             {
                 if (hit.SourceEntityId == dancer.EntityId && hit.ActionId == 25792 && hit.HealthAfter < hit.HealthBefore &&
                     scenario.DamageTargets.Any(actor => actor.EntityId == hit.TargetEntityId)) starfallHits.Add(scenario.CombatPhase);
@@ -1283,7 +1346,7 @@ public sealed class FruPartyCombatTests
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 34;
         fake.BattleCharas.Player.Level = 100;
-        fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = FruPartyProfile.Instance.AlternateStats(34)!.Hp;
+        fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = CombatGear100.Find(34)!.Hp;
         using var game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
         DalamudServices.Install(nameof(Plugin.Config), new Configuration());
@@ -1296,10 +1359,10 @@ public sealed class FruPartyCombatTests
         {
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            DriveRecordedPlayer(game, game.EdenParty!);
+            DriveRecordedPlayer(game, FruPartyCombat.Of(game)!);
             var combatStart = FruTestPull.FinishCountdown(fake, game, scenario);
             var heals = new HashSet<uint>();
-            game.EdenParty!.ObserveSettlement = hit =>
+            FruPartyCombat.Of(game)!.ObserveSettlement = hit =>
             {
                 if (game.Events.Elapsed - combatStart >= 76.3f && hit.ActionId == 37013 && hit.State == "applied" && hit.HealthAfter > hit.HealthBefore)
                     heals.Add(hit.TargetEntityId);
@@ -1332,7 +1395,7 @@ public sealed class FruPartyCombatTests
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(35, out var redMage), Is.True);
+        Assert.That(CombatGear100.TryStats(35, out var redMage), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = redMage.Hp;
         using var game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -1347,10 +1410,12 @@ public sealed class FruPartyCombatTests
         {
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            DriveRecordedPlayer(game, game.EdenParty!);
+            DriveRecordedPlayer(game, FruPartyCombat.Of(game)!);
             var receipts = new List<AnoMech.Core.EnemyActions.EnemyDamageConfirmation>();
             game.World.EnemyDamageConfirmed += receipts.AddRange;
-            int frames = stage == EdenPhase.Fatebreaker ? 4410 : 3000;
+            // Both the second mirror cones and Pandora's Box land after 105 s of combat.
+            int lead = stage is EdenPhase.Usurper or EdenPhase.Pandora ? PullCountdown.Seconds : 0;
+            int frames = stage == EdenPhase.Fatebreaker ? 4410 : 3000 + lead * 25;
             for (int i = 0; i < frames && scenario.CombatPhase == stage; i++) fake.Frame(.04f, game.Tick);
             Assert.That(game.World.Party.ActiveMembers().Count(), Is.EqualTo(8));
             if (stage == EdenPhase.Fatebreaker)
@@ -1383,7 +1448,7 @@ public sealed class FruPartyCombatTests
                 }
                 var box = receipts.Where(r => r.ActionId == 40326).ToArray();
                 Assert.That(box.Select(r => r.Target.Actor), Is.EquivalentTo(game.World.Party.AllMembers()));
-                Assert.That(box.All(r => r.WorldTime is > 114 and < 115 && r.HealthAfter > 0), Is.True);
+                Assert.That(box.All(r => (r.WorldTime - lead) is > 114 and < 115 && r.HealthAfter > 0), Is.True);
                 Assert.That(game.World.Party.LimitBreak.FilledBars, Is.Zero);
             }
             else
@@ -1403,11 +1468,7 @@ public sealed class FruPartyCombatTests
     {
         var fake = FakeGame.Install();
         var job = checked((byte)TestContext.Parameters.Get("PlayerJob", 35));
-        var profile = FruPartyProfile.Instance;
-        if (!profile.TryStats(job, out var stats))
-        {
-            stats = profile.AlternateStats(job) ?? throw new ArgumentException($"No Eden party model for requested job {job}.");
-        }
+        var stats = CombatGear100.For(job);
         fake.BattleCharas.Player.ClassJob = job;
         fake.BattleCharas.Player.Level = 100;
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = stats.Hp;
@@ -1464,7 +1525,7 @@ public sealed class FruPartyCombatTests
             fake.Frame(.04f, game.Tick);
             using var settlements = File.CreateText(Path.ChangeExtension(outPath, ".settlements.csv"));
             settlements.WriteLine("time,phase,action,source,emitter,target,state,formula,nominal,applied,hpBefore,hpAfter");
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             var player = game.World.Party.Player!;
             Assert.That(player.Proxy.ClassJob, Is.EqualTo(job));
             if (partnerJob != 0) Assert.That(game.World.Party.Get(PartyRole.PhysRangedDps)?.Proxy?.ClassJob, Is.EqualTo(partnerJob));
@@ -1593,6 +1654,7 @@ public sealed class FruPartyCombatTests
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 32;
+        fake.BattleCharas.Player.Level = 100;
         using var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration());
@@ -1612,8 +1674,8 @@ public sealed class FruPartyCombatTests
         {
             var input = new PlayerAction(PlayerActionStep.Resolved, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,
                 id, player.GameObjectId.Id, SourceSequence: sequence);
-            game.EdenParty!.AcceptPlayer(input);
-            Assert.That(game.EdenParty.ReleasePlayer(input), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            FruPartyCombat.Of(game)!.AcceptPlayer(input);
+            Assert.That(FruPartyCombat.Of(game)!.ReleasePlayer(input), Is.EqualTo(PlayerActionResponseDisposition.Owned));
         }
         Advance(1);
         Press(3639, 411);
@@ -1644,7 +1706,7 @@ public sealed class FruPartyCombatTests
         var player = game.World.Party.Player!;
         var dancer = game.World.Party.Get(PartyRole.PhysRangedDps)!;
         var ninja = game.World.Party.Get(PartyRole.MeleeDpsA)!;
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var direct = FruDragoonPlayer.AttackSnapshot(1, 400, 1, 1, .1, false);
         var periodic = FruDragoonPlayer.SpringSnapshot(1, 1, .1);
         Assert.That(player.Proxy!.ClassJob, Is.EqualTo(22));
@@ -1680,7 +1742,7 @@ public sealed class FruPartyCombatTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         game.StartScenario(new(encounter, FruRecordedParty.Create(38), null, 0, 1079));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var heal = new FruPartyProfile.Input(0, PartyRole.RegenHealer, 37010, 0, 0);
         Assert.That(driver.MayUseAbsoluteZeroAttack(heal, out _), Is.False);
         encounter.Boss.Cast(40224);
@@ -1719,7 +1781,7 @@ public sealed class FruPartyCombatTests
         player.SetPosition(new System.Numerics.Vector3(-2, 0, 0));
         var heals = new List<string>();
         float? rescuedAt = null;
-        game.EdenParty!.ObserveSettlement = hit =>
+        FruPartyCombat.Of(game)!.ObserveSettlement = hit =>
         {
             if (hit.TargetEntityId == player.EntityId && hit.HealthAfter > hit.HealthBefore)
             {
@@ -1773,7 +1835,7 @@ public sealed class FruPartyCombatTests
         {
             DebugBotControl.Enabled = true;
             fake.Frame(.04f, game.Tick);
-            DriveRecordedPlayer(game, game.EdenParty!);
+            DriveRecordedPlayer(game, FruPartyCombat.Of(game)!);
             Assert.That(game.World.Party.Player!.Role, Is.EqualTo(PartyRole.MeleeDpsB));
             var caster = game.World.Party.Get(PartyRole.CasterDps)!;
             var dragoon = game.World.Party.Player!;
@@ -1875,8 +1937,8 @@ public sealed class FruPartyCombatTests
         fake.Frame(.04f, game.Tick);
         var action = new PlayerAction(PlayerActionStep.Resolved,
             FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 15989, target.GameObjectId.Id, SourceSequence: 411);
-        game.EdenParty!.AcceptPlayer(action);
-        var response = game.EdenParty.ReleasePlayer(action);
+        FruPartyCombat.Of(game)!.AcceptPlayer(action);
+        var response = FruPartyCombat.Of(game)!.ReleasePlayer(action);
         Assert.That(response, Is.EqualTo(inRange ? PlayerActionResponseDisposition.Owned : PlayerActionResponseDisposition.Uncertain),
             $"caster={player.Position} alive={player.IsAlive()} target={target.Position} alive={target.IsAlive()} warnings={string.Join(" / ", ((TraceLog)(object)Plugin.Log).Warnings)}");
         for (int i = 0; i < 50; ++i) fake.Frame(.04f, game.Tick);
@@ -1901,7 +1963,7 @@ public sealed class FruPartyCombatTests
         fake.Frame(.04f, game.Tick);
         var player = game.World.Party.Player!;
         player.SetPosition(arena.Boss.Position);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var receipts = new List<CombatResolutionResult>();
         driver.ObserveSettlement = receipts.Add;
         ushort sequence = 600;
@@ -1977,7 +2039,7 @@ public sealed class FruPartyCombatTests
                     "test", AnoMech.Core.Native.Implementations.SourceJobGaugeMirror.IsMirroredArenaBuddyPet(player.EntityId, buddy.EntityId));
             };
 
-            var driver = game.EdenParty!;
+            var driver = FruPartyCombat.Of(game)!;
             DriveRecordedPlayer(game, driver);
             var submit = driver.RequestPlayerInput!;
             var pressed = new List<uint>();
@@ -2057,9 +2119,9 @@ public sealed class FruPartyCombatTests
     [Test]
     public void SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling()
     {
-        var stats = FruPartyProfile.Instance.ManualStats(27)!;
-        var profile = FruPartyProfile.Numeric(stats);
-        var owner = FruPartyProfile.SummonerOwner;
+        var stats = CombatGear100.Find(27)!;
+        var profile = CombatGear100.Numeric(stats);
+        var owner = CombatGear100.SummonerOwner;
         var attributes = new CombatHitAttributes(stats.CriticalHit, stats.DirectHit, stats.Determination, stats.SkillSpeed, stats.SpellSpeed);
         var medicine = new CombatMedicineProfile(profile, attributes, 27, stats.MedicineItem);
         var input = new CombatHitInput(CombatHitSettlement.Level100, 1, "pet", 160, 0, 160, [], 1, 0, 0,
@@ -2074,6 +2136,61 @@ public sealed class FruPartyCombatTests
         Assert.That(boosted.Steps["medicineMainStatBonus"], Is.EqualTo(bonus));
         Assert.That(boosted.Amount, Is.GreaterThan(plain.Amount));
         Assert.Throws<InvalidOperationException>(() => CombatSmnPetSettlement.RecordedDamage(profile, owner, dosed, rolls, 100));
+    }
+
+    [Test]
+    public void ManualSageRecoversOneAdderstingWhenAnAllyBarrierIsConfirmedBroken()
+    {
+        var fake = FakeGame.Install();
+        fake.BattleCharas.Player.ClassJob = 40;
+        fake.BattleCharas.Player.Level = 100;
+        using var game = new Game();
+        var log = TraceLog.Create(() => game.Events.Elapsed);
+        DalamudServices.Install(nameof(Plugin.Log), log);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var scenario = new Training();
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, 1079));
+        fake.Frame(.04f, game.Tick);
+        var driver = FruPartyCombat.Of(game)!;
+        var player = game.World.Party.Player!;
+        var model = driver.Model(player)!;
+        var ally = game.World.Party.Get(PartyRole.MainTank)!;
+        foreach (var npc in game.World.Party.AllMembers().OfType<SimPartyNpc>()) npc.AiEnabled = false;
+        player.SetPosition(scenario.Boss.Position);
+        ally.SetPosition(player.Position);
+        ushort sequence = 0;
+        void Press(string key, SimCharacter target)
+        {
+            var action = model.ActionByKey(key)!;
+            Assert.That(action.Ready, Is.True, key);
+            var input = new PlayerAction(PlayerActionStep.Resolved, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,
+                action.ActionId, target.GameObjectId.Id, 0, ++sequence);
+            driver.AcceptPlayer(input);
+            Assert.That(driver.ReleasePlayer(input), Is.EqualTo(PlayerActionResponseDisposition.Owned), string.Join("\n", log.Warnings));
+            for (int i = 0; i < 80; i++) fake.Frame(.04f, game.Tick);
+        }
+        Press("TOXIKON_II", scenario.Boss);
+        Press("EUKRASIA", player);
+        Press("EUKRASIAN_DIAGNOSIS", ally);
+        Assert.That(ally.FindStatus(2607, player.GameObjectId), Is.Not.Null);
+        Assert.That(ally.ConfirmedShieldHp, Is.GreaterThan(1));
+        Assert.That(model.Resource("ADDERSTING"), Is.EqualTo(2));
+        foreach (var damage in new[] { 1u, ally.ConfirmedShieldHp - 1 })
+        {
+            var hit = game.World.PrepareEnemyDamageAbsorption!(ally, damage)!;
+            var id = Guid.NewGuid();
+            Assert.That(hit.HealthDamage, Is.Zero);
+            Assert.That(hit.Commit(id), Is.True);
+            Assert.That(model.ShieldResourceCallbacks, Is.Zero);
+            hit.Confirm(id);
+            hit.Confirm(id);
+            if (ally.ConfirmedShieldHp > 0) Assert.That(model.Resource("ADDERSTING"), Is.EqualTo(2));
+        }
+        Assert.That(ally.ConfirmedShieldHp, Is.Zero);
+        Assert.That(model.ShieldResourceCallbacks, Is.EqualTo(1), model.ShieldFeedbackReason);
+        Assert.That(model.Resource("ADDERSTING"), Is.EqualTo(3));
     }
 
     [TestCase(24, 120u)]
@@ -2093,7 +2210,7 @@ public sealed class FruPartyCombatTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         game.StartScenario(new(new Training(), FruRecordedParty.Create(), null, 0, 1079));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         var ally = game.World.Party.Get(PartyRole.MainTank)!;
         player.SetPosition(ally.Position);
@@ -2145,7 +2262,7 @@ public sealed class FruPartyCombatTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, 1079));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         int presentations = 0;
         ((FakeUserActions)Natives.UserActions).GaugePresented = model =>
@@ -2183,6 +2300,7 @@ public sealed class FruPartyCombatTests
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 19;
+        fake.BattleCharas.Player.Level = 100;
         using var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration());
@@ -2191,7 +2309,7 @@ public sealed class FruPartyCombatTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, 1079));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         var boss = scenario.Boss;
         player.SetPosition(boss.Position);
@@ -2201,6 +2319,10 @@ public sealed class FruPartyCombatTests
         Assert.That(driver.OwnsPlayerAction(hit with { SourceSequence = 0 }), Is.False);
         Assert.That(driver.OwnsPlayerAction(hit), Is.True);
         driver.AcceptPlayer(hit);
+        driver.InterruptPlayer(hit with { Step = PlayerActionStep.Interrupted, TargetId = player.GameObjectId.Id });
+        Assert.That(driver.ReleasePlayer(hit with { TargetId = player.GameObjectId.Id }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        Assert.That(driver.ReleasePlayer(hit with { ActionId = 15 }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        Assert.That(driver.ReleasePlayer(hit with { Step = PlayerActionStep.CastStarted }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
         Assert.That(driver.ReleasePlayer(hit), Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{player.Position} => {boss.Position}\n{string.Join("\n", ((TraceLog)(object)Plugin.Log).Warnings)}");
         driver.AcceptPlayer(hit);
         Assert.That(driver.ReleasePlayer(hit), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
@@ -2214,6 +2336,65 @@ public sealed class FruPartyCombatTests
         Assert.That(scenario.Damage.Count(e => ReferenceEquals(e.Source?.Actor, player) && e.ActionId == 9 && e.ActualDelta > 0), Is.EqualTo(1));
     }
 
+    [TestCase(16469u, 16469u, .973f)]
+    [TestCase(16469u, 16470u, .973f)]
+    [TestCase(3617u, 3623u, 2.43f)]
+    public void ManualRecastAtNativeBoundary(uint first, uint second, float interval)
+    {
+        var fake = FakeGame.Install();
+        fake.BattleCharas.Player.ClassJob = 32;
+        fake.BattleCharas.Player.Level = 100;
+        fake.BattleCharas.Player.Mana = fake.BattleCharas.Player.MaxMana = 10000;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var scenario = new Training();
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, 1079));
+        void Wait(float time)
+        {
+            while (time > .04f) { fake.Frame(.04f, game.Tick); time -= .04f; }
+            fake.Frame(time, game.Tick);
+        }
+        Wait(.04f);
+        var driver = FruPartyCombat.Of(game)!;
+        var player = game.World.Party.Player!;
+        player.SetPosition(scenario.Boss.Position);
+        Wait(.04f);
+        var model = driver.Model(player)!;
+        PlayerAction Input(uint id, ushort seq) => new(PlayerActionStep.Resolved,
+            FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, id, scenario.Boss.GameObjectId.Id, SourceSequence: seq);
+        var opener = Input(first, 23);
+        driver.AcceptPlayer(opener);
+        Assert.That(driver.ReleasePlayer(opener), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+        if (first == 16469)
+        {
+            Assert.That(model.Resource("MANA"), Is.EqualTo(7000));
+            Assert.That(player.Proxy!.Mana, Is.EqualTo(7000));
+        }
+        Wait(interval);
+        var next = Input(second, 24);
+        driver.AcceptPlayer(next);
+        var result = driver.ReleasePlayer(next);
+        Assert.That(result, Is.EqualTo(PlayerActionResponseDisposition.Owned), model.Actions(second).First().Availability.ToString());
+        driver.AcceptPlayer(next);
+        Assert.That(driver.ReleasePlayer(next), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        var beforeUnlock = model.Resource("MANA");
+        if (first == 16469) Assert.That(beforeUnlock, Is.EqualTo(7000));
+        Wait(.15f);
+        if (first == 16469)
+        {
+            // The first 200 MP tick at one second falls between acceptance and the second debit.
+            Assert.That(model.Resource("MANA"), Is.EqualTo(beforeUnlock + 200 - 3000));
+            Assert.That(player.Proxy!.Mana, Is.EqualTo(model.Resource("MANA")));
+        }
+        Wait(.95f);
+        var hits = scenario.Damage.Where(e => ReferenceEquals(e.Source?.Actor, player) && ReferenceEquals(e.Target.Actor, scenario.Boss) &&
+            (e.ActionId == first || e.ActionId == second) && e.ActualDelta > 0);
+        Assert.That(hits.Select(e => e.ActionId), Is.EqualTo(new[] { first, second }));
+    }
+
     [Test]
     public void RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits()
     {
@@ -2223,9 +2404,9 @@ public sealed class FruPartyCombatTests
         Assert.That(doses.Select(dose => dose.Seat).Distinct().Count(), Is.EqualTo(8));
         foreach (uint job in new uint[] { 32, 19, 24, 28, 30, 39, 38, 35 })
         {
-            Assert.That(profile.TryStats(job, out var stats), Is.True);
+            Assert.That(CombatGear100.TryStats(job, out var stats), Is.True);
             Assert.That(stats.FoodActiveAtCapture && stats.MedicineActiveAtCapture == false, Is.True);
-            var numeric = FruPartyProfile.Numeric(stats);
+            var numeric = CombatGear100.Numeric(stats);
             var attributes = new CombatHitAttributes(stats.CriticalHit, stats.DirectHit, stats.Determination, stats.SkillSpeed, stats.SpellSpeed);
             var medicine = new CombatMedicineProfile(numeric, attributes, job, stats.MedicineItem);
             var input = new CombatHitInput(CombatHitSettlement.Level100, 1, "direct", 400, 0, 400, [], 1, 0, 0,
@@ -2260,7 +2441,7 @@ public sealed class FruPartyCombatTests
         Assert.That(log.Lines.Count(line => line.Contains("[FruMedicine] MainTank item=49234")), Is.EqualTo(1));
         foreach (var member in game.World.Party.AllMembers().OfType<SimPartyNpc>())
         {
-            Assert.That(FruPartyProfile.Instance.TryStats(member.ClassJob, out var stats), Is.True);
+            Assert.That(CombatGear100.TryStats(member.ClassJob, out var stats), Is.True);
             Assert.That(member.MaxHealth, Is.EqualTo(stats.Hp));
         }
         var landed = scenario.Damage.Where(hit => ReferenceEquals(hit.Target.Actor, scenario.Boss) && hit.ActualDelta > 0).ToArray();
@@ -2289,7 +2470,7 @@ public sealed class FruPartyCombatTests
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, 1079));
         fake.Frame(.04f, game.Tick);
-        var driver = game.EdenParty!;
+        var driver = FruPartyCombat.Of(game)!;
         var player = game.World.Party.Player!;
         var boss = scenario.Boss;
         player.SetPosition(boss.Position);
@@ -2458,6 +2639,93 @@ public sealed class FruPartyCombatTests
             if (loss == "mid-cast") Assert.That(acceptedAi, Does.Contain(34655u), "AI must finish Thunder in Magenta when 3 stacks remained.");
             Assert.That(NativeStacks(3674), Is.Null, "All remaining Subtractive Palette stacks must spend cleanly.");
             Assert.That(boss.Health, Is.LessThan(hpBefore));
+        }
+        finally { DebugBotControl.Enabled = savedBot; }
+    }
+
+    [TestCase((byte)27)]
+    [TestCase((byte)42)]
+    public void OpeningCountdownWithLiveGaugeReadbackCastsAcrossPartyAndDisposesCleanly(byte job)
+    {
+        var fake = FakeGame.Install();
+        fake.BattleCharas.Player.ClassJob = job;
+        fake.BattleCharas.Player.Level = 100;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        int gaugeCallbacks = 0;
+        fake.UserActions.Enabled = true;
+        fake.UserActions.GaugePresented = _ =>
+        {
+            gaugeCallbacks++;
+            Assert.That(FruPartyCombat.Of(game)?.OwnsPlayerJobState, Is.True);
+        };
+
+        var savedBot = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            game.ZoneIn(FruZone.Instance, SessionMode.Local);
+            for (int i = 0; i < 60; i++) fake.Frame(.04f, game.Tick);
+            var scenario = new FruEncounterScenario();
+            game.StartScenario(scenario.CreateRun(42960674));
+            fake.Frame(.04f, game.Tick);
+
+            Assert.That(game.LastRun?.OpeningCountdownDue, Is.EqualTo(15f).Within(.05f));
+            var driver = FruPartyCombat.Of(game)!;
+            Assert.That(driver.OwnsPlayerJobState, Is.True);
+
+            ushort seq = 500;
+            var acceptedPlayerInputs = new List<uint>();
+            var actingPartyMembers = new HashSet<uint>();
+            driver.ObserveSettlement = r =>
+            {
+                if (r.State == "applied") actingPartyMembers.Add(r.SourceEntityId);
+            };
+            driver.RequestPlayerInput = (action, actor, target, cast) =>
+            {
+                acceptedPlayerInputs.Add(action);
+                var aiInput = new PlayerAction(cast > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
+                    FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, action, target.GameObjectId.Id, cast, ++seq);
+                driver.AcceptPlayer(aiInput);
+                void Complete()
+                {
+                    var resolved = aiInput with { Step = PlayerActionStep.Resolved };
+                    driver.ReleasePlayer(resolved);
+                    ((FakeUserActions)Natives.UserActions).Act(resolved);
+                }
+                if (cast > 0) game.Events.AddUnowned(cast, Complete); else Complete();
+                return true;
+            };
+            driver.RequestPlayerField = (action, actor, point, cast) =>
+            {
+                acceptedPlayerInputs.Add(action);
+                var currentSeq = ++seq;
+                if (Natives.PlayerInput is FakeLocalPlayerInput local) local.AcceptedGroundAction = (currentSeq, action, point);
+                var aiInput = new PlayerAction(PlayerActionStep.Resolved,
+                    FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, action, CombatPlannedNativeInput.GroundTarget, cast, currentSeq, point);
+                driver.AcceptPlayer(aiInput);
+                driver.ReleasePlayer(aiInput);
+                ((FakeUserActions)Natives.UserActions).Act(aiInput);
+                return true;
+            };
+
+            while (game.Events.Elapsed < 14.8f) fake.Frame(.04f, game.Tick);
+            Assert.That(scenario.PartyPreparation, Is.True);
+            Assert.That(scenario.DamageTargets, Is.Empty);
+            Assert.That(scenario.CountdownTarget?.Health, Is.EqualTo(scenario.CountdownTarget?.MaxHealth));
+
+            while (game.Events.Elapsed < 22f) fake.Frame(.04f, game.Tick);
+            Assert.That(gaugeCallbacks, Is.Positive);
+            Assert.That(scenario.PartyPreparation, Is.False);
+            var boss = scenario.DamageTargets.Single(e => e.BNpcBaseId == (uint)EdenActor.Fatebreaker);
+            Assert.That(boss.Health, Is.LessThan(boss.MaxHealth));
+            Assert.That(acceptedPlayerInputs, Is.Not.Empty);
+            Assert.That(actingPartyMembers, Does.Contain(game.Player!.EntityId));
+            Assert.That(actingPartyMembers.Count, Is.GreaterThanOrEqualTo(7));
+
+            game.Leave();
+            fake.Frame(.04f, game.Tick);
         }
         finally { DebugBotControl.Enabled = savedBot; }
     }

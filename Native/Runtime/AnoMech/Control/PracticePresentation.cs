@@ -14,11 +14,14 @@ internal sealed class PracticePresentation : IDisposable
     private readonly Game game;
     private readonly PracticeOutfit local = new();
     private readonly PartyAliasDisplay partyAlias = new();
+    private readonly PartyEnmityDisplay partyEnmity = new();
     private bool finished;
     private ScenarioSession? previousStay;
     private long retryAfter;
     private string alias = "冒险者";
-    public string Alias => game.Mode == SessionMode.Local && game.Zone != null ? alias : "";
+    private string shownAlias = "";
+    public string Alias => Plugin.Multiplayer is { InSession: true } room ? room.OwnRoomName :
+        game.Mode == SessionMode.Local && game.Zone != null ? alias : "";
     public bool Outfit { get; private set; }
     public string Status { get; private set; } = "";
 
@@ -36,14 +39,21 @@ internal sealed class PracticePresentation : IDisposable
     {
         if (Alias.Length == 0 || Plugin.ObjectTable.LocalPlayer is not { } player) return;
         foreach (var plate in handlers)
-            if (plate.GameObjectId == player.GameObjectId) plate.Name = Alias;
+            if (plate.GameObjectId == player.GameObjectId)
+            {
+                plate.Name = Alias;
+                plate.RemoveFreeCompanyTag();
+            }
     }
+
+    internal static bool IsValidAlias(string name) => name.Length is > 0 and <= 31 && Encoding.UTF8.GetByteCount(name) <= 31 &&
+        name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '\'' or '·');
 
     internal static string NormalizeAlias(string? value)
     {
         var name = (value ?? "").Trim();
         if (name.Length == 0) name = "冒险者";
-        if (Encoding.UTF8.GetByteCount(name) > 31 || name.Any(c => !(char.IsLetterOrDigit(c) || c is ' ' or '-' or '\'' or '·')))
+        if (!IsValidAlias(name))
             throw new ArgumentException("练习名限 31 个 UTF-8 字节，可用汉字、字母、数字、空格和间隔符。");
         return name;
     }
@@ -86,11 +96,18 @@ internal sealed class PracticePresentation : IDisposable
 
     public void Tick()
     {
+        partyEnmity.Tick(game, finished);
+        var current = Alias;
+        if (shownAlias != current)
+        {
+            shownAlias = current;
+            Plugin.NamePlates.RequestRedraw();
+        }
         if (Environment.TickCount64 < retryAfter) return;
         try
         {
             var ended = game.LastRun is { Ended: true } last && !ReferenceEquals(last, previousStay);
-            Status = local.Update(Outfit && !finished && !ended && Alias.Length > 0 && game.ZoneReady);
+            Status = local.Update(Outfit && game.Mode == SessionMode.Local && !finished && !ended && game.Zone != null && game.ZoneReady);
         }
         catch (Exception e)
         {
@@ -115,6 +132,6 @@ internal sealed class PracticePresentation : IDisposable
         game.RunStarted -= Start;
         Plugin.NamePlates.OnNamePlateUpdate -= Nameplates;
         try { Leave(); }
-        finally { partyAlias.Dispose(); }
+        finally { partyEnmity.Dispose(); partyAlias.Dispose(); }
     }
 }

@@ -9,8 +9,8 @@ namespace AnoMech.Core.Combat;
 
 public sealed partial class CombatJobModelBridge
 {
-    internal const string EdenSheltron = "fru-100-holy-sheltron-v1";
-    private string? EdenSheltronProfile { get; }
+    internal const string HolySheltron100 = "fru-100-holy-sheltron-v1";
+    private string? SheltronProfile100 { get; }
     private sealed record HealingPayloadInput(CombatHealingPayloadRule Rule,CombatActorToken Target,string Instance);
     private readonly List<CombatHealingPayloadRule> healingPayloadRules=[];
     private readonly Dictionary<string,HealingPayloadInput> healingPayloadInputs=[];
@@ -19,7 +19,7 @@ public sealed partial class CombatJobModelBridge
     private readonly HashSet<(string Instance,ushort Status)> refusedHealingPayloadStatuses=[];
     public string? HealingPayloadReason{get;private set;}
     public IReadOnlyList<CombatHealingPayloadRule> HealingPayloadRules=>healingPayloadRules;
-    private void InitializeHealingPayloadBindings()=>healingPayloadRules.AddRange(new CombatHealingPayloadRules(dispatch(new{op="healingPayloadCatalog",edenSheltronProfile=EdenSheltronProfile,dsrShakeProfile=DsrShakeProfile})).Rules.Where(r=>r.Job==job&&profile.Level>=r.MinimumLevel));
+    private void InitializeHealingPayloadBindings()=>healingPayloadRules.AddRange(new CombatHealingPayloadRules(dispatch(new{op="healingPayloadCatalog",edenSheltronProfile=SheltronProfile100,dsrShakeProfile=DsrShakeProfile})).Rules.Where(r=>r.Job==job&&profile.Level>=r.MinimumLevel));
     private object? PrepareHealingPayload(CombatJobModelAction skill,string sequence,bool healing,IReadOnlyList<CombatActorToken> targets)
     {
         var rule=healingPayloadRules.SingleOrDefault(r=>r.ActionId==skill.ActionId);if(rule==null)return null;

@@ -25,6 +25,7 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     private readonly FakeCharacter?[] slots = new FakeCharacter?[SlotCount];
     private readonly Dictionary<uint, (uint Caster, uint ActionId)> effects = new();
     private readonly HashSet<int> reserved = [];
+    internal List<(uint Source, uint Target, uint Action, uint Amount, byte Flags)> DirectDamageText { get; } = [];
     internal List<(uint Source,ActionEffectData Effect)> ActionEffects {get;}=[];
     private readonly List<(int Slot, FakeCharacter Actor, int Frames)> arriving = [];
     private readonly Random arrivals = new(17);

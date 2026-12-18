@@ -213,6 +213,8 @@ namespace Moniqi.Desktop
             {
                 ExtractZipSafely(dotnetZip, temp, overwrite: true);
                 ExtractZipSafely(desktopZip, temp, overwrite: true);
+                // The runtime manifest includes this locally generated marker, not shipped in either archive.
+                File.WriteAllText(Path.Combine(temp, "version"), runtimeVer, new UTF8Encoding(false));
                 using (var md5 = MD5.Create())
                 {
                     foreach (var pair in expectedHashes)
@@ -230,7 +232,6 @@ namespace Moniqi.Desktop
                     }
                 }
                 File.WriteAllText(Path.Combine(temp, "hashes-" + runtimeVer + ".json"), hashesJson, new UTF8Encoding(false));
-                File.WriteAllText(Path.Combine(temp, "version"), runtimeVer, new UTF8Encoding(false));
             });
         }
 

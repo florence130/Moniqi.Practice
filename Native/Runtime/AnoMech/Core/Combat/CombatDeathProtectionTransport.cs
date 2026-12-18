@@ -5,6 +5,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
 {
  public double CombatWorldTime=>world.Events.Elapsed;
  private sealed record DeathBinding(string Instance,CombatEffectLeaseIdentity Lease,ICombatEffectOwnership Native,CombatDeathProtectionRule Rule,SimCharacter? BoundActor,Func<CombatDeathProtectionState> State,Func<uint,uint,uint,CombatLethalProtectionApplicability,JsonElement> Preview,Action<CombatDeathDamageQuote,uint,Guid> Damage,Action<CombatConfirmedHealing> Healing,Action Retired,Action<string> Failed);
+ private readonly HashSet<CombatEffectLeaseIdentity> superbolideCosts=[];
  private readonly Dictionary<CombatActorToken,DeathBinding> deathBindings=[];
  private readonly Dictionary<CombatActorToken,string> deathFailures=[];
  private readonly Dictionary<(Guid Execution,CombatActorToken Target),CombatConfirmedHealing> confirmedHealing=[];
@@ -33,7 +34,9 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
   if(!binding.Native.BeginEffectMutation(binding.Lease,out var reason))throw new InvalidOperationException("Death effect mutation lost its lease: "+reason);
   try{
   foreach(var sid in rule.Statuses)RemovePeriodicStatus(owner,owner,sid);
-  if(!AddPeriodicStatus(owner,owner,state.StatusId,(float)state.Remaining))throw new InvalidOperationException("Original death status could not attach");FlushDeathProtectionStatus(owner,state.StatusId);
+  if(!AddPeriodicStatus(owner,owner,state.StatusId,(float)state.Remaining))throw new InvalidOperationException("Original death status could not attach");
+  if(rule.CapHealthAtHalf && superbolideCosts.Add(binding.Lease)) Get(owner).Actor.ApplySuperbolideCost();
+  FlushDeathProtectionStatus(owner,state.StatusId);
   }catch(Exception error){FailDeathBinding(owner,binding,error.Message);throw;}
  }
  public void FlushDeathProtectionStatus(CombatActorToken owner,ushort status){var binding=Get(owner);binding.Actor.FlushPendingStatuses();if(binding.Proxy is not ICombatStatusReadback reader||reader.ReadCombatStatuses() is not{} rows||rows.Count(r=>r.StatusId==status&&r.SourceEntityId==owner.EntityId)!=1)throw new InvalidOperationException("Death status native provider readback failed");}
@@ -57,13 +60,15 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
    !periodicStatuses.TryGetValue((owner,owner,s.StatusId),out var status)||!status.IsActive||!ReferenceEquals(actor.Actor.FindStatus(s.StatusId,actor.Actor.GameObjectId),status)||rows.Count(r=>r.StatusId==s.StatusId&&r.SourceEntityId==owner.EntityId)!=1)
    throw new InvalidOperationException("Death protection lost its current confirmed native status/provider/revision");
  }
+ internal bool HasDeathProtection(SimCharacter actor) => deathBindings.Count != 0 && TryBind(actor,out var token) && deathBindings.ContainsKey(token!);
  public bool TryPrepareIncomingPrevention(CombatActorToken target,uint beforeShield,CombatLethalProtectionApplicability applicability,out CombatDeathDamageQuote? quote,out string reason)
  {if(ResurrectionImmune(target))return TryPrepareResurrectionPrevention(target,beforeShield,applicability,out quote,out reason);quote=null;reason="No owned pre-shield immunity is active";return !deathBindings.TryGetValue(target,out var binding)||binding.Rule.Mode!="immune"||TryPrepareDeathDamage(target,beforeShield,applicability,out quote,out reason);}
  public bool TryPrepareDeathDamage(CombatActorToken target,uint amount,CombatLethalProtectionApplicability applicability,out CombatDeathDamageQuote? quote,out string reason)
  {
   if(ResurrectionImmune(target))return TryPrepareResurrectionPrevention(target,amount,applicability,out quote,out reason);
   quote=null;reason="No owned death protection is active";if(!deathBindings.TryGetValue(target,out var binding))return true;
-  try{CheckDeathStatus(target,binding);if(binding.Rule.Mode=="immune"&&applicability==CombatLethalProtectionApplicability.Unknown){reason="Active immunity requires reviewed attack applicability before shields or HP";return false;}if(applicability==CombatLethalProtectionApplicability.Unknown&&TryRead(target,out var nonlethal,out _)&&nonlethal!=null&&amount<nonlethal.Health){reason="Nonlethal damage does not require a floor decision";return true;}if(applicability==CombatLethalProtectionApplicability.Unknown){reason="Active death protection requires reviewed attack applicability";return false;}
+  try{if(!deathFailures.ContainsKey(target) && binding.State().Remaining<=0)return true;
+   CheckDeathStatus(target,binding);if(binding.Rule.Mode=="immune"&&applicability==CombatLethalProtectionApplicability.Unknown){reason="Active immunity requires reviewed attack applicability before shields or HP";return false;}if(applicability==CombatLethalProtectionApplicability.Unknown&&TryRead(target,out var nonlethal,out _)&&nonlethal!=null&&amount<nonlethal.Health){reason="Nonlethal damage does not require a floor decision";return true;}if(applicability==CombatLethalProtectionApplicability.Unknown){reason="Active death protection requires reviewed attack applicability";return false;}
    if(applicability==CombatLethalProtectionApplicability.Bypass){reason="Explicit reviewed bypass retains ordinary damage/KO semantics";return true;}
    if(!TryRead(target,out var actor,out _)||actor is not{Alive:true})throw new InvalidOperationException("Death protection recipient is stale or dead");
    var p=binding.Preview(actor.Health,actor.MaxHealth,amount,applicability);quote=new(target,binding.State(),actor.Health,actor.MaxHealth,amount,p.GetProperty("healthAfter").GetUInt32(),p.Clone(),p.TryGetProperty("immune",out var immune)&&immune.GetBoolean());reason="Source-owned damage floor quoted";return true;
@@ -81,11 +86,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
   var key=(result.ExecutionId,target);if(confirmedHealing.TryGetValue(key,out var old)){if(old.Source!=source||old.ActionId!=result.ActionId||old.Nominal!=result.NominalAmount||old.HealthBefore!=result.HealthBefore||old.HealthAfter!=result.HealthAfter||old.GlobalSequence!=result.GlobalSequence)throw new InvalidOperationException("Confirmed healing receipt changed its payload");return;}
   if(!Ready||result.State!="applied"||result.ExecutionId==Guid.Empty||result.NominalAmount<result.AppliedDelta||result.HealthBefore>result.HealthAfter||result.HealthAfter-result.HealthBefore!=result.AppliedDelta||result.GlobalSequence==0&&!result.ResponseEmissionStarted&&result.ParentGlobalSequence==0||confirmedHealing.Count>=16384||!TryRead(source,out _,out _)||!TryRead(target,out var recipient,out _)||recipient is not{Alive:true,Hostile:false}||recipient.Health!=result.HealthAfter)throw new InvalidOperationException("Healing feedback requires final owned native HP readback and a real direct/periodic/derived receipt");
   var receipt=new CombatConfirmedHealing(Guid.NewGuid(),result.ExecutionId,source,target,result.ActionId,result.GlobalSequence,result.ParentGlobalSequence,result.NominalAmount,result.AppliedDelta,result.HealthBefore,result.HealthAfter,world.Events.Elapsed,result.FormulaRevision==CombatAbsoluteHealingRules.Profile&&result.CalculationSteps?.TryGetValue("applicationMaxHealth",out var requested)==true?checked((uint)requested):0);confirmedHealing.Add(key,receipt);
-  // Eden credits only Walking Dead. A heal can arrive after the native Living Dead
-  // status expires but before its owner advances and retires the lease on this frame.
-  if (deathBindings.TryGetValue(target, out var binding) &&
-      (!EdenPartyBarriers || binding.State().Phase == "walking") &&
-      !(binding.Rule.Mode is "floor" or "immune" && AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true }))
+  // Only Walking Dead can credit a heal. Its native status can expire before the next source advance.
+  if (deathBindings.TryGetValue(target, out var binding) && binding.State() is { Phase: "walking", Remaining: > 0 })
   {
    CheckDeathStatus(target,binding);
    try { binding.Healing(receipt); } catch(Exception error) { FailDeathBinding(target,binding,error.Message); throw; }
@@ -107,7 +109,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
    b.Actor.FlushPendingStatuses();
    if(read.ReadCombatStatuses() is not{} after||after.Any(s=>binding.Rule.Statuses.Contains(s.StatusId)))throw new InvalidOperationException("Effect retirement did not read back absent");
    if(!binding.Native.ReleaseEffectOwnership(binding.Lease,out var released))throw new InvalidOperationException(released);
-   deathBindings.Remove(owner);b.Actor.UnregisterLifeCleanup(binding);binding.BoundActor?.UnregisterLifeCleanup(binding);binding.Retired();
+   deathBindings.Remove(owner);superbolideCosts.Remove(binding.Lease);b.Actor.UnregisterLifeCleanup(binding);binding.BoundActor?.UnregisterLifeCleanup(binding);binding.Retired();
   }catch(Exception error){FailDeathBinding(owner,binding,error.Message);throw;}
 
  }

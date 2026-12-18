@@ -1,4 +1,4 @@
-﻿using AnoMech.Core.Combat;
+using AnoMech.Core.Combat;
 namespace AnoMech.Tests;
 public sealed class CombatShieldLedgerTests
 {
@@ -18,6 +18,22 @@ public sealed class CombatShieldLedgerTests
         Assert.That(ledger.Snapshot(actor).Single().Key,Is.EqualTo(other));Assert.That(ledger.Snapshot(actor).Single().RemainingHp,Is.EqualTo(50));
         Assert.That(ledger.Consume(id,preview),Is.EqualTo(result));Assert.That(ledger.Consume(Guid.NewGuid(),preview).State,Is.EqualTo("rejected"));
     }
+    [Test]
+    public void EmptyReconciliationKeepsUncertainExecutionsRetired()
+    {
+        Add(key);
+        var quote = Quote(actor, 25, key);
+        var execution = Guid.NewGuid();
+        ledger.Consume(execution, quote);
+        ledger.MarkUncertain(execution, quote);
+        Assert.That(ledger.RecoverEmpty(actor), Is.False);
+        Assert.That(ledger.Dispel(key), Is.True);
+        Assert.That(ledger.RecoverEmpty(actor), Is.True);
+        Assert.That(ledger.Consume(execution, quote).State, Is.EqualTo("uncertain"));
+        Add(key);
+        Assert.That(ledger.Consume(Guid.NewGuid(), Quote(actor, 25, key)).Absorbed, Is.EqualTo(25));
+    }
+
     [Test] public void ActorRevisionsAllowIndependentPreflightQuotesInOneBatch()
     {
         var second=actor with{InstanceId=Guid.NewGuid(),EntityId=2};var other=key with{Target=second};Add(key);Add(other);
@@ -82,5 +98,21 @@ public sealed class CombatShieldLedgerTests
         Assert.That(ledger.Consume(Guid.NewGuid(),next).State,Is.EqualTo("rejected"));
         ledger.Reset(world,2);var empty=actor with{Generation=2};Assert.That(Quote(empty,50).RemainingDamage,Is.EqualTo(50));
         ledger.Expire(2);Assert.Throws<ArgumentOutOfRangeException>(()=>ledger.Expire(1));
+    }
+    [Test] public void ApplicationTimeAndOrderSurviveConsumptionAndRefresh()
+    {
+        var later=key with{SourceInstanceId=Guid.NewGuid()};Add(key,100,1,11);Add(later,200,2,12);
+        var rows=ledger.Snapshot(actor);
+        Assert.That(rows.Select(row=>row.Key),Is.EqualTo(new[]{key,later}));
+        Assert.That(rows.Select(row=>row.AppliedAt),Is.EqualTo(new[]{1d,2d}));
+        Assert.That(rows[0].ApplicationOrder,Is.LessThan(rows[1].ApplicationOrder));
+        var quote=ledger.Preview(actor,150,3,new(true,new[]{key,later},"fixture complete census"),new[]{key,later},"fixture supplied order",out var reason);
+        Assert.That(quote,Is.Not.Null,reason);ledger.Consume(Guid.NewGuid(),quote!);
+        var remaining=ledger.Snapshot(actor).Single();
+        Assert.That(remaining.Key,Is.EqualTo(later));Assert.That(remaining.AppliedAt,Is.EqualTo(2));
+        Assert.That(ledger.Register(later,200,4,15,CombatShieldReplacement.ReplaceSameKey,"refresh"),Is.True);
+        var refreshed=ledger.Snapshot(actor).Single();
+        Assert.That(refreshed.AppliedAt,Is.EqualTo(4));
+        Assert.That(refreshed.ApplicationOrder,Is.GreaterThan(rows[1].ApplicationOrder));
     }
 }

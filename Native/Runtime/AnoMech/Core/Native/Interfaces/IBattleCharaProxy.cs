@@ -68,6 +68,9 @@ public interface IBattleCharaProxy
     // which the client then applies (damage flytext), and sets its HP.
     void ReceiveEffectResult(uint globalSequence, byte targetIndex, uint health);
 
+    // Presentation only. The source already played the action and the target HP is settled.
+    void ShowDirectDamage(IBattleCharaProxy target, uint action, uint amount, byte flags);
+
     // The server's ActorControl packet for this actor, through the client's own dispatcher.
     void ActorControl(uint category, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0, uint arg5 = 0, uint arg6 = 0, uint arg7 = 0, uint arg8 = 0);
 

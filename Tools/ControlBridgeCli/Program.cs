@@ -18,6 +18,9 @@ public static class ControlCli
         string? expectedRuntime = null;
         string? selectedDuty = null;
         int? selectedSeed = null;
+        int[]? partyJobs = null;
+        int partner = -1;
+        bool readParty = false;
         string supportTarget = "";
         int selectedRole = -1;
         int practiceLevel=90;
@@ -30,6 +33,12 @@ public static class ControlCli
             {
                 switch (args[i])
                 {
+                    case "--party": operation = "status"; readParty = true; break;
+                    case "--set-party":
+                        operation = "setPartySetup";
+                        partyJobs = args[++i].Split(',').Select(id => int.Parse(id, CultureInfo.InvariantCulture)).ToArray();
+                        partner = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                        break;
                     case "--pipe": pipeName = args[++i]; break;
                     case "--expect-runtime": expectedRuntime = Guid.Parse(args[++i]).ToString("D"); break;
                     case "--duty": selectedDuty = args[++i]; break;
@@ -97,9 +106,9 @@ public static class ControlCli
             ControlCommand? command = null;
             if (selectedSeed != null && operation is not ("start" or "jump" or "restart"))
                 throw new ArgumentException("--seed requires start, jump or restart.");
-            if(selectedDuty != null && (operation is not ("start" or "jump" or "restart") ||
+            if(selectedDuty != null && (operation is not ("start" or "jump" or "restart" or "setPartySetup") ||
                 string.IsNullOrWhiteSpace(selectedDuty) || selectedDuty.Length > 128))
-                throw new ArgumentException("--duty requires start, jump or restart and a nonempty duty ID of at most128 characters.");
+                throw new ArgumentException("--duty requires start, jump, restart or set-party and a nonempty duty ID of at most 128 characters.");
             if(practiceLevel!=90&&operation!="setPracticeJob")throw new ArgumentException("A practice level requires a practice job selection.");
             if(supportTarget.Length>0&&operation!="validatePracticeJobSupport")throw new ArgumentException("A support target requires a support action.");
             if(operation=="equipPracticeGearset")
@@ -157,10 +166,24 @@ public static class ControlCli
             if (expectedRuntime != null && !string.Equals(expectedRuntime, hello.snapshot.runtimeId, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The runtime changed; no command was submitted.");
             var session = hello.session;
+            if (operation == "setPartySetup")
+            {
+                var setup = await Exchange(pipe, new() { requestId = Guid.NewGuid().ToString("D"), session = session,
+                    operation = "status", queryCommandId = ControlContract.FormationFeature }, session, timeout.Token);
+                if (!setup.ok || expectedRuntime == null || setup.snapshot.runtimeId != expectedRuntime ||
+                    setup.snapshot.state != "ready" || selectedDuty == null || setup.snapshot.dutyId != selectedDuty ||
+                    setup.snapshot.generation != hello.snapshot.generation || setup.snapshot.partySetup is not { Length: 8 } seats ||
+                    partyJobs is not { Length: 8 } || partner is < -2 or > 7 || seats.Count(s => s.player) != 1 ||
+                    seats.Where((seat, i) => !seat.choices.Contains(partyJobs[i])).Any())
+                    throw new InvalidOperationException("The requested formation does not match this ready arena.");
+                int index = Array.FindIndex(seats, s => s.player);
+                command = new() { action = operation, dutyId = selectedDuty, playerJob = seats[index].job,
+                    role = index, partyJobs = partyJobs, dancePartnerSeat = partner };
+            }
             if (command == null)
             {
                 var response = await Exchange(pipe, new() { requestId = Guid.NewGuid().ToString("D"), session = session,
-                    operation = operation, queryCommandId = operation == "receipt" ? value! : "" }, session, timeout.Token);
+                    operation = operation, queryCommandId = operation == "receipt" ? value! : readParty ? ControlContract.FormationFeature : "" }, session, timeout.Token);
                 Print(response);
                 return response.ok ? 0 : 2;
             }

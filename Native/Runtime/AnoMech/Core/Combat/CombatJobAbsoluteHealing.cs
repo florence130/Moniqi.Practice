@@ -50,7 +50,7 @@ public sealed partial class CombatJobModelBridge
         try
         {
             started=true;
-            response=transport.Emit(source,new(rule.ActionId,ActionType.Action,0,(ushort)rule.ActionId,0,0,actor.Rotation,actor.Position,
+            response=EmitInputEffect(origin, source,new(rule.ActionId,ActionType.Action,0,(ushort)rule.ActionId,0,0,actor.Rotation,actor.Position,
                 AnimationTarget:new GameObjectId{Id=input.Target.GameObjectId},
                 Targets:[new(new GameObjectId{Id=input.Target.GameObjectId},[ActionEffectEntry.Healing(amount),ActionEffectEntry.ActionMarker(rule.ActionId)])],
                 SourceSequence:NativeSequence(emitted,false)));

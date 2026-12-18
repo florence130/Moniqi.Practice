@@ -53,7 +53,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
     public CombatNativeLayeredBarrierPlan? PrepareLayeredBarrier(CombatActorToken source,CombatActorToken target,string job,uint action,int level,
         uint amount,int stacks,double remaining,Guid execution,CombatConfirmedShieldBreak? renewal,out string reason)
     {
-        reason="A current owned pure-potency layered barrier and empty exact shield census are required.";
+        reason="A current owned pure-potency layered barrier and compatible exact shield census are required.";
         var rule=CombatLayeredBarrierRules.Embedded.Find(job,action,level);
         if(rule==null||execution==Guid.Empty||amount==0||stacks is <0 or >5||!double.IsFinite(remaining)||remaining is <=0 or >15.001||
             !ShieldReady(out reason)||layeredPlans.Count>=8192||!TryRead(source,out var from,out _)||from is not{Alive:true,PartyMember:true}||
@@ -62,7 +62,9 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
         if(renewal!=null&&(!confirmedShieldReceipts.TryGetValue(renewal.ReceiptId,out var proof)||proof!=renewal||
             renewal.Source!=source||renewal.Target!=target||renewal.StatusId!=rule.Status||layeredRenewalReceipts.Contains(renewal.ReceiptId)))
         {reason="Replenishment requires an unused exact native-confirmed depletion receipt.";return null;}
-        if(!TryPrepareShield(target,0,0,out var census,out reason))return null;
+        var balance=TankSupplementBalance(target);
+        if(amount>uint.MaxValue-balance){reason="The combined barrier amount exceeds the exact ledger range.";return null;}
+        if(!TryPrepareShield(target,balance,0,out var census,out reason))return null;
         var plan=new CombatNativeLayeredBarrierPlan(source,target,rule,execution,amount,stacks,world.Events.Elapsed+remaining,census!,renewal);
         layeredPlans.Add(plan);return plan;
     }
@@ -91,7 +93,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
             var status=actor.AddStatus(plan.Rule.Status,duration,1,true,source);
             if(status==null||status.Slot<0||status.Hidden)throw new InvalidOperationException("Layered barrier native status slot unavailable.");
             var tracked=new ExactShield(plan.Source,plan.Target,plan.Execution,key,status,status.Revision,plan.Expires);
-            shieldOwners.Add(plan.Target,[tracked]);
+            if(!shieldOwners.TryGetValue(plan.Target,out var layers))shieldOwners.Add(plan.Target,layers=[]);
+            layers.Add(tracked);
             var counterKey=(plan.Source,plan.Target,plan.Rule.CounterStatus);
             if(layeredCounters.Remove(counterKey,out var previous)&&previous.Status.IsActive)previous.Status.Despawn();
             if(plan.Stacks>0)
@@ -101,7 +104,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
                 layeredCounters.Add(counterKey,new(plan.Execution,counter));
             }
             actor.SetExactShieldDisplay(this,()=>ExactShieldHp(plan.Target));actor.RefreshExactShieldDisplay(this);
-            if(!Census(plan.Target,[tracked],out why)||!LayeredCounterCurrent(plan.Source,plan.Target,plan.Rule.CounterStatus,plan.Stacks))
+            if(!Census(plan.Target,layers,out why)||!LayeredCounterCurrent(plan.Source,plan.Target,plan.Rule.CounterStatus,plan.Stacks))
                 throw new InvalidOperationException("Layer/counter native readback did not match the exact source grant: "+why);
             var result=new CombatLayeredBarrierCommit("registered",plan.Amount,plan.Stacks,"Exact source layer registered; original source timer owns its remaining duration.");
             layeredResults.Add(plan,result);return result;

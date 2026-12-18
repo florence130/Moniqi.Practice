@@ -48,9 +48,19 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     private readonly List<SimStatus> fallMarks = [];
     private readonly HashSet<SimCharacter> boundTargets = [];
     private static readonly float[] BleedTickPhase = [.44f, .35f, .44f, .53f, 1.13f, .48f, 1.0f, .44f];
+    private const float HideUtopianSkyAt = 35.58f;
     private const float ReturnAfterUtopianSky = 80.9f;
-    private readonly float returnsAt;
+    private readonly float started, returnsAt;
+    internal (double TargetableFor, double HiddenFor)? NextIntermission(SimEnemy target)
+    {
+        if (disposed || !ReferenceEquals(target, boss) || !boss.Targetable) return null;
+        float elapsed = world.Events.Elapsed - started;
+        return elapsed < HideUtopianSkyAt ? (HideUtopianSkyAt - elapsed, ReturnAfterUtopianSky - HideUtopianSkyAt) : null;
+    }
     internal double? TimeUntilReturn => !disposed && !boss.Targetable && returnsAt > world.Events.Elapsed ? returnsAt - world.Events.Elapsed : null;
+    private SimEnemy? towerBlastburn;
+    internal float? TimeUntilTowerBlastburn => !disposed && towerBlastburn is { IsActive: true, IsCasting: true, CastActionId: 40130 } helper
+        ? helper.CastTotalSeconds * (1 - helper.CastProgress) : null;
     private int boundStacksResolved;
     private bool disposed;
     internal FruDamageReceipts Receipts { get; }
@@ -59,7 +69,8 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     internal FruFatebreakerSequence(SimWorld world, SimEnemy boss, FruEncounterRules rules, Func<SimCharacter?> currentAggro, bool moveParty = false)
     {
         this.world = world;
-        returnsAt = world.Events.Elapsed + ReturnAfterUtopianSky;
+        started = world.Events.Elapsed;
+        returnsAt = started + ReturnAfterUtopianSky;
         this.boss = boss;
         this.rules = rules;
         Receipts = new(world, rules);
@@ -175,6 +186,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         caster.Cast(new EnemyAction(strike) { Area = Lane(5), Effects = [Damage()] });
         var helper = actors.Helper(caster.Placement(), towersUp ? 9707u : 9708u);
         helper.Cast(new EnemyAction(follow) { Area = Lane(fireSword ? 25 : 10), Effects = fireSword ? [new BlastburnTargets()] : [Damage()] });
+        if (towersUp && fireSword) towerBlastburn = helper;
     }
 
     // The fire follow-up pushes sideways. It has no damage event in the tower records.
@@ -397,7 +409,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
                 else if (status.DamageOrigin is { } origin)
                     origin.ApplyTick(world, status, ordinal, damage, DamageKind.Magic, "持续伤害");
                 else
-                    world.Fail("Burnished Glory lost its confirmed status application.", freeze: true);
+                    world.ReportUnconfirmedHit(40170, member, "Burnished Glory lost its confirmed status application");
             });
         }
     }

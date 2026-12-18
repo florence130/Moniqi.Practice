@@ -65,6 +65,7 @@ public sealed partial class MultiplayerManager
     private void StopDebugBotReplay()
     {
         if (debugBotReplayStarted) DiagnosticLog.Info("[Multiplayer] Peer: stopping debug-bot replay.");
+        ClearSeatWalk();
         DebugBotControl.Enabled = false;
         pendingGenericReplayState = null;
         debugShadowStateGeneric = null;

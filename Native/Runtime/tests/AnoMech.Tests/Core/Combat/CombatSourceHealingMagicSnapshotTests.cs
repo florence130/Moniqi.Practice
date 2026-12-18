@@ -79,7 +79,7 @@ public sealed class CombatSourceHealingMagicSnapshotTests
     [TestCase((ushort)317, true)]
     public void OwnedLevel100FairyBonusEndsAtZeroWithTheSameProviderCheck(ushort status, bool wrongSource)
     {
-        var owned = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true) { EdenPartyBarriers = true };
+        var owned = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true) { JobSync = CombatJobSync.Level100Item735V1 };
         Assert.That(owned.TryBind(caster, out var recipient), Is.True);
         Gain(.007217407f, status);
         var native = fake.BattleCharas.Find(source.EntityId)!;

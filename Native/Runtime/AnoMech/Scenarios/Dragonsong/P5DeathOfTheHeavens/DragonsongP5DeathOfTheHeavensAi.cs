@@ -162,16 +162,24 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         // group splits damage with them while a distant meteor survives the last cast.
         var closeAttackers = world.Party.ActiveMembers().Where(member => member.IsAlive() &&
             member is not SimPartyNpc { AiEnabled: false } && DragonsongPartyCombat.MeleeOrTank(member)).ToArray();
-        double UncoveredHealth(SimEnemy meteor) => (double)meteor.Health /
-            (1 + closeAttackers.Count(member => DragonsongPartyCombat.InMelee(member, meteor)));
-        var finalGcd = TimeToDetonation(world) is > 0f and <= 3f;
+        double Share(SimEnemy meteor, int extra) => (double)meteor.Health /
+            (1 + extra + closeAttackers.Count(member => DragonsongPartyCombat.InMelee(member, meteor)));
+        double UncoveredHealth(SimEnemy meteor) => Share(meteor, 0);
+        var remaining = TimeToDetonation(world);
+        var finalGcd = remaining is > 0f and <= 3f;
+        var flankAttacker = remaining is > 0 and <= 5 ? DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) : null;
+        var flank = flankAttacker == null || world.Party.IsUsingLimitBreak(flankAttacker) ? null : available
+            .Where(e => !InLine(e) && Vector3.Distance(flankAttacker.Position, e.Position) <= 15)
+            .OrderByDescending(UncoveredHealth).FirstOrDefault();
+        var coverOpposite = flank != null && (ReferenceEquals(source, world.Party.GetByJobSeat(PartyRole.CasterDps)) ||
+            ReferenceEquals(source, world.Party.GetByJobSeat(PartyRole.RegenHealer)));
+        double Priority(SimEnemy e) => coverOpposite ? Share(e, e == flank ? 1 : 0)
+            : finalGcd ? e.Health : UncoveredHealth(e);
         // The bard ends its line LB on the rim. Clean its own flank while the central casters
         // keep the high-HP meteor and the melee pair already on the opposite side.
-        if (TimeToDetonation(world) is > 0 and <= 5 && ReferenceEquals(source, world.Party.GetByJobSeat(PartyRole.PhysRangedDps)) &&
-            available.Where(e => !InLine(e) && Distance(e) <= 15).OrderByDescending(UncoveredHealth).FirstOrDefault() is { } flank)
-            return flank;
+        if (flank != null && ReferenceEquals(source, flankAttacker)) return flank;
         return available.OrderBy(e => Distance(e) > 24 + e.HitboxRadius)
-            .ThenByDescending(InLine).ThenByDescending(e => finalGcd ? e.Health : UncoveredHealth(e)).ThenBy(Distance).First();
+            .ThenByDescending(InLine).ThenByDescending(Priority).ThenBy(Distance).First();
     }
 
     private static Shot? FindShot(SimCharacter bot, SimEnemy[] meteors, uint action)

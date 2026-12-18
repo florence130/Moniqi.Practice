@@ -17,13 +17,14 @@ public sealed partial class CombatJobModelBridgeTests
         }
         bool Held(CombatJobModelAction a) => a.Key != jump && a.Key != "TRUE_THRUST";
         var before = model.Snapshot.GetRawText();
-        Assert.That(PlayerPolicyAction(model, Held)?.Key, Is.EqualTo(jump));
+        Assert.That(PlayerPolicyAction(model, Held)?.Key, Is.EqualTo("TRUE_THRUST"));
+        Assert.That(PlayerPolicyAction(model, a => a.Key != jump)?.Key, Is.EqualTo(jump));
         var moving = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target,
             model.NativeMetadata, Held, movementRequired: true);
         Assert.That(moving?.Key, Is.EqualTo("TRUE_THRUST"));
         Assert.That(CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target,
             model.NativeMetadata, a => a.Key != jump, movementRequired: true), Is.Null);
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
-        Assert.That(PlayerPolicyAction(model, Held)?.Key, Is.EqualTo(jump));
+        Assert.That(PlayerPolicyAction(model, a => a.Key != jump)?.Key, Is.EqualTo(jump));
     }
 }

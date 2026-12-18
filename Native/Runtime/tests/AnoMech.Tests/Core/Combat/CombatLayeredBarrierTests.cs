@@ -60,6 +60,18 @@ public sealed class CombatLayeredBarrierTests
         var result=new CombatResolutionService(new CombatActionCatalog([]),transport).Resolve(request);
         Assert.That(result.State,Is.EqualTo("applied"),result.Reason);Assert.That(model.Faulted,Is.False,model.Failure);return result;
     }
+    [Test]public void HaimaCanFollowStemTheTideWithoutSpendingAReserveOnItsBreak()
+    {
+        fake.BattleCharas.ActorAt(other.Proxy!.Slot)!.ClassJob=21;
+        Assert.That(transport.RegisterWarriorBarrier(target,target,4000,20,out var reason),Is.True,reason);
+        Press();model.Advance(.761);Assert.That(model.Faulted,Is.False,model.Failure);
+        Assert.That(transport.HasConfirmedShield(source,target,2612,0),Is.True);
+        Assert.That(transport.TryPrepareShield(target,transport.ExactShieldHp(target),4000,out var hit,out reason),Is.True,reason);
+        var execution=Guid.NewGuid();Assert.That(transport.ConsumeShield(execution,hit!,out reason),Is.True,reason);
+        transport.ConfirmShieldConsumption(execution,hit!);
+        Assert.That(breaks.Single().StatusId,Is.EqualTo(2680));Assert.That(Shield(target),Is.GreaterThan(0));
+        Assert.That(other.FindStatus(2642,caster.GameObjectId)!.Stacks,Is.EqualTo(5));
+    }
     [Test]public void OriginalHaimaApplicationGrantsOnlySelectedPartyTargetAndNoInitialHeal()
     {
         Press();Assert.That(Releases(24305),Is.Zero);model.Advance(.759);Assert.That(transport.CaptureExactShields(),Is.Empty);

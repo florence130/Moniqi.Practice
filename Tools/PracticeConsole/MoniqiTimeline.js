@@ -75,20 +75,20 @@
   function context(feed) {
     const me = feed.party.find(m => m.player);
     const job = jobs[me?.job - 19] || real.onPlayerChangedEvent?.detail?.job;
-    const name = real.onPlayerChangedEvent?.detail?.name || me?.name;
+    const name = feed.room ? me?.name : real.onPlayerChangedEvent?.detail?.name || me?.name;
     if (!me || !name || !job || !feed.zone) return;
     const used = new Set([name.toLowerCase()]);
     const party = feed.party.map(m => {
-      let display = m.player ? name : m.name || m.seat || m.id;
+      let display = m.player ? name : m.name || m.seat || (feed.room ? '冒险者' : m.id);
       if (!m.player) {
-        while (used.has(display.toLowerCase())) display += ` · ${m.seat || m.id}`;
+        while (used.has(display.toLowerCase())) display += ` · ${m.seat || (feed.room ? '队员' : m.id)}`;
         used.add(display.toLowerCase());
       }
       return {id:m.id,name:display,job:m.job,inParty:true};
     });
     const key = JSON.stringify(party);
     if (key !== partyKey) { dispatch({type:'PartyChanged',party}); partyKey = key; }
-    const detail = {...real.onPlayerChangedEvent?.detail,name,job,id:parseInt(me.id,16),currentHP:me.hp,maxHP:me.maxHp};
+    const detail = {...(feed.room ? {} : real.onPlayerChangedEvent?.detail),name,job,id:parseInt(me.id,16),currentHP:me.hp,maxHP:me.maxHp};
     dispatch({type:'onPlayerChangedEvent',detail});
     const zoneName = feed.zoneName || (real.ChangeZone?.zoneID === feed.zone && real.ChangeZone.zoneName) || `Practice ${feed.zone}`;
     const next = JSON.stringify([feed.zone,zoneName,name,job]);

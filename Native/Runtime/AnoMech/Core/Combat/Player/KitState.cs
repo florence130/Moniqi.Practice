@@ -11,6 +11,7 @@ public sealed unsafe class KitState(SimWorld world, SimPlayer player)
 {
     public SimWorld World { get; } = world;
     public SimPlayer Player { get; } = player;
+    internal byte[]? SimulatedGauge { get; init; }
     // The effective (duty-synced) level, refreshed before each response.
     public int Level { get; internal set; }
 
@@ -26,12 +27,18 @@ public sealed unsafe class KitState(SimWorld world, SimPlayer player)
     // One of the 14 gauge bytes the server sends (JobGaugeManager from +0x10).
     public byte Gauge(int index)
     {
+        if (SimulatedGauge is { } values) return values[index];
         var live = FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager.Instance();
         return live == null ? (byte)0 : ((byte*)live + ActorGaugePacket.ManagerValuesOffset)[index];
     }
 
     public void EditGauge(Action<Span<byte>> edit)
     {
+        if (SimulatedGauge is { } values)
+        {
+            edit(values);
+            return;
+        }
         using var scope = JobGaugeEdit.Begin();
         if (scope.Gauge == null) return;
         edit(new Span<byte>((byte*)scope.Gauge + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength));

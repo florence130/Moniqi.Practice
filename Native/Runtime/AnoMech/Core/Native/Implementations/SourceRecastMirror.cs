@@ -21,17 +21,23 @@ internal sealed unsafe class SourceRecastMirror
     private string[] bindingWarnings=[];
     private string? disabled;
     internal void Reset(){session=null;entity=job=0;bindings=null;bindingWarnings=[];disabled=null;}
-    internal bool TryApply(uint sourceEntityId,uint jobId,JsonElement snapshot,Func<IReadOnlyList<CombatJobModelAction>> actions,out string reason)
+    internal bool TryApply(uint sourceEntityId,uint jobId,JsonElement snapshot,Func<IReadOnlyList<CombatJobModelAction>> actions,out string reason, string? selectedProfile = null)
     {
-        reason="An exact confirmed contained practice90 or actual MNK100 owner is required for native recast projection.";
-        if(!Plugin.Framework.IsInFrameworkUpdateThread)return false;
+        reason="Native recasts require the matching contained practice, selected level-100 or actual MNK100 owner.";
+        if(ZoneControl.Current?.IsContained!=true||!Plugin.Framework.IsInFrameworkUpdateThread)return false;
         var player=Plugin.ObjectTable.LocalPlayer;
         var mnk100=PracticeJobOverride.Current?.ConfirmedMnk100;
         var profile=PracticeJobOverride.Current?.ConfirmedProfile;
-        var level=mnk100!=null?100:90;
-        if(ZoneControl.Current?.IsContained!=true||
-            Plugin.Game.ActiveScenario==null||Plugin.Game.LastRun is not{Ended:false}||
-            (mnk100!=null?jobId!=20||mnk100.Stats.EntityId!=sourceEntityId:profile==null||profile.JobId!=jobId)||
+        var peer100 = Plugin.Game?.Mode == Game.SessionMode.Peer && Plugin.Game.ActiveScenario is Combat.ICombatEncounter100 &&
+            Plugin.Multiplayer is { IsRunning: true, IsHost: false, MyClaimedRole: not null };
+        var selected100 = selectedProfile != null && Plugin.Game is { Mode: Game.SessionMode.Local, PartyCombat: null } &&
+            PracticeJobOverride.Current?.Active != true && CombatJobCatalog.Find(jobId) is { } jobIdentity &&
+            selectedProfile == CombatJobActionPolicy.Level100GaugeProfile(jobIdentity.Key);
+        var party100=mnk100==null&&(selected100 || Plugin.Game?.PartyCombat is{OwnsPlayerJobState:true} || peer100)&&
+            Plugin.Game?.Player?.EntityId==sourceEntityId&&player?.Level==100;
+        var level=(mnk100!=null||party100)?100:90;
+        if(Plugin.Game?.ActiveScenario==null||Plugin.Game.LastRun is not{Ended:false}||
+            (mnk100!=null?jobId!=20||mnk100.Stats.EntityId!=sourceEntityId:!party100&&(profile==null||profile.JobId!=jobId))||
             player==null||player.EntityId!=sourceEntityId||player.ClassJob.RowId!=jobId||player.Level!=level||
             Plugin.Game.Player?.Proxy?.EntityId!=sourceEntityId)return false;
         try
@@ -57,7 +63,7 @@ internal sealed unsafe class SourceRecastMirror
                         row.AdditionalCooldownGroup==0?-1:manager->GetAdditionalRecastGroup(ActionType.Action,action),
                         atLevel,Math.Max(1,(int)ActionManager.GetMaxCharges(action,100)));
                 }
-                (bindings,bindingWarnings)=Bind(actions(),Resolve,mnk100);
+                (bindings,bindingWarnings)=Bind(actions(),Resolve,mnk100,party100);
             }
             var before=new RecastDetail[80];
             for(var i=0;i<before.Length;i++)
@@ -66,7 +72,7 @@ internal sealed unsafe class SourceRecastMirror
                 if(pointer==null)throw new InvalidOperationException("A native recast group address is unavailable.");
                 before[i]=*pointer;
             }
-            var projection=Project(jobId,snapshot,bindings,before,bindingWarnings,mnk100);
+            var projection=Project(jobId,snapshot,bindings,before,bindingWarnings,mnk100,party100);
             RecastDetail Read(int group)
             {
                 var pointer=manager->GetRecastGroupDetail(group);
@@ -101,10 +107,10 @@ internal sealed unsafe class SourceRecastMirror
         }
         catch(Exception error){disabled="Native recast mirror disabled for this source model: "+error.Message;reason=disabled;return false;}
     }
-    internal static (SourceRecastBinding[] Bindings,string[] Unsupported) Bind(IReadOnlyList<CombatJobModelAction> actions,Func<uint,NativeRecastGroups?> resolve,CombatMnk100Context? mnk100=null)
+    internal static (SourceRecastBinding[] Bindings,string[] Unsupported) Bind(IReadOnlyList<CombatJobModelAction> actions,Func<uint,NativeRecastGroups?> resolve,CombatMnk100Context? mnk100=null,bool party100=false)
     {
         if(mnk100!=null&&!CombatMnk100Profile.Matches(mnk100,mnk100.Profile))throw new InvalidOperationException("Unreviewed MNK100 recast context.");
-        var level=mnk100!=null?100:90;
+        var level=(mnk100!=null||party100)?100:90;
         var result=new List<SourceRecastBinding>();var warnings=new HashSet<string>();
         foreach(var action in actions)
         {
@@ -122,6 +128,9 @@ internal sealed unsafe class SourceRecastMirror
             }
             else if(privateKeys.Length==2&&other.Length==2)
             {
+                // Consolation puts its one-second command lock first. The native primary tracks charges.
+                if(action.ActionId==16546&&privateKeys is ["cd_CONSOLATION","cd_CONSOLATION_INTERNAL"])
+                    Array.Reverse(privateKeys);
                 result.Add(new(action.ActionId,privateKeys[0],native.Primary,native.LevelCharges,native.CapCharges));
                 result.Add(new(action.ActionId,privateKeys[1],native.Additional,1,1));
             }
@@ -131,11 +140,12 @@ internal sealed unsafe class SourceRecastMirror
         return (result.Distinct().ToArray(),warnings.ToArray());
     }
     internal static SourceRecastProjection Project(uint jobId,JsonElement snapshot,IReadOnlyList<SourceRecastBinding> bindings,
-        IReadOnlyList<RecastDetail> original,IReadOnlyList<string>? bindingWarnings=null,CombatMnk100Context? mnk100=null)
+        IReadOnlyList<RecastDetail> original,IReadOnlyList<string>? bindingWarnings=null,CombatMnk100Context? mnk100=null,bool party100=false)
     {
         var identity=CombatJobCatalog.Find(jobId)??throw new InvalidOperationException("Unsupported source recast job.");
         if(original.Count!=80||snapshot.GetProperty("job").GetString()!=identity.Key||
-            (mnk100!=null?!CombatMnk100Profile.AllowsOwnedSnapshot(jobId,snapshot,mnk100):snapshot.GetProperty("level").GetInt32()!=90)||
+            (mnk100!=null?!CombatMnk100Profile.AllowsOwnedSnapshot(jobId,snapshot,mnk100):
+             snapshot.GetProperty("level").GetInt32()!=(party100?100:90))||
             snapshot.GetProperty("ruleProfile").GetString()!="cn-2026.10.06-shell7.5-additions-v1")
             throw new InvalidOperationException("The native recast owner does not match this versioned source snapshot.");
         var cooldowns=snapshot.GetProperty("cooldowns").EnumerateArray().ToDictionary(c=>c.GetProperty("key").GetString()!,c=>c);
@@ -162,7 +172,18 @@ internal sealed unsafe class SourceRecastMirror
             var next=before[group.Key];next.ActionId=entries.Any(b=>b.ActionId==next.ActionId)?next.ActionId:binding.ActionId;
             next.IsActive=stacks<maximum;
             next.Total=next.IsActive?checked((float)(duration*binding.CapCharges)):0;
-            next.Elapsed=next.IsActive?checked((float)(duration*stacks+duration-remaining)):0;
+            next.Elapsed=0;
+            if(next.IsActive)
+            {
+                // CoolDown.restore can carry a sub-tick remainder into the next stack. A fresh
+                // spend at that boundary must retain exactly the credit for the available stacks.
+                var progress=Math.Max(0,duration-remaining);
+                next.Elapsed=checked((float)(duration*stacks+progress));
+                // A positive source timer must not round up to another charge in the float gauge.
+                var boundary=(float)(duration*(stacks+1));
+                if(remaining>0&&next.Elapsed>=boundary&&boundary>0)
+                    next.Elapsed=MathF.BitDecrement(boundary);
+            }
             if(!float.IsFinite(next.Total)||!float.IsFinite(next.Elapsed)||next.Elapsed<0||next.Elapsed>next.Total)
                 throw new InvalidOperationException("The source recast cannot fit the native charge representation.");
             after[group.Key]=next;mapped.Add(group.Key);

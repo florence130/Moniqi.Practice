@@ -9,9 +9,14 @@ namespace AnoMech.Core.Combat;
 
 public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
 {
-    private sealed record ModelStatus(CombatActorToken Source,CombatActorToken Target,string Key,ushort Id,SimStatus Status,double Expires,ushort Stacks);
+    private sealed record ModelStatus(CombatActorToken Source,CombatActorToken Target,string Key,ushort Id,SimStatus Status,double Expires,ushort Stacks,string? Grant);
     private readonly Dictionary<(CombatActorToken Source,CombatActorToken Target,string Key),ModelStatus> modelStatuses=[];
     private readonly HashSet<(CombatActorToken Source,CombatActorToken Target,string Key)> removedModelStatuses=[];
+    // A dispelled DoT loses its remaining ticks. Natural expiry still allows the final scheduled tick.
+    internal bool HostileGrantRemoved(CombatActorToken source, CombatActorToken target, string key, string grant) =>
+        modelStatuses.TryGetValue((source, target, key), out var current) && current.Grant == grant &&
+        current.Status.LastLossReason == Game.StatusLossReason.Removed;
+
     // The first sign occupies the low two bits of the native Mudra status parameter.
     internal static ushort MudraStatusParameter(int tracker)
     {
@@ -27,13 +32,35 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
         return (ushort)packed;
     }
 
+    // Most resources are gauges without timers. Avoid allocating their key strings on every tick.
+    private static bool SupportsUntimed(string job, JsonElement resource, CombatJobNativeData data)
+        => job switch
+        {
+            "SMN" => data.ProjectSummonerFavors && resource.TryGetProperty("grant", out var origin) &&
+                origin.ValueKind == JsonValueKind.Object && origin.GetProperty("sequence").ValueKind == JsonValueKind.String &&
+                (resource.GetProperty("key").GetString(), CombatJobNativeData.GrantActionId(origin)) is
+                    ("IFRITS_FAVOR", 25838) or ("GARUDAS_FAVOR", 25840) or
+                    ("TITANS_FAVOR", 25824 or 25833) or ("CRIMSON_STRIKE_READY", 25835),
+            "BLM" => resource.GetProperty("key").ValueEquals("THUNDERHEAD") && data.Status(job, "THUNDERHEAD") != null ||
+                resource.GetProperty("key").ValueEquals("FIRESTARTER") && data.Status(job, "FIRESTARTER") != null,
+            "PCT" => (resource.GetProperty("key").ValueEquals("SUBTRACTIVE_PALETTE") || resource.GetProperty("key").ValueEquals("MONOCHROME_TONES")) &&
+                data.Status(job, "AETHERHUES_II") != null,
+            "RPR" => resource.GetProperty("key").ValueEquals("SOULSOW") && data.Status(job, "SOULSOW") != null,
+            _ => false
+        };
+
     public void SynchronizeJobState(CombatActorToken source,string job,JsonElement state,CombatJobNativeData data,
         IReadOnlyDictionary<int,CombatActorToken> enemies,IReadOnlyDictionary<string,IReadOnlyList<CombatActorToken>> friendlyEffects)
+        => SynchronizeVisibleJobState(source, job, state, data, enemies, friendlyEffects, null, null);
+
+    internal void SynchronizeVisibleJobState(CombatActorToken source, string job, JsonElement state, CombatJobNativeData data,
+        IReadOnlyDictionary<int,CombatActorToken> enemies, IReadOnlyDictionary<string,IReadOnlyList<CombatActorToken>> friendlyEffects,
+        bool[]? hiddenResources, bool[]? hiddenDebuffs)
     {
         if(!TryRead(source,out var owner,out _)||owner is not {Alive:true})return;
         var wanted=new HashSet<(CombatActorToken Source,CombatActorToken Target,string Key)>();
         var now=world.Events.Elapsed;
-        void Keep(string key,CombatActorToken target,decimal value,double remaining,bool untimed=false,ushort? selectedStatus=null)
+        void Keep(string key,CombatActorToken target,decimal value,double remaining,bool untimed=false,ushort? selectedStatus=null,string? grant=null)
         {
             if (value <= 0 || !double.IsFinite(remaining) || !untimed && remaining <= 0 ||
                 (selectedStatus ?? data.Status(job, key)) is not { } status || status is 297 or 1918 or 2607 or 2608 or 2609 ||
@@ -52,6 +79,12 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             bool fuka = job == "SAM" && key == "FUKA" && status == 1299;
             ushort stacks = fuka ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue);
             var expires=untimed?double.MaxValue:now+remaining;
+            // A new application can replace a dispelled status even while its old source timer is running.
+            if (grant != null && modelStatuses.TryGetValue(identity, out var old) && old.Grant != grant && !old.Status.IsActive)
+            {
+                modelStatuses.Remove(identity);
+                removedModelStatuses.Remove(identity);
+            }
             if(removedModelStatuses.Contains(identity))return;
             if(modelStatuses.TryGetValue(identity,out var prior))
             {
@@ -60,7 +93,11 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
                 // The confirmed six-second grant owns its expiry. Clock drift must not reapply the native status.
                 if (status is (1209 or 160) && source == target && roleResistanceGrants.TryGetValue(source, out var resistance) &&
                     resistance.Grant.SourceKey == key && ReferenceEquals(resistance.Status, prior.Status)) return;
-                if(prior.Stacks==stacks&&Math.Abs(prior.Expires-expires)<.2)return;
+                if(prior.Stacks==stacks&&Math.Abs(prior.Expires-expires)<.2)
+                {
+                    if (prior.Grant != grant) modelStatuses[identity] = prior with { Grant = grant };
+                    return;
+                }
             }
             var existing=Get(target).Actor.FindStatus(status,Get(source).Actor.GameObjectId);
             if(existing!=null&&prior==null)return;
@@ -68,32 +105,35 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             float duration = untimed ? 0 : (float)Math.Min(remaining, 86400);
             var added = fuka ? Get(target).Actor.GrantFrom(status, duration, stacks, caster) :
                 Get(target).Actor.AddStatus(status, duration, stacks, true, caster, broadcastAddEvent: false);
-            if(added!=null)modelStatuses[identity]=new(source,target,key,status,added,expires,stacks);
+            if(added!=null)modelStatuses[identity]=new(source,target,key,status,added,expires,stacks,grant);
         }
-        foreach(var resource in state.GetProperty("resources").EnumerateArray())
+        var resources = state.GetProperty("resources");
+        var resourceIndex = -1;
+        foreach(var resource in resources.EnumerateArray())
         {
-            var key=resource.GetProperty("key").GetString()!;
-            var summonerFavor = job == "SMN" && data.ProjectSummonerFavors &&
-                resource.TryGetProperty("grant", out var origin) && origin.ValueKind == JsonValueKind.Object &&
-                origin.GetProperty("sequence").ValueKind == JsonValueKind.String && (key, CombatJobNativeData.GrantActionId(origin)) is
-                    ("IFRITS_FAVOR", 25838) or ("GARUDAS_FAVOR", 25840) or
-                    ("TITANS_FAVOR", 25824 or 25833) or ("CRIMSON_STRIKE_READY", 25835);
-            var supportsUntimed = summonerFavor || job == "BLM" && key is "THUNDERHEAD" or "FIRESTARTER" &&
-                data.Status(job, key) != null ||
-                job == "PCT" && key is "SUBTRACTIVE_PALETTE" or "MONOCHROME_TONES" && data.Status(job, "AETHERHUES_II") != null ||
-                job == "RPR" && key == "SOULSOW" && data.Status(job, key) != null;
-            var untimed = supportsUntimed && resource.GetProperty("remaining").ValueKind == JsonValueKind.Null;
-            if(!untimed&&resource.GetProperty("remaining").ValueKind!=JsonValueKind.Number||!resource.GetProperty("enabled").GetBoolean())continue;
+            ++resourceIndex;
+            if (hiddenResources?[resourceIndex] == true) continue;
+            var timer = resource.GetProperty("remaining");
+            var untimed = timer.ValueKind == JsonValueKind.Null && SupportsUntimed(job, resource, data);
+            if (!untimed && timer.ValueKind != JsonValueKind.Number || !resource.GetProperty("enabled").GetBoolean()) continue;
+            var key = resource.GetProperty("key").GetString()!;
             var targets=friendlyEffects.TryGetValue(key,out var roster)?roster:new[]{source};
             foreach (var target in targets)
             {
                 var value = resource.GetProperty("value").GetDecimal();
-                var remaining = untimed ? 0 : resource.GetProperty("remaining").GetDouble();
+                var remaining = untimed ? 0 : timer.GetDouble();
                 if (job == "NIN" && key == "MUDRA" && data.Status(job, key) == 496)
                 {
-                    var tracker = state.GetProperty("resources").EnumerateArray().FirstOrDefault(r => r.GetProperty("key").GetString() == "MUDRA_TRACKER");
-                    if (tracker.ValueKind == JsonValueKind.Object)
-                        Keep(key, target, MudraStatusParameter(tracker.GetProperty("value").GetInt32()), remaining);
+                    // The tracker is read indirectly and must obey the same visibility as the status.
+                    var index = -1;
+                    foreach (var tracker in resources.EnumerateArray())
+                    {
+                        ++index;
+                        if (!tracker.GetProperty("key").ValueEquals("MUDRA_TRACKER")) continue;
+                        if (hiddenResources?[index] != true)
+                            Keep(key, target, MudraStatusParameter(tracker.GetProperty("value").GetInt32()), remaining);
+                        break;
+                    }
                 }
                 else if (job == "PLD" && key == "INTERVENTION" && target != source)
                 {
@@ -109,9 +149,20 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
                 else Keep(key, target, value, remaining, untimed);
             }
         }
+        var debuffIndex = -1;
         foreach(var resource in state.GetProperty("debuffs").EnumerateArray())
+        {
+            ++debuffIndex;
+            if (hiddenDebuffs?[debuffIndex] == true) continue;
             if(enemies.TryGetValue(resource.GetProperty("target").GetInt32(),out var target))
-                Keep(resource.GetProperty("key").GetString()!,target,resource.GetProperty("value").GetDecimal(),resource.GetProperty("remaining").GetDouble());
+            {
+                var sequence = (UsesLevel90Rules || UsesLevel100Rules) && resource.TryGetProperty("grant", out var grant) &&
+                    grant.ValueKind == JsonValueKind.Object
+                    ? grant.GetProperty("sequence").GetString() : null;
+                Keep(resource.GetProperty("key").GetString()!, target, resource.GetProperty("value").GetDecimal(),
+                    resource.GetProperty("remaining").GetDouble(), grant: sequence);
+            }
+        }
         foreach(var (identity,status) in modelStatuses.Where(pair=>pair.Key.Source==source&&!wanted.Contains(pair.Key)).ToArray())
         {
             if(status.Status.IsActive)status.Status.Despawn();modelStatuses.Remove(identity);removedModelStatuses.Remove(identity);

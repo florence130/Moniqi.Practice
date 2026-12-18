@@ -37,7 +37,7 @@ internal static class PartyCreator
         var level = Natives.Data.DutyLevel(world.Map.TerritoryId) ?? UnsyncedLevel;
         return slot switch
         {
-            BotSlot bot => SpawnBot(TataruPartyAppearance.Dress(bot.Preset, level), level, world, role, placement),
+            BotSlot bot => SpawnBot(bot.PreserveAppearance ? bot.Preset : TataruPartyAppearance.Dress(bot.Preset, level), level, world, role, placement),
             PuppetSlot puppet => SpawnPuppet(puppet.MirrorsBot ? TataruPartyAppearance.Dress(puppet.Preset, level) : puppet.Preset,
                 level, world, role, placement),
             _ => null,

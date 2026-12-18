@@ -38,7 +38,13 @@ namespace Moniqi.Desktop
                 current = null;
             }
             if (preset == null || (preset == failedKey && DateTime.UtcNow < retry)) return 0;
-            object packet = PracticeOverlayFiles.Modern(preset) ? meter : new { type = "broadcast", msgtype = "CombatData", msg = meter };
+            object payload = meter;
+            if (PracticeOverlayFiles.StringIsActive(preset) && meter is IDictionary<string, object> dict)
+            {
+                var adapted = new Dictionary<string, object>(dict) { ["isActive"] = inCombat ? "true" : "false" };
+                payload = adapted;
+            }
+            object packet = PracticeOverlayFiles.Modern(preset) ? payload : new { type = "broadcast", msgtype = "CombatData", msg = payload };
             var bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(packet));
             if (current != null) { current.InCombat = inCombat; current.Latest = bytes; return current.Port; }
             var feed = new Feed { Key = preset, Latest = bytes, InCombat = inCombat };

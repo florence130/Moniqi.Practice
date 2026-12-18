@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using AnoMech.Core;
+using AnoMech.Core.Game;
 using AnoMech.Core.Game.Motion;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
@@ -23,10 +24,14 @@ public sealed partial class MultiplayerManager
                 return new AttractMessage(role, attract.To.X, attract.To.Y, attract.To.Z, attract.Speed);
             case ForcedMove.Knockback kb:
                 return new KnockbackMessage(role, kb.From.X, kb.From.Y, kb.From.Z, kb.Row.Id);
+            case ForcedMove.IceSlide slide:
+                return new IceSlideMessage(role, slide.To.X, slide.To.Y, slide.To.Z, slide.DurationSeconds);
             case ForcedMove.Push push:
                 return new PushMessage(role, push.Heading, push.Distance, 0f, push.DurationSeconds);
             case ForcedMove.Carry carry:
                 return new CarryMessage(role, carry.To.X, carry.To.Y, carry.To.Z);
+            case ForcedMove.Skill skill:
+                return new SkillMoveMessage(role, skill.To.Position.X, skill.To.Position.Y, skill.To.Position.Z, skill.To.Rotation, skill.Action);
             case ForcedMove.Teleport teleport:
                 return new TeleportMessage(role, teleport.To.Position.X, teleport.To.Position.Y, teleport.To.Position.Z, teleport.To.Rotation);
             case ForcedMove.Follow follow:
@@ -49,6 +54,25 @@ public sealed partial class MultiplayerManager
         }
     }
 
+    // A claimed bot is simulated for encounter decisions, but its owner also needs the
+    // original forced move. Ordinary steps travel only in the unsequenced pose stream.
+    private void RelaySeatForce(SimPartyNpc bot, ForcedMove move)
+    {
+        var world = Plugin.Game.World;
+        if (!running || !IsHost || !Session.ClaimedBy.TryGetValue(bot.Role, out var owner) || !(UsesLiveSeat(owner) || DelegatedSeat(owner)) ||
+            world.Party.Get(bot.Role) != bot) return;
+        if (move is ForcedMove.Follow follow)
+        {
+            if (follow.Target is { } target) forcedSeatFollows[bot.Role] = target;
+            else forcedSeatFollows.Remove(bot.Role);
+        }
+        else if (move is ForcedMove.Attract or ForcedMove.Carry or ForcedMove.IceSlide)
+            forcedSeatFollows.Remove(bot.Role);
+        if (move is ForcedMove.PushAway away)
+            move = new ForcedMove.Push(MathF.Atan2(bot.Position.X - away.From.X, bot.Position.Z - away.From.Z), away.Distance, away.DurationSeconds);
+        _ = Send(ForcedMoveMessage(world, bot.Role, move));
+    }
+
     private void SendMidRunUpdate()
     {
         if (TryResolveScenario() is IMultiplayerReplayable replayable && replayable.BuildMidRunUpdateMessage() is { } update)
@@ -60,22 +84,32 @@ public sealed partial class MultiplayerManager
     private List<RoleState>? lastRoles;
     private long lastRolesMs;
 
-    // The players' seats; a bot's goes out as its own movement packets.
+    // All claimed seats use role snapshots. Only unclaimed bots send separate movement packets.
     private void BroadcastRoles()
     {
         if (pendingRolesSend is not (null or { IsCompleted: true })) return;
         var party = Plugin.Game.World.Party;
         var roles = new List<RoleState>(8);
         foreach (var role in Enum.GetValues<PartyRole>())
-            if (party.Get(role) is { } member and (SimPlayer or SimNetworkPuppet))
+            if (party.Get(role) is { } member && (member is SimPlayer or SimNetworkPuppet ||
+                member is SimPartyNpc && Session.ClaimedBy.TryGetValue(role, out var owner) && (UsesLiveSeat(owner) || DelegatedSeat(owner))))
             {
-                var (velocity, jumping) = member is SimNetworkPuppet puppet ? (puppet.PoseVelocity, puppet.PoseJumping) : (ownVelocity, Natives.PlayerInput.IsJumping);
-                roles.Add(new RoleState(role, member.Position.X, member.Position.Y, member.Position.Z, member.Rotation, velocity.X, velocity.Z, jumping));
+                var (velocity, jumping) = member switch
+                {
+                    SimNetworkPuppet puppet => (puppet.PoseVelocity, puppet.PoseJumping),
+                    SimPlayer => (ownVelocity, Natives.PlayerInput.IsJumping),
+                    SimPartyNpc bot => (bot.SimulatedWalk?.WalkVelocity ?? default, false),
+                    _ => (default, false),
+                };
+                roles.Add(new RoleState(role, member.Position.X, member.Position.Y, member.Position.Z, member.Rotation, velocity.X, velocity.Z, jumping)
+                {
+                    SeatRevision = seatRevisions.GetValueOrDefault(Session.ClaimedBy.GetValueOrDefault(role)),
+                });
             }
         if (lastRoles != null && roles.SequenceEqual(lastRoles) && NowMs - lastRolesMs < PoseRefreshMs) return;
         lastRoles = roles;
         lastRolesMs = NowMs;
-        pendingRolesSend = Send(new RolesSnapshotMessage(roles));
+        pendingRolesSend = Send(new RolesSnapshotMessage(roles, Session.PullId));
     }
 
     // An enemy goes by its entity id on the host, as its packets name it.
@@ -100,7 +134,7 @@ public sealed partial class MultiplayerManager
     private long PingClockMs() => Time.GetElapsedTime(0).Ticks / TimeSpan.TicksPerMillisecond;
 
     // Comfortably more than MaxBehindMs of them.
-    private const int KeptPings = 16;
+    private const int KeptPings = 32;
 
     private void SendPingAndRefreshStatuses()
     {
@@ -110,11 +144,19 @@ public sealed partial class MultiplayerManager
         pingsSentMs.Enqueue(sentAt);
         while (pingsSentMs.Count > KeptPings) pingsSentMs.Dequeue();
         RoomMeter? meter = null;
-        if (Session.Started && Plugin.Game.ActiveScenario is RoomDragonsongCombatRun)
+        if (Session.Started && Plugin.Game.ActiveScenario is IRoomCombatScenario)
         {
-            var sample = Plugin.Game.World.SimEvents.Meter.Capture(Plugin.Game.Events.Elapsed);
+            var world = Plugin.Game.World;
+            var sample = world.SimEvents.Meter.Capture(Plugin.Game.Events.Elapsed);
+            var enmity = new List<RoomEnmity>();
+            foreach (var actor in world.Children)
+                if (actor is SimEnemy enemy && PartyEnmity.Seats(world, enemy) is { Length: > 0 } order)
+                {
+                    enmity.Add(new(enemy.EntityId, order));
+                    if (enmity.Count == 8) break;
+                }
             meter = new(Session.PullId, sample.phase, sample.seconds, sample.finished,
-                sample.rows.Select(row => new RoomMeterRow(row.role, row.job, row.damage)).ToList());
+                sample.rows.Select(row => new RoomMeterRow(row.role, row.job, row.damage)).ToList(), enmity);
         }
         _ = Send(new PingMessage(sentAt, streamSent, streamReceived, HostRunClock(), meter));
 

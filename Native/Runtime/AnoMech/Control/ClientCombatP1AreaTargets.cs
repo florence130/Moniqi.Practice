@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
+using AnoMech.Core.Combat.Player;
 using AnoMech.Scenarios.Dragonsong;
 using Fight = AnoMech.Scenarios.Dragonsong.DragonsongFight;
 
@@ -100,6 +101,27 @@ public sealed partial class ClientCombatRuntime
         foreach (var enemy in world.Children.OfType<SimEnemy>().Where(e => e != primary && Eligible(e) && Inside(e)))
             if (result.Count < 16) result.Add(enemy);
         return result;
+    }
+
+    // Both local and network requests keep their original input identity. Only the damage
+    // list substitutes the nearest eligible enemy for a self-centred attack.
+    internal static IReadOnlyList<CombatActorToken> ManualAreaTokens(SimWorld world, OwnedWorldCombatTransport transport,
+        CombatJobModelBridge model, SimCharacter caster, SimCharacter requested, CombatJobActionMetadata row, PlayerTargeting.Area area)
+        => ManualCombatInput.AreaTargets(transport, model, caster, requested, row, area, ManualEnemies(world, caster), manualSeat: false);
+
+    internal static IEnumerable<SimEnemy> ManualEnemies(SimWorld world, SimCharacter caster)
+    {
+        var fight = Fight.Of(world);
+        bool Eligible(SimEnemy enemy)
+        {
+            if (!CombatAttackTarget.Available(enemy)) return false;
+            if (fight is not { SourceOwnsActions: true, SourceOwnsP1Support: true }) return true;
+            if (fight.Phase == "P6" && enemy.BNpcBaseId is not (DragonsongConstants.BNpcBaseId.NidhoggP6 or DragonsongConstants.BNpcBaseId.HraesvelgrP6)) return false;
+            if (fight.MeteorStrategy != null && enemy.BNpcBaseId != DragonsongConstants.BNpcBaseId.MeteorCircle) return false;
+            return DragonsongNumbers.MaxHealth(enemy.BNpcBaseId) != null &&
+                Fight.QuoteOutgoingDamage(world, caster, enemy, CombatDamageCategory.Direct).State == CombatDamageAdmissionState.Allowed;
+        }
+        return world.Children.OfType<SimEnemy>().Where(Eligible);
     }
 
     private IReadOnlyList<CombatActorToken> EncounterAreaTokens(SimCharacter source, SimCharacter target,

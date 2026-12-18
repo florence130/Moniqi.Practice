@@ -155,7 +155,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var proxy = fake.BattleCharas.Find(source.EntityId)!;
         proxy.MaxMana = 10000;
         proxy.Mana = mana;
-        owned = new(game.World, Guid.NewGuid(), () => 1, () => true, () => game.LastRun is { Ended: false }) { NumericalDragonsongBarriers = numericalBarriers };
+        owned = new(game.World, Guid.NewGuid(), () => 1, () => true, () => game.LastRun is { Ended: false }) { JobSync = numericalBarriers ? CombatJobSync.Level90Item605V1 : CombatJobSync.Standalone };
         Assert.That(owned.TryBind(source, out var token), Is.True);
         actor = token!;
         runtime = new(game);

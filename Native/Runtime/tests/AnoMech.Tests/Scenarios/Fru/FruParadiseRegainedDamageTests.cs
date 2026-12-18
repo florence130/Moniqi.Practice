@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System.Globalization;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
@@ -26,7 +27,7 @@ public sealed class FruParadiseRegainedDamageTests
         fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 32;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(32, out var knight), Is.True);
+        Assert.That(CombatGear100.TryStats(32, out var knight), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = knight.Hp;
         game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -142,7 +143,7 @@ public sealed class FruParadiseRegainedDamageTests
             var knight = game.World.Party.Player!;
             var input = new PlayerAction(PlayerActionStep.Resolved, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action,
                 3638, knight.GameObjectId.Id, SourceSequence: 451);
-            var party = game.EdenParty!;
+            var party = FruPartyCombat.Of(game)!;
             party.AcceptPlayer(input);
             Assert.That(party.ReleasePlayer(input), Is.EqualTo(PlayerActionResponseDisposition.Owned));
             Assert.That(knight.FindStatus(810, knight.GameObjectId), Is.Not.Null);
@@ -224,7 +225,7 @@ public sealed class FruParadiseRegainedDamageTests
     private string RunFirstWings(int seed, byte playerJob, Action<FruEncounterScenario>? duringCast = null)
     {
         fake.BattleCharas.Player.ClassJob = playerJob;
-        Assert.That(FruPartyProfile.Instance.TryStats(playerJob, out var stats), Is.True);
+        Assert.That(CombatGear100.TryStats(playerJob, out var stats), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = stats.Hp;
         var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
         var previous = DebugBotControl.Enabled;

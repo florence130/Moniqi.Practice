@@ -23,6 +23,16 @@ public static partial class DragonsongChoreography
 {
     public readonly record struct Cue(float T, uint Npc, int Instance, uint Action, float Cast, float X, float Z, float Rotation);
 
+    // The room allowlist is built from this assembly, including the visual-only
+    // follow-ups that have no corresponding EnemyAction. Enumerate after type init.
+    private static readonly IEnumerable<uint> ChoreographyActionIds = RecordedActions();
+    private static IEnumerable<uint> RecordedActions()
+    {
+        foreach (var cues in new[] { P2, P3, P4, P4_5, P5, P6, P7 })
+            foreach (var cue in cues)
+                if (cue.Action != 0) yield return cue.Action;
+    }
+
     // The director's mid-phase arena layout changes (log time; the old DSR's environment table,
     // Scenarios/Dsr/DsrPhaseEnvironment.cs). Each phase's opening layout is DragonsongZone's.
     public readonly record struct LayoutCue(float T, uint Arg1, uint Arg2);
@@ -50,6 +60,11 @@ public static partial class DragonsongChoreography
         [BNpcBaseId.Vidofnir] = BNpcNameId.Vidofnir, [BNpcBaseId.NidhoggP6] = BNpcNameId.Nidhogg,
         [BNpcBaseId.HraesvelgrP6] = BNpcNameId.Hraesvelgr, [BNpcBaseId.DragonKingThordan] = BNpcNameId.DragonKingThordan,
     };
+
+    // Let room validation see the same cast list, including the allies with
+    // direct sheet IDs. No independent list of permitted extras.
+    private static readonly IEnumerable<uint> ChoreographyBNpcBaseIds = NameIds.Keys;
+    private static readonly IEnumerable<uint> ChoreographyBNpcNameIds = NameIds.Values;
 
     // Allies (the P4 NPCs) are friendly.
     private static readonly HashSet<uint> Allies = [BNpcBaseId.Haurchefant, 0x333E, 0x333F, 0x35C9];

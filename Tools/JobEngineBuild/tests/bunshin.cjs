@@ -60,9 +60,21 @@ test('failed native hit cannot award Ninki; stale identity cannot confirm',()=>{
  const result=call(receipt(p,{id,landed:false}));assert.equal(result.ninki,0);assert.equal(resource(result.state,'NINKI'),5);
  assert.throws(()=>call(receipt(p,{id,landed:true})));call({op:'dispose',id});
 });
-test('unobserved area action is unavailable before consuming stacks',()=>{
- const id='area';setup(id,90);const r=call({op:'press',id,action:'DEATH_BLOSSOM',sequence:'area'});assert.equal(r.accepted,false);
- assert.equal(resource(advance(id,0),'BUNSHIN'),5);call({op:'dispose',id});
+for(const level of [90,100])for(const loss of ['none','first','all'])test(`${level}: two area hits share one grant, target loss ${loss}`,()=>{
+ const id=`area-${level}-${loss}`;setup(id,level);
+ for(const [action,pet] of [['DEATH_BLOSSOM',17419],['HAKKE_MUJINSATSU',17420]]){
+  const r=call({op:'press',id,action,sequence:action,targets:[2,1]});assert(r.accepted);
+  const before=resource(r.state,'NINKI');advance(id,.12);
+  if(loss!=='none')call({op:'releaseTarget',id,target:2});
+  if(loss==='all')call({op:'releaseTarget',id,target:1});
+  const emitted=hits(advance(id,3)).filter(p=>p.bunshin);
+  if(loss==='all'){assert.equal(emitted.length,0);assert.equal(resource(advance(id,0),'NINKI'),before);continue;}
+  assert.equal(emitted.length,1);const p=emitted[0];assert.equal(p.actionId,pet);
+  assert.deepEqual(p.targets,[2,1]);assert.deepEqual(p.numericTargets.map(n=>n.effectivePotency),[80,80]);
+  const ack=receipt(p,{id});assert.equal(call(ack).ninki,5);assert.equal(call(ack).duplicate,true);
+  assert.equal(resource(advance(id,0),'NINKI'),before+5);
+ }
+ assert.equal(resource(advance(id,0),'BUNSHIN'),3);call({op:'dispose',id});
 });
 for(const at of [0,.1,.6])for(const mode of ['target','input'])test(`${mode} loss at ${at} prevents later shadow/grant`,()=>{
  const id=`loss${mode}${at}`;setup(id,90);press(id,'SPINNING_EDGE','lost');const first=hits(advance(id,at)).find(p=>p.bunshin);
@@ -92,7 +104,7 @@ for(const rule of require('../../../Sources/Combat/Rules/cn-2026.10.06/bunshin-t
  if(rule.Key.endsWith('RAIJU')){press(id,'TEN');advance(id,.6);press(id,'CHI');advance(id,.6);press(id,'RAITON');advance(id,3);}
  const start=advance(id,0).time;press(id,rule.Key,'reviewed');const p=hits(advance(id,2)).find(p=>p.bunshin);
  assert(p);assert.equal(p.actionId,rule.PetAction);assert.equal(p.bunshin.parentAction,rule.ParentAction);
- assert.equal(p.base,160);assert.equal(p.numericTargets[0].effectivePotency,160);
+ assert.equal(p.base,rule.Potency);assert.equal(p.numericTargets[0].effectivePotency,rule.Potency);
  assert(Math.abs(p.snapshotTime-start-.089)<1e-8);
  assert(Math.abs(p.applicationTime-p.snapshotTime-rule.ApplicationDelaySeconds)<1e-8);call({op:'dispose',id});
 });

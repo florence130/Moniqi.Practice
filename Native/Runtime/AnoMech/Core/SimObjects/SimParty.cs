@@ -67,7 +67,7 @@ public sealed class SimParty : ISimObject
 
     private bool StartLimitBreak(PartyRole role, Action? onResolved, SimEnemy? ally, SimEnemy? aim, bool partyTankThree = false)
     {
-        if (pendingLimitBreak != null || world == null || Get(role) is not SimPartyNpc bot ||
+        if (LimitBreak.BotUsageDisabled || pendingLimitBreak != null || world == null || Get(role) is not SimPartyNpc bot ||
             (aim == null ? !role.IsTank() : SwapJobSeat(role) is not (PartyRole.PhysRangedDps or PartyRole.MeleeDpsA or PartyRole.MeleeDpsB)) || !bot.AiEnabled || !bot.IsAlive() ||
             bot.ActionsLocked || bot.Casting.IsBusy) return false;
         var level = LimitBreak.FilledBars;
@@ -320,7 +320,9 @@ public sealed class SimParty : ISimObject
     // Slots nothing real presses buttons for: a bot, the local player under DebugBotControl (which
     // drives movement only), or a remote seat a bot plays on its own client.
     public bool IsBotDriven(SimCharacter member)
-        => member is SimNetworkPuppet puppet ? puppet.BotDriven : !ReferenceEquals(member, Player) || DebugBotControl.Enabled;
+        => member is SimNetworkPuppet puppet ? puppet.BotDriven :
+            member is SimPartyNpc bot ? Plugin.Multiplayer?.IsManualRoomSeat(bot) != true :
+            !ReferenceEquals(member, Player) || DebugBotControl.Enabled;
 
     internal IEnumerable<SimCharacter> ActiveMembers()
     {

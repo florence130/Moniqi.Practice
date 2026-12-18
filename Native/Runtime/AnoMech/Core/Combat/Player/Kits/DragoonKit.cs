@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnoMech.Core.Combat.Player.Kits;
 
@@ -48,8 +49,9 @@ public sealed class DragoonKit : JobKit
         return m;
     }
 
+    // Party grants retain the caster's source. Overlapping Litanies on this recipient count once.
     public override double CritRateBonus(KitState s)
-        => s.Player.FindStatus(BattleLitany) != null ? 0.1 : 0.0;
+        => s.Player.ActiveStatuses.Any(status => status.StatusId == BattleLitany && status.RemainingTime > 0) ? 0.1 : 0.0;
 
     private static KitAction Gcd(uint id, int level, double hit, params (int, Potency)[] potencies) => new()
     {

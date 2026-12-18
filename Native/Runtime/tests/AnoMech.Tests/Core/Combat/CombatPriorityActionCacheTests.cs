@@ -46,6 +46,7 @@ public sealed partial class CombatJobModelBridgeTests
         return all.Where(action => ranks.ContainsKey(action.Key)).ToArray();
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void PriorityBatchCachesOnlyItsOwnRawRowsAndCannotSatisfyFullOrUnrelatedIdReads()
     {
@@ -66,6 +67,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void CurrentFullCatalogServesEachPrioritySubsetWithoutDispatchingOrLosingAliases()
     {
@@ -79,6 +81,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(queries, Has.Count.EqualTo(1));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void InterleavedIdKeyAndRotationReadsShareOneActorStateUntilItChanges()
     {
@@ -90,14 +93,61 @@ public sealed partial class CombatJobModelBridgeTests
             Assert.That(model.Actions(7531).Single().Key, Is.EqualTo("RAMPART"));
             Assert.That(model.ActionByKey("HEAVY_SWING")!.ActionId, Is.EqualTo(31u));
         }
-        Assert.That(queries, Has.Count.EqualTo(3));
+        Assert.That(queries, Has.Count.EqualTo(2));
         model.Advance(.3);
         model.ActionsForPriority(PriorityProfile, keys);
         model.Actions(7531);
         model.ActionByKey("HEAVY_SWING");
-        Assert.That(queries, Has.Count.EqualTo(6));
+        var batch = "batch:" + string.Join(",", keys);
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { batch, "id:7531", batch, "id:7531" }));
     }
 
+    [Category("PriorityExactKey")]
+    [Test]
+    public void PriorityExactKeySharesBothBatchesButNeverInfersAnIdCatalogOrMissingKey()
+    {
+        var model = PriorityCacheModel("WAR", out var queries);
+        model.SeatCandidates = _ => ["HEAVY_SWING"];
+        Assert.That(model.RotationActions(null, ["HEAVY_SWING", "MAIM"]).Single().Key, Is.EqualTo("HEAVY_SWING"));
+        model.SeatCandidates = null;
+        model.ActionsForPriority(PriorityProfile, ["MAIM"]);
+        Assert.That(model.ActionByKey("HEAVY_SWING")!.ActionId, Is.EqualTo(31u));
+        Assert.That(model.ActionByKey("MAIM")!.Key, Is.EqualTo("MAIM"));
+        Assert.That(model.ActionByKey("heavy_swing"), Is.Null);
+        Assert.That(model.ActionByKey("RAMPART")!.ActionId, Is.EqualTo(7531u));
+        Assert.That(model.Actions(31).Single().Key, Is.EqualTo("HEAVY_SWING"));
+        Assert.That(model.Actions().Count, Is.GreaterThan(2));
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] {
+            "batch:HEAVY_SWING", "batch:MAIM", "key:heavy_swing", "key:RAMPART", "id:31", "full" }));
+        engine.Dispatch(new { op = "friendlyLinkCatalog" });
+        model.ActionByKey("HEAVY_SWING");
+        model.ActionByKey("MAIM");
+        Assert.That(queries.Skip(6).Select(PriorityQueryKind), Is.EqualTo(new[] { "key:HEAVY_SWING", "key:MAIM" }));
+    }
+
+    [Category("PriorityExactKey")]
+    [Test]
+    public void PriorityExactKeyKeepsDancerButtonAndReplacementDistinct()
+    {
+        var model = PriorityCacheModel("DNC", out var queries);
+        const string id = "priority-cache-DNC-90";
+        Assert.That(engine.Dispatch(new { op = "press", id, action = "STANDARD_STEP", sequence = "dance-start" })
+            .GetProperty("accepted").GetBoolean(), Is.True);
+        model.Advance(1.6);
+        var batch = model.ActionsForPriority(PriorityProfile, ["CASCADE"]);
+        Assert.That(batch.Select(a => a.Key), Is.EquivalentTo(new[] { "CASCADE", "EMBOITE" }));
+        var button = model.ActionByKey("CASCADE")!;
+        var step = model.ActionByKey("EMBOITE")!;
+        Assert.That(button.ResolvedKey, Is.EqualTo(step.Key));
+        Assert.That(button.Ready, Is.False);
+        Assert.That(step.ActionId, Is.Not.EqualTo(button.ActionId));
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "batch:CASCADE" }));
+        var full = model.Actions();
+        foreach (var action in new[] { button, step })
+            Assert.That(JsonSerializer.Serialize(action), Is.EqualTo(JsonSerializer.Serialize(full.Single(a => a.Key == action.Key))));
+    }
+
+    [Category("PriorityExactKey")]
     [Test]
     public void PriorityIdentityCopiesOrderedKeysAndCachesAnEmptyResult()
     {
@@ -114,6 +164,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(queries, Has.Count.EqualTo(5), "Ordered priority identities are distinct even if their initial row membership matches.");
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void PriorityCacheUsesOwnSessionAndInvalidatesOnOriginalStateOrGlobalCatalogChanges()
     {
@@ -138,34 +189,46 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(queries, Has.Count.EqualTo(4));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void PriorityQueriesWithoutRevisionRetainTheExistingUncachedBehavior()
     {
         var model = PriorityCacheModel("WAR", out var queries, cached: false);
         model.ActionsForPriority(PriorityProfile, new[] { "HEAVY_SWING" });
         model.ActionsForPriority(PriorityProfile, new[] { "HEAVY_SWING" });
-        Assert.That(queries, Has.Count.EqualTo(2));
+        model.ActionByKey("HEAVY_SWING");
         model.Actions();
         model.ActionsForPriority(PriorityProfile, new[] { "HEAVY_SWING" });
-        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "batch:HEAVY_SWING", "batch:HEAVY_SWING", "full", "batch:HEAVY_SWING" }));
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "batch:HEAVY_SWING", "batch:HEAVY_SWING", "key:HEAVY_SWING", "full", "batch:HEAVY_SWING" }));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void PriorityInputStillUsesOriginalExactKeyAndSourceAvailabilityAfterPress()
     {
         var model = PriorityCacheModel("WAR", out var queries);
         var keys = new[] { "HEAVY_SWING", "MAIM" };
         Assert.That(model.ActionsForPriority(PriorityProfile, keys).Single(action => action.Key == "HEAVY_SWING").Ready, Is.True);
+        // Another session is active when the cached WAR input reaches the engine.
+        engine.Dispatch(new { op = "create", id = "other-before-press", job = "WHM", level = 90 });
+        var otherRevision = engine.SessionRevision("other-before-press");
         Assert.That(model.Press("HEAVY_SWING", "priority-original-input", [target]), Is.True);
+        Assert.That(engine.SessionRevision("other-before-press"), Is.EqualTo(otherRevision));
+        Assert.That(model.Snapshot.GetProperty("job").GetString(), Is.EqualTo("WAR"));
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "batch:HEAVY_SWING,MAIM" }));
+        Assert.That(model.ActionByKey("HEAVY_SWING")!.Ready, Is.False);
         Assert.That(PriorityQueryKind(queries[1]), Is.EqualTo("key:HEAVY_SWING"));
         Assert.That(model.ActionsForPriority(PriorityProfile, keys).Single(action => action.Key == "HEAVY_SWING").Ready, Is.False);
         model.Advance(3);
         var after = model.ActionsForPriority(PriorityProfile, keys);
         Assert.That(after.Single(action => action.Key == "MAIM").ComboReady, Is.True);
+        Assert.That(model.ActionByKey("HEAVY_SWING")!.Ready, Is.True);
+        Assert.That(queries, Has.Count.EqualTo(4));
         var full = model.Actions();
         Assert.That(JsonSerializer.Serialize(after), Is.EqualTo(JsonSerializer.Serialize(OriginalPriorityProjection(full, keys))));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void CachedPriorityRowsStillProjectLiveNativeHealingGeometry()
     {
@@ -174,11 +237,14 @@ public sealed partial class CombatJobModelBridgeTests
             CanTargetSelf: true, CanTargetParty: true, CanTargetHostile: false, CastType: area ? (byte)2 : (byte)1,
             EffectRange: 10, HasTargetPermissions: true));
         Assert.That(model.ActionsForPriority(PriorityProfile, new[] { "CURE_II" }).Single().AoeHeal, Is.False);
+        Assert.That(model.ActionByKey("CURE_II")!.AoeHeal, Is.False);
         area = true;
+        Assert.That(model.ActionByKey("CURE_II")!.AoeHeal, Is.True);
         Assert.That(model.ActionsForPriority(PriorityProfile, new[] { "CURE_II" }).Single().AoeHeal, Is.True);
         Assert.That(queries, Has.Count.EqualTo(1), "Only raw source rows are cached; native metadata is projected again.");
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void CachedPrioritySelectionRechecksCallerHoldAndNativeMetadata()
     {
@@ -198,6 +264,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void CachedRowsCannotAdmitADeadSourceOrRemainUsableAfterDisposal()
     {
@@ -210,19 +277,26 @@ public sealed partial class CombatJobModelBridgeTests
         var before = model.Snapshot.GetRawText();
         Assert.Throws<InvalidOperationException>(() => model.Press("HEAVY_SWING", "priority-dead", [target]));
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "batch:HEAVY_SWING", "key:HEAVY_SWING" }));
         model.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => model.ActionByKey("HEAVY_SWING"));
         Assert.Throws<ObjectDisposedException>(() => model.ActionsForPriority(PriorityProfile, new[] { "HEAVY_SWING" }));
     }
 
+    [Category("PriorityExactKey")]
     [TestCase(70, false)][TestCase(70, true)][TestCase(80, false)][TestCase(80, true)]
     [TestCase(90, false)][TestCase(90, true)][TestCase(100, false)][TestCase(100, true)]
-    public void GenericDefaultAndShortCircuitFlagsNeverOptIntoPriorityQueries(int level, bool shortCircuit)
+    public void PriorityExactKeyPreservesDefaultModelActivationRegardlessOfShortCircuit(int level, bool shortCircuit)
     {
         var model = PriorityCacheModel("WAR", out var queries, level);
         CombatJobActionPolicy.Select("WAR", model, target, model.NativeMetadata, shortCircuitAdmission: shortCircuit);
-        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "full" }));
+        Assert.That(model.ActionByKey("HEAVY_SWING")!.ActionId, Is.EqualTo(31u));
+        var expected = level == 90 ? "batch:" + string.Join(",", CombatJobActionPolicy.Priority("WAR")) : "full";
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { expected }));
+        if (level == 90) Assert.That(queries[0].GetProperty("queryProfile").GetString(), Is.EqualTo(PriorityProfile));
     }
 
+    [Category("PriorityExactKey")]
     [TestCase("WAR", true)][TestCase("BRD", true)][TestCase("NIN", false)][TestCase("BLM", false)]
     public void ExplicitSelectedPolicyUsesBatchOnlyForItsGenericAndBardBranches(string job, bool batch)
     {
@@ -233,6 +307,7 @@ public sealed partial class CombatJobModelBridgeTests
         if (!batch) Assert.That(queries.Select(PriorityQueryKind), Does.Contain("full"));
     }
 
+    [Category("PriorityExactKey")]
     [TestCase(70)][TestCase(80)][TestCase(100)]
     public void PriorityReaderRejectsOtherLevelsBeforeQuerying(int level)
     {
@@ -243,6 +318,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
     }
 
+    [Category("PriorityExactKey")]
     [Test]
     public void InvalidPriorityIdentityCannotPopulateOrReplaceAValidCache()
     {
@@ -258,5 +334,28 @@ public sealed partial class CombatJobModelBridgeTests
         model.ActionsForPriority(PriorityProfile, keys);
         Assert.That(queries, Has.Count.EqualTo(1));
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
+    }
+}
+
+public sealed partial class CombatDsrLeyLinesTests
+{
+    [Category("PriorityExactKey")]
+    [Test]
+    public void PriorityExactKeyRechecksLeyLinesGeometryBeforeUsingCapturedRecast()
+    {
+        var model = Model();
+        var baseline = model.ActionByKey("FIRE")!;
+        Press(model);
+        Step(model, 1);
+        var inside = model.ActionsForPriority(CombatJobModelBridge.PriorityQuery90, ["FIRE"]).Single(a => a.Key == "FIRE");
+        Assert.That(inside.Availability.GetProperty("capturedRecastTime").GetSingle(), Is.EqualTo(inside.RecastSeconds));
+        Assert.That(inside.RecastSeconds, Is.LessThan(baseline.RecastSeconds));
+        var revision = engine.DispatchRevision;
+        Assert.That(model.ActionByKey("FIRE")!.RecastSeconds, Is.EqualTo(inside.RecastSeconds));
+        Assert.That(engine.DispatchRevision, Is.EqualTo(revision));
+        caster.SetPosition(new System.Numerics.Vector3(3.01f, 0, 0));
+        var outside = model.ActionByKey("FIRE")!;
+        Assert.That(outside.RecastSeconds, Is.EqualTo(baseline.RecastSeconds));
+        Assert.That(outside.CastSeconds, Is.EqualTo(baseline.CastSeconds));
     }
 }

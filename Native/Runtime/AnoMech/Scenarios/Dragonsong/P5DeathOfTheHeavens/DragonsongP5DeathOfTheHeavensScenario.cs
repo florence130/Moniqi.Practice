@@ -61,6 +61,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
     private bool healthGated;
     private bool meteorsFailed;
     private bool returned;
+    private byte? activeEyeSlot;
     private DragonsongP5DeathOfTheHeavensAi? selectedStrategy;
     public bool CanComplete => !healthGated;
 
@@ -188,6 +189,12 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         });
         world.Events.Add(CleansesEndAt, ClearSalvation);
 
+        world.Events.Add(MathF.Max(1f, GazeAt - 23.5f), () =>
+        {
+            var slot = MapEffectId.EyeSlotForBearing(state.EyeBearing);
+            activeEyeSlot = slot;
+            world.Map.AddEffect(MapEffectId.EyeReveal, slot);
+        });
         world.Events.Add(IconsAt, Icons);
         world.Events.Add(HeavensflameCastAt, () => charibert?.Cast(Actions.Heavensflame));
         world.Events.Add(GazeCastAt, () => thordan?.Cast(Actions.DragonsGaze));
@@ -202,6 +209,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
             helpers.At(Eye(state))?.Cast(Actions.DragonsGazeAoe);
             helpers.At(ThordanAtEdge(state))?.Cast(Actions.DragonsGlory);
         });
+        world.Events.Add(GazeAt + 2.5f, HideOuterEye);
         world.Events.Add(HeavensflameAt, Heavensflame);
         Finale();
     }
@@ -419,7 +427,8 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         {
             var pair = group.Select(p => p.Key).OrderBy(r => r).ToArray();
             if (pair.Length == 2 && Member(pair[0]) is { } a && Member(pair[1]) is { } b)
-                chains.Add((pair[0], pair[1], world.Tether(a, b, TetherId.HolyChain)));
+                chains.Add((pair[0], pair[1], world.Tether(a, b, TetherId.HolyChain, duration: 15f, debuffStatusId: StatusId.BurningChains)
+                    .BreaksWhen(t => t.StretchGt(ChainBreakDistance))));
         }
     }
 
@@ -429,7 +438,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
             helpers.At(DragonsongHelpers.Flat(member.Position))?.Cast(Actions.HeavensflameAoe, member);
         foreach (var (a, b, tether) in chains)
         {
-            if (Member(a) is { } ma && Member(b) is { } mb
+            if (tether.IsActive && Member(a) is { } ma && Member(b) is { } mb
                 && Vector3.Distance(DragonsongHelpers.Flat(ma.Position), DragonsongHelpers.Flat(mb.Position)) < ChainBreakDistance)
                 foreach (var m in new[] { ma, mb })
                     helpers.At(DragonsongHelpers.Flat(m.Position))?.Cast(Actions.HolyChain, m);
@@ -475,8 +484,16 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         cleanseEffects.Clear();
     }
 
+    private void HideOuterEye()
+    {
+        if (activeEyeSlot is not { } slot) return;
+        activeEyeSlot = null;
+        world.Map.AddEffect(MapEffectId.EyeHide, slot);
+    }
+
     public void OnRunEnd(SimWorld worldParam)
     {
+        HideOuterEye();
         twisterEffects.Clear();
         ClearSalvation();
         salvationCasters.Clear();

@@ -151,13 +151,16 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
             var hitSeverity = hit?.Severity ?? severity;
             // With a number, HP decides who lives through an ordinary hit; failing the mechanic still kills.
             var number = hitSeverity.Kind != SeverityKind.Harmless ? rankedHit?.Invoke(i, target) ?? numbers : null;
-            var cause = DamageCheck.LethalCause(target, hit?.Vulns ?? vulns, hitSeverity, kind, ctx.Party, checkMitigation: number == null);
+            var spec = hit?.Vulns ?? vulns;
+            var cause = DamageCheck.LethalCause(target, spec, hitSeverity, kind, ctx.Party, checkMitigation: number == null);
             if (!target.PracticeProtected && cause != null && number != null && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null &&
-                vulns.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
-                vulns.Vulnerabilities.Any(v => target.HasStatus(v.StatusId)) && (target.FindStatus(82, target.GameObjectId) != null || target.FindStatus(409, target.GameObjectId) != null))
+                hitSeverity.Kind != SeverityKind.Lethal && spec.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
+                spec.Vulnerabilities.Any(v => target.HasStatus(v.StatusId)) &&
+                (IncomingDamage.HasSelfImmunity(target) || IncomingDamage.HasSelfFloor(target)))
             {
-                var damage = target.FindStatus(82, target.GameObjectId) != null ? 0u : target.Health - 1 + target.ConfirmedShieldHp;
-                ctx.TakeConfirmedHealth(ctx.World, target, damage, kind);
+                // Preserve the lethal point for Living Dead. The post-shield quote applies the floor.
+                var damage = IncomingDamage.HasSelfImmunity(target) ? 0u : checked(target.Health + target.ConfirmedShieldHp);
+                ctx.TakeConfirmedHealth(ctx.World, target, damage, kind, beforePartyDefense: 0);
                 continue;
             }
             if (cause == null && number is { } real)

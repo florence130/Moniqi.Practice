@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Game;
@@ -76,7 +77,7 @@ public sealed class FruCheckpointReplayTests
             fake.BattleCharas.SlotOffset = slotOffset;
             fake.BattleCharas.Player.ClassJob = 35;
             fake.BattleCharas.Player.Level = 100;
-            Assert.That(FruPartyProfile.Instance.TryStats(35, out var redMage), Is.True);
+            Assert.That(CombatGear100.TryStats(35, out var redMage), Is.True);
             fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = redMage.Hp;
             fake.Timeline.Clock = () => game.Events.Elapsed;
             DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));

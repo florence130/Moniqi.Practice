@@ -22,17 +22,41 @@ namespace AnoMech.Core.Native.Implementations;
 // ActionManagerEx.cs (which credit awgil's vnavmesh + bossmod).
 public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGroundActionReadback
 {
+    public bool CanReadNativeCombo => true;
     public event Action<ActionType, uint, ulong>? ActionExecuted;
     private (uint Entity, ushort Sequence, uint Action, Vector3 Position)? groundAction;
+
+    // The native action manager exposes only the most recent request. Keep
+    // caster fields already read back at issuance through the short queue window.
+    // A later input can neither change the location nor authorize a new field.
+    private readonly record struct IssuedField(uint Entity, long Life, Game.DamageEventContext Context,
+        ushort Sequence, uint Action, Vector3 Position, float At);
+    private readonly IssuedField?[] issuedFields = new IssuedField?[8];
 
     public bool TryGetGroundAction(ushort sourceSequence, uint actionId, out Vector3 worldPosition)
     {
         worldPosition = default;
-        if (groundAction is not { } captured || captured.Entity != Plugin.ObjectTable.LocalPlayer?.EntityId ||
-            captured.Sequence != sourceSequence || captured.Action != actionId ||
-            ZoneControl.Current?.IsContained != true || ActionManager.Instance() == null ||
-            ActionManager.Instance()->LastUsedActionSequence != sourceSequence) return false;
-        worldPosition = captured.Position;
+        if (sourceSequence == 0 || ZoneControl.Current?.IsContained != true ||
+            Plugin.ObjectTable.LocalPlayer is not { } player || ActionManager.Instance() == null) return false;
+        var game = Plugin.Game;
+        var slot = sourceSequence % issuedFields.Length;
+        if (ActionManager.Instance()->LastUsedActionSequence == sourceSequence)
+        {
+            if (groundAction is not { } captured || captured.Entity != player.EntityId ||
+                captured.Sequence != sourceSequence || captured.Action != actionId) return false;
+            worldPosition = captured.Position;
+            if (CasterField(actionId) && player.ClassJob.RowId == 25 && game.Player is { } actor &&
+                actor.EntityId == player.EntityId && game.LastRun is { Ended: false })
+                issuedFields[slot] = new(player.EntityId, actor.LifeRevision, game.World.DamageContext,
+                    sourceSequence, actionId, worldPosition, game.Events.Elapsed);
+            return true;
+        }
+        if (!CasterField(actionId) || player.ClassJob.RowId != 25 || game.LastRun is not { Ended: false } ||
+            game.Player is not { Dead: false } current || issuedFields[slot] is not { } issued ||
+            issued.Sequence != sourceSequence || issued.Action != actionId || issued.Entity != player.EntityId ||
+            current.EntityId != issued.Entity || current.LifeRevision != issued.Life || game.World.DamageContext != issued.Context ||
+            game.Events.Elapsed - issued.At is < 0 or > 1) return false;
+        worldPosition = issued.Position;
         return true;
     }
 
@@ -144,6 +168,8 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
 
     public void Dispose()
     {
+        groundAction = null;
+        Array.Clear(issuedFields);
         rmiWalkHook?.Dispose();
         updateHook?.Dispose();
         useActionHook?.Dispose();
@@ -237,27 +263,71 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         return MathF.Atan2(view.M13, view.M33) + MathF.PI;
     }
 
+    // Reject before native queue acceptance. Movement sampling and cast cancellation stay live.
+    private static bool ResurrectionInputLocked => ZoneControl.Current?.IsContained == true &&
+        AnoMech.Core.UserActions.UserActions.ResurrectionInputLocked;
+
     private void UpdateDetour(ActionManager* self)
     {
+        if (self->ActionQueued && ResurrectionInputLocked) self->ActionQueued = false;
         updateHook.Original(self);
         ScanAndLogActiveStatuses();
     }
 
+    // Keep the button and its pre-execution replacement together for this callback.
+    // A nested location request can finish before the outer action returns.
+    private (ushort Sequence, uint Button, uint Action)? issuedAction;
+    internal uint? IssuedAction(ushort sequence, uint button) =>
+        issuedAction is { } entry && entry.Sequence == sequence && entry.Button == button ? entry.Action : null;
+
+    private static uint CaptureAction(ActionManager* self, ActionType type, uint button) =>
+        type == ActionType.Action && ZoneControl.Current?.IsContained == true ? self->GetAdjustedActionId(button) : 0;
+
+    // Zero-range fields are issued both as ordinary hotbar actions and nested location
+    // actions. Normalize only an issued sequence, never a queued button or a cursor spell.
+    internal static bool CasterField(uint action) => action is Combat.CombatDsrLeyLinesRules.Action or Combat.CombatDsrLeyLinesRules.Retrace;
+
+    private void PublishAction(ActionManager* self, ActionType type, uint button, uint adjusted, ulong target)
+    {
+        if (type == ActionType.Action && ZoneControl.Current?.IsContained == true &&
+            CasterField(adjusted != 0 ? adjusted : button) && Plugin.ObjectTable.LocalPlayer is { } caster)
+        {
+            var field = adjusted != 0 ? adjusted : button;
+            groundAction = (caster.EntityId, self->LastUsedActionSequence, field, caster.Position);
+            target = Combat.CombatDsrLeyLinesRules.GroundTarget;
+        }
+        var previous = issuedAction;
+        issuedAction = adjusted != 0 ? (self->LastUsedActionSequence, button, adjusted) : null;
+        try { ActionExecuted?.Invoke(type, button, target); }
+        finally { issuedAction = previous; }
+    }
+
     private bool UseActionDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
+        if (ResurrectionInputLocked)
+        {
+            if (outOptAreaTargeted != null) *outOptAreaTargeted = false;
+            return false;
+        }
         RecordRecentAction(actionId, actionType);
+        var before = self->LastUsedActionSequence;
+        var adjusted = CaptureAction(self, actionType, actionId);
         var result = useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
         if (result)
         {
             actionUsedSincePoll = true;
-            ActionExecuted?.Invoke(actionType, actionId, targetId);
+            // Queue acceptance can return true before the client issues a new request.
+            if (actionType != ActionType.Action || self->LastUsedActionSequence != before)
+                PublishAction(self, actionType, actionId, adjusted, targetId);
         }
         return result;
     }
 
     private bool UseActionLocationDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {
+        if (ResurrectionInputLocked) return false;
         var before = self->LastUsedActionSequence;
+        var adjusted = CaptureAction(self, actionType, actionId);
         var result = useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);
         if (result)
         {
@@ -267,7 +337,9 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
                 Plugin.ObjectTable.LocalPlayer is { } player)
                 groundAction = (player.EntityId, self->LastUsedActionSequence, actionId, *location);
             actionUsedSincePoll = true;
-            ActionExecuted?.Invoke(actionType, actionId, targetId);
+            // Queue acceptance can return true before the client issues a new request.
+            if (actionType != ActionType.Action || self->LastUsedActionSequence != before)
+                PublishAction(self, actionType, actionId, adjusted, targetId);
         }
         return result;
     }

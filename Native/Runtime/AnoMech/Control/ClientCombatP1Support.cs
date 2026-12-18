@@ -38,20 +38,25 @@ public sealed partial class ClientCombatRuntime
             ReferenceEquals(game.World.Party.Get(Core.Game.Party.PartyRole.MainTank),recipient)&&
             fight.LogTime(game.World) is >=23.31f and <28.6f&&
             recipient.FindStatus(409,recipient.GameObjectId) is {RemainingTime:>2};
-    private bool P1NeedsRecoveryGcd(SimCharacter recipient)
+    private bool P1NeedsRecoveryGcd(SimCharacter[] injured, bool sage)
     {
+        var recipient = injured[0];
         if(recipient.MaxHealth==0)return false;
         var ratio=Fight.P1RecoveryRatio(recipient);
+        // Keep Diagnosis and Prognosis available when the instant heals are committed to later hits.
+        if (sage && (ratio <= .5m || injured.Length >= 3 && Fight.P1RecoveryRatio(injured[2]) < .7m)) return true;
         return ratio<=.35m||ratio<.95m&&Fight.Of(game.World)?.P1NextSupportHit(game.World) is >=0 and <=6||
             ratio<.7m&&Fight.Of(game.World) is{} fight&&fight.LogTime(game.World)>31.5f&&fight.P1NextSupportHit(game.World) is >=0 and <=9;
     }
     // The next normal weave after a ready hardcast can fall beyond the reserved slot.
     private static bool P1LastSupportSlot(uint action, double gcdRemaining, float remaining)
-        => action is 140 or 3540 or 25861 or 7560 or 7541 or 7542 or 7432 or 157 or 36962 or 17 or 7382 or 188 or 3583 or 3569 or 7531 or 7535 or 7549 or 22 or 25746 or 3552 or 43 or 30 or 24298 or 24299 or 24302 && gcdRemaining >= 0 && gcdRemaining < .71 && remaining >= 0 && remaining <= 2.5f;
+        => action is 140 or 3540 or 25861 or 7560 or 7541 or 7542 or 7432 or 157 or 36962 or 17 or 7382 or 188 or 3583 or 3569 or 7531 or 7535 or 7549 or 22 or 25746 or 3552 or 43 or 30 or 3638 or 16152 or 24298 or 24299 or 24302 or 24310 && gcdRemaining >= 0 && gcdRemaining < .71 && remaining >= 0 && remaining <= 2.5f;
 
     private static bool P1SupportBeforeNextCast(Fight.P1SupportEntry entry, double gcd, float remaining)
         => entry.Action == 140 && entry.Step.Recovery || P1LastSupportSlot(entry.Action, gcd, remaining) ||
-            entry.Step.Key == "p1-ref-assize2" && gcd >= 0 && gcd < .71 && remaining >= 0 && remaining <= 2.5f;
+            entry.Action == 3571 && gcd >= 0 && gcd < .71 && remaining >= 0 &&
+            (remaining <= (entry.Step.Key == "p1-ref-assize3" ? 4.2f : 2.5f) ||
+             entry.Step.Key == "p1-ref-assize2" && entry.Step.Until - remaining < 44.87f);
 
     internal static IEnumerable<Fight.P1SupportEntry> OrderP1Support(IReadOnlyList<Fight.P1SupportEntry> entries, double gcd, float now)
     {

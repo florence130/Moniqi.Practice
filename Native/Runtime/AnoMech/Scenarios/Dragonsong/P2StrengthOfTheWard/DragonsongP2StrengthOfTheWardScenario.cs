@@ -49,6 +49,11 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
     private const float BladedanceHitGap = 0.446f;
     internal const float LastBladedanceHitAfterBash = BladedanceHitsAfter + (BladedanceHits - 1) * BladedanceHitGap;
 
+    // The 8s effect covers Bash through +5.25. Leave time for the 25s recast and
+    // native application before the first Might at 74.4, including a late weave.
+    internal static float DanceShortAt(bool managed, PartyRole seat, uint? job) => !managed ? 43.56f + 2.7f :
+        BashAt - (seat == PartyRole.OffTank && job == 21 ? 2f : .8f);
+
     private SimWorld world = null!;
     private DragonsongP2StrengthOfTheWardState state = null!;
     private SimEnemy? thordan, guerrique, hermenost, grinnaux;
@@ -68,6 +73,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         leftKnight = rightKnight = guerrique = hermenost = grinnaux = null;
         PulledAt = null;
         float? earliestPull = CountdownEnabled ? DragonsongPullCountdown.Start(world) : null;
+        var manualCountdown = earliestPull.HasValue && PullCountdown.PlayerInitiated(world);
         void Pull()
         {
             PulledAt = world.Events.Elapsed;
@@ -86,12 +92,20 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             void StartPrecast()
             {
                 if (DragonsongFight.Of(world) != fight || generation != fight.PhaseGeneration) return;
-                if (prepare != null && !prepare(world))
+                bool prepared;
+                try { prepared = prepare == null || prepare(world); }
+                catch (InvalidOperationException error) when (manualCountdown)
+                {
+                    Core.DiagnosticLog.Warn("[P2Preparation] Unconfirmed opening support: " + error.Message);
+                    prepared = true; // Continue with observed effects only, without replaying the support action.
+                }
+                if (!prepared && (!manualCountdown || world.Events.Elapsed < earliestPull))
                 {
                     if (world.Events.Elapsed < deadline) world.Events.Add(.05f, StartPrecast);
                     else { fight.P2Preparing = false; staged?.Despawn(); world.Fail("P2: party preparation timed out before pull.", freeze: true); }
                     return;
                 }
+                if (!prepared) Core.DiagnosticLog.Warn("[P2Preparation] Countdown ended without full shield confirmation.");
                 fight.P2Preparing = false;
                 if (prepare == null) SpawnThordan();
                 else
@@ -100,7 +114,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
                     SpawnOpeningHelpers();
                 }
                 StageOpeningMelee(selectedAi);
-                fight.WaitForOpeningCast(world, Pull, earliestPull);
+                fight.WaitForOpeningCast(world, Pull, earliestPull, fixedTime: manualCountdown);
             }
             world.Events.Add(0f, StartPrecast);
             return;
@@ -235,9 +249,13 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         }
         foreach (var tank in new[] { PartyRole.MainTank, PartyRole.OffTank })
         {
+            // The split can leave one tank beyond the opposite healer's range. Cover Bash and
+            // all six hits without spending Rampart, which may be needed for the Heel swap.
+            if (protectDance && world.Party.Get(tank)?.Proxy?.ClassJob is 32 or 37)
+                DragonsongFight.Plan(world, BashAt - 2.5f, tank, DragonsongFight.Move.SecondaryDefense, () => thordan);
             var majorAt = state.PaladinTakesHeel && tank == PartyRole.MainTank ? 68f : 43.56f + 2.5f;
             DragonsongFight.Plan(world, majorAt, tank, DragonsongFight.Move.Major, () => thordan);
-            DragonsongFight.Plan(world, protectDance ? BashAt - .8f : 43.56f + 2.7f, tank, DragonsongFight.Move.Short, () => thordan);
+            DragonsongFight.Plan(world, DanceShortAt(protectDance, tank, world.Party.Get(tank)?.Proxy?.ClassJob), tank, DragonsongFight.Move.Short, () => thordan);
         }
         world.Events.Add(3.0f, MercyCones);
         for (var hit = 0; hit < 3; hit++)

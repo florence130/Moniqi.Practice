@@ -10,6 +10,20 @@ public sealed partial class ClientCombatRuntime
 {
     private CombatPlayerModelClock? playerModelClock;
 
+    private void AdvanceForPlayerInput(double now)
+    {
+        if (playerModelClock != null) { AdvanceSelectedPlayerClock(now); return; }
+        if (playerModel is not { Faulted: false } model || playerModelFailure != null ||
+            !DragonsongFight && !RoomCombatPeer && !(SelectedTrainingRun &&
+                (model.Snapshot.GetProperty("level").GetInt32() == 90 || DefaultSelectedTraining100))) return;
+        var last = incomingModelWorldTimes.TryGetValue(model, out var advanced) ? advanced : previousModelTime;
+        // Reserve elapsed time before callbacks, leaving only the remainder for the next batch.
+        if (now <= last || !double.IsFinite(now) || now - last > 30) return;
+        incomingModelWorldTimes[model] = now;
+        try { AdvancePlayerTime(now - last, null); }
+        catch (Exception error) { playerModelFailure = error.Message; }
+    }
+
     private void AdvanceSelectedPlayerClock(double now)
     {
         if (playerModelClock == null || playerModel is not { Faulted: false } || playerModelFailure != null) return;
@@ -42,19 +56,35 @@ public sealed partial class ClientCombatRuntime
         finally { incomingModelWorldTimes.Remove(playerModel); }
     }
 
-    private void AdvancePlayerModel(double seconds)
+    private void AdvancePlayerModel(double seconds) => AdvancePlayerTime(seconds, SynchronizePlayerModel);
+
+    private void AdvancePlayerTime(double seconds, Action? synchronize)
     {
         if (playerModel is not { Faulted: false } || playerModelActor is not { } actor || playerModelFailure != null) return;
         if (playerModel.Snapshot.GetProperty("level").GetInt32() == 100 &&
-            Core.Native.Implementations.PracticeJobOverride.Current?.ConfirmedMnk100 == null)
+            Core.Native.Implementations.PracticeJobOverride.Current?.ConfirmedMnk100 == null && !DefaultSelectedTraining100)
             throw new InvalidOperationException("Actual MNK100 context changed; stop source progression before native projection.");
         if (Core.Native.Implementations.PracticeJobOverride.Current is { OwnsActualDsr: true, ConfirmedActualDsr: null })
             throw new InvalidOperationException("Actual DSR attributes changed; stop source progression before native projection.");
+        var targetId = Plugin.TargetManager?.Target?.GameObjectId ?? 0UL;
+        var autoEnabled = Core.Native.Interfaces.Natives.PlayerInput.IsAutoAttacking;
+        if (RoomCombatPeer)
+        {
+            if (PeerDelegated)
+            {
+                // Keep the clock and already accepted work alive. The host alone
+                // selects new actions, swings and the displayed job state.
+                targetId = 0;
+                autoEnabled = false;
+                synchronize = null;
+            }
+            else if (autoEnabled) targetId = Core.Native.Interfaces.Natives.PlayerInput.AutoAttackTargetId;
+        }
         var target = game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => !e.Dead && e.Targetable &&
-            (ulong)e.GameObjectId == Plugin.TargetManager.Target?.GameObjectId);
+            (ulong)e.GameObjectId == targetId);
         playerModel.SetAutoTarget(target != null && transport!.TryBind(target, out var token) ? token : null);
-        playerModel.Advance(seconds, !actor.Dead && Core.Native.Interfaces.Natives.PlayerInput.IsAutoAttacking &&
+        playerModel.Advance(seconds, !actor.Dead && !actor.ResurrectionActionLocked && autoEnabled &&
             !(PlayerAiEnabled && Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World)));
-        if (!actor.Dead) SynchronizePlayerModel();
+        if (!actor.Dead) synchronize?.Invoke();
     }
 }

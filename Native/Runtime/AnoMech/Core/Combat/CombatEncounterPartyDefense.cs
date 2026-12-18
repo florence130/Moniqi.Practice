@@ -30,13 +30,14 @@ public static class CombatEncounterPartyDefense
         (28, 90) => Profile90,
         (35, 90) => RedMageProfile90,
         (40, 90) => SageProfile90,
+        (28 or 35, 100) => PartyDefense100,
+        (32, 100) => DarkMissionary100,
         _ => null,
     };
-    public const string EdenProfile100 = "fru-100-party-defense-v1";
-    public const string EdenDarkKnight100 = "fru-100-dark-missionary-v1";
+    public const string PartyDefense100 = "fru-100-party-defense-v1";
+    public const string DarkMissionary100 = "fru-100-dark-missionary-v1";
     public static bool Supports(string profile, uint job, int level) =>
-        profile == EdenDarkKnight100 ? level == 100 && job == 32 :
-        profile == EdenProfile100 ? level == 100 && job is 28 or 35 : profile == ProfileFor(job, level);
+        ProfileFor(job, level) is { } expected && profile == expected;
 
     public static CombatEncounterPartyDefenseRule? Find(string resource, uint actionId)
         => Rules.SingleOrDefault(rule => rule.Resource == resource && rule.ActionId == actionId);

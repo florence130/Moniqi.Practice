@@ -24,20 +24,22 @@ $game = Join-Path $work 'ffxiv_dx11.exe'; [IO.File]::WriteAllText($game, 'Versio
 $ver = Join-Path $work 'ffxivgame.ver'; [IO.File]::WriteAllText($ver, $embedded.gameVersion)
 $fileName = $embedded.gameVersion + '.json'
 $published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($published.currentConsoleRelease) {
+if ($published.tataruHelperRelease) {
     $feedText = [IO.File]::ReadAllText((Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName))
     $parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
-    $legacyZip = Join-Path $BuildRoot 'Moniqi.Practice-legacy-console.zip'
-    Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -gt $published.revision) 'The new console selects the same cross-date package as the Windows distribution'
-    Assert ($published.pluginHash -eq (Get-FileHash $legacyZip).Hash -and $published.pluginGameVersion -eq $embedded.gameVersion -and $published.files.'Moniqi.Practice.dll' -eq $parsed.files['Moniqi.Practice.dll']) 'The legacy download has its own digest, exact game date and the identical plugin DLL'
-    $published = $published.currentConsoleRelease
+    Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -gt $published.revision) 'The 1.0 console selects the bundled cross-date package'
+    $old = $published.currentConsoleRelease
+    Assert ($published.pluginGameVersion -eq $embedded.gameVersion -and $old.files.'Moniqi.Practice.dll' -eq $published.files.'Moniqi.Practice.dll' -and $old.pluginGameVersion -eq 'any' -and $old.consoleHash -eq $parsed.consoleHash -and $old.consoleZipHash -eq $parsed.consoleZipHash -and $old.consoleZipUrl -eq $parsed.consoleZipUrl) 'Both 0.x readers retain their original plugin identities and the newer updater offers the 1.0 console'
+    $legacyJson = [string]($old | ConvertTo-Json -Depth 8)
+    Assert ($null -eq $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($legacyJson.psobject.BaseObject))) 'A 0.x release cannot be selected for a new install'
+    $published = $published.tataruHelperRelease
 }
 $entry = Join-Path $feed $fileName
 function Offer { $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $entry -Encoding UTF8 }
 function Inspect([bool]$looks) { $method.Invoke($probe, @($game.psobject.BaseObject, '', $looks)).GetAwaiter().GetResult() }
 $published.revision++; $published.gameHash = (Get-FileHash -LiteralPath $game).Hash; Offer
 $full = Inspect $true
-Assert ($full.Contains('Moniqi.Practice '+$embedded.version) -and $full.Contains('卫月 '+$embedded.frameworkVersion)) 'Reports the practice and framework versions'
+Assert ($full.Contains('塔塔露帮手插件 '+$embedded.version) -and $full.Contains('卫月 '+$embedded.frameworkVersion)) 'Reports the practice and framework versions'
 Assert ($full.Contains('练习暂不可用')) 'A diagnostic package identifies the missing client qualification before installation'
 $referenceHash = $published.keepaliveReferenceHash
 $published.keepaliveReferenceHash = $published.gameHash; Offer
@@ -62,20 +64,20 @@ Assert ((Inspect $false).Contains('没有适配游戏')) 'Unknown game build is 
 # Seed the isolated profile from the actual plugin archive. All later checks use the same
 # updater and the customized manifest that the launcher will see after installation.
 $published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($published.currentConsoleRelease) { $published = $published.currentConsoleRelease }
+if ($published.tataruHelperRelease) { $published = $published.tataruHelperRelease }
 [IO.File]::WriteAllText($ver, $embedded.gameVersion)
 $published.gameHash = (Get-FileHash -LiteralPath $game).Hash
 $published.revision++
 Offer
-$package = Join-Path $bundle 'Moniqi.Practice.zip'
-Copy-Item -LiteralPath (Join-Path $releaseDir 'Moniqi.Practice.zip') -Destination $package
+$package = Join-Path $bundle 'tataruhelper.zip'
+Copy-Item -LiteralPath (Join-Path $releaseDir 'tataruhelper.zip') -Destination $package
 $fromBundle = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobject.BaseObject, $downloadDir.psobject.BaseObject, $bundle.psobject.BaseObject, $embedded.psobject.BaseObject))
 $installPlugin = $installerType.GetMethod('InstallPlugin', $instance)
 $installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
 $installerType.GetMethod('SaveInstalledRelease', $static).Invoke($null, @($profileDir.psobject.BaseObject, $embedded.psobject.BaseObject))
-$pluginFolder = Join-Path $profileDir ('installedPlugins/Moniqi.Practice/' + $embedded.version)
-$manifest = Join-Path $pluginFolder 'Moniqi.Practice.json'
-$binary = Join-Path $pluginFolder 'Moniqi.Practice.dll'
+$pluginFolder = Join-Path $profileDir ('installedPlugins/tataruhelper/' + $embedded.version)
+$manifest = Join-Path $pluginFolder 'tataruhelper.json'
+$binary = Join-Path $pluginFolder 'tataruhelper.dll'
 function FileState([string]$path) { (Get-FileHash -LiteralPath $path).Hash + '/' + (Get-Item -LiteralPath $path).LastWriteTimeUtc.Ticks }
 $binaryBefore = FileState $binary
 $manifestBefore = FileState $manifest
@@ -85,10 +87,10 @@ if (!$repo) { $repo = 'https://raw.githubusercontent.com/florence130/Moniqi.Prac
 $config = Join-Path $profileDir 'dalamudConfig.json'
 $metadata = Get-Content -Raw -LiteralPath $manifest -Encoding UTF8 | ConvertFrom-Json
 Assert ($metadata.InstalledFromUrl -eq $repo) 'Install records the Dalamud repository independently from the ZIP URL'
-$metadata.InstalledFromUrl = 'https://example.org/previous/Moniqi.Practice.zip'
+$metadata.InstalledFromUrl = 'https://example.org/previous/tataruhelper.zip'
 $metadata | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifest -Encoding UTF8
 [IO.File]::WriteAllText($config, '{"ThirdRepoList":{"$type":"saved-type","$values":[{"Url":"https://example.org/keep","IsEnabled":false}]},"PreviousSetting":null,"Counter":9223372036854775806}')
-Assert ((Inspect $false).Contains('卫月的 Moniqi 插件仓库')) 'Check detects a missing repository in an existing profile'
+Assert ((Inspect $false).Contains('卫月的塔塔露帮手插件仓库')) 'Check detects a missing repository in an existing profile'
 $installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
 $migrated = Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
 $rawConfig = [IO.File]::ReadAllText($config)
@@ -98,13 +100,13 @@ Assert (($settings.ThirdRepoList.'$type' -eq 'saved-type') -and ($settings.Third
 $configState = FileState $config
 $manifestBefore = FileState $manifest
 $installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
-Assert (((FileState $config) -eq $configState) -and ((FileState $manifest) -eq $manifestBefore) -and !(Inspect $false).Contains('卫月的 Moniqi 插件仓库')) 'Repeat repair leaves configuration unchanged and clears the pending update'
-$label = 'Moniqi.Practice ' + $embedded.version
+Assert (((FileState $config) -eq $configState) -and ((FileState $manifest) -eq $manifestBefore) -and !(Inspect $false).Contains('卫月的塔塔露帮手插件仓库')) 'Repeat repair leaves configuration unchanged and clears the pending update'
+$label = '塔塔露帮手插件 ' + $embedded.version
 Assert (!(Inspect $false).Contains($label)) 'Feed revision alone keeps the installed plugin current'
-$originalMetadata = $published.files.'Moniqi.Practice.json'
-$published.files.'Moniqi.Practice.json' = 'F' * 64; Offer
+$originalMetadata = $published.files.'tataruhelper.json'
+$published.files.'tataruhelper.json' = 'F' * 64; Offer
 Assert ((Inspect $false).Contains($label)) 'Changed publisher plugin manifest requires an update at the same assembly version'
-$published.files.'Moniqi.Practice.json' = $originalMetadata; Offer
+$published.files.'tataruhelper.json' = $originalMetadata; Offer
 $offer = $releaseType.GetMethod('Parse', $static).Invoke($null, @([IO.File]::ReadAllText($entry)))
 $offer.pluginUrl = ''
 $emptyBundle = Join-Path $work 'empty-package-directory'
@@ -133,7 +135,7 @@ $published | Add-Member -NotePropertyName pluginGameVersion -NotePropertyValue '
 $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $record -Encoding UTF8
 $published.gameVersion = '2099.01.01.0000.0000'
 $published.revision--
-$published.files.'Moniqi.Practice.json' = 'F' * 64
+$published.files.'tataruhelper.json' = 'F' * 64
 $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ($published.gameVersion + '.json')) -Encoding UTF8
 Assert (!(Inspect $true).Contains($label)) 'An older matching feed for a new date cannot roll back a newer usable installed release'
 $published.gameHash = 'E' * 64
@@ -167,14 +169,14 @@ Assert ($seededCfg.GamePath -eq $fakeGameRoot -and $seededCfg.InGameAddonEnabled
 $candidateUrlsMethod = $installerType.GetMethod('CandidateDownloadUrls', $static)
 $ghCandidates = @($candidateUrlsMethod.Invoke($null, @(,[string[]]@(
     'https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip',
-    'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/packages/abc/Moniqi.Practice.zip'
+    'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/packages/abc/tataruhelper.zip'
 ))))
 Assert ($ghCandidates.Count -ge 5 -and $ghCandidates[0].StartsWith('https://github.com/') -and $ghCandidates[1].StartsWith('https://raw.githubusercontent.com/') -and ($ghCandidates | Where-Object { $_ -like 'https://fastly.jsdelivr.net/*' }).Count -eq 1 -and ($ghCandidates | Where-Object { $_ -like 'https://ghfast.top/*' }).Count -ge 2) 'GitHub URLs expand with HTTPS feed and mirror fallbacks in priority order'
 $cnDirectCandidates = @($candidateUrlsMethod.Invoke($null, @(,[string[]]@('https://aonyx.ffxiv.wang/File/Get/latest.7z'))))
 Assert ($cnDirectCandidates.Count -eq 1 -and $cnDirectCandidates[0] -eq 'https://aonyx.ffxiv.wang/File/Get/latest.7z') 'Non-GitHub CN CDN URLs are not rewritten through GitHub mirrors'
 
 $liveOffer = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($liveOffer.currentConsoleRelease) { $liveOffer = $liveOffer.currentConsoleRelease }
+if ($liveOffer.tataruHelperRelease) { $liveOffer = $liveOffer.tataruHelperRelease }
 $liveOfferJson = [string]($liveOffer | ConvertTo-Json -Depth 8)
 $parsedLiveOffer = $releaseType.GetMethod('Parse', $static).Invoke($null, @($liveOfferJson.psobject.BaseObject))
 $consoleUpdateAvailable = $installerType.GetMethod('ConsoleUpdateAvailable', $static)
@@ -188,6 +190,40 @@ $selfUpdater = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir
 $localFeedPath = [string](Join-Path $BuildRoot 'practice-updates')
 $applyConsoleUpdate.Invoke($selfUpdater, @($selfUpdateTarget.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject, $localFeedPath.psobject.BaseObject, [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
 Assert (((Get-FileHash -LiteralPath $oldConsoleExe).Hash -eq (Get-FileHash -LiteralPath $desktop).Hash) -and (-not $consoleUpdateAvailable.Invoke($null, @($oldConsoleExe.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) -and @(Get-ChildItem -LiteralPath $selfUpdateTarget -Filter '*.old.bak').Count -eq 0) 'Console self-update extracts verified bundle in place and cleans backup files'
+
+$olderBootFolder = (New-Item -ItemType Directory -Path (Join-Path $profileDir 'installedPlugins/tataruhelper/0.8.0.0')).FullName
+$olderManifestPath = Join-Path $olderBootFolder 'tataruhelper.json'
+$olderDllPath = Join-Path $olderBootFolder 'tataruhelper.dll'
+[IO.File]::WriteAllText($olderManifestPath, '{"InternalName":"tataruhelper","AssemblyVersion":"0.8.0.0"}')
+[IO.File]::WriteAllText($olderDllPath, 'stale shadow-copied boot dll')
+$olderManifestState = FileState $olderManifestPath
+$installPlugin.Invoke($reuse, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+Assert (((Get-FileHash -LiteralPath $olderDllPath).Hash -eq (Get-FileHash -LiteralPath $binary).Hash) -and ((FileState $olderManifestPath) -eq $olderManifestState)) 'Plugin update syncs unlocked binaries into older Dalamud boot folders for in-game hot reload while preserving old manifest'
+
+if ($legacyJson) {
+    $oldProfile = [string](Join-Path $work 'upgrade-profile')
+    $oldLoader = Join-Path $oldProfile 'installedPlugins/Moniqi.Practice'
+    $oldVersion = (New-Item -ItemType Directory -Path (Join-Path $oldLoader $old.version) -Force).FullName
+    [IO.File]::WriteAllText((Join-Path $oldProfile 'moniqi-release.json'), $legacyJson)
+    $oldId = [guid]::NewGuid().ToString('D')
+    [IO.File]::WriteAllText((Join-Path $oldVersion 'Moniqi.Practice.json'), ('{"InternalName":"Moniqi.Practice","WorkingPluginId":"' + $oldId + '","Disabled":true}'))
+    $oldConfig = (New-Item -ItemType Directory -Path (Join-Path $oldProfile 'pluginConfigs/Moniqi.Practice') -Force).FullName
+    [IO.File]::WriteAllText(($oldConfig + '.json'), '{"$type":"AnoMech.Configuration, Moniqi.Practice","Counter":9223372036854775806,"Note":"Moniqi.Practice"}')
+    [IO.File]::WriteAllText((Join-Path $oldConfig 'dragonsong-practice-v1.json'), '{"progress":7}')
+    [IO.File]::WriteAllText((Join-Path $oldConfig 'pending.json'), 'do not migrate')
+    $upgrade = $installerType.GetConstructors($instance)[0].Invoke(@($oldProfile.psobject.BaseObject, $downloadDir.psobject.BaseObject, $bundle.psobject.BaseObject, $embedded.psobject.BaseObject))
+    $installPlugin.Invoke($upgrade, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+    $newLoader = Join-Path $oldProfile ('installedPlugins/tataruhelper/' + $embedded.version)
+    $upgraded = Get-Content (Join-Path $newLoader 'tataruhelper.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $newConfig = Join-Path $oldProfile 'pluginConfigs/tataruhelper'
+    Assert ($upgraded.WorkingPluginId -eq $oldId -and $upgraded.Disabled -and $upgraded.Name -ceq '塔塔露帮手' -and $upgraded.InternalName -ceq 'tataruhelper' -and !(Test-Path $oldLoader)) 'Only the new plugin is discoverable and retains the prior identity and disabled flag'
+    Assert ([IO.File]::ReadAllText(($newConfig + '.json')) -ceq '{"$type":"AnoMech.Configuration, tataruhelper","Counter":9223372036854775806,"Note":"Moniqi.Practice"}' -and [IO.File]::ReadAllText((Join-Path $newConfig 'dragonsong-practice-v1.json')) -ceq '{"progress":7}' -and !(Test-Path (Join-Path $newConfig 'pending.json'))) 'Upgrade migrates only the configuration type and known progress file'
+    Assert ((Test-Path ($oldConfig + '.json')) -and @(Get-ChildItem (Join-Path $oldProfile 'moniqi-install') -Directory -Filter 'legacy-*').Count -eq 1) 'Original configuration and retired plugin remain recoverable'
+    $installerType.GetMethod('SaveInstalledRelease', $static).Invoke($null, @($oldProfile.psobject.BaseObject, $embedded.psobject.BaseObject))
+    [IO.File]::WriteAllText(($newConfig + '.json'), '{"changed":true}')
+    $installPlugin.Invoke($upgrade, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+    Assert ([IO.File]::ReadAllText(($newConfig + '.json')) -ceq '{"changed":true}') 'Repeat installation preserves edited 1.0 settings'
+}
 
 [ordered]@{desktop=(Get-FileHash $desktop).Hash; checks=$checks; count=$checks.Count} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'results.json') -Encoding UTF8
 Write-Output "$($checks.Count) automatic-version checks passed."

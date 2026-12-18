@@ -15,6 +15,9 @@ public sealed partial class MultiplayerManager
     private void EndHostRunLocally()
     {
         running = false;
+        ClearResurrectionOffers(endPull: true);
+        ResetLiveSeatAi();
+        feeds.Clear();
         hostRunParams = null;
         roomCombat?.Dispose();
         roomCombat = null;
@@ -39,7 +42,7 @@ public sealed partial class MultiplayerManager
         EndHostRunLocally();
         _ = Send(LobbyMessage());
         DiagnosticLog.Info($"[Multiplayer] Run ended (ReturnedToInn={returnedToInn}) -- broadcasting EndMessage.");
-        _ = Send(new EndMessage(ReturnedToInn: returnedToInn, Reason: reason));
+        _ = Send(new EndMessage(ReturnedToInn: returnedToInn, Reason: reason, Pull: Session.PullId));
         if (reason != null) AnnounceRunEnded(reason);
         endSentReturnedToInn = returnedToInn;
         LobbyChanged?.Invoke();
@@ -62,6 +65,11 @@ public sealed partial class MultiplayerManager
             BroadcastRunEnded(returnedToInn: true);
             return;
         }
+        ClearResurrectionOffers(endPull: true);
+        localRotation.Dispose();
+        ClearSeatWalk();
+        lastFollowedEdenPhase = null;
+        RestorePeerEdenHealth();
         replay?.Clear();
         replay = null;
         peerNatives?.Uninstall();
@@ -79,13 +87,15 @@ public sealed partial class MultiplayerManager
         if (gameEventsSubscribed) return;
         gameEventsSubscribed = true;
         Plugin.Game.InstanceExited += OnInstanceExited;
+        Plugin.Game.OwnerReset += OnOwnerReset;
         Plugin.Game.LastRunReady += PublishRunReport;
         Natives.UserActions.Acted += OnActed;
-        Plugin.Game.World.Announced += text =>
-        {
-            if (!IsHost || stream == null) return;
-            _ = Send(new AnnouncementMessage(text));
-        };
+        Plugin.Game.World.Announced += SendAnnouncement;
+    }
+
+    private void SendAnnouncement(string text)
+    {
+        if (IsHost && stream != null) _ = Send(new AnnouncementMessage(text));
     }
 
     // A peer heard from after its held leave came back (pongs arrive every ping); one that
@@ -113,10 +123,13 @@ public sealed partial class MultiplayerManager
 
     private void FlushPackets(bool force = false)
     {
-        if (recorder is not { HasPending: true } r) return;
+        if (recorder is not { } r) return;
+        var log = Plugin.Game.World.Raidboss;
+        if (!r.HasPending && !log.HasRoomEvents) return;
         if (!force && sincePacketSend < PacketSendInterval) return;
         sincePacketSend = 0f;
-        _ = Send(new GamePacketsMessage(r.Drain()));
+        _ = Send(new GamePacketsMessage(r.Drain(), log.DrainRoom(Session.PullId, r.ActorOf))
+            { Pull = Session.PullId, HostTime = Plugin.Game.World.Events.Elapsed });
     }
 
     // Zone loads take seconds on a slow client; past this the run is called off.
@@ -144,11 +157,18 @@ public sealed partial class MultiplayerManager
         if (hostStageSetFor < StageSettleSeconds) return;
         pendingEntered = null;
         hostStageSetFor = null;
+        if (Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters, p))
+        {
+            opening.Ready = true;
+            FlushPackets(force: true);
+            LobbyChanged?.Invoke();
+            return;
+        }
         // What the stage sent goes ahead of the Start; everything after it is the run's.
         FlushPackets(force: true);
         recorder!.Recording = true;
         DiagnosticLog.Info("[Multiplayer] Host: everyone is in -- starting the run.");
-        Plugin.Game.StartScenario(p, OnHostStartResolved);
+        Plugin.Game.StartRoomScenario(p, () => running && ReferenceEquals(hostRunParams, p), OnHostStartResolved);
     }
 
     public void Tick(float deltaSeconds)
@@ -159,6 +179,7 @@ public sealed partial class MultiplayerManager
         StampEventClock();
         SubscribeGameEventsOnce();
         DrainPendingMessages();
+        TickResurrectionOffers();
         if (Plugin.Game.Mode == Core.Game.SessionMode.Local) TickBriefings(false);
         TickReconnect();
 
@@ -207,7 +228,7 @@ public sealed partial class MultiplayerManager
         if (IsHost)
         {
             pingTimer += deltaSeconds;
-            if (pingTimer >= PingIntervalSeconds)
+            if (pingTimer >= (Session.Started && Plugin.Game.ActiveScenario is IRoomCombatScenario ? .5f : PingIntervalSeconds))
             {
                 pingTimer = 0f;
                 SendPingAndRefreshStatuses();
@@ -265,9 +286,11 @@ public sealed partial class MultiplayerManager
     {
         if (!running) return;
         TrackOwnVelocity(deltaSeconds);
+        TickManualSteering(deltaSeconds);
 
         if (IsHost)
         {
+            if (Plugin.Game.ReturnDue && ReturnToRoomOpening()) return;
             TickHostEntry(deltaSeconds);
             if (Plugin.Game.ActiveScenario != null)
             {
@@ -290,6 +313,7 @@ public sealed partial class MultiplayerManager
             }
             TickBriefings(true);
             roomCombat?.Tick();
+            FlushSeatInputs();
             recorder?.RecordAfflictions(Plugin.Game.World.Party);
             FlushPackets();
             if (!aiReplayStateSent) TrySendAiReplayState();
@@ -311,6 +335,8 @@ public sealed partial class MultiplayerManager
             TickDebugBotReplay(deltaSeconds);
             SyncClockToHost();
             CatchUpClockToHost();
+            RetrySeatAiRequest();
+            TickSeatWalk(deltaSeconds);
             SendSelfPose();
         }
     }

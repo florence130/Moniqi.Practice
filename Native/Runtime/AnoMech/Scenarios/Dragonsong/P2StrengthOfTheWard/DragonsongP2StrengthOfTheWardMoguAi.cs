@@ -10,13 +10,11 @@ using static AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard.DragonsongP2Streng
 
 namespace AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 
-// CN party-finder Mogu (莫古力) P2 opening and 一运 (frames P2 00m24s-06m00s).
 public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<DragonsongP2StrengthOfTheWardState>
 {
     public string Name => "国服 · 莫古力";
     public string Group => "CN";
 
-    // "4D3C半场为MT组 A1B2半场为ST组".
     private static readonly PartyRole[] MtGroup = [PartyRole.MainTank, PartyRole.RegenHealer, PartyRole.MeleeDpsA, PartyRole.PhysRangedDps];
     private static readonly PartyRole[] StGroup = [PartyRole.OffTank, PartyRole.ShieldHealer, PartyRole.MeleeDpsB, PartyRole.CasterDps];
 
@@ -26,45 +24,29 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
     {
         state = stateParam;
         var ai = new AiManager(world);
+        var mercyLockedAt = world.Events.Elapsed + MercyConesAt;
         var secondHalfTowerAt = world.Events.Elapsed + DragonsRageAt + .07f;
+        world.Teaching.Explain(35f, 4.4f, "大地震 · 阿斯卡隆之仁·隐秘", "穿进内圈集合诱导扇形，读条结束立刻横向穿出。",
+            _ => world.Events.Elapsed < mercyLockedAt ? "随大地震穿进安全点内圈集合，集中诱导隐秘扇形。" : "隐秘扇形方向已锁定，立刻横向走出扇形。",
+            role => world.Events.Elapsed < mercyLockedAt ? MercyBaitSpot(role) : MercyDodgeSpot(role));
         world.Teaching.Explain(42f, 10.8f, "苍穹骑士团 · 跳跃与冲锋", world.Party.PlayerRole.IsTank() ? "双坦各接一条冲锋线。" : "跳跃点名、分摊目标或协助分摊。", role => role.IsTank() ? "接骑士连线，把冲锋带离人群。" :
             state.Leapers.Contains(role) ? "跳跃点名，分散后进塔。" : role == state.RageTarget ? "带分摊，和无跳跃队友集合。" : "无跳跃，找分摊目标。", role => world.Events.Elapsed < secondHalfTowerAt ? SecondHalfSpot(role) : TowerSpot(role));
 
-        // Opening: the main tank holds Thordan facing north, everyone else gathers behind to bait the
-        // Mercy cones south, then steps 56° off them; back in for the three Mights on the main tank.
-        ai.Move(0f, () => ByRole(role => role == PartyRole.MainTank ? new Vector3(0, 0, -3) : new Vector3(0, 0, 3)), arrivalTime: 2.8f);
-        ai.Move(3.1f, () => ByRole(role => role == PartyRole.MainTank ? new Vector3(5, 0, -3)
-            : new Vector3((int)role % 2 == 0 ? -6 : 6, 0, 4)), jitter: 0.2f, arrivalTime: 4.4f);
+        ai.Move(0f, () => ByRole(OpeningMercyBaitSpot), arrivalTime: 2.8f);
+        ai.Move(3.1f, () => ByRole(OpeningMercyDodgeSpot), jitter: 0.2f, arrivalTime: 4.4f);
         ai.Move(4.7f, () => Single(PartyRole.MainTank, new Vector3(0, 0, -3)), arrivalTime: 6.0f);
 
-        // Each group to its safe gap at the wall: tank in the middle, DPS 17° either side (5.8y apart
-        // for the 5y Lightning Storm, 9y+ from the neighbouring Spiral Thrusts), healer 13y out (6.5y
-        // from the tank, 9.2y from the thrusts, outside ring 2).
         ai.Move(KnightsLandAt, () => ByRole(GapSpot), jitter: 0, sprint: true, casterArrivalTime: SpiralThrustAt - .6f);
-        // Heavy Impact rings every 1.9s from the middle: the healer steps inside 12y once ring 2 is
-        // done, the rest come in to 12y once ring 3 is done; at 12y the eight stand 24° apart for the
-        // baited Mercy cones (±15°).
-        // After the lances resolve, rotate along the outer ring before stepping inside. The local
-        // melee can then bait its own cone even at normal run speed with Sprint still recharging.
-        ai.Move(SpiralThrustAt + .25f, () => ByRole(role => GroupOf(role).Index != 1 ? Protean(role, 19.5f) : null),
-            jitter: 0, precise: true);
-        ai.Move(35.0f, () => ByRole(role => GroupOf(role).Item2 == 1 ? Protean(role, 8f) : null), arrivalTime: 36.6f);
-        ai.Move(36.85f, () => ByRole(role => Protean(role, 12f)), arrivalTime: 38.0f);
+        ai.Move(SpiralThrustAt + .25f, () => ByRole(OuterMercyBaitWaitingSpot), jitter: 0, precise: true);
+        ai.Move(35.0f, () => ByRole(HealerMercyBaitSpot), jitter: 0, precise: true);
+        ai.Move(36.85f, () => ByRole(MercyBaitSpot), jitter: 0, precise: true);
+        ai.Move(MercyConesAt + .05f, () => ByRole(MercyDodgeSpot), jitter: 0, precise: true);
 
-        // Second half, around Thordan's bearing T: tanks T∓16 at 20.5y for their own knight's tether
-        // (the charge and Bladedance miss the stack); leapers T-100, T+180, T+100 (24y+ from everyone);
-        // the rest stack at T 19y for Dragon's Rage with both tanks inside its 8y. Every spot stays
-        // 9.5y+ from the void zones (18y at T±45/T±135, 9y at T+90k), where the retail tanks stood
-        // (~20.4y, ~16°).
         ai.Move(39.8f, () => ByRole(SecondHalfSpot), arrivalTime: 47.5f);
-        // Once Dragon's Rage is down: the leapers take the 9/6/3 towers beside them, the stack the
-        // 10:30/12/1:30.
-        // Thordan is absent here. After the Rage snapshot the local runner gains nothing by waiting to leave.
         ai.Move(DragonsRageAt + 0.07f, () => ByRole(TowerSpot), arrivalTime: 52.5f,
             useArrivalTime: member => member is not SimPlayer ||
                 DragonsongFight.Of(world) is not { SourceOwnsActions: true, SourceOwnsP1Support: true });
 
-        // Thordan back in the middle; Heavenly Heel on the main tank, the off tank takes the Mights.
         static Vector3 TankSpot(PartyRole role) => role == PartyRole.MainTank ? new(0, 0, -3) : new(-4, 0, -1);
         if (DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true })
         {
@@ -78,6 +60,12 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
             ai.Move(at, () => ByRole(role => role.IsTank() ? role == (DragonsongFight.Of(world)?.HeelMightHolder ?? PartyRole.OffTank)
                 ? new Vector3(0, 0, -3) : new Vector3(4, 0, -1) : null), arrivalTime: 74.0f);
     }
+
+    private static Vector3? OpeningMercyBaitSpot(PartyRole role)
+        => role == PartyRole.MainTank ? new Vector3(0, 0, -3) : new Vector3(0, 0, 3);
+
+    private static Vector3? OpeningMercyDodgeSpot(PartyRole role)
+        => role == PartyRole.MainTank ? new Vector3(5, 0, -3) : new Vector3((int)role % 2 == 0 ? -6 : 6, 0, 4);
 
     private static (bool Mt, int Index) GroupOf(PartyRole role)
         => Array.IndexOf(MtGroup, role) is var i and >= 0 ? (true, i) : (false, Array.IndexOf(StGroup, role));
@@ -96,8 +84,29 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         };
     }
 
-    private Vector3? Protean(PartyRole role, float radius)
-        => Bearing(GapBearing(role) + new[] { -12f, 12f, -36f, 36f }[GroupOf(role).Index], radius);
+    private Vector3? OuterMercyBaitWaitingSpot(PartyRole role)
+        => GroupOf(role).Index != 1 ? Bearing(GapBearing(role), 18.6f) : null;
+
+    private Vector3? HealerMercyBaitSpot(PartyRole role)
+        => GroupOf(role).Index == 1 ? MercyBaitSpot(role) : null;
+
+    private Vector3? MercyBaitSpot(PartyRole role)
+        => Bearing(GapBearing(role), 10.5f);
+
+    private Vector3? MercyDodgeSpot(PartyRole role)
+        => Bearing(GapBearing(role) + MercyDodgeOffset(role), 9.5f);
+
+    private float MercyDodgeOffset(PartyRole role)
+    {
+        if (SecondHalfSpot(role) is { } next)
+        {
+            var nextBearing = MathF.Atan2(next.X, -next.Z) * (180f / MathF.PI);
+            var delta = MathF.IEEERemainder(nextBearing - GapBearing(role), 360f);
+            if (MathF.Abs(delta) > 1f && MathF.Abs(delta) < 179f)
+                return MathF.CopySign(26f, delta);
+        }
+        return GroupOf(role).Index % 2 == 0 ? -26f : 26f;
+    }
 
     private Vector3? SecondHalfSpot(PartyRole role)
     {

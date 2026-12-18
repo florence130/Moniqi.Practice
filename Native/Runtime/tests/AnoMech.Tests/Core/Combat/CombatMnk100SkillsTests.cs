@@ -28,7 +28,7 @@ public sealed class CombatMnk100SkillsTests
         transport=new(game.World,Guid.NewGuid(),()=>1,()=>true,()=>true);transport.TryBind(owner,out var s);source=s!;transport.TryBind(enemy,out var t);target=t!;
         Assert.That(CombatMnk100Profile.TryBuild(CombatMnk100ProfileTests.Stats with{EntityId=source.EntityId},"2026.10.06.0000.0000",[],out var context,out var reason),Is.True,reason);
         engine=new();var data=CombatJobNativeData.LoadEmbedded();
-        monk=new(engine.Dispatch,transport,id=>data.Action(id) is{} a?a with{Range=100,AttackType=3}:null,receipts.Add,"mnk100","MNK",source,
+        monk=new(engine.Dispatch,transport,id=>id==25762?data.Action(id):data.Action(id) is{} a?a with{Range=100,AttackType=3}:null,receipts.Add,"mnk100","MNK",source,
             context!.Profile,DirectFormula.PhysicalDamage,nativeData:data,mnk100:context);sequence=0;
     }
     [TearDown]public void Stop(){monk?.Dispose();engine?.Dispose();game?.Dispose();receipts.Clear();}
@@ -97,7 +97,29 @@ public sealed class CombatMnk100SkillsTests
         Assert.That(receipts.Any(r=>r.ActionId==7394&&r.NominalAmount>0),Is.False);
         Assert.That(owner.FindStatus(1179,owner.GameObjectId),Is.Not.Null);
         Assert.That(monk.Actions().Single(a=>a.Key=="EARTHS_REPLY").HealingPotency,Is.EqualTo(300));
-        Assert.That(monk.Actions().Single(a=>a.Key=="THUNDERCLAP").Ready,Is.False);
+    }
+    [Test]public void Thunderclap100ChecksBindBeforeMovingAndSpendingOneCharge()
+    {
+        fake.BattleCharas.ActorAt(owner.Proxy!.Slot)!.HitboxRadius=.5f;
+        fake.BattleCharas.ActorAt(enemy.Proxy!.Slot)!.HitboxRadius=2;
+        enemy.SetPosition(new Vector3(0,0,12));
+        owner.AddStatus(2,10);owner.Tick(0);
+        Assert.That(monk.Actions(25762).Single().Ready,Is.False);
+        Assert.That(monk.Press("THUNDERCLAP","bound",[target],deferNative:true),Is.False);
+        Assert.That(owner.Position,Is.EqualTo(Vector3.Zero));
+        owner.RemoveStatus(2);
+        Assert.That(monk.Actions(25762).Single().Ready,Is.True);
+        Press("THUNDERCLAP");
+        Assert.That(owner.Position, Is.EqualTo(Vector3.Zero));
+        Advance(.1);
+        Assert.That(owner.Position, Is.EqualTo(Vector3.Zero));
+        Advance(.2);
+        Assert.That(owner.Position.Z, Is.InRange(.01f, 9.49f));
+        Advance(.2);
+        Assert.That(owner.Position,Is.EqualTo(new Vector3(0,0,9.5f)));
+        Assert.That(owner.ClientPosition,Is.EqualTo(owner.Position));
+        Assert.That(monk.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(cd=>cd.GetProperty("key").GetString()=="cd_THUNDERCLAP").GetProperty("stacks").GetInt32(),Is.EqualTo(2));
+        Assert.That(receipts,Is.Empty);
     }
     [Test]public void FireAndReadinessContextsPreserveSingleConfirmedBloodbathRecovery()
     {

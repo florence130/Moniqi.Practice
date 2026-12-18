@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
@@ -26,6 +27,8 @@ internal sealed class PacketRecorder
     private readonly IInstanceContentDirector realDirector;
     private readonly IHaterList realHaters;
     private readonly IZoneControl realZone;
+    private readonly IGroundVfx realGround;
+    private uint nextField;
 
     private readonly List<GamePacket> pending = [];
     // Host entity ids of the actors spawned while recording: the only ones peers have.
@@ -41,6 +44,20 @@ internal sealed class PacketRecorder
     public bool Recording { get; set; }
     public bool HasPending => pending.Count > 0;
 
+    // Reuse the model's release and its real targets. Only this seat may attach its input sequence on replay.
+    internal bool AcknowledgeRelease(uint global, PartyRole seat, uint issued, uint resolved, ushort input)
+    {
+        for (var i = pending.Count - 1; i >= 0; --i)
+        {
+            if (pending[i] is not EffectPacket { ShownBy: null, OwnerInput: 0 } effect ||
+                effect.Sequence != global || effect.Actor != PacketActor.Seat(seat) ||
+                effect.ActionId != issued && effect.ActionId != resolved) continue;
+            pending[i] = effect with { ShownBy = seat, OwnerInput = input, IssuedAction = issued == effect.ActionId ? 0 : issued };
+            return true;
+        }
+        return false;
+    }
+
     private PacketRecorder()
     {
         realCharas = Natives.BattleCharas;
@@ -49,6 +66,7 @@ internal sealed class PacketRecorder
         realDirector = Natives.Director;
         realHaters = Natives.HaterList;
         realZone = Natives.Zone;
+        realGround = Natives.GroundVfx;
         localPlayer = new RecordingBattleChara(realCharas.LocalPlayer, this, 0);
     }
 
@@ -61,6 +79,7 @@ internal sealed class PacketRecorder
         Natives.Director = new RecordingDirector(recorder);
         Natives.HaterList = new RecordingHaterList(recorder);
         Natives.Zone = new RecordingZone(recorder);
+        Natives.GroundVfx = new RecordingGround(recorder);
         return recorder;
     }
 
@@ -72,6 +91,40 @@ internal sealed class PacketRecorder
         Natives.Director = realDirector;
         Natives.HaterList = realHaters;
         Natives.Zone = realZone;
+        Natives.GroundVfx = realGround;
+    }
+
+    private sealed class RecordingGround(PacketRecorder recorder) : IGroundVfx
+    {
+        public void ShadowCharges(uint owner, int charges)
+        {
+            recorder.realGround.ShadowCharges(owner, charges);
+            if (recorder.Recording && recorder.ActorOf(owner) is var actor && PacketActor.IsSeat(actor, out _))
+                recorder.pending.Add(new ShadowChargesPacket(actor, charges));
+        }
+
+        public IDisposable? Place(uint vfxRow, Vector3 worldPosition)
+        {
+            var local = recorder.realGround.Place(vfxRow, worldPosition);
+            if (!recorder.Recording || !GroundPresentation.KnownField(vfxRow)) return local;
+            // A missing effect on one client must not hide the confirmed placement on others.
+            var id = ++recorder.nextField;
+            recorder.pending.Add(new GroundFieldPacket(id, vfxRow, worldPosition.X, worldPosition.Y, worldPosition.Z));
+            if (local == null) DiagnosticLog.Warn($"[Multiplayer] Local field VFX {vfxRow} unavailable.");
+            return new FieldLease(recorder, id, local);
+        }
+    }
+
+    private sealed class FieldLease(PacketRecorder recorder, uint id, IDisposable? local) : IDisposable
+    {
+        private bool disposed;
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            if (recorder.Recording) recorder.pending.Add(new GroundFieldPacket(id, 0));
+            local?.Dispose();
+        }
     }
 
     public List<GamePacket> Drain()
@@ -82,7 +135,7 @@ internal sealed class PacketRecorder
     }
 
     // After every seating: which seat each doppel and the local player stand in, and who plays it.
-    public void TagSeats(SimParty party)
+    public void TagSeats(SimParty party, IReadOnlyDictionary<PartyRole, Guid>? claimed = null)
     {
         seats.Clear();
         foreach (var role in Enum.GetValues<PartyRole>())
@@ -93,6 +146,8 @@ internal sealed class PacketRecorder
             {
                 SimPlayer => SeatKind.LocalPlayer,
                 SimNetworkPuppet => SeatKind.Remote,
+                // A delegated seat still has a remote player. Use role poses and owner-only statuses.
+                SimPartyNpc when claimed?.ContainsKey(role) == true => SeatKind.Remote,
                 _ => SeatKind.Bot,
             });
         }
@@ -127,9 +182,10 @@ internal sealed class PacketRecorder
     // client skips it, and kept off the host's own player.
     public void ShownBy(PartyRole seat, Action show)
     {
+        var previous = shownBy;
         shownBy = seat;
         try { show(); }
-        finally { shownBy = null; }
+        finally { shownBy = previous; }
     }
 
     private bool AlreadyShown(RecordingBattleChara proxy) => shownBy != null && ReferenceEquals(proxy, localPlayer);
@@ -172,7 +228,7 @@ internal sealed class PacketRecorder
         return true;
     }
 
-    private uint ActorOf(uint entityId)
+    internal uint ActorOf(uint entityId)
     {
         if (entityId is 0 or NoTarget) return PacketActor.None;
         if (spawned.Contains(entityId)) return entityId;
@@ -224,7 +280,10 @@ internal sealed class PacketRecorder
         if (!proxy.Exists || !TryAddress(proxy, rule.Delivery, out var actor, out var ownerOnly)) return;
         if (category == SetTetherCategory) SimAssets.WarnIfUnknown(SimAssetKind.Tether, args[1], "tether");
         var (sent, index, argActor) = WithEntityArg(args, rule.ActorArg);
-        Add(new ControlPacket(actor, category, sent, index, argActor, ownerOnly));
+        Add(new ControlPacket(actor, category, sent, index, argActor, ownerOnly)
+        {
+            RequiresModel = category is 0x197 or 0x24 && PacketActor.IsSpawned(actor) && proxy.IsModelReady
+        });
     }
 
     private void RecordControlTarget(IBattleCharaProxy proxy, uint category, GameObjectId target, uint[] args)
@@ -241,10 +300,11 @@ internal sealed class PacketRecorder
         {
             SimAssets.WarnIfUnplayable(cast.ActionId, "cast");
             return new CastPacket(actor, cast.ActionId, cast.ActionType, cast.CastTime, cast.OmenDelay,
-                cast.Interruptible, cast.Rotation, cast.Position.X, cast.Position.Y, cast.Position.Z, ActorOf(cast.Target), ActorOf(cast.Ballista));
+                cast.Interruptible, cast.Rotation, cast.Position.X, cast.Position.Y, cast.Position.Z, ActorOf(cast.Target), ActorOf(cast.Ballista))
+                { RequiresModel = PacketActor.IsSpawned(actor) && proxy.IsModelReady };
         });
 
-    // The client answers an effect naming its own request (SourceSequence) only on the host.
+    // SourceSequence is local. The host can subsequently associate a verified peer release with its request.
     private void RecordEffect(IBattleCharaProxy proxy, uint sequence, ActionEffectData effect)
         => Record(proxy, Delivery.Everyone, (actor, _) =>
         {
@@ -253,7 +313,7 @@ internal sealed class PacketRecorder
                 effect.SpellId, effect.AnimationVariation, effect.Flags, effect.Rotation, effect.Position.X, effect.Position.Y, effect.Position.Z,
                 ActorOf(effect.AnimationTarget),
                 effect.Targets?.Select(t => new EffectTargetPacket(ActorOf(t.Id), t.Effects?.ToList())).ToList(),
-                ActorOf(effect.Ballista));
+                ActorOf(effect.Ballista)) { RequiresModel = PacketActor.IsSpawned(actor) && proxy.IsModelReady };
         });
 
     private void RecordStatusList(IBattleCharaProxy proxy, IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield)
@@ -287,7 +347,9 @@ internal sealed class PacketRecorder
             Add(new SpawnNpcPacket(entityId, config.BNpcBaseId, config.NameId, config.Level, config.Targetable, config.EnemyList,
                 config.Visibility, config.ModelCharaId, config.InitialModeAttributeFlags, config.DisplayFlags, config.Engaged, config.LayoutId,
                 config.IsHostile, placement.Position.X, placement.Position.Y, placement.Position.Z, placement.Rotation,
-                config.ModelState, config.ModelScale, config.Appearance, config.Statuses?.ToList()));
+                config.ModelState, config.ModelScale, config.Appearance, config.Statuses?.ToList(),
+                ActorOf(config.PetOwnership?.OwnerEntityId ?? 0), config.PetOwnership?.PetRowId ?? 0,
+                config.MaxHealth, config.InitialHealth, config.ProtectWithParty, config.BattalionOverride));
         }
         return new RecordingBattleChara(chara, this, entityId);
     }
@@ -334,6 +396,14 @@ internal sealed class PacketRecorder
 
     private sealed class RecordingBattleCharas(PacketRecorder recorder) : IBattleCharas, ICombatPetRegistry, ICombatPetCommandContext
     {
+        public ICombatPetRetirement? PetRetirement => recorder.realCharas.PetRetirement;
+        public bool TryRetirePendingPet(CombatPetRetirementRequest request)
+        {
+            if (!recorder.realCharas.TryRetirePendingPet(request)) return false;
+            // The native owner has taken the pending slot. There will be no proxy Despawn call.
+            recorder.RecordDespawn(request.EntityId);
+            return true;
+        }
         public IReadOnlyList<CombatPetIdentity>? ReadOwnedPets(uint ownerEntityId) => (recorder.realCharas as ICombatPetRegistry)?.ReadOwnedPets(ownerEntityId);
         public CombatPetCommandContext ReadPetCommandContext(uint ownerEntityId) => (recorder.realCharas as ICombatPetCommandContext)?.ReadPetCommandContext(ownerEntityId)
             ?? new(ownerEntityId, null, false, null, null, null, null, "Pet observation unavailable.");
@@ -353,17 +423,30 @@ internal sealed class PacketRecorder
 
     // spawnedEntityId: the spawn packet's, for a despawn before the actor arrived; 0 for the local
     // player.
-    private sealed class RecordingBattleChara(IBattleCharaProxy inner, PacketRecorder recorder, uint spawnedEntityId) : IBattleCharaProxy, ICombatStatusReadback, ICombatShieldReadback, ICombatPetReadback, ICombatLifeReadback
+    private sealed class RecordingBattleChara(IBattleCharaProxy inner, PacketRecorder recorder, uint spawnedEntityId) : IBattleCharaProxy, IRoomCombatReadback, IActorModelScale, ICombatEffectOwnership, ICombatVitalState
     {
-        public IReadOnlyList<CombatStatusReadback>? ReadCombatStatuses() => (inner as ICombatStatusReadback)?.ReadCombatStatuses();
-        public byte? ReadCombatShieldPercent() => (inner as ICombatShieldReadback)?.ReadCombatShieldPercent();
-        public CombatPetIdentity? ReadPetIdentity() => (inner as ICombatPetReadback)?.ReadPetIdentity();
-        public bool TryReadCombatLife(out CombatNativeLifeReadback state)
+        // The underlying actor is the sole owner of native effect and vital state.
+        private ICombatEffectOwnership Effects => inner as ICombatEffectOwnership ??
+            throw new InvalidOperationException("Native effect ownership is unavailable");
+        public bool AcquireEffectOwnership(CombatEffectLeaseIdentity identity, uint nativeSequence, out string reason) =>
+            Effects.AcquireEffectOwnership(identity, nativeSequence, out reason);
+        public bool AcquirePendingInputOwnership(CombatEffectLeaseIdentity identity, ushort acceptedSequence, out string reason) =>
+            Effects.AcquirePendingInputOwnership(identity, acceptedSequence, out reason);
+        public bool BeginEffectMutation(CombatEffectLeaseIdentity identity, out string reason) => Effects.BeginEffectMutation(identity, out reason);
+        public bool EffectOwnershipCurrent(CombatEffectLeaseIdentity identity, out string reason) => Effects.EffectOwnershipCurrent(identity, out reason);
+        public void FailEffectOwnership(CombatEffectLeaseIdentity identity, string reason) => Effects.FailEffectOwnership(identity, reason);
+        public bool ReleaseEffectOwnership(CombatEffectLeaseIdentity identity, out string reason) => Effects.ReleaseEffectOwnership(identity, out reason);
+        public bool TryWriteVitalState(CombatVitalWrite write, IReadOnlyList<StatusSlot> statuses, uint mana, byte shield, out string reason)
         {
-            if (inner is ICombatLifeReadback reader) return reader.TryReadCombatLife(out state);
-            state = null!;
-            return false;
+            reason = "Native vital state is unavailable";
+            if (inner is not ICombatVitalState vital || !vital.TryWriteVitalState(write, statuses, mana, shield, out reason)) return false;
+            recorder.RecordStatusList(this, statuses, write.Health, mana, shield);
+            return true;
         }
+
+        public float ModelScale => (inner as IActorModelScale)?.ModelScale ?? 1f;
+        public bool TrySetModelScale(float scale) => (inner as IActorModelScale)?.TrySetModelScale(scale) == true;
+        public IBattleCharaProxy Inner => inner;
         public bool ConfigurePracticeMaxHealth(uint maximum) => inner.ConfigurePracticeMaxHealth(maximum);
         public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) => inner.TrySetEdenPlayerMaxHealth(entity, expected, maximum);
         public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) => inner.TrySetDragonsongPlayerMaxHealth(entity, expected, maximum);
@@ -425,6 +508,18 @@ internal sealed class PacketRecorder
             var sequence = recorder.AlreadyShown(this) ? 0 : inner.ReceiveActionEffect(effect);
             recorder.RecordEffect(this, sequence, effect);
             return sequence;
+        }
+
+        public void ShowDirectDamage(IBattleCharaProxy target, uint action, uint amount, byte flags)
+        {
+            if (ReferenceEquals(this, recorder.localPlayer))
+            {
+                if (!recorder.AlreadyShown(this)) inner.ShowDirectDamage(target, action, amount, flags);
+                return;
+            }
+            if (recorder.seats.TryGetValue(this, out var seat) && seat.Kind == SeatKind.Remote &&
+                recorder.ActorOf(target.EntityId) is var id && id != PacketActor.None)
+                recorder.Add(new DirectDamageTextPacket(PacketActor.Seat(seat.Role), id, action, amount, flags));
         }
 
         public void ReceiveEffectResult(uint globalSequence, byte targetIndex, uint health)
@@ -516,11 +611,14 @@ internal sealed class PacketRecorder
         public void Dispose() => recorder.realMap.Dispose();
     }
 
-    private sealed class RecordingDirector(PacketRecorder recorder) : IInstanceContentDirector
+    private sealed class RecordingDirector(PacketRecorder recorder) : IInstanceContentDirector, IEncounterPresentationRecorder
     {
         public bool ProcessDirectorUpdate(uint category, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0, uint arg5 = 0, uint arg6 = 0)
         {
             if (!recorder.realDirector.ProcessDirectorUpdate(category, arg1, arg2, arg3, arg4, arg5, arg6)) return false;
+            // BattleTalk arg4 is the speaker's entity, never a portable client ID.
+            if (category == 0x80000027 && arg4 is not (0 or NoTarget))
+                arg4 = recorder.ActorOf(arg4) is > 0 and var speaker ? speaker : NoTarget;
             recorder.RecordWorld(new DirectorUpdatePacket(category, arg1, arg2, arg3, arg4, arg5, arg6));
             return true;
         }
@@ -531,14 +629,58 @@ internal sealed class PacketRecorder
             recorder.RecordWorld(new DirectorDataPacket(sequence, unknown, unionData.ToArray()));
         }
 
-        // Not recorded: peers have no yell packet yet, so only the host sees it.
-        public bool ProcessNpcYell(uint entityId, uint npcYellId, uint nameId = 0)
-            => recorder.realDirector.ProcessNpcYell(entityId, npcYellId, nameId);
+        private void Speech(SpeechPacket cue)
+        {
+            if (!recorder.Recording) return;
+            if (SimAssets.AllowsSpeech(cue)) recorder.RecordWorld(cue);
+            else DiagnosticLog.Warn($"[Multiplayer] Unregistered {cue.Kind} row={cue.Row} name={cue.Name} speaker={cue.Actor:X}.");
+        }
 
-        public bool OpenYellBalloon(uint entityId, uint npcYellId) => recorder.realDirector.OpenYellBalloon(entityId, npcYellId);
+        public void RecordVoice(uint speaker, uint row) =>
+            Speech(new(SpeechKind.Voice, recorder.ActorOf(speaker), row));
+
+        public bool ProcessNpcYell(uint entityId, uint npcYellId, uint nameId = 0)
+        {
+            if (!recorder.realDirector.ProcessNpcYell(entityId, npcYellId, nameId)) return false;
+            Speech(new(SpeechKind.Yell, recorder.ActorOf(entityId), npcYellId, nameId));
+            return true;
+        }
+
+        public bool OpenYellBalloon(uint entityId, uint npcYellId)
+        {
+            if (!recorder.realDirector.OpenYellBalloon(entityId, npcYellId)) return false;
+            Speech(new(SpeechKind.Balloon, recorder.ActorOf(entityId), npcYellId));
+            return true;
+        }
 
         public bool ShowBattleTalk(uint textRow, uint nameRow, bool residentName, float duration, byte style)
-            => recorder.realDirector.ShowBattleTalk(textRow, nameRow, residentName, duration, style);
+        {
+            if (!recorder.realDirector.ShowBattleTalk(textRow, nameRow, residentName, duration, style)) return false;
+            Speech(new(SpeechKind.BattleTalk, PacketActor.None, textRow, nameRow, residentName, duration, style));
+            return true;
+        }
+
+        public void LinkedTimelines(uint requiredModel, float start, float latestStart, Action submit)
+        {
+            var first = recorder.pending.Count;
+            submit();
+            if (!recorder.Recording || recorder.pending.Count == first) return;
+            // Only coalesce an explicit, uninterrupted set of ordinary timeline
+            // controls. A different operation keeps its original stream order.
+            var tracks = new List<TimelineTrack>();
+            for (var i = first; i < recorder.pending.Count; i++)
+            {
+                if (recorder.pending[i] is not ControlPacket { Category: 0x197, Args.Length: 8, ShownBy: null,
+                    OwnerOnly: false, ArgIndex: -1 } p || p.Args[0] is 0 or > ushort.MaxValue ||
+                    !PacketActor.IsSpawned(p.Actor) || p.Args.Skip(1).Any(arg => arg != 0) ||
+                    !SimAssets.IsKnown(SimAssetKind.Timeline, p.Args[0])) return;
+                tracks.Add(new(p.Actor, (ushort)p.Args[0]));
+            }
+            var required = recorder.ActorOf(requiredModel);
+            if (tracks.Count is < 2 or > 8 || !tracks.Any(t => t.Actor == required)) return;
+            recorder.pending.RemoveRange(first, tracks.Count);
+            recorder.RecordWorld(new LinkedTimelinesPacket(required, start, latestStart, tracks));
+        }
 
         public void Commence()
         {

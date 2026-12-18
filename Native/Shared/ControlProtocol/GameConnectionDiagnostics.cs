@@ -30,7 +30,7 @@ namespace Moniqi.Control.Transport
                 Detail = "点击“加载卫月并连接”，使用项目现有加载器检查版本并加载卫月与模拟器插件。Windows 可能请求管理员授权。" };
             return new GameConnectionDiagnosis { Code = "bridge-unavailable", Title = "卫月已加载，模拟器尚未连接",
                 ProcessId = processId,
-                Detail = "请在卫月插件管理器检查 Moniqi.Practice 是否启用及有无加载错误，再点击“重新连接”。不会重复加载卫月。" };
+                Detail = "请在卫月插件管理器检查「塔塔露帮手」是否启用及有无加载错误，再点击“重新连接”。不会重复加载卫月。" };
         }
 
         public static GameConnectionDiagnosis Inspect()

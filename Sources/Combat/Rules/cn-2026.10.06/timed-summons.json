@@ -5,6 +5,26 @@
   "Evidence": "PetScale646dbb284be77e2f2763573e83a9f43414adc285 PetEnums; installed cn-timed-pet-models-20261026.json",
   "Rules": [
     {
+      "Job": "DRK",
+      "JobId": 32,
+      "Resource": "ESTEEM_TRACKER",
+      "Value": 0,
+      "PetRow": 17,
+      "ModelCharaId": 2621,
+      "BNpcBaseId": 10489,
+      "NameId": 8229,
+      "FollowTarget": true,
+      "Helpers": [
+        { "Key": "ABYSSAL_DRAIN_PET", "ActionId": 17904 },
+        { "Key": "SHADOWSTRIDE_PET", "ActionId": 38512 },
+        { "Key": "SHADOWBRINGER_PET", "ActionId": 25881 },
+        { "Key": "EDGE_OF_SHADOW_PET", "ActionId": 17908 },
+        { "Key": "BLOODSPILLER_PET", "ActionId": 17909 },
+        { "Key": "CARVE_AND_SPIT_PET", "ActionId": 17915 },
+        { "Key": "DISESTEEM_PET", "ActionId": 36933 }
+      ]
+    },
+    {
       "Job": "SMN",
       "JobId": 27,
       "Resource": "ACTIVE_DEMI",

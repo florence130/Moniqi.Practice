@@ -12,6 +12,7 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 
 internal sealed class FruIceSequence : IWorldEventListener, IDisposable
 {
+    private const uint GaiaFirstNpcYellId = 18312, GaiaSecondNpcYellId = 18313;
     private static readonly EnemyAction Frost = new(40225) { Effects = [Push(10, 30), ApplyStatus(1150, 16f)] };
     private static readonly EnemyAction IceAge = new(40259) { Effects = [Damage(Severity.Lethal)] };
     private static readonly EnemyAction Blizzard = new(40262) { Area = new() { Size = MathF.PI / 18 }, Effects = [Damage()], Timing = new() { DamageDelay = .8f } };
@@ -36,13 +37,15 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     private readonly List<SimTether> tethers = [];
     private readonly List<SimEnemy> lights = [], darks = [];
     private SimEnemy? veil;
-    private readonly SimEnemy gaia;
+    private readonly SimEnemy gaia, usurper;
     private readonly List<SimEventObject> iceFragments = [];
+    private enum CenterIce { Absent, Intact, Cracked }
+    private CenterIce centerIce;
     private bool lightBaitsFinished;
     private bool disposed;
     internal FruDamageReceipts Receipts { get; }
 
-    internal FruIceSequence(SimWorld world, FruEncounterRules rules, bool moveParty = false, float sinceZeroRelease = 0f, bool freshUsurper = false)
+    internal FruIceSequence(SimWorld world, FruEncounterRules rules, bool moveParty = false, float sinceZeroRelease = 0f, bool freshUsurper = false, SimEnemy? original = null)
     {
         movement = moveParty ? new(world) : null;
         this.world = world;
@@ -53,13 +56,46 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         var helper = actors.Helper(new(Vector3.Zero, 0), FruConstants.BNpcNameId.Usurper);
         movement?.Move(role => FruPositioning.Clock(Clocks[(int)role], 3));
         void At(float fromZero, Action action) => actors.At(MathF.Max(0, fromZero - sinceZeroRelease), action);
+        usurper = original ?? SpawnUsurper(actors);
+        if (original != null)
+        {
+            actors.Adopt(original);
+            original.Follow(null);
+            original.SetTarget(null);
+            original.SetTargetable(false);
+            original.SetEnemyListMode(EnemyListMode.Never);
+            original.ActorControl.SetInCombat(false);
+            if (original.FindStatus(FruConstants.TransfigurationStatus)?.Stacks != FruConstants.UsurperLightTransformation)
+            {
+                original.ActorControl.Transform(FruConstants.UsurperLightBNpcState);
+                original.AddStatusParam(FruConstants.TransfigurationStatus, FruConstants.UsurperLightTransformation);
+            }
+        }
         gaia = SpawnGaia(actors);
         Receipts.BindGaia(gaia);
         FruZone.BattleTalk(world, 18, FruConstants.RyneBattleTalk);
-        At(2.31f, () => helper.Cast(Frost));
-        At(4.5f, () => GaiaTalk(19));
+        At(2.31f, () =>
+        {
+            helper.Cast(Frost);
+            usurper.AddStatus(1150);
+            world.Map.SetWeather(FruConstants.WeatherId.IceFreeze, 1.2f);
+            world.Map.AddEffect(FruConstants.MapEffect.FreezeFloor, FruConstants.MapEffect.P2Platform);
+            world.Map.AddEffect(FruConstants.MapEffect.IceShow, FruConstants.MapEffect.GaiaIceAura);
+            world.Map.AddEffect(FruConstants.MapEffect.IceShow, FruConstants.MapEffect.IceCenterPiece);
+            centerIce = CenterIce.Intact;
+        });
+        At(4.5f, () =>
+        {
+            gaia.WhenSpawned(() => gaia.PlayActionTimeline(FruConstants.TimelineId.GaiaArrival));
+            GaiaTalk(19);
+        });
         At(10f, () => GaiaTalk(20));
-        At(15f, () => GaiaTalk(21));
+        At(15f, () =>
+        {
+            GaiaTalk(21);
+            gaia.PlayActionTimeline(FruConstants.TimelineId.GaiaTimeMagic);
+            world.Map.SetWeather(FruConstants.WeatherId.TimeStop, .8f);
+        });
         At(19f, SpawnCrystals);
         At(25.92f, () => veil?.Cast(IceAge));
         for (int wave = 0; wave < 7; wave++) At(31f + 5.38f * wave, DarkBlizzards);
@@ -78,17 +114,43 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         NameId: FruConstants.GaiaBattleTalk, Level: 100, IsHostile: false, Engaged: false,
         EnemyList: EnemyListMode.Never, Placement: new(new Vector3(0, 0, 10), MathF.PI)));
 
-    internal SimEnemy TakeGaia()
+    // A presentation actor only. The Veil owns the center hitbox and every damage receipt.
+    internal static SimEnemy SpawnUsurper(FruMechanicActors owner) => owner.Spawn(new(FruConstants.BNpcBaseId.UsurperP2,
+        NameId: FruConstants.BNpcNameId.Usurper, Level: 100, Engaged: false, EnemyList: EnemyListMode.Never,
+        LayoutId: FruConstants.LayoutId.UsurperP2, Placement: new(Vector3.Zero, MathF.PI),
+        ModelCharaId: FruConstants.ModelCharaId.UsurperLight, ModelState: 4,
+        Statuses: [new(FruConstants.TransfigurationStatus, FruConstants.UsurperLightTransformation)]));
+
+    private void ClearCenterIce()
     {
+        if (centerIce == CenterIce.Absent) return;
+        world.Map.AddEffect(FruConstants.MapEffect.IceAuraEnd, FruConstants.MapEffect.GaiaIceAura);
+        if (centerIce == CenterIce.Intact)
+            world.Map.AddEffect(FruConstants.MapEffect.IcePieceEnd, FruConstants.MapEffect.IceCenterPiece);
+        centerIce = CenterIce.Absent;
+    }
+
+    internal (SimEnemy Gaia, SimEnemy Usurper) TakeJunctionActors()
+    {
+        ClearCenterIce();
+        usurper.RemoveStatus(1150);
         actors.Release(gaia);
-        return gaia;
+        actors.Release(usurper);
+        return (gaia, usurper);
     }
 
     private void GaiaTalk(uint line) => FruZone.BattleTalk(world, line, FruConstants.GaiaBattleTalk, gaia);
 
     private SimEnemy Crystal(EdenActor kind, Vector3 position, int instance = 0)
     {
-        var actor = actors.Spawn(new((uint)kind, Level: 100, Targetable: true,
+        uint name = kind switch
+        {
+            EdenActor.Light => FruConstants.BNpcNameId.CrystalOfLight,
+            EdenActor.Dark => FruConstants.BNpcNameId.CrystalOfDarkness,
+            EdenActor.Veil => FruConstants.BNpcNameId.IceVeil,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        var actor = actors.Spawn(new((uint)kind, NameId: name, Level: 100, Targetable: true,
             Placement: new Placement(position, 0).Face(Vector3.Zero), MaxHealth: FruEncounterRules.Maximum(kind)));
         Receipts.Bind(new(kind, instance), actor);
         return actor;
@@ -98,6 +160,8 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     {
         veil = Crystal(EdenActor.Veil, Vector3.Zero);
         veil.AddStatus(775, 0f);
+        world.Map.SetWeather(FruConstants.WeatherId.IceVeil, 1.0f);
+        tethers.Add(world.Tether(gaia, veil, 112));
         for (int i = 0; i < 4; i++)
         {
             var light = Crystal(EdenActor.Light, FruMirrorLayout.Position(2 * i) * .75f, i);
@@ -250,7 +314,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         if (veil == null || !veil.IsAlive() || darks.Count != 4) return;
         if (!rules.CrystalsIntact(EdenActor.Dark))
         {
-            world.Yell(gaia, 18312);
+            world.Yell(gaia, GaiaFirstNpcYellId);
             return;
         }
         gaia.Cast(40121, veil);
@@ -271,13 +335,21 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         actors.At(2f, () =>
         {
             if (rules.VeilExposed && context == world.DamageContext && source is { IsCurrent: true } && target is { IsCurrent: true })
-                target.Actor.ApplyDamage(1_256_902, 40121, source: source.Actor, executionId: e.ExecutionId);
+                target.Actor.ApplyDamage(veil.MaxHealth / 2, 40121, source: source.Actor, executionId: e.ExecutionId);
         });
     }
 
     public void OnDamageApplied(DamageApplied e)
     {
         if (disposed || !Receipts.Accept(e)) return;
+        // The two piece_hide tracks both end hidden. Leave the center aura and freeze until the Veil falls.
+        // Match Icecrusher's rounded-down half of the odd maximum HP, regardless of who dealt it first.
+        if (centerIce == CenterIce.Intact && veil != null && ReferenceEquals(e.Target.Actor, veil) &&
+            e.HealthAfter > 0 && veil.MaxHealth - e.HealthAfter >= veil.MaxHealth / 2)
+        {
+            world.Map.AddEffect(FruConstants.MapEffect.IcePieceBreak, FruConstants.MapEffect.IceCenterPiece);
+            centerIce = CenterIce.Cracked;
+        }
         if (e.HealthAfter == 0 && e.Target.Actor is SimEnemy { BNpcBaseId: (uint)EdenActor.Dark } dark)
         {
             var fragment = world.SpawnEventObject(new EventObjectSpawnConfig
@@ -298,7 +370,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         if (rules.VeilExposed && veil?.HasStatus(775) == true)
         {
             veil.RemoveStatus(775);
-            if (rules.CrystalsIntact(EdenActor.Dark)) world.Yell(gaia, 18313);
+            if (rules.CrystalsIntact(EdenActor.Dark)) world.Yell(gaia, GaiaSecondNpcYellId);
         }
     }
 
@@ -306,6 +378,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        ClearCenterIce();
         foreach (var tether in tethers) tether.Despawn();
         foreach (var fragment in iceFragments) fragment.Despawn();
         actors.Dispose();

@@ -25,6 +25,10 @@ public sealed class LimitBreakGauge
     public int FilledBars => units / UnitsPerBar;
     public ushort CurrentUnits => units;
     public byte AvailableBars => bars;
+    public bool Locked { get; private set; }
+    public bool BotUsageDisabled { get; private set; }
+    private ushort? pendingManualUnits;
+    private byte? pendingManualBars;
     public Guid ObservationEpoch { get; private set; } = Guid.NewGuid();
     public long Revision { get; private set; }
     private long passiveRevisions;
@@ -47,7 +51,10 @@ public sealed class LimitBreakGauge
             (availableBars, tickUnits) is not ((2, 140) or (3, 110) or (3, 220)))
             throw new ArgumentOutOfRangeException(nameof(availableBars));
         AdvanceReferencePassive(clock, true);
-        bars = availableBars;
+        var requiredBars = Locked || pendingManualBars.HasValue
+            ? (byte)Math.Clamp(Math.Max((int)availableBars, Math.Max((int)(pendingManualBars ?? 0), (units + UnitsPerBar - 1) / UnitsPerBar)), 1, 3)
+            : availableBars;
+        bars = requiredBars;
         unitsPerTick = tickUnits;
         restartTickAfterSpend = true;
         units = (ushort)Math.Min(units, bars * UnitsPerBar);
@@ -92,7 +99,12 @@ public sealed class LimitBreakGauge
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < lastReferenceClock) return;
         var delta = elapsedSeconds - lastReferenceClock;
         lastReferenceClock = elapsedSeconds;
-        if (!PassiveGenerationEnabled || !encounterActive) return;
+        if (encounterActive && elapsedSeconds > 0.5)
+        {
+            pendingManualUnits = null;
+            pendingManualBars = null;
+        }
+        if (!PassiveGenerationEnabled || !encounterActive || Locked) return;
         referenceRemainder += delta;
         var ticks = Math.Floor(referenceRemainder / 3);
         referenceRemainder -= ticks * 3;
@@ -101,18 +113,25 @@ public sealed class LimitBreakGauge
 
     internal void CreditEdenActiveGain(bool singleTargetHeal = false)
     {
-        if (PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick == 220)
+        if (!Locked && PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick == 220)
             AddReferenceUnits(singleTargetHeal ? 600u : 300u);
     }
 
     internal void CreditDragonsongP5Mechanic(bool doomCleanse)
     {
-        if (PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick == 220)
+        if (!Locked && PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick == 220)
             AddReferenceUnits(doomCleanse ? 1875u : 2500u);
+    }
+
+    internal void CreditDragonsongAlternativeEnd()
+    {
+        if (!Locked && PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick == 220)
+            AddReferenceUnits(1800u);
     }
 
     private void AddReferenceUnits(uint amount)
     {
+        if (Locked) return;
         var next = (ushort)Math.Min((uint)(bars * UnitsPerBar), units + amount);
         if (next == units) return;
         saved ??= Natives.LimitBreak.Read();
@@ -151,17 +170,74 @@ public sealed class LimitBreakGauge
     public void Set(float bars)
     {
         if (!float.IsFinite(bars)) throw new ArgumentOutOfRangeException(nameof(bars));
+        if (Locked)
+        {
+            units = (ushort)Math.Min(units, this.bars * UnitsPerBar);
+            saved ??= Natives.LimitBreak.Read();
+            player()?.SetLimitBreakGauge(this.bars, units, UnitsPerBar);
+            return;
+        }
+        if (pendingManualUnits is { } manual)
+        {
+            pendingManualUnits = null;
+            pendingManualBars = null;
+            if (manual > this.bars * UnitsPerBar)
+                this.bars = (byte)Math.Clamp((manual + UnitsPerBar - 1) / UnitsPerBar, 1, 3);
+            Revision++;
+            units = (ushort)Math.Min(manual, this.bars * UnitsPerBar);
+            saved ??= Natives.LimitBreak.Read();
+            player()?.SetLimitBreakGauge(this.bars, units, UnitsPerBar);
+            return;
+        }
         Revision++;
         units = (ushort)(Math.Clamp(bars, 0f, this.bars) * UnitsPerBar);
         saved ??= Natives.LimitBreak.Read();
         player()?.SetLimitBreakGauge(this.bars, units, UnitsPerBar);
     }
 
+    public void SetManual(float filledBars)
+    {
+        if (!float.IsFinite(filledBars)) throw new ArgumentOutOfRangeException(nameof(filledBars));
+        var clamped = Math.Clamp(filledBars, 0f, 3f);
+        SetManualUnits((int)Math.Round(clamped * UnitsPerBar));
+    }
+
+    public void SetManualUnits(int targetUnits)
+    {
+        var clampedUnits = (ushort)Math.Clamp(targetUnits, 0, 3 * UnitsPerBar);
+        var neededBars = (byte)Math.Clamp((clampedUnits + UnitsPerBar - 1) / UnitsPerBar, 1, 3);
+        if (bars < 1) bars = 3;
+        if (neededBars > bars) bars = neededBars;
+        units = (ushort)Math.Min(clampedUnits, bars * UnitsPerBar);
+        if (lastReferenceClock <= 0.5)
+        {
+            pendingManualUnits = units;
+            pendingManualBars = bars;
+        }
+        saved ??= Natives.LimitBreak.Read();
+        Revision++;
+        player()?.SetLimitBreakGauge(bars, units, UnitsPerBar);
+    }
+
+    public void SetLocked(bool locked)
+    {
+        Locked = locked;
+        if (locked && lastReferenceClock <= 0.5)
+        {
+            pendingManualUnits = units;
+            pendingManualBars = bars;
+        }
+    }
+
+    public void SetBotUsageDisabled(bool disabled) => BotUsageDisabled = disabled;
+
     internal void Spend()
     {
+        pendingManualUnits = null;
+        pendingManualBars = null;
         Revision++;
-        units = 0;
         if (restartTickAfterSpend) referenceRemainder = 0;
+        if (!Locked) units = 0;
         player()?.SetLimitBreakGauge(bars, units, UnitsPerBar);
     }
 
@@ -175,6 +251,10 @@ public sealed class LimitBreakGauge
         lastReferenceClock = referenceRemainder = 0;
         lastObservedMilliseconds = -1;
         LastObservation = null;
+        Locked = false;
+        BotUsageDisabled = false;
+        pendingManualUnits = null;
+        pendingManualBars = null;
         units = 0;
         bars = 3;
         unitsPerTick = 220;

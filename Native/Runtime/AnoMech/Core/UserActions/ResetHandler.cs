@@ -16,8 +16,9 @@ internal sealed class ResetHandler : IUserActionHandler
         RecastTimes.ClearAll();
         ClearGauge();
         bool modelOwnsStart = PracticeJobOverride.Current != null ||
-            Plugin.Game?.ActiveScenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter &&
-            Plugin.Game.Player?.Proxy is not { ClassJob: 22, Level: 100 };
+            Plugin.Game?.ActiveScenario is Combat.ICombatEncounter100 or
+                Scenarios.Training.TrainingScenario { UsesSelectedProfile: true } ||
+            Plugin.Multiplayer?.PeerJobActive == true;
         if (!modelOwnsStart && Plugin.Game?.Player is { } player) JobActions.ApplyStartingResources(player, rng);
     }
 

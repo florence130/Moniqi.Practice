@@ -73,7 +73,7 @@ public sealed class NpcLimitBreakLifecycleTests
         if (operation == "revived")
         {
             game.GodMode = false; tank.ApplyDamage(tank.Health, 26971); game.GodMode = true;
-            tank.AcceptOwnedNpcResurrection(tank.LifeRevision, tank.MaxHealth, tank.Proxy!.MaxMana);
+            tank.AcceptOwnedResurrection(tank.LifeRevision, tank.MaxHealth, tank.Proxy!.MaxMana);
         }
         if (operation == "gauge-refilled") { party.LimitBreak.Set(0); party.LimitBreak.Set(3); }
         if (operation == "job-changed") fake.BattleCharas.ActorAt(tank.Proxy!.Slot)!.ClassJob = 32;

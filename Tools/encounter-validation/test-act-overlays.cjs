@@ -224,4 +224,19 @@ for (const style of ['Cactbot Xephero DPS','Cactbot Rdmty DPS']) test(style+' ke
   assert.equal(p.nodes.main.hidden,false);assert.equal(frame.hidden,true);
   data.Encounter.encdps='50';data.isActive=true;send();assert.equal(p.nodes.main.hidden,true);
   data.isActive=false;send();assert.equal(p.nodes.main.hidden,false);assert.equal(frame.hidden,true);
+  data.isActive='true';send();assert.equal(p.nodes.main.hidden,true);
+  data.isActive='false';send();assert.equal(p.nodes.main.hidden,false);assert.equal(frame.hidden,true);
+});
+test('idle style preview mounts MopiMopi2 and Ikegami immediately and retains preset after preview ends',()=>{
+  const p=page('ActMeter.html');
+  p.send({style:'MopiMopi2',active:true,meter:meter('练习预览 · 样式测试'),miniPort:15900,miniReady:true,probe:'prev-1'});
+  const mopi=p.document.body.children[0];assert.equal(mopi.src,'https://overlays.ffcafe.cn/mopimopi2/?HOST_PORT=ws://127.0.0.1:15900');
+  mopi.load();p.send({style:'MopiMopi2',active:true,meter:meter('练习预览 · 样式测试'),miniPort:15900,miniReady:true,probe:'prev-2'});
+  assert.equal(p.nodes.main.hidden,true);assert.equal(receipt(p).style,'MopiMopi2');assert.equal(receipt(p).streaming,true);
+  p.send({style:'Ikegami',active:true,meter:meter('练习预览 · 样式测试'),miniPort:15901,miniReady:true,probe:'prev-3'});
+  const ikegami=p.document.body.children[0];assert.equal(ikegami.src,'https://overlays.ffcafe.cn/ikegami/?HOST_PORT=ws://127.0.0.1:15901');
+  ikegami.load();p.send({style:'Ikegami',active:true,meter:meter('练习预览 · 样式测试'),miniPort:15901,miniReady:true,probe:'prev-4'});
+  assert.equal(p.nodes.main.hidden,true);assert.equal(receipt(p).style,'Ikegami');
+  p.send({style:'compact',active:false,probe:'prev-end'});
+  assert.equal(p.document.body.children.length,0);assert.equal(receipt(p).style,'compact');
 });

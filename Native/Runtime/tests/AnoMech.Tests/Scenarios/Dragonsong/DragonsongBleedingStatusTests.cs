@@ -156,7 +156,7 @@ public sealed class DragonsongBleedingStatusTests
         {
             Assert.That(f.Target, Is.InstanceOf<SimPartyNpc>());
             var deathRevision = f.Target.LifeRevision;
-            f.Target.AcceptOwnedNpcResurrection(deathRevision, f.Target.MaxHealth, f.Target.Proxy!.MaxMana);
+            f.Target.AcceptOwnedResurrection(deathRevision, f.Target.MaxHealth, f.Target.Proxy!.MaxMana);
             Assert.That(f.Target.Dead, Is.False);
             Assert.That(f.Target.Health, Is.GreaterThan(0));
             Assert.That(f.Target.LifeRevision, Is.EqualTo(deathRevision + 1));

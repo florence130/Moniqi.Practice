@@ -1,4 +1,5 @@
 using System.Numerics;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Core.Game.Party;
 using AnoMech.Scenarios.Dragonsong.P7DragonKing;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
@@ -9,6 +10,24 @@ namespace AnoMech.Tests;
 // First cycle: spots up (the tanks' tower at 8y south), Ice at the exaflares and the towers.
 public class DragonsongP7ScenarioTests
 {
+    [TestCase("ARCANE_CIRCLE", false, true)]
+    [TestCase("EMBOLDEN", false, true)]
+    [TestCase("BATTLE_VOICE", true, true)]
+    [TestCase("CHAIN_STRATAGEM", true, true)]
+    [TestCase("MANAFICATION", false, false)]
+    public void FinalBuffSelectionKeepsUnmanagedPolicy(string key, bool original, bool managed)
+    {
+        Assert.That(DragonsongFight.FinalRaidBuff(key, false), Is.EqualTo(original));
+        Assert.That(DragonsongFight.FinalRaidBuff(key, true), Is.EqualTo(managed));
+    }
+
+    [TestCase(false, true, PartyRole.MainTank)]
+    [TestCase(true, false, PartyRole.OffTank)]
+    [TestCase(false, false, PartyRole.OffTank)]
+    [TestCase(true, true, PartyRole.OffTank)]
+    public void FinalTowerSupportFollowsAvailableInvulnerability(bool main, bool off, PartyRole expected) =>
+        Assert.That(DragonsongP7Scenario.FinalTowerSupportTarget(main, off), Is.EqualTo(expected));
+
     private static void Fixed(DragonsongP7StateOverrides o)
     {
         o.FirstUp = true;
@@ -47,6 +66,40 @@ public class DragonsongP7ScenarioTests
                 previous = point;
             }
         }
+    }
+
+    [TestCase(90, 0, 270)]
+    [TestCase(180, 135, 90)]
+    [TestCase(90, 90, 315)]
+    public void Selected90FlamesKeepsTheThreeFieldOpeningsInMelee(int a, int b, int c)
+    {
+        foreach (var turn in new[] { 0, 180 })
+        {
+            var cycle = new DragonsongP7Cycle(0, turn == 0, [a + turn, b + turn, c + turn], [false, false, false], [], 5);
+            var original = DragonsongP7MoguAi.PlanExaflares(cycle)!;
+            var saved = original.ToArray();
+            var path = DragonsongP7MoguAi.MeleeExaflares(cycle, original);
+            Assert.That(original, Is.EqualTo(saved));
+            Assert.That(path.Skip(2), Is.EqualTo(saved.Skip(2)));
+            Assert.That(path[0].Length(), Is.GreaterThanOrEqualTo(9.5f));
+            for (var k = 0; k < 2; k++)
+            {
+                Assert.That(path[k].Length() + .2f, Is.LessThan(11f));
+                Assert.That(Vector3.Distance(path[k], path[k + 1]), Is.LessThanOrEqualTo(10f));
+                foreach (var blast in cycle.Explosions(k))
+                    Assert.That(Vector3.Distance(path[k], blast) - .2f, Is.GreaterThan(6.5f));
+            }
+        }
+    }
+
+    [Test]
+    public void ExaflareOpeningPreservesIceAndUnreachableRoutes()
+    {
+        var cycle = new DragonsongP7Cycle(0, true, [90, 0, 270], [true, false, false], [], 5);
+        var ice = DragonsongP7MoguAi.PlanExaflares(cycle)!;
+        Assert.That(DragonsongP7MoguAi.MeleeExaflares(cycle, ice), Is.SameAs(ice));
+        var remote = new Vector3[] { new(-18, 0, 16), new(-18, 0, 16), new(-18, 0, 16) };
+        Assert.That(DragonsongP7MoguAi.MeleeExaflares(cycle with { Ice = [false, false, false] }, remote), Is.SameAs(remote));
     }
 
     [Test]

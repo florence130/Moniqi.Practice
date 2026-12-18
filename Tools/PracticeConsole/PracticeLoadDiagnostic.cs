@@ -35,21 +35,23 @@ namespace Moniqi.Desktop
             bool inException = false;
             for (string line; (line = reader.ReadLine()) != null;)
             {
+                if (line.Contains("[LocalPlugin]") || line.Contains("[Moniqi.Practice]"))
+                    line = line.Replace("Moniqi.Practice", "tataruhelper");
                 if (line.Length > 31 && DateTimeOffset.TryParseExact(line.Substring(0, 30),
                     "yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
                 {
                     inException = false;
                     if (line.EndsWith("[INF] Initializing a session..", StringComparison.Ordinal) ||
-                        line.EndsWith("[LocalPlugin] Finished loading Moniqi.Practice", StringComparison.Ordinal) ||
-                        line.EndsWith("[LocalPlugin] Unloading Moniqi.Practice", StringComparison.Ordinal))
+                        line.EndsWith("[LocalPlugin] Finished loading tataruhelper", StringComparison.Ordinal) ||
+                        line.EndsWith("[LocalPlugin] Unloading tataruhelper", StringComparison.Ordinal))
                         failure = detail = detailTime = null;
-                    else if (line.EndsWith("[LocalPlugin] Loading Moniqi.Practice.dll", StringComparison.Ordinal))
+                    else if (line.EndsWith("[LocalPlugin] Loading tataruhelper.dll", StringComparison.Ordinal))
                         failure = null;
-                    else if (line.EndsWith("[LocalPlugin] Error while loading Moniqi.Practice", StringComparison.Ordinal) ||
-                        line.Contains("[Moniqi.Practice] [Plugin] Load failed during construction"))
+                    else if (line.EndsWith("[LocalPlugin] Error while loading tataruhelper", StringComparison.Ordinal) ||
+                        line.Contains("[tataruhelper] [Plugin] Load failed during construction"))
                     {
                         failure = at.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-                        inException = line.EndsWith("[LocalPlugin] Error while loading Moniqi.Practice", StringComparison.Ordinal);
+                        inException = line.EndsWith("[LocalPlugin] Error while loading tataruhelper", StringComparison.Ordinal);
                     }
                 }
                 else if (inException && (line.StartsWith(" ---> ", StringComparison.Ordinal) || line.StartsWith("System.", StringComparison.Ordinal)))

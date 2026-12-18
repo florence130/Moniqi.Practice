@@ -90,6 +90,7 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         world.Events.Add(FirstTowersAt - 12f, () => { foreach (var at in FirstTowerSpots(state)) helpers.At(at)?.Cast(Actions.ConvictionMeteorAoe); });
         world.Events.Add(StakeAt - 7.5f, Stake);
         world.Events.Add(StormAt, Storms);
+        world.Events.Add(FirstTowersAt, () => ReserveUltimateEndSoil(world));
         world.Events.Add(FirstTowersAt + 0.05f, () => SoakCheck(FirstTowerSpots(state)));
         for (var drop = 0; drop < CometDrops; drop++)
         {
@@ -105,6 +106,14 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
                 { SourceOwnsActions: true, SourceOwnsP1Support: true, Progression.IsCurrent: true })
                 selectedStrategy?.FinishFinalTowers();
         });
+    }
+
+    internal static void ReserveUltimateEndSoil(SimWorld world)
+    {
+        // Protect the last stack of the meteor refill until the next block takes over the reservation.
+        if (DragonsongFight.Of(world) is { Phase: "P2", SourceOwnsActions: true, SourceOwnsP1Support: true, Progression.IsCurrent: true } &&
+            DragonsongFight.AutomaticPartyMember(world, PartyRole.ShieldHealer) is SimPartyNpc { ClassJob: 28 })
+            DragonsongFight.ReserveSoil(world, LastTowersAt - FirstTowersAt + 3f);
     }
 
     private void MarkPrey()

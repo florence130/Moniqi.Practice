@@ -31,12 +31,13 @@ import { earthGroups } from "./mnk-earth";
 import { brotherhoodApplication } from "./mnk-brotherhood";
 import { meleeControlApplication } from "./melee-control";
 import { captureEncounterEffects } from "./encounter-target-effects";
-import { numericTargets,healingCriticalBonus } from "./numeric-inputs";
+import { numericTargets,healingCriticalBonus,ownedNumericSession } from "./numeric-inputs";
+import { utilityApplication } from "./utility-application";
 import { snapshotAttributeConfig } from "./attribute-timeline";
 import { captureAutoApplication } from "./auto-application";
 import { reportBarrage } from "./barrage";
 import { reportDream } from "./dream-within-a-dream";
-import { confirmBunshin, bunshinReady } from "./bunshin";
+import { confirmBunshin } from "./bunshin";
 import { reportSmnAuto } from "./smn-auto-application";
 export const events: any[] = [];
 export const markers: any[] = [];
@@ -83,7 +84,8 @@ function resolveCurrent(p: any, kind: string) {
     if(!reportSmnAuto(controller.session,kind,payload,report)&&!reportBarrage(controller.session,kind,payload,report)&&!reportDream(controller.session,kind,payload,report))report(kind,[payload]);
 }
 function captureSelectedTankConfirmation(session:any,game:any,node:any,confirm:()=>void){
-    if(!session.tankStatusProfile||game.job!=="PLD"||node.info.skillName!=="HOLY_SHELTRON"){confirm();return;}
+    // Owned numeric sessions already observe PLD's delayed grants in captureGrants.
+    if(ownedNumericSession(session)||!session.tankStatusProfile||game.job!=="PLD"||node.info.skillName!=="HOLY_SHELTRON"){confirm();return;}
     const add=game.addEvent;
     game.addEvent=function(event:any){
         const original=event.effectFn;
@@ -105,7 +107,7 @@ export const controller: any = {
     nativeAutoApplicationOwned:()=>!!controller.session.autoApplicationProfile,
     nativeHealingPayloadGroups:(game:any)=>[...healingPayloadGroups(controller.session,game),...auraGroups(controller.session,game),...earthGroups(controller.session,game)],
     nativeAuraRefresh:(game:any,node:any,key:string,callback:()=>void)=>auraRefresh(controller.session,game,node,key,callback),
-    nativeHealingPayloadReady:(game:any,skill:any)=>bunshinReady(controller.session,skill)&&vitalReady(controller.session,skill.name)&&healingPayloadReady(controller.session,game,skill)&&petCommandReady(controller.session,game,skill),
+    nativeHealingPayloadReady:(game:any,skill:any)=>vitalReady(controller.session,skill.name)&&healingPayloadReady(controller.session,game,skill)&&petCommandReady(controller.session,game,skill),
     reportPetCommandApplication:(payload:any)=>report("petApplication",[payload]),
     nativeHealingPayloadTick:(game:any,resource:string,tick:()=>void)=>auraTick(controller.session,game,resource,tick)||healingPayloadTick(controller.session,game,resource,tick),
     nativePetChannelPotency:(_game:any,p:any)=>tagPetChannelPotency(controller.session,p),
@@ -147,6 +149,7 @@ export const controller: any = {
         const link=friendlyLinkApplication(controller.session,node);
         if(link)report("friendlyLink",[link]);
         const melee=meleeControlApplication(controller.session,node);if(melee)report("meleeControl",[melee]);
+        const utility=utilityApplication(controller.session,node);if(utility)report("utilityApplication",[utility]);
     },
     nativePartyBuffs: (time:number,modifiers:any[],target?:number)=>partyBuffs(controller.session,time,modifiers,target,markers),
     timeline: {

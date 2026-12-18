@@ -16,6 +16,60 @@ namespace AnoMech.Tests;
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
     private DragonsongFight P6Fight => DragonsongFight.Of(game.World)!;
+    [TestCase(41f, 7432u, PartyRole.OffTank)]
+    [TestCase(46f, 25861u, PartyRole.MainTank)]
+    [TestCase(109.3f, 7432u, PartyRole.OffTank)]
+    [TestCase(114.5f, 7432u, PartyRole.MainTank)]
+    [TestCase(118f, 25861u, PartyRole.MainTank)]
+    public void PlumeBaitCanDefendWithWhiteMageBetweenCasts(float at, uint action, PartyRole role)
+    {
+        StartP6Healer("WHM", sourceRole: PartyRole.RegenHealer);
+        AdvanceP6Pet(3);
+        var tank = game.World.Party.Get(role)!;
+        tank.SetPosition(source.Position);
+        SetP6Clock(at);
+        var plan = PrepareP6Support();
+        Assert.That(plan?.Cast.ActionId, Is.EqualTo(action));
+        Assert.That(plan!.Target, Is.SameAs(tank));
+        Assert.That(BeginP6Support(plan) && ReleaseP6Support(plan), Is.True);
+    }
+
+    [Test]
+    public void PlumeBaitCanDefendWithScholarBeforeLeavingRange()
+    {
+        StartP6Healer("SCH", sourceRole: PartyRole.ShieldHealer);
+        PrepareP6Eos();
+        var tank = game.World.Party.Get(PartyRole.OffTank)!;
+        tank.SetPosition(source.Position);
+        var body = fake.BattleCharas.ActorAt(tank.Proxy!.Slot)!;
+        (body.MaxHealth, body.Health) = (98427, 83770);
+        SetP6Clock(42.4f);
+        var plan = PrepareP6Support();
+        Assert.That(plan?.Cast.ActionId, Is.EqualTo(185));
+        Assert.That(plan!.Target, Is.SameAs(tank));
+    }
+
+    [TestCase(45.4f, 7531u)]
+    [TestCase(45.4f, 25754u, true)]
+    [TestCase(49.5f, 7393u)]
+    [TestCase(117.7f, 7393u)]
+    public void PlumeBaitCanDefendWithNoWeaponskillInReach(float at, uint action, bool spentRampart = false)
+    {
+        var dragon = StartP6Healer("DRK", sourceRole: PartyRole.OffTank);
+        if (spentRampart)
+        {
+            Assert.That(bridge.Press("RAMPART", "previous-heel", [actor], true, true), Is.True);
+            Assert.That(bridge.CompleteInput("previous-heel"), Is.True);
+            AdvanceP6Pet(1.5);
+        }
+        dragon.SetPosition(new Vector3(40, 0, 0));
+        SetP6Clock(at);
+        var plan = PrepareP6Support();
+        Assert.That(plan?.Cast.ActionId, Is.EqualTo(action));
+        Assert.That(plan!.Target, Is.SameAs(source));
+        Assert.That(BeginP6Support(plan) && ReleaseP6Support(plan), Is.True);
+    }
+
     [Test]
     public void WrothSecondStackUsesRaptureWithTheDamageStillInFlight()
     {

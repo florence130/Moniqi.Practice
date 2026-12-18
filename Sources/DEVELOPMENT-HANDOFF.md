@@ -1,11 +1,2306 @@
-# Engineering State, 21-Job BiS Specification & Chronological Handoff (`2026-10-22` → `2026-12-14`)
+# Engineering evidence, 21-job BiS tables and handoff
 
-*Last Updated: `2026-12-14` (JST)*
-*Target Client: FFXIV CN `2026.11.25.0000.0000` · Dalamud API `15` (`15.0.4.2`) · Plugin `Moniqi.Practice` `0.8.7.0`*
+2026-12-18 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+
+- For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
+- For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
+- Record new freeze and field evidence under the appropriate version. An older pass cannot certify a later working tree or deployment.
 
 ---
 
-## 1. Zero-Setup Clean-Machine Bootstrap, Self-Update & `v0.8.7.0` Release (`2026-12-14` JST)
+## 1. Local CN field review and frozen builds (2026-12-17 JST)
+
+### Tataru Helper 1.0.0.0 (2026-12-18 JST)
+
+Release `v1.0.0.0`, revision `639331679039503691`, MVID `fdd63f50-139e-4eae-9a8d-4d6f657fc381`. CN `2026.11.25.0000.0000`, Dalamud `15.0.4.2`, API 15. The manifest, assembly, installed directory and index agree on `塔塔露帮手` and `tataruhelper`. The primary command is `/tataruhelper`. [DEPRECATED] The `Moniqi.Practice` loader identity is retained only in upgrade inputs. The Windows executable and `/moniqi` alias remain compatible.
+
+The non-diagnostic build froze 2,222 source files and 406 build, package and test files before qualification. The source capture includes six unrelated recorder files and a workspace instruction file. These are outside the application build. The 2,215 other files matched the release index, allowing Git line-ending normalization. Both freeze inventories were checked again after the suites. The original interrupted core run had no TRX and contributes no counts. Its replacement used the same frozen binaries in a new results directory. Tests ran with one test host at a time.
+
+| Suite | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| ControlBridgeTests, unfiltered, NUnit workers 0 | 127 | 127 | 0 | 0 |
+| Encounter core, checked fixture and manual-job inventory, NUnit workers 0 | 842 | 842 | 0 | 0 |
+| Opening, shield and room supplement, runtime test settings | 20 | 20 | 0 | 0 |
+
+The selections can overlap. The package installer passed 27 isolated deployment and migration checks, including identity retention, progress, configuration type, repair and repeat installation. Four more checks used the published 0.8.7.0 Windows reader and updater against the new offer. All 13 Windows files matched after self-update. These checks used .NET Framework fixtures. The separate PowerShell updater script was not counted.
+
+| Frozen item | SHA-256 |
+| --- | --- |
+| Source manifest | `06CE1146CE15F4B0F2488A290247952773616C4BD587DBFCE2753E46F80E3A66` |
+| Binary manifest | `4C5297E5E6E4012E6943A9E39B04A8CE223F815BB92C5673252960FA130A3666` |
+| `tataruhelper.dll` in package and runtime tests | `1341BA39DFD088878026D9984237AA085E4A23432DB8CA2175C0474FB3C9CB2A` |
+| `tataruhelper.zip` | `2B699E591D90E53BB97E8C0CE18FF775B8447DE404112483C5E9C018CC6C7EA9` |
+| `Moniqi-Practice-Windows.zip` | `7B21270988D8C1099CB76587A7A11F42F0B31F689D7557902C6006B39DAE1E34` |
+| `MoniqiConsole.exe` | `35552470ACF8CBEC02E14B3DE26E17F55E614E4F063CC770A2B5100ACFE82CE2` |
+| `AnoMech.Tests.dll` | `6D712BC2965E9ADFE6D6D728F547F0A06947EA55758329D15E751C273517A90D` |
+| `ControlBridgeTests.dll` | `08F5918ADB826B8505FF713B934FA27D2BAE14E0072957180144C72798CDC244` |
+| `test-encounter-core.ps1` | `F6290109BF089FBE03FE09817CC64489B9EFD0E4BF67643A024CA76D1FDD59AC` |
+
+<details><summary>Exact VSTest selections</summary>
+
+Bridge used the whole assembly. Encounter core used the following filter.
+
+```text
+FullyQualifiedName~TrainingUnificationSmokeTests|FullyQualifiedName~EncounterPresentationTests|FullyQualifiedName~EdenControlTransferPreservesTheSeatAndMedicineCooldown|FullyQualifiedName~DragonsongHandoverFinishesAnAcceptedCastOnItsOriginalOwner|FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~ManualRecastTests|FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQualifiedName~SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach|FullyQualifiedName~NpcBlackMagePlacesLeyLinesAtItsDisplayedPosition|FullyQualifiedName~PartyCastObservesDisplacementWithoutNavigation|FullyQualifiedName~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling|FullyQualifiedName~EquippedBlackMageCompletesItsFireCycleAndUsesItsOwnLeyLines|FullyQualifiedName~CombatDsrLeyLinesTests|FullyQualifiedName~BlackMageBanksEarnedPolyglotForAReachableWindowWithoutLosingAGcd|FullyQualifiedName~BlackMageUsesTheIceParadoxWeaveBeforeSpendingFirestarter|FullyQualifiedName~BlackMageUsesTheLastAmplifierWeaveAndSpendsItsEarnedAttackBeforeRelease|FullyQualifiedName~BlackMageCarriesOneLeyLinesChargeIntoReachableRaidBuffs|FullyQualifiedName~BlackMagePrefersFireOverAtMostTwoThunderTicksWhenItCanLand|FullyQualifiedName~TwoMinutePartyBuffRespectsTheNextWindowAndTheCurrentTargetDeadline|FullyQualifiedName~ReaperUsesReadyGluttonyInTheSameSoulWeaveAcrossTargets|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~SamuraiRestoresFugetsuWhenGetsuOutlastsItsBuff|FullyQualifiedName~BlackMageCanWeaveAnInstantIceEntryAfterSpendingItsFireAndManafont|FullyQualifiedName~ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravelCutsTheNextFireCast|FullyQualifiedName~SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel|FullyQualifiedName~BlackMageUsesFirestarterForAMovingGcdThatWouldOtherwiseBeEmpty|FullyQualifiedName~SamuraiSpendsExistingTendoBeforeUsingAnotherMeikyoCharge|FullyQualifiedName~SamuraiUsesTwoSenToEarnShohaWhenMidareCannotLand|FullyQualifiedName~BlackMageUsesAmplifierDuringDowntimeOnlyWithRoomForNaturalStacks|FullyQualifiedName~DancerCanSpendOnlyOneDawnPerTechnicalFinish|FullyQualifiedName~DancerTwoTargetFillerRespectsTheActiveCombo|FullyQualifiedName~DancerSpendsEitherEarnedProcBeforeAnOrdinaryComboButton|FullyQualifiedName~OrdinaryMeleeAndDanceCombosFollowTheJobAcrossTargets|FullyQualifiedName~MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry|FullyQualifiedName~ContinuousP5KeepsTheGaugeEarnedInRescue|FullyQualifiedName~LeyLinesFactorySelectsActualNumericalP1AndContinuousOriginalGroundPlan|FullyQualifiedName~EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|FullyQualifiedName~EquippedDefenseReachesItsRecipientAndExpires|FullyQualifiedName~EquippedAlternateUsesItsOwnRepeatedAttacks|FullyQualifiedName~ReplacementCasterEarnsItsOwnStatusAndHitsTheOriginal|FullyQualifiedName~ReplacingEitherMeleeRetainsTheAssignedMedicineAndD1LimitBreak|FullyQualifiedName~PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora|FullyQualifiedName~ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady|FullyQualifiedName~CombatPositionalTests|FullyQualifiedName~PositionalPotencyRequiresTheRealComboForItsComboTier|FullyQualifiedName~FangAndClawGetsItsFlankPotencyWithoutAPose|FullyQualifiedName~Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth|FullyQualifiedName~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|FullyQualifiedName~SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence|FullyQualifiedName~CnConditionalPotenciesReachNativeHpWithoutChangingPriorContracts|FullyQualifiedName~CnConditionalReaperKeepsEnhancementSeparateFromBase|FullyQualifiedName~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|FullyQualifiedName~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|FullyQualifiedName~CombatAttributeTimelineTests|FullyQualifiedName~CombatRaidBurstPlannerTests|FullyQualifiedName~DirectHealAmountCriticalFlagAndConfirmedHealthAgree|FullyQualifiedName~ConfirmedEnemyDamageTests|FullyQualifiedName~NpcHealingClosedLoopTests|FullyQualifiedName~OwnedShieldIncomingIntegrationTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~NativePercentBarrierTests|FullyQualifiedName~DragonsongAudioMotionTests|FullyQualifiedName~DragonsongPhaseEndingTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~MechanicTeachingTests|FullyQualifiedName~BgmPlaybackReadbackTests|FullyQualifiedName~OrdinaryRaidwideRemovesActualHpFromPlayerAndAllSevenBots|FullyQualifiedName~AutoAttackTakesTankHpInsteadOfOnlyShowingFlytext|FullyQualifiedName~JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot|FullyQualifiedName~FourSharesSnapshotTheOriginalFeintAndEachRecipientsDefenses|FullyQualifiedName~RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|FullyQualifiedName~EquippedDragoonUsesOneClockAndDropsRetiredTargets|FullyQualifiedName~DueSwingStillHitsOnceThenUsesTheFullWeaponDelay|FullyQualifiedName~ManualSwingsStartStopAndResumeWithOrWithoutAnOpeningButton|FullyQualifiedName~EquippedPhysicalRangedRequestsOwnShotsOnTheOriginalBoss|FullyQualifiedName~SummonerPhysickIsScopedToOwnedNumericSessions|FullyQualifiedName~SummonerPhysickHealsOnlyTheSelectedAlly|FullyQualifiedName~GuestPhysickReleasesOnceOnTheSelectedHost|FullyQualifiedName~CarriedBurstRespectsActualCooldownsAndKeepsAssignmentsAtTheirOwnTime|FullyQualifiedName~EquippedPictomancerSpendsItsOwnStarryMuseOnTheOriginalBoss|FullyQualifiedName~AlternateMeleeUsesItsOwnLevel100ActionsAndD2Assignments|FullyQualifiedName~SamuraiContinuesPastTheOpenerWithOnlyPresentedSenAndEarnedFollowUps|FullyQualifiedName~EquippedNinjaPresentsEachConfirmedSignAndLandsTheOpeningSuiton|FullyQualifiedName~EquippedDancerCompletesPresentedStepsAndHitsBothOriginals|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~FreshNinjaUsurperPartyUsesItsSecondBurstAndReachesOracle|FullyQualifiedName~SamuraiJointCheckpointShieldsThePartyBeforeFirstMornAfah|FullyQualifiedName~BothCrystallizeWingsConsumeBarriersAndHealthAtImpact|FullyQualifiedName~HallowedWingsHitsOnlyItsHalfAfterTheTankDrag|FullyQualifiedName~SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn|FullyQualifiedName~BothRedMirrorsResolveBeforeBanishAndTheMeleeReturn|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~ManualDragoonSurvivesCrystalRays|FullyQualifiedName~EdenBoundaryChecksDancersClientContact|FullyQualifiedName~AssignedAdloquiumGetsSwiftcastAndDeploysToTheDps|FullyQualifiedName~BlastburnEndsTheApproachWhenItDisplacesThePlayer|FullyQualifiedName~AbsoluteZeroAllowsOnlyFullPartyHealingSlotsBeforeTheHpCheckIsMet
+```
+
+The supplemental opening run used the following filter.
+
+```text
+FullyQualifiedName~ClientBridgeWindowTests|FullyQualifiedName~PracticeOpeningTests|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~CombatShieldRetirementTests|FullyQualifiedName~MissingOpeningShieldCannotDelayTheCountdownOrCreateFakeEffects|FullyQualifiedName~OnlyHostCanPullAndWipeRearmsBothSeats
+```
+
+</details>
+
+Local deployment verified nine plugin files and 13 Windows files together with loader identity, preferences, Dragonsong progress and login prerequisites. The existing inn session remained open. Running identity after disk installation was `0.8.69.0` / `7a892c7b-71a1-4369-9e1a-ce87e925d780`. The P3 observations below belong to the earlier opening candidate. Physical room playback, P4.5 and P7, natural wipes and full 1.0 in-game behavior remain outside this evidence.
+
+### Practice opening, controls and uncertain hits (2026-12-18 JST)
+
+- **Installed opening candidate**, 0.8.69.0, revision `639331640863213142`, MVID `89a893cc-cd63-48c6-9fa1-63fd5b785ea9`. The 2,192-input package passed 17 focused checks. Plugin SHA-256 `D3DD48A820DF422AB899E0787F0EC79E0D0BBDF237582E8F3996198498FD35B7`. The matching loaded client entered Dragonsong P3 on eight seats. The player synced from Lv.100 to Lv.90 and waited over 15 seconds with elapsed time zero. Native icons, gold countdown text, five audible beats, start notices, boss movement, casts, effects and damage appeared. After more than 110 seconds, manual return restored the selected P3 entry, eight seats and a zero clock. Exit restored the inn job, level, HP, normal speed and disabled overrides. No pending restoration remained.
+- **Installed panel correction**, 0.8.69.0, revision `639331653890557867`, MVID `7a892c7b-71a1-4369-9e1a-ce87e925d780`. Plugin SHA-256 `3FF16CA30F59D408D1EF34754C6048AF464254A55AA80CA378B90C2D08353F82`. The 2,193-input build passed 20/20 focused checks including the preceding selection. All nine plugin files, 13 desktop files and the practice shortcut were checked. The reloaded inn reported this MVID and a visible panel. The P3 run above used the preceding build. No physical peer, natural wipe, P4.5 or P7 was exercised.
+- [DEPRECATED] The following development-only status predates both installations.
+
+- Working tree only. Release compilation completed for the runtime test target and the desktop console. The final focused run passed 63/63 with one test host. This is not a release freeze.
+- Covered a missing party shield at pull time, a failed per-recipient absorption quote and commit, exact owned HUD reconciliation, retention of uncertain executions, and refusal of an unknown HUD-only vital change without disabling the whole job.
+- The simulated host and peer waited through an idle interval, rejected a guest start and a duplicate host click, counted down once, wiped, returned to a new pull with the same selected entry, and stopped during preparation. Cases covered Dragonsong P1 and P3. An Eden P4 local case cancelled and restarted at half mechanic speed with a real-time countdown.
+- Native timer ownership was checked on an isolated SDK structure. Local CN sheets and icon path existence were inspected without packaging game assets. The development checks alone did not establish live visuals, audio, actual wipe placement or physical host/guest playback.
+
+### Party list enmity (2026-12-16 JST)
+
+Development snapshot `Builds/PartyEnmity-20261216/r6/`. Dragonsong and Eden expose each selected original boss's current holder without assigning a new tank. The remaining living members are sorted by tank priority, descending phase damage excluding limit breaks, then seat. Only the first rank has a full bar. Subsequent ranks are simulated, with no measured threat percentages. The room host sends seat order per enemy. Peers resolve their own selection. The native array test covers reordered rows, missing leader and restoration. Scenario and room tests cover separate bosses, Provoke, death, allies and encounter end.
+
+The Release builds compiled with zero errors and 16 runtime/test warnings plus one bridge warning. The source manifest covers 1995 inputs. The frozen copies and hashes were checked again after the serial runs. At audit, 15 other working files differed from the freeze. The paths are recorded in `post-verification.json` (SHA-256 `40A7622F7A5234C5D39E108928BB6301C76476AD9BA304BE66916476E14CF4E9`). These tests cover only the frozen inputs. This snapshot was not deployed. Live client rendering, a full clear and the separately installed console package remain outside these results. In the client, check A and 2–8 with each knight selected, change tanks, switch to an ally, then end the run and check that the normal list returns.
+
+| Frozen input | SHA-256 |
+| --- | --- |
+| `source-manifest.json` | `97C8D0B804DC7C6679FA0C8C0E2D489AA7E4C22D834DE5729136FB7A635A49F8` |
+| `runtime/Moniqi.Practice.dll` | `18054703C5415B7D4D8A760568EC59D41379C63EF58A67C875810CA2211E02CD` |
+| `runtime/AnoMech.Tests.dll` | `9947945B35BEA0C87222AE57C86ADAF0141C1A617E38B2CADB144A1949454477` |
+| `runtime/AnoMech.Relay.dll` | `1B4C4C0046F7006DD45EF0D5A3517BEC5C0D86121CC0784B46D245C2EF28D714` |
+| `bridge/ControlBridgeTests.dll` | `5B2A1778E391D6362D474EF772FD27250E951D757FF0FC76E44AB7CB8802FF44` |
+| `src/Tools/encounter-validation/test-encounter-core.ps1` | `EA912A9E147FDA791CAB5F9F1E0E8A53AD2395ED323AB5C114413CE6BCF8674A` |
+
+| Result | Executed | Failed | Skipped | SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| `targeted/test.trx` | 20 | 0 | 0 | `BFB23C9A98043C9920EDEAC55B5C97716E2DAF042A2BD44E0C79A66509C04A6D` |
+| `bridge-tests/test.trx` | 127 | 0 | 0 | `512796EFA54FD8FCD018A6C3DAC3F11480568D1F1E4467C51F5F2E97AB362651` |
+| `core/encounter-core.trx` | 564 | 0 | 0 | `216EE309B1B49238AEEE4E668443766FBE3565591A254779C08580FBB9F64695` |
+
+The focused selection in `targeted/filter.txt` has SHA-256 `3B85CC02101F177E9D180910AA2723C31250F57E26BC8F55AA338EC6F54801FA`. `ControlBridgeTests.dll` ran unfiltered. The frozen `test-encounter-core.ps1` used all 92 selectors in `core/filter.txt` with SHA-256 `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`. Its `core/regression.json` has SHA-256 `75AA1141BA8F2DD04EB46EEB8A1A93EFEBC726F4147CE6A74E2A50B912EAC21F`. Each invocation used `NUnit.NumberOfTestWorkers=0`. Counts overlap across runs.
+
+<details>
+<summary>Exact focused and encounter filters in run order</summary>
+
+```text
+FullyQualifiedName~PartyEnmityRowsTests|FullyQualifiedName~PartyEnmityFollowsEachKnight|FullyQualifiedName~DragonsongP6PresentationTargetTests|FullyQualifiedName~ProvokeReceiptsReject|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~PracticePresentationTests|FullyQualifiedName~FruPandoraSupportTests|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~EquippedKitWeaponUsesOneClockAndDebitsOnlyItsCurrentOriginal
+FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQualifiedName~SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach|FullyQualifiedName~NpcBlackMagePlacesLeyLinesAtItsDisplayedPosition|FullyQualifiedName~PartyCastObservesDisplacementWithoutNavigation|FullyQualifiedName~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling|FullyQualifiedName~EquippedBlackMageCompletesItsFireCycleAndUsesItsOwnLeyLines|FullyQualifiedName~CombatDsrLeyLinesTests|FullyQualifiedName~BlackMageBanksEarnedPolyglotForAReachableWindowWithoutLosingAGcd|FullyQualifiedName~BlackMageUsesTheIceParadoxWeaveBeforeSpendingFirestarter|FullyQualifiedName~BlackMageUsesTheLastAmplifierWeaveAndSpendsItsEarnedAttackBeforeRelease|FullyQualifiedName~BlackMageCarriesOneLeyLinesChargeIntoReachableRaidBuffs|FullyQualifiedName~BlackMagePrefersFireOverAtMostTwoThunderTicksWhenItCanLand|FullyQualifiedName~TwoMinutePartyBuffRespectsTheNextWindowAndTheCurrentTargetDeadline|FullyQualifiedName~ReaperUsesReadyGluttonyInTheSameSoulWeaveAcrossTargets|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~SamuraiRestoresFugetsuWhenGetsuOutlastsItsBuff|FullyQualifiedName~BlackMageCanWeaveAnInstantIceEntryAfterSpendingItsFireAndManafont|FullyQualifiedName~ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravelCutsTheNextFireCast|FullyQualifiedName~SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel|FullyQualifiedName~BlackMageUsesFirestarterForAMovingGcdThatWouldOtherwiseBeEmpty|FullyQualifiedName~SamuraiSpendsExistingTendoBeforeUsingAnotherMeikyoCharge|FullyQualifiedName~SamuraiUsesTwoSenToEarnShohaWhenMidareCannotLand|FullyQualifiedName~BlackMageUsesAmplifierDuringDowntimeOnlyWithRoomForNaturalStacks|FullyQualifiedName~DancerCanSpendOnlyOneDawnPerTechnicalFinish|FullyQualifiedName~DancerTwoTargetFillerRespectsTheActiveCombo|FullyQualifiedName~DancerSpendsEitherEarnedProcBeforeAnOrdinaryComboButton|FullyQualifiedName~OrdinaryMeleeAndDanceCombosFollowTheJobAcrossTargets|FullyQualifiedName~MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry|FullyQualifiedName~ContinuousP5KeepsTheGaugeEarnedInRescue|FullyQualifiedName~LeyLinesFactorySelectsActualNumericalP1AndContinuousOriginalGroundPlan|FullyQualifiedName~EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|FullyQualifiedName~EquippedDefenseReachesItsRecipientAndExpires|FullyQualifiedName~EquippedAlternateUsesItsOwnRepeatedAttacks|FullyQualifiedName~ReplacementCasterEarnsItsOwnStatusAndHitsTheOriginal|FullyQualifiedName~ReplacingEitherMeleeRetainsTheAssignedMedicineAndD1LimitBreak|FullyQualifiedName~PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora|FullyQualifiedName~ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady|FullyQualifiedName~CombatPositionalTests|FullyQualifiedName~PositionalPotencyRequiresTheRealComboForItsComboTier|FullyQualifiedName~FangAndClawGetsItsFlankPotencyWithoutAPose|FullyQualifiedName~Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth|FullyQualifiedName~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|FullyQualifiedName~SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence|FullyQualifiedName~CnConditionalPotenciesReachNativeHpWithoutChangingPriorContracts|FullyQualifiedName~CnConditionalReaperKeepsEnhancementSeparateFromBase|FullyQualifiedName~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|FullyQualifiedName~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|FullyQualifiedName~CombatAttributeTimelineTests|FullyQualifiedName~CombatRaidBurstPlannerTests|FullyQualifiedName~DirectHealAmountCriticalFlagAndConfirmedHealthAgree|FullyQualifiedName~ConfirmedEnemyDamageTests|FullyQualifiedName~NpcHealingClosedLoopTests|FullyQualifiedName~OwnedShieldIncomingIntegrationTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~NativePercentBarrierTests|FullyQualifiedName~DragonsongAudioMotionTests|FullyQualifiedName~DragonsongPhaseEndingTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~MechanicTeachingTests|FullyQualifiedName~BgmPlaybackReadbackTests|FullyQualifiedName~OrdinaryRaidwideRemovesActualHpFromPlayerAndAllSevenBots|FullyQualifiedName~AutoAttackTakesTankHpInsteadOfOnlyShowingFlytext|FullyQualifiedName~JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot|FullyQualifiedName~FourSharesSnapshotTheOriginalFeintAndEachRecipientsDefenses|FullyQualifiedName~RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|FullyQualifiedName~EquippedKitWeaponUsesOneClockAndDebitsOnlyItsCurrentOriginal|FullyQualifiedName~EquippedPhysicalRangedRequestsOwnShotsOnTheOriginalBoss|FullyQualifiedName~CarriedBurstRespectsActualCooldownsAndKeepsAssignmentsAtTheirOwnTime|FullyQualifiedName~EquippedPictomancerSpendsItsOwnStarryMuseOnTheOriginalBoss|FullyQualifiedName~AlternateMeleeUsesItsOwnLevel100ActionsAndD2Assignments|FullyQualifiedName~SamuraiContinuesPastTheOpenerWithOnlyPresentedSenAndEarnedFollowUps|FullyQualifiedName~EquippedNinjaPresentsEachConfirmedSignAndLandsTheOpeningSuiton|FullyQualifiedName~EquippedDancerCompletesPresentedStepsAndHitsBothOriginals|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~FreshNinjaUsurperPartyUsesItsSecondBurstAndReachesOracle|FullyQualifiedName~SamuraiJointCheckpointShieldsThePartyBeforeFirstMornAfah|FullyQualifiedName~BothCrystallizeWingsConsumeBarriersAndHealthAtImpact|FullyQualifiedName~HallowedWingsHitsOnlyItsHalfAfterTheTankDrag|FullyQualifiedName~SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn|FullyQualifiedName~BothRedMirrorsResolveBeforeBanishAndTheMeleeReturn|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~ManualDragoonSurvivesCrystalRays|FullyQualifiedName~EdenBoundaryChecksDancersClientContact|FullyQualifiedName~AssignedAdloquiumGetsSwiftcastAndDeploysToTheDps|FullyQualifiedName~BlastburnEndsTheApproachWhenItDisplacesThePlayer|FullyQualifiedName~AbsoluteZeroAllowsOnlyFullPartyHealingSlotsBeforeTheHpCheckIsMet
+```
+
+</details>
+
+Earlier diagnostics are separate. The overly broad r2 discovery run was interrupted at 202 executed, one failed and zero skipped. The lone Gunbreaker shield case passed in isolation on r5 (`FullyQualifiedName~ActualPlayerRequestSequenceAppearsOnlyOnSingleCompositeRelease`, 1/0/0). Reproduction under the original order remains unconfirmed. Both r2 and r3 focused runs were 18/1/0. The P6 test now checks the friendly actor after both dragons die and scopes spawn records to that interlude. The interrupted r4 core run was 89/2/0. Both cancelled Ley Lines cases now require rejection of late completion. The full r5 core run was 564/2/0. The Samurai test checks a single input marker followed by one hit with Fuka and no repeated request number. The concurrent Dragoon test update checks that the AI kit yields swings to the manual model. Both r4 and r5 passed their focused (18/0/0) and bridge (127/0/0) runs. These diagnostics changed no job settlement rules.
+
+### Manual combat development checks
+
+### 2026-12-18 JST — selected combat and room playback refactor, working tree only
+
+- [REMOVED] Separate Eden guest parties on controller changes, the partial Dragonsong guest rotation and action-ID guessing for delayed owner results. The registered dummy and duties use common job contracts and manual admission. The guest reports a release only after its original model accepts completion. The host applies an execution once. See [architecture](DEVELOPMENT.md#job-definition-level-sync-and-encounter-ownership-2026-12-18-jst) and [seat ownership](ROOM-LOCAL-OWNERSHIP.md).
+- Baseline paired simulation found rejected Dragonsong P3 action 26416, P4.5 object 2012801 and tether 53, P7 actions 28052 and 28053, missing speech and split Eden fusion tracks on a slow model. A cast handed to the host could emit its release but fail its later native effect or HP application. The release authorization now follows the original actor, life, pull and damage window through impact. The host test compares the HP change with the single owner result and counts attempted second presses.
+- Release test build, packaging disabled, plugin SHA-256 `FC17D2061A3DF8FF8C7494972755AF52E806B3CECC741C3883DC3D33CC271658`. Build completed with 0 errors and 17 warnings in files outside this change. One test host, `NUnit.NumberOfTestWorkers=0`. Two disjoint selections on the same binary passed 20/20. `handover-6.trx` passed 9/9 covering Dragonsong manual settlement and cast handover, P1/P3/P4.5/P7 opening windows, a stalled NPC and actor reuse, delayed Eden fusion and packet round trips. `release-focus.trx` passed 11/11 covering native response ownership, Dragonsong delegation, Eden model and medicine continuity, and three registered Lv.100 training checks. The latter cover Fire, gauge/recast selection, medicine, Ley Lines → Retrace → Between the Lines, and a registered Carbuncle → Solar Bahamut → independent hit → retirement.
+- Earlier development runs are separate evidence. `input-2.trx` passed 85/85 including 21-job recasts in three configurations, invalid/duplicate requests and room cases. The final selection did not repeat that matrix or formal qualification. [DEPRECATED] Treating direct `Training100Scenario` tests as registered entry coverage.
+- No deployment or live-client observation. Before release compare both clients on the reported Dragonsong P3/P4.5/P7 segments, including the protected ally, movement and Akh Morn's Edge presentations (actions 28052 and 28053), and verify native hotbar, pet and gauge behavior. Full cross-client Dragonsong resource transfer and exact shared shield accounting remain open. The pre-existing `UnknownHudOnlyShieldStillRefusesVitalWithoutChangingItsMaximum` expectation conflicts with observed baseline behavior. This change does not resolve that policy question.
+
+### 2026-12-17 JST — SMN and interrupted casts, development only
+
+- Builds/SMN-20261217, 0.8.69.0, MVID 83b7c8a3-94f5-40ae-a9ae-869f82ef9e96. Verified the outer console, embedded release.json, inner ZIP, nine payload hashes and tested plugin identity. SHA-256: plugin 6DC8E0C09EBE5307517A50D604D7DF9E42F145FCD0060E235B925E59FCC2FA2B; tests 7A2C8D3D07BD229AD3534105DE995461BB885A2CA809371E1C65D8457C45773A; EXE D9FC14C806081CA40EC0600C20BC392076ECFEF925AB316B46A5A94C8E6EB6F1; Windows ZIP D45EC685991114B78C8F11F5E57F6C5548EB86372B01348117C71BD78FB6C1E1.
+- Release focus.trx, NUnit.NumberOfTestWorkers=0, 19 executed, 0 failed, 0 skipped. Filter: FullyQualifiedName~InnCarbuncleAllowsManualSolarBahamutOnDummyWithoutSecondSummon|FullyQualifiedName~InterruptedRuinCanRestartImmediately|FullyQualifiedName~GroundPresentationTests|FullyQualifiedName~RoomCopiesPersistentFieldsAndOwnedPawnAndRetiresBoth|FullyQualifiedName~ManualInput_100_SMN|FullyQualifiedName~ManualInput_90_SMN
+- [DEPRECATED] Treating an enabled empty Carbuncle slot as the end of a primal. Use the source summon lockout. Dummy checks include independent primal damage, Solar → Bahamut → Solar → Phoenix, Rekindle below 75% and expiry at 75%, and immediate retry after cancelling Ruin III at 90/100. CN VFX 691 has RvSx/y/z 0.2; scale the visual by Action 25837 EffectRange (5), not the hit area. Live visuals, hotbar/gauge transitions and HoT server phase unverified. Prior 20:29:51 JST client log shows Bahamut creation followed by 25820, 7428 and 7449. Not a release freeze or installation.
+
+### 2026-12-17 JST — native direct-hit display, development only
+
+- Ordinary manual hits use one native action at application, not a marker followed by a separate HUD message. Already acknowledged skills (including synced Dragoon weaponskills) retain the split path. This is not a freeze or deployment. Font, colour, live animation delay and native input responsiveness are unverified.
+- Builds/NativeHitText-20261217: Moniqi.Practice.dll SHA-256 0E99B7432771324D466174F1D3A76FD32FDBC438E9D78ED1BB803148FBE89DC9; AnoMech.Tests.dll SHA-256 7FDD276FACF5C300F359805C5F91AF05A11896DF40C4AEA46B9D688378526B47. Release, one test host, NUnit.NumberOfTestWorkers=0.
+- direct.trx: 11 executed, 0 failed, 1 skipped (missing installed sheet path). Filter: FullyQualifiedName~ManualInput_100_MCH|FullyQualifiedName~ManualInput_100_BRD|FullyQualifiedName~ManualInput_100_WAR|FullyQualifiedName~ManualInput_90_BLM|FullyQualifiedName~ManualGroup_100_PLD|FullyQualifiedName~ManualInput_100_DRG|FullyQualifiedName~DragoonConfirmsComboOnceBeforeTheActualHit|FullyQualifiedName~ManualGuestNinjaUsesAdjustedMudrasAndResolvesSuitonOnce|FullyQualifiedName~ManualInput_100_SMN|FullyQualifiedName~ManualInput_100_BLM|FullyQualifiedName~ManualInput_90_DRG|FullyQualifiedName~ManualInput_90_BRD
+- combo.trx: same binaries with installed CN sheets, 1 executed, 0 failed, 0 skipped. Filter: FullyQualifiedName~DragoonConfirmsComboOnceBeforeTheActualHit. Combined: 12 distinct passed.
+
+#### Tataru display name (2026-12-17 JST, 0.8.69.0 tataru/r1)
+
+Frozen `Builds/FieldReview-20261217/tataru/r1/`, build `51cb6f8c-efb9-47a3-b68b-0ec19b324112`. Not deployed. [DEPRECATED] `Moniqi 副本练习室` as the display name. Both plugin archives, repository index and file product title use `塔塔露帮手`; package ID `Moniqi.Practice` and `/moniqi` are unchanged. All 2,169 frozen source copies and 405 frozen artifacts matched; only `Native/Runtime/AGENTS.md` differed in the working tree at closeout. The two 1080p videos under `Builds/塔塔露帮手视频/` use isolated console views with example data, not client recordings. Live plugin listing and in-game display remain unverified.
+
+Serial Release VSTest, `NUnit.NumberOfTestWorkers=0`. Executed / failed / skipped: unfiltered ControlBridgeTests 127 / 0 / 0; frozen `test-encounter-core.ps1` 830 / 0 / 0; unfiltered `verify-practice-update-check.ps1` 39 / 0 / 0 assertions. Exact core `--TestCaseFilter` (`core/filter.txt`):
+
+<details><summary>Core selection</summary>
+
+```text
+FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~ManualRecastTests|FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQualifiedName~SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach|FullyQualifiedName~NpcBlackMagePlacesLeyLinesAtItsDisplayedPosition|FullyQualifiedName~PartyCastObservesDisplacementWithoutNavigation|FullyQualifiedName~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling|FullyQualifiedName~EquippedBlackMageCompletesItsFireCycleAndUsesItsOwnLeyLines|FullyQualifiedName~CombatDsrLeyLinesTests|FullyQualifiedName~BlackMageBanksEarnedPolyglotForAReachableWindowWithoutLosingAGcd|FullyQualifiedName~BlackMageUsesTheIceParadoxWeaveBeforeSpendingFirestarter|FullyQualifiedName~BlackMageUsesTheLastAmplifierWeaveAndSpendsItsEarnedAttackBeforeRelease|FullyQualifiedName~BlackMageCarriesOneLeyLinesChargeIntoReachableRaidBuffs|FullyQualifiedName~BlackMagePrefersFireOverAtMostTwoThunderTicksWhenItCanLand|FullyQualifiedName~TwoMinutePartyBuffRespectsTheNextWindowAndTheCurrentTargetDeadline|FullyQualifiedName~ReaperUsesReadyGluttonyInTheSameSoulWeaveAcrossTargets|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~SamuraiRestoresFugetsuWhenGetsuOutlastsItsBuff|FullyQualifiedName~BlackMageCanWeaveAnInstantIceEntryAfterSpendingItsFireAndManafont|FullyQualifiedName~ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravelCutsTheNextFireCast|FullyQualifiedName~SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel|FullyQualifiedName~BlackMageUsesFirestarterForAMovingGcdThatWouldOtherwiseBeEmpty|FullyQualifiedName~SamuraiSpendsExistingTendoBeforeUsingAnotherMeikyoCharge|FullyQualifiedName~SamuraiUsesTwoSenToEarnShohaWhenMidareCannotLand|FullyQualifiedName~BlackMageUsesAmplifierDuringDowntimeOnlyWithRoomForNaturalStacks|FullyQualifiedName~DancerCanSpendOnlyOneDawnPerTechnicalFinish|FullyQualifiedName~DancerTwoTargetFillerRespectsTheActiveCombo|FullyQualifiedName~DancerSpendsEitherEarnedProcBeforeAnOrdinaryComboButton|FullyQualifiedName~OrdinaryMeleeAndDanceCombosFollowTheJobAcrossTargets|FullyQualifiedName~MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry|FullyQualifiedName~ContinuousP5KeepsTheGaugeEarnedInRescue|FullyQualifiedName~LeyLinesFactorySelectsActualNumericalP1AndContinuousOriginalGroundPlan|FullyQualifiedName~EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|FullyQualifiedName~EquippedDefenseReachesItsRecipientAndExpires|FullyQualifiedName~EquippedAlternateUsesItsOwnRepeatedAttacks|FullyQualifiedName~ReplacementCasterEarnsItsOwnStatusAndHitsTheOriginal|FullyQualifiedName~ReplacingEitherMeleeRetainsTheAssignedMedicineAndD1LimitBreak|FullyQualifiedName~PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora|FullyQualifiedName~ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady|FullyQualifiedName~CombatPositionalTests|FullyQualifiedName~PositionalPotencyRequiresTheRealComboForItsComboTier|FullyQualifiedName~FangAndClawGetsItsFlankPotencyWithoutAPose|FullyQualifiedName~Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth|FullyQualifiedName~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|FullyQualifiedName~SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence|FullyQualifiedName~CnConditionalPotenciesReachNativeHpWithoutChangingPriorContracts|FullyQualifiedName~CnConditionalReaperKeepsEnhancementSeparateFromBase|FullyQualifiedName~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|FullyQualifiedName~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|FullyQualifiedName~CombatAttributeTimelineTests|FullyQualifiedName~CombatRaidBurstPlannerTests|FullyQualifiedName~DirectHealAmountCriticalFlagAndConfirmedHealthAgree|FullyQualifiedName~ConfirmedEnemyDamageTests|FullyQualifiedName~NpcHealingClosedLoopTests|FullyQualifiedName~OwnedShieldIncomingIntegrationTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~NativePercentBarrierTests|FullyQualifiedName~DragonsongAudioMotionTests|FullyQualifiedName~DragonsongPhaseEndingTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~MechanicTeachingTests|FullyQualifiedName~BgmPlaybackReadbackTests|FullyQualifiedName~OrdinaryRaidwideRemovesActualHpFromPlayerAndAllSevenBots|FullyQualifiedName~AutoAttackTakesTankHpInsteadOfOnlyShowingFlytext|FullyQualifiedName~JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot|FullyQualifiedName~FourSharesSnapshotTheOriginalFeintAndEachRecipientsDefenses|FullyQualifiedName~RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|FullyQualifiedName~EquippedDragoonUsesOneClockAndDropsRetiredTargets|FullyQualifiedName~DueSwingStillHitsOnceThenUsesTheFullWeaponDelay|FullyQualifiedName~ManualSwingsStartStopAndResumeWithOrWithoutAnOpeningButton|FullyQualifiedName~EquippedPhysicalRangedRequestsOwnShotsOnTheOriginalBoss|FullyQualifiedName~SummonerPhysickIsScopedToOwnedNumericSessions|FullyQualifiedName~SummonerPhysickHealsOnlyTheSelectedAlly|FullyQualifiedName~GuestPhysickReleasesOnceOnTheSelectedHost|FullyQualifiedName~CarriedBurstRespectsActualCooldownsAndKeepsAssignmentsAtTheirOwnTime|FullyQualifiedName~EquippedPictomancerSpendsItsOwnStarryMuseOnTheOriginalBoss|FullyQualifiedName~AlternateMeleeUsesItsOwnLevel100ActionsAndD2Assignments|FullyQualifiedName~SamuraiContinuesPastTheOpenerWithOnlyPresentedSenAndEarnedFollowUps|FullyQualifiedName~EquippedNinjaPresentsEachConfirmedSignAndLandsTheOpeningSuiton|FullyQualifiedName~EquippedDancerCompletesPresentedStepsAndHitsBothOriginals|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~FreshNinjaUsurperPartyUsesItsSecondBurstAndReachesOracle|FullyQualifiedName~SamuraiJointCheckpointShieldsThePartyBeforeFirstMornAfah|FullyQualifiedName~BothCrystallizeWingsConsumeBarriersAndHealthAtImpact|FullyQualifiedName~HallowedWingsHitsOnlyItsHalfAfterTheTankDrag|FullyQualifiedName~SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn|FullyQualifiedName~BothRedMirrorsResolveBeforeBanishAndTheMeleeReturn|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~ManualDragoonSurvivesCrystalRays|FullyQualifiedName~EdenBoundaryChecksDancersClientContact|FullyQualifiedName~AssignedAdloquiumGetsSwiftcastAndDeploysToTheDps|FullyQualifiedName~BlastburnEndsTheApproachWhenItDisplacesThePlayer|FullyQualifiedName~AbsoluteZeroAllowsOnlyFullPartyHealingSlotsBeforeTheHpCheckIsMet
+```
+
+</details>
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` | `22BB72FDF51F728EDC9EB2DCC02DAD75FD739BDE3E5BB7A0A2CB7602143853D3` |
+| `frozen-binaries.json` | `9FD73C164046D36E7907FC161A369709F8EE12A167DEF8C61454664265595982` |
+| `runtime/Moniqi.Practice.dll` | `9EC6AAC8CA991E664CEB34A819515B75E221EF1DDD1BC32DBAC5075D1509FB4C` |
+| `runtime/AnoMech.Tests.dll` | `402FDBE8E0831A9417090F021648E416F0AA9A0CBF65270B7D33B5553809A49B` |
+| `runtime/AnoMech.Relay.dll` | `537BF3DD505822BCD434EE318D7C1A0E95EA96FCAE0FFD66F211D3D5C873618D` |
+| `bridge/ControlBridgeTests.dll` | `96F1C99489B771E4C379DD575E97A5D2195038305FEE623D5E84A41CB71C14B7` |
+| `src/Tools/encounter-validation/test-encounter-core.ps1` | `199C24973ADA81A0182AADCCCD2F853ADF4DD0123A961F09AEEE2C867DC73505` |
+| `src/Tools/verify-practice-update-check.ps1` | `9A57F8D47F1CA12EC2A7ED294BBEA8714C5D83471A15064F84A16E1963152643` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `50D27E6D669565EE64456040ED13BF4A3B8DBD389D4ACB0669E4146944783DB5` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `64A90566A4132B9BB6D70E0B9CC7E2983E8EC5CBC45D9CF9180D4D5BD649B886` |
+| `dist/Moniqi-Practice-Windows.zip` | `6C8284074884623EF3740E0A00889F6AC7AD310E482FEE74294AEB36160AAD20` |
+| `selected.json` | `2EE8C941AA9574A66C33DD6746C3ED91664AB573AE0471737DF5264E29D28AE7` |
+| `bridge-tests/test.trx` | `F67D59A0194639720D8157E212A327F2C6CC6032C0891C42578F7036905A40F5` |
+| `core/filter.txt` | `54AED861B34C462611E9C1B2434282F80471C7160AC5DCBD210E4054DA944F3A` |
+| `core/encounter-core.trx` | `C6EFA7DCFF6DCBF7D4816FFBB04A743849F9A2897FCB9A95DCB40089B95BAAFD` |
+| `core/regression.json` | `C1F6DC59B28DBFE91A7CB2A67E9FA7D85CF8AB1447790AE8DFE4E2B8FB416525` |
+| `check-update/results.json` | `38C8C7215CE05421F60A263CFD4357602FC82EBB13F1695F35DA0A5371738895` |
+
+#### Installed movement curves (2026-12-17 JST, 0.8.69.0 r2)
+
+Frozen `Builds/FieldReview-20261217/feedback/r2/`, build `dfabed82-ece6-4b7a-8f9a-ca5f53ca0156`. Rechecked 2,168 frozen source copies against the manifest and 405 frozen files. Not deployed. Workspace drift at closeout (11 inputs): Native/Runtime/AnoMech/Cn/CnBuildBinding.cs, Native/Runtime/AnoMech/Cn/CnClientRelease.cs, Native/Runtime/AnoMech/Plugin.cs, Native/Runtime/AnoMech/Windows/ClientBridgeWindow.cs, Native/Shared/ControlProtocol/ControlClient.cs, Native/Shared/ControlProtocol/GameConnectionDiagnostics.cs, Tools/AnoMechReuse/integration/Moniqi.Practice.json, Tools/AnoMechReuse/integration/SinglePath.targets, Tools/PracticeConsole/ConsoleWindow.xaml.cs, Tools/PracticeConsole/PracticeUpdates.cs, Tools/PracticeConsole/首次使用.txt. These results only cover r2. Includes the r1 caster fields, registered pet and damage presentation changes. [DEPRECATED] Uniform skill travel as the primary path. Installed CN integration used the native data provider and trajectory, checked all 28 supported windows and sampled 240 positions per action, with selected distance keys, Egress dual tracks and malformed file checks. This does not verify retail interpolation, 30 Hz, live positions, action timing, HUD appearance, hotbar or multiplayer in-client behavior.
+
+Serial Release VSTest `NUnit.NumberOfTestWorkers=0`, executed / failed / skipped: `FullyQualifiedName~SkillMovementTimelineTests` 1 / 0 / 0; unfiltered ControlBridgeTests 127 / 0 / 0; targeted 345 / 0 / 0; frozen `test-encounter-core.ps1` 830 / 0 / 0. Selections overlap.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` | `E0AA8B4A646E1DEFBCD16C8070AE6CDCCAFAF8FDE9983A291E8D49449E55A587` |
+| `runtime/Moniqi.Practice.dll` | `A73D03A212A950CBDBFDAB00A988B5BE8637DA80BBA2215D501003951FF32FE7` |
+| `runtime/AnoMech.Tests.dll` | `E3D71551EBA511909C284739BEC46F8278859E39BF9A92C52AF943CAB2187EC2` |
+| `runtime/AnoMech.Relay.dll` | `9B3321F67BDC4242FF7DCC84335ACF147DD2A88D8E0259F698C12A8C87AA64F2` |
+| `bridge/ControlBridgeTests.dll` | `289D914DB187FD71107C627BCCBD9F8FFDA42E9B481D2B8B39BA8B1E879BF061` |
+| `src/Tools/encounter-validation/test-encounter-core.ps1` | `199C24973ADA81A0182AADCCCD2F853ADF4DD0123A961F09AEEE2C867DC73505` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `A2D633E1EB6FF9E26A57F7EC293B0013306FDFF1A70E14A696AE5612F1D8CEBA` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `5775E1A52EB2DCCE366B3204E1F017AAE28784DD832BF252FD241B9ACC8A6E2A` |
+| `dist/Moniqi-Practice-Windows.zip` | `0C5AB23F2935F820FD8566ABFC126AE23E379709D75F540B8898E5043E266041` |
+| `frozen-binaries.json` | `35FA2987F202EEDB066F8528D17004251272D2F9D84C5E7E387AC297F3EBC39B` |
+| `selected.json` | `C235822E982B030AD38D041F27F3492CB3FAA120D876B5B46F892294DCB909BA` |
+| `curves/test.trx` | `BF896020CA67B5B74138B496EEAD511C6403CF5AB126990FE77DE1DCCA4E3565` |
+| `bridge-tests/test.trx` | `569643A7D63E21E559B1040EDDEEC595D7747125BF77620D15E3DD5B1839E713` |
+| `targeted/test.trx` | `B50E317DA520B6624ECD8FB0148423D85148111EA271592F5C4FEDDB106C97A7` |
+| `core/encounter-core.trx` | `49C31D0787DAAC45E28977B9727A31F298E225758A577963E4BA9383DD238BB4` |
+| `core/regression.json` | `C528BCAE24729382CCBB733947688BB0F2F95F12061DAFE3435A599A1BB02BD3` |
+| `targeted/filter.txt` | `DF104CAD76146E96BEFEDA107F886FCC26C023CA0D70DA14F023E4A629BF1B06` |
+| `core/filter.txt` | `54AED861B34C462611E9C1B2434282F80471C7160AC5DCBD210E4054DA944F3A` |
+
+<details><summary>Exact targeted and core filters (in order)</summary>
+
+```text
+FullyQualifiedName~SkillMovementTimelineTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~DamageFlyTextTests|FullyQualifiedName~CombatPersistentPetTests|FullyQualifiedName~CombatMnk100SkillsTests|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~CombatTimedSummonBridgeTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~DragonsongLeyLinesFactoryTests|FullyQualifiedName~CombatPlayerGroundProbeTests
+FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~ManualRecastTests|FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQualifiedName~SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach|FullyQualifiedName~NpcBlackMagePlacesLeyLinesAtItsDisplayedPosition|FullyQualifiedName~PartyCastObservesDisplacementWithoutNavigation|FullyQualifiedName~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling|FullyQualifiedName~EquippedBlackMageCompletesItsFireCycleAndUsesItsOwnLeyLines|FullyQualifiedName~CombatDsrLeyLinesTests|FullyQualifiedName~BlackMageBanksEarnedPolyglotForAReachableWindowWithoutLosingAGcd|FullyQualifiedName~BlackMageUsesTheIceParadoxWeaveBeforeSpendingFirestarter|FullyQualifiedName~BlackMageUsesTheLastAmplifierWeaveAndSpendsItsEarnedAttackBeforeRelease|FullyQualifiedName~BlackMageCarriesOneLeyLinesChargeIntoReachableRaidBuffs|FullyQualifiedName~BlackMagePrefersFireOverAtMostTwoThunderTicksWhenItCanLand|FullyQualifiedName~TwoMinutePartyBuffRespectsTheNextWindowAndTheCurrentTargetDeadline|FullyQualifiedName~ReaperUsesReadyGluttonyInTheSameSoulWeaveAcrossTargets|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~SamuraiRestoresFugetsuWhenGetsuOutlastsItsBuff|FullyQualifiedName~BlackMageCanWeaveAnInstantIceEntryAfterSpendingItsFireAndManafont|FullyQualifiedName~ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravelCutsTheNextFireCast|FullyQualifiedName~SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel|FullyQualifiedName~BlackMageUsesFirestarterForAMovingGcdThatWouldOtherwiseBeEmpty|FullyQualifiedName~SamuraiSpendsExistingTendoBeforeUsingAnotherMeikyoCharge|FullyQualifiedName~SamuraiUsesTwoSenToEarnShohaWhenMidareCannotLand|FullyQualifiedName~BlackMageUsesAmplifierDuringDowntimeOnlyWithRoomForNaturalStacks|FullyQualifiedName~DancerCanSpendOnlyOneDawnPerTechnicalFinish|FullyQualifiedName~DancerTwoTargetFillerRespectsTheActiveCombo|FullyQualifiedName~DancerSpendsEitherEarnedProcBeforeAnOrdinaryComboButton|FullyQualifiedName~OrdinaryMeleeAndDanceCombosFollowTheJobAcrossTargets|FullyQualifiedName~MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry|FullyQualifiedName~ContinuousP5KeepsTheGaugeEarnedInRescue|FullyQualifiedName~LeyLinesFactorySelectsActualNumericalP1AndContinuousOriginalGroundPlan|FullyQualifiedName~EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|FullyQualifiedName~EquippedDefenseReachesItsRecipientAndExpires|FullyQualifiedName~EquippedAlternateUsesItsOwnRepeatedAttacks|FullyQualifiedName~ReplacementCasterEarnsItsOwnStatusAndHitsTheOriginal|FullyQualifiedName~ReplacingEitherMeleeRetainsTheAssignedMedicineAndD1LimitBreak|FullyQualifiedName~PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora|FullyQualifiedName~ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady|FullyQualifiedName~CombatPositionalTests|FullyQualifiedName~PositionalPotencyRequiresTheRealComboForItsComboTier|FullyQualifiedName~FangAndClawGetsItsFlankPotencyWithoutAPose|FullyQualifiedName~Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth|FullyQualifiedName~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|FullyQualifiedName~SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence|FullyQualifiedName~CnConditionalPotenciesReachNativeHpWithoutChangingPriorContracts|FullyQualifiedName~CnConditionalReaperKeepsEnhancementSeparateFromBase|FullyQualifiedName~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|FullyQualifiedName~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|FullyQualifiedName~CombatAttributeTimelineTests|FullyQualifiedName~CombatRaidBurstPlannerTests|FullyQualifiedName~DirectHealAmountCriticalFlagAndConfirmedHealthAgree|FullyQualifiedName~ConfirmedEnemyDamageTests|FullyQualifiedName~NpcHealingClosedLoopTests|FullyQualifiedName~OwnedShieldIncomingIntegrationTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~NativePercentBarrierTests|FullyQualifiedName~DragonsongAudioMotionTests|FullyQualifiedName~DragonsongPhaseEndingTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~MechanicTeachingTests|FullyQualifiedName~BgmPlaybackReadbackTests|FullyQualifiedName~OrdinaryRaidwideRemovesActualHpFromPlayerAndAllSevenBots|FullyQualifiedName~AutoAttackTakesTankHpInsteadOfOnlyShowingFlytext|FullyQualifiedName~JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot|FullyQualifiedName~FourSharesSnapshotTheOriginalFeintAndEachRecipientsDefenses|FullyQualifiedName~RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|FullyQualifiedName~EquippedDragoonUsesOneClockAndDropsRetiredTargets|FullyQualifiedName~DueSwingStillHitsOnceThenUsesTheFullWeaponDelay|FullyQualifiedName~ManualSwingsStartStopAndResumeWithOrWithoutAnOpeningButton|FullyQualifiedName~EquippedPhysicalRangedRequestsOwnShotsOnTheOriginalBoss|FullyQualifiedName~SummonerPhysickIsScopedToOwnedNumericSessions|FullyQualifiedName~SummonerPhysickHealsOnlyTheSelectedAlly|FullyQualifiedName~GuestPhysickReleasesOnceOnTheSelectedHost|FullyQualifiedName~CarriedBurstRespectsActualCooldownsAndKeepsAssignmentsAtTheirOwnTime|FullyQualifiedName~EquippedPictomancerSpendsItsOwnStarryMuseOnTheOriginalBoss|FullyQualifiedName~AlternateMeleeUsesItsOwnLevel100ActionsAndD2Assignments|FullyQualifiedName~SamuraiContinuesPastTheOpenerWithOnlyPresentedSenAndEarnedFollowUps|FullyQualifiedName~EquippedNinjaPresentsEachConfirmedSignAndLandsTheOpeningSuiton|FullyQualifiedName~EquippedDancerCompletesPresentedStepsAndHitsBothOriginals|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~FreshNinjaUsurperPartyUsesItsSecondBurstAndReachesOracle|FullyQualifiedName~SamuraiJointCheckpointShieldsThePartyBeforeFirstMornAfah|FullyQualifiedName~BothCrystallizeWingsConsumeBarriersAndHealthAtImpact|FullyQualifiedName~HallowedWingsHitsOnlyItsHalfAfterTheTankDrag|FullyQualifiedName~SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn|FullyQualifiedName~BothRedMirrorsResolveBeforeBanishAndTheMeleeReturn|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~ManualDragoonSurvivesCrystalRays|FullyQualifiedName~EdenBoundaryChecksDancersClientContact|FullyQualifiedName~AssignedAdloquiumGetsSwiftcastAndDeploysToTheDps|FullyQualifiedName~BlastburnEndsTheApproachWhenItDisplacesThePlayer|FullyQualifiedName~AbsoluteZeroAllowsOnlyFullPartyHealingSlotsBeforeTheHpCheckIsMet
+```
+
+</details>
+
+#### Manual feedback candidate (2026-12-17 JST, 0.8.69.0 r1)
+
+Frozen `Builds/FieldReview-20261217/feedback/r1/`, build `e9d76012-33be-49b9-bfd5-7b2a21927bdf`. Rechecked all 2,165 source inputs, copies and 405 frozen files after testing. Not deployed. The prior 0.8.68.0 r4 client log at 13:46 shows pre-entry Carbuncle, Solar player actions without a demi spawn or helper hit on a dummy; 13:47 shows the Eden spawn. Five 3573 declines at 14:12–14:22 required a location request. [REMOVED] Hardcoded white named damage and instant skill placement. See DEVELOPMENT.md §4.1. The installed CN `LogMessage` rows distinguish named skill hits. All 28 travel windows match C117/C177 start and length from the installed Action.AnimationEnd timelines (`../tmb.log`). Linear interpolation, 30 Hz playback, actual HUD style, native hotbar routing and live multiplayer need client verification. The dummy fixture simulates a registered Buddy and checks a distinct Solar emitter and damage without an in-run Carbuncle spell. Not exhaustive action coverage.
+
+Serial Release VSTest, `NUnit.NumberOfTestWorkers=0`. Executed / failed / skipped: targeted 344 / 0 / 0; unfiltered ControlBridgeTests 127 / 0 / 0; frozen `test-encounter-core.ps1` 830 / 0 / 0. Selections overlap.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` | `B59B633B7711066C29741853F16C027E6B7B61E6D276D65B94844A1F0E4BD9DE` |
+| `runtime/Moniqi.Practice.dll` | `9D74AFD513D04E4AAB891EA51568DD9C1944FEFF17E380D6DCA7D8C008943E72` |
+| `runtime/AnoMech.Tests.dll` | `AA8FB981A997C6BA2E7E127D15528BE7BC92C1DFA24F615065E0664D0DA082C2` |
+| `runtime/AnoMech.Relay.dll` | `E90CA70688D3FFC8B15D544FB4F408CDFD884FF6ED5E69DFCA58F945E20334E9` |
+| `bridge/ControlBridgeTests.dll` | `FD9F4BF5698EFDAF07AF7485A73CB2B9EE1FD022705A5681A35FE16CD2954F19` |
+| `src/Tools/encounter-validation/test-encounter-core.ps1` | `199C24973ADA81A0182AADCCCD2F853ADF4DD0123A961F09AEEE2C867DC73505` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `72A0D3E09251AC705D9C190F351EC7701A8845E065E645C8B7D953792A944868` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `A03404D4691F312FC80AF3B2637D86BC1A42C9EF964B5E347B3358C1E6DB4ECC` |
+| `dist/Moniqi-Practice-Windows.zip` | `06D1A0E1536CE758F0EDA2F7ADE90A19DFBDFC88A6B3BA34ACA407C87D812801` |
+| `frozen-binaries.json` | `2E273CB51A3B77D347777E5E602F59A1B3D283EB167C562BEEACAF4068D2786A` |
+| `targeted/test.trx` | `59C546781A9DDDEBF40B9BAA37A65214F4A177FDA048EABF3F74293EA0F4C085` |
+| `bridge-tests/test.trx` | `DBF1D5A1125DB75DD621312C508574C50682330EF899887D4E076AFF4E59E20E` |
+| `core/encounter-core.trx` | `80949CCDEA0D27072F2CAB68B4041C2DEA6F7439C59C193DF57282C45994356C` |
+| `core/regression.json` | `372D8D9822BA9CF571009A7B90A923DFDEF763AA807FBC626DAC6A3CBA1D3D1E` |
+| `targeted/filter.txt` | `27FB3ED228D3FD9745BF957C92DBE337D88B705F9457D487D068F757F2FF0803` |
+| `core/filter.txt` | `54AED861B34C462611E9C1B2434282F80471C7160AC5DCBD210E4054DA944F3A` |
+
+<details><summary>Exact targeted and core filters (in order)</summary>
+
+```text
+FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~DamageFlyTextTests|FullyQualifiedName~CombatPersistentPetTests|FullyQualifiedName~CombatMnk100SkillsTests|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~CombatTimedSummonBridgeTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~DragonsongLeyLinesFactoryTests|FullyQualifiedName~CombatPlayerGroundProbeTests
+FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~ManualRecastTests|FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQualifiedName~SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach|FullyQualifiedName~NpcBlackMagePlacesLeyLinesAtItsDisplayedPosition|FullyQualifiedName~PartyCastObservesDisplacementWithoutNavigation|FullyQualifiedName~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling|FullyQualifiedName~EquippedBlackMageCompletesItsFireCycleAndUsesItsOwnLeyLines|FullyQualifiedName~CombatDsrLeyLinesTests|FullyQualifiedName~BlackMageBanksEarnedPolyglotForAReachableWindowWithoutLosingAGcd|FullyQualifiedName~BlackMageUsesTheIceParadoxWeaveBeforeSpendingFirestarter|FullyQualifiedName~BlackMageUsesTheLastAmplifierWeaveAndSpendsItsEarnedAttackBeforeRelease|FullyQualifiedName~BlackMageCarriesOneLeyLinesChargeIntoReachableRaidBuffs|FullyQualifiedName~BlackMagePrefersFireOverAtMostTwoThunderTicksWhenItCanLand|FullyQualifiedName~TwoMinutePartyBuffRespectsTheNextWindowAndTheCurrentTargetDeadline|FullyQualifiedName~ReaperUsesReadyGluttonyInTheSameSoulWeaveAcrossTargets|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~SamuraiRestoresFugetsuWhenGetsuOutlastsItsBuff|FullyQualifiedName~BlackMageCanWeaveAnInstantIceEntryAfterSpendingItsFireAndManafont|FullyQualifiedName~ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravelCutsTheNextFireCast|FullyQualifiedName~SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel|FullyQualifiedName~BlackMageUsesFirestarterForAMovingGcdThatWouldOtherwiseBeEmpty|FullyQualifiedName~SamuraiSpendsExistingTendoBeforeUsingAnotherMeikyoCharge|FullyQualifiedName~SamuraiUsesTwoSenToEarnShohaWhenMidareCannotLand|FullyQualifiedName~BlackMageUsesAmplifierDuringDowntimeOnlyWithRoomForNaturalStacks|FullyQualifiedName~DancerCanSpendOnlyOneDawnPerTechnicalFinish|FullyQualifiedName~DancerTwoTargetFillerRespectsTheActiveCombo|FullyQualifiedName~DancerSpendsEitherEarnedProcBeforeAnOrdinaryComboButton|FullyQualifiedName~OrdinaryMeleeAndDanceCombosFollowTheJobAcrossTargets|FullyQualifiedName~MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry|FullyQualifiedName~ContinuousP5KeepsTheGaugeEarnedInRescue|FullyQualifiedName~LeyLinesFactorySelectsActualNumericalP1AndContinuousOriginalGroundPlan|FullyQualifiedName~EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|FullyQualifiedName~EquippedDefenseReachesItsRecipientAndExpires|FullyQualifiedName~EquippedAlternateUsesItsOwnRepeatedAttacks|FullyQualifiedName~ReplacementCasterEarnsItsOwnStatusAndHitsTheOriginal|FullyQualifiedName~ReplacingEitherMeleeRetainsTheAssignedMedicineAndD1LimitBreak|FullyQualifiedName~PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora|FullyQualifiedName~ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady|FullyQualifiedName~CombatPositionalTests|FullyQualifiedName~PositionalPotencyRequiresTheRealComboForItsComboTier|FullyQualifiedName~FangAndClawGetsItsFlankPotencyWithoutAPose|FullyQualifiedName~Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth|FullyQualifiedName~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|FullyQualifiedName~SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence|FullyQualifiedName~CnConditionalPotenciesReachNativeHpWithoutChangingPriorContracts|FullyQualifiedName~CnConditionalReaperKeepsEnhancementSeparateFromBase|FullyQualifiedName~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|FullyQualifiedName~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|FullyQualifiedName~CombatAttributeTimelineTests|FullyQualifiedName~CombatRaidBurstPlannerTests|FullyQualifiedName~DirectHealAmountCriticalFlagAndConfirmedHealthAgree|FullyQualifiedName~ConfirmedEnemyDamageTests|FullyQualifiedName~NpcHealingClosedLoopTests|FullyQualifiedName~OwnedShieldIncomingIntegrationTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~NativePercentBarrierTests|FullyQualifiedName~DragonsongAudioMotionTests|FullyQualifiedName~DragonsongPhaseEndingTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~MechanicTeachingTests|FullyQualifiedName~BgmPlaybackReadbackTests|FullyQualifiedName~OrdinaryRaidwideRemovesActualHpFromPlayerAndAllSevenBots|FullyQualifiedName~AutoAttackTakesTankHpInsteadOfOnlyShowingFlytext|FullyQualifiedName~JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot|FullyQualifiedName~FourSharesSnapshotTheOriginalFeintAndEachRecipientsDefenses|FullyQualifiedName~RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|FullyQualifiedName~EquippedDragoonUsesOneClockAndDropsRetiredTargets|FullyQualifiedName~DueSwingStillHitsOnceThenUsesTheFullWeaponDelay|FullyQualifiedName~ManualSwingsStartStopAndResumeWithOrWithoutAnOpeningButton|FullyQualifiedName~EquippedPhysicalRangedRequestsOwnShotsOnTheOriginalBoss|FullyQualifiedName~SummonerPhysickIsScopedToOwnedNumericSessions|FullyQualifiedName~SummonerPhysickHealsOnlyTheSelectedAlly|FullyQualifiedName~GuestPhysickReleasesOnceOnTheSelectedHost|FullyQualifiedName~CarriedBurstRespectsActualCooldownsAndKeepsAssignmentsAtTheirOwnTime|FullyQualifiedName~EquippedPictomancerSpendsItsOwnStarryMuseOnTheOriginalBoss|FullyQualifiedName~AlternateMeleeUsesItsOwnLevel100ActionsAndD2Assignments|FullyQualifiedName~SamuraiContinuesPastTheOpenerWithOnlyPresentedSenAndEarnedFollowUps|FullyQualifiedName~EquippedNinjaPresentsEachConfirmedSignAndLandsTheOpeningSuiton|FullyQualifiedName~EquippedDancerCompletesPresentedStepsAndHitsBothOriginals|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~FreshNinjaUsurperPartyUsesItsSecondBurstAndReachesOracle|FullyQualifiedName~SamuraiJointCheckpointShieldsThePartyBeforeFirstMornAfah|FullyQualifiedName~BothCrystallizeWingsConsumeBarriersAndHealthAtImpact|FullyQualifiedName~HallowedWingsHitsOnlyItsHalfAfterTheTankDrag|FullyQualifiedName~SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn|FullyQualifiedName~BothRedMirrorsResolveBeforeBanishAndTheMeleeReturn|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~ManualDragoonSurvivesCrystalRays|FullyQualifiedName~EdenBoundaryChecksDancersClientContact|FullyQualifiedName~AssignedAdloquiumGetsSwiftcastAndDeploysToTheDps|FullyQualifiedName~BlastburnEndsTheApproachWhenItDisplacesThePlayer|FullyQualifiedName~AbsoluteZeroAllowsOnlyFullPartyHealingSlotsBeforeTheHpCheckIsMet
+```
+
+</details>
+
+
+#### Job ownership and level sync (2026-12-17 JST, working copy)
+
+**Scope.** [REMOVED] The i735 player model no longer selects gear through a recorded Eden seat. `CombatJobCatalog` identifies the job. `CombatSyncedJob` applies the effective preset or equipment snapshot and creates the existing `CombatJobModelBridge`. `CombatJobSync` selects transport behavior. The public encounter contract `ICombatEncounter100` creates `CombatParty100` by default. Eden adds its scenario hooks through `FruPartyCombat`. Training uses the default session and still reuses zone presentation assets. The i605 and i735 runners keep separate scheduling. See `DEVELOPMENT.md` §4.1 for the source map.
+
+**Behavior.** The i735 random stream retains its original seed key. Dragonsong provides healing expiry ownership through `IDutyNumbers`. Selected job models stop periodic damage after explicit removal of the matching hostile grant. Drakesbane recognizes either fourth combo step for the release marker. Its training check uses the close dummy with no raid AI, verifies both chains and checks that dispelled damage stops.
+
+**Developer evidence.** An earlier exploratory run was stopped after a Monk recovery failure. An intermediate build passed 104 of 105 checks and exposed a Dragoon test that assumed AI targeting. Those runs do not cover the revised files. The separate Release build under `Builds/FieldReview-20261217/shared-jobs/review/` produced 15 warnings and zero errors. The following single-worker VSTest selection ran 105 checks with 105 passed, zero failed and zero skipped, including one manual training case per job at each level. The installed CN action sheet was used with a simulated client. This is a focused development check only. Full skill coverage, rendered feedback, network load and ordinary pulls remain unverified here. No candidate freeze, release gates, live reload or deployment took place.
+
+```text
+Name=ManualRole_100_MNK|FullyQualifiedName~CombatSyncedJobTests|FullyQualifiedName~DragoonComboUsesOneLevel100ModelWithoutRaidAI|FullyQualifiedName~ManualActionRoutingTests|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~SourceRecastMirrorRecoveryTests|Name~ManualTraining100_|Name~ManualTraining90_
+```
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `Moniqi.Practice.dll` | `BD2BB913BCD7701C0DDD18294B4F160E2A923789EC193AFB7DD0E8A1C4512CCA` |
+| `AnoMech.Tests.dll` | `C70CB0C857080ABE9BFF9C615F2C3FB43F043F36FA484956E7534575A614CEA4` |
+| `Moniqi.JobEngine.dll` | `1446EBE7AC04EEAD57AFEBC399F80914DFB24CFC3D2080623AD2FC77F6D45828` |
+| `equipment-100-i735-v1.json` | `8CF472554E54581E6195F0CE7D660CB5D686FB2AC64491C6FA254075F42D4E1A` |
+| `review.trx` | `F7173CD5A8AE4CB4360EAB7D6AA5FCC711883A324F7EE0283A0C2EA674DD11EC` |
+
+#### Manual combat verification (2026-12-17 JST, 0.8.68.0 r4)
+
+[DEPRECATED] r3 core ran 817 cases, 0 failed, 0 skipped, **coverage gate failed**: `EquippedKitWeaponUsesOneClockAndDebitsOnlyItsCurrentOriginal` no longer exists after the kit-specific swing handler was removed. No r3 qualification. The only source change for r4 is the core selector: require current clock ownership, stale target rejection, actual swing timing, live-seat swing start/stop/resume and the new Physick checks. All 100 requested names exist in source; require actual matching TRX groups before acceptance.
+
+Build `1277efa3-8708-476d-bd02-e849e0b2e5c8`, `Builds/FieldReview-20261217/manual0868-local/r4/`, revision `639330779635796129`. Graph 84/84, 14 engine scripts exited zero. Unfiltered ControlBridgeTests: 127 executed, 0 failed, 0 skipped. Core started at 13:20 JST and was stopped at user request before completion. No final core counts. Targeted and extra did not run. Not release-qualified. Exact attempted core selector: `r4/core/filter.txt` (hash below).
+
+**Local install only, 2026-12-17 JST.** Matched 2,165 source files and 405 frozen files. Compared the prior console package to its installed release rather than the distinct legacy update package. Backed up the old files under `before-install/`. Verified all 11 installed plugin directories and 20 distribution files. Reloaded in the inn: the manager retained the startup label 0.8.57.0 but runtime `c98c7fa3-4f04-40f6-9234-51237c2a512e` reported the exact r4 build and 0.8.68.0. Restarted the console and confirmed v0.8.68 connected and inn-ready. No live combat verification or external publication.
+
+| Evidence path under manual0868-local | SHA-256 |
+|---|---|
+| `r3/core/encounter-core.trx` | `6974E09AD31E144886C502AC73AD21C547E0E3C41E36E13EA9F1469CE496CC66` |
+| `r3/core/regression.json` | `8ACA680EBA9DECA5EB5B77C1401A7F37D6454783BA7A2D4136A51044822981E5` |
+| `r4/source-manifest.json` | `5DB99E289E4ED73D6FAEC3C9E783522814F77A96E93724E3C6326BEEC244F6FF` |
+| `r4/frozen-binaries.json` | `0F807D62527EFCB5316EA565CFDCC3E07B2CFB332FE7A46F92D65F8AFB981713` |
+| `r4/runtime/Moniqi.Practice.dll` | `47AFA33FA11F30DF4DCCD811FDEFFA57CAF8CC31A7CB4F2D59B48E67BB9502F8` |
+| `r4/runtime/AnoMech.Tests.dll` | `1C6E5E75694A68E5A18F534563C8372B8F6EA0CC56019EA01C94712AEE82CAE1` |
+| `r4/bridge/ControlBridgeTests.dll` | `5DF94F5ACAE37984B4C930429EF12BF99760AD3FE9A8D8907779DED78037CAA0` |
+| `r4/bridge-tests/test.trx` | `71C77FD315EBB9AC31E7CD3FC510892F8E1F6C4B65A2D876D9B373CCD6C27A94` |
+| `r4/dist/PracticeConsole/MoniqiConsole.exe` | `6D44AF7C96E9EDEFA2CCFC1F065A62A5182D1149FC1F0B96C69CD7D3FE03673D` |
+| `r4/engine/cases.json` | `E17472098664651CC1AD9230399F9E8E7DE7D8B8768CF2FCF3293566859A3B6F` |
+| `r4/core/filter.txt` | `54AED861B34C462611E9C1B2434282F80471C7160AC5DCBD210E4054DA944F3A` |
+| `r4/dist/PracticeConsole/Moniqi.Practice.zip` | `312FA8B30135FFE3CE5CA83D112976EEEAA0EB096F9A00F371D4375DAA9E64BD` |
+| `r4/installed.txt` | `90C512151641A574AFA6AB3980D837DB9E89A16EEA48071166C0FF32614FC28C` |
+| `r4/distribution.txt` | `679A32CE76148C7AF37A55DC01E5966855D6F521CFCBBFA358DFE76FD9112B78` |
+| `r4/loaded.json` | `472E6FC20E87B94C40129B913E45995C8A833AE4AF40D2E8DE206CCEA41BB035` |
+| `r4/connected.json` | `82A8D2CE99B5B6842EE094995A26B062DDD6276FF2CCA3C46C5AA94D2C93495B` |
+
+#### Shared manual input and Summoner Physick (2026-12-17 JST, 0.8.68.0 r3)
+
+**Development only, not deployed.** Frozen build `d8ad8e9b-7aaa-4e92-8aa1-6ae0fcd932dc`, 2,165 files in `Builds/FieldReview-20261217/manual0868-local/r3/`. The selected 90/100 numeric session admits Summoner Physick (16230), distinct from Scholar 190. The pinned source provides an identity but not a spell. The local build adds the missing cast using the shared healing pipeline: 400 potency, 400 MP, 1.5 s base cast, 2.5 s base recast. Application delay uses the matching Scholar timeline (1.03 s, not field timed); no independent SMN Mind/stat calibration is claimed. [REMOVED] The opening sweep no longer excludes five IDs by number. It tests available model actions, not missing definitions. Hide, Peloton, Repose and Sleep are still absent from that model. Do not treat catalog coverage as full hotbar acceptance.
+
+**Session and room checks.** Standalone 70/80/90/100 sessions reject 16230. Both owned levels heal an injured selected ally. Both guest seat types at both levels replay one release on the selected host with the original input sequence despite a duplicate completion. These simulated rooms do not prove actual two-client playback or native rendering. No AI rotation changes. Corrected test inputs for the Eden level and Starry Muse ground position, separated unsynced numeric packets from selected-duty presentation and tested priority queries under matching GCD, song and movement rules. P1 Lance Charge now has a reachable melee positive control and a ranged-only negative control in the test; the duty already excludes Piercing Talon.
+
+**Prior runs.** [DEPRECATED] `r1` failed 3/817 core and 35/1,177 extra (overlapping tests), zero skipped. `r2` packaging stopped before tests because the file list omitted a Chinese filename. `r3` uses UTF-8 and the same path set as `r1`. The following incremental runs under `Builds/FieldReview-20261217/manual-parity/` are diagnostic only, not frozen evidence. The one `resume1` failure was the Bard baseline without a phase window.
+
+| Run | Executed | Failed | Skipped | TRX SHA-256 | Filter |
+|---|---:|---:|---:|---|---|
+| resume1 | 136 | 1 | 0 | `DCC8BFA45910A92C4D964EB2E373567AD8572E0DBCB96747677909C5E325A28E` | `FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal\|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequence\|FullyQualifiedName~SamuraiUsesCurrentFuka\|FullyQualifiedName~AllJobsSettleOneDiscreteHit\|FullyQualifiedName~DeniedDamageDoesNotRoll\|FullyQualifiedName~FailedConfirmationRetains\|FullyQualifiedName~SelectedGenericBatchKeeps\|FullyQualifiedName~P1ReadyOriginalOffensiveGcd\|FullyQualifiedName~P1SelectionPreservesOriginalMelee\|FullyQualifiedName~DragonsongRequiredTravelHolds\|FullyQualifiedName~P1RecoveryMinuteLance` |
+| resume2 | 21 | 0 | 0 | `B38A8B90E00DB9DAE4FD12D89598D3C7CC1D7B6DBFF71D28CE496301894634BD` | `FullyQualifiedName~SummonerPhysick\|FullyQualifiedName~SelectedGenericBatchKeeps` |
+| resume3 | 7 | 0 | 0 | `5C00438FA09BE6E308356469B87085CD841C375B815E918EE32365AD8C17D07F` | `FullyQualifiedName~GuestPhysick\|FullyQualifiedName~SummonerPhysick` |
+
+**Input provenance.** Upstream HEAD is `a880ff8721bc1f159bbadb1b8276b428f72a6fd7`, not a clean checkout. The existing six-line Mantra change in `src/Game/Potency.ts` has SHA-256 `E1D66A5CD23726F3CA8C87B4C983C3EA52C2A924516BB1978C2C57B69E24961E` in both r1 and r3 engine manifests. No upstream edits made in this pass. All 170 r3 generator input hashes matched local inputs. Separate `../role-preview/preview-results.json` records 48 prototype engine checks for Hide, Peloton, Repose and Sleep; no runtime or client integration is implied. Do not deploy the prototype.
+
+**Frozen checks at 12:50 JST.** Unfiltered `ControlBridgeTests.dll`: 127 executed, 0 failed, 0 skipped. Action/replacement graph: 84 passed, 0 failed. Fourteen additional scripts exited 0 (see `engine/cases.json`). Core started; targeted, extra, final drift and scope checks are not certified here. See `../r3-state.log` and each suite's TRX and `filter.txt` before continuing. The runner produces `record.md` only after all suites and checks; review before merging.
+
+| File under r3 | SHA-256 |
+|---|---|
+| `source-manifest.json` | `3AF39A06966FF5649DEBD96A2E0EBF86A5BB8CB5AEA51C0032C93F130A8CD902` |
+| `frozen-binaries.json` | `C28AC0A742BEE90640FC7FAECE1BA9FBDF74ED32D890E8FF6AB8ED290923DE8B` |
+| `runtime/Moniqi.Practice.dll` | `5328B67C7A64FF24066C01F68348F9D4DE18A2B0090BFD86FBCB471F0CD44A21` |
+| `runtime/AnoMech.Tests.dll` | `2C27DCED6F0E8D4144CF44377F1D79A45DD4BFF2CDC6F3848C17EC9E52C4EC27` |
+| `runtime/AnoMech.Relay.dll` | `28F26AD3002C6B616017109CEA877E230ADAF1ADDD9F97040F641A279B1A5D05` |
+| `bridge/ControlBridgeTests.dll` | `CFD74849B06BECB8BCC9E870F7DCA376EDB3C1227CCDF3CA22A46F4DA751585B` |
+| `bridge-tests/test.trx` | `8A15B76827565EAC87A0DD98BCA7C5451F9E0AD0EECA65A8E7906DE8276F7231` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `7EAA0E40B45D063F892EFC4E8F6D1CFF30EF50D9298D846EE06D3EED2481ABC9` |
+| `src/Native/JobEngine/Generated/job-engine.js` | `72E3B634ADC6D2C0A8F257F12EBF487AAB861D0FA017A8A86C0DFB476877F5B4` |
+| `engine/graph.json` | `ED90E3AB9E923ACB157D05443ED3D6141F47ACC1DF231E587B3C7626CB05C82A` |
+| `engine/cases.json` | `E972C215275AF64F924BD020876B498D0076462C71C7A4B4599BE38F6DB84B47` |
+| `core/filter.txt` | `81D7B49B33BF783F6501A2FE07A0934F6A0A6F644C6EFCB7C299C4F472AFC4AC` |
+
+#### Direct hit text (2026-12-17 JST, 0.8.67.0)
+
+**Cause.** The 03:48:39.488 JST training record for action 7426, sequence 769, reports 73,986 damage, critical and direct flags both set, and target HP 49,576,211 to 49,502,225. Version 0.8.55 separated release and impact. Version 0.8.56 suppressed repeated animation with a periodic health notification that lost the direct hit's action and flags. [REMOVED] Delayed direct damage now sends a dedicated client display event with the originating action, actor, target, amount and flags. The attacking seat owns the text. HP, timing, actual periodic ticks, AI decisions and the pinned upstream source remain unchanged in this correction.
+
+[DEPRECATED] **Local installation.** Build `db265286-675d-41a4-adf8-700c7ea6c364` was installed on disk with its matched console. See `Builds/FieldReview-20261217/manual0867-local/` for the selected manifest, installation and distribution receipts, backups, loaded snapshot and test results. The active client reported 0.8.66.0 in training and was left uninterrupted. Client appearance, position, timing and remote playback remain unverified. No external publication or 1.0 qualification.
+
+**Focused checks.** The packaged plugin and test binary ran `FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatComboHealingTests|FullyQualifiedName~CombatResolutionPeriodicTests|FullyQualifiedName~DamageFlyTextTests|FullyQualifiedName~PacketReplayTests` with `NUnit.NumberOfTestWorkers=0`. 224 executed, 224 passed, zero failed, zero skipped. The manual cases use representative actions and a fake client at both levels. The PacketReplayTests filter matched no fixture. No full encounter or ControlBridgeTests run for this development change.
+
+<details><summary>0.8.67 SHA-256</summary>
+
+```text
+B434050278B5AA2F8C2202CE450D5C21BC286A578B4C31AEA0FE926A63D5C22C  test-bin/Moniqi.Practice.dll
+9161232C4A8027B82758B836915E31932A35ACAF64BDF6B494165C62544691DC  test-bin/AnoMech.Tests.dll
+65E446BEFC89E9822DBB336BA40CCB6355540B8D00C160DC15CD84D52639D14B  dist/Moniqi-Practice-Windows.zip
+BE9184CD9C273FF5062C2E3F3FADC35B071946A71000F4F2F1A5D4FAB9728335  dist/PracticeConsole/MoniqiConsole.exe
+62A1AC4008220639227BF683AFCC4457648629026ADBD5A4D19A953A5677E933  dist/PracticeConsole/Moniqi.Practice.zip
+```
+
+</details>
+
+#### [DEPRECATED] Resurrection presentation (2026-12-17 JST, 0.8.66.0)
+
+The local client reported build `10cd16fe-f850-4756-b216-1471e2c6d46f`, runtime `647f7f89-e005-49bc-9038-c85f8e508f63`. Console `v0.8.66` showed a connected client. See `Builds/FieldReview-20261217/manual0866-local/` and the [resurrection contract](Combat/RESURRECTION-BRIDGE.md#presentation-2026-12-17-jst). The shared release targets the fallen actor. The recipient fades to black after accepting and the restored actor plays the client rise timeline once.
+
+**Local Eden P1 observations.** White Mage raised the manual Summoner. Acceptance at encounter time 57.269 preceded recovery at 59.771 by 2.502 seconds. The screen went black and faded back to the prone actor rising in gold and white light. Timeline 77 was present at 03:35:02.864 JST. Recovery yielded 29,838/149,191 HP, 2,000/10,000 MP, status 43 for 100 seconds and status 418 for five seconds with movement unlocked. A second death away from marker C at (0, 15) showed the beam, gold impact on the body, the status notification and the prompt. That offer expired without acceptance. The session ended offline with the original Lv.100 Summoner and no pending restoration. See `first-events.txt`, `field-events.txt` and `afterfield.json`. Audio, frame timing against a reference recording, other casting jobs and room playback remain unverified.
+
+**Focused checks.** Both 0.8.66 and 0.8.65 ran their own packaged VSTest binaries with `FullyQualifiedName~Resurrection|FullyQualifiedName~CombatHolmgangBridgeTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatHallowedGroundBridgeTests|FullyQualifiedName~Superbolide|FullyQualifiedName~LightRampant` and `NUnit.NumberOfTestWorkers=0`. Each run passed 130 of 130 with zero failures and zero skips. These were development checks only. No full encounter regression, ControlBridgeTests qualification or new release freeze was performed.
+
+<details><summary>0.8.66 SHA-256</summary>
+
+```text
+91B7260FC8C45F1C10A9D33292812D9700A07001A7521B5BCC1E789A34BA1808  test-bin/Moniqi.Practice.dll
+6C41884B79D8F6A6E53ABD0B01F0B0CCA8BB4B2BF28E8835DDE14FE840A5AD36  test-bin/AnoMech.Tests.dll
+307C82A2E37A1D79510D13AD4D1CD5A99E0FC8D896AD787209199B2BAFD2735F  dist/Moniqi-Practice-Windows.zip
+461398C1BF33CCE67140F8F165BD1E31B6C2EB259FAF8E5866CC1A06697C7AFD  dist/PracticeConsole/MoniqiConsole.exe
+6A1041386789E55925FA2F7A237F33496AFF78BFF853A55131C57511411BCF54  dist/PracticeConsole/Moniqi.Practice.zip
+```
+
+</details>
+
+#### [DEPRECATED] Recovery state and targeting (2026-12-17 JST, 0.8.65.0)
+
+Build `b0abc949-3cce-4f80-ae39-d3800f57ab94`, runtime `5527e931-45b6-45f6-a060-856f73a3a216`, kept tank protection separate from resurrection penalties, skipped dead targets in Light Rampant status delivery and checked the caster's actual level. In local Eden P1, acceptance at 35.957 preceded recovery at 38.466. This check predated the fade and rise presentation. See `Builds/FieldReview-20261217/manual0865-local/` and the focused filter and results above.
+
+<details><summary>0.8.65 SHA-256</summary>
+
+```text
+D575049F47AE3A283A572CAF56BCE577B62B3EAF29B442B0B1ED998DCD27FCB3  test-bin/Moniqi.Practice.dll
+C3F1A11878246EA44987684FEDDD9F10918C736DBAA03C330C9337538D83F37F  test-bin/AnoMech.Tests.dll
+4C83D3B5857324E73BFD0C4DE43760DC8A6B2202A330C28D2650F9A5B694050D  dist/Moniqi-Practice-Windows.zip
+D1A52137C94761FF5B3C9884F045DC9351C57995D87E7D5B9000F9B960FE82DD  dist/PracticeConsole/MoniqiConsole.exe
+0D7D7D2BE9C4CCA4714C67480119AF53D28B6A3C31A9C6EB56F3831EE45293A7  dist/PracticeConsole/Moniqi.Practice.zip
+```
+
+</details>
+
+#### [DEPRECATED] Healer delivery and player confirmation (2026-12-17 JST, 0.8.64.0)
+
+The local client reported build `e2a28cd4-f7d2-4efb-bf57-f7d6569f676d`, runtime `e75294fe-4e67-4d62-85ab-d028d9be05e5`. The Eden and Dragonsong healers reserve Swiftcast for the selected target and check planned travel before starting a long cast. See `Builds/FieldReview-20261217/manual0864-local/`. The packaged VSTest run used `FullyQualifiedName~SwiftcastHealer|FullyQualifiedName~LocalAcceptanceStarts|FullyQualifiedName~DeclinedOrExpiredLocal|FullyQualifiedName~ProtectionRejectsQueue|FullyQualifiedName~ResurrectionCrosses|FullyQualifiedName~ManualRaiseKeeps|FullyQualifiedName~ConfirmedTranscendentPrecedes|FullyQualifiedName~MovementAndReceivedHealing` with `NUnit.NumberOfTestWorkers=0`. All 11 passed with zero failures and zero skips.
+
+**Eden P1.** In a local manual Summoner session, White Mage cast 125 instantly at 03:04:17.948 JST. The player received the Chinese prompt at 03:04:19.150. The client showed both buttons and a decreasing timer. Clicking accept at encounter time 50.651 produced a confirmed recovery at 53.155 with 29,838/149,191 HP and 2,000/10,000 MP, Weakness 43 for 100 seconds and protection 418 for five seconds. Movement was unlocked. The player died again after the protection expired. Leaving restored the Lv.100 Summoner with no pending restoration. These observations cover local confirmation only.
+
+<details><summary>0.8.64 SHA-256</summary>
+
+```text
+5DED20DF372977F87BA846788A15C99994871D474221B545DAD373085CDD41D2  Moniqi.Practice.dll
+0B2D527AF48D5F7FC4B2ED8404119AB749FB9B20EE6755CB35DA18584852AE92  AnoMech.Tests.dll
+DF751474E67957A03522E3A04E2BB0B3459AD515CC2533A42FB3028463145398  Moniqi-Practice-Windows.zip
+6FB2987A689D8003C52E918BB4C7C9E48311806E6FB53394500404C99C0B620D  MoniqiConsole.exe
+0AB48B6D11709FBBB3D3B69EF47A124AF7CF142328B6E7FB12436FBCAE8CEC20  Moniqi.Practice.zip
+```
+
+</details>
+
+#### [DEPRECATED] Party resurrection and field visuals (2026-12-17 JST, 0.8.63.0)
+
+Local plugin build `70cfab7e-270e-4276-8aff-45e417b0976e` loaded in runtime `da2ade58-28c9-42b5-bd37-6580e0edc3fa`. The packaged plugin adds [party resurrection](Combat/RESURRECTION-BRIDGE.md), shared penalty windows and local ground effect presentation. Evidence is in `Builds/FieldReview-20261217/manual0863-local/`. VSTest ran `FullyQualifiedName~Resurrection|FullyQualifiedName~GroundPresentationTests|FullyQualifiedName~CombatPlayerGroundProbeTests|FullyQualifiedName~CombatPetSettlementTests|FullyQualifiedName~CombatSmnPetSettlementTests` with `NUnit.NumberOfTestWorkers=0`. The package passed 149 cases with zero failures or skips. The focused checks do not establish on-screen effect fidelity or multiplayer acceptance.
+
+**Eden P1.** After the local Summoner died, the two healers started ten long raises between 02:48:30 and 02:49:08 JST. The client recorded movement interruption and no confirmed delivery. The party wiped and the practice session returned offline to Lv.100 Summoner with no pending restoration. This run exposed a gap in automatic healer decisions. It does not establish that a recipient saw a prompt.
+
+<details><summary>0.8.63 SHA-256</summary>
+
+```text
+BA6F389FE6477428021EBBB5CCFFAC421272F1D8343148BD6E1FF84B8B918A54  Moniqi.Practice.dll
+7E82E7CE9775EA7DF25B99E1D8E20CD0E51DA06E8D088D34BA47A45C328C3C2B  AnoMech.Tests.dll
+8778DADEC00E318420532D9A1FDA32E5B91B7C655CDB57FE3756149E8233A0BB  Moniqi-Practice-Windows.zip
+AA8DEA8B130AA48C7347198EF10804223967C380E0289F99663021BBD1F680C9  MoniqiConsole.exe
+A1E40DB92E0B4ECF197E138596F49E89C06C83CAAC8EF3F3D5D4E991B3A8FA36  Moniqi.Practice.zip
+```
+
+</details>
+
+#### [DEPRECATED] Manual input queue (2026-12-17 JST, 0.8.61.0)
+
+**Local development only.** The running plugin returned build `8b81fb21-0254-4735-8c77-bfc6e63e6251`, runtime `40c913a8-c454-45ab-9796-e0c8ada0b3f4`. Console `v0.8.61` connected. The plugin manager retained the startup label `0.8.57.0`. The installed plugin in each of five version folders and the test copy matched the selected DLL. Records are under `Builds/FieldReview-20261216/manual0861-local/`. No source freeze, full encounter core run, ControlBridgeTests, multiplayer measurement or clear attempt was performed for this build.
+
+**Queue change.** The first committed request reserves the pending action for the same damage window, caster and target generations, resolved action and ground point. A second sequence cannot commit that same pending action. An abandoned input leaves the replacement available. The previous failure established duplicate acceptance only. It did not establish a second damage event.
+
+**Automated checks.** Separate VSTest runs used one test host at a time and `NUnit.NumberOfTestWorkers=0`. Both packaged runs had zero failures and zero skips. The earlier development run overlaps the packaged results.
+
+| Report | Exact filter | Passed |
+| --- | --- | ---: |
+| `targeted.trx` | `FullyQualifiedName~ManualRecastTests` | 71 |
+| `manual.trx` | `FullyQualifiedName~CombatAllJobsManualInputTests\|FullyQualifiedName~CombatManualFollowupTests` | 178 |
+| `queue.log` (development build) | `FullyQualifiedName~InvalidOrRepeatedRequestCannotSpendTwice` | 8 |
+
+The 63 consecutive input cases cover 21 jobs in Lv.90 training, Lv.100 training and Eden. They submit the second action 75 ms before recast, check the two action sequences and match both HP losses. Eight cases cover invalid, interrupted, duplicate and abandoned requests. The other run covers 168 single-target, area, multi-target and role cases plus ten follow-up cases. The core script's case-name check found all 249 cases across the two reports in memory. Removing `ManualRecast_Eden_DRG` in memory flagged that exact gap. The saved reports remain separate.
+
+**Live training.** All 21 Lv.90 presets and the original Lv.100 Summoner submitted an accepted first attack with matching dummy HP loss. Bard 7406 produced a direct hit of 3,638 and a periodic tick of 672. All six melee jobs produced Bloodbath recovery equal to one quarter of damage rounded down. Full HP limited actual recovery to zero. Injured recovery was checked in simulation. The final state was offline, Lv.100 Summoner, no pending restoration. This repeats the previous first-hit check after deployment. The native input probe does not measure continuous keyboard play, visible animation count, floating text latency or every job action.
+
+<details><summary>0.8.61 SHA-256</summary>
+
+```text
+12D612509F6011BBFF83C61566C355DF0B697281B8094A1198C03397EB1F0A24  single-path-candidate/Moniqi.Practice.dll
+BFFF538F2505392DAAA1C5854311D54B6CC6B71696BB8E43AD7C609F78A94411  test-bin/AnoMech.Tests.dll
+7A01F17F433DB56A048675FAF1003FB69FAF6CC33C18F881EB4DD44FA66C780C  dist/PracticeConsole/MoniqiConsole.exe
+93D2EC076EF0FCAEDCB0274E13C884435717C4B334CE9F2B5A31287B564C117F  dist/PracticeConsole/Moniqi.Practice.zip
+B9EDD4A560DC1BF6254332335DCDAC906C3463B358A95A4B6694E37CC9378301  dist/Moniqi-Practice-Windows.zip
+4A67E850F011954E53DDBEF9A9AB143CC3ACA1E9366547E6611C9D366A7D7FEB  cycle/results.jsonl
+E271D45CAFCD7382A246643EAAB385AA3A9A585232A7621A2D0A19202035A71B  bloodbath.csv
+6D8932D10A384471439ED448576D5FAFC0778E09B90C41F968680746294A7B2D  targeted.trx
+BF31842CA15B8DCF198D5677DF2A5C6FD1A9F446CF7A12BEC065B06F0FA02CDD  manual.trx
+39B8BE4CC85AAD5FC2ECCA7CB7D680B8DE03D7BE2A6E6FA99EB2D4EC77DE5299  queue.log
+FA1BC92B93D06D78F6C4B36B44F0266989FEE38759F141215CFB0C4DDDE2AE70  restored.json
+8E763005AAE9280AECADF80680FF450A911940EEB66E8E0C589277F7FD41746E  Tools/encounter-validation/test-encounter-core.ps1 (at test time)
+```
+
+</details>
+
+#### [DEPRECATED] Monk hit recovery (2026-12-17 JST, 0.8.60.0)
+
+Build `a06d5518-2f26-41d6-8726-1f162547110f` ran as `ec556054-e592-4b55-bc7a-dae69cdcc26f`. Movement and hit recovery now use the same Lv.100 Monk selection predicate. Monk's own form 108 previously blocked Bloodbath. The injured model checks all three Monk hits at each level and the opening hit for each other melee job. Evidence is under `Builds/FieldReview-20261216/manual0860-local/`.
+
+`mnk.log` passed 2/2 on the development build. `targeted.trx` passed 370/370 on the packaged build. `recast.trx` passed 69/70 and failed `InvalidOrRepeatedRequestCannotSpendTwice("duplicate")` because the second request returned `Owned`. All three runs skipped zero. The filters below follow that order.
+
+```text
+Name=ManualRole_100_MNK|Name=ManualRole_90_MNK
+FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatBunshinSettlementTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatGroundFieldBridgeTests|FullyQualifiedName~CombatJobBunshinTests|FullyQualifiedName~CombatLivingShadowSummonTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~CombatMnkMovementAdmissionTests|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatSourceDeathProtectionTests|FullyQualifiedName~CombatTimedSummonBridgeTests|FullyQualifiedName~CombatConfirmedHitRecoveryTests|FullyQualifiedName~CombatMeleeBloodbathUtilityTests
+FullyQualifiedName~ManualRecastTests
+```
+
+Live training matched HP loss in 22/22 first attacks and recorded nominal Bloodbath recovery for all six melee jobs at full HP. Visual checks covered Asylum's boundary and healing numbers, Liturgy's five stacks and effect, Earthly Star's actor and boundary, and Ley Lines' circle and status. Two support requests for Ley Lines were rejected before a ground request succeeded. The original Lv.100 Summoner was restored.
+
+<details><summary>0.8.60 SHA-256</summary>
+
+```text
+29489FB4C01868F30883FC8543171E3C58DC0D160C85950C790C62E4D354337F  single-path-candidate/Moniqi.Practice.dll
+8C2F9E97E6758BFDD216C12F355CCF417E27B3060EB0659F03A3A4A8513580B9  test-bin/AnoMech.Tests.dll
+56EE8C0F62C84B62A5C15CBC2C7A51A880DDF1F32BBE178B21E22CDA1793C03C  dist/PracticeConsole/MoniqiConsole.exe
+497C63A2EEE5B3460BA68043A3A22A70F8623038C397D84A326AA2872A4A780C  dist/PracticeConsole/Moniqi.Practice.zip
+8771BE488AB0082835228D3C3C4A5B6D9BB35D30728861064E692CB4AF7AC3E8  dist/Moniqi-Practice-Windows.zip
+4A67E850F011954E53DDBEF9A9AB143CC3ACA1E9366547E6611C9D366A7D7FEB  cycle/results.jsonl
+2EA1DD9BF4621EF46DEF88599CDB2B50E651405073648BE51495E758920FC999  bloodbath.csv
+8AA58019BDDFB28AD740E251C22C82464D893B413A16FBAC76543F2295764CDB  targeted.trx
+12BFC7FD18B94174DF8B6539ADAC6C6493A74B0FE92791264DF2E1A13EEB5197  recast.trx
+9EA96F2F3C0150C290D34B81B3E7E6C8DDC939A1A500682E4E1D8F9412DA34C0  mnk.log
+557F31F56832A87FC37044D2CFD8FC7BBFA0B999B43E3E9052201A821A79E035  restored-ley.json
+57628257EFEF5386DCD59BC09AB2D71F43B82D7A4BB11AB21A208AE329909FE8  Tools/encounter-validation/test-encounter-core.ps1 (at test time)
+```
+
+</details>
+
+#### [DEPRECATED] Shared manual combat, 21 jobs (2026-12-16 JST, 0.8.59.0)
+
+**Local development build.** The plugin reported build `18a8fb2e-a324-4ced-ba50-fe3a58073588`, runtime `80c3d884-80a5-4d83-be01-76f32178fa0f`. The reopened console showed `v0.8.59` and connected without a pending reload. The plugin manager retained an older startup label. Use the runtime build ID and the installed file hashes in `Builds/FieldReview-20261216/manual0859-local/` for identification. No release freeze, full encounter core, ControlBridgeTests or duty completion run is claimed here.
+
+**Rules.** The pinned Monk source assigned the two later area forms in reverse order. The engine build corrects selection, form grants and Perfect Balance handling for owned Lv.90 and Lv.100 sessions. The source checkout is unchanged by this fix. The shared targeting and settlement paths accept a caster-centred miss for 25767, 16473, 70, 25860, 25866 and 24315. These actions can animate and update form without dealing damage to the caster or a distant target. Other actions with on-hit combo or gauge requirements need independent rules.
+
+**Checks.** The focused run in `focused.log` passed 206 of 206, zero failed and zero skipped. This includes 42 single-target and 42 area cases using manual inputs across both level profiles. The eight focused miss cases in `miss.log` passed with zero failed and zero skipped and overlap that suite. The Lv.90 fixture supplies a preset in place of live equipment. The tests check input ownership, cast and combo state, requested action, animation packet count, effects and HP changes on representative sequences. They do not certify all replacements, live gauges, movement interpolation, independent shadow models or multiplayer latency.
+
+<details><summary>Exact VSTest filters, one worker process and NUnit.NumberOfTestWorkers=0</summary>
+
+```text
+FullyQualifiedName~CombatAllJobsManualInputTests|FullyQualifiedName~CombatBunshinSettlementTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatGroundFieldBridgeTests|FullyQualifiedName~CombatJobBunshinTests|FullyQualifiedName~CombatLivingShadowSummonTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~CombatMnkMovementAdmissionTests|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatSourceDeathProtectionTests|FullyQualifiedName~CombatTimedSummonBridgeTests
+Name=ManualArea_90_MNK|Name=ManualArea_90_WHM|Name=ManualArea_90_SCH|Name=ManualArea_90_SGE|Name=ManualArea_100_MNK|Name=ManualArea_100_WHM|Name=ManualArea_100_SCH|Name=ManualArea_100_SGE
+```
+
+</details>
+
+**SHA-256**
+
+```text
+56457E8DA38FCD4F055CA7C99A0D3DA8E790EB5D37FFEFAA6CD728D5F9391CBA  Moniqi.Practice.dll
+899ADB635EAD28F8C5FD6289F09581413A4D036303453EC03A2384E551D81C2A  MoniqiConsole.exe
+15DABFB3AA2A327AE35DB19276D6F0C824814B8F69F95B851905F803CC48BA81  Moniqi-Practice-Windows.zip
+476580B4E64CEC2816A2AFDF2F03847E055B0A2349920C20ACED444E42F7C075  job-engine.js
+CA5F1CB0DEB695802C305EFB31DAC2C5508E431802E971EE015899C239439896  manifest.json
+2563B2466B8AC993ACB722B61DC05ABDC85AF7D7624A7B64816735F2F10E1D38  focused.log
+```
+
+**Later development checks on 0.8.59.** `Name~ManualRole_` initially passed 42/42 in `role.log`. `Name~ManualGroup_|Name~ManualFollowup_` passed 52/52 in `group.log`. After adding injured Bloodbath checks, `Name~ManualRole_` passed 41 and failed one in `role-final.log`. `Name=ManualRole_100_MNK` reproduced the failure in `mnk.log` (0 passed, 1 failed). All four runs skipped zero. The later test additions are outside the original 206-case checkpoint.
+
+Live training matched 21 preset first attacks and the original Summoner's first attack. Snapshot to application took 0.49–1.29 seconds in the preset records. These times exclude visible text rendering. Eleven support requests were accepted, including the four tank protections, White Mage actions, Eos, Earthly Star, Ley Lines and Reassemble. Superbolide reduced HP from 84,610 to 42,305. The original Lv.100 Summoner was restored.
+
+<details><summary>Additional 0.8.59 evidence SHA-256</summary>
+
+```text
+3C6732873BD5EB16F0C6C5A33AC648F0FBB73D7B2696F68CFE5219389944EFAB  role.log
+76308E8302449E4B6C4006EB66321640259C900398ADEE0A162F927BFF51F55D  group.log
+FBB1E9FA04109DA58CBA6C37E82EAA84498CD467FEEF93457A03803D09E481C8  role-final.log
+BB9D7FAEFBCD19D89F61C4ED79AC11E3E2F74A40A898D6FF90EC0AF3B2A694FA  mnk.log
+7F57145D4C0834AAC5AD91803C6C1D6D66F4D9094545888BC5FA1150DE39A8E9  cycle/results.jsonl
+89118C728E519A93E63CD8F3FF614AE63CF0B3845565E88D19DC793771F3EB45  first/results.jsonl
+6A28E0223027C27266B6E568AC2C0BA1949BB1580598F100F9FBD4F06F50E27A  support/results.jsonl
+5A599DF8386C44D2363AF4F8621BE91E66E565F52D18E658668E43937C8A7BF8  first-impact.csv
+```
+
+</details>
+
+#### [DEPRECATED] Shared manual movement, effects and presentation (2026-12-16 JST, 0.8.58.0)
+
+Build `508a497c-3250-4402-aacc-ac888ccd5340` used shared targeting and movement for returns to fields, gap closers and retreat actions. It updated field occupancy, stun and rescue handling, summon facing and effect sources. A trace of Gunbreaker action 36934 showed a second animation with sequence zero following sequence four. The managed bridge now suppresses the extra unowned zero-potency manual notification while keeping actual hits and periodic events. Position changes still use instantaneous movement. Bunshin hit feedback does not supply a separate humanoid clone.
+
+`Builds/FieldReview-20261216/manual0858-local/initial164.log` passed 164 of 164 with the first filter above before the area cases were added. `Name~ManualArea_` in `aoe.log` passed 40 and failed both Monk cases. Both runs skipped zero. The subsequent correction belongs to 0.8.59. The live training run confirmed first-hit HP loss on all 21 Lv.90 presets and on the original Lv.100 Summoner, plus 11 accepted support or ground requests. Superbolide changed HP from 84,610 to 42,305. The original job and level returned with no pending restoration. These checks cannot verify every rendered effect.
+
+```text
+18EE0793A57CABDDD78769EA8E0C57409BB91F902900721268ACD4A9A0FB4EB4  Moniqi.Practice.dll
+74F805988378E896D3618BE97C6ECBBBFBB174289D0A2B4FC030B7A83595F1FC  MoniqiConsole.exe
+F0B8E59AC89D83F4E44BD372219C1FAE2B05D26C96C1EED92B192E3590D853AD  Moniqi-Practice-Windows.zip
+```
+
+[DEPRECATED] Local build 0.8.57.0 (`e640adc1-4e99-477b-8336-5ac5a202750a`) was an intermediate installation. It is superseded by the builds above.
+
+#### [DEPRECATED] Shared action feedback, tank protections and field effects (2026-12-16 JST, 0.8.56.0)
+
+**Local installation.** Installed build `e0f703bf-65b0-4eee-a323-ab0fb41d7472`, revision `639330254776910102`. All 20 installed plugin DLLs and 20 distribution files matched the selected package. The game still reported `0.8.54.0` (`0a772dcc-142c-4974-a445-33577267e42a`) in `training`. Both running processes were left intact. Reload the installed plugin and restart the console when idle. `Builds/FieldReview-20261216/manual0856-local/` contains the selected manifest, loaded snapshot, install and distribution receipts, build logs, `dist/` and `before-install/`. [DEPRECATED] `intermediate-dist/` is superseded. No external publication took place.
+
+**Shared combat changes.** Lv.90 and Lv.100 track the action already played for each input. Subsequent matching direct effects use numeric feedback while preserving direct HP settlement and reporting. Separate multi-hit and pet events retain their own handling. The embedded job engine now identifies Assize party healing. The shared targeting path separates hostile and friendly recipients for Assize and Pneuma. Salted Earth ticks evaluate the current occupants of the original area. Its follow-up and Earthly Star detonation use the placed area. Added Living Shadow presentation and pursuit, stationary Bell and Star props and disposable world-space field boundaries. Updated Asylum, Sacred Soil and Bell recipient and trigger handling.
+
+**Protection rules.** Ordinary and periodic damage use the tank protection policy. Superbolide reduces health above half to the rounded-up midpoint, leaves lower health unchanged and blocks eligible damage for ten seconds. Hallowed Ground prevents shield consumption on immune hits. Holmgang retains a one-HP floor. Living Dead tracks lethal entry, healing progress and the remaining protection window. Its healing threshold uses maximum health at entry and nominal healing. Legacy Dragonsong behavior outside the owned model remains simplified.
+
+**Evidence limits.** Regenerated the engine and compiled the plugin and console with zero errors and six and one warnings respectively. No freeze, test filters, regression runs or live combat checks were performed. Native animation count, flytext timing and critical/direct style, remote visibility and tank transitions remain unverified. The field boundaries are rendered overlays. Persistent native effects are incomplete. No release acceptance or all-job coverage is claimed.
+
+**SHA-256**
+
+```text
+0429C5431EDDAA0526855C877701D21C38A7079384175FA059D35A73BC659B22  Moniqi.Practice.dll
+05051A55A4EBE6EC85213F1D73D313ACE4CF0CFE4DC49A5D6CC5FB919C60B0AC  Moniqi.Practice.zip
+2F506EEF92770D6C43637030338A1B1F196535B33EEE8B5816AE76CEA779EF1B  MoniqiConsole.exe
+37F718AB36B469102A348AA0D756E3BF4B2B8CFFC93AB9916C9D833A2D92AB98  Moniqi-Practice-Windows.zip
+3281D5AD81ECDA29984DD00983DD9985C235A3940786696B40FDAA0435590052  Moniqi.Practice-legacy-console.zip
+43811485B795FD96F830833CA6486A315F4B8E43D6ACF28B44F310916803E296  job-engine.js
+```
+
+#### [DEPRECATED] Player hit presentation and scheduling (2026-12-16 JST, 0.8.55.0)
+
+**Local installation.** Installed build `37ce82c1-0529-4990-a2e7-277563a48dc3`, revision `639330223564105429`. All 19 installed plugin DLLs and 20 distribution files matched the new build. The running client was still using 0.8.54.0 during training. The practice session was left intact. The updated console is installed on disk. See `Builds/FieldReview-20261216/manual0855-local/` for `selected.json`, `loaded.json`, `hashes.txt`, build logs, `dist/` and `before-install/`. No external publication took place.
+
+**Changes.** [REMOVED] The local combo impact no longer clears its presentation target. Eligible Lv.90 and Lv.100 local direct attacks acknowledge the release with unchanged target HP when the input completes. Matching impacts keep the recipient and damage flags, suppress a second animation and confirm the resulting HP at the original application time. Specialized composite, pet, ground and three-hit responses retain their own handling. Between 100 ms party batches, batched player and manual network seats can advance on the first frame when their next source event is due. The ordinary batch consumes only the remaining elapsed time. Source timing data, damage formulas and AI choices are unchanged.
+
+**Evidence limits.** The plugin compiled with six warnings and the console with one warning, both with zero errors. No freeze, test filters, regression runs or live combat checks were performed. Native flytext latency, animation count and network presentation remain unmeasured. This development installation does not establish release acceptance.
+
+**SHA-256**
+
+```text
+9CBEB5A0DF0041F9B30493CB9FC4F7D0EFC9565784BC5F52AD52615497A86D97  Moniqi.Practice.dll
+88BEE643C5B50BD49B4F49752D759EA7541924FDEBE9CF9CC8959687FEA66E4D  Moniqi.Practice.zip
+EB952296E7F0C2D3AA4D1B4F0463C848402A67818CE9648AB1F06238D1576A3B  MoniqiConsole.exe
+A22EAC7276728ACC9765DC4090E7D9A51F352B673B9784410FFC8AF7A8002661  Moniqi-Practice-Windows.zip
+D34976F84D5AD0883FD86734F4B356F972EB46488D9677D1940DEDC187562DEF  Moniqi.Practice-legacy-console.zip
+59FEA998CC9B968900442BC306D0E8961CEE8A68761A2D082AF21356BE69A0F0  job-engine.js
+```
+
+#### [DEPRECATED] Manual control and shared room queue (2026-12-16 JST, 0.8.54.0)
+
+**Local installation.** The game loaded build `0a772dcc-142c-4974-a445-33577267e42a`, revision `639330213141109411`, runtime `97a4d65d-7400-46e2-b9c9-39fd87879144` in the inn. The restarted 0.8.54 console showed a connected client. The plugin manager retained its 0.8.31 startup label. All 18 installed DLLs matched the candidate and the console and distribution files matched the local package. See `Builds/FieldReview-20261216/manual0854-local/` for `selected.json`, `loaded.json`, `hashes.txt`, the logs, `dist/` and `before-install/`. No external publication took place.
+
+**Changes.** The local player queue takes priority over new AI requests. The shared queue admits eligible buttons up to 0.5 seconds before unlock and preserves the issued button, skill replacement, actor lifetime and target. A raise binds to one death. Each remote player has a separate queue with pull and ownership checks. A remote cast needs its own completion and can be interrupted before unlock. Both Dragonsong seat types use manual targeting and job admission independently of AI resource reservations. Eden resolves peer casts using the accepted replacement and requires coordinates for ground actions. Player-controlled seats keep player model settings during assistance. The shared target helper separates the selected actor from party effect recipients. Existing AI choices and recommended lineups remain in place.
+
+**Job effects.** Rebuilt the embedded engine with death and revival synchronization. Changes include Monk movement, Dancer finishes without enemies, Warrior weapon-hit recovery and registered shield coexistence, and Gunbreaker shield transfer. The copied Brutal Shell uses the confirmed remaining amount for a separate 30-second shield. This amount and the fallback absorption order remain assumptions. Existing restrictions on adding a healer shield after another shield remain in force.
+
+**Evidence limits.** Development build only. The plugin compiled with six warnings and the console with one warning, both with zero errors. No freeze, test filters, regressions, field runs or combat acceptance were requested for this iteration. Job-by-job and network behavior remain unverified. An earlier 0.8.49 chat message reported a stopped incoming hit because the original recipient or exact shield state was unavailable. The message alone cannot identify the failed condition. Keep that incident open.
+
+**SHA-256**
+
+```text
+56ABE5EB427FECE96489E189B99FE00A80ECD95B81A52234AC8309158194E41B  Moniqi.Practice.dll
+AAC2C1482209963324C77B5A9C240B229F97CD7CD4AD88909F29E16F7798DD5B  Moniqi.Practice.zip
+4EB16AAB650A05CC0188F603D73880A1ADB02A85C8F16ECDADD061B857F5EE5E  MoniqiConsole.exe
+811875A77A6D530A097C11563516580CDDC4E7B0BA5DC4A68BC9130EE6C9A04D  Moniqi-Practice-Windows.zip
+24F343DC395116DEAD2410D8562B73B84B315EC9C312198E2A6CCADDFDE0DD90  Moniqi.Practice-legacy-console.zip
+59FEA998CC9B968900442BC306D0E8961CEE8A68761A2D082AF21356BE69A0F0  job-engine.js
+```
+
+[DEPRECATED] The intermediate `0.8.53.0` build `d7482716-d12a-4581-8bc4-06814d4c19dc`, revision `639330208545794272`, replaced 0.8.52.0 and loaded as runtime `10e81689-4c67-41d2-9183-ffb2b5d51bd5` before the remote queue change. Its previous installation, hashes and runtime receipt are under `Builds/FieldReview-20261216/manual0853-local/`.
+
+#### [DEPRECATED] Shared player combat package (2026-12-16 JST, 0.8.52.0)
+
+Local build `931b2c8a-a28a-436e-bc5c-d81730d75973`, revision `639330180090067754`, is staged in `Builds/FieldReview-20261216/manual0852-local/dist/`. The parent holds `selected.json`, build logs and `before-install/` with the previous local installation. The installer replaced `0.8.51.0` (`95f51a82-cce9-42e1-aab8-0ccf163474ca`) after checking its identity and revision. All 16 installed DLL hashes matched the candidate. Console files and local distribution archives were synchronized. No external publication took place. The paused Eden session still reported `0.8.49.0`, runtime `bf526a5e-4c23-426c-910e-cdc07e0987d2`. The running console was left open at that checkpoint. The later inn reload superseded this installation.
+
+[REMOVED] The Lv.100 player Dragoon AI no longer switches to a separate kit for combat settlement or uses a second weapon clock. It still consults kit timing metadata when selecting actions. Training and Eden use the same Lv.100 player profiles. Dragonsong and synchronized training retain their Lv.90 contracts on the shared job engine. Existing AI rotations and recommended rosters remain unchanged. The shared manual queue retains the accepted button, replacement, sequence and target across short recast waits. Follow-up status mappings include Scholar, Dragoon, Ninja and Dancer. The local adapter defers a due Dragoon swing during a planned hold. Dark Knight can retain a live registered summon target when manual autos stop.
+
+Warrior recovery uses confirmed hits. Nascent Flash grants the linked recipient the additional reduction for the first four seconds of its eight-second link. The 400-potency Stem the Tide shield uses the exact shield ledger. Its application is still declined when another tracked shield is present because combined absorption order is unverified. This package does not establish complete manual coverage across all 21 jobs.
+
+Compilation completed with six plugin warnings, one console warning and zero errors. The package is unfrozen. No test filters, test runs, field pulls or release qualification were performed at the owner's request. Test sources were updated for removed kit APIs and have not been executed. Prior results apply only to the builds identified in their receipts.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Plugin DLL | `E474F690D9285CB1BA48E5915BEF6964A5DC1CD30D3652E00B5AB8204D915201` |
+| Plugin archive | `FA7D24567532FEC212C417677799D279818A605E3AD84228CA440B652602F513` |
+| Console executable | `8EA2643DC5C6A952D4F9977A06DD927AB3D1B547ECBA78B59FAB14CC7BCEE485` |
+| Windows archive | `3229F07AED3E69F77ACE6F78DE129D96F494D345C59933A3315816D6B6F86B8D` |
+
+#### [DEPRECATED] Local manual combat package (2026-12-16 JST, 0.8.50.0)
+
+Build `6f6b4ce7-5c15-491c-a1e9-b25dad2dd84e`, revision `639330150209627745`, is staged under `Builds/FieldReview-20261216/manual0850-local/dist/`. The parent directory holds `selected.json` for the current console release and `before-install/` for rollback. The local installer synchronized all 14 plugin DLLs. The console executable and local package archives were replaced and their hashes checked. No external release was published. At the post-install check the game was running Eden on `0.8.49.0` (build `a3bf65f6-54cb-415b-a6b4-d8735e82ec44`). The active run and existing console process were left undisturbed. Reload the plugin and restart the console after the duty to activate the package.
+
+The 0.8.49 Warrior trace in `war.log` records hits for 16465, 25753 and 3549 before Thrill of Battle. A rejected vital write followed at 19:16:40.409 JST. No subsequent party hits appear in that trace. The new build handles controlled local-player writes without a job override and distinguishes rejection before a write from an uncertain outcome. It retains request identity, button transformation and targets across the manual queue, separates early presentation from hit settlement, and adds 19 tank and two Dragoon status mappings. Other changes cover sprint, hit recovery, mitigation and knockback resistance. AI rotations were left unchanged.
+
+The plugin built with six warnings and the console with one warning, both with zero errors. This local build is unfrozen. No test filters, regression suites or live combat runs were executed for this package at the user's request. Full manual coverage, the precise shield behavior for status 2680 and the reported symptoms across all four tanks remain unverified. Earlier checks apply only to their recorded builds.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Plugin DLL | `46DDA70D4E77655A54D5A541A263E25DB502AB492AACA5A76F1E973A1B84F3EF` |
+| Plugin archive | `ADB165EF31362DB7222FE62FB2A9E46E3E636C322B35277D173BD0D19EA1AEBF` |
+| Console executable | `8DA6F12A3BCAA7910E09589FFBC7493AFF0FEB13B6E09BEF9ACCF90BB9A8758C` |
+| Windows archive | `5AB65123C5A4868CAD7942D807E446606666137D3A17E2D4F778A95D8DDC62B9` |
+
+#### Local manual combat package (2026-12-16 JST, 0.8.49.0)
+
+Build `a3bf65f6-54cb-415b-a6b4-d8735e82ec44`, revision `639330119159510559`, is staged under `Builds/FieldReview-20261216/manual0849-local/dist/`. Use `selected.json` from the parent directory for the current console release. This build supersedes the first local 0.8.49 package. On 2026-12-16 JST the local installer synchronized all 13 plugin directories. The game reloaded this build in the inn as runtime `bf526a5e-4c23-426c-910e-cdc07e0987d2`. The restarted 0.8.49 console reported a connected client. See `loaded.json` and `before-install/` beside `selected.json`.
+
+The shared manual path resolves upgraded and transformed buttons, selects the caster for self actions, queues eligible inputs up to 0.5 seconds before readiness and reports accepted combos before hit settlement. Lv.100 manual Dragoon uses the shared job model and gauge. The dedicated Dragoon kit remains active during AI control.
+
+The plugin and console compiled with zero errors. The local installation is unfrozen. No test filters, regression suites or field runs were executed on this build at the user's request. Earlier checks do not establish per-action coverage for this build.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| `Moniqi.Practice.dll` | `594F572E6F478322A727E61121CE5271E33A0B2252259A5D364075EB535A9A63` |
+| `PracticeConsole/Moniqi.Practice.zip` | `042C6F07A4A183DF334C8D893C80A11E1A827A083F093AAB24D0BA13190D1C5A` |
+| `Moniqi-Practice-Windows.zip` | `7117FD6B1102BF66E939742086E014D2327B11E18E059E60CEA8164279B0B9AF` |
+
+#### Manual recast development checks (2026-12-16 JST)
+
+In `AnoMech-Debug-20261216-182427-1180C9.log.gz` from 0.8.48.0, Eden P1 input 24 for Flood of Shadow (16469) reached the client at 18:24:22.995. The manual path declined it at 18:24:22.997 with `job-not-ready`. The preceding and following hits dealt 8,265 and 8,878. The 27 ms remainder below comes from the reproduction, not a timestamp measurement of the client's cooldown.
+
+[DEPRECATED] Waiting for model readiness before every press does not test a native request accepted around the recast boundary. The shared manual path retains one eligible instant or cast start for up to 0.5 s, requires its matching completion and updates MP after completion. A follow-up source change checks the original resolved key and target again at unlock. That additional check postdates local package `a3bf65f6-54cb-415b-a6b4-d8735e82ec44`.
+
+These are separate, unfrozen development runs under `Builds/FieldReview-20261215/manual0849/`. Hashes identify the result files only. All used `NUnit.NumberOfTestWorkers=0`.
+
+| Result | Filter | Executed | Failed | Skipped | TRX SHA-256 |
+| --- | --- | ---: | ---: | ---: | --- |
+| `red2.trx` | `FullyQualifiedName~ManualRecast` | 3 | 3 | 0 | `7D78FEAFDE7AE5FABB707CCF3FA0F46952CACC1DFF4E13F5F7686E2F7DA02C7A` |
+| `matrix2.trx` | `FullyQualifiedName~ManualRecast` | 45 | 0 | 0 | `5926D4566EBFCC6816E792FFB5296632559898D25A74EF0E48F80D942B4EF009` |
+| `preset2.trx` | `Name~ManualRecast_Training90` | 21 | 0 | 0 | `9C01C77AB49EE81E0B9DA883DF03D48F99B23E0A2A2F60961487D65CCDFF3BAA` |
+
+The initial failures covered 16469 into 16469 or 16470 at 0.973 s and 3617 into 3623 at 2.43 s. The corrected fixture checks two hits and, for consecutive MP spenders without Dark Arts, 10,000 to 7,000 to 4,200 including one 200 MP tick. The other 42 cases in `matrix2` use representative player inputs for each job in Lv.100 training and Eden P1. `preset2` covers Lv.90 training presets with a substitute for native gauge publication. These runs do not verify the later queue guards, AI handover, live hotbar, every action, Dragonsong or any installed binary. The later source separates the dedicated Dragoon AI kit test from the Lv.100 manual job matrix.
+
+#### Local manual test installation (2026-12-16 JST, 0.8.48.0)
+
+The local client loaded build `0179a583-b42a-4402-9360-5aba86a78d0a`, revision `639330086424201638`, runtime `24c1daca-bdad-4e06-939c-fad387d7ad29` after an idle inn reload. The console confirmed the connection. The installer synchronized all 12 practice directories. The plugin manager can retain its startup folder label. Check the runtime build ID. The package and backup are under `Builds/FieldReview-20261215/manual0848-local/` with `selected.json`, `loaded.json` and `before-install/`.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Pre-build source inventory | `F5A908C4B357D78AC6E58A8FEAE867EEA2E83A9704F55AB0FC1E31F483628BCA` |
+| Practice DLL | `1180C93D15678558A5F27E320C6B3805D02794BCFC9DF03E8B805995DBFC96EB` |
+| Practice ZIP | `CBF2739AB686506980B5F90880CE5018D9E9894940056BD15C674B549A09079F` |
+
+Scope is local build, installation, file verification and live connection only. The owner will perform training checks. No new test filters, duty runs, release qualification or external publication. Review Dragoon Life Surge consumption and Drakesbane prerequisites and Sage party barrier callbacks and per-target Holos cleanup separately. Earlier test counts apply only to their respective binaries.
+
+#### Manual targeting and job feedback (2026-12-16 JST)
+
+The shared manual targeting path uses actor positions and hitbox edges for circles, cones and lines. Preserve primary target order and check secondary targets again when a cast completes. Encounter modules still decide target availability and HP gates. Manual Ninja seals retain the adjusted action ID through room and assisted input. Confirm shadow hits per target and credit Ninki once per confirmed attack. Red Mage can spend the three ranged sword actions during Manafication. Scholar can use the transformed Emergency Tactics action during Seraphism. Native charge recovery and job gauges now follow the corresponding simulated resources, including Reaper cleanup at the end of Enshroud. Existing AI rotations and party choices are unchanged.
+
+Both development runs used installed CN data, Release `AnoMech.Tests.dll` and serial `dotnet vstest` with `NUnit.NumberOfTestWorkers=0`. The local receipts are in `Builds/FieldReview-20261215/`. The selections overlap and cover different binaries. Neither run establishes a release freeze, deployment, live HUD behavior or a full-duty clear.
+
+- `manualarea-final.trx` ran 299 tests with 299 passes, zero failures and zero skips. The 79 training combat cases include all 21 jobs with Lv.90 presets, Lv.90 equipment fixtures and Lv.100 inputs, plus focused checks including multi-target hits and movement during a cast. The selection also includes five training numerical checks, 43 shared-job checks and focused room, assisted input and encounter checks. In one simulated eight-seat room the seven guests dealt 40,797 damage in total, matching the host target's HP loss. This does not measure latency on eight devices.
+- `manualarea-clocks.trx` ran 33 tests with 33 passes, zero failures and zero skips after adding the Dark Knight and Machinist summon clocks. The Release build reported 16 warnings and zero errors. The selection covers 27 gauge checks and the six training variants for these two jobs. Count down from successful acceptance in simulation time for Living Shadow (22 seconds) and Automaton Queen (12 seconds). Queen Overdrive closes the timer early. Attack counts, Darkside and Overheat remain independent. The 299 checks predate this change.
+
+SHA-256 by development run
+
+| Artifact | `manualarea-final` | `manualarea-clocks` |
+| --- | --- | --- |
+| `AnoMech.dll` | `3A9376E8072DB709A009D0704D015365878161534DFA551E510F787CD171483F` | `C83E1ECD23E12634C3F0DE2D6CF4EEDE57F8B4A1D42808674433209DCA4CC55C` |
+| `AnoMech.Tests.dll` | `4216EAA2F7F6A61FCB0E40A3D51A904644D3DC9219828A2D513273E7C57518FF` | `B93D0926219001AC354C8E7232765D2D33A49FF03189460F26764C7CA8C764E6` |
+| `AnoMech.Relay.dll` | `B0B32B1C237E560747046D2C61500C19925401709427743471C2A63C79D64CCE` | `B0B32B1C237E560747046D2C61500C19925401709427743471C2A63C79D64CCE` |
+| `Native/JobEngine/Generated/job-engine.js` | `7BEEB4B6015935C47BDBE1465DEB1232D1AD6DEAAB3BBB43F8B48369E1955256` | `EE8CE0CB5061EB39960FE8984E8785277768BAA973A3FECBCD0B04A13557E375` |
+| `Native/JobEngine/Generated/manifest.json` | `2F83456CEE07BB122B56DB0D98FE52F3F016E8F8246A6C6E962062200615E709` | `E62F9E9AF39515D73EBA27A6ED61EFDD31CDF58E112B64BFDB4764DA70004644` |
+
+The clocks build produced Release `Moniqi.JobEngine.dll` with SHA-256 `471B1AAD84A9A3ECE151779EFBFFB814D6E3297807FBB8E3289B99838B3BF9B3`.
+
+Exact `manualarea-final` filter
+
+```text
+FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~CombatSyncedJobTests|FullyQualifiedName~SourceRecastMirror|FullyQualifiedName~SourceJobGauge|FullyQualifiedName~SourceDragoonGaugeMirrorTests|FullyQualifiedName~Mnk100NativeProjectionTests|Name~Bunshin|Name~ManualArea|Name~P1AcceptedNativeSelfAreaInput|Name~P1CometSplash|Name~SelectedGuestInstantAttackDamagesHostTarget|Name~ManualGuestNinja|Name~NinjaMudraAdjusted|Name~UpgradedPlayerEffectsAreRegistered|Name~SelectedHealerGuestRestoresHostHealth|Name~EightClientRoomSettlesEachManualGuestOnce|FullyQualifiedName~DelegatedManualTests|FullyQualifiedName~FruScholarEmergencyTacticsTests|FullyQualifiedName~CombatRedMageActionPolicyTests
+```
+
+Exact `manualarea-clocks` filter
+
+```text
+FullyQualifiedName~SourceJobGaugeResourceTests|Name~ManualTraining100_DRK|Name~ManualTraining90_DRK|Name~ManualTraining100_MCH|Name~ManualTraining90_MCH|Name~ManualEquipment90_DRK|Name~ManualEquipment90_MCH
+```
+
+On the clocks engine, `Tools/JobEngineBuild/tests/bunshin.cjs` passed 36 cases, `reaper-enshroud.cjs` passed 12 and `summon-gauges.cjs` passed four, each with zero failures and zero skips. `action-timing.cjs` checked 63 samples across 21 jobs. `advance-equivalence.cjs` compared optimized and full snapshot serialization across 231 advances and omitted 2,688 redundant rows. `Tools/JobEngineBuild/verify-dsr-ninja-mudra.cjs` passed all four standalone and Dragonsong sequence checks. `Tools/JobEngineBuild/audit-action-graphs.cjs` passed 84 of 84 job and level combinations with zero failures or skips (21 jobs each at Lv.70, 80, 90 and 100). The report `manualarea-clocks-graphs.json` checks registered action references and replacements only. It cannot identify omitted actions or verify their effects.
+
+The separate `Tools/JobEngineBuild/verify-additive-rules.cjs` check stopped on missing historical Monk evidence, starting with `Builds/mnk100-readonly.json`. It remains unverified.
+
+Open items include unregistered actions, live equipment inputs and client hotbar, gauge and shadow presentation. The area shadow delays for actions 2254 and 16488 use the owner action delays of 0.71 and 0.62 seconds after snapshot as provisional values. Both have zero measured shadow samples. The owner still emits the visual effect. Confirm these separately in the client.
+
+#### Shared job assembly (2026-12-16 JST)
+
+`CombatSyncedJob` selects effective statistics, attack and healing channels, pet ownership and versioned job policies. Lv.90 uses synchronized equipment or the selected i605 preset. Lv.100 training and Eden share i735 player gear lookup. The existing Lv.100 Dragoon weapon server owns its combos and gauge. Preserve per-actor random streams, existing rotation plans, fixed recommendations and encounter-specific target checks. Training does not require a raid phase to complete Pictomancer color changes or Machinist Wildfire. The party paths route confirmed Sage barrier breaks back to the caster.
+
+These are development comparisons in `Builds/FieldReview-20261215/`, using Release `AnoMech.Tests.dll`, installed CN data and serial `dotnet vstest` with `NUnit.NumberOfTestWorkers=0`. Test counts overlap. No candidate freeze, deployment, live HUD check, multiplayer timing measurement or full-duty acceptance run was performed.
+
+- `synced-before.trx` ran 633 tests before the assembly change. 626 passed, seven failed and none were skipped. The failures covered two Dark Knight field checks, three Dancer checks, the Usurper mirror cones and a countdown cast.
+- `synced-focus.trx` ran 115 intermediate checks. 113 passed including all 43 new cases, two pre-existing Dark Knight checks failed and none were skipped. SHA-256 for `AnoMech.dll` was `92E38AEF7CA029172FE505F4FAB91FDCE18CDF5B413580C2A1D41B596A07B645` and for `AnoMech.Tests.dll` was `AD650119E7F42A684408C45C01177A066C83CDC0AEEB3560022FAD315EC0D6DC`.
+- `synced-after.trx` ran 676 tests with the same selection after integration. 671 passed, five failed and none were skipped. All 626 previous passes matched by test ID and passed again. All 43 new checks passed. The two Dark Knight field fixtures now explicitly select Lv.100. SHA-256 for `AnoMech.dll` was `4A7723748639BD1593456A2B80BF7E679FA432B4C61436E0610A738140EB0AEA` and for `AnoMech.Tests.dll` was `E7E4DF4C401BF2244CE14FB4C8C06E3CCA6E9E1313C20593788340E2DE0EAF9B`.
+- Three Dancer checks depended on a former default lineup. Select Dancer and the recorded partner as required by each fixture. The Usurper observation now includes the 15-second countdown before the 120-second combat sample. The original assertions remain in place.
+- The remaining countdown failure was a runtime defect. In Eden the attack selector changed the planned cast (25859) into an instant (16535) while the target only admitted casts that land after engagement. Keep the scheduled spell during preparation and apply the existing attack priority once combat starts. The original countdown assertion is unchanged.
+- `synced-fixtures.trx` passed 126 of 126, zero failures and zero skips. This includes 43 shared-job cases, 69 training combat cases, five training numerical cases and nine Eden cases. All seven original failures were checked again by test ID. `synced-policy.trx` separately passed 13 of 13, zero failures and zero skips, covering healer decisions and Dragonsong P1 White Mage and Dragoon actions. Select those partial-class tests by method name. Only these focused selections were rerun after the countdown fix.
+- Both focused selections used the same Release SHA-256 values. `AnoMech.dll` was `B4C2B196659BA0954CD0AA72010EA51AEC0CFDEE1B0FC22766C205EA37957F7A`, `AnoMech.Tests.dll` was `0B2DC4534494970A25C0C843CF1223F414BA68668FF138FC614015C021AA9DA6` and `AnoMech.Relay.dll` was `B0B32B1C237E560747046D2C61500C19925401709427743471C2A63C79D64CCE`.
+
+Exact before and after filter (the new fixture did not exist before the change)
+
+```text
+FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~CombatAttributeProfileTests|FullyQualifiedName~CombatBarrageSettlementTests|FullyQualifiedName~CombatDreamSettlementTests|FullyQualifiedName~CombatAutoSettlementTests|FullyQualifiedName~CombatPetSettlementTests|FullyQualifiedName~CombatSmnPetSettlementTests|FullyQualifiedName~CombatTimedSummonBridgeTests|FullyQualifiedName~CombatJobModelBridgeTests.Barrage|FullyQualifiedName~CombatJobModelBridgeTests.Dream|Name~UnselectedBarrageDoesNotResolveAmbiguousLegacyStatuses|Name~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|Name=EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|Name=UnreadyOutOfOrderSummonerPressIsDeclinedWithoutLatchingPlayerModelFailure|Name~P1AcceptedNativeSelfAreaInput|Name~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~SourceRecastMirrorTests|FullyQualifiedName~CombatJobStateProjectionTests|FullyQualifiedName~CombatBunshinSettlementTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~CombatSourceShieldFeedbackTests|Name=MachinistWildfireDetonatesOnceAfterTheOriginalTenSecondWindow|Name=ManualSageRecoversOneAdderstingWhenAnAllyBarrierIsConfirmedBroken|Name~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~DragoonKitTests|FullyQualifiedName~DragonsongNinjaRotationTests|FullyQualifiedName~FruNinjaBurstTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~FruPandoraBurstTests|FullyQualifiedName~SeatRotationRoutingTests|FullyQualifiedName~FruPartyCombatTests|FullyQualifiedName~DragonsongNpcCadenceTests|FullyQualifiedName~CombatSyncedJobTests
+```
+
+Exact intermediate filter
+
+```text
+FullyQualifiedName~CombatSyncedJobTests|FullyQualifiedName~CombatEncounterPartyDefenseTests|Name~TankStatusFactor|Name~HealerSupportFactor|Name~DragoonNative|Name~LeyLinesFactory|Name~PlayerSupportFactory|Name~BenchmarkPlayerBlackMage90|Name~SaltAndDarknessHitsOnlyInsideTheOriginalField|Name~MachinistWildfireDetonatesOnce|Name~ManualSageRecoversOneAddersting
+```
+
+Exact `synced-fixtures` filter
+
+```text
+FullyQualifiedName~CombatSyncedJobTests|Name~CustomEdenPartyActsAndDancerBindsChosenMember|Name~StandardFinishRefreshKeepsTheSameNinja|Name~CountdownHardcastsHitTheSameOriginal|Name~SaltAndDarknessHitsOnlyInside|(Name~FixedPartySurvivesItsRecordedStageMechanic&Name~Usurper)|Name~CountdownFinishersAndManaficationCombo|FullyQualifiedName~CombatWhiteMageActionPolicyTests|FullyQualifiedName~DragonsongP1UtilityCadenceTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|(Name~FixedPartySurvivesItsRecordedStageMechanic&Name~Fatebreaker)
+```
+
+Exact `synced-policy` filter
+
+```text
+Name~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|Name~HealerDamageSpellReadsItsOwnEffectOnTheChosenTarget|Name~WhiteMageBloomsOnlyTheLastLilyForScheduledMisery|Name~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|Name~P1NpcLucidNeverPreemptsAnOriginalUsableReadyOffensiveGcd|Name~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|Name~P1NpcLucidWeavesOnlyWhileItsFullOriginalLockFits
+```
+
+#### Earlier manual input and numerical checks (2026-12-16 JST)
+
+2026-12-16 JST · Working tree after `0.8.47.0`. No release freeze, deployment or clear run. These checks use the installed CN action data where required and simulated clients. Test-host concurrency was one.
+
+- The Lv.90 Scholar failure occurred when the healing window was projected to `12` and the event-split tick returned `11.999999999999996`. Reconcile only the matching return value within a small rounding bound. Keep the coordinator's existing rejection of real clock reversals and invalid effect payloads. The uninterrupted Scholar sequence exercises healing after barrier consumption.
+- A cancelled request previously reported success on a delayed completion. The shared job model now rejects that completion. Local action handling verifies the action and target before applying a response. The Lv.100 owner previously removed a pending input before validating its identity, so a mismatched response could discard the real one. A changed encounter window still retires an otherwise matching request.
+- The training sample covers one single-target path per standard job and three additional area cases per level. Both levels exercise the four healers and four casters through interruption and retry. Independent weapon swings are accounted for separately. Four tanks exercise combo recovery, gauge or proc spending and damage. GNB also verifies a barrier, PLD an instant Holy Spirit and SCH a barrier followed by incoming damage and another heal.
+- The Lv.90 training harness substitutes the confirmed profile and native synchronization callbacks. The Lv.100 harness uses the shared party model except for the existing Dragoon kit. Projection uses an in-memory gauge. These checks do not certify live hotbar timing, native writes, every action or loadout, multiplayer latency or duty completion.
+- The Lv.100 Dragoon test follows two combo branches, checks Draconian Fire grant and use, accumulates two Firstminds' Focus stacks, spends both on Wyrmwind Thrust and continues the combo. For the other Lv.100 jobs the simulated client checks that the active model reaches the gauge presenter after each sampled input. Neither check measures live display latency.
+
+Development runs used Release `AnoMech.Tests.dll` with `NUnit.NumberOfTestWorkers=0`. The runs overlap. The 284-test run preceded the longer Dragoon and gauge-publication assertions.
+
+1. Shared manual, healing, display and encounter checks passed 284 of 284, with zero failures or skips.
+
+   ```text
+   FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~CombatPartyBuffCoordinatorTests|FullyQualifiedName~CombatNativePartyEffectsTests|FullyQualifiedName~CombatSourceHealingMagicSnapshotTests|FullyQualifiedName~CombatPlayerModelClockTests|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~SourceDragoonGaugeMirrorTests|FullyQualifiedName~PracticeGaugeRestorationTests|FullyQualifiedName~UserActionResponseOwnershipTests|FullyQualifiedName~SourceRecastMirrorTests|FullyQualifiedName~CombatHitSettlementTests|FullyQualifiedName~CombatComboHealingTests|Name=DragoonConfirmsComboOnceBeforeTheActualHit|Name=EarlySourceCastCancellationDoesNotReleaseOrSpendMana|Name=ExistingLateCancelContractRetainsConfirmedInstantAttackAndOnlyOneRecovery|Name~P1AcceptedNativeSelfAreaInput|Name=CommittedPlayerArrowAcceptsAWeaveBeforeImpactOnlyForTheMatchingRequest|Name=PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|Name~ManualJobDamagesTheOriginalBoss|Name~ManualHealerRestoresHealthToTheChosenPartyMember|Name=ConditionalHotbarReplacementCannotBypassSourcePrerequisites
+   ```
+
+2. The expanded training matrix passed all 48 cases. Across the combined run, 130 of 136 passed, six failed and none were skipped. Four Lv.90 Dragoon hit outcomes, one denied hit and one failed confirmation still expected a single response containing the impact. The existing hotbar path sends one immediate combo marker and a separate impact. The revised assertions require the original target, exactly one request acknowledgement, then a single damage or immunity effect without a second acknowledgement. This correction changes only the tests.
+
+   ```text
+   FullyQualifiedName~TrainingPlayerCombatTests|Name~NumericHit_|Name=DeniedDamageDoesNotRollOrPretendToHaveSettledAHit|Name=FailedConfirmationRetainsOneIssuedOutcomeWithoutPublishingAConfirmedHit|Name=AreaRecipientsRollSeparatelyUnderOneConfirmedActionSequence|Name=LifeSurgeGuaranteeAndExpiredPartyBuffUseTheFrozenSourceSnapshot
+   ```
+
+3. The revised numerical checks passed 130 of 130 with zero failures or skips. These include 84 Lv.90 single-hit cases (21 jobs, four outcomes), four admission, confirmation, area and snapshot cases, and 42 calculator exports. The 48 training cases above were unchanged and were excluded from this rerun.
+
+   ```text
+   FullyQualifiedName~CombatAllJobNumericalReferenceTests|Name~NumericHit_|Name=DeniedDamageDoesNotRollOrPretendToHaveSettledAHit|Name=FailedConfirmationRetainsOneIssuedOutcomeWithoutPublishingAConfirmedHit|Name=AreaRecipientsRollSeparatelyUnderOneConfirmedActionSequence|Name=LifeSurgeGuaranteeAndExpiredPartyBuffUseTheFrozenSourceSnapshot
+   ```
+
+`MONIQI_NUMERICAL_REFERENCE_EXPORT` produced 180 synthetic vectors per job and level. Both `Tools/CombatCalibration/compare_all_job_numerics.cjs` and `Tools/CombatCalibration/compare_all_job_numerics.py` reported zero mismatches across 7,560 vectors. The retained XivGear module checks base damage and multipliers. Independent rational arithmetic checks the final amounts for direct, periodic and auto damage. The Lv.90 i605 and unsynced Lv.100 calculator fixtures do not establish the inputs chosen by each live skill, BiS loadout, pet or duty. The retained XivGear bundle warned about a missing parent TypeScript configuration but built and evaluated all 42 profiles. Local logs, filters and vector outputs are under `Builds/FieldReview-20261215/manual-1216-*`.
+
+#### Expanded manual sequences and equipment checks (2026-12-16 JST)
+
+The working tree still follows the `0.8.47.0` freeze. All results below are development checks using the same Release runner and one test host. The groups overlap. Logs and exact filters use the prefix `Builds/FieldReview-20261215/manual-1216-spenders-`.
+
+- The selected Lv.90 solo preset now obtains its weapon from the reviewed i605 equipment table without a party bonus. The configured party path retains its own attribute checks. Bard Barrage uses independent arrows. Selected manual Ninja uses three Dream Within a Dream hits. Summoner, Machinist and Dark Knight use the matching owner equipment for pet damage. Tests reject a changed preset and a mismatched owner.
+- Manual Machinist publishes Reassembled and Wildfire at Lv.90. Early detonation uses the direct Wildfire calculation without waiting for a boss phase. The test checks one non-critical, non-direct detonation through the old expiry, guaranteed Drill outcomes and five overheated shots. Manual Ninja displays Bunshin stacks and removes the status on the fifth eligible attack. Phantom Kamaitachi leaves the stack count unchanged. Independent Bunshin damage remains unselected because the current separate-hit contract excludes area weaponskills.
+- The training matrix contains 24 Lv.90 preset cases, 21 Lv.90 i605 equipment fixtures and 24 Lv.100 cases. The fixtures exercise the player equipment path with composed samples. No live gear capture occurred. Follow-ups cover form, proc and gauge changes, spenders, cast changes, multiple hits and summon sequences. The Lv.90 harness advances active summons in 50 ms frames to deliver attacks before retirement. The observed large-step behavior is a simulation limitation. Pet checks compare formula identity, action counts, targets and HP loss.
+- Healer checks cover Tetragrammaton and Essential Dignity charges by level, Aetherflow and Lustrate, Addersgall, Eukrasia, barrier absorption and Addersting. The Lv.100 party owner now forwards confirmed Sage shield breaks to the original caster in training and Eden. The Lv.90 control adapter already drains its queue and the test now runs that tick. A separate Lv.100 ally check verifies partial consumption, final confirmation and duplicate confirmation. No encounter timing, party selection or AI rotation changed in this pass.
+
+1. `combined2` passed 417 of 417, zero failures and zero skips. This run preceded the expanded healer and final Bunshin assertions and the Lv.100 Sage event wiring.
+
+   ```text
+   FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~CombatAttributeProfileTests|FullyQualifiedName~CombatBarrageSettlementTests|FullyQualifiedName~CombatDreamSettlementTests|FullyQualifiedName~CombatAutoSettlementTests|FullyQualifiedName~CombatPetSettlementTests|FullyQualifiedName~CombatSmnPetSettlementTests|FullyQualifiedName~CombatTimedSummonBridgeTests|FullyQualifiedName~CombatJobModelBridgeTests.Barrage|FullyQualifiedName~CombatJobModelBridgeTests.Dream|Name~UnselectedBarrageDoesNotResolveAmbiguousLegacyStatuses|Name~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|Name=EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|Name=UnreadyOutOfOrderSummonerPressIsDeclinedWithoutLatchingPlayerModelFailure|Name~P1AcceptedNativeSelfAreaInput|Name~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~SourceRecastMirrorTests|FullyQualifiedName~CombatJobStateProjectionTests|FullyQualifiedName~CombatBunshinSettlementTests
+   ```
+
+2. `healers1` passed 12 of 12, zero failures and zero skips, before shield-break assertions.
+
+   ```text
+   Name~ManualTraining90_WHM|Name~ManualTraining90_AST|Name~ManualTraining90_SCH|Name~ManualTraining90_SGE|Name~ManualEquipment90_WHM|Name~ManualEquipment90_AST|Name~ManualEquipment90_SCH|Name~ManualEquipment90_SGE|Name~ManualTraining100_WHM|Name~ManualTraining100_AST|Name~ManualTraining100_SCH|Name~ManualTraining100_SGE
+   ```
+
+3. `shield1` reproduced missing Addersting feedback in three of nine cases. `shield2` passed all three Sage self-shield cases after the changes. `shield3` passed the Lv.100 ally case and four healer recipient cases. Both reruns had zero failures and zero skips.
+
+   `shield1`
+
+   ```text
+   Name~ManualTraining90_SGE|Name~ManualEquipment90_SGE|Name~ManualTraining100_SGE|Name~ManualTraining90_NIN|Name~ManualEquipment90_NIN|Name~ManualTraining100_NIN|Name~ManualTraining90_SCH|Name~ManualEquipment90_SCH|Name~ManualTraining100_SCH
+   ```
+
+   `shield2`
+
+   ```text
+   Name~ManualTraining90_SGE|Name~ManualEquipment90_SGE|Name~ManualTraining100_SGE
+   ```
+
+   `shield3`
+
+   ```text
+   Name~ManualSageRecoversOneAdderstingWhenAnAllyBarrierIsConfirmedBroken|Name~ManualHealerRestoresHealthToTheChosenPartyMember
+   ```
+
+4. `followups1` passed 77 of 77 with zero failures and zero skips after the Lv.100 Sage change. This run covers the 69 training cases, two shield feedback tests, one natural Wildfire detonation, one ally shield case and four recipient healing cases. No new freeze, installation, multiplayer measurement or duty clear was performed.
+
+   ```text
+   FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~CombatSourceShieldFeedbackTests|Name=MachinistWildfireDetonatesOnceAfterTheOriginalTenSecondWindow|Name=ManualSageRecoversOneAdderstingWhenAnAllyBarrierIsConfirmedBroken|Name~ManualHealerRestoresHealthToTheChosenPartyMember
+   ```
+
+### Source lineage and scope
+
+The source baseline was `F:/MoniqiBuilds/FruEnrageMechanicsAndDsrP7Survival20261215-v0813` (3,106 matching files, manifest SHA-256 `078B34AE0B953FF580EF60FD8531AC6FC085898245BB07613D30DDE794C6D946`). Antigravity stopped with errors. That snapshot had five core failures and was never installed in this review. The earlier `DsrP6ToP7ContinuousSurvival20261214-v0813` is [DEPRECATED] as a deployment source. All later numbers below identify independent freezes. This review used the installed 11/25 CN framework `15.0.4.2` and the local console updater. No external release was made. The cached plugin manager label is unreliable after a hot reload. Compare the running build ID, runtime ID and all installed DLL hashes with `Builds/FieldReview-20261215/live*/` before attributing a pull to a candidate.
+
+### Modification summary
+
+- **Shared runtime and evidence**. Made stationary ranged movement an explicit encounter choice and corrected short recovery rechecks. The review runner selects a reproducible party by seed, validates the roster generation and restores the saved party after exiting. The continuous auditor and FRU comparison read consecutive size-rotated diagnostic archives, preserving per-file SHA-256 values. Roster restoration logs are separated from the pull. The initial 0.8.15 DSR A capture included a separate restoration archive and remains historical diagnostic evidence. `py -3 -m unittest discover -s Tools/encounter-validation -p test_continuous_pull.py` passed all 13 tests.
+- **FRU**. Preserved the targetable-window schedule. Removed borrowed burst anchors for replacement jobs. Added ice actor names from CN data (13555, 13556, 9358), frozen untargetable Shiva, Gaia staging and the time-stop presentation. Reuse the transition actors going into Oracle. The visual timing is inferred from local data and dialogue and still needs original footage comparison. Hold moving Dragoon dives during the storm. Advance the opening Blackest Night, add a Scholar fallback and prepare Swiftcast before Medica III. Allow a low-health returning physical ranged player to use Second Wind before the Oracle water stacks. [REMOVED] The provisional 0.8.15 Manaward conflicted with the Scholar barrier.
+- **DSR**. Assign opening defensive cooldowns and P6 plume mitigation to the actual tank seats. Cover physical tank hits in P7, protect nonstandard swap receivers and reserve Dark Knight MP before planned shields. Use the P7 hit timeline to limit duplicate healing and spend Thin Air before exhausting White Mage MP. Changes preserve the original enrage times and boss HP.
+
+### Field protocol and historical diagnosis
+
+Each pull used local 1x combat with invincibility off, a level-synced AI-controlled Dragoon and seven NPCs. Full runs used ordinary entry. Phase starts were separate diagnostic runs. The seeded rosters, raw samples, exit snapshots, recovery receipts and hashes are under `Builds/FieldReview-20261215/live*/`. Job IDs are in seat order.
+
+| Duty | Group | Seed | Jobs |
+| --- | --- | ---: | --- |
+| DSR | A | 81724691 | 19, 32, 24, 28, 22, 39, 23, 25 |
+| DSR | B | 81908431 | 32, 21, 24, 28, 22, 39, 23, 35 |
+| FRU | A | 92008128 | 32, 19, 24, 28, 41, 22, 38, 25 |
+| FRU | C | 1055334 | 32, 19, 24, 28, 30, 22, 31, 25 |
+
+- **0.8.14**. DSR A and B lost the off-tank at about 44 s. DSR A direct P6 lost the Dark Knight to a plume and direct P7 to the fifth Akh Morn hit. FRU A lost the Black Mage to the opening raidwide. Direct ice showed the named crystals, Shiva, Gaia and the time-stop effect, then the Dragoon dived into a storm. The party defeated Pandora on direct entry at 271.31 s with eight survivors.
+- **0.8.15**. DSR A reached the late P5 swap before the Dark Knight died. B lost the Warrior on the third P2 cleave. Direct P6 A killed both dragons and reached P7. The timed diagnostic stopped during P7. Direct P7 A reached the final execution sequence with 1.94% boss HP left. FRU A direct ice survived the storm. Full FRU A reached the Oracle water stacks before losing the Dancer at 129.7 s. C lost the Ninja to the P1 raidwide before the delayed heal landed.
+- **0.8.16**. DSR A lost the Dark Knight to the P2 split sword sequence at 245.8 s elapsed. FRU A survived the Oracle water stacks with 97,135 HP remaining on the Dancer at 131.3 s.
+- **0.8.16 continued**. FRU A lost to Pandora enrage with 396,504 / 48,541,857 HP remaining (0.82%). Presence of Mind and Serpent’s Ire carried long cooldowns into P5. C killed Pandora with all eight alive at 06:25:23 JST. Row 3560 ran with decoded video and audio from 06:25:40 to 06:26:41. The runner ended the session after timeout. `natural_return` alone failed among the 14 automated checks. DSR B lost three to the P1 split attack when Temperance missed its weave. DSR A direct P7 reached execution, ending with 110,497 HP remaining (0.91%).
+- **0.8.17**. DSR A passed P2 after reserving Dark Knight MP and covering the split swords. Confirmed 69,011 player HP after initializing from the confirmed roster. P5’s second Heel killed the Paladin for 105,928 at 823.15 s. A direct P7 ended at 58,063 / 12,178,508 HP (0.48%), with 219,667 at the first execution. FRU A lost the Dragoon to the 罪炎 stack at 74.74 s elapsed. Summon Eos was interrupted with 0.513 s left on the countdown cast. The same cancellation occurred in 0.8.14 A and 0.8.15 C. This pull did not exercise the new P4 end-of-phase cooldown reservation and P5 Assize recovery.
+- **0.8.18 candidate changes**. Start the recorded Eos cast after initial movement and allow an ordinary retry when the pet is absent. Give Temperance an earlier weave, cover the outgoing P5 tank before the second Heel, and use the next P7 impact to schedule nonurgent healing outside multi-hit windows. A local controller-owned full-duty victory can return through the normal leave path after presentation finishes and eight idle seconds. The field runner waits for restoration and allows 120 s for completion.
+- **0.8.18 live**. FRU A survived P1, P2, ice, Oracle and both originals. In continuous ice the three nameplates, the frozen Shiva, Gaia dialogue and scene filter were visible. The camera did not capture Gaia’s body in that pass. Direct ice on 0.8.14 did. This is a local time-magic presentation, with no change to combat speed. All eight reached Paradise Lost. Last eight-alive sample 706,737 HP (1.46%). Final hit accounting left 671,235 HP (1.38%) after the 1,090,421 melee LB. The slower original had 20.04% HP at 144.06 s. Serpent’s Ire and Presence of Mind fired in P4, delaying their P5 uses to approximately 25 s and 30 s. The third Presence landed too late for Glare IV. No P5 acceptance for this run.
+- **0.8.18 DSR**. A survived P1 through P4.5. At 817.0 s (P5 at 144.57 s), Ancient Quaga killed Dragoon, White Mage and Black Mage. Dragoon remained at 35,543 HP for approximately 14 s before taking 43,164. Rapture started 0.45 s before damage and had not resolved. The second Heel remained untested. Direct P7 A entered execution with 238,684 HP on the last eight-survivor sample. Final damage left 25,507 / 12,178,508 (0.21%).
+- **0.8.18 FRU A direct comparison**. All eight defeated Pandora (271.9 s phase clock). At 270 s direct entry had 0.18% remaining versus 1.46% continuous. The direct pull produced three Serpent’s Ire, seven Reawaken and nine Glare IV casts versus two, six and six. This isolates a real entry-dependent difference for this roster. The direct start does not qualify as continuous completion.
+- **0.8.19**. Offline only. Added an optional closer exaflare route for the owned level 90 final plan, preserving the original fallback, RNG and ice routing. Tested the three observed sequences and their mirrored cases. No 0.8.19 field result is claimed.
+- **0.8.20 changes**. Includes the 0.8.19 route. DSR can use one early Medica II after the P5 meteors if at least two members in reach have less than 70% effective HP and the cast can finish safely. FRU evaluates the combined remaining HP and the slower original during the P4 closing window to preserve cooldowns into Pandora. The measured late enrage override remains in force.
+
+- **0.8.20 field**. Verified the loaded build `c9d31fc3-df27-45d6-b354-4a539a9dbfc5` against all nine installed DLLs. Direct P7 A finished at 217.6 s with eight survivors. The first stops for each exaflare were approximately 10.4 yalms from center. At 210 s the boss had 3.45% left versus 5.89% on 0.8.18. Direct entry required runner exit. Continuous DSR A lost the Paladin to Grinnaux’s 25,007 auto at 125.00 s elapsed. It had 24,147 HP before impact. The last Rampart opportunity expired at 95.022 s, immediately before Reprisal. Continuous FRU A reached Fatebreaker enrage without a prior death. Last sample 421,725 HP at 160.85 s. At the last alive sample Dragoon had dealt 3.223 M versus 3.662 M in the longer 0.8.18 phase. These runs did not exercise the new P5 recovery or P4 cooldown budget.
+- **0.8.20 DSR B**. All eight passed the P5 meteors, Ancient Quaga, second Heel and P6. First death at 1,287.59 s (P7 196.6 s). Dark Knight took a 27,060 Akh Morn hit after falling to 2,982 HP. Both invulnerabilities were spent at 08:32:54 during P6. Only Holmgang was available at the final tower. Benison, Protraction and two Adloquiums still went to the protected Warrior. At 180 s the boss had 22.45% HP. This pull establishes a survival failure and does not establish the enrage result.
+- **0.8.20 FRU C**. All eight cleared Pandora at about 270 s (08:57:13 JST), completed the ending movie and returned naturally. Restoration was confirmed. Automatic checks passed 13/14. One `entering` state interrupted 492 `running` samples at 08:51:33.2056033 (803.8648 s, Both 180.99463 s). The runtime ID and duty were unchanged and the clock never reversed. This occurred after fusion started, about nine seconds before the arena effects. The native readiness predicate can return false during a stay. The exact failing input was not logged. Preserve the failed `continuous_run` check. The two bosses had 21.06% and 19.39% left at 144 s, outside the early carry threshold.
+- **0.8.21**. Offline only. For a Paladin main tank the second P1 Rampart window now accounts for the opener's 90 s recovery. The off-tank plan is unchanged.
+- **0.8.22**. Includes 0.8.21. Redirect the final Akh Morn support to the main tank when only the off-tank has invulnerability ready. A Warrior off-tank can use Nascent Flash in that case. Prioritize the exposed tank when the other tank's invulnerability will outlast the next cast. The local updater installed the frozen build on all ten paths. The game reported build `e18b7453-ab45-4453-91d8-fe4aed22f2d7` and runtime `82428239-09f5-4470-a8fa-6ed2c578ef55`.
+- **0.8.22 DSR A**. Eight survived through P5. At 09:18:52.135 JST (898.467 s), the off-tank Dark Knight took 116,866 damage from the first Holy Wing plume at 98,277 HP. Rampart and Shadow Wall were spent on the previous Heel. At 09:18:48.053 it was moving at 33.49 yalms, with 5,200 MP, a ready GCD and available Oblation and Blackest Night. No weaponskill was in reach to create a weave. The main tank survived at 7,302 HP.
+- **0.8.23 candidate**. Allow the assigned plume tank to defend after the preferred time with a ready GCD. Added Oblation for the Dark Knight off-tank. The first freeze `v0823cn` passed 121 bridge and 226 of 227 targeted tests. The fixture expected Oblation when the earlier Rampart was still available. It was never installed. The second freeze separates the ready and previously spent Rampart cases and retains both Blackest Night timings.
+- **0.8.22 FRU A**. All eight survived to Paradise Lost at 09:38:23.289 JST. The last alive sample showed 328,138 HP. The damage ledger including the 1,090,421 limit break leaves 312,737 of 48,541,857 HP (0.64%). At 144.34 s of Both, the originals had 2,484,914 and 2,406,053 HP (40.94% combined). Serpent’s Ire was used at 09:32:11 and then at about 21 s and 143 s of Pandora. White Mage started 54 Glare III casts and landed 49. Two casts started during residual displayed motion, two crossed scheduled wing or line movements and one was too late to land. During the Ice intermission, the local client showed the frozen central Shiva, Gaia and her dialogue, labels above the crystal actors and on the enemy list, the delay line, tint and particles. This visual inspection does not establish frame-by-frame fidelity.
+- **0.8.24 candidate**. Includes the corrected 0.8.23 defense. For managed level 90 Dragonsong combat, keep the MP for Blackest Night at the three final towers, based on the rolled cycle clock. Continue allowing free attacks. In FRU allow an early combined 42% HP budget at the end of Both while retaining the individual caps, narrowing deadline and observed damage fallback. For Pandora NPC Glare III and Broil IV, share the two wing departure clocks with navigation and require a stable displayed position after stopping. The ordinary interruption rules still apply.
+- **0.8.22 DSR B**. At 09:54:09.368 JST (915.03 s), the Warrior off-tank had 83,770 of 98,427 HP before taking 102,661 from the first plume. Bloodwhetting was active. Rampart, Vengeance, Thrill of Battle and Bloodwhetting had been used for the P5 tank swap. At 09:54:06.114 the moving White Mage had a ready GCD, 6,525 MP, Benison and Aquaveil available. Neither scheduled defense was delivered. The Dark Knight main tank survived at 20,179 HP.
+- **0.8.24 verification scope**. Offline bridge and targeted only. Superseded by 0.8.25 before the full suite or installation.
+- **0.8.25**. Permit the assigned White Mage to use Benison and Aquaveil from the preferred plume times even between casts. Keep range and target checks. Allow Scholar to top up an exposed tank before leaving range for the first plume. Add Embolden and Arcane Circle to the level 90 managed final-phase party buff plan. The first freeze had one test expecting Aquaveil at 114.5 s when Benison was still eligible and had priority. The second freeze covers Benison at 114.5 s and Aquaveil at 118 s independently. The failed freeze was never installed.
+- **0.8.25 field identity**. The console updater installed `f21eb06d-e762-4097-aa72-728b28005a48` in eleven locations. The running game reported the same build and runtime `bce11557-b9a5-4737-bb3d-7ab0d9b84170`. The first freeze and both offline intermediate versions were excluded.
+- **0.8.25 DSR B**. P2 Heavenly Heel killed the Dark Knight for 113,536 at 10:15:14.354 JST. Glare III started at 10:15:10.740, 1.122 s into Heel. The Blackest Night and Protraction were applied before the 10:15:13.331 snapshot. Aquaveil was pressed at 10:15:13.079 but status 2708 landed 389 ms after the snapshot. Benison was pressed at 10:15:13.829. This was earlier in the duty than the plume failure. No plume or final tower result for this pull.
+- **0.8.25 FRU A presentation**. Ordinary entry showed frozen Shiva, Gaia on the far side, dialogue, the three distinct overhead crystal names, enemy list labels and the blue time spell during the delay line. This is a client observation, with no claim of identical retail timing.
+- **0.8.25 FRU A combat**. The originals had 36.17% combined HP at 144 s. All eight defeated Pandora by the 270.3 s sample (10:34:46 JST). Serpent’s Ire fired at about 0.3, 121.6 and 242.3 s. Seven Reawaken and nine Glare IV casts were recorded. Of 49 Glare III and 71 Broil IV starts, 48 and 70 landed respectively. The ending completed and the party returned naturally with its configuration restored. 13 of 14 automatic checks passed. One `entering` sample at 10:29:09.2901575 JST, 804.27985 s elapsed, interrupted 500 `running` samples. The runtime, duty and monotonically increasing clock were unchanged. As on 0.8.20 C, `continuous_run` remains failed.
+- **0.8.26 candidate**. Advance the AI White Mage’s Aquaveil and Benison for managed P2 Heavenly Heel to the beginning of the cast and +0.7 s. Keep the previous P5, non-owned, other healer and off-tank timings. The test fixture checks the P2 plan and both fallback paths.
+- **0.8.25 DSR A**. Pure of Heart hit at 10:47:22.047 JST. The Dragoon, Black Mage, Reaper and Bard had 44,762, 37,589, 45,053 and 44,342 HP before taking 46,733, 48,104, 48,652 and 47,135 damage. The Scholar was healing Haurchefant. White Mage began Glare III twice and later used Solace and Misery. On the successful 0.8.22 A pull, Medica II had started 9.15 s before the Pure of Heart snapshot.
+- **0.8.26 field identity and B**. The installed twelve DLLs matched build `6ea62b63-6868-4ca0-8469-d2bf4a836350`, runtime `a358752e-cd57-461c-9bfb-6d172a5c6e41`. Eight survived Heel. At 11:01:36 JST the Bard and Red Mage were at 53,785/68,225 and 43,813/62,077 HP. After two Cure II casts and Rapture the Red Mage had 52,798 HP and died to 53,755 damage at 11:01:48.076. Neither of these two failed recoveries included Medica II.
+- **0.8.27 candidate**. Allow an earlier use of the existing second Medica II reservation on the observed Pure of Heart cast. Require two reachable injured party members below 80% effective HP, time to finish, a stationary AI White Mage, and a current rescue recipient above the critical threshold. Confirmation consumes the same slot. Retain the original schedule otherwise.
+- **0.8.26 DSR A**. Eight reached P5. At 11:16:16.156 JST, Ascalon’s Might required 29,629 damage against the off-tank Dark Knight’s own 24,569 Blackest Night (1178) plus 11,230 Divine Benison (1218). The resolver reported an unknown partial barrier order. The next two hits also failed to resolve. The run was stopped and restored. All eight being alive at this point cannot be counted as a pass.
+- **0.8.27 field identity and B**. Thirteen local DLLs matched build `233d585f-df0a-438e-8fe1-0a4f39956090`, runtime `63179ef3-cd22-4acf-86cd-2ad890486674`. Glare III started 12 ms before the P2 Heel cast. Aquaveil expired in the queue. The Dark Knight survived at 1,331 HP and drew both healers. Bloodwhetting landed 84 ms after the first Might. Benison on the off-tank expired in the queue. The Warrior had 38,132 HP after Excogitation and died to 41,495 damage at 11:24:58.613, 38 ms before Physick landed.
+- **0.8.28 candidate**. For managed P2 with a Warrior off-tank, schedule Bloodwhetting 1.2 s earlier during Strength. Give White Mage 2.6 s for the opening Aquaveil and until +9 s for the Warrior’s Benison. In level 90 numerical Dragonsong resolution only, exhaust the target’s own Blackest Night first when the only other shield is the reviewed Benison profile. Public CN export `BMZb7jkwzvyX6JAq-20/page-001.json.gz` events 738–741 and 791–794 (zero-based) show action 25541 on target 1305 consuming 24,707 of 1178, then 7,783 of 1218 and the remaining 5,322 of 1218 on the next hit. Unreviewed combinations still fail closed. Record native readiness loss once per episode during active owned local play, preserving the original state and audit checks.
+- **0.8.27 DSR A**. Eight passed Pure of Heart. At 11:39:21.304 JST (830.18 s), the same Blackest Night and Benison ledger as on 0.8.26 blocked three consecutive Might hits of 26,666, 29,279 and 34,796. The party returned and the roster was restored.
+- **0.8.28 field identity**. All fourteen installed DLLs matched the frozen package. The same local client loaded `e3001e02-4361-4ada-95ef-011560450bb0`, runtime `1dda4095-43d6-4456-a6b3-9efb0dcb1e66`. The first two runs repeated both DSR seeds from ordinary entry.
+- **0.8.28 DSR B**. All eight survived P2 Heel and Might after Bloodwhetting, Aquaveil and Benison. Medica II started at 11:58:06.118 and resolved at 11:58:08.050 before Pure of Heart. Both plume assignments and the last Akh Morn’s Edge were safe. The Dark Knight used all three planned shields. With 137,669 HP left at 219.54 s, the first execution killed both healers and the main tank at 12:09:22.525. Five finished at 222.53 s and returned normally (12/13 checks). Chain Stratagem came at 68.4 and 203.5 s against Battle Litany at 52.6 and 172.6 s.
+- **0.8.28 DSR A**. At 12:12:18.080 the two knights had 48,094 and 1 HP. Six more direct hits totalled 47,296 before the reset. The White Mage delivered one Assize versus three on 0.8.26 and 0.8.27. The first slot expired at 4.014 s after Presence of Mind. The third expired during successive heals after its last admission saw a ready GCD and 2.144 s left. This pull did not retest the P5 barrier combination.
+- **0.8.29 candidate**. Extend the first Assize deadline to the start of Lucid Dreaming and the third to 95.8 s. Apply the existing last-GCD priority to all three reservations. On an owned level 90 P7 clock, allow a Scholar to use a ready Chain against the actual Dragon-king from 1.4 s before a planned burst through its first four seconds when scheduled group recovery is clear, all live allies exceed half health and there is room to weave or the GCD is ready. Preserve the P5 target and recovery gates. The first build attempt failed compilation before freezing. No installation came from that attempt.
+- **0.8.28 FRU A and C**. Both ordinary runs finished with eight survivors at Pandora 270.1 and 270.0 s, played the ending, returned naturally and restored the roster. Both passed all 14 automated checks. Manual review remains open. Ice again showed the named crystals, frozen center actor, Gaia and the time-magic presentation. At 12:26:22.326 and 12:47:14.250 JST the active readiness diagnostic caught a brief native `load=2 step=1` during fusion, even though the standard samples did not. On both pulls the player stayed near (0,0) until the final placement at (0,14). The earlier 0.8.20 C and 0.8.25 A results remain 13/14.
+- **0.8.30 candidate**. Fusion uses no attack effect to move the local player. Attract alone holds player input and clears navigation. Send a directional push for the locally controlled, unprotected automatic player, using the existing speed and limiting travel to 2.4 seconds. Preserve fallback positioning at 2.9 seconds for errors over 0.2 yalms and preserve the original paths for other players and NPCs. No readiness or evidence rule changed. 0.8.29 was tested offline only.
+- **0.8.30 verification**. `v0830cn` failed the three additional cases because zoning in without preparing a run did not seat the player. `v0830cn2` prepared the run and passed two cases. The long cross-arena test expected at most 12 yalms after 0.6 s while the fake character's quadratic ease-out actually covered 13.385. `v0830cn3` asserts the intermediate position against that curve within 0.05 yalms, checks the final position and exercises fallback correction. Neither earlier freeze was installed.
+- **0.8.30 field identity**. The local updater installed `v0830cn3` into 15 plugin locations, all with the frozen DLL hash. Runtime `b3c7f8f1-ca8f-4a6f-aa75-ed1d33d36077` reported build `8dbfaffa-53ae-4b5c-ab9d-304572dba9c5`.
+- **0.8.30 DSR A and B**. In A the Dark Knight off-tank used Blackest Night at 13:31:51.919. Registration at 13:31:52.514 rejected 11,230 HP of existing Benison. The 101,947 Plume killed the off-tank at 13:31:54.666 with 98,277 HP before the hit. In B the main tank lost two Blackest Nights at 13:36:31.735 (22,818 existing Benison and Galvanize) and 13:36:51.186 (13,476 Benison). Heel killed the Dark Knight at 13:36:54.229 for 109,133. The earlier fix addressed consumption when Blackest Night arrived first. The reverse registration order was still rejected. Both pulls returned to the original formation.
+- **0.8.30 FRU A**. Fatebreaker enraged at 13:40:21.946. Summed applied hits totalled 22,243,464 of 22,289,071, a 45,607 shortfall (0.205%). The last sampled boss HP preceded the final hits. At 13:40:04.122 the movement log interrupted Flare Star with 1.074 s remaining during the fire tower approach and knockback. Triplecast came after the interruption. On 0.8.28 A the same caster delivered the late Fire III and Despair by 160.3 s. On 0.8.30 A neither landed. The difference in Black Mage damage alone was 114,855. This comparison does not isolate all changes between builds.
+- **0.8.31 candidate**. Allow the reviewed existing shield combinations when registering the target's own Blackest Night in managed level 90 Dragonsong. Require exact per-shield accounting, unique sources and the original level and ownership checks. Absorb 1178 before 1218, 1917 or 1918 and then 297. Local public exports include `2Z1pFWzmDcfwQ3LV-3` at 1189931, `t81byMvQwKdRkX3P-4` at 12666761 and `2RhT1P6F4qrXbNHJ-14` at 7826891 and 8442855. Prioritize the last P1 Assize within 4.2 s of expiry after A's missed reservation with a ready GCD and 3.908 s left. The first two windows are unchanged.
+
+### Regression attribution and controls
+
+The 958 C# files under `Native/Runtime/AnoMech/` matched between the `ZeroSetupRelease` and `ConsoleUiRedesign` manifests. Commit `d9e76946` changes console UI and documentation. Later snapshots include combat and encounter revisions, including party timing, player input, phase entry, positioning and action policy. Comparing successive manifests is useful for locating changes. It cannot identify a single causal commit. The exact-zero precondition for level 90 Blackest Night already existed in `298fa679`. The 2026-11-25 three-clear DSR reference roster did not contain a Dark Knight. The 0.8.18 direct and continuous Pandora observations used the same release and roster but reached the final phase with different available resources. No historical binary was installed for a rollback comparison.
+
+### Additional field and regression evidence
+
+- **0.8.30 FRU C**. From ordinary entry all eight defeated Pandora at 270.0 s at 14:00:01 JST. The ending played, the party returned naturally and entry settings and formation were restored. All 14 automatic checks passed. No active readiness loss was logged during fusion. This pull does not cover the earlier A failure.
+- **0.8.31 field identity**. Verified 16 matching installed DLLs after the console update. The game loaded `efb131b4-1247-46d5-8a7b-76b70ddfd398` in runtime `b597533a-35a3-49de-a706-ddffc7fd2611`. `dsr-full-reference` uses the documented 2026-11-25 DSR composition (21, 19, 24, 28, 22, 34, 23, 25) and encounter seed 2026. The distinct roster selector 2411 reproduces those seats. This checks the old composition against the new build, without rolling back the client.
+- **0.8.32 candidate**. The P1 tower helper exposes the remaining cast time of the active fire follow-up 40130. Only the automatic Black Mage NPC in this scenario uses it to constrain the next hardcast and plan an instant weave. The fire helper must be active and casting. Ending the cast, switching sequence or leaving clears the constraint. Neither the boss timeline nor the action potency changes.
+- **0.8.31 DSR reference, P5**. At 14:19:27.242 the impact snapshot found meteor `4000FE2D` alive at 6,124 HP. It had gone from 24,341 HP at 14:19:19.682 to its next hit only at 14:19:26.127. Scholar killed `4000FE0B` at 14:19:24.511. White Mage and Black Mage lost 25859 and 3577 to that dead target at 14:19:24.841 and 14:19:24.967. Samurai and Bard finished the last meteor 438 ms after the snapshot. Effective meteor hits by seat before impact were 28,452 / 71,273 / 174,041 / 53,303 / 89,524 / 51,948 / 50,589 / 109,425, plus 300,905 from the Bard LB across three meteors. These sum to 929,460 of 935,584. All seven bots dealt damage. The player Dragoon never hit the last meteor. The hit trace cannot verify visible animation playback.
+- **0.8.31 DSR A and B**. A cleared meteors but spent Hallowed Ground in P5 at 14:32:20.767, then received a cooldown rejection at 14:36:49.386. Cauterize killed the Paladin for 172,863 at P6 154.86 s. Living Dead worked for the other tank. B lost the Red Mage at (7.2, -2.8) after the first P1 Slash snapshot at 14:38:26.687. The character had 34,518 HP after Medica against 34,690 damage. Lilybell preceded Glare. Assize and Indomitability landed after death. Both runs used ordinary entry. The three .31 runs ended and the original formation was restored.
+- **0.8.33 changes**. In the final five seconds of the P5 meteor check the caster and regen healer account for the physical ranged flank and nearby melee coverage. Keep the LB and ordinary delayed damage eligibility. No hits are reassigned after release. The console shows `推荐` and previews the selected composition with the existing seat and lock constraints. The older DSR samples cleared three times on November 25. They do not certify this package. FRU C completed on .28 and .30. [REMOVED] The post-clear 3560 player and its private audio path have been retired. Victory, death, completion and the normal controller-owned idle return remain. Independent stages retain their exit rules.
+- **0.8.34 DSR changes**. In owned P5 continuing into P6, an automatic Paladin holding the boss with an automatic Dark Knight partner uses two ordinary swaps. Rampart starts early enough to recover for the second sequence. Save the major cooldowns for that sequence and both invulnerabilities for P6 even if the short cooldown is rejected. On P1 the second Assize can precede the first Slash when a living non-tank within 15 yalms is below 60% effective HP. Otherwise the original 45.4–48 s recovery window applies. No potency, HP or enrage adjustments.
+- **0.8.34 FRU presentation**. The .30 C capture (`live0830/fru-full-c/decoded.log`) recorded the start of 40232 at 13:54:21.447, the early 20099 change at +13.178 s, map 0x2F at +29.016 s, recovery at +67.24 s and the pull at +67.46 s. The revised sequence starts tracks 4578, 4573 and 4561 together once the final actor exists. It keeps the two prior actors for the fusion and reuses the hidden, untargetable incoming actor at combat handoff. Restart cancels pending cues. The local `m0914/show/mon_sp001.tmb` has 1,950 frames at 30 Hz. The music cue at frame 1,320 (44 s) and arena change at frame 1,745 (58.17 s) are inferred from the available track and camera evidence. The exact BGM command and subtitle timing remain unconfirmed. Recovery and combat are scheduled at 67.24 and 67.44 s. Direct entry and peer synchronization use the shared 23.44 s music offset. Verify in the game on both entry paths.
+- **0.8.34 party and names**. The console explains recommended AI jobs and the default formation. The same recommendation fills the first eligible eight-player run and the preview while honoring the player seat, locked seats, saved choices and explicit solo practice. Short job names replace the suffixed NPC names. Product branding is unchanged. While a local practice alias is applied, the nameplate omits the free company tag. No account data is changed.
+- **0.8.34 meter and multiplayer**. The ACT practice overlay retains the pull clock and cumulative damage across phase changes. The encounter still reads a separate per-phase value for targeting. LB damage has its own row and counts once. A fresh run resets the totals. In combat rooms the peer uses its own seat for YOU and party identity, receives personal cues and reconstructs the host's ordered cast, target and effect events with local IDs. This works when the host has no overlay request. Each participant still needs a local ACT connection and the configured overlays. The host keeps control of the run.
+- **0.8.34 countdown**. Accept the first valid scheduled pull time even if it becomes available after the first clock update. Keep that deadline stable across network jitter. On an opening countdown, play local UI cue 3 at 15, 10 and 5 through 1 seconds and cue 1 at the start. The last five seconds are enlarged. Avoid replaying missed ticks. Exact audio parity with the retail countdown is unverified.
+
+### Verification scope and deployment (2026-12-15 JST)
+
+The pre-freeze combined check passed 148 of 157. The nine failures were P4 direct-entry tests which counted the opening 15 seconds as combat. The corrected fixture waits for the pull and retained its mechanic assertions. The fixture rerun passed 11 of 11. An obsolete test import stopped `v0834cn` before freeze. Discard that intermediate output. The first freeze `v0834cn2` passed the shared core, bridge and targeted tests but failed one of 38 additional FRU checks. The Dragoon and Dancer fixture inherited a Machinist from the new defaults, so there was no Dancer to apply Closed Position. Explicitly selecting job 38 in this fixture restored the original partner, burst and Esprit assertions. Its isolated rerun passed. [DEPRECATED] Do not install `v0834cn2`. Only `v0834cn3` is the final 0.8.34 candidate.
+
+`v0834cn3/console-check.log` records three offline formation previews and a peer meter replay from P4 to P5. The fixture reached 42,000 total damage including 7,000 LB, with 25,000 personal damage over 125 s for 200.00 DPS. `v0834cn3/replay.log` exercises the embedded cactbot extension with a stub overlay host, including identity, deduplication, pause, restart, delayed prior events and teardown. These do not establish live two-client operation or audible playback. The last verified installed version remains 0.8.31.0. Desktop interaction was interrupted. No 0.8.32 or later package was installed or published in this review. Fresh full-duty evidence, visual and sound checks and a second live client are outstanding for 0.8.34.
+
+The final `v0834cn3` freeze passed all five invocations with zero failures and zero skips. The five suites overlap. The 3,109 source entries differed from `v0834cn2` only in `FruNonDefaultJobsAndMechanicsRegressionTests.cs`. After verification, rechecked the source inventory, the outer archive, its console and nested plugin archive, both runtime DLLs and both test assemblies. [DEPRECATED] The 0.8.34 candidate is retained as the source comparison for 0.8.35 only.
+
+### Eden center ice (2026-12-15 JST, 0.8.35)
+
+The pre-edit inventory matched the final 0.8.34 freeze except for its post-test handoff. P2 previously retired the original and created a new 17823 with its default ice model 4374. The original now passes to the ice sequence and then the Oracle dialogue. It stops following, loses its target and leaves the enemy list. The Veil alone owns the center damage target. Light Rampant avoids reapplying the same transformation twice. Direct ice and Oracle entries start in light model 4375, model state 4, with status 2273 parameter 546. Only the ice entry freezes the actor.
+
+[REMOVED] The 19 s crystal spawn no longer swaps slots 24 and 25. Frost at 2.31 s shows both. The local CN scene places `sgvf_n4gw_b3561` at the center and `sgbg_n4gw_a3_ice01` two units south. Both hide tracks for the latter end hidden. The candidate breaks slot 25 once at 1,256,902 cumulative accepted damage while the Veil is alive. This matches the existing Icecrusher amount for 2,513,805 maximum HP. Slot 24 and status 1150 stay until the Veil falls. A killing hit skips a redundant intermediate change. Restart cancels pending work. Direct Oracle does not send an ice break. No changes to the combat clock, job policies or HP contract.
+
+`v0835cn/party-ice.csv` covers 12 earlier local runs with a logged Veil spawn and Gaia cast. In 11, logged party damage reached 1,256,902 before the nominal cast plus 2 s impact. In `live0828/fru-full-a`, the party had dealt 1,126,657 at that point. Waiting for a surviving target after Gaia's hit would usually omit the partial break. The half-damage trigger and the choice of visible layers remain an inference. These logs cannot establish retail timing, geometry or the amount of ice visible on screen.
+
+The focused pre-freeze run passed 9 of 9. The tests use protected seats with controlled damage to distinguish actor continuity, both damage orders, an early kill, a lost dark crystal, a restart during the swing, and direct Oracle entry. The initial restart fixture used a 20 s limit for a 33.6 s Oracle preparation and the initial boundary check sampled before queued damage delivery. The corrected tests use the explicit preparation duration and process one frame per hit.
+
+`v0835cn/console-check.log` and `v0835cn/replay.log` record offline formation previews, peer ACT totals through P4 to P5, and the cactbot replay using the script extracted from the packaged console. The installed plugin inventory still contained 16 copies matching the frozen 0.8.31 DLL. Desktop control was stopped earlier. No 0.8.35 install or publication occurred. Visual review, live multiplayer, audible cues and ordinary full runs remain outstanding.
+
+All five 0.8.35 invocations passed without failures or skips. Build `0e3fb5a0-7054-44e2-8642-aeb645b939b4` is retained as the previous ice presentation checkpoint.
+
+### Multiplayer lobby and personal AI (2026-12-15 JST, 0.8.36)
+
+The host can select a listed duty or phase before starting. The lobby publishes that choice immediately and resets stale phase settings. Switching to Eden clears temporary job choices. Members follow the host's selection. Every participant can opt in to AI for their own seat before the start check. The choice defaults to off, survives a retry in the same room and clears on exit. Manual participants keep movement and combat input. Dragonsong mechanics practice only delegates movement.
+
+Combat uses the host's local player path for a consenting host. A delegated guest keeps their name, role and job on the host simulation. The guest follows positions for the active pull, receives their own contribution to the meter and suppresses duplicate upstream inputs. Use the same build on every client. No duty scripts or job rules changed from the 0.8.35 freeze.
+
+The focused pre-freeze run passed 15/15 with zero failures or skips using `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~ProjectRoomDutyTests`. Simulated lobbies covered a Dragonsong P5 to Eden change, agreement on guest damage, start restrictions, and mixed manual and delegated seats in both Dragonsong modes. These short tests use protected seats. `v0836cn/console-check.log` records the offline host and guest control checks, formation previews and synthetic peer ACT totals across P4 and P5. `v0836cn/replay.log` covers the embedded cactbot replay.
+
+Frozen results were `fusion` 174/174, `bridge` 127/127, `targeted` 527/527, `results-core` 552/552, `fru` 42/42. All had zero failures and skips. Filters overlap. The Windows archive, its console and nested plugin, relay, frozen test hosts and source manifest matched the recorded hashes. The handoff update follows the freeze and is outside its coverage.
+
+Build `dc233f50-b815-4c24-b798-5df0edca89da` remains the local 0.8.36 lobby and personal AI checkpoint.
+
+### Manual combat and striking dummies (2026-12-15 JST, 0.8.37)
+
+**Observed on installed 0.8.31.0**. Five local single-dummy starts between 19:42:55 and 19:46:56 showed manual input from SGE, GNB, DRK, PLD and NIN, no active numerical engine and no combat settlements. The Dragonsong P1 host session showed both declined requests and successful SGE actions, including Dosis III for 10,115 at 19:42:03, periodic damage and area damage. The log also flagged effects for upgraded actions. A host warning alone does not establish a failed damage event. The trace did not establish the outcome of manual AST casts in the field.
+
+**Changes from 0.8.36**. Default Lv.100 dummy practice binds the i735 player model or dragoon kit without Eden NPC decisions or HP sync. Selected profiles bind the client model and its numerical support path. A stationary dummy run used to complete when scheduled events ran out, stopping the model clock. Owned practice now remains running, checks readiness on start and retry, uses adjusted actions where appropriate and retains settlements. Unowned scenarios keep their previous completion behavior. The Lv.90 path covers direct and periodic healing, defenses, barriers and self-centered attacks. Room simulation resolves self-centered attacks at the guest and applies the support profiles. Effect playback also recognizes registered job actions with a game action row. Unknown IDs remain rejected.
+
+**Focused checks**. The last combined pre-freeze invocation passed 34/34 with zero failures and skips using `FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SelectedGuestInstantAttackDamagesHostTarget|FullyQualifiedName~SelectedHealerGuestRestoresHostHealth|FullyQualifiedName~UpgradedPlayerEffectsAreRegistered`. The two earlier 26-case runs covered overlapping subsets. Simulated clients checked HP changes, action effects and defensive statuses in both level brackets, Lv.100 combos and restart, and guest attacks and healing on a Dragonsong host. The selected Lv.90 fixture substitutes the native profile and gauge binding. These tests do not cover every skill or the live native input path. `v0837cn/console-check.log` and `v0837cn/replay.log` record offline checks of the console, room controls, peer ACT totals and embedded cactbot script.
+
+**Frozen checks**. `fusion` 206/206, `bridge` 127/127, `targeted` 559/559, `results-core` 552/552, `fru` 42/42. All five invocations had zero failures and skips. Filters overlap. The archive, nested plugin, relay, console, test assemblies and manifest matched the recorded hashes. The subsequent handoff update is outside the freeze.
+
+[DEPRECATED] Both clients subsequently ran 0.8.37.0. The following checkpoint supersedes its installation instructions.
+
+### Multiplayer combat and job assignments (2026-12-15 JST, 0.8.39)
+
+**Failure isolation**. The two 0.8.37 Eden starts were declined because the Scholar was level 90. Dragonsong started with both clients under AI control. The host Ninja issued 28 inputs over 28 seconds. Both knights took damage from the Scholar's area attacks, but the room missed the shield opener. The recorder also failed to forward native effect ownership. The Paladin used Hallowed Ground, received no status 82 and died to Holy Shield Bash. The uninstalled 0.8.38 diagnostic separately reproduced zero inputs on Eden's swapped NIN/RPR and PLD/DRK pairs. The roster allowed the swaps while the rotation required the original job at each seat.
+
+**Changes**. Route Eden preparation and combat by actual job while keeping physical assignments for mechanics. Forward effect ownership and vital writes through the recording transport. Enable the selected Dragonsong P1 preparation path for assisted shield healers in host rooms. Respect manual seats, require real shields, avoid redundant emergency casts after confirmed Benediction and allow the shifted second and third Energy Drain windows. Report room start failures to both clients. No potency or permanent account changes.
+
+**Diagnostics**. `Builds/FieldReview-20261215/v0839cn/matrix.log` records non-auto damage for all 21 level 90 policies in a 30-second model probe with instant input confirmation. Twenty level 100 jobs and four additional swaps exercised the simulated Eden opening with all eight seats dealing non-auto damage. Dragoon uses its own kit and separate core tests. The swapped Ninja and Paladin issued 31 and 22 inputs respectively. Console preview and offline embedded cactbot replay passed. These checks do not measure sustained damage or native input latency.
+
+**Two live clients**. Both loaded build `78ed55d6-a722-411c-9789-2785f698464a`. The 22:42 Dragonsong P1 pull recorded eight 19,566 barriers before combat, three Energy Drains, healing and mitigation, status 82 and 98,277/98,277 HP after Holy Shield Bash. Every seat dealt damage. The host Ninja used at least 50 inputs before dying to the second Shining Blade. At 63.8 seconds the other seven had reached (5,0) while the host was at (1.7,-0.6). Some frames exceeded 0.28 seconds. No full clear, live level 100 party, enrage margin or live ACT/cactbot result is claimed. The handoff entry is outside the source freeze.
+
+### Continuous starts, local input and peer job decisions (2026-12-15 JST, 0.8.40)
+
+**Changes**. Catch up the manual action clock on input, publish the level 90 Dragoon combo on confirmation, suppress stale queued input numbers and protect a delegated player's manual command. Apply the three measured Dragonsong prison hits (25313, 25369, 25316), start the second Shining Blade route earlier, interpolate ordinary assisted movement and remove the countdown panel background. The console and loaded plugin matched the frozen build. The installed legacy directory label does not identify the loaded assembly.
+
+**Room scope**. Assisted guests compute available job buttons from their private simulation stream. The host validates the current resources, filters combat queries and still runs authoritative job clocks and effects. Idle manual clocks combine safe intervals until the next event or input. The eight-seat simulation coalesced 148 advances and recorded positive damage from seven guests. Console room preview and local ACT and cactbot replay passed. This is not an eight-PC frame-time result.
+
+**Field evidence**. `Builds/FieldReview-20261215/v0840cn/` contains the native countdown image and two ordinary seed 4025 starts. Dragonsong cleared the second Shining Blade but three players died to separate Heavensflame hits at 104.469 s. The Sage spent healing resources early and missed both Kerachole slots. Eden reached Absolute Zero with no prior deaths. Its last living sample was 5,076,024 HP, 45,778 above the allowed 5,030,246. The enrage wiped all eight at 364.053 s. Both sessions returned and restored the formation. Neither run met continuous acceptance. No release approval is implied. This entry is outside the frozen source inventory.
+
+### Continuous duty and peer rehearsal (2026-12-16 JST, 0.8.41)
+
+The local console and five plugin copies matched the frozen build. The loaded instance was `f235d1b7-0896-4a5b-b532-cc07eb4b129e` on process 18864. Verification evidence is under `Builds/FieldReview-20261215/v0841cn/`. This checkpoint supersedes 0.8.40 for local rehearsal only.
+
+- Eden checks the Usurper body below 20% to reserve fresh offensive cooldowns, drugs and offensive LB until the crystal phase. Basic attacks, committed sequences and defensive actions remain available. The controlled dragoon prioritizes GCDs and movement recovery. Dragonsong reserves sage resources for the Skyblind sequence and protects the scholar cast before grouping. Job lookup indexes and restricted priority lists reduce repeated queries.
+- Peer clients replay private ordered job inputs locally for gauges, cooldowns and assist choices. Host validation, shared state and authoritative settlement remain. Room aliases, ready locks, local clocks, restart seating and rejected inputs were revised. In-game room panels were removed. Console preview and peer replay covered recommended composition, duty switching, assist selection and local ACT continuity across P4/P5. Eight physical clients remain unverified.
+- `fru-full-a` (4025) finished from P1 at 1153.2932s with zero deaths or recorded faults and all 14 automated checks passing. Return and settings restoration passed. Body HP went from 5190015 to 4745715 of 25151231 and finished at 4568671. This was a short hold. MCH 24505800, DRG 23192428 and NIN 23114875. The desired top two melee ranks were not demonstrated. Sampled advancing frames had a median of 35.3 per second and p95 of per-second worst frames of 88 ms during concurrent regression. Manual audiovisual and performance review remains open, so the run is not release acceptance.
+- `dsr-full-a` (4025) stopped at 101.058075s. A 1855 hit met Holos 3365 and Divine Benison 1218 with no reviewed partial absorption order. `dsr-full-reference` (2411) survived the earlier wing failure, then lost six party members to Pure of Heart at 172.84616s. Neither qualifies for release. Further field evidence belongs to its own candidate.
+
+### Continuous duty and peer rehearsal (2026-12-16 JST, 0.8.42)
+
+The console and all six local installation copies matched the frozen package. The running plugin reported build `8e00cdc4-4f19-47a5-8037-bb4dd86757e9` and instance `47bf042a-8f39-49c8-b342-ec6710917bcb` on process 18864. Evidence is in `Builds/FieldReview-20261215/v0842cn/`. This is a local rehearsal, with no external publication.
+
+- **Additional 0.8.41 field evidence**. `v0841cn/fru-full-reference` (2411, DRK PLD WHM SCH SAM DRG BRD BLM) reached the crystal phase after crossing 20% on the Usurper and reached Pandora without a death. Paradise Lost killed all eight at 1141.0721s. The last pre-enrage snapshot at 1140.2347s had 589191 of 48541857 HP. The final damage tally left 542187 HP (1.117%). DRG used two Litany windows. BRD delayed its first P5 Battle Voice and Radiant Finale about 96s and 107s beyond readiness. The LB3 already landed. This failure belongs to the previous build.
+- **Shared combat**. The selected level 90 Dragonsong contract consumes Divine Benison before Holosakos for the exact two layers. Public export `xVPK8gR21qap63Ff-6`, target 8 at 1436956 and 1438780, establishes relative order with Eukrasian Prognosis present. The clock for Eden auto-attacks starts monotonically after preparation. The auto-numeric and numeric-timing suites passed 47 and 12 cases respectively. The short MCH replay removed two backfilled autos and does not explain the entire damage ranking.
+- **Duty plans**. Eden dragoon retains Life Surge across the fire tower knockback and prioritizes finisher resources when P1 is about to end. Dragonsong prison recovery uses remaining cast time for mitigation and healing. `dsr-full-a` (4025) passed the previous 101s blocker and stopped at 138.99599s on a 17880 incoming hit against Brutal Shell 3727 and Shake It Off 14741. No death preceded the stop. The ordering for this pair requires a separate change.
+- **Multiplayer**. The eight-seat simulation covered three assisted and four manual peers plus host, private inputs, local job state, countdown, ACT and markers. Console preview and replay covered duty control, assistance selection and cross-phase local ACT/cactbot events. Physical multi-PC latency, packet loss and presentation parity remain open.
+- **Dragonsong reference pull in progress at handoff**. `v0842cn/dsr-full-reference` (2411, WAR PLD WHM SCH DRG SAM BRD BLM) survived the earlier prison failure and cleared both dragons. At 1093.348s all eight were alive in the final phase. All four meteor targets went from 116948 HP to zero between 02:50:17.275 and 02:50:29.088 JST, with 50 positive applied deltas totalling 467792. In roster order the hit counts were 1, 13, 8, 4, 3, 10, 8 and 3. The final outcome requires separate confirmation.
+
+### Continuous duty and peer rehearsal (2026-12-16 JST, 0.8.43)
+
+The local evidence directory is `Builds/FieldReview-20261215/v0843cn/`. This candidate has no external publication or 1.0 acceptance.
+
+- **Previous Dragonsong result**. The 0.8.42 reference pull (2411) finished the duty and returned with entry settings restored, no boundary issue and no settlement fault. The first Morn Afah tower killed the shield healer, regen healer and off-tank at 02:58:52.020–.038 JST. The lethal hit on the boss landed at 02:58:52.317. Three filled execution towers sacrifice their occupants by design. Twelve of thirteen automatic requirements passed. Full survival and presentation remain open. Measured from the main log, active job-engine windows had a median of 39 frames/s and a 95th percentile worst frame of 135 ms under concurrent verification load.
+- **Shared combat**. The selected Dragonsong 90 contract permits Brutal Shell (1898) on the caster and Shake It Off (1457) in either order. Consume Brutal Shell first and carry remaining Shake It Off across receipts. `KhP3V2qRFDYfHZN8-4` at 686732 and `cXFZCvJL3j8KYM4n-33` at 55210390 show relative order in observed stacks. A 17880 hit into 3727 plus 14741 leaves 588. Other combinations retain their prior gates.
+- **Eden**. Use joint health, time and survival to decide whether BRD, WHM and DRG can carry burst to Pandora. Release the hold on insufficient margin. Anchor the final burst windows to scheduled Chain Stratagem when a scholar occupies the shield seat. Respect native cooldowns and healing priority. DRG uses recast-bound retries, a melee opener when already closing, and a final Wyrmwind check against release time. No HP, potency or enrage change.
+- **Local performance**. Cache static action descriptions per eligible job session. Compare all 21 jobs at levels 90 and 100 with repeated advances and DRG opener. The 630 queries and 32040 rows produced the same SHA-256 `FD5AD422AE5E89B7AE661F6DBFF4F7EDF33EF9017E5949CFFD578131A31C158C`. Auto-numeric passed 47 and numeric-timing passed 12. In an alternating embedded engine microbenchmark after one warmup batch per version, four batches of 112 full queries for the eight level 90 jobs took median 1163.5 ms (0.8.42) and 648.5 ms (0.8.43). These are local full-catalog timings, with no direct FPS or network interpretation.
+- **Multiplayer**. Reuse encoded seat input, validate reply age against transmission time and invalidate stale answers on replay or disconnect. Separate host and peer priority caches. Host still advances authoritative job state, validates actions and settles shared effects. Console preview and timeline replay covered duty selection, guest assistance, start lock, local ACT through P4/P5 and cactbot markers. Eight independent physical machines remain unverified.
+- **Verification history**. The first expanded target run passed 437 of 439, with two preparation assertions using a superseded roster or including the opening countdown in the combat clock. Corrected the tests against the recommended formation and actual combat start, retaining the damage and survival checks. Preserved the original evidence under `initial-targeted`, `initial-bridge` and `initial-verification`. Re-froze only the two test sources and the runtime test assembly, checked all remaining source and distribution identities, and repeated verification.
+- **Installed and exercised on December 16**. Bound plugin build `459e28b2-8006-4dfe-92c1-6dcd57ecb61f` (revision `639329542739856816`) on the local client. Rechecked the frozen contents after the successful verification. Eden 2411 from pull at 1x without invincibility crossed from 20.36% to 19.17% in P2 and killed the ice 1.981 s before the cast completed. All eight survived to Pandora enrage at 1142.22 s, 10/14 checks. At 03:48:37.742 following Caustic Bite, a missing over-time potency in the bard engine halted further bard damage at 15,171,321. This run failed. Dragonsong 4025 began on the same build and is pending review. No release acceptance.
+
+### Continuous duty and peer rehearsal (2026-12-16 JST, 0.8.44)
+
+The local evidence directory is `Builds/FieldReview-20261215/v0844cn/`. Only the matching console and plugin form this candidate. No external release or 1.0 sign-off.
+
+#### Previous field observations (0.8.43)
+
+- Dragonsong 2411 cleared from P1 on the installed client at 1x with invincibility off. All 13 automatic checks passed, including eight living seats throughout, natural return, restored settings, no settlement fault and no arena violation. The last active snapshot was 1312.5829 s. P5 meteor hits by seat were 6, 13, 12, 6, 8, 12, 8 and 4. The final hit preceded the first execution tower by 1.602 s. BLM dealt 10,069,157, SAM 9,078,832 and DRG 8,789,367. Across 1309 active frame windows, median FPS was 48.5 and the 95th percentile of window maxima was 98 ms. These observations establish neither stable margin nor frame-time acceptance. The support audit identified 11 expired owner-bound P1 requests including conditional recovery and earlier casts. Review actual damage coverage separately.
+- Dragonsong 4025 reached P2 with all seats alive and timed out at 191.5618 s. Three stacks of Mana Stack replaced the RDM opener. Verholy was used after the timeout. The new handoff allows a healer to precast only when the three-stack finisher is genuinely ready. Keep the original countdown and finisher.
+- Eden 2411 crossed the P2 gate at 19.17% after 20.36%. Previously committed damage continued to 18.11%. DRG used Wyrmwind Thrust, Battle Litany and High Jump in the ice phase. The last ice hit landed 1.981 s before cast end. Eight seats reached the last phase. Pandora had 3,918,960 HP left at enrage. A Bard periodic effect exception at 03:48:37.742 JST stopped further Bard damage and subsequent Troubadour. Ten of 14 checks passed. This is a failed run. The 0.8.41 reference group also fell short by 542,187 without this exception.
+
+#### Candidate changes and focused evidence
+
+- Preserve independent Bard effects from a shared refresh node when a single DoT is overwritten, expires or is mutually exclusive. The build adapter removes the matching effect and target only. Keep missing-potency diagnostics. No pinned upstream files, damage coefficients, boss HP or deadlines changed. `Tools/JobEngineBuild/tests/bard-periodic-refresh.cjs` passed four level/order cases. Periodic inputs passed 12 suites covering 56 vectors, auto-numeric 47, numeric timing 12 and Barrage 13.
+- Dragonsong uses a DRG priority update around resource caps, jumps and final uptime. SAM uses an available instant action during unsafe casts while preserving Sen. Allow WHM Assize in the last execution window. Protect a final SCH stack for Ultimate End on a continuous pull and schedule earlier Soil for the first two P7 tower sets so the next field can cover Gigaflare.
+- Eden adjusts NIN burst and movement timing, DRG ice and joint target selection, role debuffs before competing alternate casts, Swiftcast for four moving shield windows and the last Bell before a queued Glare. Begin the three fusion tracks together when the model is available. Retry at 50 ms intervals for up to 1 s, and skip a delayed start if the complete 65 s track would overlap combat. Keep arena, dialogue and music anchors.
+- Reuse exact priority rows within the same revision and cooldown settings, with fresh admission. Cache static resource descriptors per engine session. Across 21 jobs at 90 and 100, 1680 advances produced 58880 resource rows with identical output SHA-256 `927D9351406E6EB3155421C84270786AE5900B819AEE2183CED898390E97E6A4`. The isolated embedded-engine benchmark of eight sessions and 400 advances per batch measured medians of 275 and 179 ms after two warmup pairs and five measured pairs. This is not a whole-game latency measurement.
+- The console preview and replay covered host duty selection, guest opt-in, start lock, cross-phase ACT, LB, markers and cactbot cast names. Eight-seat tests exercise seven peer engines, mixed manual and automatic control and missing-batch recovery. The host still maintains authoritative numerical state and settles shared effects. Independent physical clients and in-game audiovisual review remain outstanding.
+
+### Continuous duty and lobby validation (2026-12-16 JST, 0.8.45)
+
+Local candidate in `Builds/FieldReview-20261215/v0845cn/`. Release approval remains open.
+
+#### Previous field observations (0.8.44)
+
+- Eden 2411 reached the last enrage with all eight alive, then wiped with 54,008 of 48,541,857 HP left. Eleven of 14 checks passed. No settlement or tick fault. Bard finished with 19,064,504 damage. BLM dealt 25,496,038, SAM 25,087,851 and DRG 22,524,753. Track LB separately at 2,183,543. P5 alone was BLM 8,308,772, SAM 7,770,695 and DRG 7,274,752. DRG had 18 observed intervals above 2.60 s. Across 1134 frame windows, median FPS was 54.2 and the 95th percentile of window maxima was 113 ms with other work running. Performance approval is open.
+- P2 sampled 20.54%, 18.72%, then 17.86%. Final ice damage arrived 1.579 s before cast end. The in-game enemy list showed the ice and both crystal names. The transition showed dialogue, dark effects and the new arena. The Pandora slot 4561 progressed from 3.77 to 105.88 animation frames and remained selected after four seconds. Track 20099 started 44.097 s after fade initiation. Full audiovisual fidelity has not been established.
+- Dragonsong 4025 used WAR/GNB/WHM/SGE/DRG/VPR/MCH/RDM. GNB used No Mercy and Bloodfest, missed Superbolide with a zero GCD remaining and died at 84.834 s to Execution for 137,224 versus maximum HP 98,277. Benediction was scheduled after damage. Nine of 13 checks passed. Settings were restored. This failure remains open for the next candidate.
+
+#### Candidate changes and focused evidence
+
+- Count Battle Litany once on the player regardless of source. Collect a single late-input observation per delayed Pandora GCD. Preserve the original lock and request rules. Advance P1 Sentinel and Rampart on the reference axe holder, adjust Plenary Indulgence and Fey Blessing around actual healing and pet readiness.
+- Keep only verified same-build room aliases in the lobby. Tie readiness responses to an attempt and cancel on roster changes. The console labels seat, job, ownership, local member, AI, and connection status separately. A lost seat selection cannot submit a different seat. The host may reuse a covering priority batch at the same revision. Peer-side decisions still require host admission and settlement.
+- Offline WPF checks passed for guest opt-in, aliases, seat conflicts, release, scenario changes, start locks and local mode. The embedded ACT and cactbot replay passed across a phase switch. Development multiplayer selection ran 666 cases successfully with 66 pre-existing ignored LinkInterruption cases outside the formal selection. These cases remain unverified. No eight-device test has been performed.
+
+### Continuous duty and performance validation (2026-12-16 JST, 0.8.46)
+
+Local candidate in `Builds/FieldReview-20261215/v0846cn/`. Release approval remains open.
+
+#### Previous field observations (0.8.45)
+
+- Eden 2411, DRK/PLD/WHM/SCH/SAM/DRG/BRD/BLM, cleared at 1,158.005 s with all eight alive throughout. Fourteen of fourteen automated checks passed. The last Usurper sample was 18.24%. The last ice and Pandora hits preceded the cast deadlines by 1.552 s and 1.099 s respectively. Total damage was BLM 25,484,292, SAM 25,411,152, DRG 23,911,437, BRD 18,903,473 and separate LB 1,556,448. In P5 the player used 106 weaponskills and 96 swings. Eighteen of twenty late GCD observations followed a swing by 405–438 ms. The median of 1,136 frame windows was 51.8 FPS with a 95th percentile window maximum of 62 ms during concurrent work. The enemy list showed named ice and crystals. Dialogue, flashback and arena changes were visible. Central actor, full audiovisual fidelity and frame performance still require review.
+- Eden support review found the first P5 Akh Morn occurred before Soil applied and the second Polarizing return movement interrupted Concitation before the third hit. These are open on this candidate. An observed clear alone does not close support coverage.
+- Dragonsong 2411, WAR/PLD/WHM/SCH/DRG/SAM/BRD/BLM, reached P7 with eight alive. P5 logged damage on all eight meteors from all eight seats (73 entries plus three LB entries). At 06:10:17.029 JST, t=1,185.13 s, incoming damage could not confirm the original recipient or shield state. The run paused at 6,089,789 HP. Ten of thirteen checks passed. Completion, natural return and clean settlement failed. The runner restored entry settings. Median FPS was 47.0 over 1,181 windows and P95 of the worst frame per window was 80 ms under concurrent load. This is an unresolved failure, not an enrage.
+
+#### Candidate changes and focused evidence
+
+- Prefer an imminent Pandora weaponskill to a due AI swing within 300 ms, keep the full weapon delay on actual application and constrain High Jump to a safe weave. Preserve admission and animation locks. Update Dragonsong P1 execution invulnerability, Benediction and Essential Dignity scheduling. Revise Eden movement-sensitive casts, dark knight MP reservations and Addle scheduling. Reuse repeated job state projections.
+- All 47 new development checks passed. Offline console previews verified the lobby, ownership locks and party presets. ACT replay retained party and LB totals across P4 to P5. The embedded timeline passed peer cue, pause and stale pull checks. No physical eight-device field test or final audiovisual acceptance is recorded.
+
+### 1.0 preparation and continuous field validation (2026-12-16 JST, 0.8.47)
+
+Local candidate in `Builds/FieldReview-20261215/v0847cn/`. Release approval remains open.
+
+#### Reproduced failures on 0.8.46
+
+- Eden 2411 (DRK/PLD/WHM/SCH/SAM/DRG/BRD/BLM) reached Pandora enrage at 206,063 / 48,541,857 HP on the last pre-wipe sample. Eleven of fourteen automated checks passed. Usurper ended at 18.16%. The last party hit on ice preceded its cast end by 1.574 s with eight alive into P3. The Samurai began Tendo Setsugekka at 06:40:54.438, then LB at 06:40:56.296. The LB hit at 06:41:03.034, 0.576 s after the enrage cast end and before the first death at 06:41:03.312. First Soil arrived 176 ms after the Akh Morn cast began. All eight shields arrived 2.337–2.338 s after the third wave of the second Polarizing Strikes. P5 DRG used 109 weaponskills, 96 swings and eight High Jumps for 7,681,212 damage. Full run totals were BLM 25,626,101, SAM 25,177,019, DRG 24,127,722, BRD 18,667,179 and LB 1,195,133. Median FPS was 55.2 over 1,132 windows and P95 of the maximum frame time per window was 62 ms. Named ice and crystals, Gaia dialogue and timeline were visible. MopiMopi2 reported No Data despite a connected feed. Center actor and audio were unconfirmed.
+- Dragonsong 4025 (WAR/GNB/WHM/SGE/DRG/VPR/MCH/RDM) survived Execution. At 06:44:30.540 and 06:44:30.547 Brightwing killed WHM and SGE with 57,383 and 58,018 damage. The second wave killed RDM and MCH. Feint came after the first pair died. Nine of thirteen automated checks passed. Median FPS was 45 over 157 windows and P95 of window maxima was 82 ms. Both runs had concurrent system load and restored entry settings.
+
+#### Changes in the frozen candidate
+
+- Eden schedules Samurai LB before a competing cast, advances Soil and Swiftcast for the movement window and revises specific P1 and P4 support timings. DRG yields an AI swing for an imminent weaponskill in sustained uptime, with exceptions for manual input, P2 conservation, ice, departure and final hits. No potency, HP or enrage adjustment.
+- Dragonsong resolves the observed P7 three-shield partial absorption when both earlier barriers must be exhausted. Unknown ordering remains guarded. Pure of Heart checks actual HP, shields, range and time to bait for prison recovery. Advance Feint for GNB/SGE and propagate confirmed P1.5 Feint for both waves.
+- Support per-seat AI changes during combat, manual priority, manual autoattacks before the first skill and explicit owned-seat range recognition independent of alias. Synchronize initial formation. Reuse encoded reliable messages, repeated job projections and validated remote candidate lookups including Lv.90 NIN. Host retains final admission, model advancement and settlement.
+- ACT room events and party use synthetic seat identifiers and remove native player names. Preserve local mode, aliases, duplicate names, player attribution, LB and full-pull totals. Provide parseable empty maxima for MopiMopi2. Frozen console preview and event replays passed room toggles, identity, privacy, timeline and phase continuity. Multi-device play, live overlay rendering, sound and frame-time acceptance remain independent checks.
+
+#### Field results and revised scope (2026-12-16 JST)
+
+Four ordinary P1 pulls, 1x with invincibility off and settings restored. No tick or settlement fault was reported. These are observations for this freeze only.
+
+| Duty / seed | Checks | Median FPS | Outcome |
+| --- | ---: | ---: | --- |
+| DSR 2411 | 13/13 | 49.5 | Eight survived 1315.661 s. All eight seats hit meteors. Final hit led enrage by 0.665 s. |
+| FRU 2411 | 10/14 | 12.5 | P1 wipe at 177.433 s. Last sample had 30,450 HP remaining. |
+| FRU 4025 | 11/14 | 12.8 | P2 ended at 18.16%. Ice cleared with 1.547 s left. P5 enrage at 1145.225 s with 1,046,085 HP after recorded damage. |
+| DSR 4025 | 9/13 | 11.4 | WHM died to a 46,668 hit at 76.761 s in P1. |
+
+The 4025 DSR roster included GNB and SGE as AI. [DEPRECATED] Using out-of-menu AI jobs for release acceptance. Restrict AI checks to the console choices. Prioritize all 21 manually played jobs, including the supported level contracts, input, status and numerical outcomes. Frame rate was correlated with failed pulls. Causality is unverified. Ordinary repeated clears, manual coverage and multi-device acceptance remain open.
+
+### Frame observations and limitations
+
+The field summaries in `Builds/FieldReview-20261215/live*/<run>/field-analysis.json` retain per-phase sampling and archive identities. In 0.8.16 DSR A median FPS was 36 at P1 and 49 at P2. The worst P1 frame took 556 ms including 456.6 ms of control work. Direct P7 was 51.4 FPS. FRU A medians were 53.9, 62.69 and 46.05 FPS at P1, ice and P5. FRU C ice reached a 694 ms worst frame. In 0.8.17 DSR A median P1 was 35.61 FPS with a 581 ms worst frame. Direct P7 was 50.25 FPS with an 86 ms worst frame. These measurements leave frame pacing open. Automatic checks alone cannot certify presentation, encounter parity or full-duty acceptance.
+
+In 0.8.18 FRU A, P1, Ice and Pandora median window FPS were 55.75, 70.51 and 44.30. Their respective worst frames were 238 ms, 81 ms and 235 ms.
+In 0.8.18 DSR A, median P1 and P5 FPS were 34.58 and 45.23 with worst frames of 402 and 105 ms. Direct P7 median FPS was 41.75 with a 93 ms worst frame.
+On 0.8.20, DSR direct P7 A had a median of 47.67 FPS and a worst frame of 175 ms. Continuous DSR A P1 fell to 10.54 FPS (571 ms worst). Continuous FRU A P1 fell to 14.22 FPS (204 ms worst). These are retained as stress failures.
+On 0.8.20 DSR B, P1, P5 and P7 median FPS were 38.50, 48.95 and 45.28. The worst frames were 115, 123 and 105 ms. The P3 worst frame was 585 ms.
+On 0.8.20 FRU C, P1, Ice and Pandora median FPS were 55.83, 66.80 and 51.84 with worst frames of 86, 84 and 81 ms. P2 had a 730 ms frame with a separate 708.73 ms peak in control work.
+On 0.8.22 DSR A, P1, P5 and P6 median FPS were 34.17, 46.14 and 36.93 with worst frames of 602, 103 and 145 ms. The P1 opening window had 491.81 ms of control work on its worst frame.
+On 0.8.22 FRU A, P1, P2, Ice and Pandora median FPS were 47.14, 50.55, 62.10 and 44.61. Worst frames were 199, 649, 91 and 112 ms respectively.
+On 0.8.22 DSR B, P1, P5 and P6 median FPS were 36.74, 40.38 and 38.90 with worst frames of 144, 884 and 121 ms.
+On 0.8.25 DSR B, P1 and P2 median FPS were 37.57 and 50.45, worst frames 451 and 86 ms.
+On 0.8.25 FRU A, P1, Ice and Pandora medians were 51.41, 69.78 and 45.54 FPS. Worst frames were 118, 91 and 84 ms respectively.
+On 0.8.25 DSR A, P1 and P4.5 medians were 37.47 and 42.49 FPS with worst frames of 167 and 86 ms.
+On 0.8.26 DSR B, P1 and P4.5 medians were 36.71 and 40.20 FPS. The worst frames were 464 and 109 ms. P3 had a 587 ms frame.
+On 0.8.26 DSR A, P1, P2, P4.5 and P5 medians were 38.44, 44.64, 42.76 and 46.93 FPS with worst frames of 148, 871, 89 and 105 ms respectively.
+On 0.8.27 DSR B, P1 and P2 medians were 38.25 and 48.26 FPS with worst frames of 424 and 99 ms.
+On 0.8.27 DSR A, P1, P2, P4.5 and P5 medians were 38.50, 47.53, 40.98 and 34.85 FPS with worst frames of 239, 101, 92 and 704 ms. Candidate compilation overlapped P5.
+On 0.8.28 DSR B, P1, P4.5, P6 and P7 medians were 37.97, 43.00, 41.67 and 45.68 FPS. Worst frames were 478, 85, 151 and 124 ms. DSR A P1 recorded 38.62 FPS and 164 ms.
+On 0.8.28 FRU A, the ice, Oracle and Pandora medians were 65.71, 48.10 and 45.45 FPS with maximum frames of 82, 824 and 104 ms. C recorded 63.88, 53.95 and 52.01 FPS with maximum frames of 101, 85 and 76 ms.
+On 0.8.30 DSR A, P1, P2, P5 and P6 medians were 39.07, 50.55, 46.83 and 37.91 FPS with worst frames of 579, 95, 90 and 146 ms. B had 8.23, 9.61 and 45.67 FPS in P1, P1.5 and P2 with worst frames of 650, 150 and 158 ms. B cleared the low-frame phases before the confirmed shield rejection in P2. FRU A Fatebreaker recorded 50.85 FPS and 119 ms. These are observational samples, not an isolated benchmark of the console.
+On 0.8.30 FRU C, Fatebreaker, ice, Oracle, Both and Pandora medians were 40.47, 68.00, 54.16, 65.00 and 53.05 FPS with worst frames of 153, 81, 96, 119 and 79 ms.
+On 0.8.31 DSR reference P5 recorded 49.20 FPS and 100 ms. A recorded 8.35, 10.97 and 8.28 FPS in P1, P5 and P6 with worst frames of 238, 213 and 249 ms. B P1 recorded 8.92 FPS and 204 ms. The low frame rate can affect weave timing. The recorded cooldown rejection and dead-target cancellations can be identified independently of that correlation.
+
+### Frozen verification evidence
+
+The original 0.8.14 core invocation without local CN data passed 503 and skipped 29. The table uses the rerun on the same binaries with the CN data configured. The first 0.8.18 candidate (`v0818cn`) failed one of 196 targeted tests because the fixture did not prepare a legal weave. The corrected freeze (`v0818cn2`) exercised both 39.7 s and 43 s. Only that second 0.8.18 candidate was installed. Filters can overlap. Counts are per invocation. Documentation updated after each freeze is outside its coverage.
+
+#### 0.8.14.0 (v0814cn)
+
+Frozen `3106` paths. Build `3b22c95b-5944-46bc-8e48-b3726a7f67f8` at revision `639328714277795455`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `21CEC138C15436C2B23E94A7B1B647653FC3058ADF7127539C981B69A52EF0A2` |
+| pluginDll | `E20789BC50BA5B54AC7F03EA89B70A3BDE18E79FD8768A837F8E809C60E7D693` |
+| relayDll | `D4771EEABE812AEA5FC8FD9E83A58EADD0264EE3DC48C76F6B624C634CFF8781` |
+| testDll | `FE4B54BFCD7E77B5535AC51EB26B24A75D609EDB0D4CF0F2F6B7858E9097932A` |
+| bridgeTestDll | `DE4612D805E53D1E0D3093C3B8C3BD73CCCBFF7F546246770646750AC724A62B` |
+| consoleExe | `92B55E6D11682D8CA0C878771F91CCAF4725D4B0F9D098DE977965344EC1F794` |
+| pluginZip | `DC4EEDD758982D1F3423CF49D9C62C718DEFC9CA3B23832EF72E8D87DD751DB7` |
+| windowsZip | `7042CACF77FF808B7AEFA33ED7D2580F8F588B7F8D8556218A7F8530E1B2B24C` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F2 | 43 | 43 | 0 | 0 |
+| results-core-cn | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.15.0 (v0815cn2)
+
+Frozen `3106` paths. Build `d9b65568-0cb9-4ca6-8408-9c2ec7d61556` at revision `639328737271689109`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `E986DFD71B7952EE6DF79B9E6D66476E56B141F02D02FA8A7BA4E20EB15AAA90` |
+| pluginDll | `3FD2ED343787B805755117EA97A0B30C33D5961C4A6DEEA825B9D5C99F258436` |
+| relayDll | `869EBD6BC2078535456A7782D666C8B6D00391F215BA68341FFB97B2868F6478` |
+| testDll | `B0B6C09A881B5F8BD480B46B56BC51D627FF376DED0A6FC65EB5DA4B1FCE85B5` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `D6C690E90959389D234C0146AE43FE1F804DC7AD46E2C0F2CE48FCB2119D068E` |
+| pluginZip | `2FC43DD86A7E986AD3A855FC9BD8733249278269A107FEADFB5FB2C6260F147C` |
+| windowsZip | `59BA5E316D10509E67546B556B9322A604C53DBC238EBAF01B6B1BC73F55AAFB` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F5 | 100 | 100 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.16.0 (v0816cn)
+
+Frozen `3107` paths. Build `8868ffef-a4b3-4ad4-96ae-f3073610e8bb` at revision `639328772138436110`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `E26669987AB25F835B19A4296D090CB99C7112D4EF416E28FCDB2A3DB63C0E24` |
+| pluginDll | `FF6500471B1B8D447DCEB09699A57E2255A727DE81DC9873FBFBB3D2F901CDEC` |
+| relayDll | `F9524E8E1BFFDDB600F2D2800EB60C5703C63EB9C9759543075CCBDAD1082858` |
+| testDll | `57F3852B08E49E2BC9588EAD6763F39CC3A0DEBA8D573F304E493D0DD7F358DC` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `E8C68115D3DB8BF9EAD5AD620305ABB4F9D7AF2A768C1AAF6DDD7138D842D234` |
+| pluginZip | `09BEAA0301453CE3B0734E6F7C6A275FFB146FB4A7A0FE336FD02BF18358FD7E` |
+| windowsZip | `6234680D1D98F2AF070654A3DBCB04905382E3AE1E672B9078A2A98CB47EE895` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F6 | 159 | 159 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.17.0 (v0817cn)
+
+Frozen `3107` paths. Build `40c8555d-4ed0-43d2-82d0-525ed2791e20` at revision `639328795900306299`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `B2B812DF739092B0E056584D34FB4BF3FD01FD7698677EB8FFAC60F88FAA1F7F` |
+| pluginDll | `6FE1206DD2ECC86E59D0ECD089806F9C0D277C443C57B3DA0F0B38AF0AD3A7D7` |
+| relayDll | `B058178C4CC3102AAB79CCA0F60E1C0BCAF2A38CF2F20F17B09DCA82F542AE1C` |
+| testDll | `FCEB8C3B991588CECD34188C79719B1D1BF592487C623C1957355CEC34FD22E4` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `D07A2E2F1A8CE40B1E58878E32D9C2140ED804FDE99EB81CF3DDE1BB53742420` |
+| pluginZip | `E570D8C85677BD4F2FFF482A765E00ED01000626E6896D393D04DAE52AC161BA` |
+| windowsZip | `D54460698EBC07602A0A929847C876D3EE638DBAA5A629F4CC326955CF3D30AC` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F7 | 176 | 176 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.18.0 (v0818cn)
+
+Frozen `3109` paths. Build `83641018-909d-4bdb-a81a-8238fb971267` at revision `639328822956219731`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `5C0C2F8CA77300B02708B51D24C9A14BE7AE1035ACD78E641EE4787DAD18E078` |
+| pluginDll | `9A5FF99CEE3FEEF4E170BF2E02510F8E2969B408DB5913D6432994524E82AB16` |
+| relayDll | `988C1C90462EF5A8502A1D7F3D8897DDD9EC81BC740F7B9CDC6FE5568CCD5AE2` |
+| testDll | `DD8BCAAEC6FC1346155CDB82F466DF205A41387981BD259107388BF089A9751E` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `01003827EEBFF6DB796A6DE1136157B2C05CA12D245227A0253EC505DF6266DB` |
+| pluginZip | `7F843A7F2292CCF8BA082AC4ACBA7DF7D327033ECC55A6CEDA9F894E623F4A57` |
+| windowsZip | `65551CB74156D0A34C64094CC145790755270828A5F6ECB676D1D4587B6E03F5` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F8 | 196 | 195 | 1 | 0 |
+| results-core | Not run (superseded offline) | — | — | — | — |
+| fru | Not run (superseded offline) | — | — | — | — |
+
+#### 0.8.18.0 (v0818cn2)
+
+Frozen `3109` paths. Build `3ad73288-c97b-4a97-8631-37ed0828f381` at revision `639328824999832488`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `13722D49FABC6C33B2EBBDFA3F6B8FF9813324357DFFF90919D722CCDB968CED` |
+| pluginDll | `13553431990DA7DB758F0696A7C3FD4D0345A70136106E419D6E4329D09A5062` |
+| relayDll | `445A18FD955DBFE57ED884AE2B24F4822521C8B47FD7700D807F67DB00F01454` |
+| testDll | `3362230DD186854F927F5E2AA241FF0468D783E6A6CEAD492384E80B54B75CE1` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `7B9F3EFAAADBE4845A4C26B0653E6C7FE483BF80CB04BB5764A0C5D27B26FC2E` |
+| pluginZip | `8E19DC8C95AE521A7C3C249D802864B1694E072757E209EFD290821EED471848` |
+| windowsZip | `240B781D44D325CE5C2079CA089AA477AA2A2661F5802718B9A3203DCF948F23` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F8 | 196 | 196 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.19.0 (v0819cn)
+
+Frozen `3109` paths. Build `6540b357-8731-4aa7-9ed1-14b176ea25d9` at revision `639328842317828047`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `4C3C968DB8CFCA27D28D83F7CEB4A9251B554D4C1DA4DEF64450BDAB0D15F223` |
+| pluginDll | `B63023B6B45A4390BFA08C0DC5E1A96D243C4B8A2F04354D5A6EF4F0B45B459A` |
+| relayDll | `82C809E3FABA9E031DA50AE3C0CA0D05FAD01AA60E2382AFC926A4475E82E293` |
+| testDll | `62F50E0BCD3E311A844700A83705D4FA5CC520E4AE1B397C678BC5D6AB2A5DA7` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `4E0B6898AB65828969974E4E5DDB52D74954121526FE97E844D8A909CC12F70F` |
+| pluginZip | `AF470692150628CBDEEC074517F859BB093CB30E695F7FA57B574CB1C2E8CA05` |
+| windowsZip | `FBC63E7CFDD6EF13AFC9D71431F51E59EEC2CB0C66163C69E6461D0CC007B1D4` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F9 | 206 | 206 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.20.0 (v0820cn)
+
+Frozen `3109` paths. Build `c9d31fc3-df27-45d6-b354-4a539a9dbfc5` at revision `639328855213050527`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `3BD63F03FA629474BC21AAF49A7D6C0CD29516C02F50D7E7A07637191078056A` |
+| pluginDll | `70E8F637B6D30A3BF53E82A48A058E4A0E38B3011C68A2A66DC04F7EA0F24F78` |
+| relayDll | `A0390417FBD7A82B77577B682339BB5CF9B4E638F5BEA67D7CCC883A70FA1E91` |
+| testDll | `B128E09A31EB50FFBC8BD1E6D1A1B7D8D188B6E141EA9880FD38172F75A02206` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `7E52E01BAB57CEEAFF9F0468715A7F78D35F30DFA40C75254F2D7F9F50A9F198` |
+| pluginZip | `5FE1061C5EA1C7CCAAA077F7EFFFDA39FB4F02C636378A983F559CCFD55353FF` |
+| windowsZip | `E0A4AF455D14407A2181CCB5946879D9E015CACC6AE6E3F4FC369A820212C708` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F10 | 217 | 217 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.21.0 (v0821cn)
+
+Frozen `3109` paths. Build `5ef06d2e-a68d-4e16-99d4-bb0fb02a76a0` at revision `639328874520249501`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `576360771686E38DCEC6A2CD49A91BED1AA7E629F6132E32F128237A5DEB13C5` |
+| pluginDll | `31C58C066BB4BB9979827A4891DAF1522D8908A59B2E9A10B91C9401B357D760` |
+| relayDll | `FB902E85EA60B46A3D7438E8E543A61804A2164FCDB2B01FA2C288FC245FDDF5` |
+| testDll | `E6309B92FD3D982FAE69CC1A60C3C0074B306DC1C20B74AAB1C2B2710FDCD0C0` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `D40E2BE9AB531ED9F0C24932D5257E8B02FD7CAF795585055E853E29FF54466B` |
+| pluginZip | `4E8E5F25C6BAC96B83BF585F7647CF96FC4C4CC982CED5A575709671BC201CB3` |
+| windowsZip | `F6A0D88EA19B080F42F18AEFF94898401B72FFF96B595F784A86761A2299D785` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F11 | 219 | 219 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.22.0 (v0822cn)
+
+Frozen `3109` paths. Build `e18b7453-ab45-4453-91d8-fe4aed22f2d7` at revision `639328885305363417`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `491F705777558B81AEA4F226DF01A57D79967CCCC59D7F6A5BCBB1B47EC8D422` |
+| pluginDll | `95BB10C0548C0E99565709E0BAD2C246CD29A2CA0052BD60A66441C4803B829E` |
+| relayDll | `9325DDEEFA7A816643ED68A7820EC4E4E734F3F8F56855546FF78849E4D598E9` |
+| testDll | `DCD4A37C918F67F896C54714095418E04C793436164A50C79E0396380DE66747` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `F4B7F910D0E5EA3B6AF1D42279222A91D917A414D0DB8AB7E65F40EC9E2C52A6` |
+| pluginZip | `2EAAE5DA4F97D38D280212356E6D1AC0B2A4E2391FC1C58D04F72E304ACB7F98` |
+| windowsZip | `8FF82337FE3CEA34A1C9959F8802D9340A204B476775C2D3D5A0D9A0E1B964BB` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F12 | 224 | 224 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.23.0 (v0823cn)
+
+Frozen `3109` paths. Build `4a86d551-66b4-408a-a90d-f4a704c89f96` at revision `639328909444864135`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `5497D67154C75B5F2AEFB48292613D482C4B8907F20EE43EF53E8A166EFA1C76` |
+| pluginDll | `A6372126308E934308E9984932FDA9AD1B4D69DAE0FF209F5013A5FA4400A28F` |
+| relayDll | `0C2073D8DA283C5C6BB4A6924D3F6BF873EDC547FD07E6DF7C56A29CEB494B81` |
+| testDll | `7A278221209CD9B8B33FB4D40AEC8601382E97A688A195E35B0D16A4F0478FE0` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `5DB326C688E0791B59CD4099CEEDAF7D94F3D096169656FC395E79E9AE012F08` |
+| pluginZip | `1EBF569F1E3E0068B3007D3EFBFDA8928A5EB9E8BC2E35C082750B0BFF71B101` |
+| windowsZip | `3AD4FD22DB64476EC9B5C49F7AD40623012F4453D1FA2F32934D8874557BC7B1` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F13 | 227 | 226 | 1 | 0 |
+| results-core | Not run (superseded offline) | — | — | — | — |
+| fru | Not run (superseded offline) | — | — | — | — |
+
+#### 0.8.23.0 (v0823cn2)
+
+Frozen `3109` paths. Build `7894eb47-20b5-407e-87ee-721c1694b859` at revision `639328913517563733`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `F757A7EA72602D58D609512644CA8F3EC4799B27B1F7477B45933EE27A11B041` |
+| pluginDll | `3B6DA5581CA4D84CB3A179A8FB38517AE3BF348AEDE236B091CA330E18A3DE6E` |
+| relayDll | `CF23E01DC71934E6AB73A44E21832393EBFD80C473109AA9BEA48F55A927176F` |
+| testDll | `3BB653957279564B2AD86EA848B62E2C401BF2B6B9D093256F0BC6099B985460` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `58D6A8E41D51139BC7E8E1D704AFEEA705AF6B58BAF19AB5315A183BE6D0D7B7` |
+| pluginZip | `53266AB07EC2D3BD6FAB750E639F781580D3782F671C082C16B994FC462C58F3` |
+| windowsZip | `ACBE3EA4F6920A57358F152003E5A375FF267A0026BCBB90DB3BCEA7F7826788` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F13 | 228 | 228 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.24.0 (v0824cn)
+
+Frozen `3109` paths. Build `e680c2b3-711e-47bb-839e-07df993514d1` at revision `639328926487743354`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `1FED44822D561238B9D6C5CC79DB7A74C28B91C02B970B52D7C6A2046E3D5A7F` |
+| pluginDll | `3488506DF73874688E56D1719BD177821983D1201FC8C3E612BF8E2C8A354BF4` |
+| relayDll | `9EF53F49F7B62E552239953D7503BF8670A4594A3AA5A6A6AB178FB89CAA4E11` |
+| testDll | `6A53D145C26722CF4A062A3528EC032DCA6E608BFBA611102D521D4D5FD5A352` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `C88D319D97ABD4472DC6367A88D0A460D0019DAECD467C9B7758905910E985D2` |
+| pluginZip | `BD014D17EB2237A758521A079B59C599C29ABDC949AC41AF62ECB4D180BA4347` |
+| windowsZip | `6931E5F98C3F264EBDB078D3A0BECC5C7AFC11AD84AA562C4C71A908AA03468F` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F14 | 246 | 246 | 0 | 0 |
+| results-core | Not run (superseded offline) | — | — | — | — |
+| fru | Not run (superseded offline) | — | — | — | — |
+
+#### 0.8.25.0 (v0825cn)
+
+Frozen `3109` paths. Build `6a878c3b-4360-463e-a538-a2dd0f6237e4` at revision `639328931803033448`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `BDF65C07FCDB50D06AB3B4C42CD97957FD4384EF4C1ECC019889D0427B03AA0F` |
+| pluginDll | `28BA925FF9A238005159A0F45B82E2AC04D53F10C4AAB3431148C44E41814723` |
+| relayDll | `14845F6B3FEC516B319422593D00451B134ED2039E479AA02FFC75D482B185A7` |
+| testDll | `FEDA1AC88A0B5CBE8C576E2F0867C0DFCA5B833CBFEB75D26F4F45810DF5F3D5` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `C53C3EA7C8DC881BA98D2FCAF775C05E9F15B255C2DBF0E82C4FA95DF029E036` |
+| pluginZip | `D4E6D904395766BFB541AA452103B3EE825C189897D8E99CDA96A2D4A23A4021` |
+| windowsZip | `64277E031F4C1690DD9A72C2A2E9B2465B1B85BF125987F4B018C2B3C8BD0FCA` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F14 | 256 | 255 | 1 | 0 |
+| results-core | Not run (superseded offline) | — | — | — | — |
+| fru | Not run (superseded offline) | — | — | — | — |
+
+#### 0.8.25.0 (v0825cn2)
+
+Frozen `3109` paths. Build `f21eb06d-e762-4097-aa72-728b28005a48` at revision `639328934993444853`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `506A6BC995EE8340FFCD390E89282041822C756CBE1BBF11441F214BFDF6E7CB` |
+| pluginDll | `B6B5C034E4480F5AAD1F097DA334B2C714D50249E5CEE32C40CD7047A8181EDB` |
+| relayDll | `61006B98ED91974422DDA14FEC9C03DDC64363E40C51FD5A104EE3855D5B68CE` |
+| testDll | `14F7E2958364C115C26640DF7250D880E0F9516C665781C89FDE2C977295472C` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `DD3D7572FF1BAE7978F3F860415E004115C9E5C665469668B122751CF795C6C0` |
+| pluginZip | `37949FAB9AC5AAE3B923ED3B4D30AF3DACF8FF6D7C70F9F8A25D3759BAF75EDF` |
+| windowsZip | `1D60E210FA077E5B9EA8B7BF67040FA77275DF1A84908AFA6A54D5A6D6D9D917` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F14 | 257 | 257 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.26.0 (v0826cn)
+
+Frozen `3109` paths. Build `6ea62b63-6868-4ca0-8469-d2bf4a836350` at revision `639328953345551509`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `45B5EF562E39F7F82C21E920FF95F50F12DB875202FBC814BC73332D2E766993` |
+| pluginDll | `17D894CCE1F1C6F1618584A0ABCCBF6BD9F2661D468999894E9AEB49442B54B1` |
+| relayDll | `85F151FAD12796080D1349AEA8B568063A7B208DC9D5110DF05FC0833DBF5E38` |
+| testDll | `87D08EA140D3C0E94F4FEAE52677AD0827AEC65C6006E654F5F6AEC1068FA9CA` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `D46EADC5A4955C62AE11B6C396BB98BF9D5C5754EFD2A6372364E3C1BE96C4A9` |
+| pluginZip | `DB9582998510BB18DCD2B6A67BC6EDD1097041446EF61F15DE07BBCA28ABB744` |
+| windowsZip | `35EBA1C50F228F8AD5B6E8BCD08C0FBF4679ED9C7549CB0EB48AE9C13610CB39` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F14 | 260 | 260 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.27.0 (v0827cn)
+
+Frozen `3109` paths. Build `233d585f-df0a-438e-8fe1-0a4f39956090` at revision `639328971377514057`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `357DF595BC413CDEF473F0C0A82B752244368B6A236F9C1C1452C26CD96A6014` |
+| pluginDll | `C6C00165676542A5C2585D0527F11A170ADFA2B6D7768B6ACC6A62F18E0B1609` |
+| relayDll | `04915889CF8E42AE1F7F5DFCDFADD4AAC98E4840EC322C72BB4588141F5C2E6A` |
+| testDll | `17949B5B8CAE224AE9F4A79AACFF4B46C591186CF7EF9C79E8CFDA5C82A35A9A` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `1A234E43C692861258B9FC98F2F707962C8782EC365EF6142D49629F88329009` |
+| pluginZip | `1764E189D81E6624E4680C0DC6961E13632D7BDDB0ADD543E9EA83C30B50FBF5` |
+| windowsZip | `44D11FB93736B6648FE8530AEDC049F1C31797FF8D0F172780DC37495D9C39E9` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F15 | 282 | 282 | 0 | 0 |
+| results-core | F3 | 532 | 532 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.28.0 (v0828cn)
+
+Frozen `3109` paths. Build `e3001e02-4361-4ada-95ef-011560450bb0` at revision `639328990766700598`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `7CC276CC55EA7841DCB04F5596DA1638768587283EE074E71B6FFE0714D88EA0` |
+| pluginDll | `23C566F89038501C2E361F8E8F2E4F4E01F53E4FDA62222CDAAB4E2B8E37E741` |
+| relayDll | `EEA40503B81467B8EE3EED4A2AC138F13DD73122B6F3700F7DF9F587B8B7C74D` |
+| testDll | `59BA65A31E0EE8F48B7AE708E1251343C90123D9CA4D789CB67E7DEEDD3DF562` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `C2D3367E05E1B64FAFFDC0A5F4FB0862445D785659C45A74279214D6B3C039E5` |
+| pluginZip | `44378E5AABD58463B6788B00CF3AF9E15A48252D036D81C77A85EF70397109C4` |
+| windowsZip | `5F54BC8C82A2DFFB85149FA9AFCD2F91C95E58448A178A18060B124343537E88` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F16 | 293 | 293 | 0 | 0 |
+| results-core | F3 | 535 | 535 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.29.0 (v0829cn2)
+
+Frozen `3109` paths. Build `82f13efa-9971-4d53-9d24-9e7304011bb7` at revision `639329017905756803`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `D782D2586B66FEB2D3137C12154525F3C24BA4D6A86ED2CF751F07B2B069EC28` |
+| pluginDll | `745BAD3F3785E58225B0DFC1143BD3B1C27E166AE615AFA18355CFA498BAED81` |
+| relayDll | `34C1831BF581867E53E794EF9C63573A23ABB0AAAA37F46C174785640EFAB8F2` |
+| testDll | `B84D67FA98C1E4507F04E4DB64FA886038FC282EBEC336080F755246A2A3BE92` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `1484EF9E44A4F6AA1FD9AF33E41E4382BEAD1C61E5FDA4B1B86F19448FE14CAB` |
+| pluginZip | `B16C7162F89ED3C242FC564B8F7FCC2DA53AA1FBF05647363F98D148D53767EB` |
+| windowsZip | `A6443EE7D96AE84B89143EFF0F4857C2C5B3E833016BC88B401A07BAC77EF912` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F17 | 317 | 317 | 0 | 0 |
+| results-core | F3 | 535 | 535 | 0 | 0 |
+| fru | F4 | 31 | 31 | 0 | 0 |
+
+#### 0.8.30.0 (v0830cn)
+
+Frozen `3109` paths. Build `f3910588-c2aa-4723-9d5a-b5a441ee7a10` at revision `639329038474090399`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `DFD6D98CF9B89D01CFB245AA8EE48B5000B1C979CC36D533FE1DFAFA5412D714` |
+| pluginDll | `38E488D49E138F5E4113ABA49201DCFB9FC77383F3F1D59E1584601676CDFA9C` |
+| relayDll | `193AD4126247EAD6DAA3877897A0F6CF07B885287CD7C09CA450744D90B5E5CD` |
+| testDll | `9696934A3138A9947575A785697C0414DDBA4472A0892C9E6F6025D0661AFC8D` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `87E53DACE4E91639028B415B31BE38C028B226F6355A415CAF39AF7B38970237` |
+| pluginZip | `310A19826471321C3AFE0C1F371C1E4A805F0239E3941E239D937FA7333F5F5D` |
+| windowsZip | `F3D2ED23BD711E691BB5C4E0BC4A1ED17F84BF0A6AAF169011770E94FC618AD8` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F18 | 320 | 317 | 3 | 0 |
+| results-core | Not run (superseded offline) | — | — | — | — |
+| fru | Not run (superseded offline) | — | — | — | — |
+
+#### 0.8.30.0 (v0830cn2)
+
+Frozen `3109` paths. Build `d29db02a-204c-4e74-b3ee-6b0131865f86` at revision `639329043424819170`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `AD8CA1BC06E410E1EBB6CD3330CBD41F1CDE546106477A0C38B446E91E5F6011` |
+| pluginDll | `B44A50E1089CA2447183854DF7FFB277B58E4A5F6E85C4D9F7ACCC69EAAB48BE` |
+| relayDll | `5187BE56A739CF788D05D75AEBE79B0E9C30C3039910A41784A1DACECFE76C22` |
+| testDll | `9FC3390F00C39B589BFB664AB31274F7E0B73AE47C04D49385A1C1AC10DFA97E` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `FE1FEBCC8B9DA4BB91786A68C7658388E524939DDAA87BE32722CFF923472EC0` |
+| pluginZip | `3AE6D906BDE5C2F35D5086E415505BA2CE6426EE6D10244D77757A469941CCE3` |
+| windowsZip | `9B8C30C329BEA3C8F8A3E379EDD0078B21FF4DC34891FD13E84705FD228DACC0` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F19 | 3 | 2 | 1 | 0 |
+| bridge | Not run (fixture failed) | — | — | — | — |
+| targeted | Not run (fixture failed) | — | — | — | — |
+| results-core | Not run (fixture failed) | — | — | — | — |
+| fru | Not run (fixture failed) | — | — | — | — |
+
+#### 0.8.30.0 (v0830cn3)
+
+Frozen `3109` paths. Build `8dbfaffa-53ae-4b5c-ab9d-304572dba9c5` at revision `639329044201149121`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `1F495745B6122005CAF031BCADEA62110A056A8023575C1A67CE72FF6D9D7CBF` |
+| pluginDll | `BDACC8788AB72DB4C4325EF19978C6F142AB31BDDF3D91F1E1E8ADC38EE1FB4C` |
+| relayDll | `853447E1373DDEF34987C6A664836C722BAFBDAE4E41AD7DFDBE2F46261F3CB1` |
+| testDll | `2C721D916F9C4BC7FA45764B45C9AF77BDA179686FA0B570A2360A6ADD35F698` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `0BA70D59D3133A218A5FBD60335223EE9E2C86581E8506BFA46384A63D2FF02E` |
+| pluginZip | `00E376531FDBCC1F8DF50E981FDBE5A7C45C2D440BAD937C6AEDA61C7AE30B41` |
+| windowsZip | `527E08157F63038CA09D0BBE20E31ADC84C976D7038C2BE1385E490A468EAEC7` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F19 | 3 | 3 | 0 | 0 |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F18 | 320 | 320 | 0 | 0 |
+| results-core | F3 | 538 | 538 | 0 | 0 |
+| fru | F4 | 34 | 34 | 0 | 0 |
+
+#### 0.8.31.0 (v0831cn)
+
+Frozen `3109` paths. Build `efb131b4-1247-46d5-8a7b-76b70ddfd398` at revision `639329064739639473`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `774D7A2BE3B2A6D606A7850CD1F4E89109851EE9CD777C883DA777709D0AFD91` |
+| pluginDll | `C7B7C15E9E5A89BA201894B24E6E600103BE03FD7E44619E348D6FBAF9EB532A` |
+| relayDll | `27D4F44BEB503B1B614D5FFADBCFA9671A7791F65E0AA806F4D9340EF4915D58` |
+| testDll | `BA37B8262C27F3CBA01CE0A63EC6F316082B5DE3BB8D7D103D85B59F0A26785C` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `09CEC661A2D511857F4A12319438E17BEEE0C4C921F6724E7526B3CEFE675506` |
+| pluginZip | `75C42365DACF929EB236BC197E8D4224545D77FE9A2FD62D37B1DA929157DB38` |
+| windowsZip | `65F383BF2AF5E209804E2E1A441DE300EFC16F04BF0945AF2D2209C92FFA0036` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F19 | 3 | 3 | 0 | 0 |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F18 | 327 | 327 | 0 | 0 |
+| results-core | F3 | 544 | 544 | 0 | 0 |
+| fru | F4 | 34 | 34 | 0 | 0 |
+
+#### 0.8.32.0 (v0832cn)
+
+Frozen `3109` paths. Build `97f52d11-f265-44ba-8ea7-4a1d10d8659b` at revision `639329085200457957`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `1153F5A930A81872CFB99E85011BAF213775ACC3241F9CFAC1EF719864806201` |
+| pluginDll | `1298707352667C469F0ED4833A2873F7B8339E828F15D11DDE9CF3C9A3C5059B` |
+| relayDll | `5AE9BD6A611F2C4A088F43CEDCCA8B9F08CA8AB676A603090790F480E78FCE1C` |
+| testDll | `6E1D8231611424D51C76F79657E7EE1A3C9F25A819CA9F73DDCABDE9265F9750` |
+| bridgeTestDll | `86B072C68FEE869A02A3E85CF15431C1DF3D70FC2F4D5547CB01AD0C2CA9B8D2` |
+| consoleExe | `C32376A61FE8E0FAE2EC26A6BB739C4D407FE3B6B2F4930496BF720B2BF554FC` |
+| pluginZip | `AFEB1EC7AB1FEB8BD5DF81D485222BBCBBC45802DAC5D349ECEF57BF89A71CD4` |
+| windowsZip | `B17CCFD8C7959E01172FC2CA29D6B95630141F55D1671792F8C54E86EFB8B108` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F20 | 4 | 4 | 0 | 0 |
+| bridge | F1 | 121 | 121 | 0 | 0 |
+| targeted | F21 | 329 | 329 | 0 | 0 |
+| results-core | F3 | 545 | 545 | 0 | 0 |
+| fru | F4 | 35 | 35 | 0 | 0 |
+
+#### 0.8.33.0 (v0833cn2)
+
+Frozen `3108` paths. Build `510f4f77-1069-41b2-9e6c-70e32d3ea57e` at revision `639329105484971584`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `6B24025C07FE3991C1D2FC77B4E90A4D158709D168049C0AAFA9DE33805B9713` |
+| pluginDll | `67DE954FD4428DCD3BD26CA03EE860204D908B852C987196869B239BD8F08979` |
+| relayDll | `B3213086BF5F164C4EDEF99EA2EC82E1B93671EC3C1ADFD5B00D2144E57A8EBC` |
+| testDll | `E857150A6CCDB9A832E6A4EECD2D1486A2A474486EDBDD4A632BBFE6DD74F2A9` |
+| bridgeTestDll | `52A72B972350EAC90A65353976DC34AC4ACD8FC5539619187DEF1141F46D9614` |
+| consoleExe | `E82BECE9A355F8ACFC755616028B63D5E522CEDB88C345EE7F839AD16F47D395` |
+| pluginZip | `1433B796332FF141286CE6897FB03CF35E92189316F7E143D08000CDAED17EFF` |
+| windowsZip | `DBEC762AFCAFCA924D527B5525D39E235DEE6C7E7C5DFEDBD91E9403F8C94BC6` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F22 | 7 | 7 | 0 | 0 |
+| bridge | F1 | 126 | 126 | 0 | 0 |
+| targeted | F23 | 363 | 363 | 0 | 0 |
+| results-core | F3 | 545 | 545 | 0 | 0 |
+| fru | F4 | 35 | 35 | 0 | 0 |
+
+#### 0.8.34.0 (v0834cn2)
+
+Frozen `3109` paths. Build `3469c134-bfe9-4696-9e7b-f1fc7623e200` at revision `639329148756361877`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `6ADB4490B590670B75A351FD800A2C1C151B4B14DCD3824870A7A3AC726DD5F3` |
+| pluginDll | `87FA4ADA2152A5B60CBAD9A14460AFA067751888E5047230D828A5BDBA3E719F` |
+| relayDll | `2C883220361343580B6A544859C29D48375E95985B6F1B7CDB88B57214260907` |
+| testDll | `DE43B7C5B234CAB8427D1DBD28BAA868DF7AE5D9BA4509ECEEEF3460790752E6` |
+| bridgeTestDll | `4830E766CE4C80D0C09B50DD99E68AF7E29F1C1D553A948603C22BAA39DC87B8` |
+| consoleExe | `38D69B5CC38CA3535F912909373E322D7B211E3A62DD6BCE0EA475115C091543` |
+| pluginZip | `F13099935A855FFA12759349C2A27F9D2809B1AEAE1109301BA3925EDC47D0AB` |
+| windowsZip | `9991FC70A1FBE5F33991C72AD13AD39759FAFC9F7D8F44E189F200B75C17461E` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F24 | 166 | 166 | 0 | 0 |
+| bridge | F1 | 126 | 126 | 0 | 0 |
+| targeted | F25 | 520 | 520 | 0 | 0 |
+| results-core | F3 | 548 | 548 | 0 | 0 |
+| fru | F4 | 38 | 37 | 1 | 0 |
+
+#### 0.8.34.0 (v0834cn3)
+
+Frozen `3109` paths. Build `31b15170-e84e-4547-9c1c-882a0afc37ec` at revision `639329171451069617`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `BDFF848020A347C23D2FD4F269AE6E73B816FE610DA451735B1992ED1FAF3647` |
+| pluginDll | `5A873E0F40A1A6C40435A16B6C6BF35CEF7236A938473504AE1B3F60E5A9D9B7` |
+| relayDll | `45BA4DDE70AFFB3900360F58AE05920956612B3F587A61170152BAA4C04F740B` |
+| testDll | `ACDAFED74440FBA0025798F30F71B469627887EF528FA1D019492A8CD568C32D` |
+| bridgeTestDll | `4830E766CE4C80D0C09B50DD99E68AF7E29F1C1D553A948603C22BAA39DC87B8` |
+| consoleExe | `DD40C2F5DDB95A87882084748DC1503A8EF98A16FA022F519780C4E31D74A2C6` |
+| pluginZip | `EAABBE182DEB5F56C8EE9247C3E2ABBDB953B3FA4B81BF72EEDF2F04D9B22AF8` |
+| windowsZip | `CD571DCD97D4FEEF7EC278ABEF9F342791B9EC59F96A8DE687B9746FEED1A87F` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F26 | 167 | 167 | 0 | 0 |
+| bridge | F1 | 126 | 126 | 0 | 0 |
+| targeted | F25 | 520 | 520 | 0 | 0 |
+| results-core | F3 | 548 | 548 | 0 | 0 |
+| fru | F4 | 38 | 38 | 0 | 0 |
+
+#### 0.8.35.0 (v0835cn)
+
+Frozen `3109` paths. Build `0e3fb5a0-7054-44e2-8642-aeb645b939b4` at revision `639329213202348422`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `49330461948FB610B322BE88CA672A7E33B29A944603C09410B64505033FD8C9` |
+| pluginDll | `7326AF67FD860B880A34E733626BDADD447A02479DFD6B95E69FBDF7F7DD9530` |
+| relayDll | `A379EF5A64C79218D67DDAD32CDC567B080098F080599D7F81492BF079E6AD9F` |
+| testDll | `385F7866D475281E98A9E0EF28E04D16FF5B96BF83593BBC76AD5D42430AC6E9` |
+| bridgeTestDll | `4830E766CE4C80D0C09B50DD99E68AF7E29F1C1D553A948603C22BAA39DC87B8` |
+| consoleExe | `6797AF6320A390F991C7B3AF6F1DF5ADBE8A45E6EC29048DE9B515AB464F17D0` |
+| pluginZip | `53EC8033F2B670A377BF27BF6EEF73901D2A8CEEB5B98CC7894F8F12BFEA9941` |
+| windowsZip | `F0818D39F859E0DF2E935054383C050AFA4E393FAE51F8AF28E10C8EBF0600D5` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F26 | 171 | 171 | 0 | 0 |
+| bridge | F1 | 126 | 126 | 0 | 0 |
+| targeted | F25 | 524 | 524 | 0 | 0 |
+| results-core | F3 | 552 | 552 | 0 | 0 |
+| fru | F4 | 42 | 42 | 0 | 0 |
+
+#### 0.8.36.0 (v0836cn)
+
+Frozen `3109` paths. Build `dc233f50-b815-4c24-b798-5df0edca89da` at revision `639329258008908910`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `2D17A3C0BEB0D34B3DD62E5C24781498C0F2278598080B06C15B69B8E89791CD` |
+| pluginDll | `763413254B21AAEC765E1B2CD59B533CE900A7ADEE930CA16165193E870D25A6` |
+| relayDll | `1E5C8D026FB0F2F6AA4B980C8BFA05F3D033A0C55A1FC06E20AED9497D320727` |
+| testDll | `B02C4C71BD58AB68FB3A29404A1248C10711F3BAC7387F0D7204C02EAFBDBA6A` |
+| bridgeTestDll | `4CAD589F67A99820FDB75EAFABF763A096C6123BF252BA25B4539475B204787F` |
+| consoleExe | `8A2C7B76BC316EC8AA97685CA11741844C6F1E240625A54F8822ED8187C3DDE4` |
+| pluginZip | `D18E5D61DC24F25ECCD9B8F5DE56224B5714F818859E72C614EA1DB3ED839AC9` |
+| windowsZip | `F27D23160913F8781B933B1FF1652CB2C1798F427D9F086A06F21025A995E003` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F26 | 174 | 174 | 0 | 0 |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F25 | 527 | 527 | 0 | 0 |
+| results-core | F3 | 552 | 552 | 0 | 0 |
+| fru | F4 | 42 | 42 | 0 | 0 |
+
+#### 0.8.37.0 (v0837cn)
+
+Frozen `3110` paths. Build `54f1b419-813c-48e3-b0fc-369f7d32ac89` at revision `639329304608665479`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `0A7E13B746521497818665AB9DBF17EA2AAFF0B7F6B7A7680D9489B89BF53BFB` |
+| pluginDll | `5E9FAE1AF37F340DBAD1ECC35D8761B644A46E1432D730E8E80E6F7DE96FD93A` |
+| relayDll | `1462935BBABED4D0C0008B64DED1A7FAAB917EE464F5E43DD4A1E1DAB68E3A04` |
+| testDll | `E7500D26C509D7B594AB7205F7C9BD52BD984EE9F09305A1B12FF0544DD6129F` |
+| bridgeTestDll | `4CAD589F67A99820FDB75EAFABF763A096C6123BF252BA25B4539475B204787F` |
+| consoleExe | `4E77E3A0836FBF72A0FC033BDA8040E94C3EA965094381F6521D164738283881` |
+| pluginZip | `B1E1F55CBA76A39BE16DF23FC5CBFB0404A69D442E132F0A02B1C922EAA2C92D` |
+| windowsZip | `C294BDEFF6050502D44724CD5E8AFBBE00C68FBA4215362CDD02DD6C447D4807` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| fusion | F27 | 206 | 206 | 0 | 0 |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F28 | 559 | 559 | 0 | 0 |
+| results-core | F3 | 552 | 552 | 0 | 0 |
+| fru | F4 | 42 | 42 | 0 | 0 |
+
+#### 0.8.39.0 (v0839cn)
+
+Frozen `3110` paths. Build `78ed55d6-a722-411c-9789-2785f698464a` at revision `639329376964082052`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `6505404B95FF1C913EAAB5BA0E556E35E3F98E180026485D011C82D79FEA0558` |
+| pluginDll | `63B60BB98B0DEBDE7C2476FCC235FC127EE2BC6673F166E62287AADBF9B62ACC` |
+| relayDll | `604E6FC373E2F234FB6C977DEAA9E25ED95157B0C432BB1C263AE5E5FE56B575` |
+| testDll | `7594A72AD50008A48F0E3F734730A08EF7D7C6E41C9836FFC5247B451685285D` |
+| bridgeTestDll | `02E83BDDD7E5A5EC62A1582921ABD7152ECA8B2A5654DCD6E93CBDF6AF4B8B7A` |
+| consoleExe | `78F5662052672AFC80E70700EA945AD66F03FF075173BBF54066234D8514C146` |
+| pluginZip | `B9C4DE7053B442780EB7939BF20C79B6B7ED27795ADC33CCB6BA7C84D71FAE20` |
+| windowsZip | `37B61B3C78B1797AE78439ADDE4AF5D0869201D3FD27015243D6A9F8ADCA7982` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F29 | 95 | 95 | 0 | 0 |
+| results-core | F3 | 552 | 552 | 0 | 0 |
+
+#### 0.8.40.0 (v0840cn)
+
+Frozen `3112` paths. Build `0a978d75-596f-470e-ba3c-2de0d885f706` at revision `639329453156951372`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `440CCA899F7D8AC05ADE31AB42290F4523C0E8E8605ED46F19B4F557CFFAB3CD` |
+| pluginDll | `96391D26D0BD0B408718EB6FA953DEACDCE04744CD0DD35F3EB69A0330C1E2CA` |
+| relayDll | `286B8F3C41C88F449914F4EA8E9F4060F5F380A8464DC9A5A27875E6AC8B9D04` |
+| testDll | `355270F402CC19CEB78B82079BE45B80F5F7D57435EC6CB0804088E093F32A50` |
+| bridgeTestDll | `02E83BDDD7E5A5EC62A1582921ABD7152ECA8B2A5654DCD6E93CBDF6AF4B8B7A` |
+| consoleExe | `DC622807FF86331739E3C2332378E9739F35D5741EB002313421F8E21E862DB8` |
+| pluginZip | `582C23FA749F259662A1A7B0AE2D57746C1182D3370484819CD2BAB91BCEBF55` |
+| windowsZip | `5C70D2863037E8517CD01FA3A092CAD08B53B4BF522D23FEEF62618A2244C68D` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F30 | 146 | 146 | 0 | 0 |
+| results-core | F3 | 552 | 552 | 0 | 0 |
+
+#### 0.8.41.0 (v0841cn)
+
+Frozen `3121` paths. Build `1d8234d6-506d-45e1-84d5-71e3c9a79355` at revision `639329488111760288`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `62AAE82C2438D596F80A73FA6F24F13CAFEAB90FEE0A8443AEC8D129DDAAA276` |
+| pluginDll | `FB7255F1B0BEC36E1C2871947FA7BA59B424DFF6BFD148D2904A968B8B366F81` |
+| relayDll | `4A56F417CBEEC25CFFA038125D0B434E7928EF2FDABC7DFE5DD84500C540C452` |
+| testDll | `500470F74708D88322772D98FBBCCB4993F2DA345C35EFE3EB4399AA685E589A` |
+| bridgeTestDll | `9C41077DD3F52B1AFFE345826E61F6FD7DD79F152C236BB39954F823DC5BA983` |
+| consoleExe | `F671B03BBF4B1056DF7EF0B3A420BE184441D6DE84DE7CD08F44ADB86D240D65` |
+| pluginZip | `3524C0EC035825FA153C71D1CE64AC0628D36F62A11CCA36F10E4CBD9606BFB7` |
+| windowsZip | `F624A32FB14B4D18BE38F8C74E48F3EA41A11B3AD0989B3A45E0B03173639D8C` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F31 | 196 | 196 | 0 | 0 |
+| results-core | F3 | 552 | 552 | 0 | 0 |
+
+#### 0.8.42.0 (v0842cn)
+
+Frozen `3124` paths. Build `8e00cdc4-4f19-47a5-8037-bb4dd86757e9` at revision `639329521068312461`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `66BAC7815074CE92A1320E7144A8668F55533149B11901E4EA8E4137B4476811` |
+| pluginDll | `C16459A287834C7E47F8B388F266B675B676A2BC8AFC9F4F5C03B45AFFB623C4` |
+| relayDll | `30C35AE83A6CE08813D1A259ADAF5F2A1B56C58811B0CE89523F4FEF62DD2A53` |
+| testDll | `ABA8D87DA1B2109479844900EE12988021E4EF2CA7AC7D68A4BED11D584E2974` |
+| bridgeTestDll | `9C41077DD3F52B1AFFE345826E61F6FD7DD79F152C236BB39954F823DC5BA983` |
+| consoleExe | `6762EEC17AAB4B6BCFD6400B2843C4D209C21199916EA9CAB4C4ED1CEFB80FAF` |
+| pluginZip | `02EBB052CC4E1C1B1A7F4270678A42BAB5536E99A9A5BD08AC7E9CC16B86E6CC` |
+| windowsZip | `993C22E911A003CB5F3D92F4DAC52092D7C69C3F8E43543E8018E0107AE98BD2` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F32 | 289 | 289 | 0 | 0 |
+| results-core | F3 | 555 | 555 | 0 | 0 |
+
+#### 0.8.43.0 (v0843cn)
+
+Frozen `3128` paths. Build `459e28b2-8006-4dfe-92c1-6dcd57ecb61f` at revision `639329542739856816`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `48049E9C9FC6AE1242FB3E785A4EAC58EAE74556729FFB723ACE84347BA008FA` |
+| pluginDll | `824450D8971647009BAD7B30D04F018E3980694E65D639E4417EAA126E885769` |
+| relayDll | `E4F3A7C7E8B3D83A98EA31E36B47CFDAC723AC4217190418B7FEAEC2EEE19174` |
+| testDll | `775357C0151015F54D42E6B147EAAC9FFF81C7A9750634BA7A6770844A74DE48` |
+| bridgeTestDll | `9C41077DD3F52B1AFFE345826E61F6FD7DD79F152C236BB39954F823DC5BA983` |
+| consoleExe | `8A966A7F83D54D4BE1CED061070C6DC741B256F1680D47D22F4965FB392B41FE` |
+| pluginZip | `A25EC834CA5930811776E38D4CEDCE2E126C740513E948CF867F31797B264ABA` |
+| windowsZip | `C4C883FC41736D1FAD34E5378E7B3A73A7B38EAE01B93A6249A275A6637A8055` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F33 | 444 | 444 | 0 | 0 |
+| results-core | F3 | 559 | 559 | 0 | 0 |
+
+#### 0.8.44.0 (v0844cn)
+
+Frozen `3140` paths. Build `5da792bc-5a37-4e59-979c-ad528395474b` at revision `639329590819282120`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `4C6C793A335DB156D00B976FFB1E86D11B3F9125BE1E5CB43A2CAA5BFAE77BBD` |
+| pluginDll | `206F94CE85D44F670A44F879F78096068B38097D3CCA29A308A85601468669FE` |
+| relayDll | `02A443F47DF6BD139BCAE804EAB3CE5C024966F198AF44024CC47B7016CC9DBE` |
+| testDll | `075A114C05D960273B08B88FFDDD5C154944B9A5C8DB62EB7924EA0C65E71ECF` |
+| bridgeTestDll | `9C41077DD3F52B1AFFE345826E61F6FD7DD79F152C236BB39954F823DC5BA983` |
+| consoleExe | `AA2EB4E791813D67D4236D4AEC88B1C266BDB9F8FFF7FBA7E2C327EC543B6DAF` |
+| pluginZip | `7B0261DE5F41119C4201974D885C795C5B53AD6B514DE880018FCF03E6ACA2B1` |
+| windowsZip | `CC0BC561E0DEEEADA298D552D7873DEEF6A52EF0E90743395B325CCE4E1C0534` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F34 | 552 | 552 | 0 | 0 |
+| results-core | F3 | 564 | 564 | 0 | 0 |
+
+#### 0.8.45.0 (v0845cn)
+
+Frozen `3147` paths. Build `01c33962-f7c9-4631-87b1-dc82fe925a13` at revision `639329619085463677`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `7EEE6B5E5390F1F14E6000E9A27D2CA926D51DF48FD016B0FA1A1B3385E8F834` |
+| pluginDll | `DC3E8BFAEA813C66FD2EE8EA0ACD16348F5D6A50545B074BE2081780D180DB57` |
+| relayDll | `D05FC6144D57AE77B7EDB771ACF815C8BC9248C9D17C8294BE6CB0BAB5F19CB8` |
+| testDll | `0E2572147B5E7161FF73539D592D08D359E22AE283E10D48D7E60F6C82E54926` |
+| bridgeTestDll | `8A953293432AF063CF355DD067C9FE1BBAFE56249F4DE13E80F376ED77B9E2BE` |
+| consoleExe | `280A52C29FD007E3BC0EC8D8306D9134AA6F34708B7E7245C9A074602FDB39EC` |
+| pluginZip | `634FC66EBC495E82F3B47A7601F7241A34B257FF3629026B233CD716352FDE2D` |
+| windowsZip | `77C820C2524496B9C1322BFE2D85BE150662963A339FD1AA70AE71D6B99FBB5A` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F35 | 1233 | 1233 | 0 | 0 |
+| results-core | F3 | 564 | 564 | 0 | 0 |
+
+#### 0.8.46.0 (v0846cn)
+
+Frozen `3153` paths. Build `415c5b8f-ec12-402b-b177-d5f57880bd82` at revision `639329648084937514`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `7A8A05C2C60A74B1E0DEC9E635E053E04C0A7A0CA736E9F405AE4A4B13F967D7` |
+| pluginDll | `2911619FAE3472FC012F857287CBDAF6A0B56428DF957F47C2DEF15B4E3220FF` |
+| relayDll | `E7F6D152607CF3844FD399B92407160746F56E8878DA5FBE1B49BA6C0F998E54` |
+| testDll | `87F9B46F42C3BC75772E244287B61FC360DDE248B0724925883942AE135A032A` |
+| bridgeTestDll | `8A953293432AF063CF355DD067C9FE1BBAFE56249F4DE13E80F376ED77B9E2BE` |
+| consoleExe | `D8DB4E737B4580C277BE5C26278F3088B44486613473E43E8B91492AD6D162ED` |
+| pluginZip | `5361FB8181CA093C37C1C0DE46A725302F57EEE2A803576470A6D9DB2C3FCB6B` |
+| windowsZip | `493CF54B955039440F7C4F16A5D1997D30E0BA8158135156F553F8551C2AE775` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F36 | 1280 | 1280 | 0 | 0 |
+| results-core | F3 | 564 | 564 | 0 | 0 |
+
+#### 0.8.47.0 (v0847cn)
+
+Frozen `3170` paths. Build `cd383856-1d4c-4122-8823-373a6485bb82` at revision `639329693712060136`.
+
+| Frozen component | SHA-256 |
+| --- | --- |
+| sourceManifest | `0739401E7D35EF87D23992B19EA2E07DA9097A7F27B01289BE740773ED763058` |
+| pluginDll | `AA354B1DB017D155CC156AB7058AADEEB209AE9DD5F1005C10D34F8F589B73CC` |
+| relayDll | `0ECE284AD00499EC50A0CD0A4D28C2DF9CA3D385659A476EB1B0B20185F89F6D` |
+| testDll | `8215CA245D7DCC65DC9A8ADDE1E92378949FADCB765F617A4D7D3E65B982CE4F` |
+| bridgeTestDll | `8A953293432AF063CF355DD067C9FE1BBAFE56249F4DE13E80F376ED77B9E2BE` |
+| consoleExe | `A13E180E023106507F09FF6E56DA824313A4775388E78F3CC54B27401BAA01B9` |
+| pluginZip | `D4B198AFBDC91ED6C5902D5907BDA90B1B8F688C7724107B6EFB7B5DC054C6C0` |
+| windowsZip | `F7ABE93CC23DBBCEA9C9B54DCC3CF4AC5337FA7CEE63B9CF98E49B779BD8FB12` |
+
+| Suite | Filter | Executed | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| bridge | F1 | 127 | 127 | 0 | 0 |
+| targeted | F37 | 601 | 601 | 0 | 0 |
+| extended | F38 | 770 | 770 | 0 | 0 |
+| results-core | F3 | 564 | 564 | 0 | 0 |
+
+#### Exact test filters
+
+All suites use the frozen release assemblies, single test host and zero NUnit workers. The core invocation uses `Tools/encounter-validation/test-encounter-core.ps1 -TestAssembly <frozen AnoMech.Tests.dll> -ResultsDirectory <suite folder>` with the installed CN SqPack path. The remaining suites run `dotnet vstest` with the filters below.
+
+- **F1** `No filter (entire ControlBridgeTests assembly)`
+- **F2** `FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F3** `FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQualifiedName~SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach|FullyQualifiedName~NpcBlackMagePlacesLeyLinesAtItsDisplayedPosition|FullyQualifiedName~PartyCastObservesDisplacementWithoutNavigation|FullyQualifiedName~ManualHealerRestoresHealthToTheChosenPartyMember|FullyQualifiedName~ManualJobDamagesTheOriginalBoss|FullyQualifiedName~ManualSummonerDealsDamageThroughItsOwnSolarBahamut|FullyQualifiedName~SolarBahamutInheritsTheOwnersSnapshottedMedicineBeforePetScaling|FullyQualifiedName~EquippedBlackMageCompletesItsFireCycleAndUsesItsOwnLeyLines|FullyQualifiedName~CombatDsrLeyLinesTests|FullyQualifiedName~BlackMageBanksEarnedPolyglotForAReachableWindowWithoutLosingAGcd|FullyQualifiedName~BlackMageUsesTheIceParadoxWeaveBeforeSpendingFirestarter|FullyQualifiedName~BlackMageUsesTheLastAmplifierWeaveAndSpendsItsEarnedAttackBeforeRelease|FullyQualifiedName~BlackMageCarriesOneLeyLinesChargeIntoReachableRaidBuffs|FullyQualifiedName~BlackMagePrefersFireOverAtMostTwoThunderTicksWhenItCanLand|FullyQualifiedName~TwoMinutePartyBuffRespectsTheNextWindowAndTheCurrentTargetDeadline|FullyQualifiedName~ReaperUsesReadyGluttonyInTheSameSoulWeaveAcrossTargets|FullyQualifiedName~SamuraiUsesCurrentFukaRecastAndKeepsFullSenDuringForcedMovement|FullyQualifiedName~SamuraiRestoresFugetsuWhenGetsuOutlastsItsBuff|FullyQualifiedName~BlackMageCanWeaveAnInstantIceEntryAfterSpendingItsFireAndManafont|FullyQualifiedName~ModelRecoveryWakesTheNextNpcDecisionWithoutClaimingAPlayerWeave|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravelCutsTheNextFireCast|FullyQualifiedName~SamuraiBladeRouteReservesOnlyTheTimeLeftAfterPlayerTravel|FullyQualifiedName~BlackMageUsesFirestarterForAMovingGcdThatWouldOtherwiseBeEmpty|FullyQualifiedName~SamuraiSpendsExistingTendoBeforeUsingAnotherMeikyoCharge|FullyQualifiedName~SamuraiUsesTwoSenToEarnShohaWhenMidareCannotLand|FullyQualifiedName~BlackMageUsesAmplifierDuringDowntimeOnlyWithRoomForNaturalStacks|FullyQualifiedName~DancerCanSpendOnlyOneDawnPerTechnicalFinish|FullyQualifiedName~DancerTwoTargetFillerRespectsTheActiveCombo|FullyQualifiedName~DancerSpendsEitherEarnedProcBeforeAnOrdinaryComboButton|FullyQualifiedName~OrdinaryMeleeAndDanceCombosFollowTheJobAcrossTargets|FullyQualifiedName~MeteorCheckpointStartsWithCarriedGaugeOnlyOnDirectEntry|FullyQualifiedName~ContinuousP5KeepsTheGaugeEarnedInRescue|FullyQualifiedName~LeyLinesFactorySelectsActualNumericalP1AndContinuousOriginalGroundPlan|FullyQualifiedName~EquippedMachinistCanLandBlazingShotsAfterHyperchargeAtOracleCheckpoint|FullyQualifiedName~EquippedFollowUpConsumesItsVisibleGrantOnOriginal|FullyQualifiedName~EquippedDefenseReachesItsRecipientAndExpires|FullyQualifiedName~EquippedAlternateUsesItsOwnRepeatedAttacks|FullyQualifiedName~ReplacementCasterEarnsItsOwnStatusAndHitsTheOriginal|FullyQualifiedName~ReplacingEitherMeleeRetainsTheAssignedMedicineAndD1LimitBreak|FullyQualifiedName~PlayerMeleeLimitBreakRequiresACompletedCastOnTheOriginalPandora|FullyQualifiedName~ARefusedProcYieldsToALegalWeaponskillOnlyWhenTheGcdIsReady|FullyQualifiedName~CombatPositionalTests|FullyQualifiedName~PositionalPotencyRequiresTheRealComboForItsComboTier|FullyQualifiedName~FangAndClawGetsItsFlankPotencyWithoutAPose|FullyQualifiedName~Ninja90UsesTrickFromEitherSideWithoutSpendingTrueNorth|FullyQualifiedName~P1DragoonKeepsTrueNorthAndLandsTheRearComboFromTheFront|FullyQualifiedName~SnapPunchGetsItsFlankPotencyAfterTheRealFormSequence|FullyQualifiedName~CnConditionalPotenciesReachNativeHpWithoutChangingPriorContracts|FullyQualifiedName~CnConditionalReaperKeepsEnhancementSeparateFromBase|FullyQualifiedName~WhiteMageSpendsRipeLilyOnlyInOwnedAttackSlots|FullyQualifiedName~WhiteMageUsesEarnedGlareChargesInAnyAttackWindow|FullyQualifiedName~CombatAttributeTimelineTests|FullyQualifiedName~CombatRaidBurstPlannerTests|FullyQualifiedName~DirectHealAmountCriticalFlagAndConfirmedHealthAgree|FullyQualifiedName~ConfirmedEnemyDamageTests|FullyQualifiedName~NpcHealingClosedLoopTests|FullyQualifiedName~OwnedShieldIncomingIntegrationTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~NativePercentBarrierTests|FullyQualifiedName~DragonsongAudioMotionTests|FullyQualifiedName~DragonsongPhaseEndingTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~MechanicTeachingTests|FullyQualifiedName~BgmPlaybackReadbackTests|FullyQualifiedName~OrdinaryRaidwideRemovesActualHpFromPlayerAndAllSevenBots|FullyQualifiedName~AutoAttackTakesTankHpInsteadOfOnlyShowingFlytext|FullyQualifiedName~JointAkhMornUsesOnlyItsOwnBossAtTheFourPlayerSnapshot|FullyQualifiedName~FourSharesSnapshotTheOriginalFeintAndEachRecipientsDefenses|FullyQualifiedName~RecordedEdenDosesUseFedBaselineAndOnlyBoostSnapshottedHits|FullyQualifiedName~PlayerPressRequiresItsAcceptedSequenceAndOriginalBossWindow|FullyQualifiedName~EquippedKitWeaponUsesOneClockAndDebitsOnlyItsCurrentOriginal|FullyQualifiedName~EquippedPhysicalRangedRequestsOwnShotsOnTheOriginalBoss|FullyQualifiedName~CarriedBurstRespectsActualCooldownsAndKeepsAssignmentsAtTheirOwnTime|FullyQualifiedName~EquippedPictomancerSpendsItsOwnStarryMuseOnTheOriginalBoss|FullyQualifiedName~AlternateMeleeUsesItsOwnLevel100ActionsAndD2Assignments|FullyQualifiedName~SamuraiContinuesPastTheOpenerWithOnlyPresentedSenAndEarnedFollowUps|FullyQualifiedName~EquippedNinjaPresentsEachConfirmedSignAndLandsTheOpeningSuiton|FullyQualifiedName~EquippedDancerCompletesPresentedStepsAndHitsBothOriginals|FullyQualifiedName~SourceJobGaugeMirrorTests|FullyQualifiedName~FreshNinjaUsurperPartyUsesItsSecondBurstAndReachesOracle|FullyQualifiedName~SamuraiJointCheckpointShieldsThePartyBeforeFirstMornAfah|FullyQualifiedName~BothCrystallizeWingsConsumeBarriersAndHealthAtImpact|FullyQualifiedName~HallowedWingsHitsOnlyItsHalfAfterTheTankDrag|FullyQualifiedName~SteeredDragoonClearsBothPolarizingEchoSequencesAndJoinsEachAkhMorn|FullyQualifiedName~BothRedMirrorsResolveBeforeBanishAndTheMeleeReturn|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~ManualDragoonSurvivesCrystalRays|FullyQualifiedName~EdenBoundaryChecksDancersClientContact|FullyQualifiedName~AssignedAdloquiumGetsSwiftcastAndDeploysToTheDps|FullyQualifiedName~BlastburnEndsTheApproachWhenItDisplacesThePlayer|FullyQualifiedName~AbsoluteZeroAllowsOnlyFullPartyHealingSlotsBeforeTheHpCheckIsMet`
+- **F4** `FullyQualifiedName~FruNonDefaultJobsAndMechanicsRegressionTests|FullyQualifiedName~FruPresentationTests`
+- **F5** `FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F6** `FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F7** `FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F8** `FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F9** `FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F10** `FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F11** `FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F12** `FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F13** `FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F14** `FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F15** `FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F16** `FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F17** `FullyQualifiedName~P7ScholarUsesTheGap|FullyQualifiedName~P5ScholarWeavesChain|FullyQualifiedName~P1AssizeUsesItsExpiring|FullyQualifiedName~P1BurstWeaveRescues|FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F18** `FullyQualifiedName~FusionPlayerArrives|FullyQualifiedName~P7ScholarUsesTheGap|FullyQualifiedName~P5ScholarWeavesChain|FullyQualifiedName~P1AssizeUsesItsExpiring|FullyQualifiedName~P1BurstWeaveRescues|FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F19** `FullyQualifiedName~FusionPlayerArrives`
+- **F20** `FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~FusionPlayerArrives`
+- **F21** `FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravel|FullyQualifiedName~FusionPlayerArrives|FullyQualifiedName~P7ScholarUsesTheGap|FullyQualifiedName~P5ScholarWeavesChain|FullyQualifiedName~P1AssizeUsesItsExpiring|FullyQualifiedName~P1BurstWeaveRescues|FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F22** `FullyQualifiedName~MeteorCastersLeaveTheBardsFlank|FullyQualifiedName~BardFinishesItsOwnMeteorFlank|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~FusionPlayerArrives`
+- **F23** `FullyQualifiedName~DragonsongP5ProgressionTests|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravel|FullyQualifiedName~FusionPlayerArrives|FullyQualifiedName~P7ScholarUsesTheGap|FullyQualifiedName~P5ScholarWeavesChain|FullyQualifiedName~P1AssizeUsesItsExpiring|FullyQualifiedName~P1BurstWeaveRescues|FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F24** `FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~NpcControlServiceTests|FullyQualifiedName~PracticeDamageMeterTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~FruJointEntryTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~MechanicBriefingTests|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~TataruPartyAppearanceTests|FullyQualifiedName~CombatNpcRangeTests|FullyQualifiedName~PaladinDarkKnightHeelsReserve|FullyQualifiedName~P1SecondAssizeCanPrecedeSlash|FullyQualifiedName~MeteorCastersLeaveTheBardsFlank|FullyQualifiedName~BardFinishesItsOwnMeteorFlank|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~FusionPlayerArrives`
+- **F25** `FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~NpcControlServiceTests|FullyQualifiedName~PracticeDamageMeterTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~FruJointEntryTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~MechanicBriefingTests|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~TataruPartyAppearanceTests|FullyQualifiedName~CombatNpcRangeTests|FullyQualifiedName~PaladinDarkKnightHeelsReserve|FullyQualifiedName~P1SecondAssizeCanPrecedeSlash|FullyQualifiedName~DragonsongP5ProgressionTests|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravel|FullyQualifiedName~FusionPlayerArrives|FullyQualifiedName~P7ScholarUsesTheGap|FullyQualifiedName~P5ScholarWeavesChain|FullyQualifiedName~P1AssizeUsesItsExpiring|FullyQualifiedName~P1BurstWeaveRescues|FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F26** `FullyQualifiedName~DragoonSixtySecondCooldownsDoNotSkipP1OneMinuteBurstAndKitActionsFeedDancerEsprit|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~NpcControlServiceTests|FullyQualifiedName~PracticeDamageMeterTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~FruJointEntryTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~MechanicBriefingTests|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~TataruPartyAppearanceTests|FullyQualifiedName~CombatNpcRangeTests|FullyQualifiedName~PaladinDarkKnightHeelsReserve|FullyQualifiedName~P1SecondAssizeCanPrecedeSlash|FullyQualifiedName~MeteorCastersLeaveTheBardsFlank|FullyQualifiedName~BardFinishesItsOwnMeteorFlank|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~FusionPlayerArrives`
+- **F27** `FullyQualifiedName~DragoonSixtySecondCooldownsDoNotSkipP1OneMinuteBurstAndKitActionsFeedDancerEsprit|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~NpcControlServiceTests|FullyQualifiedName~PracticeDamageMeterTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~FruJointEntryTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~MechanicBriefingTests|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~TataruPartyAppearanceTests|FullyQualifiedName~CombatNpcRangeTests|FullyQualifiedName~PaladinDarkKnightHeelsReserve|FullyQualifiedName~P1SecondAssizeCanPrecedeSlash|FullyQualifiedName~MeteorCastersLeaveTheBardsFlank|FullyQualifiedName~BardFinishesItsOwnMeteorFlank|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~FusionPlayerArrives`
+- **F28** `FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~NpcControlServiceTests|FullyQualifiedName~PracticeDamageMeterTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~FruJointEntryTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~MechanicBriefingTests|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~TataruPartyAppearanceTests|FullyQualifiedName~CombatNpcRangeTests|FullyQualifiedName~PaladinDarkKnightHeelsReserve|FullyQualifiedName~P1SecondAssizeCanPrecedeSlash|FullyQualifiedName~DragonsongP5ProgressionTests|FullyQualifiedName~TowerBlastburnForecast|FullyQualifiedName~BlackMagePreparesAnInstantWhenScheduledTravel|FullyQualifiedName~FusionPlayerArrives|FullyQualifiedName~P7ScholarUsesTheGap|FullyQualifiedName~P5ScholarWeavesChain|FullyQualifiedName~P1AssizeUsesItsExpiring|FullyQualifiedName~P1BurstWeaveRescues|FullyQualifiedName~DsrSelfBlackestNight|FullyQualifiedName~RescueMedicaUses|FullyQualifiedName~ContinuousRescueWithBenediction|FullyQualifiedName~ObservedRescueRaidwide|FullyQualifiedName~RescueAllyBelow|FullyQualifiedName~CriticalRescueAlly|FullyQualifiedName~NpcBlackMagePlacesLeyLines|FullyQualifiedName~PandoraHealerCastAccounts|FullyQualifiedName~PlumeBaitCanDefend|FullyQualifiedName~AkhMornTankRecoveryUsesBenediction|FullyQualifiedName~P1PaladinRampart|FullyQualifiedName~P5AfterMeteors|FullyQualifiedName~DragonsongP7ScenarioTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~LocalVictoryReturnTests|FullyQualifiedName~P1FullHealthStillUsesExpiringTemperance|FullyQualifiedName~P1BellCanUseTheRemainingWeave|FullyQualifiedName~DragonsongP1ReferenceAxisTests|FullyQualifiedName~PandoraCarryUsesBothOriginals|FullyQualifiedName~ReturningCasterHasTime|FullyQualifiedName~FruApocalypseWindTests|FullyQualifiedName~DragonsongP1IncomingTests|FullyQualifiedName~DragonsongP6Plume|FullyQualifiedName~DragonsongP1ClockEntryTests|FullyQualifiedName~FruIceStormSteeringTests|FullyQualifiedName~IceKeepsGaia|FullyQualifiedName~IceClosesTheDark|FullyQualifiedName~CombatNavigationActionTests|FullyQualifiedName~CombatAutomaticInputTests|FullyQualifiedName~ASecondArenaCanUseTheSameBurstClock|FullyQualifiedName~ReplacedMeleeAndHealerSeats|FullyQualifiedName~TargetedGapClosersAreBlockedForStationary`
+- **F29** `FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~P1ActualFormationSevenNpcBudget|FullyQualifiedName~P1Preparation|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~DragonsongP1ReferenceAxisTests`
+- **F30** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations`
+- **F31** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests`
+- **F32** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~PrisonRecovery`
+- **F33** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~PrisonRecovery|FullyQualifiedName~CombatComboHealingTests|FullyQualifiedName~Pandora|FullyQualifiedName~FruBard|FullyQualifiedName~SeatDispatch|FullyQualifiedName~FruJoint|FullyQualifiedName~StagePracticeStartsWithTheRecommendedRosterAndRestartsAtTheSelectedStage|FullyQualifiedName~DevelopmentConsoleStartsAndRestartsTheRecommendedPartyAtPreparation`
+- **F34** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~PrisonRecovery|FullyQualifiedName~CombatComboHealingTests|FullyQualifiedName~Pandora|FullyQualifiedName~FruBard|FullyQualifiedName~SeatDispatch|FullyQualifiedName~FruJoint|FullyQualifiedName~StagePracticeStartsWithTheRecommendedRosterAndRestartsAtTheSelectedStage|FullyQualifiedName~DevelopmentConsoleStartsAndRestartsTheRecommendedPartyAtPreparation|FullyQualifiedName~DsrDragoon|FullyQualifiedName~DragonsongP7AssizeTests|FullyQualifiedName~DragonsongSamurai|FullyQualifiedName~EightSeatRoomRecoveryTests|FullyQualifiedName~FruDragoonLandingTests|FullyQualifiedName~FruNinjaBurstTests|TestCategory=PriorityExactKey|FullyQualifiedName~ThordanRedMageOpening|FullyQualifiedName~ThordanCarriedDualcast|FullyQualifiedName~P2PictomancerPrecasts|FullyQualifiedName~ThordanPrecastWithCarriedFirestarter|FullyQualifiedName~OpeningPrecastProtectsThePull|FullyQualifiedName~FusionPlaysSynchronizedNativeTracks|FullyQualifiedName~FusionRetryCannotOverlapPandoraCombat|FullyQualifiedName~RestartCancelsPendingFusionCues|FullyQualifiedName~FruSupportSchedulingTests|FullyQualifiedName~ScholarSoilTiming`
+- **F35** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~PrisonRecovery|FullyQualifiedName~CombatComboHealingTests|FullyQualifiedName~Pandora|FullyQualifiedName~FruBard|FullyQualifiedName~SeatDispatch|FullyQualifiedName~FruJoint|FullyQualifiedName~StagePracticeStartsWithTheRecommendedRosterAndRestartsAtTheSelectedStage|FullyQualifiedName~DevelopmentConsoleStartsAndRestartsTheRecommendedPartyAtPreparation|FullyQualifiedName~DsrDragoon|FullyQualifiedName~DragonsongP7AssizeTests|FullyQualifiedName~DragonsongSamurai|FullyQualifiedName~EightSeatRoomRecoveryTests|FullyQualifiedName~FruDragoonLandingTests|FullyQualifiedName~FruNinjaBurstTests|TestCategory=PriorityExactKey|FullyQualifiedName~ThordanRedMageOpening|FullyQualifiedName~ThordanCarriedDualcast|FullyQualifiedName~P2PictomancerPrecasts|FullyQualifiedName~ThordanPrecastWithCarriedFirestarter|FullyQualifiedName~OpeningPrecastProtectsThePull|FullyQualifiedName~FusionPlaysSynchronizedNativeTracks|FullyQualifiedName~FusionRetryCannotOverlapPandoraCombat|FullyQualifiedName~RestartCancelsPendingFusionCues|FullyQualifiedName~FruSupportSchedulingTests|FullyQualifiedName~ScholarSoilTiming|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~SeatDispatchHostReuse|FullyQualifiedName~LobbyPrivacyAndReadiness45Tests|FullyQualifiedName~DragoonBattleLitanyTests|FullyQualifiedName~DragoonModelSettlesOneLitanyAcrossJobAndObservedPartyEffects|FullyQualifiedName~EdenDragoonGcdDiagnosticsTests|FullyQualifiedName~DragonsongSourcePlannedActionsTests.P1SupportWindow|FullyQualifiedName~HostRoomTests|FullyQualifiedName~PeerParityTests|FullyQualifiedName~SessionStreamTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~RelayLoopbackTests|FullyQualifiedName~EightSeatRoom`
+- **F36** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~PrisonRecovery|FullyQualifiedName~CombatComboHealingTests|FullyQualifiedName~Pandora|FullyQualifiedName~FruBard|FullyQualifiedName~SeatDispatch|FullyQualifiedName~FruJoint|FullyQualifiedName~StagePracticeStartsWithTheRecommendedRosterAndRestartsAtTheSelectedStage|FullyQualifiedName~DevelopmentConsoleStartsAndRestartsTheRecommendedPartyAtPreparation|FullyQualifiedName~DsrDragoon|FullyQualifiedName~DragonsongP7AssizeTests|FullyQualifiedName~DragonsongSamurai|FullyQualifiedName~EightSeatRoomRecoveryTests|FullyQualifiedName~FruDragoonLandingTests|FullyQualifiedName~FruNinjaBurstTests|TestCategory=PriorityExactKey|FullyQualifiedName~ThordanRedMageOpening|FullyQualifiedName~ThordanCarriedDualcast|FullyQualifiedName~P2PictomancerPrecasts|FullyQualifiedName~ThordanPrecastWithCarriedFirestarter|FullyQualifiedName~OpeningPrecastProtectsThePull|FullyQualifiedName~FusionPlaysSynchronizedNativeTracks|FullyQualifiedName~FusionRetryCannotOverlapPandoraCombat|FullyQualifiedName~RestartCancelsPendingFusionCues|FullyQualifiedName~FruSupportSchedulingTests|FullyQualifiedName~ScholarSoilTiming|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~SeatDispatchHostReuse|FullyQualifiedName~LobbyPrivacyAndReadiness45Tests|FullyQualifiedName~DragoonBattleLitanyTests|FullyQualifiedName~DragoonModelSettlesOneLitanyAcrossJobAndObservedPartyEffects|FullyQualifiedName~EdenDragoonGcdDiagnosticsTests|FullyQualifiedName~DragonsongSourcePlannedActionsTests.P1SupportWindow|FullyQualifiedName~HostRoomTests|FullyQualifiedName~PeerParityTests|FullyQualifiedName~SessionStreamTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~RelayLoopbackTests|FullyQualifiedName~EightSeatRoom|FullyQualifiedName~P1BenedictionPriority|FullyQualifiedName~FruDragoonSwingOrderTests|FullyQualifiedName~P1ExecutionSupport|FullyQualifiedName~EdenDragoonHighJumpTests|FullyQualifiedName~FruSupportWindowsTests|TestCategory=JobStateProjection`
+- **F37** `FullyQualifiedName~LiveSeatAiTests|FullyQualifiedName~FruDragoonSwingOrderTests|FullyQualifiedName~EightSeatRoom|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~SeatRotation|FullyQualifiedName~SeatDispatch|FullyQualifiedName~FruPandoraSupportTests|FullyQualifiedName~DsrTowerShieldAbsorptionTests|FullyQualifiedName~LiveSeatCombatBehaviorTests|FullyQualifiedName~SeatNinjaOffload|FullyQualifiedName~FruDragoonContinuousSwingTests|FullyQualifiedName~FruSupportImpactTests|FullyQualifiedName~FruPandoraLimitBreakTests|FullyQualifiedName~Brightwing4025|FullyQualifiedName~BrightwingHelperUsesOnlyConfirmedPrisonFeint|FullyQualifiedName~DragonsongP1PrisonRecoveryTests|FullyQualifiedName~DragonsongLiveFormationTests|FullyQualifiedName~StreamEncodingReuseTests|FullyQualifiedName~SessionStreamTests|FullyQualifiedName~ProtocolTests|FullyQualifiedName~CombatNpcRangeTests|FullyQualifiedName~CombatJobModelBridgeTests.Priority`
+- **F38** `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~DragonsongP1ReferenceMovementTests|FullyQualifiedName~DelegatedManual|FullyQualifiedName~DragoonConfirmsCombo|FullyQualifiedName~PrisonOrdinaryHits|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~FruDragoonPlayerTests|FullyQualifiedName~FruScholarFairyTests|FullyQualifiedName~TrainingPlayerCombatTests|FullyQualifiedName~TrainingNumericalTests|FullyQualifiedName~SwappedOpeningRetainsMechanicSeatsAndAllEightJobRotations|FullyQualifiedName~FruDragoonAiPlanningTests|FullyQualifiedName~DragonsongP1SageSupportTests|FullyQualifiedName~FruUsurperBurstTests|FullyQualifiedName~ManualSeatReplayTests|FullyQualifiedName~DragonsongP1PrisonGatherTests|FullyQualifiedName~ProtocolTests.EveryMessageForm|FullyQualifiedName~CombatDragonsong90ActionPolicyTests|FullyQualifiedName~RoomPrivacyTests|FullyQualifiedName~NativeHealerBarrierTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~PrisonRecovery|FullyQualifiedName~CombatComboHealingTests|FullyQualifiedName~Pandora|FullyQualifiedName~FruBard|FullyQualifiedName~FruJoint|FullyQualifiedName~StagePracticeStartsWithTheRecommendedRosterAndRestartsAtTheSelectedStage|FullyQualifiedName~DevelopmentConsoleStartsAndRestartsTheRecommendedPartyAtPreparation|FullyQualifiedName~DsrDragoon|FullyQualifiedName~DragonsongP7AssizeTests|FullyQualifiedName~DragonsongSamurai|FullyQualifiedName~EightSeatRoomRecoveryTests|FullyQualifiedName~FruDragoonLandingTests|FullyQualifiedName~FruNinjaBurstTests|TestCategory=PriorityExactKey|FullyQualifiedName~ThordanRedMageOpening|FullyQualifiedName~ThordanCarriedDualcast|FullyQualifiedName~P2PictomancerPrecasts|FullyQualifiedName~ThordanPrecastWithCarriedFirestarter|FullyQualifiedName~OpeningPrecastProtectsThePull|FullyQualifiedName~FusionPlaysSynchronizedNativeTracks|FullyQualifiedName~FusionRetryCannotOverlapPandoraCombat|FullyQualifiedName~RestartCancelsPendingFusionCues|FullyQualifiedName~FruSupportSchedulingTests|FullyQualifiedName~ScholarSoilTiming|FullyQualifiedName~SeatDispatchHostReuse|FullyQualifiedName~LobbyPrivacyAndReadiness45Tests|FullyQualifiedName~DragoonBattleLitanyTests|FullyQualifiedName~DragoonModelSettlesOneLitanyAcrossJobAndObservedPartyEffects|FullyQualifiedName~EdenDragoonGcdDiagnosticsTests|FullyQualifiedName~DragonsongSourcePlannedActionsTests.P1SupportWindow|FullyQualifiedName~HostRoomTests|FullyQualifiedName~PeerParityTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~RelayLoopbackTests|FullyQualifiedName~P1BenedictionPriority|FullyQualifiedName~P1ExecutionSupport|FullyQualifiedName~EdenDragoonHighJumpTests|FullyQualifiedName~FruSupportWindowsTests|TestCategory=JobStateProjection`
+
+---
+
+## Historical checkpoint [DEPRECATED] for current acceptance
+
+## 1. Dragonsong's Reprise (`DSR`) P7 `Akh Morn's Edge` / `Gigaflare's Edge` / `Trinity` Full-Phase Mitigation & Scholar `Sacred Soil` Fix, Stage-Switch (`切阶段`) Player Skill & `PlayerAi` Reset Fix, and `v0.8.12.0` Release (`2026-12-14` JST)
+
+**BUILT / FULL CORE, PROTOCOL, RELAY & PRESENTATION REGRESSION VERIFIED / DEPLOYED TO BUILDS & PRACTICECLIENT (`v0.8.12.0`)**
+
+### Scope, modifications and distribution
+
+Resolves the two in-game progression blockers reported on reaching Dragonsong's Reprise (`绝龙诗`, DSR) P7 — repeated tank-tower wipes during `Akh Morn's Edge` (`死亡轮回剑`) and complete loss of player skill effect settlement & `PlayerAi` after switching stages (`切阶段` / `Jump` / `Restart`) in `塔塔露帮手`:
+
+- **DSR P7 Full-Phase `Akh Morn's Edge` (`5 / 6 / 7` hits), `Gigaflare's Edge` & `Trinity` Tank/Party Survival (`Native/Runtime/AnoMech/Scenarios/Dragonsong/P7DragonKing/DragonsongP7Scenario.cs`, `DragonsongFight.cs`, `DragonsongFight.Plan.cs`, `Control/ClientCombatJobModels.cs`, `Control/ClientCombatPlayerPlannedSupport.cs`)**:
+  - **Root causes fixed**:
+    1. `DragonsongP7Scenario` previously spent both tanks' `Major` (`30%`, `15s`) at `TrinityA[0] - 4s` (`15.03s -> 30.03s`, expiring `2.3s` before `Akh Morn's Edge` Hit 1 at `32.34s`) and scheduled zero personal tank cooldowns, boss debuffs, or healer single-target mitigations across all three `Akh Morn's Edge` sets (`340k / 408k / 476k` unmitigated damage per tank; `ReferenceRecipients = 2`, so one tank falling immediately caused a `~137k` solo tick on the partner and an `an Akh Morn's Edge tower was left empty` raid wipe).
+    2. `DragonsongP7Scenario` never called `DragonsongFight.ReserveSoil` for `Akh Morn's Edge` or `Gigaflare 1`, and `Raidwides["P7"][28054]` dispatched an already-expired instant-cast `HealerField` (`now - 0.7f`), causing Scholar (`ClassJob == 28`) to spend all 3 Aetherflow stacks on `Energy Drain` / opportunistic heals (`source refused 188: not ready`). In addition, `TryLilySpend` dumped all 3 White Mage Lilies onto uninjured party members at `0.5s..5.3s` before `Gigaflare 1`, and `TryPrepareRaidwideRecovery` (`splitParty: false`) blocked Scholar's `Succor` (`186`) via `observedGroupRecovery` during `Gigaflare`.
+    3. `Trinity(float hitAt)` announced `TrinityTankImpactAt` only `3.0s` before impact (`< 2.98s` `Cure II`/`Adloquium` budget whenever a healer was mid-GCD), and `ClientCombatJobModels` had no reactive `AkhMornTankWindow` healing or invulnerability-hold awareness (`Holmgang` at `1` HP pulled heals away from the non-invulnerable partner tank).
+  - **Fix**:
+    - Added `PlanCycleTrinitySupport` (`20s` `Rampart` at `17.83s` covering both `TrinityA` and all 5 hits of `Akh Morn 1`, returning before `Akh Morn 2`), `PlanAkhMornDefense` across Cycles `0 / 1 / 2` (`60s` `Reprisal` tank rotation covering all 5 major P7 mechanics, `Addle`/`Feint`/`Illumination`/`RangedParty`, `Major` `30%` + `Short` in Cycles 0 & 2, `MainTank` `Invulnerability` + cross-tank `TankCover` + post-6th-hit `ThrillOfBattle`/`Equilibrium` + `OffTank` `Rampart`/`Bulwark`/`Short` + focused `Aquaveil`/`Protraction`/`Divine Benison` in Cycle 1), and `PlanPostAkhMornTrinitySupport` + `5.0s` `TrinityTankImpactAt` pre-heal lead (`22%` MaxHP single-strike margin).
+    - Reserved Scholar Aetherflow across all 5 P7 `Sacred Soil` (`188`) placements (`Akh Morn 1`, `Gigaflare 1`, `Akh Morn 2`, `Gigaflare 2`, `Akh Morn 3`) in `DragonsongP7Scenario`, `HoldsFinalSoilStack` (including `p7ReservedSoil` guards on `Indomitability`/`Lustrate`/`Excogitation`), and `HoldPlayerPlannedResource`; preserved 2 WHM Lilies before `Gigaflare 1` (`LogTime < 67f`); enabled `observedGroupRecovery` (`splitParty: flare`) on `Gigaflare`; and added `TryPrepareAkhMornTankRecovery` (`Seraph`/`Consolation` weaving, `ProtectedByInvulnerability` priority hold during `Holmgang`, pre-cast tank topping/shielding while `windowRemaining > 2.8f`, emergency `Benediction`, and 3-man tower group recovery).
+- **Console Stage-Switch (`切阶段` / `Jump` & `Restart`) Player Skill Settlement, `PlayerAi` Clock & Vitals Fix (`Native/Runtime/AnoMech/Control/ClientCombatPlayerAi.cs`, `ClientCombatPlayerModels.cs`, `Core/SimObjects/SimPlayer.cs`, `SimCharacter.cs`, `Core/Native/Implementations/BattleCharaProxy.cs`, `Scenarios/Fru/Encounter/FruPartyCombat.cs`)**:
+  - **Root causes fixed**:
+    1. `ClientCombatRuntime.playerAiInput` (`CombatAutomaticInput` -> `CombatInputDecisionClock.nextDecision`) was never reset in `ClearPlayerModel()`. After advancing a pull to `t = 272.5s` and clicking `切阶段` (`Jump`, which resets `world.Events.Elapsed` to `0.0s`), `now + 1e-4f < nextDecision` (`0.1f < 272.6f`) returned `false` on every frame for `272.6s`, paralyzing `PlayerAi` (and silencing `DiagnosePlayerAiIdle` via stale `playerAiIdleLoggedAt`). Stale `playerPlannedSupportInputs` / `playerP1SupportInputs` also persisted across runs.
+    2. Because `PlayerAi` did not initialize `25798` (`Summon Carbuncle`) in the fresh stage's `playerModel`, pressing `7427` (`Summon Bahamut`, accepted natively via Inn Carbuncle) caused `!playerModel.Press(...)` in `BeginPlayerModelInput` to permanently latch `playerModelFailure`, discarding every subsequent player skill with zero damage/effect.
+    3. `SimPlayer.Despawn()` previously called `Revive()`, which returned early when `!Dead`, leaving mid-pull damaged HP and spent MP unrestored across stage switches and preventing `Health == MaxHealth` encounter MaxHP synchronization; teardown MaxHP restoration also gated on `world.Party.Player` after `Party.Despawn()` cleared it.
+  - **Fix**: Added `ResetPlayerAiRunState()` invoked from `ClearPlayerModel()` and `ClearPlayerAi()` (resetting `playerAiInput`, `playerPlannedSupportInputs`, `playerP1SupportInputs`, and all per-run sequence/idle trackers, plus clearing `incomingModelWorldTimes` in `ClearModels()`); updated `BeginPlayerModelInput` to decline unready `!playerModel.Press(...)` requests into `declinedHostileInputs` + `synchronize()` without latching `playerModelFailure` (matching FRU `FruPartyCombat.AcceptPlayer`); updated `SimPlayer.Despawn()` to call `ClearRunState()` so full HP/MP restore on every mid-pull or post-wipe stage switch; and fixed DSR/FRU teardown `EncounterMaxHealth` restoration order.
+- **Regression Suite (`Native/Runtime/tests/AnoMech.Tests/Scenarios/Dragonsong/DragonsongP7AndStageJumpTests.cs`)**:
+  - Added 7 deterministic tests covering unprotected (`GodMode = false`) 201-second 8-man DSR P7 completion across multiple seeds and P6 Paladin invulnerability cooldown carry-over (`0` deaths, `>= 4` `Sacred Soil` placements), `TryPrepareAkhMornTankRecovery` emergency `Benediction` & reserved Aetherflow preservation, mid-pull & post-wipe stage-jump `playerAiInput` clock/queue/vital restoration, and declined out-of-order Summoner input recovery.
+
+Console revision `639328513793115131` supersedes `639328414794957690` (legacy carrier revision `639328513793115130`), plugin version `0.8.12.0`, plugin build ID `bf4ffafc-99b9-4fd3-b5fb-ba09f0dd657f`, frozen archive `F:\MoniqiBuilds\DsrP7AndStageJumpFix20261214-v0812`. Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient\installedPlugins\Moniqi.Practice\0.8.12.0` (with unlocked hot-reload sync across active version directories).
+
+### Frozen serial verification (`1,036` passed, `0` failed, `0` skipped)
+
+All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `v0.8.12.0` binaries (`F:\MoniqiBuilds\DsrP7AndStageJumpFix20261214-v0812`), followed by a post-test manifest and binary audit confirming zero source or binary drift (`source-manifest.json` `3,105` entries; documentation edits follow that check):
+
+- `update-check` (`39 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` · `D612D36AF4C3A7B6D4A12F0B911B1A9D8A5377876CFF95A0AD0CD1C0D9B3974F`
+- `act-overlays` (`32 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `36BAA2B8B46EA73026660143759A6B1FADFB84FD3A4DB225A8357343E91F3F64`
+- `client` (`68 passed, 0 failed, 0 skipped`) `ControlClientTests.exe` (unfiltered) · `4BC7B4239B9EFB0F367161AA5A1366606361E9508900D072D43DC99822B6D162`
+- `bridge` (`121 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`) · `1F836F965D1C1036C4C56753B05171A4C353D7B83899FA640007419CD14209EE`
+- `relay` (`67 passed, 0 failed, 0 skipped`) `Unfiltered` (`AnoMech.Relay.Tests.dll`) · `24A890D09ACAAB100D41D177F1CF762B13C4CB81359E2C95C595C6E91A23FD89`
+- `features` (`177 passed, 0 failed, 0 skipped`) `FullyQualifiedName~DragonsongP7AndStageJumpTests|FullyQualifiedName~DragonsongP2StrengthOfTheWardScenarioTests|FullyQualifiedName~OpeningCountdownWithLiveGaugeReadbackCastsAcrossPartyAndDisposesCleanly|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~SummonerPetSmallScaleTests|FullyQualifiedName~DragonsongP3DrakeLifecycleTests|FullyQualifiedName~DragonsongConsoleFlowTests|FullyQualifiedName~EarnedPhaseRestoresAsPracticeWithItsSavedSeedAcrossConsoleInstances|FullyQualifiedName~DragonsongPresentationTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~NpcLimitBreakAllyTests|FullyQualifiedName~NpcLimitBreakLifecycleTests|FullyQualifiedName~DragonsongP6AbsorptionPresentationTests|FullyQualifiedName~DragonsongSpeechTests|FullyQualifiedName~DragonsongPhaseEndingTests` · `825D83CCCAC1224C9C43FBDF10CA6667EAC50BE0AA2891941CD6FD6B2C6D6CE8`
+- `encounter-core` (`532 passed, 0 failed, 0 skipped`) `Tools/encounter-validation/test-encounter-core.ps1` (`filter.txt` `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`, `regression.json` `A2E2DD8833E54D9701FA523E8A76F587E3A4A699EB707550332E6975ED1A846E`) · `BDA2FE5981A9265D7E0CF9EF22E961AE0AD14630A7EDC4880290417427797972`
+
+### Frozen SHA-256 inventory (`F:\MoniqiBuilds\DsrP7AndStageJumpFix20261214-v0812`)
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` (`3,105` entries) | `1448024FBD13DB54774669A0E944EAE1AFCF5AECB9BE09306C6EAD892E904062` |
+| `frozen-binaries.json` | `371A0889B9904671215555F7B7ADFD0AE0FF41DEEDEA2D18FA688195B044D956` |
+| `Moniqi.Practice.dll` (`0.8.12.0`) | `0DCF17FC15D3045B463C96B41A9AC62601D48467EEB0DC5152F4528708C83639` |
+| `AnoMech.Relay.dll` | `B329FDADB3313A4196D9327F33ED11657B6E7076159E3E9D9F8B0F9C2ABBA550` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `984F985DEF8D6D389D19358CB838B47A2F3DBEAF35B0E78542743BDA713C319E` |
+| `dist/Moniqi.Practice-legacy-console.zip` | `0B76278982BBC674D183CE258DE3130A379252E8BB56223AF9AEEDAC536896DB` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `858886DB7E3AADF3F91010BBC0215975ED2071C7DEA9A8340D674F7CFA8FAACC` |
+| `dist/Moniqi-Practice-Windows.zip` | `B055BC1EA7EB268766F31F2CB349C63A5AA18FCAEEFA47EB6E77B248FC219958` |
+| `dist/practice-updates/2026.11.25.0000.0000.json` | `9AE65D12A4C35CC053662016459831C334C2CA55230180597E62D975109DD94D` |
+| `test-hosts/anomech-tests/AnoMech.Tests.dll` | `9BC20C28164F675C5DC313EDD5D139BD259568B59334B450377C014D8EB75325` |
+| `test-hosts/bridge-tests/ControlBridgeTests.dll` | `46686FC688CF2B19086E5725F018B58AFE152C2560EB495E792694ACFEA12AAC` |
+| `test-hosts/client-tests/ControlClientTests.exe` | `8B10ACF6A810008AC8A54CDF40221616677046B53A6A56EE857A1BDA00CF0F74` |
+| `test-hosts/relay-tests/AnoMech.Relay.Tests.dll` | `A27E2C72A862D80BFFE8C6B6D928487BDF9FD548BD2BA720EA17C171DFBE3EA6` |
+
+---
+
+## 1W. Dragonsong's Reprise (`DSR`) P2 `Ascalon's Mercy Concealed` Lethal Punishment & CN Mogu Stack-Bait/Sidestep AI Fix, Hot-Reload Boot-Folder Sync, and `v0.8.11.0` Release (`2026-12-14` JST, SUPERSEDED BY `v0.8.12.0`)
+
+**BUILT / FULL CORE, PROTOCOL, RELAY & PRESENTATION REGRESSION VERIFIED / DEPLOYED TO BUILDS & PRACTICECLIENT (`v0.8.11.0`)**
+
+### Scope, modifications and distribution
+
+Resolves both defects in Dragonsong's Reprise (`绝龙诗`) P2 `Ascalon's Mercy Concealed` (`阿斯卡隆之仁·隐秘`, boss cast `25544` -> 8x helper `30°` baited ground cone `25545`) during `Strength of the Ward` (`苍穹之阵：力量`), and adds automatic unlocked binary syncing across older Dalamud boot folders in `EnvironmentInstaller.InstallPlugin`:
+
+- **DSR P2 `Ascalon's Mercy Concealed` (`25545`) Lethal Failure Resolution (`Native/Runtime/AnoMech/Scenarios/Dragonsong/DragonsongActions.cs`)**:
+  - **Root cause fixed (`0` real HP lost on single-cone hits)**: Unlike P5's unavoidable instant protean `Ascalon's Mercy Revealed` (`25547`, `Cast100ms = 0`, `~20,510` damage in `DragonsongNumbers.Data.cs`), P2's `Ascalon's Mercy Concealed` (`25545`, `Cast100ms = 15`) is an avoidable `1.5s` delayed baited ground cone that hits `0` players in clean FFLogs clears and therefore has no `DragonsongNumbers` table entry. Because `AscalonsMercyConcealedAoe` was previously defined with `[Damage(VulnToMagic), MagicVuln]` (`Severity.Normal`), single-cone hits fell through `EnemyActionEffect.cs` with `cause == null && number == null`, displaying `40,000` fake flytext while deducting `0` actual HP and failing to trigger death/mistake reporting.
+  - **Fix**: Updated `AscalonsMercyConcealedAoe` (`25545`) to `Effects = [Damage(Lethal)]` with `DeathExplanation = "caught in an Ascalon's Mercy Concealed cone"`, matching `SpiralThrust`, `HeavyImpactFirst` / `HeavyImpactRings`, `DimensionalCollapseAoe`, and all other avoidable DSR AoEs (`120,000` lethal hit, killing immediately when `GodMode == false` and recording a prevented fatal mistake when `GodMode == true`).
+- **DSR P2 `Strength of the Ward` CN Mogu (`国服 · 莫古力`) Stack-Bait & Sidestep Dodge (`Native/Runtime/AnoMech/Scenarios/Dragonsong/P2StrengthOfTheWard/DragonsongP2StrengthOfTheWardMoguAi.cs`, `tests/AnoMech.Tests/Scenarios/Dragonsong/DragonsongP2StrengthOfTheWardScenarioTests.cs`)**:
+  - **Root cause fixed (8-way `102°` cone wall & missing post-snapshot dodge)**: Previously, `DragonsongP2StrengthOfTheWardMoguAi` fanned each 4-player half out to `GapBearing + [-36°, -12°, +12°, +36°]` (`102°` continuous wall of overlapping `30°` cones with zero safe gaps) at `36.85f -> 38.0f` and had no dodge movement before `39.8f`, causing all 8 party members to stand inside their own snapshotted cones when `25545` resolved at `39.30f`.
+  - **Fix**: Implemented authentic CN Mogu (`莫古力`) stack-bait and sidestep timing synchronized to `HeavyImpact` ring resolutions (`33.0f` `0..6y`, `34.9f` `6..12y`, `36.8f` `12..18y`, `38.7f` `18..24y`, `40.6f` `24..30y`): outer members align onto `(GapBearing, 18.6y)` at `33.25f`, healers step inside `(GapBearing, 10.5y)` at `35.0f` (after `6..12y`), outer members run radially along `GapBearing` into `(GapBearing, 10.5y)` at `36.85f` (after `12..18y`, stacking all 4 cones of each half onto `GapBearing ± 15°` at `MercyConesAt = 38.10f` while leaving `300°` of the arena open), and all 8 members immediately sidestep `26°` to `(GapBearing ± 26°, 9.5y)` at `38.15f` (`0` hits across all 16 opening + Strength of the Ward cones, well inside `18y` before `18..24y` resolves at `38.7f`), plus added a `35.0f..39.4f` `MechanicTeaching` floor-guidance window.
+  - Replaced `OuterPartySeparatesMercyBearingsBeforeTheThirdRingResolves` with `EachHalfStacksMercyBaitAndDodgesBeforeConesResolve` (seeds `2026, 7, 31`, verifying `<= 1°` 4-man stack-bait alignment at `38.1f`, `> 20°` cone clearance before `39.3f`, and `0` total targets hit across all `16` `25545` `ActionEffects`) and `StayingInBaitedMercyConeDies` negative verification.
+- **In-Game Hot-Reload Boot-Folder Binary Sync (`Tools/PracticeConsole/EnvironmentInstaller.cs`, `Tools/verify-practice-update-check.ps1`)**:
+  - `EnvironmentInstaller.InstallPlugin` now best-effort copies verified payload binaries (excluding `Moniqi.Practice.json` so older manifests preserve their original `WorkingPluginId` and version metadata) into unlocked older `installedPlugins\Moniqi.Practice\<oldVersion>` directories, allowing `/xlplugins` Disable -> Enable hot-reloads to pick up newly installed builds without restarting a running `ffxiv_dx11.exe` process that booted from an earlier version folder.
+
+Console revision `639328414794957690` supersedes `639328328721784140` (legacy carrier revision `639328414794957689`), plugin version `0.8.11.0`, plugin build ID `aacd5bcb-9a35-4a5f-9653-ad087bb500b7`, frozen archive `F:\MoniqiBuilds\DsrMercyConcealedFix20261214-v0811`. Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient\installedPlugins\Moniqi.Practice\0.8.11.0` (with unlocked hot-reload sync across active version directories).
+
+### Frozen serial verification (`1,029` passed, `0` failed, `0` skipped)
+
+All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `v0.8.11.0` binaries (`F:\MoniqiBuilds\DsrMercyConcealedFix20261214-v0811`), followed by a post-test manifest and binary audit confirming zero source or binary drift (`source-manifest.json` `3,104` entries; documentation edits follow that check):
+
+- `update-check` (`39 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` · `D612D36AF4C3A7B6D4A12F0B911B1A9D8A5377876CFF95A0AD0CD1C0D9B3974F`
+- `act-overlays` (`32 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `374DCC1CBF03ADA0EBB1F55D2E49EE38D902D3503C0764D4A437616DABF96DC3`
+- `client` (`68 passed, 0 failed, 0 skipped`) `ControlClientTests.exe` (unfiltered) · `72EB190E7168262F988E4EC8E2FF20CDFA072B5E933D2EDCC698D6FC5427D0D7`
+- `bridge` (`121 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`) · `D0B10C597A41CA8443DA908D422918070B7DDC6F2657067C4B77356CBE184DB8`
+- `relay` (`67 passed, 0 failed, 0 skipped`) `Unfiltered` (`AnoMech.Relay.Tests.dll`) · `B538706E0E937BACED2AA870326D9CFDB01FA11CB9C09AFCBE7D147A5770E1D9`
+- `features` (`170 passed, 0 failed, 0 skipped`) `FullyQualifiedName~DragonsongP2StrengthOfTheWardScenarioTests|FullyQualifiedName~OpeningCountdownWithLiveGaugeReadbackCastsAcrossPartyAndDisposesCleanly|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~SummonerPetSmallScaleTests|FullyQualifiedName~DragonsongP3DrakeLifecycleTests|FullyQualifiedName~DragonsongConsoleFlowTests|FullyQualifiedName~EarnedPhaseRestoresAsPracticeWithItsSavedSeedAcrossConsoleInstances|FullyQualifiedName~DragonsongPresentationTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~NpcLimitBreakAllyTests|FullyQualifiedName~NpcLimitBreakLifecycleTests|FullyQualifiedName~DragonsongP6AbsorptionPresentationTests|FullyQualifiedName~DragonsongSpeechTests|FullyQualifiedName~DragonsongPhaseEndingTests` · `51D96C7C5ACB1E8273377FFBA762AD08DD53A55DBD73DF0E706E49F5D7294440`
+- `encounter-core` (`532 passed, 0 failed, 0 skipped`) `Tools/encounter-validation/test-encounter-core.ps1` (`filter.txt` `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`, `regression.json` `FA987458EDB0D7BE9561E01F3FC0926C240CF458CAF0CAD0BEAB8605DF7F3988`) · `A30F4A538F78B96A0B928C6D718E6B8F8A497A0DE31BBAFA3D810D66D53A2D2A`
+
+### Frozen SHA-256 inventory (`F:\MoniqiBuilds\DsrMercyConcealedFix20261214-v0811`)
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` (`3,104` entries) | `3D864BE221FEAF520E89090FAA39C43E4E5F4000598D966358792297E6D42B08` |
+| `frozen-binaries.json` | `973C722BD2771D0428257275F6A4C8FC525FA9C489885DA90A9065861EA0302C` |
+| `Moniqi.Practice.dll` (`0.8.11.0`) | `E3F6494B16653E4F74A8C5293808908BC963690D867B21A6E7323DA88D64404B` |
+| `AnoMech.Relay.dll` | `97B3B3E4FF7CD164AAC1A4C9EB1852E56A41214C4E7841A29042DE833D96E549` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `891472B5EEE425A81296306ABF6BC0B6FCEEB34051420696D1F45FE5D57C4777` |
+| `dist/Moniqi.Practice-legacy-console.zip` | `3FA1F50D2B5A09FE1AF5B610DD4E4E9E63089F1CB56CC8D694505467707C7AF9` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `3E1A590378B9957916B50296A078C5DBE3D925CDA237286FDDB2DE3798F9847E` |
+| `dist/Moniqi-Practice-Windows.zip` | `EC3F499C48203D2486A68CA142C1D3873B95091FA385A55D5EF1A05102DA8885` |
+| `dist/practice-updates/2026.11.25.0000.0000.json` | `8DD75D170FDEC36A89ED4335637305A61DA036D7DEC6F7DDC577F84A87FD8658` |
+| `test-hosts/anomech-tests/AnoMech.Tests.dll` | `5AB110D1937F2A570215EC9467B43E7B0D133B4F8D7D0B62BAB2DF480EFCFC36` |
+| `test-hosts/bridge-tests/ControlBridgeTests.dll` | `46686FC688CF2B19086E5725F018B58AFE152C2560EB495E792694ACFEA12AAC` |
+| `test-hosts/client-tests/ControlClientTests.exe` | `8B10ACF6A810008AC8A54CDF40221616677046B53A6A56EE857A1BDA00CF0F74` |
+| `test-hosts/relay-tests/AnoMech.Relay.Tests.dll` | `A27E2C72A862D80BFFE8C6B6D928487BDF9FD548BD2BA720EA17C171DFBE3EA6` |
+
+---
+
+## 1X. Futures Rewritten (`FRU`) P1 Live Gauge Re-Entrancy & Opening Countdown Fix, ACT DPS Overlay Preset Compatibility & Live Idle Preview, and `v0.8.10.0` Release (`2026-12-14` JST, SUPERSEDED BY `v0.8.11.0`)
+
+**BUILT / FULL CORE, PROTOCOL, RELAY & PRESENTATION REGRESSION VERIFIED / DEPLOYED TO BUILDS & PRACTICECLIENT (`v0.8.10.0`)**
+
+### Scope, modifications and distribution
+
+Resolves the live-client Eden P1 (`FruEncounterScenario`) duplicate Jint job-session crash & lagging normal-toast countdown queue, and fixes ACT DPS overlay preset switching, skin schema compatibility (`MopiMopi2`, `Ikegami`, `horizoverlay`, `本地精简悬浮窗`, etc.), and live out-of-combat style preview in `塔塔露帮手` (`MoniqiConsole.exe`):
+
+- **Eden (`FruEncounterScenario`) Re-Entrant Player Model Initialization & Opening Countdown Overlay (`Native/Runtime/AnoMech/Scenarios/Fru/Encounter/FruPartyCombat.cs`, `Control/ClientCombatJobModels.cs`, `Core/Game/PullCountdown.cs`, `tests/AnoMech.Tests/Scenarios/Fru/FruPartyCombatTests.cs`)**:
+  - **Root cause fixed (`Invalid or duplicate job session`)**: In the live client (`UserActions.PresentJobGauge` -> `SyncPersonalHaste` -> `DirectResponseResolver.OwnsJobState` -> `FruPartyCombat.OwnsPlayerJobState` -> `FruPartyCombat.Model(player)`), `FruPartyCombat.Model` called `model.SetFriendlyParty(...)` before registering `models.Add(npc, model)`. That synchronous `PresentJobGauge` callback re-entered `Model(player)` while `player` was not yet in `models`, attempting to create duplicate Jint session `"fru-<instanceId>"` and throwing `JavaScriptException: Invalid or duplicate job session`. Every subsequent decision tick threw out of `FruPartyCombat.Tick()` at `TickAlternateRotation` before executing party skill dispatch (`due` / `TryInput` / `AdvanceModel`), halting casts across all 8 party members and leaving an orphaned `CombatJobModelBridge` life observer that threw `ObjectDisposedException` on `Leave()`.
+  - **Fix**: `FruPartyCombat.Model` (and `ClientCombatJobModels.Model`) now registers `(npc, model)` in `models` (`liveJobModels`) immediately after construction and prior to `SetFriendlyParty`, with full rollback (`ActionConfirmed` detach, dictionary removal, and `model.Dispose()`) if post-registration setup throws, while keeping `disposed = true` ordered after summon cancellation and model disposal in `FruPartyCombat.Dispose()`.
+  - **FRU Pull Countdown Display & Stall Guard (`PullCountdown.cs`)**: Extended `PullCountdown.Start` live countdown tracking (`OpeningCountdownDue = due`) to `FruEncounterScenario` and `RoomDragonsongRun` alongside `DragonsongRun`. Live FRU pulls now display the frame-accurate center-screen ImGui countdown (`PullCountdown.Draw()`, `15 -> 1 -> 0`) and clamp loading hitches to the pull boundary (`OpeningStep`) instead of enqueuing 7 sequential 3.5-second native `ToastGui.ShowNormal` popups that trailed 11+ seconds behind the actual `15.0s` pull.
+- **ACT DPS Overlay Skin Compatibility & Live Out-of-Combat Style Preview (`Tools/PracticeConsole/ActOverlays.cs`, `ActMiniParse.cs`, `PracticeOverlayFiles.cs`, `ActMeter.html`, `ConsoleWindow.xaml`, `ConsoleWindow.xaml.cs`, `Tools/encounter-validation/test-act-overlays.cjs`)**:
+  - **HAERU / Kagerou `isActive` String Contract & Complete ACT Tag Dictionary**: Adapted `ActMiniParse.Publish` to emit string `"true"` / `"false"` `isActive` for HAERU/Kagerou presets (`MopiMopi2`, `MopiMopi`, `Amethyst`, `kagerou`, where `lastDPS.isActive == "true"` rejected boolean `true`) while preserving boolean `isActive` for `ActMeter.html` and React/modern meters (`horizoverlay`, `CMSkin`, `Cactbot Rdmty/Xephero`). Expanded `ActOverlays.BuildCombatData` with non-null `Encounter.hits` / `swings` (`>= 1` on active damage or preview so `Ikegami`'s `r.hits < 1` guard updates), `CurrentZoneName`, and full per-combatant ACT tags (`healed%`, `tohit`, `crithit%`, `overHeal`, `damageShield`, `DirectHitCount`, `CritDirectHitCount`, `Last10DPS`..`Last180DPS`, `MAXHIT`, `MAXHEAL`) eliminating `ERROR` cells in `本地精简悬浮窗` and `NaN` merges in `MopiMopi2`.
+  - **Immediate Out-of-Combat Style Switching & 25-Second Live Preview (`预览测试`)**: Synchronized `ActStyle.Text` on dropdown `SelectionChanged` before `LostKeyboardFocus` commits, ungated `ActMeter` observation when disconnected/in-inn/ready, added automatic 25-second live preview (`TriggerPreview`) on preset change plus an explicit **`预览测试`** button next to `复制地址` (using `lastRun` / history data or an 8-seat formation preview), added 0-damage actor-roster seeding during pull countdowns, and added automatic `ws://127.0.0.1:10501/ws` fallback in `ActMeter.html` when opened outside CEF `OverlayPluginApi` (e.g. OBS/browser).
+
+Console revision `639328328721784140` supersedes `639328245779516375` (legacy carrier revision `639328328721784139`), plugin version `0.8.10.0`, plugin build ID `93a2c31a-8235-4da8-b423-9426f15b04b7`, frozen archive `F:\MoniqiBuilds\EdenP1AndActOverlayFix20261214-v0810`. Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient\installedPlugins\Moniqi.Practice\0.8.10.0`.
+
+### Frozen serial verification (`1,019` passed, `0` failed, `0` skipped)
+
+All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `v0.8.10.0` binaries (`F:\MoniqiBuilds\EdenP1AndActOverlayFix20261214-v0810`), followed by a post-test manifest and binary audit confirming zero source or binary drift (`source-manifest.json` `3,104` entries; documentation edits follow that check):
+
+- `update-check` (`38 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` · `60F6B4CB418EB3BC1A109AB6BD3AC7B26198FE6849D54E2F77A79A5D85E0CD5C`
+- `act-overlays` (`32 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `02147218C0B9C5F5E7F43C219ED52E649E30E10D75CDE3EF0730B9ACFB982AA0`
+- `client` (`68 passed, 0 failed, 0 skipped`) `ControlClientTests.exe` (unfiltered) · `4BC7B4239B9EFB0F367161AA5A1366606361E9508900D072D43DC99822B6D162`
+- `bridge` (`121 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`) · `A04C9CF5CACFD3A7AD41183039DC3F1A3FD533B97B0E727DBE19BFE3450FEDB5`
+- `relay` (`67 passed, 0 failed, 0 skipped`) `Unfiltered` (`AnoMech.Relay.Tests.dll`) · `BB81F2159E1794292F5A6FAE02C159C543887F52DEF9424EDF2CD84B2563414F`
+- `features` (`161 passed, 0 failed, 0 skipped`) `FullyQualifiedName~OpeningCountdownWithLiveGaugeReadbackCastsAcrossPartyAndDisposesCleanly|FullyQualifiedName~OpeningCountdownClockTests|FullyQualifiedName~SummonerPetSmallScaleTests|FullyQualifiedName~DragonsongP3DrakeLifecycleTests|FullyQualifiedName~DragonsongConsoleFlowTests|FullyQualifiedName~EarnedPhaseRestoresAsPracticeWithItsSavedSeedAcrossConsoleInstances|FullyQualifiedName~DragonsongPresentationTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~NpcLimitBreakAllyTests|FullyQualifiedName~NpcLimitBreakLifecycleTests|FullyQualifiedName~DragonsongP6AbsorptionPresentationTests|FullyQualifiedName~DragonsongSpeechTests|FullyQualifiedName~DragonsongPhaseEndingTests` · `BE24FD0A35CFFC7DEBA7D8CB5034C398F8C1F0E5EC067A9CA879CC6575FF8D4F`
+- `encounter-core` (`532 passed, 0 failed, 0 skipped`) `Tools/encounter-validation/test-encounter-core.ps1` (`filter.txt` `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`, `regression.json` `E1A2C12B9B1F46E5BA30577DD824A7B047C21160107E2B08AEC88CFED322E1F2`) · `2D99627EB4F63E11999BEDCCB779D727CC8D1C7C7CF23081F47450C5FCAE1034`
+
+### Frozen SHA-256 inventory (`F:\MoniqiBuilds\EdenP1AndActOverlayFix20261214-v0810`)
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` (`3,104` entries) | `022C7489F97296E802FDB5FCD94AE1091CA5BEA1D81F7B7AAB979B23BD73EF30` |
+| `frozen-binaries.json` | `CB33D117C2805E3287240152C39DDA1F402BCF49D4F0C89D01A069B74CC88A78` |
+| `Moniqi.Practice.dll` (`0.8.10.0`) | `29282F775575A8DD58347058948FB2DB8513B1001A8127247B2D387415E89224` |
+| `AnoMech.Relay.dll` | `54A28978884D434F9D7D75F10CED266E3A4DC927146AF0737AA93A0121CDEEBD` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `67356992EF54A6E22AAC2CFD524D09D2545040353DB98634CDEE3D4E108431A7` |
+| `dist/Moniqi.Practice-legacy-console.zip` | `CF91B4E625CA749F33F69C4E4CDACB566DBE770D16BF1ED35B0328D92D800A50` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `DDBA32D0D23D26D5DE7152EBCFEC506336E2A279370A73E7F2D2B40A326B0BB1` |
+| `dist/Moniqi-Practice-Windows.zip` | `BDA0F4515DEBF88309B7612939B58A4F9AAE6A280FBDA5A3F9F2E02C7C60F747` |
+| `dist/practice-updates/2026.11.25.0000.0000.json` | `85A91751A17605E9230B5CB3CBD1EF99F36FF48A0C8C7A1829F97CD3509B3A08` |
+| `test-hosts/anomech-tests/AnoMech.Tests.dll` | `8FB72C738695912CDA6386A87EBCCD736F14E45287A546646213181D02E81DB6` |
+| `test-hosts/bridge-tests/ControlBridgeTests.dll` | `46686FC688CF2B19086E5725F018B58AFE152C2560EB495E792694ACFEA12AAC` |
+| `test-hosts/client-tests/ControlClientTests.exe` | `8B10ACF6A810008AC8A54CDF40221616677046B53A6A56EE857A1BDA00CF0F74` |
+| `test-hosts/relay-tests/AnoMech.Relay.Tests.dll` | `A27E2C72A862D80BFFE8C6B6D928487BDF9FD548BD2BA720EA17C171DFBE3EA6` |
+
+---
+
+## 1Y. In-Run Seed Switching (`换点名`), DSR P3 Nidhogg Clone `WarpStart` Departure, Summoner Small `/petsize` Scaling & `v0.8.9.0` Release (`2026-12-14` JST, SUPERSEDED BY `v0.8.10.0`)
+
+**BUILT / FULL CORE, PROTOCOL, RELAY & PRESENTATION REGRESSION VERIFIED / DEPLOYED TO BUILDS & PRACTICECLIENT (`v0.8.9.0`)**
+
+### Scope, modifications and distribution
+
+Delivers instant in-run mechanic seed switching & current-stage re-roll (`换点名`) in `塔塔露帮手` (`MoniqiConsole.exe`), fixes the DSR P3 Nidhogg clone (`0x313E`, skeleton `m0711`) standing departure animation, and scales all 6 oversized Summoner demi-summons and primals down to retail FFXIV Small `/petsize` proportions (`Pet.SmallScalePercentage / 100f`):
+
+- **In-Run Seed Controls & One-Click Current-Stage Re-Roll (`Tools/PracticeConsole/ConsoleWindow.xaml`, `ConsoleWindow.xaml.cs`)**:
+  - Replaced the collapsed optional seed expander with an always-visible in-run seed strip displaying live pull seed state (`LiveSeedText`: `本轮种子 <lastSeed> · 随机 / 已固定`), `固定种子` toggle (`FixedSeedCheck`), always-editable `SeedInput` (pressing `Enter` while in-arena locks and immediately restarts the active stage with that seed), `换一个` (`RollSeedBtn`), and `锁定本轮` (`LockLastSeedBtn`).
+  - Added `换点名` (`RerollRestart`) to the stage control bar (`切阶段 / 重开 / 换点名 / 返回准备`): rolls a guaranteed-fresh positive seed (`!= lastSeed` and `!= SeedInput`) and immediately restarts the active stage. When invoked mid-pull during a continuous run (`DragonsongRun` or `FruEncounterScenario`) after progressing into a later stage (e.g. DSR `P1.5..P7` or FRU `P2..P5`), `ResolveLiveInRunStageId` jumps directly to that currently active stage with the new seed instead of resetting back to P1. When `继续上次进度` (`*.ResumePractice`) is selected with `固定种子` checked, `ResolveResumeConcretePhaseId` resolves the concrete stage ID so explicit user seeds override the archived checkpoint seed without altering `ControlDuty.Start(ResumeId)` baseline semantics.
+- **DSR P3 Nidhogg Clone (`0x313E`, `m0711`) Standing Departure Animation (`Native/Runtime/AnoMech/Scenarios/Dragonsong/P3DiveFromGrace/DragonsongP3DiveFromGraceScenario.cs`, `P4Eyes/DragonsongP4EyesScenario.cs`, `tests/AnoMech.Tests/Scenarios/Dragonsong/DragonsongP3DrakeLifecycleTests.cs`)**:
+  - Replaced `DrakeLeaps = 4573` (`chara/action/mon_sp/m0711/hide/mon_sp001.tmb`, which is actually Action `26820` `MirageDiveAOE` / `幻象冲` — blinking invisible at frame 0, appearing overhead at frame 5, slamming the floor at frame 14, and rebounding) with `ActionTimelineId.WarpStart` (`7737` / `0x1E39`, `chara/monster/m0711/animation/a0001/bt_common/warp/warp_start.pap` -> `cbbm_warp_1`, playing `SE_Vfx_Monster_m0711_wrp01.scd` at frame 10, `m0711_warp_1_c0x.avfx` at frames 14..25, smooth `C094` opacity fade `1.0 -> 0.0` at frames 17..25, and permanent `C124(0)` engine draw hide at frame 24).
+  - Scheduled the final 4-tower clone departure at `SoulTetherAt + 2.35s` (allowing `Soul Tether` `26396` `mon_sp002` and `Last Geirskogul` `26378` `mon_sp003` 70-frame / `2.33s` animations to finish before warping out) and extended offstage parking delay after real-time `C124(0)` hide timelines from `0.92s` to `3.0s` sim-time (`>= 1.0s` real-time even at `3.0x` practice speed) in P3 and P4 so fast-forward practice never yanks active dive/warp VFX underground mid-animation.
+- **Summoner Small `/petsize` Model Scaling (`Native/Runtime/AnoMech/Core/SimObjects/SimEnemy.cs`, `Multiplayer/PacketRecorder.cs`, `Multiplayer/PeerNatives.cs`, `tests/AnoMech.Tests/Core/SimObjects/SummonerPetSmallScaleTests.cs`)**:
+  - Applied retail CN `Pet.SmallScalePercentage / 100f` via `IActorModelScale.TrySetModelScale` on spawn, `DrawObject` creation, and `IsModelReady` readiness for all 6 giant Summoner summons across Local Solo (player & AI bots) and Multiplayer (Host `RecordingBattleChara` & Peer `PeerProxy` mirrors), while keeping `Carbuncle` (`Pet[23]`, `100%`), `Seraph`, `Automaton Queen`, and hostile bosses untouched:
+    - `Demi-Bahamut` (`Pet[10]`, `BNpcBase 6982`, `ModelChara 1930`): `0.10f` (`10%`, down from `0.30f`)
+    - `Solar Bahamut` (`Pet[46]`, `BNpcBase 16926`, `ModelChara 4038`): `0.13f` (`13%`, down from `0.30f` / `40%`)
+    - `Ruby Ifrit II` (`Pet[30]`, `BNpcBase 13505`, `ModelChara 3122`): `0.25f` (`25%`, down from `1.00f`)
+    - `Demi-Phoenix` (`Pet[14]`, `BNpcBase 10488`, `ModelChara 2620`), `Topaz Titan II` (`Pet[31]`, `BNpcBase 13507`, `ModelChara 3124`), and `Emerald Garuda II` (`Pet[32]`, `BNpcBase 13506`, `ModelChara 3123`): `0.33f` (`33%`, down from `1.00f`).
+
+Console revision `639328245779516375` supersedes `639327927951080985` (legacy carrier revision `639328245779516374`), plugin version `0.8.9.0`, plugin build ID `26aa434f-6c97-4deb-92a2-97c93eb099ca`, frozen archive `F:\MoniqiBuilds\SeedDrakeSummonScale20261214-v0890`. Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient\installedPlugins\Moniqi.Practice\0.8.9.0`.
+
+### Frozen serial verification (`1,009` passed, `0` failed, `0` skipped)
+
+All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `v0.8.9.0` binaries (`F:\MoniqiBuilds\SeedDrakeSummonScale20261214-v0890`), followed by a post-test manifest and binary audit confirming zero source or binary drift (`source-manifest.json` `3,104` entries; documentation edits follow that check):
+
+- `update-check` (`38 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` · `60F6B4CB418EB3BC1A109AB6BD3AC7B26198FE6849D54E2F77A79A5D85E0CD5C`
+- `act-overlays` (`31 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `C7920D497502E9D96C8E02AE6F4563EAF3F9B5B1644C46470F7CAB367ED5036F`
+- `client` (`68 passed, 0 failed, 0 skipped`) `ControlClientTests.exe` (unfiltered) · `4BC7B4239B9EFB0F367161AA5A1366606361E9508900D072D43DC99822B6D162`
+- `bridge` (`121 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`) · `FCBBDE3884891D45D70CB4EDE8D948FF961741DFC24AB19D6662DBD207A59FBC`
+- `relay` (`67 passed, 0 failed, 0 skipped`) `Unfiltered` (`AnoMech.Relay.Tests.dll`) · `9F80A4DB2D0E5F07A036ED44C87B6F102729309F28C5632C3091C8040A77F55C`
+- `features` (`152 passed, 0 failed, 0 skipped`) `FullyQualifiedName~SummonerPetSmallScaleTests|FullyQualifiedName~DragonsongP3DrakeLifecycleTests|FullyQualifiedName~DragonsongConsoleFlowTests|FullyQualifiedName~EarnedPhaseRestoresAsPracticeWithItsSavedSeedAcrossConsoleInstances|FullyQualifiedName~DragonsongPresentationTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~RoomCombatTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~NpcLimitBreakAllyTests|FullyQualifiedName~NpcLimitBreakLifecycleTests|FullyQualifiedName~DragonsongP6AbsorptionPresentationTests|FullyQualifiedName~DragonsongSpeechTests|FullyQualifiedName~DragonsongPhaseEndingTests` · `DF886C99E12004B464D4C14448DDBB16CB0F384305AB900A93BC9160EB411146`
+- `encounter-core` (`532 passed, 0 failed, 0 skipped`) `Tools/encounter-validation/test-encounter-core.ps1` (`filter.txt` `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`, `regression.json` `60141DC78924A4653A5CAC9463A6F91782AE55EF790F107D4A58AE9EA7130E73`) · `68E7609996B4C16596AA15627A4CA3E5EA822137D110D87777809A3C3B0EB243`
+
+### Frozen SHA-256 inventory (`F:\MoniqiBuilds\SeedDrakeSummonScale20261214-v0890`)
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` (`3,104` entries) | `5DEEEE9072D2E7044581F35A231CAD34D2E5ECCBA2D458FD922C371B3B0E694F` |
+| `frozen-binaries.json` | `4329AA6DE6017BBF0319155980AB6ABDBC22F6A91949E73C37546C23F9080722` |
+| `Moniqi.Practice.dll` (`0.8.9.0`) | `B1F15CE606A106BFBF013D5C616A48580B2DCEDB850C60C49C9D4F5DFDF57161` |
+| `AnoMech.Relay.dll` | `13E951B6C4EA2C3BF7CD538E8ED17808300AEBB22679F7E1E0995E7D63E966CD` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `77B0932FD951A83F17CDFEF11DB59E518F2ABC313ED514DB77D66AC9FCEDCCCE` |
+| `dist/Moniqi.Practice-legacy-console.zip` | `992CD554094BFD5E0205B8DE2A7544EA3F8B973712ED95DE8D6F15AB7664C5F7` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `1D7EEF8AF58AAE4DD7E5D3D2313980F56FF99C3C632E2F234B6CE246D730C058` |
+| `dist/Moniqi-Practice-Windows.zip` | `041E8589D34B50126FC5A15D6CCB5D0E15C19248CC1EA747183C5EBB31DAEF65` |
+| `dist/practice-updates/2026.11.25.0000.0000.json` | `192329EEE0F57345FD781EF8E8B4B98C2A53E42B59359B8871EC5F1191FA8FBE` |
+| `test-hosts/anomech-tests/AnoMech.Tests.dll` | `1C288DB99A3325D22D348BD40A2FABA885928BBA06537B1C963A01DFE2CC7D9B` |
+| `test-hosts/bridge-tests/ControlBridgeTests.dll` | `46686FC688CF2B19086E5725F018B58AFE152C2560EB495E792694ACFEA12AAC` |
+| `test-hosts/client-tests/ControlClientTests.exe` | `8B10ACF6A810008AC8A54CDF40221616677046B53A6A56EE857A1BDA00CF0F74` |
+| `test-hosts/relay-tests/AnoMech.Relay.Tests.dll` | `A27E2C72A862D80BFFE8C6B6D928487BDF9FD548BD2BA720EA17C171DFBE3EA6` |
+
+---
+
+## 1Z. FRU & DSR Multiplayer Co-op + AI Bot Fill, Manual Limit Break, Persistent History, FRU/DSR Retail Presentation & `v0.8.8.0` Release (`2026-12-14` JST, SUPERSEDED BY `v0.8.9.0`)
+
+**BUILT / FULL CORE, PROTOCOL, RELAY & PRESENTATION REGRESSION VERIFIED / DEPLOYED TO BUILDS & PRACTICECLIENT (`v0.8.8.0`)**
+
+### Scope, modifications and distribution
+
+Delivers full multiplayer room co-op with automatic empty-seat AI bot filling across Futures Rewritten (`fru`, Lv.100 / i735) and Dragonsong's Reprise (`dragonsong`, Lv.90 / i605), negotiated manual Limit Break gauge & execution controls, persistent multi-session pull history & KPI statistics in `塔塔露帮手` (`MoniqiConsole.exe`), retail-verified FRU & DSR phase transition / fog / BGM / clone presentation fixes, and `[DEPRECATED]` user-facing hiding of Ultima Weapon (`uwu`):
+
+- **FRU (`Lv.100 i735`) & DSR (`Lv.90 i605`) Multiplayer Co-op with Empty-Seat AI Bots (`Multiplayer/*`, `Scenarios/Fru/Encounter/*`, `Scenarios/Dragonsong/DragonsongFight.cs`, `Core/Game/Game.cs`, `Windows/EdenScenePlayer.cs`, `Tools/PracticeConsole/ConsoleWindow.xaml.cs`)**:
+  - Added `IRoomCombatScenario` and expanded `ProjectRoomDuty.All` / `ListedDuties` with full-duty & stage rooms for DSR (`dragonsong.combat90`, `P2..P7`) and FRU (`fru.full`, `P2`, `P2.5`, `P3`, `P4`, `P5`).
+  - Made `LobbyPartyProvider` scenario-aware with 8-seat job deduplication (`Lv.100 i735` HP & 21-job bots/puppets for FRU; `Lv.90 i605` deduplicated bots for DSR) so unclaimed seats automatically spawn mechanic- + 21-job-combat-driven `SimPartyNpc` AI bots.
+  - Enabled `FruPartyCombat` (`edenParty`) in `SessionMode.Host`, added `ActPeer` / `SetPeerAutoTarget` + remote `SimNetworkPuppet` MP sync & natural HP recovery, whitelisted `0x80000016` (`LayoutUpdate`) and `0x8000001F` (`MapChange`) in `PacketRules.DirectorCategories`, harvested FRU actors/tethers/enemy actions/pets in `SimAssets`, forwarded `ConfigurePracticeMaxHealth` / `TrySetEdenPlayerMaxHealth` / `TrySetDragonsongPlayerMaxHealth` on `PeerProxy`, routed remote Peer `Provoke`, `Interject`/`Head Graze`, `Reprisal`/`Addle`/`Feint`, and Limit Breaks on the Host, guarded Peer-side `FruEncounterScenario` callbacks when Host owns simulation state, and synchronized Peer FRU phase BGM cues (`FollowRoomPhase`).
+- **Manual Limit Break (`极限技`) Controls & All-Job LB1/LB2/LB3 Execution (`Native/Shared/ControlProtocol/ControlContract.cs`, `ControlClient.cs`, `ControlRuntime.cs`, `GameRuntimeControlAdapter.cs`, `LimitBreakGauge.cs`, `LimitBreakHandler.cs`, `Mitigation.cs`, `JobActions.cs`, `ActionTargets.cs`, `SimParty.cs`, `SimCharacter.cs`, `ConsoleWindow.xaml*`)**:
+  - Added capability-negotiated `desktopLimitBreak.v1` (`LimitBreakControlOptions`: `bars`, `units`, `locked`, `reserveForPlayer`; `LimitBreakSnapshot`: `locked`, `reserveForPlayer`, `canAdjust`; `"command.setLimitBreak"` for Local Solo and Room Host) while stripping unnegotiated fields for strict legacy IPC clients.
+  - Extended `LimitBreakGauge` with pre-pull manual override preservation, `Locked` (auto-refill on spend without bumping `CastRevision`), `BotUsageDisabled` (`禁AI`), and clean `Restore()` reset on run end / zone exit.
+  - Added Tank LB1 (`197 -> 194`, 20% DR 10s) and Tank LB2 (`198 -> 195`, 40% DR 15s), included DSR P4.5 `Haurchefant` (`RescueRecipient`) in circle Limit Break targets, and added manual resolution for Melee, PhysRanged, Caster, and Healer LB1/LB2/LB3 (including 50y party `ReviveFromLimitBreak()` on Healer LB3), exposed via `清空 / 1格 / 2格 / 3格 / 锁定 / 禁AI` controls in `塔塔露帮手`.
+- **Persistent Pull History & Aggregate Statistics (`Tools/PracticeConsole/ConsoleWindow.History.cs`, `ConsoleWindow.RunLogStatistics.cs`, `ConsoleWindow.xaml`, `ConsoleWindow.xaml.cs`)**:
+  - Persists up to 256 `HistoricalRunRecord`s in `%LOCALAPPDATA%\Moniqi\Console\Data\run-history-v1.json` via atomic `.tmp` replacement and `runId` upsert, keeping `logs-history-v1.bin` local P-rank ratings compatible on startup.
+  - Added the `战绩历史` view with 4 aggregate KPI cards (`累计场次`, `通关 / 胜率`, `最高个人 DPS`, `最快通关 / 累计有效练习时长`), duty & outcome filters, paged pull selector (6/page), `最新一局` / `清空历史` actions, and full 8-seat damage breakdown & event-log inspection for any historical pull.
+- **Futures Rewritten (`FRU`) Fog Concealment, All Phase Transitions, P4→P5 BGM Timing & Retail Details (`FruConstants.cs`, `FruFatebreakerOpening.cs`, `FruMirrorMirror.cs`, `FruIceSequence.cs`, `FruOracleSequence.cs`, `FruP3ApocalypseScenario.cs`, `FruJointSequence.cs`, `FruEncounterScenario.cs`)**:
+  - Restored P1 `Utopian Sky` (`至天绝技`) fog concealment: uninterrupted `AnimationEnd = 4577` golden cloud shroud (`WarpStart` delayed to `+6.55s`), `Weather 4` (`UtopianFog` `薄雾`) from `+4.0s` to `+19.2s`, and `SpawnStatus(1621, 0x1)` (`Concealed` / `潜伏`) on all 8 `17820` clones, plus `218` tankbuster lockon on `Powder Mark Trail`.
+  - Implemented `P1 -> P2` (`P2PlatformReveal`, `Weather 140`, `UsurperShow 4564`), `P2 Mirror, Mirror` real octant `MapEffect` slots `1..8` (`MirrorFirstSlot + octant`) + `4566/4580` timelines, `P2 -> P2.5 Iceveil` (`Weather 141 -> 142`, `FreezeFloor`, `IceCenterPiece`, `GaiaIceAura`, `Gaia -> Veil` tether `112`), `P2.5 -> P3` (`20136` BGM fade on IceVeil kill, `Junction 40226` blackout `Weather 132 -> 143` + `OracleStage/Floor` reveal + `BgmId.Oracle 20105`), P3 `259` `Black Halo` lockon + `Apocalypse` stage `MapEffect` (`Slot 40`) + `OracleHide 4576`, and `P4` `FragmentReveal` (`Slot 46`) + `oracle.RetainDefeatedBodyUntilDespawn = true`.
+  - Calibrated `P4 -> P5` fusion cutscene & BGM drop: faded out P4 BGM `20137` at `t = 0s` of fusion stun `40232`, played `UsurperFusionHide (4578)` + `OracleFusionHide (4573)` with `VisionOfRyne` & `VisionOfGaia`, triggered `BattleTalk 56` + `OracleStage/Floor` hide + `Weather 132` at `+12.0s`, started `BgmId.Pandora (20099)` at **`+13.1s`** (`offset = 54.3s` on direct P5 entry) so its `+15.0s` orchestral drop aligns with Pandora's `+28.1..29.0s` emergence (`Weather 108` + `PandoraMonitorReveal`) and its fixed `294.9s` finale aligns with `Paradise Lost` enrage (`+308.0s`).
+- **Dragonsong's Reprise (`DSR`) P3 Clone Landing, P6→P7 Transformation & Retail Details (`DragonsongConstants.cs`, `DragonsongZone.cs`, `DragonsongRun.cs`, `SimCharacter.cs`, `SimEnemy.cs`, `DragonsongP1PureOfHeartScenario.cs`, `DragonsongP2SanctityOfTheWardScenario.cs`, `DragonsongP3DiveFromGraceScenario.cs`, `DragonsongP3DiveFromGraceMoguAi.cs`, `DragonsongP4EyesScenario.cs`, `DragonsongP5DeathOfTheHeavensScenario.cs`, `DragonsongP6TouchdownScenario.cs`, `DragonsongP7Scenario.cs`)**:
+  - Fixed P3 `Dive from Grace` (`堕天龙炎冲`) early Nidhogg clone (`0x313E`) landing and post-jump idle pop-back: parked `drakes` offstage at `Y = -1000` (`+0.92s` after `DarkJumps` and `DrakeLeaps`), cast `2.5s` / `5.0s` red tower omens from invisible floor `helpers` (`Y = 0`) while keeping `MoguAi` `Caster`/`Actor` tracking intact, and landed `drakes` with `4562..4565` (`m0711/show/mon_sp002..005.tmb`) + `SetVisibleInEnemyList(true)` at tower resolution; added `CustomDefeatTimeline` (`4575` in P3, `4578` in P6) and lines `32614` / `32602`. Also parked P4 `Mirage Dive` drakes offstage at `+0.92s` between waves and retained P4 allies on the bridge until the `deathAt + 6.03s` rewind flash.
+  - Fixed P6 -> P7 transition & P7 landing: anchored full-duty `EyesArrive` to `progress.Defeated` (after both dragons fall), switched `AbsorptionCarrier` (`ModelChara 3140`) to `HiddenUntilShown` so `m0105` absorption VFX render, added `KingThordanP5` manual `_EnemyList` visibility, smoothed `Rise()` to `60 Hz`, applied dark-blue `邪天` weather (`170`) at `ShockwaveAt` (`199.44s`) before `Weather 47` (`217.0s`), attributed `ShockwaveP7`/`AlternativeEnd` to named helpers + `+1800` LB gauge credit, replaced P7 `DragonKingThordan`'s `4561` (767-frame invisible lead-in bug) at `P7 0.0s` with immediate `WarpEnd` + `PopIn(0)` reveal, and added `32620` (`Morn Afah's Edge`).
+  - Initialized Territory `968` `DutyInitData` `MapEffects` (`9` slots at state `4`), activated outer skyward Dragon's Eye `MapEffect` (`0x00020001` / `0x00040004` on octant slots `0..7`) in P2 `Sanctity of the Ward` and P5 `Death of the Heavens`, added `Status 769` (`BurningChains`) + real-time `.BreaksWhen(StretchGt(32f))` to P5 `Holy Chain`, and added phase-transition BGM fades & `P2Narration` (`32623`).
+- **`[DEPRECATED]` User-Facing Ultima Weapon (`uwu`) UI Entries (`Plugin.cs`, `ProjectRoomDuty.cs`, `GameRuntimeControlAdapter.cs`, `MainWindow.cs`, `ConsoleWindow.xaml.cs`)**:
+  - `[DEPRECATED]` Hid user-facing `uwu` entries from `controlledDuties`, `ProjectRoomDuty.ListedDuties`, in-game `MainWindow`, and `MoniqiConsole.exe` duty pickers while preserving all internal `Uwu*` classes and `ProjectRoomDuty.FromWire` compatibility for headless Lv.70 `i375` regression coverage.
+
+Console revision `639327927951080985` supersedes `639327821541253196` (legacy carrier revision `639327927951080984`), plugin version `0.8.8.0`, plugin build ID `e2971cf6-7a23-4d76-a7e7-c9892c6a6bc9`, frozen archive `F:\MoniqiBuilds\CoopLbHistoryPresentation20261214-v0880`. Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient\installedPlugins\Moniqi.Practice\0.8.8.0`.
+
+### Frozen serial verification (`983` passed, `0` failed, `0` skipped)
+
+All suites executed sequentially (`NUnit.NumberOfTestWorkers=0`, at most one `testhost` at a time, read-only `MONIQI_INSTALLED_CN_SQPACK=D:\ffxivsd\ff14_sd\game\sqpack`) against the frozen `v0.8.8.0` binaries (`F:\MoniqiBuilds\CoopLbHistoryPresentation20261214-v0880`), followed by a post-test manifest and binary audit confirming zero source or binary drift (`source-manifest.json` `3,097` entries; documentation edits follow that check):
+
+- `update-check` (`38 passed, 0 failed, 0 skipped`) `Tools/verify-practice-update-check.ps1` · `F769F819938305CE46D1D6390F360DAD1BFDA97D9A046DFC55DFAD3778B04D6C`
+- `act-overlays` (`31 passed, 0 failed, 0 skipped`) `node --test --test-reporter=tap --test-concurrency=1 Tools/encounter-validation/test-act-overlays.cjs` · `781304B993A7E6A1EE41EAE36F7C5ABC92F5CC889905399F507742D0AD647EF1`
+- `client` (`68 passed, 0 failed, 0 skipped`) `ControlClientTests.exe` (unfiltered) · `4BC7B4239B9EFB0F367161AA5A1366606361E9508900D072D43DC99822B6D162`
+- `bridge` (`121 passed, 0 failed, 0 skipped`) `Unfiltered` (`ControlBridgeTests.dll`, incl. `LimitBreakControlNegotiationAndCommandRoundTripOnlyOnNegotiatedConnection`) · `09E40AAB3CFD55DB7A99F51AA6D48B42CA951B81CA8FAD52F3862F05A6148C4E`
+- `relay` (`67 passed, 0 failed, 0 skipped`) `Unfiltered` (`AnoMech.Relay.Tests.dll`) · `35D10EC91FEF06696A6D0EA08E706F94310F811C6EA18A6E4C2BE0ACB8F2E3CA`
+- `features` (`126 passed, 0 failed, 0 skipped`) `FullyQualifiedName~RoomCombatTests|FullyQualifiedName~ProjectRoomDutyTests|FullyQualifiedName~NpcLimitBreakAllyTests|FullyQualifiedName~NpcLimitBreakLifecycleTests|FullyQualifiedName~FruPresentationTests|FullyQualifiedName~DragonsongPresentationTests|FullyQualifiedName~DragonsongP3DrakeLifecycleTests|FullyQualifiedName~DragonsongP6AbsorptionPresentationTests|FullyQualifiedName~DragonsongSpeechTests|FullyQualifiedName~DragonsongPhaseEndingTests` · `1AC21EA59A78A83C472C7335EA4AFA099E119FF3B20E0E57D637BD675D60D462`
+- `encounter-core` (`532 passed, 0 failed, 0 skipped`) `Tools/encounter-validation/test-encounter-core.ps1` (`filter.txt` `7728F141EAC78C650931DE2B4BC87125B68EDF2C02848B657409E049D1FFF7A8`, `regression.json` `35FE9948D82381915A94AF325E82D50BE7A30F5A0A7F14358A09D14EA1402317`) · `2C9A656989F240B892164E84A4EB9E5ECE11B1EAABB95DEB127371A0BABA710F`
+
+### Frozen SHA-256 inventory (`F:\MoniqiBuilds\CoopLbHistoryPresentation20261214-v0880`)
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` (`3,097` entries) | `E28F0BB09A92CCB479227782F48622E29C1C6D45865754FFC873BD8F5FE099C0` |
+| `frozen-binaries.json` | `F18AB006FEF1DB032D0597B2E563F0F3C50EA508931B3EDBE6A4EE4A7EE1038C` |
+| `Moniqi.Practice.dll` (`0.8.8.0`) | `8353E407BC71F3398BF1C2AE71EBE5078215EB0C1DFA43E937CDFEF4D69183BC` |
+| `AnoMech.Relay.dll` | `0359785C0AF411D471AC7EF2CC542F884FC8F3967B96ECF028161F468C6C925E` |
+| `dist/PracticeConsole/Moniqi.Practice.zip` | `35EACDCD42E27A9490CC4D706302E0819D4184FE6EFBEDD8C3E07A774750E086` |
+| `dist/Moniqi.Practice-legacy-console.zip` | `B6BC7C44D4C6BCFF902991243D24C895E16F08459E98DE17BA9C0624D1B7ED2D` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `5A0CC480C21DD4C97159F833F55BBF97676C247B6C0F306C242B00D4B24713BC` |
+| `dist/Moniqi-Practice-Windows.zip` | `18177B7A699A92552F98D9A3EAB4F8494BBE6878B8B36C86E0634E9522C4DE85` |
+| `dist/practice-updates/2026.11.25.0000.0000.json` | `C7FD7CE5EF05B5CEE9D1981998143B1CEBAF83B2D29E114053D9D1F1AFB372E5` |
+| `test-hosts/anomech-tests/AnoMech.Tests.dll` | `E451A626E72429BB0159190D1ADE921203D7FBE997432F10D9B951BB4DFFCC1E` |
+| `test-hosts/bridge-tests/ControlBridgeTests.dll` | `46686FC688CF2B19086E5725F018B58AFE152C2560EB495E792694ACFEA12AAC` |
+| `test-hosts/client-tests/ControlClientTests.exe` | `8B10ACF6A810008AC8A54CDF40221616677046B53A6A56EE857A1BDA00CF0F74` |
+| `test-hosts/relay-tests/AnoMech.Relay.Tests.dll` | `A27E2C72A862D80BFFE8C6B6D928487BDF9FD548BD2BA720EA17C171DFBE3EA6` |
+
+---
+
+## 1A. Zero-Setup Clean-Machine Bootstrap, Self-Update & `v0.8.7.0` Release (`2026-12-14` JST, SUPERSEDED BY `v0.8.8.0`)
 
 **BUILT / FULL CORE & ZERO-SETUP REGRESSION VERIFIED / DEPLOYED TO BUILDS, PRACTICECLIENT & GIT (`main` + `updates`)**
 
@@ -30,7 +2325,7 @@ Remediates all clean-machine zero-setup deployment, network fallback, self-updat
   - Replaced the previous muddy brown/navy palettes and hardcoded dark-sidebar colors with a 26-token semantic theme engine powering 4 cohesive high-contrast themes: `暗金` (Obsidian Slate & Champagne Gold), `星夜` (Astral Midnight & Crystal Blue), `墨玉` (Graphite & Celadon Jade), and `浅色` (Porcelain Ivory & Royal Bronze with matching light sidebar).
   - Refined primary/secondary/danger action hierarchy (`进入场地` / `▶ 开始练习` primary grid vs `切阶段`/`重开`/`返回准备` + `退出`), balanced 5-item toggle cards with active `AccentSoft` tint, active speed-preset pill highlighting, `PartnerChoice` dance-partner display, and clean 8-seat run-meter cards.
 
-Console revision `639327821541253196` supersedes `639327778405075957` (legacy carrier revision `639327821541253195`), plugin version `0.8.7.0`, plugin build ID `26158c08-9055-4631-ad57-6dab58587a47`, frozen archive `F:\MoniqiBuilds\ConsoleUiRedesign20261214-v0870` (native plugin binary unchanged from `ZeroSetupRelease20261214-v0870`). Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `C:\Users\17408\AppData\Local\Moniqi\Console\PracticeClient`.
+Console revision `639327821541253196` supersedes `639327778405075957` (legacy carrier revision `639327821541253195`), plugin version `0.8.7.0`, plugin build ID `26158c08-9055-4631-ad57-6dab58587a47`, frozen archive `F:\MoniqiBuilds\ConsoleUiRedesign20261214-v0870` (native plugin binary unchanged from `ZeroSetupRelease20261214-v0870`). Deployed and verified byte-for-byte in `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient`.
 
 ### Frozen serial verification (`789` passed, `0` failed, `0` skipped)
 
@@ -87,7 +2382,7 @@ Second-pass audit and remediation across Viper (`VPR`), Reaper (`RPR`), Black Ma
   - `SAM`, `RPR`, `VPR`, `NIN`: Ranked `KAESHI_*` ahead of `HIGANBANA`, protected `SAM_TWO_READY` active combos from `MEIKYO_SHISUI`, and reserved Kenki for returning `HISSATSU_SENEI`; guarded Lv.90 `COMMUNIO` on `LEMURE_SHROUD == 1`, prevented `SOUL_REAVER`/`EXECUTIONER` overwrites and `SOUL > 50` overcaps, and added range fallbacks (`HARPE`, `HARVEST_MOON`, `WRITHING_SNAP`); ranked `FLEETING_RAIJU` ahead of dash `FORKED_RAIJU`.
   - Encounter & movement safety: Unified `IsTargetedGapCloser` / `BlocksTargetedGapCloser` across all targeted dashes in FRU and DSR P6/P7; prevented `SubmitPlayerPartyAbility` from acting or calling `AutoFaceTargetPosition` while `!IsAlive() || ActionsLocked || MovementLocked`; extended FRU P3 `Shadoweye` outward facing hold across `StunAt` (`51.75s`) with an exact pre-stun outward snap; restored AST-in-H2 burst-anchor borrowing in `FruPartyProfile`; added a `4s` manual-player timeout in DSR `ClientCombatP1Preparation`; expanded `UwuPlumeParty` to all 21 jobs and set `jitter: 0` on `UltimateSuppressionAi` `Eruptions1..3`.
 
-Console revision `639327718349949424` supersedes `639327338057506464` (legacy carrier revision `639327718349949423`), plugin build ID `7501978d-c28c-4384-b13b-3756a9f689af`, archive `F:\MoniqiBuilds\FiveJobsMechanicsFix20261213-r2`. Both `E:\moniqi\Builds` and `C:\Users\17408\AppData\Local\Moniqi\Console\PracticeClient` were updated and verified byte-for-byte against the frozen package (`Moniqi.Practice.dll` SHA-256 `8112900861055DAAC8088D6109838C24348889E2448E377842F3FF6E9DF1CBF5`). Running processes (`ffxiv_dx11.exe` / `MoniqiConsole.exe`) retain their in-memory images until restarted or reloaded.
+Console revision `639327718349949424` supersedes `639327338057506464` (legacy carrier revision `639327718349949423`), plugin build ID `7501978d-c28c-4384-b13b-3756a9f689af`, archive `F:\MoniqiBuilds\FiveJobsMechanicsFix20261213-r2`. Both `E:\moniqi\Builds` and `%USERPROFILE%\AppData\Local\Moniqi\Console\PracticeClient` were updated and verified byte-for-byte against the frozen package (`Moniqi.Practice.dll` SHA-256 `8112900861055DAAC8088D6109838C24348889E2448E377842F3FF6E9DF1CBF5`). Running processes (`ffxiv_dx11.exe` / `MoniqiConsole.exe`) retain their in-memory images until restarted or reloaded.
 
 ### Frozen serial verification (`1,052` passed, `0` failed, `0` skipped)
 
@@ -413,7 +2708,7 @@ Only this script was rerun after correction. All preceding regression counts app
 
 ### 2.2 Futures Rewritten / Eden (`fru` — Lv.100, i735 Sync, HQ Raid Food + Full Grade XII Melds + 5% Party + Grade 4 Gemdraught)
 
-*Source: `Sources/Encounters/Fru/party-100-v1.json` (8 recorded seats), `FruPartyProfile.cs` (Alternate & Manual jobs), and `FruDragoonPlayer.cs` (DRG). Weapon Damage = `146` across all 21 jobs; Grade 4 Gemdraughts (`49234 STR`, `49235 DEX`, `49237 INT`, `49238 MND`) grant `+10%` up to `+541` Main Stat.*
+*Source: `Sources/Combat/Rules/cn-2026.10.06/equipment-100-i735-v1.json` (all 21 jobs, shared since 2026-12-17). Weapon Damage = `146` across all 21 jobs; Grade 4 Gemdraughts (`49234 STR`, `49235 DEX`, `49237 INT`, `49238 MND`) grant `+10%` up to `+541` Main Stat.*
 
 | ID | Job | Source Tier | Main Stat (5% Party) | Fed MaxHP | Crit | Direct Hit | Det | Tenacity | SkS / SpS | Medicine |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|

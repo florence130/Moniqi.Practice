@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
@@ -42,14 +43,12 @@ public static class CombatNinja90Rotation
         if (profile != Profile90 || state.GetProperty("job").GetString() != "NIN"
             || state.GetProperty("level").GetInt32() != 90)
             throw new InvalidOperationException("This rotation requires its explicit level90 NIN contract.");
-        var actions = model.Actions();
+        var advice = model.SeatCandidates?.Invoke(state);
+        IReadOnlyList<CombatJobModelAction>? actions = advice is { Length: > 0 } ? null : model.Actions();
         var gcd = state.GetProperty("cooldowns").EnumerateArray().FirstOrDefault(c => c.GetProperty("key").GetString() == "cd_GCD");
         var gcdLeft = gcd.ValueKind == JsonValueKind.Object && gcd.GetProperty("stacks").GetInt32() == 0
             ? gcd.GetProperty("nextStack").GetDouble() : 0;
         var protectGcd = model.BossModWindow?.Phase == "P7";
-        CombatJobModelAction? Ready(string key) => actions.FirstOrDefault(a => a.Key == key && a.Ready
-            && a.ComboReady && (!protectGcd || a.Kind != "ability" || gcdLeft >= .75) && metadata(a.ActionId) != null && held?.Invoke(a) != true);
-        CombatJobModelAction? First(params string[] keys) => keys.Select(Ready).FirstOrDefault(a => a != null);
         decimal Resource(string key) => model.Resource(key);
         double Remaining(string key) => state.GetProperty("resources").EnumerateArray()
             .Where(r => r.GetProperty("key").GetString() == key && r.GetProperty("value").GetDecimal() > 0)
@@ -68,6 +67,31 @@ public static class CombatNinja90Rotation
         var trickIn = Until("cd_TRICK_ATTACK");
         var trick = model.HostileEffectRemaining("TRICK_ATTACK", target) > 0;
         var wantSuiton = !shadow && !kassatsu && trickIn <= 20;
+
+        IReadOnlyList<CombatJobModelAction>? opening = null;
+        CombatJobModelAction? Lookup(string key)
+        {
+            // Advice predicts the first lookup only. Even if the owner omits Bunshin,
+            // check it before Ten. Any other key resumes the full policy in place.
+            if (actions == null && advice != null)
+            {
+                var suggested = advice;
+                advice = null;
+                if (key == "BUNSHIN" && wantSuiton && suggested.Contains("TEN"))
+                    opening = model.ActionsForPriority(CombatJobModelBridge.PriorityQuery90, ["BUNSHIN", "TEN"]);
+                else if (suggested.Contains(key) && model.ActionByKey(key) is { } exact)
+                    return exact;
+            }
+            if (opening?.FirstOrDefault(a => a.Key == key) is { } row) return row;
+            opening = null;
+            actions ??= model.Actions();
+            return actions.FirstOrDefault(a => a.Key == key);
+        }
+
+        CombatJobModelAction? Ready(string key) => Lookup(key) is { Ready: true, ComboReady: true } a
+            && (!protectGcd || a.Kind != "ability" || gcdLeft >= .75) && metadata(a.ActionId) != null && held?.Invoke(a) != true ? a : null;
+        CombatJobModelAction? First(params string[] keys) => keys.Select(Ready).FirstOrDefault(a => a != null);
+
         if (Resource("TEN_CHI_JIN") > 0)
             return Ready(tracker switch
             {

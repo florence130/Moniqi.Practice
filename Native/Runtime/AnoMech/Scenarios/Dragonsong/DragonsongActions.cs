@@ -190,13 +190,13 @@ public static class DragonsongActions
         Cast = new() { AnimationLock = 2.1f },
     };
 
-    // A 30° cone at where each player stood when it began; two overlapping kill. UNVERIFIED angle.
+    // A 30° baited ground cone locked onto each player's bearing when 25544 completes; avoidable and lethal.
     public static readonly EnemyAction AscalonsMercyConcealedAoe = new(ActionId.AscalonsMercyConcealedAoe)
     {
         Cast = new() { AnimationLock = 0.6f },
         Area = new() { Size = MathF.PI / 12f },
-        Effects = [Damage(VulnToMagic), MagicVuln],
-        DeathExplanation = "caught in two Ascalon's Mercy cones",
+        Effects = [Damage(Lethal)],
+        DeathExplanation = "caught in an Ascalon's Mercy Concealed cone",
     };
 
     // 60° cone at the tank. UNVERIFIED angle.

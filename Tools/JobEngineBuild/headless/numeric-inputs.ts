@@ -11,6 +11,12 @@ export const numericProfiles: Record<string,number> = {
     "cn-2026.10.06-numeric100-v1":100,
 };
 
+export function ownedNumericSession(session: any): boolean {
+    const level = session.game.config.level;
+    return session.game.nativePartyOwned === true && (level === 90 || level === 100) &&
+        numericProfiles[session.numericProfile] === level;
+}
+
 export function validateNumericProfile(profile: unknown, level: number): string | undefined {
     if(profile===undefined)return undefined;
     if(typeof profile!=="string"||numericProfiles[profile]!==level)

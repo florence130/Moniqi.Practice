@@ -26,7 +26,7 @@ public sealed partial class DragonsongP45RescueScenario
             ally.Actor.FlushPendingStatuses();
             if (ally.Proxy is not ICombatStatusReadback read || read.ReadCombatStatuses() is not { } native)
             {
-                world.Fail("Spear impact stopped: Haurchefant's original protection could not be read.", freeze: true);
+                world.ReportUnconfirmedHit(release.Action.ActionId, ally.Actor, "Spear protection could not be read");
                 return;
             }
             var protectedByLb = ally.Actor.ActiveStatuses.Any(status => status.StatusId is 196 or 863 or 864 or 1931
@@ -35,7 +35,7 @@ public sealed partial class DragonsongP45RescueScenario
             impalement = ally.Actor.AddStatus(2193, 0, 294, true);
             if (ally.Actor.AddStatus(protectedByLb ? (ushort)2977 : (ushort)2978, 60f, 1, true) is not { } recovery)
             {
-                world.Fail("Spear impact stopped: Haurchefant's recovery-down status did not apply.", freeze: true);
+                world.ReportUnconfirmedHit(release.Action.ActionId, ally.Actor, "Spear recovery-down could not be confirmed");
                 return;
             }
             fight.RescueRecovery = new(world, source, ally, recovery);

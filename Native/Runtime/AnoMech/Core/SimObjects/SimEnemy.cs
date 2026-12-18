@@ -148,6 +148,49 @@ public sealed class SimEnemy : SimNpc
     // finished streaming; logged shortly after spawn and again a few seconds later.
     private int slotCheckFrames;
     private bool slotCheckDone;
+    private bool petDrawScaleApplied;
+    private bool petReadyScaleApplied;
+
+    // Retail Pet.SmallScalePercentage / 100f from the installed CN Pet sheet (/petsize all small).
+    internal static bool TryGetSmallSummonerPetScale(in EnemySpawnConfig config, out float scale)
+    {
+        if (config.PetOwnership is { PetRowId: var petRow })
+        {
+            scale = petRow switch
+            {
+                10 => 0.10f, // Demi-Bahamut (Pet[10]: Small=10%, Large=30%)
+                46 => 0.13f, // Solar Bahamut (Pet[46]: Small=13%, Large=40%)
+                30 => 0.25f, // Ruby Ifrit II (Pet[30]: Small=25%, Large=75%)
+                14 or 31 or 32 => 0.33f, // Demi-Phoenix / Topaz Titan II / Emerald Garuda II (Small=33%, Large=100%)
+                _ => 0f,
+            };
+            return scale > 0f;
+        }
+        if (!config.IsHostile && !config.Targetable && config.EnemyList == EnemyListMode.Never)
+        {
+            scale = (config.BNpcBaseId, config.ModelCharaId) switch
+            {
+                (6982, 1930) => 0.10f,
+                (16926, 4038) => 0.13f,
+                (13505, 3122) => 0.25f,
+                (10488, 2620) or (13507, 3124) or (13506, 3123) => 0.33f,
+                _ => 0f,
+            };
+            return scale > 0f;
+        }
+        scale = 0f;
+        return false;
+    }
+
+    private void SyncSmallSummonerPetScale()
+    {
+        if (petReadyScaleApplied || !TryGetSmallSummonerPetScale(SpawnConfig, out var smallScale)) return;
+        if (Proxy is not { Exists: true } proxy || proxy is not IActorModelScale scaleProxy) return;
+        if (!petDrawScaleApplied)
+            petDrawScaleApplied = scaleProxy.TrySetModelScale(smallScale) && proxy.HasDrawObject;
+        if (proxy.IsModelReady)
+            petReadyScaleApplied = scaleProxy.TrySetModelScale(smallScale);
+    }
 
     public uint BNpcBaseId { get; }
 
@@ -230,6 +273,7 @@ public sealed class SimEnemy : SimNpc
         };
         foreach (var status in config.Statuses ?? []) enemy.AdoptSpawnStatus(status.StatusId, status.Param);
         enemy.BeginPacketSpawn(entityId, config.Placement);
+        enemy.SyncSmallSummonerPetScale();
         return enemy;
     }
 
@@ -250,6 +294,7 @@ public sealed class SimEnemy : SimNpc
 
     protected override void OnPacketSpawned(IBattleCharaProxy chara)
     {
+        SyncSmallSummonerPetScale();
         if (SimEvents?.Raidboss is { Enabled: true } log) log.PositionAndModel(this, SpawnConfig.ModelState);
         var targetableBefore = chara.TargetableStatus;
         if (SpawnConfig.Targetable) // enemies spawn untargettable
@@ -277,13 +322,20 @@ public sealed class SimEnemy : SimNpc
     /// </param>
     public override void SetTargetable(bool targetable)
     {
+        ObserveTargetable(targetable);
+        base.SetTargetable(targetable);
+    }
+
+    // Replay already sent the control to the native. Keep targeting and uptime
+    // on the silent mirror in step without sending a second control.
+    internal void ObserveTargetable(bool targetable)
+    {
         if (desiredTargetable != targetable)
         {
             observedUptime = null;
             if (SimEvents?.Raidboss is { Enabled: true } log) log.Targetable(this, targetable);
         }
         desiredTargetable = targetable;
-        base.SetTargetable(targetable);
     }
 
     /// <summary>
@@ -413,13 +465,23 @@ public sealed class SimEnemy : SimNpc
     // The encounter owns the defeated body until its phase exit.
     internal bool RetainDefeatedBodyUntilDespawn { get; set; }
 
+    // When set, Defeat transitions directly into the boss's own exit timeline instead of a corpse collapse.
+    internal ushort? CustomDefeatTimeline { get; set; }
+
     // Killed by damage. corpseFadeDelay counts from the death animation; a boss leaving at a
     // phase transition fades sooner (FRU Fatebreaker: 3s).
     public void Defeat(float corpseFadeDelay = DefaultCorpseFadeDelay)
     {
         if (Dead) return;
         actions.CancelCast(CastCancelReason.Interrupted);
-        GoDown(byEnvironment: false);
+        if (CustomDefeatTimeline is { } customTimeline)
+        {
+            if (!GoDownWithTimeline(customTimeline)) return;
+        }
+        else
+        {
+            GoDown(byEnvironment: false);
+        }
         if (!RetainDefeatedBodyUntilDespawn)
             ScheduleCorpse(0f, corpseFadeDelay);
     }
@@ -455,6 +517,7 @@ public sealed class SimEnemy : SimNpc
     public override void Tick(float deltaSeconds)
     {
         base.Tick(deltaSeconds);
+        SyncSmallSummonerPetScale();
         TickTimelineWatch(deltaSeconds);
         TickPacketSpawnCheckpoints();
 

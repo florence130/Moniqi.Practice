@@ -12,6 +12,7 @@ internal static class PluginBuildInfo
 {
     public static string Version { get; } = ComputeVersion();
     public static string Checksum { get; } = ComputeChecksum();
+    internal static PeerBuildInfo Local { get; } = new(Version, Checksum);
     public static string ShortChecksum { get; } = Checksum.Length >= 6 ? Checksum[..6] : Checksum;
 
     private static string ComputeVersion()
@@ -26,7 +27,7 @@ internal static class PluginBuildInfo
         {
             // Assembly.Location is empty under Dalamud (plugins load from bytes);
             // AssemblyLocation is the real path.
-            var path = Plugin.PluginInterface.AssemblyLocation.FullName;
+            var path = Plugin.PluginInterface?.AssemblyLocation?.FullName ?? Assembly.GetExecutingAssembly().Location;
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return "unknown";
             using var stream = File.OpenRead(path);
             return Convert.ToHexString(SHA256.HashData(stream))[..16];

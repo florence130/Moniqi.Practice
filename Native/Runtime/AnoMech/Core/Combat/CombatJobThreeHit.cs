@@ -96,7 +96,7 @@ public sealed partial class CombatJobModelBridge
                 }
                 else effects=CombatBlockedDamage.Effects(admission).ToArray();
                 plan.EmissionStarted=true;
-                plan.Sequence=transport.Emit(source,new(actionId,ActionType.Action,0,checked((ushort)actionId),0,0,actor.Rotation,actor.Position,
+                plan.Sequence=EmitInputEffect(origin, source,new(actionId,ActionType.Action,0,checked((ushort)actionId),0,0,actor.Rotation,actor.Position,
                     AnimationTarget:new GameObjectId{Id=plan.Target.GameObjectId},
                     Targets:[new(new GameObjectId{Id=plan.Target.GameObjectId},effects)],SourceSequence:NativeSequence(emitted,false)));
                 if(plan.Sequence==0)throw new InvalidOperationException("Three-hit response was not emitted.");

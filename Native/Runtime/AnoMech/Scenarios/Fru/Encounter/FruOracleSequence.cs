@@ -125,6 +125,7 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
             currentAggro() is not { } tank || ActionActorSnapshot.Capture(tank) is not { } original) return;
         var context = world.DamageContext;
         const float releaseAfter = 5.122f;
+        tank.AttachLockonVfx(259, "黑色光环死刑");
         // The handler owns cancellation of the original bar. The release below selects its target.
         oracle.Cast(new EnemyAction(BlackHalo.ActionId)
         {
@@ -171,6 +172,8 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
                 {
                     oracle.SetTargetable(false);
                     originalWindowClosed = true;
+                    oracle.PlayActionTimeline(TimelineId.OracleHide);
+                    actors.At(3.1f, oracle.FadeOut);
                 });
             }
             else if (oracle.Targetable) oracle.SetTargetable(false);

@@ -45,8 +45,11 @@ public sealed partial class ClientCombatRuntime
         support = null;
         if (source.ClassJob is not (24 or 28) || Fight.Of(game.World)?.LogTime(game.World) is not { } now ||
             game.World.Numbers is not { } numbers || transport == null) return false;
-        var plume = DragonsongP6State.Wings2At + DragonsongActions.HallowedPlume.Timing.DamageDelay;
-        var preparing = now >= DragonsongP6State.Wings2CastAt - 1.5f && now < plume - 1.2f;
+        // Top up the first bait pair after Akh Afah, before they separate beyond heal range.
+        var first = now >= DragonsongP6State.Wings1CastAt - 1.5f && now < DragonsongP6State.Wings1At - 5f;
+        if (first && source.ClassJob != 28) return false;
+        var plume = (first ? DragonsongP6State.Wings1At : DragonsongP6State.Wings2At) + DragonsongActions.HallowedPlume.Timing.DamageDelay;
+        var preparing = first || now >= DragonsongP6State.Wings2CastAt - 1.5f && now < plume - 1.2f;
         if (!preparing && (now < DragonsongP6State.Wings2At + 1.1f || now >= DragonsongP6State.Breaths2At - 8f)) return false;
         var tanks = game.World.Party.ActiveMembers().OfType<SimPartyNpc>().Where(t =>
             t.Role is Core.Game.Party.PartyRole.MainTank or Core.Game.Party.PartyRole.OffTank && t.IsAlive() && t.MaxHealth > 0)
@@ -64,7 +67,7 @@ public sealed partial class ClientCombatRuntime
             var expected = DragonsongNumbers.Unmitigated("P6", preparing ? DragonsongConstants.ActionId.HallowedPlume : claw)!.Value.For(tank)
                 * numbers.HpScale(tank) * (1 + Core.EnemyActions.IncomingDamage.Variance);
             var hp = tank.Health + (long)transport.ExactShieldHp(token!, game.World.Events.Elapsed + remaining);
-            if (tank.Health >= tank.MaxHealth) continue;
+            if (tank.Health >= tank.MaxHealth || first && hp >= tank.MaxHealth) continue;
             if (hp > expected)
             {
                 if (preparing || source.ClassJob == 28 || hp >= .6m * tank.MaxHealth) continue;
@@ -238,6 +241,12 @@ public sealed partial class ClientCombatRuntime
     {
         if (CanWeaveP6Support(gcdRemaining, now, entry.Step.Preferred, entry.Step.Until)) return true;
         if (!double.IsFinite(gcdRemaining) || gcdRemaining < 0 || now < entry.Step.Preferred) return false;
+        // Casted filler can leave less than one animation lock before the next GCD. Protect the
+        // assigned tank while in range. The usual actor, cooldown and release checks still apply.
+        if (entry.Action is 7432 or 25861 && entry.Step.Key.StartsWith("plume", StringComparison.Ordinal)) return true;
+        // The plume bait can be outside every weaponskill's range. A ready GCD must not block self-defense.
+        if (gcdRemaining <= .05 && entry.Step.Key.StartsWith("plume", StringComparison.Ordinal) &&
+            entry.Step.Role is Core.Game.Party.PartyRole.MainTank or Core.Game.Party.PartyRole.OffTank) return true;
         if (entry.Step.Move is Fight.Move.Feint or Fight.Move.MagickBarrier or Fight.Move.RangedParty) return true;
         if (entry.Action == 7560 && entry.Owner?.Actor is SimPlayer { IsMoving: true }) return true;
         if (entry.Action is 7560 or 16536 or 188 or 25862 && now >= entry.Step.Until - 2.5f) return true;

@@ -42,16 +42,16 @@ internal static partial class ClientParity
         var matched = new bool[other.Count];
         var gaps = new List<(string Kind, string What, double At)>();
         bool Within(double at, double from) => run.Fights.Any(f => at >= f.StartedAt + from && at <= f.EndedAt - slack);
-        foreach (var (at, key) in host)
+        foreach (var (at, key, songStart) in host)
         {
             if (!Within(at, 0)) continue;
-            var index = Match(at, key, other, matched, slack);
+            var index = Match(at, key, songStart, other, matched, slack);
             if (index >= 0) matched[index] = true;
             else gaps.Add(("host only", key, at));
         }
         for (var i = 0; i < other.Count; i++)
         {
-            var (at, key) = other[i];
+            var (at, key, _) = other[i];
             if (matched[i] || !Within(at, slack)) continue;
             gaps.Add(($"{peer.Name} only", key, at));
         }
@@ -61,25 +61,33 @@ internal static partial class ClientParity
             .OrderBy(g => g.At).ToList();
     }
 
-    private static int Match(double at, string key, List<(double At, string Key)> other, bool[] matched, double slack)
+    private static int Match(double at, string key, double? songStart, List<(double At, string Key, double? SongStart)> other, bool[] matched, double slack)
     {
         var best = -1;
         for (var i = 0; i < other.Count; i++)
         {
             if (matched[i] || other[i].Key != key || Math.Abs(other[i].At - at) > slack) continue;
+            // A late join can seek into the same song. Compare both the delivery
+            // frame and the implied start of the track, including pre-pull starts.
+            if (songStart is { } start && (other[i].SongStart is not { } theirs || Math.Abs(theirs - start) > slack)) continue;
             if (best < 0 || Math.Abs(other[i].At - at) < Math.Abs(other[best].At - at)) best = i;
         }
         return best;
     }
 
     // peerSeat: the compared peer's, the one player whose own controls both clients have.
-    public static List<(double At, string Key)> Rows(TestClient client, IReadOnlySet<string> players, PartyRole peerSeat)
+    private static List<(double At, string Key, double? SongStart)> Rows(TestClient client, IReadOnlySet<string> players, PartyRole peerSeat)
     {
-        var rows = new List<(double, string)>();
+        var rows = new List<(double, string, double?)>();
         foreach (var row in client.Fake.Timeline.Rows)
         {
             var at = double.Parse(row["t"], CultureInfo.InvariantCulture);
-            if (Key(client, row, at, players, peerSeat.ToString()) is { } key) rows.Add((at, key));
+            if (row["kind"] == "bgm" && row["detail"].StartsWith("seconds_in=", StringComparison.Ordinal))
+            {
+                var seconds = double.Parse(row["detail"]["seconds_in=".Length..], CultureInfo.InvariantCulture);
+                rows.Add((at, $"bgm {row["id"]}", at - seconds));
+            }
+            else if (Key(client, row, at, players, peerSeat.ToString()) is { } key) rows.Add((at, key, null));
         }
         return rows;
     }
@@ -117,6 +125,10 @@ internal static partial class ClientParity
                 if (category == Marking && actor == client.Seat.ToString()) actor = OwnPlayer;
                 return $"ac_target {actor} 0x{category:X} target={Name("target")} {NamedArgs(client, Value("p"), category == Marking ? 1 : -1, at)}";
             }
+            case "yell_balloon" or "yell":
+                return $"{kind} {Value("id")} {NamedArgs(client, Value("p"), 0, at)}";
+            case "director" when Value("id") == "0x80000027":
+                return $"{kind} {NamedArgs(client, Value("p"), 4, at)}";
             case "cast":
                 return $"cast {actor} {Value("id")} target={Name("target")} {Position()} rot={Value("rot")} {RelativeRotation().Replace(Value("detail"), "")} omen={Value("omen_delay")} ballista={Name("ballista")}";
             case "ability":

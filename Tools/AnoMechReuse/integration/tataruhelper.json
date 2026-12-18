@@ -1,0 +1,14 @@
+{
+  "InternalName": "tataruhelper",
+  "Name": "塔塔露帮手",
+  "Author": "塔塔露帮手",
+  "RepoUrl": "https://github.com/florence130/Moniqi.Practice",
+  "MinimumDalamudVersion": "15.0.3.5",
+  "Punchline": "本地副本练习与小队伤害统计",
+  "Description": "在旅馆使用桌面控制台选择副本。输入 /tataruhelper 打开游戏内控制台，选择起点并发起倒计时。支持单人、好友联机、机制教学和练习统计。",
+  "Tags": [
+    "ultimate",
+    "practice",
+    "simulator"
+  ]
+}

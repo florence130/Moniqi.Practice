@@ -230,7 +230,7 @@ public sealed partial class CombatDsrLeyLinesTests
         var model = Model(); Press(model, complete: false); if (afterApplication) Step(model, 1);
         var cooldowns = model.Snapshot.GetProperty("cooldowns").GetRawText(); Assert.That(model.CancelInput("one"), Is.True);
         Assert.That(model.Snapshot.GetProperty("cooldowns").GetRawText(), Is.EqualTo(cooldowns));
-        Assert.That(model.CompleteInput("one"), Is.True); Step(model, 1); AssertInactive(model); Assert.That(Releases, Is.Zero);
+        Assert.That(model.CompleteInput("one"), Is.False); Step(model, 1); AssertInactive(model); Assert.That(Releases, Is.Zero);
         Assert.That(Field(model).GetProperty("retired").GetBoolean(), Is.True);
         Assert.That(Resource(model).GetProperty("value").GetInt32(), Is.EqualTo(1));
     }

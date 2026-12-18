@@ -11,12 +11,18 @@ namespace Moniqi.Control.Protocol
         public const string RaidbossFeature = "desktopRaidbossEvents.v1";
         public const string CueFeature = "desktopPracticeCues.v1";
         public const string BriefingFeature = "desktopBriefing.v1";
+        // Additive state hints. Older clients continue to see a ready zone with a selected phase.
+        public const string WaitingForPull = "practice.waitingForPull";
+        public const string CountingDown = "practice.countingDown";
         public const string LastRunFeature = "desktopLastRun.v1";
         public const string TeachingFeature = "desktopTeaching.v1";
         public const string FormationFeature = "desktopPartySetup.v1";
         public const string CasterMobileCastFeature = "desktopCasterMobileCast.v1";
         public const string PracticeOptionsFeature = "desktopPracticeOptions.v1";
+        public const string RoomAliasFeature = "desktopRoomAlias.v1";
+        public const string RoomSelectionFeature = "desktopRoomSelection.v1";
         public const string DesktopRoomsFeature = "desktopRooms.v1";
+        public const string LimitBreakControlFeature = "desktopLimitBreak.v1";
         public const int MaxFrameBytes = 262144;
 
         // An optional status token acknowledges an immutable report, including across pipe reconnects.
@@ -75,6 +81,19 @@ namespace Moniqi.Control.Protocol
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 #endif
         public PracticeOptionsSnapshot practiceOptions;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public LimitBreakControlOptions limitBreakControl;
+    }
+
+    [Serializable] public sealed class LimitBreakControlOptions
+    {
+        public float? bars;
+        public int? units;
+        public bool? locked;
+        public bool? reserveForPlayer;
+        public LimitBreakControlOptions Copy() => (LimitBreakControlOptions)MemberwiseClone();
     }
 
     [Serializable] public sealed class NpcSettings
@@ -216,21 +235,33 @@ namespace Moniqi.Control.Protocol
         public RoomOptions Copy() => (RoomOptions)MemberwiseClone();
     }
 
+    [Serializable] public sealed class RoomMemberSnapshot
+    {
+        public string alias = "";
+        public int job, seat = -1;
+        public bool host, self, ai, disconnected;
+        public RoomMemberSnapshot Copy() => (RoomMemberSnapshot)MemberwiseClone();
+    }
+
     [Serializable] public sealed class RoomSnapshot
     {
         public string state, detail, address, invite;
+        public string startFailure;
         public int port;
         public bool host;
         public int selectedJob;
         public int mySeat = -1;
         public string[] scenarios = new string[0], scenarioTitles = new string[0];
-        public string selectedDuty, roomPhase;
+        public string selectedDuty, selectedScenario, roomPhase;
         public int[] availableSeats = new int[0];
         public string[] members = new string[0];
+        public bool lobbyLocked;
+        public RoomMemberSnapshot[] roster = new RoomMemberSnapshot[0];
         public RoomSnapshot Copy()
         {
             var copy = (RoomSnapshot)MemberwiseClone();
             copy.members = (string[])members.Clone();
+            copy.roster = Array.ConvertAll(roster ?? new RoomMemberSnapshot[0], member => member?.Copy());
             copy.scenarios = (string[])scenarios.Clone();
             copy.scenarioTitles = (string[])scenarioTitles.Clone();
             copy.availableSeats = (int[])availableSeats.Clone();
@@ -256,6 +287,18 @@ namespace Moniqi.Control.Protocol
         public int currentUnits, barUnits, barCount, filledBars;
         public bool generationEnabled;
         public string scope = "", sourceKind = "disabled", sourceReference = "";
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public bool? locked;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public bool? reserveForPlayer;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public bool? canAdjust;
         public bool IsValid() => barUnits > 0 && barUnits <= 65535 && barCount >= 1 && barCount <= 3
             && currentUnits >= 0 && currentUnits <= (long)barUnits * barCount
             && filledBars == currentUnits / barUnits && scope != null && sourceReference != null

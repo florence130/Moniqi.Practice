@@ -30,7 +30,7 @@ public sealed class FruScholarSeraphismTests
         fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(35, out var stats), Is.True);
+        Assert.That(CombatGear100.TryStats(35, out var stats), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = stats.Hp;
         game = new();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -83,7 +83,7 @@ public sealed class FruScholarSeraphismTests
         Advance(2);
         engine = new();
         var transport = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true)
-            { EdenPartyBarriers = true, ScholarPetProfile = OwnedWorldCombatTransport.EdenScholarPets100 };
+            { JobSync = CombatJobSync.Level100Item735V1 };
         CombatActorToken Bind(SimCharacter member)
         {
             Assert.That(transport.TryBind(member, out var token), Is.True);
@@ -92,19 +92,19 @@ public sealed class FruScholarSeraphismTests
         source = Bind(Scholar);
         enemy = Bind(room.Boss);
         room.Boss.SetPosition(Scholar.Position);
-        Assert.That(FruPartyProfile.Instance.TryStats(28, out var stats), Is.True);
+        Assert.That(CombatGear100.TryStats(28, out var stats), Is.True);
         var data = CombatJobNativeData.LoadEmbedded();
         var attributes = new CombatHitAttributes(stats.CriticalHit, stats.DirectHit, stats.Determination, stats.SkillSpeed, stats.SpellSpeed);
         var settlement = new CombatHitSettlementContext(CombatHitSettlement.Level100, attributes, () => new(.99m, .99m, 1m),
             HealingProfileId: CombatHealingSettlement.Level100, HealingRoll: () => new(.99m, 1m),
             PeriodicProfileId: CombatPeriodicSettlement.Level100, PeriodicDamageRoll: () => new(.99m, .99m, 1m),
             PeriodicHealingRoll: () => new(.99m, 1m));
-        model = new(engine.Dispatch, transport, data.Action, Observe, "seraphism", "SCH", source, FruPartyProfile.Numeric(stats),
+        model = new(engine.Dispatch, transport, data.Action, Observe, "seraphism", "SCH", source, CombatGear100.Numeric(stats),
             DirectFormula.CasterDamage, new { skillSpeed = stats.SkillSpeed, spellSpeed = stats.SpellSpeed,
                 determination = stats.Determination, criticalHit = stats.CriticalHit, directHit = stats.DirectHit, piety = stats.Piety },
-            nativeData: data, hitSettlement: settlement, encounterPartyDefenseProfile: CombatEncounterPartyDefense.EdenProfile100);
+            nativeData: data, hitSettlement: settlement, encounterPartyDefenseProfile: CombatEncounterPartyDefense.PartyDefense100);
         model.SetFriendlyParty(game.World.Party.AllMembers().Select(Bind).ToArray());
-        Assert.That(model.EdenSeraphismEnabled, Is.True);
+        Assert.That(model.SeraphismEnabled100, Is.True);
     }
 
     private void Cast(string key, CombatActorToken? hostile = null)
@@ -223,7 +223,7 @@ public sealed class FruScholarSeraphismTests
             var scenario = new FruEncounterScenario();
             game.StartScenario(scenario.CreateRun(1079));
             Advance(1);
-            var party = game.EdenParty!;
+            var party = FruPartyCombat.Of(game)!;
             party.ObserveSettlement = Observe;
             ushort request = 0;
             party.RequestPlayerInput = (action, player, target, cast) =>

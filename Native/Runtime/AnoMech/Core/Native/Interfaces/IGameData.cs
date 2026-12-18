@@ -4,6 +4,7 @@ namespace AnoMech.Core.Native.Interfaces;
 public interface IGameData
 {
     ActionRow? Action(uint actionId);
+    internal MovementTrack? Movement(uint actionId) => null;
     KnockbackRow? Knockback(uint knockbackId);
     ClassJobRow? ClassJob(uint classJobId);
     BNpcBaseRow? BNpcBase(uint bnpcBaseId);

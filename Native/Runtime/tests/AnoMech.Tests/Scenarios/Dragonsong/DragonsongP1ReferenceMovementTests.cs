@@ -304,12 +304,12 @@ public sealed class DragonsongP1ReferenceMovementTests
                 }
             }
         }
-        internal void AdvanceTo(float at)
+        internal void AdvanceTo(float at, float step = .05f)
         {
             var budget = 20000;
             while (Game.World.Events.Elapsed < at && budget-- > 0)
             {
-                var dt = Math.Min(.05f, at - Game.World.Events.Elapsed);
+                var dt = Math.Min(step, at - Game.World.Events.Elapsed);
                 var before = Game.World.Party.AllMembers().ToDictionary(m => m, m => m.Position);
                 Fake.Frame(dt, Game.Tick);
                 foreach (var (role, model) in Models)
@@ -370,6 +370,21 @@ public sealed class DragonsongP1ReferenceMovementTests
         Assert.That(tears.Min(t => Vector3.Distance(t.Position, landing)), Is.GreaterThanOrEqualTo(9f));
         f.AdvanceTo(66.1f);
         Assert.That(Vector3.Distance(player.Position, f.Party), Is.LessThan(.31f));
+    }
+
+    [TestCase(0, false)][TestCase(0, true)][TestCase(1, false)][TestCase(1, true)]
+    [TestCase(2, false)][TestCase(2, true)][TestCase(3, false)][TestCase(3, true)]
+    public void AssistedMeleeLeavesAfterFaithAndClearsAllChargesAtFiveFrames(int cardinal, bool clockwise)
+    {
+        using var f = new Fixture(cardinal, clockwise, playerRole: PartyRole.MeleeDpsA);
+        f.Inputs();
+        f.ActualFaith();
+        f.AdvanceTo(61.8f, .2f);
+        Assert.That(f.Game.Player!.MoveDestination, Is.Not.Null);
+        f.AdvanceTo(70.6f, .2f);
+        var hits = f.Recorder.Resolved.Where(e => e.Action.ActionId is ActionId.ShiningBlade or ActionId.BrightFlare).ToArray();
+        Assert.That(hits, Has.Length.EqualTo(15));
+        Assert.That(hits.All(e => !e.Hits.Contains(f.Game.Player!)), Is.True);
     }
 
     private static float SegmentDistance(Vector3 center, Vector3 from, Vector3 to)
@@ -559,7 +574,7 @@ public sealed class DragonsongP1ReferenceMovementTests
         f.Game.GodMode = false;
         member.OnKilled(false);
         Assert.That(member.Dead, Is.True);
-        member.AcceptOwnedNpcResurrection(member.LifeRevision, member.MaxHealth, 0);
+        member.AcceptOwnedResurrection(member.LifeRevision, member.MaxHealth, 0);
         f.Game.GodMode = true;
         Assert.That(member.Dead, Is.False);
         f.AdvanceTo(66.1f);

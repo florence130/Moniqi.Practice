@@ -14,6 +14,8 @@ public sealed record CombatJobActionMetadata(uint ActionId, float Range, byte At
     bool CanTargetSelf = false, bool CanTargetParty = false, bool CanTargetHostile = true, byte CastType = 1, byte EffectRange = 0,bool CanTargetAlly=false,bool HasTargetPermissions=false,byte DeadTargetBehaviour=0)
 {
     public float EffectiveRange=>Range==0&&EffectRange>0?EffectRange:Range;
+    // A selected enemy or ally is not the recipient of a caster-only button.
+    internal bool UsesCasterTarget => Range == 0 && CanTargetSelf && !CanTargetHostile && CastType != 7;
     internal bool IsSelfCenteredCircle => Range == 0 && CanTargetSelf && CastType == 2 && EffectRange > 0;
 }
 public sealed record CombatJobModelAction(string Key, uint ActionId, bool Ready, float CastSeconds,
@@ -35,6 +37,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
     private readonly ICombatResolutionTransport transport;
     private readonly Func<uint, CombatJobActionMetadata?> metadata;
     private readonly Action<CombatResolutionResult> completed;
+    private ushort deliveringSequence;
+    internal ushort DeliveringSequence => deliveringSequence;
     private readonly string id;
     private readonly CombatActorToken source;
     private readonly CombatNumericProfile originalProfile;
@@ -44,16 +48,50 @@ public sealed partial class CombatJobModelBridge : IDisposable
     private readonly string job;
     private readonly CombatJobNativeData? nativeData;
     private readonly bool localPlayer;
+    private readonly bool selectedJob90;
+    private readonly bool selectedManual90;
+    private readonly bool manualSeat;
+    private bool ManualTargeting => selectedManual90 || manualSeat && UsesLevel100JobRules;
     private readonly bool ownedMnk100;
     private bool Mnk100Enabled=>ownedMnk100;
+    private bool SelectedMnk100 => job == "MNK" && profile.Level == 100 && (Mnk100Enabled || selectedMonkEarth100 || UsesLevel100JobRules);
     private readonly CombatAutoAttackProfile? autoAttack;
     private CombatActorToken? autoTarget;
+    private CombatActorToken? lastAcceptedEnemy;
+    private CombatActorToken? SummonEnemy => autoTarget ?? (job == "DRK" && profile.Level is 90 or 100 &&
+        lastAcceptedEnemy is { } previous && enemyNumbers.ContainsKey(previous) && transport.TryRead(previous, out var actor, out _) &&
+        actor is { Alive: true, Targetable: true, Hostile: true } ? previous : null);
+    internal CombatActorToken? AutoTarget => autoTarget;
     private CombatHealerBarrierRules? healerBarrierRules;
     private readonly CombatPartnerBinding? partnerBinding;
     private readonly Dictionary<string,ushort> nativeSequences=[];
+    // A room response follows the model input through cast completion and delayed application.
+    // Local ActionManager sequences are never written to another player's proxy.
+    private readonly Dictionary<string, Func<uint, bool>> manualResponses = [];
+    internal void ObserveManualRelease(string sequence, Func<uint, bool> acknowledge)
+    {
+        if (manualResponses.Count >= 64) manualResponses.Remove(manualResponses.Keys.First());
+        manualResponses[sequence] = acknowledge;
+    }
+    private uint EmitInputEffect(string? origin, CombatActorToken emitter, ActionEffectData effect)
+    {
+        var global = transport.Emit(emitter, effect);
+        if (emitter == source && origin != null) AcknowledgeInputEffect(origin, global);
+        return global;
+    }
+    private void AcknowledgeInputEffect(string origin, uint global)
+    {
+        if (global != 0 && manualResponses.TryGetValue(origin, out var callback) && callback(global))
+            manualResponses.Remove(origin);
+    }
     private readonly HashSet<string> releasedSequences=[];
     private readonly Dictionary<string,(uint Action,CombatActorToken Target)> statusInputs=[];
     private readonly HashSet<string> comboContinuations=[];
+    private readonly Dictionary<string, (uint Action, CombatActorToken Target)> pendingDirectReleases = [];
+    // A single input may produce a release, damage and healing at different times.
+    // Retain the original response for that action, never share it across presses or child actions.
+    private readonly Dictionary<(string Origin, uint Action), uint> presentedActions = [];
+    private readonly HashSet<string> friendlyOnlyAreaInputs = [];
     private readonly HashSet<string> fukaGrants = [];
     private readonly HashSet<string> friendlyInputs=[];
     private readonly Dictionary<string,IReadOnlyList<CombatActorToken>> friendlyEffects=[];
@@ -66,6 +104,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
     private readonly Dictionary<string, (string Fingerprint, bool Accepted)> sequences = [];
     private readonly Dictionary<string, ImmutableArray<CombatActorToken>> friendlySequences = [];
     private readonly HashSet<string> pendingInputs = [];
+    internal bool AwaitingInputResponse => pendingInputs.Count != 0;
     private readonly HashSet<string> confirmedInputs=[];
     private sealed record ConfirmedDirectTargets(uint Action, CombatJobActionMetadata Metadata,
         CombatActorToken Primary, Dictionary<int, CombatActorToken> Targets, bool Confirmed);
@@ -118,7 +157,11 @@ public sealed partial class CombatJobModelBridge : IDisposable
     private bool WithinActionRange(CombatActorState caster, CombatActorState target, CombatJobActionMetadata metadata,
         CombatActorToken primary, bool hostile)
     {
-        if (hostile && target.Token != primary && (UwuPlumeArea || profile.Level == 100 && transport is OwnedWorldCombatTransport { EdenPartyBarriers: true }) &&
+        if (hostile && target.Token != primary && ManualTargeting &&
+            Player.PlayerTargeting.EffectArea(metadata) is { Active: true } area)
+            return transport.TryRead(primary, out var origin, out _) && origin is { Alive: true, Targetable: true } &&
+                area.Hits(caster.Position, caster.Rotation, origin.Position, target.Position, target.HitboxRadius, caster.HitboxRadius);
+        if (hostile && target.Token != primary && (UwuPlumeArea || profile.Level == 100 && transport is OwnedWorldCombatTransport { UsesLevel100Rules: true }) &&
             metadata.EffectRange > 0 && Natives.Data.Action(metadata.ActionId) is { } sheet)
             return transport.TryRead(primary, out var selected, out _) && selected is { Alive: true, Targetable: true } &&
                 Player.PlayerTargeting.SecondaryHit(metadata.CastType, metadata.EffectRange, sheet.XAxisModifier, metadata.Range == 0,
@@ -132,6 +175,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
     }
 
     private readonly Dictionary<string,ImmutableArray<CombatActorToken>> inputParties=[];
+    private readonly Dictionary<string,CombatActorToken> healingCentres=[];
     private readonly Dictionary<string,int> inputBarrierStacks=[];
     private readonly Dictionary<string,string> inputActions=[];
     private readonly HashSet<string> cancelledInputs = [];
@@ -173,7 +217,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         Func<uint, CombatJobActionMetadata?> metadata, Action<CombatResolutionResult> completed,
         string id, string job, CombatActorToken source, CombatNumericProfile profile, DirectFormula damageFormula,
         object? stats = null,CombatJobNativeData? nativeData=null,bool localPlayer=false,CombatAutoAttackProfile? autoAttack=null,CombatMnk100Context? mnk100=null,
-        CombatHitSettlementContext? hitSettlement=null,string? autoApplicationProfile=null,string? enemyAreaMitigationProfile=null,string? roleResistanceProfile=null,string? encounterTargetProfile=null,double? encounterWorldOrigin=null,Func<long>? sourceRevision=null,string? encounterPartyDefenseProfile=null,string? tankStatusProfile=null,string? dsrHealerSupportProfile=null,string? dsrLeyLinesProfile=null,string? dsrShakeProfile=null,string? dsrPetBarrierProfile=null,bool selectedDsrCaster=false, string? edenSheltronProfile=null, string? bardProfile=null, string? jobRotationProfile=null)
+        CombatHitSettlementContext? hitSettlement=null,string? autoApplicationProfile=null,string? enemyAreaMitigationProfile=null,string? roleResistanceProfile=null,string? encounterTargetProfile=null,double? encounterWorldOrigin=null,Func<long>? sourceRevision=null,string? encounterPartyDefenseProfile=null,string? tankStatusProfile=null,string? dsrHealerSupportProfile=null,string? dsrLeyLinesProfile=null,string? dsrShakeProfile=null,string? dsrPetBarrierProfile=null,bool selectedDsrCaster=false, string? edenSheltronProfile=null, string? bardProfile=null, string? jobRotationProfile=null, bool remotePlayer90=false, bool remotePlayer100=false)
     {
         if(dsrPetBarrierProfile!=null&&(dsrPetBarrierProfile!=CombatHealerBarrierRules.DsrPetStacking90||job!="SCH"||profile.Level!=90||nativeData==null||transport is not ICombatHealerBarrierTransport))
             throw new InvalidOperationException("Selected pet stacking requires the independent owned SCH90 barrier contract.");
@@ -191,10 +235,10 @@ public sealed partial class CombatJobModelBridge : IDisposable
             hitSettlement?.ProfileId!=CombatHitSettlement.Level90||nativeData==null||transport is not ICombatDsrShakeTransport||transport is not ICombatHealingPayloadTransport))
             throw new InvalidOperationException("Shake requires selected owned numerical WAR90 healing and shield transport.");
         DsrShakeProfile=dsrShakeProfile;
-        if (edenSheltronProfile != null && (edenSheltronProfile != EdenSheltron || job != "PLD" || profile.Level != 100 ||
+        if (edenSheltronProfile != null && (edenSheltronProfile != HolySheltron100 || job != "PLD" || profile.Level != 100 ||
             hitSettlement?.PeriodicProfileId != CombatPeriodicSettlement.Level100 || hitSettlement.HealingProfileId != CombatHealingSettlement.Level100 ||
-            transport is not ICombatHealingPayloadTransport)) throw new InvalidOperationException("Eden Holy Sheltron requires owned level 100 periodic healing.");
-        EdenSheltronProfile = edenSheltronProfile;
+            transport is not ICombatHealingPayloadTransport)) throw new InvalidOperationException("Holy Sheltron requires owned level 100 periodic healing.");
+        SheltronProfile100 = edenSheltronProfile;
         if(dsrHealerSupportProfile!=null)
         {
             CombatDsrHealerSupportRules.Validate(dsrHealerSupportProfile,job,profile.Level);
@@ -207,7 +251,9 @@ public sealed partial class CombatJobModelBridge : IDisposable
             throw new InvalidOperationException("Encounter party defense requires a supported source profile and party-effect transport.");
         EncounterPartyDefenseProfile = encounterPartyDefenseProfile;
         this.sourceRevision = sourceRevision;
-        this.transport = transport; this.metadata = metadata; this.completed = completed;
+        this.transport = transport;
+        this.metadata = metadata;
+        this.completed = receipt => completed(deliveringSequence == 0 ? receipt : receipt with { IssuedSequence = deliveringSequence });
         this.id = id; this.source = source; this.originalProfile = profile; this.damageFormula = damageFormula;
         if(enemyAreaMitigationProfile!=null&&(enemyAreaMitigationProfile!=CombatEnemyAreaMitigation.Profile90||
             !CombatEnemyAreaMitigation.Supports(job,profile.Level)||transport is not ICombatEnemyAreaMitigationTransport))
@@ -263,12 +309,12 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 CombatAutoSettlement.ValidateProfile(hitSettlement.AutoProfileId,hitSettlement.ProfileId,profile);
                 if(hitSettlement.AutoRoll==null||autoApplicationProfile==null||autoAttack==null)
                     throw new InvalidOperationException("Auto settlement requires full attribute frames, an application owner and a separate random stream.");
-                if (hitSettlement.RecordedEdenWeapon is { } recorded)
+                if (hitSettlement.Weapon100 is { } recorded)
                 {
                     if (hitSettlement.Timeline != null || hitSettlement.PresetAutoAttributes != null || recorded != autoAttack ||
-                        profile.Level != 100 || nativeData?.EdenInputProfile != CombatJobNativeData.EdenPartyInputs100 ||
-                        transport is not OwnedWorldCombatTransport { EdenPartyBarriers: true })
-                        throw new InvalidOperationException("A recorded Eden weapon requires its original owned level 100 party.");
+                        profile.Level != 100 || nativeData?.JobInputProfile != CombatJobNativeData.Level100Inputs ||
+                        transport is not OwnedWorldCombatTransport { UsesLevel100Rules: true })
+                        throw new InvalidOperationException("The i735 weapon requires the level 100 job rules and the matching weapon profile.");
                 }
                 else
                 {
@@ -280,7 +326,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                         throw new InvalidOperationException("Auto source identity or intrinsic weapon delay differs from its attributes.");
                 }
             }
-            else if(hitSettlement.AutoRoll!=null || hitSettlement.PresetAutoAttributes!=null || hitSettlement.RecordedEdenWeapon!=null)throw new InvalidOperationException("An auto random stream requires its versioned contract.");
+            else if(hitSettlement.AutoRoll!=null || hitSettlement.PresetAutoAttributes!=null || hitSettlement.Weapon100!=null)throw new InvalidOperationException("An auto random stream requires its versioned contract.");
             if(hitSettlement.PetProfileId!=null)
             {
                 var recorded = hitSettlement.RecordedPetOwner;
@@ -288,16 +334,16 @@ public sealed partial class CombatJobModelBridge : IDisposable
                     throw new InvalidOperationException("Pet settlement requires one owner stat source and its own random stream.");
                 var ownsRecordedPet = job switch
                 {
-                    "MCH" => recorded?.Job == 31 && transport is OwnedWorldCombatTransport { QueenProfile: OwnedWorldCombatTransport.EdenQueen100 },
+                    "MCH" => recorded?.Job == 31 && transport is OwnedWorldCombatTransport { UsesLevel100Rules: true },
                     "DRK" => hitSettlement.RecordedShadowOwner?.Job == 32 && hitSettlement.PetProfileId == CombatPetSettlement.Level100 &&
-                        EncounterPartyDefenseProfile == CombatEncounterPartyDefense.EdenDarkKnight100,
+                        EncounterPartyDefenseProfile == CombatEncounterPartyDefense.DarkMissionary100,
                     "SMN" => recorded?.Job == 27 && hitSettlement.PetProfileId == CombatSmnPetSettlement.Level100 &&
-                        transport is OwnedWorldCombatTransport { EdenSummoner: true },
+                        transport is OwnedWorldCombatTransport { UsesLevel100Rules: true },
                     _ => false
                 };
-                if (recorded != null && (profile.Level != 100 || nativeData?.EdenInputProfile != CombatJobNativeData.EdenPartyInputs100 || !ownsRecordedPet ||
-                    hitSettlement.RecordedEdenWeapon == null || new[] { hitSettlement.RecordedQueenOwner, hitSettlement.RecordedSummonerOwner, hitSettlement.RecordedShadowOwner }.Count(owner => owner != null) != 1))
-                    throw new InvalidOperationException("The recorded pet requires its equipped owner and matching Eden profile.");
+                if (recorded != null && (profile.Level != 100 || nativeData?.JobInputProfile != CombatJobNativeData.Level100Inputs || !ownsRecordedPet ||
+                    hitSettlement.Weapon100 == null || new[] { hitSettlement.RecordedQueenOwner, hitSettlement.RecordedSummonerOwner, hitSettlement.RecordedShadowOwner }.Count(owner => owner != null) != 1))
+                    throw new InvalidOperationException("The recorded pet requires its equipped owner and matching level 100 profile.");
                 var petJob = recorded?.Job ?? hitSettlement.Timeline!.At(0).Attributes.JobId;
                 CombatPetSettlement.ValidateProfile(hitSettlement.PetProfileId,hitSettlement.ProfileId,profile,petJob);
                 if(CombatJobCatalog.Jobs.Single(j=>j.Key==job).JobId!=petJob)
@@ -320,9 +366,11 @@ public sealed partial class CombatJobModelBridge : IDisposable
             else if(hitSettlement.DreamRoll!=null)throw new InvalidOperationException("Dream outcomes require a versioned contract.");
             if(hitSettlement.BunshinProfileId!=null)
             {
-                if(hitSettlement.BunshinRoll==null||hitSettlement.Timeline==null||transport is not ICombatSourceLifeObserver||job!="NIN")
-                    throw new InvalidOperationException("Bunshin requires original NIN attribute frames, its own outcome stream and target life observer.");
-                CombatBunshinSettlement.ValidateProfile(hitSettlement.BunshinProfileId,hitSettlement.ProfileId,profile,hitSettlement.Timeline.At(0).Attributes.JobId);
+                var bunshinOwner = hitSettlement.Timeline?.At(0).Attributes ?? hitSettlement.PresetAutoAttributes;
+                if (hitSettlement.BunshinRoll == null || transport is not ICombatSourceLifeObserver || job != "NIN" ||
+                    bunshinOwner == null && !CombatBunshinSettlement.RecordedOwner(profile, hitSettlement.Weapon100))
+                    throw new InvalidOperationException("Bunshin requires a matching NIN owner, its own outcome stream and target life observer.");
+                CombatBunshinSettlement.ValidateProfile(hitSettlement.BunshinProfileId, hitSettlement.ProfileId, profile, bunshinOwner?.JobId ?? 30u);
             }
             else if(hitSettlement.BunshinRoll!=null)throw new InvalidOperationException("Bunshin outcomes require a versioned contract.");
             hitSettlement.Medicine?.Validate(profile,hitSettlement.Attributes);
@@ -338,10 +386,26 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         if(nativeData?.DsrDragoonStatusProfile is{} dragoonProfile)CombatDsrDragoonNativeRules.Validate(dragoonProfile,job,profile.Level);
         this.job=job;this.nativeData=MnkEarthEnabled?nativeData?.WithMnkEarth():nativeData;this.localPlayer=localPlayer;this.autoAttack=autoAttack;
+        // Do not project TINCTURE as native status 49 in actual-DSR practice: its guard
+        // treats any native attribute consumable as a fatal context change. Medicine remains
+        // in the model's TINCTURE resource and settlement profile there.
+        if (this.nativeData != null &&
+            AnoMech.Core.Native.Implementations.PracticeJobOverride.Current?.OwnsActualDsr != true)
+            this.nativeData = this.nativeData.WithJobStatus(job, "TINCTURE", 49);
+        selectedJob90 = selectedDsrCaster && profile.Level == 90;
+        selectedManual90 = (localPlayer || remotePlayer90) && selectedJob90;
+        manualSeat = localPlayer || selectedManual90 || remotePlayer100 && profile.Level == 100;
+        if (selectedJob90 || profile.Level == 100 && nativeData?.JobInputProfile == CombatJobNativeData.Level100Inputs)
+            this.nativeData = this.nativeData?.WithPveFollowUps(job, profile.Level);
         selectedSummoner = job == "SMN" && (selectedDsrCaster && profile.Level == 90 ||
-            profile.Level == 100 && hitSettlement?.PetProfileId == CombatSmnPetSettlement.Level100 && transport is OwnedWorldCombatTransport { EdenSummoner: true });
+            profile.Level == 100 && hitSettlement?.PetProfileId == CombatSmnPetSettlement.Level100 && transport is OwnedWorldCombatTransport { UsesLevel100Rules: true });
+        if (selectedSummoner && localPlayer && transport is OwnedWorldCombatTransport petWorld)
+            petWorld.ObserveEntryCarbuncle(source);
         if (selectedDsrCaster && profile.Level == 90)
         {
+            if (selectedManual90 && job is ("WHM" or "SCH" or "AST" or "SGE" or "SMN"))
+                this.nativeData = this.nativeData?.WithJobStatus(job, "SWIFTCAST", 167);
+            if (selectedManual90 && job == "AST") this.nativeData = this.nativeData?.WithJobStatus(job, "LIGHTSPEED", 841);
             if (job is "SAM" or "RPR" or "VPR" or "SMN") this.nativeData = this.nativeData?.WithJobFollowUps(job);
             dsrRoleDebuff = job switch
             {
@@ -373,14 +437,14 @@ public sealed partial class CombatJobModelBridge : IDisposable
             jobRotationProfile != CombatJobActionPolicy.Level100Rotation(job)))
             throw new InvalidOperationException("The selected rotation requires its matching level 100 job.");
         JobRotationProfile = jobRotationProfile;
-        if (JobRotationProfile != null && job is ("WHM" or "SCH" or "AST" or "SGE" or "SMN" or "MCH" or "PCT"))
+        if (JobRotationProfile != null && job is ("WHM" or "SCH" or "AST" or "SGE" or "SMN" or "PCT"))
             this.nativeData = this.nativeData?.WithSelectedCastStatuses100(job);
         if (selectedDsrCaster && profile.Level == 90 && job == "NIN" || jobRotationProfile == CombatNinja90Rotation.Level100)
-            this.nativeData = this.nativeData?.WithNinjaMudra();
+            this.nativeData = this.nativeData?.WithNinjaMudra(includeBunshin: manualSeat);
         if (job == "DNC" && (selectedDsrCaster && profile.Level == 90 || jobRotationProfile == CombatJobActionPolicy.DancerCombo100))
             this.nativeData = this.nativeData?.WithDancerFans();
         if (job == "MCH" && (selectedDsrCaster && profile.Level == 90 || jobRotationProfile == CombatJobActionPolicy.Machinist100))
-            this.nativeData = this.nativeData?.WithMachinistOverheated();
+            this.nativeData = this.nativeData?.WithMachinistStatuses(includeFollowUps: selectedManual90 || profile.Level == 100);
         if (jobRotationProfile == CombatJobActionPolicy.BlackMage100)
             this.nativeData = this.nativeData?.WithBlackMageCastStatuses();
         if (jobRotationProfile == CombatJobActionPolicy.Samurai100) this.nativeData = this.nativeData?.WithSamurai100();
@@ -396,7 +460,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
             throw new InvalidOperationException("The source model and native numeric profile need an explicit matching version adapter.");
         if(job=="DNC")partnerBinding=new(source,token=>transport.TryRead(token,out var actor,out _)&&actor is{PartyMember:true,Hostile:false});
         if(transport is ICombatMnkEarthTransport earth)earth.ConfigureMnkEarthSource(source,MnkEarthEnabled);
-        snapshot = CreateNumericSession(new { op = "create", id, job, actionTimingProfile = OwnedActionTiming100 ? "cn-action-timing100-v1" : null, painterProfile = JobRotationProfile == CombatJobActionPolicy.Pictomancer100 ? JobRotationProfile : null, ordinaryRecastProfile = OrdinaryRecast100 ? "cn-ordinary-recast100-v1" : null, edenDanceProfile = job == "DNC" && EdenRecordedParty100 ? "fru-recorded-dnc-finishes-100-v1" : null, edenSheltronProfile=EdenSheltronProfile,dsrShakeProfile=DsrShakeProfile,tankStatusProfile=TankStatusProfile,dsrHealerSupportProfile=DsrHealerSupportProfile,dsrLeyLinesProfile=DsrLeyLinesProfile, level = profile.Level, stats,ownedMnk100=Mnk100Enabled,ownedMnkEarth=MnkEarthEnabled,monkEarthProfile=selectedMonkEarth100 ? CombatMnk100Profile.Rule.EarthProfile : null,ownedMeleeUtilities=MeleeUtilityEnabled,roleResistanceProfile,ownedParty=true,ownedGround=true,ownedConditional=true,ownedAbsolute=true,ownedDispel=true,ownedResurrection=true,ownedMultiCenter=true,ownedAuras=true,ownedWeaponRecovery=true,ownedVitals=true,ownedDeathProtection=true,ownedLayered=true,ownedCombo=true,ownedHitRecovery=true,ownedFriendlyLinks=true,ownedHealingPayloads=true,ownedPetCommands=true,ownedPersistentSummons=true,ownedPartner=partnerBinding!=null,autoApplicationProfile=AutoApplicationProfile,autoAttackSeconds=autoAttack==null?(double?)null:autoAttack.DelayMilliseconds/1000d, ruleProfile = "cn-2026.10.06-shell7.5-additions-v1" });
+        snapshot = CreateNumericSession(new { op = "create", id, job, actionTimingProfile = OwnedActionTiming100 ? "cn-action-timing100-v1" : null, painterLandscapeProfile = selectedManual90 && job == "PCT" ? "cn-2026.10.06-pct-landscape90-v1" : null, painterProfile = JobRotationProfile == CombatJobActionPolicy.Pictomancer100 ? JobRotationProfile : null, ordinaryRecastProfile = OrdinaryRecast100 ? "cn-ordinary-recast100-v1" : null, edenDanceProfile = job == "DNC" && UsesLevel100JobRules ? "fru-recorded-dnc-finishes-100-v1" : null, edenSheltronProfile=SheltronProfile100,dsrShakeProfile=DsrShakeProfile,tankStatusProfile=TankStatusProfile,dsrHealerSupportProfile=DsrHealerSupportProfile,dsrLeyLinesProfile=DsrLeyLinesProfile, level = profile.Level, stats,ownedMnk100=Mnk100Enabled,ownedMnkEarth=MnkEarthEnabled,monkEarthProfile=selectedMonkEarth100 ? CombatMnk100Profile.Rule.EarthProfile : null,ownedMeleeUtilities=MeleeUtilityEnabled,roleResistanceProfile,ownedParty=true,ownedGround=true,ownedConditional=true,ownedAbsolute=true,ownedDispel=true,ownedResurrection=true,ownedMultiCenter=true,ownedAuras=true,ownedWeaponRecovery=true,ownedVitals=true,ownedDeathProtection=true,ownedLayered=true,ownedCombo=true,ownedHitRecovery=true,ownedFriendlyLinks=true,ownedHealingPayloads=true,ownedPetCommands=true,ownedPersistentSummons=true,ownedPartner=partnerBinding!=null,autoApplicationProfile=AutoApplicationProfile,autoAttackSeconds=autoAttack==null?(double?)null:autoAttack.DelayMilliseconds/1000d, ruleProfile = "cn-2026.10.06-shell7.5-additions-v1" });
         InitializeDeathWorldAnchor();
         InitializeResurrectionMana();
         InitializeSourceLifeContext();
@@ -405,7 +469,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         InitializeMultiCenterHealing();
         InitializeLinkedHealing();
         InitializeAuraHealing();
-        InitializeEdenSeraphism();
+        InitializeSeraphism();
         InitializeWeaponRecovery();
         if(transport is ICombatPartyEffectTransport partyEffects)
             partyEffects.ConfigurePartyEffectStatuses(PartyBuffCatalog().GetProperty("buffs").EnumerateArray().Select(b=>b.GetProperty("statusId").GetUInt32())
@@ -418,11 +482,12 @@ public sealed partial class CombatJobModelBridge : IDisposable
 
     public IReadOnlyList<CombatJobModelAction> Actions() => ReadActions(null);
 
-    private readonly Dictionary<string, uint> edenSwordInputs = [];
-    private readonly HashSet<string> edenEmptyDanceInputs = [];
+    private readonly Dictionary<string, uint> redMageSwordInputs = [];
+    private readonly HashSet<string> untargetedDanceInputs = [];
     private readonly HashSet<string> painterCastInputs = [];
-    private readonly HashSet<string> completedPainterInputs = [];
+    private readonly HashSet<string> completedSourceInputs = [];
     private (string Origin, System.Numerics.Vector3 Point)? painterLandscape;
+    private bool UsesPainterLandscape => JobRotationProfile == CombatJobActionPolicy.Pictomancer100 || selectedManual90 && job == "PCT";
     private void UpdatePainterLandscape()
     {
         if (painterLandscape is not { } field || !confirmedInputs.Contains(field.Origin)) return;
@@ -436,10 +501,10 @@ public sealed partial class CombatJobModelBridge : IDisposable
             ReadState(dispatch(new { op = "painterLandscape", id, origin = field.Origin, inside }));
     }
 
-    private bool EdenRecordedParty100 => profile.Level == 100 && nativeData?.EdenInputProfile == CombatJobNativeData.EdenPartyInputs100 &&
-        transport is OwnedWorldCombatTransport { EdenPartyBarriers: true };
-    private bool RedMageSwordsEnabled => JobRotationProfile == CombatRedMageActionPolicy.Level100 ||
-        job == "RDM" && EdenRecordedParty100 && EncounterPartyDefenseProfile == CombatEncounterPartyDefense.EdenProfile100;
+    private bool UsesLevel100JobRules => profile.Level == 100 && nativeData?.JobInputProfile == CombatJobNativeData.Level100Inputs &&
+        transport is OwnedWorldCombatTransport { UsesLevel100Rules: true };
+    private bool RedMageSwordsEnabled => job == "RDM" && selectedJob90 || JobRotationProfile == CombatRedMageActionPolicy.Level100 ||
+        job == "RDM" && UsesLevel100JobRules && EncounterPartyDefenseProfile == CombatEncounterPartyDefense.PartyDefense100;
 
     public IReadOnlyList<CombatJobModelAction> Actions(uint actionId)
     {
@@ -448,6 +513,52 @@ public sealed partial class CombatJobModelBridge : IDisposable
         return ReadActions(actionId - 45960 + 7527).Select(skill => skill with
             { ActionId = actionId, Ready = skill.Ready && extended }).ToArray();
     }
+
+    // Ownership is independent of readiness. The issued ID still identifies the native response.
+    internal uint ManualButton(uint issued) => job switch
+    {
+        "NIN" => CombatJobNativeData.MudraButton(issued),
+        "SCH" when profile.Level == 100 && issued == SeraphismTactics => EmergencyTactics,
+        _ => issued
+    };
+
+    internal IReadOnlyList<CombatJobModelAction> ManualActions(uint issued)
+    {
+        var button = ManualButton(issued);
+        if (job == "NIN" && button != issued && !CanContinueMudra) return [];
+        if (job == "SCH" && button == EmergencyTactics && profile.Level == 100 &&
+            (!SeraphismEnabled100 || (issued == SeraphismTactics) != (Resource(Seraphism.ChannelResource) > 0))) return [];
+        if (job == "RDM" && issued is >= 45960 and <= 45962 && (!RedMageSwordsEnabled || Resource("MANAFICATION") <= 0)) return [];
+        var rows = Actions(button);
+        if (button != issued || rows.Count == 0 || rows.Any(a => a.Ready) || button is >= 45960 and <= 45962) return rows;
+        foreach (var row in rows)
+        {
+            if (row.ResolvedKey is not { Length: > 0 } key || key == row.Key ||
+                !row.HotbarEntry && row.LevelResolvedKey != key) continue;
+            var replacement = ActionByKey(key);
+            // A level upgrade can itself have a conditional follow-up on the current hotbar.
+            if (key == row.LevelResolvedKey && replacement?.ResolvedKey is { Length: > 0 } followUp &&
+                followUp != key && followUp != row.Key) replacement = ActionByKey(followUp);
+            if (replacement is { Kind: not "limitbreak" } && replacement.UnlockLevel <= profile.Level &&
+                replacement.ResolvedKey == replacement.Key && replacement.ActionId != 0 &&
+                (replacement.Ready || Player.ManualActionQueue.TryDelay(replacement, out _))) return [replacement];
+        }
+        return rows;
+    }
+
+    internal CombatJobModelAction? SelectManualAction(uint issued, Player.ManualActionQueue.Retry? retry = null, bool allowQueue = true)
+    {
+        // Re-read the issued button, including ranged swords. A key alone loses the native
+        // range and ID, and a changed proc must never redirect an already queued request.
+        var choices = ManualActions(issued);
+        bool Matches(CombatJobModelAction a) => a.Kind != "limitbreak" &&
+            (retry == null || a.Key == retry.Value.Key && a.ActionId == retry.Value.ActionId);
+        return choices.FirstOrDefault(a => Matches(a) && a.Ready) ?? (allowQueue
+            ? choices.FirstOrDefault(a => Matches(a) && Player.ManualActionQueue.TryDelay(a, out _)) : null);
+    }
+
+    internal bool CanContinueMudra => job == "NIN" && Resource("TEN_CHI_JIN") == 0 &&
+        (Resource("MUDRA") > 0 || Resource("KASSATSU") > 0);
 
     internal CombatJobModelAction? ActionByKey(string key) => ReadActions(null, key).SingleOrDefault();
 
@@ -466,11 +577,23 @@ public sealed partial class CombatJobModelBridge : IDisposable
         return accepted;
     }
 
-    internal bool TryUseEdenMedicine(uint item)
+    internal bool TryUseMedicine100(uint item)
     {
         Guard();
-        if (profile.Level != 100 || hitSettlement?.Medicine?.EdenItem != item || SourceDeathStateReason != null ||
+        if (profile.Level != 100 || hitSettlement?.Medicine?.MedicineItem100 != item || SourceDeathStateReason != null ||
             pendingInputs.Count != 0 || !transport.TryRead(source, out var actor, out _) || actor is not { Alive: true }) return false;
+        return PressSourceMedicine();
+    }
+
+    // A manual item press arrives as ActionType.Item. Map it to the same source-owned TINCTURE
+    // input the scheduler uses; the native item use has already consumed the real item.
+    internal bool TryUseMedicineItem(uint item)
+    {
+        Guard();
+        var medicine = hitSettlement?.Medicine ??
+            hitSettlement?.Timeline?.At(snapshot.GetProperty("time").GetDouble()).Medicine;
+        if (medicine?.ItemId != item || profile.Level is not (90 or 100) || SourceDeathStateReason != null ||
+            !transport.TryRead(source, out var actor, out _) || actor is not { Alive: true }) return false;
         return PressSourceMedicine();
     }
 
@@ -478,14 +601,17 @@ public sealed partial class CombatJobModelBridge : IDisposable
     {
         var row=SourceActions(null,"TINCTURE").EnumerateArray().FirstOrDefault(a=>a.GetProperty("key").GetString()=="TINCTURE");
         if(row.ValueKind!=JsonValueKind.Object||row.GetProperty("availability").GetProperty("status").GetProperty("unavailableReasons").GetArrayLength()!=0)return false;
-        var result=dispatch(new{op="press",id,action="TINCTURE",sequence="medicine-"+Guid.NewGuid().ToString("N"),targets=new[]{1}});
+        var sequence = "medicine-" + Guid.NewGuid().ToString("N");
+        var result=dispatch(new{op="press",id,action="TINCTURE",sequence,targets=new[]{1}});
         ReadState(result.GetProperty("state"));
-        return result.GetProperty("accepted").GetBoolean() && !Faulted;
+        if (!result.GetProperty("accepted").GetBoolean() || Faulted) return false;
+        ConfirmNativeInput(sequence);
+        return true;
     }
 
     private bool OrdinaryRecast100 => JobRotationProfile == CombatJobActionPolicy.Samurai100 ||
         CombatJobActionPolicy.OrdinaryAttackButton(JobRotationProfile) != 0;
-    private bool OwnedActionTiming100 => EdenRecordedParty100 && NumericProfileId == CombatHitSettlement.Level100;
+    private bool OwnedActionTiming100 => UsesLevel100JobRules && NumericProfileId == CombatHitSettlement.Level100;
     private bool CaptureSelectedRecast => DsrLeyLinesProfile != null || OrdinaryRecast100 || OwnedActionTiming100;
 
     private JsonElement SourceActions(uint? actionId, string? actionKey = null)
@@ -541,7 +667,15 @@ public sealed partial class CombatJobModelBridge : IDisposable
     {
         Guard();
         SynchronizeDsrLeyLinesGeometry();
+        if (sourceRows == null && actionId == null && actionKey != null &&
+            (priorityActionRows.HasValue || seatActionRows.HasValue) && sourceRevision?.Invoke() is { } revision)
+        {
+            var captureRecast = CaptureSelectedRecast;
+            sourceRows = priorityActionRows?.ExactKey(actionKey, revision, captureRecast)
+                ?? seatActionRows?.ExactKey(actionKey, revision, captureRecast);
+        }
         // Native admission flags stay live even when source query rows are unchanged.
+        var resurrectionLocked = ResurrectionActionLocked;
         return (sourceRows ?? SourceActions(actionId, actionKey).EnumerateArray())
             .Where(a => InputActionId(a)>0 && (actionId == null || InputActionId(a) == actionId)
                 && (actionKey == null || a.GetProperty("key").GetString() == actionKey)).Select(a =>
@@ -553,7 +687,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 var native=healing&&!a.GetProperty("aoeHeal").GetBoolean()?NativeMetadata(InputActionId(a)):null;
                 var aoe=CombatGroundEffectRules.Embedded.Placement(job,InputActionId(a),profile.Level)?.Kind=="periodic"||a.GetProperty("aoeHeal").GetBoolean()||healing&&native is{HasTargetPermissions:true,CanTargetSelf:true,CastType:2,EffectRange:>0};
                 return new CombatJobModelAction(a.GetProperty("key").GetString()!, InputActionId(a),
-                    SourceDeathStateReason==null&&FollowUpReady(InputActionId(a))&&CombatMnkMovementAdmission.Denial(job,profile.Level,MnkEarthEnabled,a.GetProperty("key").GetString()!,Mnk100Enabled)==null&&availability.GetProperty("status").GetProperty("unavailableReasons").GetArrayLength() == 0&&a.GetProperty("resolvedAction").GetString()==a.GetProperty("key").GetString(),
+                    !resurrectionLocked&&SourceDeathStateReason==null&&FollowUpReady(InputActionId(a))&&MnkMovementDenial(a.GetProperty("key").GetString()!)==null&&availability.GetProperty("status").GetProperty("unavailableReasons").GetArrayLength() == 0&&a.GetProperty("resolvedAction").GetString()==a.GetProperty("key").GetString(),
                     availability.GetProperty("instantCast").GetBoolean() ? 0 : availability.GetProperty("castTime").GetSingle(),
                     Math.Max(.6f, CaptureSelectedRecast&&availability.TryGetProperty("capturedRecastTime",out var nextRecast)
                         ?nextRecast.GetSingle():availability.GetProperty("cdRecastTime").GetSingle()),
@@ -573,12 +707,21 @@ public sealed partial class CombatJobModelBridge : IDisposable
         friendlyParty=party.ToImmutableArray();
         if(Resource("PARTY_SIZE")!=party.Count)ReadState(dispatch(new{op="partySize",id,count=party.Count}));
     }
+    // A rejected input may be retried with a fresh native sequence. Never downgrade a
+    // source fault or a failure after the engine has already consumed the action.
+    internal bool CanDeclineInput(string sequence) => !Faulted && SourceDeathStateReason == null && !sequences.ContainsKey(sequence);
+
     public string? UnsupportedActionReason { get; private set; }
     public bool Press(string action, string sequence, IReadOnlyList<CombatActorToken> targets, bool healing = false, bool deferNative = false,
-        IReadOnlyList<CombatActorToken>? friendlyTargets = null,ushort nativeSequence=0,System.Numerics.Vector3? groundPosition=null, uint? acceptedMudraId=null, uint? edenSwordId=null, bool edenEmptyDance=false)
+        IReadOnlyList<CombatActorToken>? friendlyTargets = null,ushort nativeSequence=0,System.Numerics.Vector3? groundPosition=null, uint? acceptedMudraId=null, uint? redMageSwordId=null, bool finishWithoutTarget=false, bool manualRequest=false)
     {
         Guard();
-        UnsupportedActionReason = CombatMnkMovementAdmission.Denial(job,profile.Level,MnkEarthEnabled,action,Mnk100Enabled) ?? (MnkEarthEnabled?null:CombatMnkNativeAdmission.Denial(job, profile.Level, action));
+        if (ResurrectionActionLocked)
+        {
+            UnsupportedActionReason = "Only movement is available during resurrection protection.";
+            return false;
+        }
+        UnsupportedActionReason = MnkMovementDenial(action) ?? (MnkEarthEnabled?null:CombatMnkNativeAdmission.Denial(job, profile.Level, action));
         if (UnsupportedActionReason != null) return false;
         ObserveBrotherhoodLifetime();
         if(MnkEarthEnabled&&action=="EARTHS_REPLY"&&Resource("EARTHS_RESOLVE")>0&&transport is ICombatMnkEarthTransport earth&&
@@ -587,7 +730,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if(SourceDeathStateReason!=null)throw new InvalidOperationException(SourceDeathStateReason);
         if (groundPosition is { } location && (!float.IsFinite(location.X) || !float.IsFinite(location.Y) || !float.IsFinite(location.Z)))
             throw new InvalidOperationException("A ground input requires finite coordinates.");
-        var fingerprint = JsonSerializer.Serialize(new { action, targets, healing, friendlyTargets, ground = groundPosition is { } point ? new { point.X, point.Y, point.Z } : null, acceptedMudraId, edenSwordId, edenEmptyDance });
+        var fingerprint = JsonSerializer.Serialize(new { action, targets, healing, friendlyTargets, ground = groundPosition is { } point ? new { point.X, point.Y, point.Z } : null, acceptedMudraId, redMageSwordId, finishWithoutTarget });
         if (sequences.TryGetValue(sequence, out var retained))
         {
             if (retained.Fingerprint != fingerprint) throw new InvalidOperationException("A source sequence changed its frozen action or targets.");
@@ -597,15 +740,17 @@ public sealed partial class CombatJobModelBridge : IDisposable
             throw new InvalidOperationException("The source input or target capacity is invalid.");
         var skill = ActionByKey(action);
         if (skill == null || !skill.Ready) return false;
-        if (edenSwordId is { } sword)
+        if (redMageSwordId is { } sword)
         {
             if (!RedMageSwordsEnabled || sword is < 45960 or > 45962 || skill.ActionId != sword - 45960 + 7527 ||
                 Resource("MANAFICATION") <= 0 || healing || targets.Count != 1) return false;
             skill = skill with { ActionId = sword };
         }
-        if (acceptedMudraId.HasValue && (!localPlayer || job != "NIN" || (profile.Level != 90 && JobRotationProfile != CombatNinja90Rotation.Level100) ||
+        if (acceptedMudraId.HasValue && (job != "NIN" || (!selectedJob90 && JobRotationProfile != CombatNinja90Rotation.Level100) ||
             CombatJobNativeData.ContinuationMudraId(skill.ActionId) != acceptedMudraId))
             throw new InvalidOperationException("The accepted mudra does not match the selected sign.");
+        if (acceptedMudraId.HasValue && !CanContinueMudra) return false;
+        if (!TryPrepareMnkMovement(action, targets, healing, groundPosition, out var move)) return false;
         PrepareMeleeUtility(skill,targets,healing);
         PrepareRoleResistance(skill,targets,healing);
         var barrierRule=CombatPercentBarrierRules.Embedded.Find(CombatJobCatalog.Jobs.Single(j=>j.Key==job).JobId,skill.ActionId,profile.Level);
@@ -618,20 +763,21 @@ public sealed partial class CombatJobModelBridge : IDisposable
         ValidateFriendlyLinks();
         if(action=="CLOSED_POSITION"&&(targets.Count!=1||targets[0]==source||!friendlyParty.Contains(targets[0])))
             throw new InvalidOperationException("Closed Position requires another owned party target.");
+        if (ManualTargeting && skill.ActionId == 7571 && (!healing || targets.Count != 1 || targets[0] == source || !friendlyParty.Contains(targets[0]))) return false;
         if (TankStatusProfile != null && action == "INTERVENTION" &&
             (!healing || targets.Count != 1 || targets[0] == source || !friendlyParty.Contains(targets[0])))
             return false;
         partnerBinding?.CaptureInput(sequence);
-        if ((edenSwordId.HasValue ? NativeMetadata(skill.ActionId) : metadata(skill.ActionId)) is not { } native || !transport.TryRead(source, out var caster, out _) || caster == null || !caster.Alive || caster.LocalPlayer!=localPlayer || localPlayer&&nativeSequence==0)
+        if ((redMageSwordId.HasValue ? NativeMetadata(skill.ActionId) : metadata(skill.ActionId)) is not { } native || !transport.TryRead(source, out var caster, out _) || caster == null || !caster.Alive || caster.LocalPlayer!=localPlayer || localPlayer&&nativeSequence==0)
             throw new InvalidOperationException("The source action cannot be admitted without native ownership and metadata.");
-        if (edenEmptyDance && (job != "DNC" || !EdenRecordedParty100 ||
+        if (finishWithoutTarget && (job != "DNC" || !(UsesLevel100JobRules || selectedManual90) ||
             skill.ActionId is not (16192 or 16196) || !healing || targets.Count != 1 || targets[0] != source ||
             native is not { CanTargetSelf: true, Range: 0, CastType: 2, EffectRange: > 0 } ||
             (skill.ActionId == 16192 ? Resource("STANDARD_DANCE") != 2 : Resource("TECHNICAL_DANCE") != 4))) return false;
-        var edenSeraphism = EdenSeraphismEnabled && skill.ActionId == SeraphismAction;
+        var edenSeraphism = SeraphismEnabled100 && skill.ActionId == SeraphismAction;
         if (edenSeraphism && (!healing || targets.Count != 1 || targets[0] != source || !friendlyParty.Contains(source) ||
             native is not { HasTargetPermissions: true, CanTargetSelf: true, CanTargetParty: false, Range: 0, EffectRange: 0 } ||
-            !CanReleaseEdenSeraphism())) return false;
+            !CanReleaseSeraphism())) return false;
         ValidateEnemyAreaInput(skill,targets,healing,native);
         if(CombatPersistentPetRules.Embedded.Find(job,skill.ActionId,profile.Level)!=null&&(!healing||targets.Count!=1||targets[0]!=source||!native.HasTargetPermissions||!native.CanTargetSelf))
             throw new InvalidOperationException("A persistent summon requires its exact owned self spell input.");
@@ -645,7 +791,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if(aura!=null)targets=new[]{source};
         // The native input targets the caster. Each party member is checked for range again when the heal lands.
         var selfAreaHeal = healing && (profile.Level == 90 || profile.Level == 100 &&
-            transport is OwnedWorldCombatTransport { EdenPartyBarriers: true }) && skill.AoeHeal && skill.DamagePotency == 0 &&
+            transport is OwnedWorldCombatTransport { UsesLevel100Rules: true }) && skill.AoeHeal && skill.DamagePotency == 0 &&
             skill.PetCommandEffectActionId == 0 && job is ("WHM" or "SCH" or "AST" or "SGE") &&
             native is { HasTargetPermissions: true, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, Range: 0, EffectRange: > 0 };
         bool snapshotPlumeArea = UwuPlumeArea && deferNative && !healing && skill.CastSeconds > 0 && native is { EffectRange: > 0, CastType: > 1 };
@@ -656,17 +802,26 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 native.HasTargetPermissions&&healing&&target!=source&&!state.PartyMember&&!native.CanTargetAlly ||
                 !(selfAreaHeal && (target == source || friendlyParty.Contains(target))) && !(snapshotPlumeArea && target != targets[0]) &&
                 !((skill.LayeredBarrier || HealingPayloadPartyArea(skill)) && skill.AoeHeal) && !WithinActionRange(caster, state, native, targets[0], !healing))
+            {
+                if (ManualTargeting)
+                {
+                    UnsupportedActionReason = "Input target unavailable or outside the action range.";
+                    return false;
+                }
                 throw new InvalidOperationException("The source input references a stale or dead target.");
+            }
+        if (ManualTargeting && deferNative && move == null && !TryPrepareManualMovement(native, targets[0], groundPosition, out move)) return false;
         PrepareResurrectionInput(skill,sequence,targets,healing,native,caster);
+        if (skill.Resurrection) friendlyTargets = targets;
         PrepareMnkFeintInput(skill,targets,healing);
         PrepareMeleeControlInput(skill,sequence,targets,healing);
         var petCommand=PreparePetCommand(skill,sequence,healing,targets,friendlyTargets);
         var friendlyLink=PrepareFriendlyLink(skill,sequence,targets,healing,native);
         var healingPayload=PrepareHealingPayload(skill,sequence,healing,HealingPayloadPartyArea(skill)?friendlyTargets??targets:targets);
-        if(!healing)autoTarget=targets[0];
         var time = snapshot.GetProperty("time").GetDouble();
         var groundPop=CombatGroundEffectRules.Embedded.Pop(job,skill.ActionId,profile.Level);
-        var recipients=edenSeraphism ? friendlyParty : groundInstance!=null&&pendingGroundPlacements[sequence].Rule.Kind=="periodic"?pendingGroundPlacements[sequence].Recipients:groundPop!=null&&groundPlacements.TryGetValue(groundPop.Resource,out var ground)?GroundRecipients(ground):
+        var stellarInput = job == "AST" && skill.ActionId is 7439 or 8324 && (selectedJob90 || UsesLevel100JobRules);
+        var recipients=edenSeraphism || stellarInput ? friendlyParty : groundInstance!=null&&pendingGroundPlacements[sequence].Rule.Kind=="periodic"?pendingGroundPlacements[sequence].Recipients:groundPop!=null&&groundPlacements.TryGetValue(groundPop.Resource,out var ground)?GroundRecipients(ground):
             MnkEarthEnabled&&skill.ActionId==CombatMnkEarthRules.Rule.ReplyAction?MnkReplyRecipients(skill,healing,targets,friendlyTargets):
             (friendlyTargets??(healing?targets:new[]{source})).ToImmutableArray();
         if(recipients.Length>8||groundPop==null&&recipients.Length<1)throw new InvalidOperationException("Invalid healing recipients.");
@@ -689,7 +844,9 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         friendlyOrigins[(action,time)]=recipients;
         SetFriendlySequence(sequence, recipients);
-        inputParties[sequence] = JobRotationProfile == CombatJobActionPolicy.Pictomancer100 && skill.ActionId == 34675
+        if (ManualTargeting && healing && skill.AoeHeal && native.Range > 0 && native.EffectRange > 0 && targets.Count == 1)
+            healingCentres[sequence] = targets[0];
+        inputParties[sequence] = UsesPainterLandscape && skill.ActionId == 34675
             ? friendlyParty.Where(t => transport.TryRead(t, out var ally, out _) && ally is { Alive: true } &&
                 System.Numerics.Vector3.Distance(caster.Position, ally.Position) <= native.EffectRange + ally.HitboxRadius).ToImmutableArray()
             : friendlyParty;
@@ -705,7 +862,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         foreach(var effect in skill.OverTime.EnumerateArray().Where(e=>e.GetProperty("healing").GetBoolean()))
             friendlyEffects[effect.GetProperty("effect").GetString()!]=recipients;
-        if (edenSeraphism || job == "WHM" && profile.Level == 100 && skill.ActionId == 37011 && transport is OwnedWorldCombatTransport { EdenPartyBarriers: true } ||
+        if (edenSeraphism || job == "WHM" && profile.Level == 100 && skill.ActionId == 37011 && transport is OwnedWorldCombatTransport { UsesLevel100Rules: true } ||
             skill.PetCommandEffectActionId > 0 || EncounterPartyDefenseProfile == CombatEncounterPartyDefense.SageProfile90 && skill.Key == "KERACHOLE")
             statusInputs[sequence] = (skill.ActionId, source);
         if(healing&&recipients.Length==1)singleHealingTarget=recipients[0];
@@ -713,19 +870,22 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if(localPlayer)nativeSequences.Add(sequence,nativeSequence);
         bool viperContinuation = job == "VPR" && skill.ActionId is
             (>= 34608 and <= 34613) or (>= 34616 and <= 34619) or 34621 or 34622 or 34624 or 34625;
-        if (skill.HasCombo && skill.ComboReady || viperContinuation) comboContinuations.Add(sequence);
+        // Drakesbane accepts either fourth step. The upstream single-resource nativeCombo cannot describe both.
+        bool drakesbane = job == "DRG" && skill.Key == "DRAKESBANE" && (selectedJob90 || UsesLevel100JobRules) &&
+            (Resource("DRG_CHAOS_COMBO_TRACKER") == 4 || Resource("DRG_HEAVENS_COMBO_TRACKER") == 4);
+        if (skill.HasCombo && skill.ComboReady || viperContinuation || drakesbane) comboContinuations.Add(sequence);
         if(healing)friendlyInputs.Add(sequence);
         if(!IsDsrBenison(skill)&&!IsEnemyAreaMitigation(skill)&&!IsMeleeControl(skill)&&(!skill.DynamicAuraHealing&&!skill.Resurrection&&!skill.DeathProtection&&!skill.VitalState&&!skill.Dispel&&!skill.FriendlyLink&&!skill.AbsoluteHealing&&!skill.LayeredBarrier&&skill.DamagePotency==0&&skill.HealingPotency==0&&skill.OverTime.GetArrayLength()==0||CombatGroundEffectRules.Embedded.Pop(job,skill.ActionId,profile.Level)!=null||MnkEarthEnabled&&skill.ActionId==CombatMnkEarthRules.Rule.RiddleAction))statusInputs[sequence]=(acceptedMudraId ?? skill.ActionId,targets[0]);
-        var sourceHealingMagicWindowed=skill.Kind=="spell"&&skill.DamagePotency==0&&(skill.HealingPotency>0||skill.OverTime.EnumerateArray().Any(e=>e.GetProperty("healing").GetBoolean()))&&transport is ICombatSourceHealingMagic;
+        var sourceHealingMagicWindowed=skill.Kind=="spell"&&(skill.DamagePotency==0||skill.ActionId==24318)&&(skill.HealingPotency>0||skill.OverTime.EnumerateArray().Any(e=>e.GetProperty("healing").GetBoolean()))&&transport is ICombatSourceHealingMagic;
         var receivedHealingWindowed=transport is ICombatSourceHealingMagic&&(IsDsrBenison(skill)||skill.HealingPotency>0||skill.OverTime.EnumerateArray().Any(e=>e.GetProperty("healing").GetBoolean())||CombatComboHealingRules.Embedded.Find(job,skill.ActionId,profile.Level)!=null||weaponHitRecoveryRules.Count>0);
         var receivedTargets=receivedHealingWindowed?recipients.Select(t=>t.InstanceId.ToString("N")).ToArray():null;
         var fieldTargets=FieldTargets(sequence);
         var sourceHealingMagic=Array.Empty<string>();
-        var dsrColor = job == "PCT" && profile.Level == 90 && SelectedDsrPhase(BossModWindow?.Phase) &&
+        var dsrColor = job == "PCT" && profile.Level == 90 && (selectedJob90 || SelectedDsrPhase(BossModWindow?.Phase)) &&
             !healing && skill.ActionId is >= 34650 and <= 34661;
         var painterCast = deferNative && JobRotationProfile == CombatJobActionPolicy.Pictomancer100 && skill.CastSeconds > 0 &&
             skill.ActionId is (>= 34650 and <= 34661) or (>= 34664 and <= 34669) or 34688;
-        var saltBurst = skill.ActionId == 25755 && EdenRecordedParty100 && job == "DRK" ? CaptureSaltBurst() : null;
+        var saltBurst = skill.ActionId == 25755 && SharedSalt ? CaptureSaltBurst() : null;
         JsonElement result;
         try
         {
@@ -734,8 +894,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
             var sourceTargets = healing ? new[] { 1 } : targets.Select(t => AssignEnemyNumber(t) ?? throw new InvalidOperationException("All source enemy slots remain active.")).ToArray();
             // Living Shadow targets its owner on input. The pet's five damaging attacks use the
             // owner's established enemy, which can be a different target slot after a phase kill.
-            if (healing && EdenRecordedParty100 && job == "DRK" && skill.ActionId == 16472 &&
-                autoTarget is { } enemy && transport.TryRead(enemy, out var locked, out _) &&
+            if (healing && LivingShadowEnabled && skill.ActionId == 16472 &&
+                SummonEnemy is { } enemy && transport.TryRead(enemy, out var locked, out _) &&
                 locked is { Alive: true, Targetable: true, Hostile: true } && enemyNumbers.TryGetValue(enemy, out var enemyIndex))
                 sourceTargets = [enemyIndex];
             if (saltBurst is { Targets.Count: > 0 }) sourceTargets = saltBurst.Targets.Keys.ToArray();
@@ -743,21 +903,47 @@ public sealed partial class CombatJobModelBridge : IDisposable
             targets = sourceTargets, dsrColor, painterCast, healTargetCount = Math.Max(1,recipients.Length),dsrLeyLines,groundInstance,layeredRecipients,dsrWhmTarget,friendlyLink,healingPayload,petCommand,multiCenter,aura,sourceHealingMagic,sourceHealingMagicWindowed,receivedTargets,fieldTargets,vitalTarget,ownedActorToken=source.InstanceId.ToString("N") }); }
         catch (Exception error) { Faulted = true; Failure = error.Message; throw; }
         var accepted = result.GetProperty("accepted").GetBoolean();
+        if (!accepted && skill.Resurrection) resurrectionInputs.Remove(sequence);
+        if (accepted && !healing && (!ManualTargeting || hostileDamageInputs.Contains(sequence))) lastAcceptedEnemy = autoTarget = targets[0];
         sequences.Add(sequence, (fingerprint, accepted));
         if (accepted && painterCast) painterCastInputs.Add(sequence);
-        if (accepted && edenEmptyDance)
+        if (accepted && ManualTargeting && transport is OwnedWorldCombatTransport && skill.ActionId is 16 or 7540 or 7571 && targets.Count == 1)
+            utilityInputs[sequence] = (skill.ActionId, targets[0]);
+        // A remote seat's native sequence belongs only to the requesting client.
+        bool showRelease = deferNative && (localPlayer ? nativeSequence != 0 : manualRequest && ManualTargeting);
+        if (accepted && (selectedJob90 || UsesLevel100JobRules) && Player.PlayerTargeting.IsDualEffectCircle(skill, native))
         {
-            edenEmptyDanceInputs.Add(sequence);
+            // The engine needs one numeric slot even when only the party is in range.
+            if (healing) friendlyOnlyAreaInputs.Add(sequence);
+            if (showRelease) pendingDirectReleases[sequence] = (skill.ActionId, source);
+            else if (healing) statusInputs[sequence] = (skill.ActionId, source);
+        }
+        if (accepted && healing && ManualTargeting && targets.Count == 1 && targets[0] == source &&
+            Player.PlayerTargeting.AllowsEmptyAttack(skill, native))
+        {
+            // The engine still has one slot for the cast. It must never damage the caster.
+            friendlyOnlyAreaInputs.Add(sequence);
+            if (showRelease) pendingDirectReleases[sequence] = (skill.ActionId, source);
+            else statusInputs[sequence] = (skill.ActionId, source);
+        }
+        if (accepted && finishWithoutTarget)
+        {
+            untargetedDanceInputs.Add(sequence);
             statusInputs[sequence] = (skill.ActionId, source);
         }
-        if (accepted && JobRotationProfile == CombatJobActionPolicy.Pictomancer100 && skill.ActionId == 34675 && groundPosition is { } landscape)
+        if (accepted && UsesPainterLandscape && skill.ActionId == 34675 && groundPosition is { } landscape)
             painterLandscape = (sequence, landscape);
-        if (accepted && skill.ActionId == 3639 && job == "DRK" && EdenRecordedParty100) saltPlacement = (sequence, caster.Position);
+        if (accepted && skill.ActionId == 3639 && SharedSalt)
+        {
+            saltPlacement = (sequence, caster.Position);
+            statusInputs[sequence] = (skill.ActionId, source);
+        }
+        if (accepted && (saltBurst is { Targets.Count: 0 } || stellarInput)) statusInputs[sequence] = (skill.ActionId, source);
         if (accepted && saltBurst != null) saltBursts.Add(sequence, saltBurst);
-        if (accepted && edenSwordId.HasValue) edenSwordInputs.Add(sequence, edenSwordId.Value);
+        if (accepted && redMageSwordId.HasValue) redMageSwordInputs.Add(sequence, redMageSwordId.Value);
         if(!accepted)RetireDsrLeyLinesInput(sequence);
         if(accepted&&IsEnemyAreaMitigation(skill))enemyAreaInputs.Add(sequence);
-        if (accepted && (UwuPlumeArea || EdenRecordedParty100 || profile.Level == 90 && SelectedDsrPhase(BossModWindow?.Phase)) &&
+        if (accepted && (UwuPlumeArea || UsesLevel100JobRules || selectedManual90 || profile.Level == 90 && SelectedDsrPhase(BossModWindow?.Phase)) &&
             !healing && skill.DamagePotency > 0 && groundPosition == null)
         {
             var captured = new ConfirmedDirectTargets(skill.ActionId, native, targets[0],
@@ -766,7 +952,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 { Confirmed = !(UwuPlumeArea && deferNative) && skill.CastSeconds == 0 && DirectTargetsEligible(captured) };
         }
         if (accepted && dsrRoleDebuff is { } debuff && skill.ActionId == debuff.Action && !healing && targets.Count == 1 &&
-            (debuff.Action != 7549 || BossModWindow?.Phase is "P1" or "P6"))
+            (debuff.Action != 7549 || BossModWindow?.Phase is "P1" or "P1.5" or "P6"))
             roleDebuffInput = (sequence, targets[0]);
         // Capture the pre-press combo. The pinned job model consumes Meikyo on confirmation.
         if (accepted && JobRotationProfile == CombatJobActionPolicy.Samurai100 && skill.ActionId is (7479 or 7482 or 7485) &&
@@ -775,15 +961,42 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if(accepted)CaptureDsrDragoonNativeInput(skill,sequence);
         if(accepted)CaptureThreeHitInput(skill,sequence,targets,healing);
         if(accepted)CaptureBunshinInput(skill,sequence,targets,healing);
+        // A pure regeneration has no direct hit to acknowledge the button. The ticks stay on their own clock.
+        if (accepted && showRelease && ManualTargeting && healing && targets.Count == 1 &&
+            skill.HealingPotency == 0 && skill.DamagePotency == 0 && groundInstance == null && !skill.DynamicAuraHealing &&
+            !skill.MultiCenterHealing && skill.PetCommandEffectActionId == 0 && !conditionalInputs.ContainsKey(sequence) &&
+            skill.OverTime.EnumerateArray().Any(effect => effect.GetProperty("healing").GetBoolean()))
+            statusInputs.TryAdd(sequence, (skill.ActionId, targets[0]));
+        if (accepted && ManualTargeting && job == "MCH" && skill.ActionId == 7418)
+            statusInputs[sequence] = (skill.ActionId, source);
         if (accepted && selectedSummoner && PrimalSummons.TryGetValue(skill.ActionId, out var primal))
         {
             currentPrimal = (sequence, primal);
             // Acknowledge the summoner's input once. The delayed attack belongs to the primal.
             statusInputs[sequence] = (skill.ActionId, targets[0]);
         }
+        // A marker-only release consumes the one native action and forces a separate HUD
+        // message at impact. Let ordinary attacks carry damage and hit flags themselves.
+        // Keep the pre-impact combo acknowledgement required by synced Dragoon.
+        if (accepted && showRelease && (selectedJob90 || UsesLevel100JobRules) &&
+            !pendingDirectReleases.ContainsKey(sequence) && !statusInputs.ContainsKey(sequence) &&
+            !threeHitApplications.ContainsKey(sequence) && !fukaGrants.Contains(sequence) && skill.PetCommandEffectActionId == 0)
+        {
+            bool earlyCombo = selectedManual90 && job == "DRG" && !healing && skill.DamagePotency > 0 && skill.Kind == "weaponskill";
+            bool manualHeal = healing && ManualTargeting && transport is ICombatPeriodicTransport &&
+                skill.Kind is ("weaponskill" or "spell" or "ability") && groundPosition == null &&
+                !redMageSwordId.HasValue && saltBurst == null && groundInstance == null &&
+                !IsMeleeControl(skill) && !IsEnemyAreaMitigation(skill) &&
+                skill.HealingPotency > 0 && !skill.MultiCenterHealing && !skill.DynamicAuraHealing &&
+                !skill.Resurrection && !skill.VitalState && !skill.LayeredBarrier && !skill.AbsoluteHealing &&
+                !skill.FriendlyLink && !skill.Dispel && !conditionalInputs.ContainsKey(sequence) && !IsDsrBenison(skill);
+            if (earlyCombo || manualHeal)
+                pendingDirectReleases[sequence] = (skill.ActionId, native.CanTargetSelf && native.Range == 0 ? source : targets[0]);
+        }
         CaptureSummonTargets(sequence);
         if(accepted)ObserveAcceptedResurrectedAction(skill.ActionId);
         ReadState(result.GetProperty("state"));
+        if (accepted && !Faulted) move?.Invoke();
         return accepted && !Faulted && (!edenSeraphism || deferNative || CompleteInput(sequence));
     }
 
@@ -793,13 +1006,15 @@ public sealed partial class CombatJobModelBridge : IDisposable
     {
         Guard();
         if (InputContextCurrent?.Invoke(sequence) == false) { CancelInput(sequence); return false; }
-        if (EdenSeraphismInput(sequence))
+        // A cancelled request was accepted at cast start but can no longer be confirmed.
+        if (cancelledInputs.Contains(sequence)) return false;
+        if (SeraphismInput100(sequence))
         {
-            if (cancelledInputs.Contains(sequence)) return false;
             if (!pendingInputs.Contains(sequence)) return nativeInputGlobals.ContainsKey(sequence);
-            if (!CanReleaseEdenSeraphism()) { CancelInput(sequence); return false; }
+            if (!CanReleaseSeraphism()) { CancelInput(sequence); return false; }
         }
         if(!pendingInputs.Remove(sequence))return sequences.TryGetValue(sequence,out var input)&&input.Accepted;
+        if (ManualTargeting && job == "MCH") BeginOrEndFlamethrower(sequence);
         if (painterCastInputs.Remove(sequence))
         {
             ReadState(dispatch(new { op = "settlePainterCast", id, sequence }));
@@ -807,17 +1022,36 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         if (directTargetSnapshots.TryGetValue(sequence, out var direct) && !direct.Confirmed)
         {
-            if (UwuPlumeArea)
+            if (UwuPlumeArea || ManualTargeting && direct.Targets.Count > 1)
             {
                 var allowed = ReachableHostileTargets(direct.Primary, direct.Targets.Values.ToArray(), direct.Metadata);
                 directTargetSnapshots[sequence] = direct with { Confirmed = true, Targets = direct.Targets.Where(t => allowed.Contains(t.Value)).ToDictionary() };
             }
             else directTargetSnapshots[sequence] = direct with { Confirmed = DirectTargetsEligible(direct) };
         }
-        if ((JobRotationProfile == CombatJobActionPolicy.Pictomancer100 || job is "VPR" or "RPR" or "BLM" or "SAM" ||
-             job == "PCT" && profile.Level == 90) &&
-            (!directTargetSnapshots.TryGetValue(sequence, out var completedDirect) || completedDirect.Confirmed))
-            completedPainterInputs.Add(sequence);
+        // A completed cast or instant request can unlock the next action before impact.
+        // Only project resources already generated by the model. Hit effects still require a receipt.
+        if (directTargetSnapshots.TryGetValue(sequence, out var completedDirect)
+            ? completedDirect.Confirmed && completedDirect.Targets.Count > 0
+            : ManualTargeting || JobRotationProfile == CombatJobActionPolicy.Pictomancer100 ||
+              job is "VPR" or "RPR" or "BLM" or "SAM" || job == "PCT" && profile.Level == 90)
+            completedSourceInputs.Add(sequence);
+        if (pendingDirectReleases.Remove(sequence, out var marker) && !releasedSequences.Contains(sequence) &&
+            (!directTargetSnapshots.TryGetValue(sequence, out var captured) || marker.Target == source || captured.Confirmed && captured.Targets.ContainsValue(marker.Target)) &&
+            transport.TryRead(source, out var owner, out _) && owner is { Alive: true } &&
+            transport.TryRead(marker.Target, out var victim, out _) && victim is { Alive: true, Targetable: true })
+        {
+            // Acknowledge the release once. HP, procs and recovery still wait for impact.
+            var target = new GameObjectId { Id = marker.Target.GameObjectId };
+            var release = EmitInputEffect(sequence, source, new(marker.Action, ActionType.Action, 0, (ushort)marker.Action,
+                0, 0, owner.Rotation, owner.Position, AnimationTarget: target,
+                Targets: [new(target, [ActionEffectEntry.ActionMarker(marker.Action, comboContinuations.Contains(sequence))])],
+                SourceSequence: nativeSequences.GetValueOrDefault(sequence)));
+            if (release == 0) { Faulted = true; Failure = "Direct action release failed."; return false; }
+            releasedSequences.Add(sequence);
+            presentedActions[(sequence, marker.Action)] = release;
+            transport.Confirm(marker.Target, release, 0, victim.Health);
+        }
         if(enemyAreaInputs.Contains(sequence)){SynchronizeJobState();return !Faulted;}
         if(petCommandInputs.ContainsKey(sequence)&&statusInputs.Remove(sequence,out var petStatus)&&!ReleaseStatusInput(sequence,petStatus.Action,petStatus.Target))return false;
         if(conditionalInputs.ContainsKey(sequence)){statusInputs.Remove(sequence);SynchronizeJobState();return !Faulted;}
@@ -828,6 +1062,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         foreach(var emitted in pendingEvents.Where(e=>Origin(e)==sequence).ToArray())
         {pendingEvents.Remove(emitted);Deliver(emitted);if(Faulted)return false;}
+        if(utilityInputs.TryGetValue(sequence, out var utility) && utility.Action == 7571) statusInputs.Remove(sequence);
         if(statusInputs.Remove(sequence,out var status)&&!releasedSequences.Contains(sequence))
         {
             if(QueuePercentBarrier(sequence,status.Action,status.Target))
@@ -842,15 +1077,23 @@ public sealed partial class CombatJobModelBridge : IDisposable
         try
         {
             if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||!transport.TryRead(recipient,out var target,out _)||target is not{Alive:true})return true;
+            if (presentedActions.TryGetValue((sequence, actionId), out var existing))
+            {
+                nativeInputGlobals[sequence] = existing;
+                releasedSequences.Add(sequence);
+                ConfirmNativeInput(sequence);
+                return true;
+            }
             AssessShieldCopy(actionId,recipient);
             var native=localPlayer&&nativeSequences.TryGetValue(sequence,out var request)?request:(ushort)0;
-            var response=transport.Emit(source,new(actionId,ActionType.Action,0,(ushort)actionId,0,0,actor.Rotation,DsrLeyLinesReleasePosition(sequence,ReleasePosition(sequence,actor.Position)),
+            var response=EmitInputEffect(sequence, source,new(actionId,ActionType.Action,0,(ushort)actionId,0,0,actor.Rotation,DsrLeyLinesReleasePosition(sequence,ReleasePosition(sequence,actor.Position)),
                 AnimationTarget:new GameObjectId{Id=recipient.GameObjectId},Targets:[new(new GameObjectId{Id=recipient.GameObjectId},[ActionEffectEntry.ActionMarker(actionId)])],SourceSequence:native));
             if(response==0)throw new InvalidOperationException("Source status release was not emitted.");
             transport.Confirm(recipient,response,0,target.Health);
             if(!transport.TryRead(recipient,out var after,out _)||after?.Health!=target.Health)throw new InvalidOperationException("Source status confirmation did not preserve readable HP.");
+            if (selectedJob90 || UsesLevel100JobRules) presentedActions[(sequence, actionId)] = response;
             nativeInputGlobals[sequence]=response;releasedSequences.Add(sequence);ConfirmNativeInput(sequence);
-            if (actionId == SeraphismAction && EdenSeraphismInput(sequence)) BeginEdenSeraphism(sequence);
+            if (actionId == SeraphismAction && SeraphismInput100(sequence)) BeginSeraphism(sequence);
             return true;
         }
         catch(Exception error){Faulted=true;Failure=error.Message;RetireDsrLeyLinesInput(sequence);return false;}
@@ -881,27 +1124,31 @@ public sealed partial class CombatJobModelBridge : IDisposable
             EncounterPartyDefenseProfile!=null&&defenseAction is "EXPEDIENT" or "KERACHOLE" or "MAGICK_BARRIER");
         var tankStatus=TankStatusProfile!=null&&inputActions.TryGetValue(sequence,out var tankAction)&&
             (tankAction == "INTERVENTION" || CombatDsrTankStatusRules.For(job,profile.Level).Any(rule=>rule.ActionKey==tankAction));
-        var dsrWhm=inputActions.TryGetValue(sequence,out var whmAction) && (DsrHealerSupportProfile!=null&&CombatDsrHealerSupportRules.ProtectsCancellation(whmAction) || EdenTemperance && whmAction=="TEMPERANCE" || JobRotationProfile == CombatWhiteMageActionPolicy.Level100 && whmAction == "AQUAVEIL");
+        var dsrWhm=inputActions.TryGetValue(sequence,out var whmAction) && (DsrHealerSupportProfile!=null&&CombatDsrHealerSupportRules.ProtectsCancellation(whmAction) || Temperance100 && whmAction=="TEMPERANCE" || JobRotationProfile == CombatWhiteMageActionPolicy.Level100 && whmAction == "AQUAVEIL");
         var leyLines=DsrLeyLinesProfile!=null&&(leyLineInputs.ContainsKey(sequence)||pendingRetraces.ContainsKey(sequence));
         var fieldPlacement=pendingGroundPlacements.TryGetValue(sequence,out var pendingField)&&pendingField.Rule.Kind=="periodic";
-        var predictedSummon=snapshot.GetProperty("resources").EnumerateArray().Any(r=>
+        var predictedSummon=(job!="DRK" || LivingShadowEnabled) && snapshot.GetProperty("resources").EnumerateArray().Any(r=>
             CombatTimedSummonRules.Embedded.Find(job,r.GetProperty("key").GetString()!,(int)r.GetProperty("value").GetDecimal())!=null&&
             r.TryGetProperty("grant",out var g)&&g.ValueKind==JsonValueKind.Object&&g.GetProperty("sequence").GetString()==sequence);
         var persistentSummon=inputActions.TryGetValue(sequence,out var summonAction)&&PersistentSummonRules.Any(r=>r.Job==job&&r.InputKey==summonAction);
         var result=dispatch(new {op="cancelInput",id,sequence,retireMultiCenter=multicenter,retireResurrection=resurrection,retireAbsolute=absolute,retireDispel=dispel,retireVital=vital,retireDeath=death,retirePersistentSummon=persistentSummon});
         ReadState(result.GetProperty("state"));
         if(result.GetProperty("confirmed").GetBoolean() && InputContextCurrent?.Invoke(sequence) != false)
-        {LateCancellationConfirmations++;if(!EdenSeraphismInput(sequence)&&!leyLines&&!dsrWhm&&!tankStatus&&!roleResistance&&!enemyAreaInputs.Contains(sequence)&&!dream&&!auraInputs.ContainsKey(sequence)&&!multicenter&&!resurrection&&!death&&!vital&&!dispel&&!fieldPlacement&&!absolute&&!layered&&!conditional&&!meleeControl&&!percent&&!composite&&!weaponRecovery&&!partyDefense&&!predictedSummon&&!persistentSummon&&!friendlyLinkInputs.ContainsKey(sequence)&&!healingPayloadInputs.ContainsKey(sequence)&&!areaHealingInputs.ContainsKey(sequence)&&!petCommandInputs.ContainsKey(sequence))return CompleteInput(sequence);}
+        {LateCancellationConfirmations++;if(!SeraphismInput100(sequence)&&!leyLines&&!dsrWhm&&!tankStatus&&!roleResistance&&!enemyAreaInputs.Contains(sequence)&&!dream&&!auraInputs.ContainsKey(sequence)&&!multicenter&&!resurrection&&!death&&!vital&&!dispel&&!fieldPlacement&&!absolute&&!layered&&!conditional&&!meleeControl&&!percent&&!composite&&!weaponRecovery&&!partyDefense&&!predictedSummon&&!persistentSummon&&!friendlyLinkInputs.ContainsKey(sequence)&&!healingPayloadInputs.ContainsKey(sequence)&&!areaHealingInputs.ContainsKey(sequence)&&!petCommandInputs.ContainsKey(sequence))return CompleteInput(sequence);}
+        pendingDirectReleases.Remove(sequence);
+        manualResponses.Remove(sequence);
         directTargetSnapshots.Remove(sequence);
         if(auraInputs.TryGetValue(sequence,out var cancelledAura))RetireAura(cancelledAura);
         if(fieldPlacement){RetireGroundField(pendingField!);pendingGroundPlacements.Remove(sequence);}
         pendingInputs.Remove(sequence);cancelledInputs.Add(sequence);
-        painterCastInputs.Remove(sequence);completedPainterInputs.Remove(sequence);
+        painterCastInputs.Remove(sequence);completedSourceInputs.Remove(sequence);
         if(dsrWhm)RetireDsrBenisonInput(sequence);
         if(leyLines)RetireDsrLeyLinesInput(sequence);
         multiCenterInputs.Remove(sequence);resurrectionInputs.Remove(sequence);absoluteInputs.Remove(sequence);dispelInputs.Remove(sequence);vitalInputs.Remove(sequence);
         conditionalInputs.Remove(sequence);statusInputs.Remove(sequence);
         meleeControlInputs.Remove(sequence);
+        utilityInputs.Remove(sequence);
+        healingCentres.Remove(sequence);
         if(layered)foreach(var target in layeredInputTargets[sequence])RetireLayered("layered:"+sequence+":"+target.InstanceId.ToString("N"),target);
         pendingEvents.RemoveAll(e=>Origin(e)==sequence);
         return true;
@@ -916,6 +1163,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
 
     private void ConfirmNativeInput(string sequence,double? applicationTime=null)
     {
+        completedSourceInputs.Remove(sequence);
         if(!confirmedInputs.Add(sequence))return;
         ConfirmGroundPlacement(sequence);
         ConfirmDsrLeyLinesInput(sequence);
@@ -977,9 +1225,38 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
     }
 
-    public void Advance(double seconds,bool autoEnabled=true, bool remotePlayerAutoInput=false)
+    // Only for manual network players between inputs. Active casts, swings, fields,
+    // death transitions and incoming confirmations still advance synchronously.
+    private CombatActorToken? lastRemoteAuto;
+    private bool lastRemoteInRange;
+    private bool AutoInRange(CombatActorToken? enemy) => autoAttack != null && enemy != null && !ResurrectionActionLocked &&
+        transport.TryRead(source, out var actor, out _) && actor is { Alive: true } &&
+        transport.TryRead(enemy, out var target, out _) && target is { Alive: true, Targetable: true } &&
+        System.Numerics.Vector3.Distance(actor.Position, target.Position) <= autoAttack.Range + actor.HitboxRadius + target.HitboxRadius;
+
+    // Only wake an individual seat between batches when its source event is due.
+    // The caller reserves the elapsed interval in the same ledger as a normal advance.
+    internal bool EventDue(double elapsed) => elapsed > 0 && !Faulted &&
+        snapshot.TryGetProperty("nextEventSeconds", out var next) && next.TryGetDouble(out var due) && due <= elapsed;
+
+    internal int CoalescedRemoteFrames { get; private set; }
+    internal bool CanCoalesceRemoteFrame(double elapsed, CombatActorToken? swingTarget)
+    {
+        if (swingTarget != lastRemoteAuto || swingTarget != null && AutoInRange(swingTarget) != lastRemoteInRange) return false;
+        if (!BeforeNextRemoteEvent(elapsed)) return false;
+        CoalescedRemoteFrames++;
+        return true;
+    }
+
+    private bool BeforeNextRemoteEvent(double elapsed) => elapsed is > 0 and < .5 &&
+        pendingInputs.Count == 0 && SourceDeathStateReason == null &&
+        snapshot.TryGetProperty("nextEventSeconds", out var next) && next.TryGetDouble(out var due) && due > elapsed + .001 &&
+        snapshot.GetProperty("groundFields").GetArrayLength() == 0 && snapshot.GetProperty("auras").GetArrayLength() == 0;
+
+    public void Advance(double seconds,bool autoEnabled=true, bool remotePlayerAutoInput=false, bool holdSwing=false)
     {
         Guard();
+        RetireSubmittedResurrections();
         ObserveBrotherhoodLifetime();
         ValidatePartner();
         ValidateFriendlyLinks();
@@ -995,25 +1272,39 @@ public sealed partial class CombatJobModelBridge : IDisposable
         SynchronizeGroundRecipients();
         SynchronizeAuraGeometry();
         if (!double.IsFinite(seconds) || seconds is < 0 or > 30) throw new ArgumentOutOfRangeException(nameof(seconds));
-        var autoAvailable=autoEnabled&&autoAttack!=null&&autoTarget!=null&&transport.TryRead(source,out var actor,out _)&&actor is{Alive:true}&&
-            transport.TryRead(autoTarget,out var target,out _)&&target is{Alive:true,Targetable:true}&&
-            System.Numerics.Vector3.Distance(actor.Position,target.Position)<=autoAttack.Range+actor.HitboxRadius+target.HitboxRadius;
-        try { var preparedAutoTarget=PrepareAutoApplicationTarget(autoAvailable);
+        if (ResurrectionActionLocked) holdSwing = true;
+        if (flamethrower != null && ChannelStillActive()) autoEnabled = false;
+        var autoAvailable = autoEnabled && !holdSwing && AutoInRange(autoTarget);
+        if (remotePlayerAutoInput) { lastRemoteAuto = autoEnabled ? autoTarget : null; lastRemoteInRange = autoAvailable; }
+        try
+        {
+            var preparedAutoTarget = PrepareAutoApplicationTarget(autoAvailable);
             if (AutoApplicationProfile != null && preparedAutoTarget == null) autoAvailable = false;
-            ProjectEncounterTargetEffects();if(healingMagicWindows!=null)ObserveSourceHealingMagic(snapshot.GetProperty("time").GetDouble()+seconds);if(receivedHealingWindows!=null)ObserveReceivedHealing(snapshot.GetProperty("time").GetDouble()+seconds);ReadDeathAdvanceState(dispatch(new { op = "advance", id, seconds,autoTarget=preparedAutoTarget,autoAvailable=autoAttack==null?(bool?)null:autoAvailable,autoEnabled=localPlayer||remotePlayerAutoInput?(bool?)autoEnabled:null })); }
+            ProjectEncounterTargetEffects();
+            var trackHealing = healingMagicWindows != null || receivedHealingWindows != null;
+            var endpoint = trackHealing ? lastHealingTick.ObservationTime(snapshot.GetProperty("time").GetDouble() + seconds) : 0;
+            if (healingMagicWindows != null) ObserveSourceHealingMagic(endpoint);
+            if (receivedHealingWindows != null) ObserveReceivedHealing(endpoint);
+            var state = dispatch(new { op = "advance", id, seconds, holdSwing, autoTarget = preparedAutoTarget,
+                cancelFlamethrower = job == "MCH" && ManualTargeting && snapshot.GetProperty("time").GetDouble() <= cancelFlameUntil,
+                autoAvailable = autoAttack == null ? (bool?)null : autoAvailable,
+                autoEnabled = localPlayer || remotePlayerAutoInput ? (bool?)autoEnabled : null });
+            if (trackHealing) lastHealingTick = new(endpoint, state.GetProperty("time").GetDouble());
+            ReadDeathAdvanceState(state);
+        }
         catch (Exception error) { Faulted = true; Failure = error.Message; throw; }
     }
 
     private void ReadState(JsonElement state)
     {
         snapshot = state.Clone();
-        SynchronizeEdenSeraphism();
+        SynchronizeSeraphism();
         var endingPetEvents=state.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString() is "damage" or "healing"&&SummonHelper(e.GetProperty("args")[0]));
         if(SourceDeathStateReason==null){SynchronizeSummons(endingPetEvents);DrainSummonEvents();}
         foreach (var emitted in state.GetProperty("events").EnumerateArray())
         {
             var kind = emitted.GetProperty("kind").GetString();
-            if (kind is not ("damage" or "healing" or "dot" or "hot" or "auraApplication" or "absoluteHealing" or "friendlyLink" or "healingPayload" or "petApplication" or "groundFieldApplication" or "dispel" or "vitalApplication" or "deathProtectionApplication" or "deathProtectionExpired" or "resurrection" or "meleeControl")) continue;
+            if (kind is not ("damage" or "healing" or "dot" or "hot" or "auraApplication" or "absoluteHealing" or "friendlyLink" or "healingPayload" or "petApplication" or "groundFieldApplication" or "dispel" or "vitalApplication" or "deathProtectionApplication" or "deathProtectionExpired" or "resurrection" or "meleeControl" or "utilityApplication")) continue;
             var eventId = emitted.GetProperty("eventId").GetInt64();
             var fingerprint = emitted.GetRawText();
             if (consumed.TryGetValue(eventId, out var known))
@@ -1044,6 +1335,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         SynchronizeHealingPayloadStatuses();
         SynchronizeAuraStatuses();
         ApplyConditionalHealing();
+        AdvanceRekindle();
         ApplyLayeredBarriers();
         ApplyDsrBenisons();
         SynchronizeDsrTemperance();
@@ -1054,17 +1346,30 @@ public sealed partial class CombatJobModelBridge : IDisposable
         {
             bool Unconfirmed(JsonElement r, bool hostile = false)=>DsrDragoonNativeResourceUnconfirmed(r)||r.TryGetProperty("grant",out var grant)&&grant.ValueKind==JsonValueKind.Object&&
                 grant.GetProperty("sequence").GetString() is{} origin&&(!(confirmedInputs.Contains(origin)||
-                    !hostile&&(JobRotationProfile==CombatJobActionPolicy.Pictomancer100||job is "VPR" or "RPR" or "BLM" or "SAM"||job=="PCT"&&profile.Level==90)&&completedPainterInputs.Contains(origin)&&!cancelledInputs.Contains(origin))||
+                    !hostile&&completedSourceInputs.Contains(origin)&&!cancelledInputs.Contains(origin))||
                     (selectedSummoner||TankStatusProfile!=null||DsrHealerSupportProfile!=null||DsrLeyLinesProfile!=null)&&cancelledInputs.Contains(origin));
-            var resources=snapshot.GetProperty("resources").EnumerateArray().ToArray();
-            var debuffs=snapshot.GetProperty("debuffs").EnumerateArray().ToArray();
-            var state=snapshot;
-            if(resources.Any(r=>Unconfirmed(r)||OwnedEnemyAreaResource(r)||OwnsDsrLeyLinesResource(r))||debuffs.Any(r=>Unconfirmed(r,true)||HostileGrantBlocked(r)||OriginalHostileGrantBlocked(r)))
+            // Freeze visibility before projecting any status. A hidden row used to force a JSON
+            // round trip for every resource and debuff, even for the in-process world.
+            bool[]? HiddenRows(JsonElement rows, bool hostile)
             {
-                object Visible(JsonElement r,bool hostile=false)=>(Unconfirmed(r,hostile)||!hostile&&(OwnedEnemyAreaResource(r)||OwnsDsrLeyLinesResource(r))||hostile&&(HostileGrantBlocked(r)||OriginalHostileGrantBlocked(r)))?r.EnumerateObject().ToDictionary(p=>p.Name,p=>
-                    p.Name is "value" or "remaining"?JsonSerializer.SerializeToElement(0):p.Value):r;
-                state=JsonSerializer.SerializeToElement(new{resources=resources.Select(r=>Visible(r)),debuffs=debuffs.Select(r=>Visible(r,true))});
+                bool[]? hidden = null;
+                var index = 0;
+                foreach (var row in rows.EnumerateArray())
+                {
+                    if (Unconfirmed(row, hostile) || (hostile
+                        ? HostileGrantBlocked(row) || OriginalHostileGrantBlocked(row)
+                        : OwnedEnemyAreaResource(row) || OwnsDsrLeyLinesResource(row)))
+                        (hidden ??= new bool[rows.GetArrayLength()])[index] = true;
+                    ++index;
+                }
+                return hidden;
             }
+            var state = snapshot;
+            var resourceRows = state.GetProperty("resources");
+            var debuffRows = state.GetProperty("debuffs");
+            var hiddenResources = HiddenRows(resourceRows, false);
+            var hiddenDebuffs = HiddenRows(debuffRows, true);
+            var resources = resourceRows.EnumerateArray();
             if (TankStatusProfile != null && job == "PLD")
             {
                 var grant = resources.FirstOrDefault(r => r.GetProperty("key").GetString() == "INTERVENTION");
@@ -1091,7 +1396,10 @@ public sealed partial class CombatJobModelBridge : IDisposable
                     grant.ValueKind == JsonValueKind.Object && grant.GetProperty("sequence").GetString() is { } origin &&
                     confirmedInputs.Contains(origin) && !cancelledInputs.Contains(origin) && friendlySequences.TryGetValue(origin, out var recipient) ? recipient : [];
             }
-            mirror.SynchronizeJobState(source,job,state,nativeData,enemies,friendlyEffects);
+            if (mirror is OwnedWorldCombatTransport owned)
+                owned.SynchronizeVisibleJobState(source, job, state, nativeData, enemies, friendlyEffects, hiddenResources, hiddenDebuffs);
+            else
+                mirror.SynchronizeJobState(source, job, SanitizeJobState(state, hiddenResources, hiddenDebuffs), nativeData, enemies, friendlyEffects);
             if (CanPresentJobGauge && transport is OwnedWorldCombatTransport)
                 Natives.UserActions.PresentJobGauge(this);
             SynchronizeMnkFeintGrant();
@@ -1099,6 +1407,20 @@ public sealed partial class CombatJobModelBridge : IDisposable
             SynchronizeRoleResistance();
         }
     }
+
+    // Other transports still receive a sanitized snapshot, never the raw hidden rows.
+    internal static JsonElement SanitizeJobState(JsonElement state, bool[]? hiddenResources, bool[]? hiddenDebuffs)
+    {
+        if (hiddenResources == null && hiddenDebuffs == null) return state;
+        static object Visible(JsonElement row, bool hidden) => !hidden ? row : row.EnumerateObject().ToDictionary(
+            p => p.Name, p => p.Name is "value" or "remaining" ? JsonSerializer.SerializeToElement(0) : p.Value);
+        return JsonSerializer.SerializeToElement(new
+        {
+            resources = state.GetProperty("resources").EnumerateArray().Select((row, i) => Visible(row, hiddenResources?[i] == true)),
+            debuffs = state.GetProperty("debuffs").EnumerateArray().Select((row, i) => Visible(row, hiddenDebuffs?[i] == true))
+        });
+    }
+
     public IReadOnlyList<CombatJobConfirmedGrant> ConfirmedGrants()
     {
         if(Faulted||SourceDeathStateReason!=null)return Array.Empty<CombatJobConfirmedGrant>();
@@ -1213,12 +1535,25 @@ public sealed partial class CombatJobModelBridge : IDisposable
     }
     private void Deliver(JsonElement emitted)
     {
-            if (Origin(emitted) is { } origin && InputContextCurrent?.Invoke(ContextOrigin(emitted, origin)) == false) { CancelledTargets++; return; }
+        // Effect delivery may run well after the native release, or inside the
+        // advance for a different button. Keep the originating press through all
+        // hits and nested callbacks, including fields with a separate event ID.
+        var origin = Origin(emitted) is { } input ? ContextOrigin(emitted, input) : null;
+        if (origin != null && InputContextCurrent?.Invoke(origin) == false) { CancelledTargets++; return; }
+        var previous = deliveringSequence;
+        deliveringSequence = origin == null ? (ushort)0 : nativeSequences.GetValueOrDefault(origin);
+        try { DeliverEvent(emitted); }
+        finally { deliveringSequence = previous; }
+    }
+
+    private void DeliverEvent(JsonElement emitted)
+    {
             if(transport.TryRead(source,out var owner,out _)&&owner is{Alive:false}&&ConditionalEvent(emitted)==null){CancelledTargets++;return;}
             if(DeferSummonEvent(emitted))return;
             var kind=emitted.GetProperty("kind").GetString();
             if(emitted.GetProperty("args")[0].TryGetProperty("bunshin",out var bunshin)&&bunshin.ValueKind==JsonValueKind.Object)
             {try{if(ApplyBunshin(emitted))AppliedEvents++;}catch(Exception error){Faulted=true;Failure=error.Message;}return;}
+            if(kind=="utilityApplication"){try{if(ApplyManualUtility(emitted))AppliedEvents++;}catch(Exception error){Faulted=true;Failure=error.Message;}return;}
             if(kind=="meleeControl"){try{if(ApplyMeleeControl(emitted))AppliedEvents++;}catch(Exception error){Faulted=true;Failure=error.Message;}return;}
             if(kind=="auraApplication"){try{if(ApplyAuraApplication(emitted))AppliedEvents++;}catch(Exception error){Faulted=true;Failure=error.Message;}return;}
             if(kind=="deathProtectionApplication"){ApplyDeathProtectionApplication(emitted);return;}
@@ -1257,6 +1592,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
     }
     private void CancelUnavailableOwnerInputs()
     {
+        ClearRekindle();
         RetireAutoApplications();
         RetireThreeHitApplications();
         RetireBunshinApplications();
@@ -1268,12 +1604,22 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         foreach(var sequence in percentInputs.Keys)cancelledInputs.Add(sequence);
         percentInputs.Clear();pendingGroundPlacements.Clear();statusInputs.Clear();
-        resurrectionInputs.Clear();pendingInputs.Clear();pendingEvents.Clear();directTargetSnapshots.Clear();
+        resurrectionInputs.Clear();completedSourceInputs.Clear();pendingInputs.Clear();pendingEvents.Clear();directTargetSnapshots.Clear();
+        pendingDirectReleases.Clear();
+        manualResponses.Clear();
+        utilityInputs.Clear();
+        healingCentres.Clear();
+        presentedActions.Clear();
+        friendlyOnlyAreaInputs.Clear();
+        saltPlacement = null;
+        saltBursts.Clear();
+        lastSaltTick = null;
+        flamethrower = null;
     }
 
     private bool Apply(JsonElement emitted, bool healing, bool periodic)
     {
-        if (!healing && !periodic && Origin(emitted) is { } dance && edenEmptyDanceInputs.Contains(dance)) return false;
+        if (!healing && !periodic && Origin(emitted) is { } dance && (untargetedDanceInputs.Contains(dance) || friendlyOnlyAreaInputs.Contains(dance))) return false;
         var conditional=ConditionalEvent(emitted);
         if (!transport.IsFrameworkThread || !transport.Ready || !transport.TryRead(source, out var actor, out var reason) || actor == null || !actor.Alive&&conditional==null || actor.LocalPlayer!=localPlayer)
             throw new InvalidOperationException("Native source ownership is unavailable.");
@@ -1288,9 +1634,22 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if(isAuto&&AutoApplicationProfile!=null&&AutoApplicationTarget(potency)==null){CancelledTargets++;return false;}
         var actionId=isAuto?autoAttack!.ActionId:potency.GetProperty("actionId").ValueKind==JsonValueKind.Number?potency.GetProperty("actionId").GetUInt32():0;
         if (!periodic && !healing && actionId is >= 7527 and <= 7529 && Origin(emitted) is { } swordOrigin &&
-            edenSwordInputs.TryGetValue(swordOrigin, out var extended) && actionId == extended - 45960 + 7527) actionId = extended;
+            redMageSwordInputs.TryGetValue(swordOrigin, out var extended) && actionId == extended - 45960 + 7527) actionId = extended;
+        var stellar = job == "AST" && potency.GetProperty("skill").ValueEquals("STELLAR_DETONATION") && (selectedJob90 || UsesLevel100JobRules);
+        if (stellar && !ground) return false;
+        var saltTick = periodic && !healing && actionId == 3639 && SharedSalt;
+        if (saltTick)
+        {
+            if (saltPlacement is not { } field || !confirmedInputs.Contains(field.Sequence) ||
+                Origin(emitted) is { } ownerInput && ownerInput != field.Sequence || InputContextCurrent?.Invoke(field.Sequence) == false) return false;
+            var tick = (field.Sequence, potency.GetProperty("applicationTime").GetDouble());
+            if (lastSaltTick == tick) return false;
+            lastSaltTick = tick;
+            ground = true;
+            groundPosition = field.Centre;
+        }
         SaltBurst? salt = null;
-        if (!periodic && !healing && actionId == 25755 && EdenRecordedParty100 && job == "DRK")
+        if (!periodic && !healing && actionId == 25755 && SharedSalt)
         {
             if (Origin(emitted) is not { } key || !saltBursts.TryGetValue(key, out salt) || salt.Targets.Count == 0 ||
                 InputContextCurrent?.Invoke(key) == false) return false;
@@ -1298,19 +1657,23 @@ public sealed partial class CombatJobModelBridge : IDisposable
             ground = true;
             groundPosition = salt.Position;
         }
-        // The selected Eden shield starts each recipient's Divine Aura at its own break
+        // The selected level 100 shield starts each recipient's Divine Aura at its own break
         // or expiry. The source model also schedules a ten-second fallback for every ally.
-        if (healing && periodic && actionId == 37011 && EdenTemperance) return false;
-        var action=isAuto?new CombatJobActionMetadata(actionId,autoAttack!.Range,autoAttack.AttackType): RedMageSwordsEnabled && actionId is >= 45960 and <= 45962 ? NativeMetadata(actionId) : metadata(actionId);
-        if (action==null || action.ActionId != actionId || actionId > ushort.MaxValue ||
-            !float.IsFinite(action.Range) || action.Range < 0 || !healing && action.AttackType is < 1 or > 6)
-            throw new InvalidOperationException("The emitted source action has no explicit native presentation and range metadata: "+potency.GetProperty("skill").GetString()+" / "+potency.GetProperty("actionId").GetRawText());
+        if (healing && periodic && actionId == 37011 && Temperance100) return false;
+        var action=salt != null ? NativeMetadata(actionId) : isAuto?new CombatJobActionMetadata(actionId,autoAttack!.Range,autoAttack.AttackType): RedMageSwordsEnabled && actionId is >= 45960 and <= 45962 ? NativeMetadata(actionId) : metadata(actionId);
+        // The detonation button is non-damaging in the sheet. Its field deals magic damage.
+        if (stellar && action is { AttackType: 0 }) action = action with { AttackType = 5 };
         var basePotency = potency.GetProperty("base").GetDecimal();
+        if (action==null || action.ActionId != actionId || actionId > ushort.MaxValue ||
+            !float.IsFinite(action.Range) || action.Range < 0 || !healing && basePotency > 0 && action.AttackType is < 1 or > 6)
+            throw new InvalidOperationException("The emitted source action has no explicit native presentation and range metadata: "+potency.GetProperty("skill").GetString()+" / "+potency.GetProperty("actionId").GetRawText());
         if(basePotency==0)
         {
             // Some source role actions create a second, unattributed zero-potency event after their marker.
-            if (InputContextCurrent != null && !periodic && Origin(emitted) == null) return false;
-            if(Origin(emitted) is{} released&&releasedSequences.Contains(released))return false;
+            if (!periodic && Origin(emitted) == null &&
+                (InputContextCurrent != null || ManualTargeting && !petHelper && !isAuto)) return false;
+            if (Origin(emitted) is { } released && (releasedSequences.Contains(released) ||
+                utilityInputs.TryGetValue(released, out var rescue) && rescue.Action == 7571)) return false;
             var targets=Origin(emitted) is{} zeroOrigin&&(healing||friendlyInputs.Contains(zeroOrigin))&&friendlySequences.TryGetValue(zeroOrigin,out var zeroFriends)?zeroFriends.ToArray():
                 potency.GetProperty("targets").EnumerateArray().Select(n=>enemies.GetValueOrDefault(n.GetInt32())).Where(t=>t!=null).ToArray();
             if(targets.Length==0)targets=[source];
@@ -1320,9 +1683,15 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 CombatDamageAdmission.Quote(transport,source,t!,actionId,DamageCategory(emitted,periodic,ground,isAuto,0))).ToArray();
             var zeroEntries=zeroTargets.Select((t,index)=>new ActionEffectTarget(new GameObjectId{Id=t!.GameObjectId},
                 zeroQuotes[index] is{} quote&&quote.Decision.State!=CombatDamageAdmissionState.Allowed?CombatBlockedDamage.Effects(quote):[ActionEffectEntry.ActionMarker(actionId)])).ToArray();
-            var zeroSequence=transport.Emit(source,new(actionId,ActionType.Action,0,(ushort)actionId,0,0,actor.Rotation,actor.Position,AnimationTarget:zeroEntries[0].Id,Targets:zeroEntries,SourceSequence:NativeSequence(emitted,periodic)));
+            var releasePosition = Origin(emitted) is { } zeroInput ? ReleasePosition(zeroInput, actor.Position) : actor.Position;
+            var zeroSequence=EmitInputEffect(periodic ? null : Origin(emitted), source,new(actionId,ActionType.Action,0,(ushort)actionId,0,0,actor.Rotation,releasePosition,AnimationTarget:zeroEntries[0].Id,Targets:zeroEntries,SourceSequence:NativeSequence(emitted,periodic)));
             if(zeroSequence==0)throw new InvalidOperationException("The source status action response was not emitted.");
-            if(Origin(emitted) is{} completedOrigin)releasedSequences.Add(completedOrigin);
+            if(Origin(emitted) is{} completedOrigin)
+            {
+                releasedSequences.Add(completedOrigin);
+                if (!periodic && !petHelper && !isAuto && (selectedJob90 || UsesLevel100JobRules))
+                    presentedActions[(completedOrigin, actionId)] = zeroSequence;
+            }
             for(byte index=0;index<zeroTargets.Length;index++)
                 if(transport.TryRead(zeroTargets[index]!,out var live,out _)&&live!=null)
                 {
@@ -1380,7 +1749,21 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if(multi!=null)friends=multi.Input.Targets;
         if(healing&&friends.IsDefault)
             friends=potency.GetProperty("targetCount").GetInt32()==1?[singleHealingTarget??source]:friendlyParty;
-        foreach (var entry in potency.GetProperty(barrier!=null?"nativePerTarget":"perTarget").EnumerateArray())
+        if (stellar && healing) friends = friendlyParty;
+        var fieldRadius = (stellar ? CombatGroundEffectRules.Star : CombatGroundEffectRules.Salt).HealingRadius;
+        var applicationRange = stellar ? fieldRadius : healing && actionId == 24318 ? Player.PlayerTargeting.PneumaHealRadius :
+            salt == null ? action.EffectiveRange : action.EffectRange;
+        var applicationCentre = ground ? groundPosition : emissionActor.Position;
+        var centreReach = ground ? 0 : emissionActor.HitboxRadius;
+        if (healing && !ground && !periodic && Origin(emitted) is { } healOrigin && healingCentres.TryGetValue(healOrigin, out var centre))
+        {
+            if (!transport.TryRead(centre, out var anchor, out _) || anchor is not { Alive: true, Targetable: true }) return false;
+            applicationCentre = anchor.Position;
+            applicationRange = action.EffectRange;
+            centreReach = 0;
+        }
+        foreach (var (entry, fieldVictim) in FieldApplications(potency.GetProperty(barrier!=null?"nativePerTarget":"perTarget"),
+            saltTick || stellar && !healing, groundPosition, fieldRadius, potency, periodic && !healing))
         {
             var index = entry.GetProperty("target").GetInt32();
             CombatActorToken target;
@@ -1390,6 +1773,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                     throw new InvalidOperationException("A healing source event has no frozen friendly target roster.");
                 target = friends[index - 1];
             }
+            else if (fieldVictim != null) target = fieldVictim;
             else if (salt != null)
             {
                 if (!salt.Targets.TryGetValue(index, out var victim)) { CancelledTargets++; continue; }
@@ -1401,8 +1785,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 target=frozen;
             }
             else if(isAuto&&AutoApplicationTarget(potency) is{} frozenAuto)target=frozenAuto;
-            else if (UwuPlumeArea && Origin(emitted) is { } uwuOrigin && directTargetSnapshots.TryGetValue(uwuOrigin, out var uwuHit) &&
-                uwuHit.Confirmed && uwuHit.Action == actionId && !uwuHit.Targets.ContainsKey(index)) { CancelledTargets++; continue; }
+            else if ((UwuPlumeArea || ManualTargeting) && Origin(emitted) is { } areaOrigin && directTargetSnapshots.TryGetValue(areaOrigin, out var areaHit) &&
+                areaHit.Confirmed && areaHit.Action == actionId && !areaHit.Targets.ContainsKey(index)) { CancelledTargets++; continue; }
             else if (Origin(emitted) is { } targetOrigin && directTargetSnapshots.TryGetValue(targetOrigin, out var capturedTarget) &&
                 capturedTarget.Action == actionId && capturedTarget.Targets.TryGetValue(index, out var originalTarget)) target = originalTarget;
             else if (!enemies.TryGetValue(index, out target!))
@@ -1410,18 +1794,18 @@ public sealed partial class CombatJobModelBridge : IDisposable
             if(!healing&&periodic&&OriginalPeriodicApplicationFailed(potency,target))
             {CancelledTargets++;continue;}
             if(multi!=null&&!multi.Allowed.Contains(target)){CancelledTargets++;continue;}
-            if (healing && periodic && actionId == SeraphismAction && EdenSeraphismEnabled &&
-                !EdenSeraphismRecipientAllowed(potency, target)) { CancelledTargets++; continue; }
+            if (healing && periodic && actionId == SeraphismAction && SeraphismEnabled100 &&
+                !SeraphismRecipientAllowed(potency, target)) { CancelledTargets++; continue; }
             if(healing&&!AuraRecipientAllowed(potency,target)){CancelledTargets++;continue;}
             if(healing&&!PetCommandRecipientAllowed(potency,target)){CancelledTargets++;continue;}
             if(healing&&AreaHealingRecipientRetired(potency,target)){CancelledTargets++;continue;}
             var confirmedDirect = !healing && !periodic && !isAuto && !petHelper && !ground &&
                 Origin(emitted) is { } directOrigin && directTargetSnapshots.TryGetValue(directOrigin, out var frozenDirect) &&
                 frozenDirect.Confirmed && frozenDirect.Action == actionId && frozenDirect.Targets.GetValueOrDefault(index) == target;
-            if (!transport.TryRead(target, out var fresh, out reason) || fresh == null || !fresh.Alive || !fresh.Targetable && (!confirmedDirect || EdenRecordedParty100 || UwuPlumeArea) ||
+            if (!transport.TryRead(target, out var fresh, out reason) || fresh == null || !fresh.Alive || !fresh.Targetable && (!confirmedDirect || UsesLevel100JobRules || UwuPlumeArea || selectedManual90 && !SelectedDsrPhase(BossModWindow?.Phase)) ||
                 healing == (actor.Hostile != fresh.Hostile) || !healing && fresh.LocalPlayer ||
                 action.HasTargetPermissions&&healing&&target!=source&&!fresh.PartyMember&&!action.CanTargetAlly ||
-                !confirmedDirect && multi==null && !(healing&&MnkEarthEnabled&&actionId==CombatMnkEarthRules.Rule.ReplyAction) && !periodic && conditional==null && !(healing&&potency.TryGetProperty("friendlyLink",out var linked)&&linked.ValueKind==JsonValueKind.Object) && System.Numerics.Vector3.Distance(ground?groundPosition:emissionActor.Position, fresh.Position) > (salt == null ? action.EffectiveRange : action.EffectRange) + (ground?0:emissionActor.HitboxRadius) + fresh.HitboxRadius)
+                !confirmedDirect && multi==null && !(healing&&MnkEarthEnabled&&actionId==CombatMnkEarthRules.Rule.ReplyAction) && !periodic && conditional==null && !(healing&&potency.TryGetProperty("friendlyLink",out var linked)&&linked.ValueKind==JsonValueKind.Object) && System.Numerics.Vector3.Distance(applicationCentre, fresh.Position) > applicationRange + centreReach + fresh.HitboxRadius)
             {
                 CancelledTargets++;
                 var cancelledOrigin = Origin(emitted);
@@ -1511,8 +1895,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
                         delta,item.Actor.Health,health,ResponseEmissionStarted:true,FormulaRevision:Revision,Calibration:"source-normalized-reference-unvalidated",
                         ActionId:actionId,SourceEntityId:source.EntityId,TargetEntityId:item.Actor.Token.EntityId);
                     receipt=WithHitEvidence(receipt,settledHits.GetValueOrDefault(item.Execution),healing,periodic);
-                    if (healing && actionId == SeraphismAction && EdenSeraphismEnabled)
-                        receipt = receipt with { Calibration = $"{receipt.Calibration};{EdenSeraphismProfile}" };
+                    if (healing && actionId == SeraphismAction && SeraphismEnabled100)
+                        receipt = receipt with { Calibration = $"{receipt.Calibration};{SeraphismProfile100}" };
                     if(healing)ConfirmHealingFeedback(receipt,item.Actor.Token);
                     completed(receipt);
                 }
@@ -1538,13 +1922,30 @@ public sealed partial class CombatJobModelBridge : IDisposable
             ActionEffectEntry fuka = new(0x0F, unchecked((byte)-13), 0, 0, 0, 0x80, 1299);
             entries[0] = entries[0] with { Effects = [damage, fuka, marker] };
         }
+        // A zero animation ID still sends a complete action to the client. Once a cast has
+        // played, present damage with its action and hit style only. The receipts,
+        // hit flags, HP changes and dependencies still use the normal direct-hit path below.
+        var presentationOrigin = !periodic && !isAuto && !petHelper && multi == null && conditional == null &&
+            (selectedJob90 || UsesLevel100JobRules) && transport is ICombatPeriodicTransport ? Origin(emitted) : null;
+        if (stellar && transport is ICombatPeriodicTransport)
+            presentationOrigin ??= detonationOrigin ?? (groundPlacements.GetValueOrDefault(CombatGroundEffectRules.Star.Resource) ?? detonatingStar)?.Origin;
         uint sequence = 0;
+        var impactOnly = presentationOrigin != null && presentedActions.TryGetValue((presentationOrigin, actionId), out sequence);
         var started = false;
         try
         {
             started = true;
-            sequence = transport.Emit(emitter, new(actionId, ActionType.Action, isAuto?.1f:0, checked((ushort)actionId), 0, 0,
-                emissionActor.Rotation, ground?groundPosition:emissionActor.Position, AnimationTarget:multi!=null?new GameObjectId{Id=source.GameObjectId}:petHelper&&action is{CanTargetSelf:true,Range:0,CastType:2}?new GameObjectId{Id=emitter.GameObjectId}:entries[0].Id, Targets: entries,SourceSequence:petHelper?(ushort)0:NativeSequence(emitted,periodic)));
+            if (!impactOnly)
+            {
+                var selfCentered = !healing && presentationOrigin != null && ManualTargeting &&
+                    directTargetSnapshots.TryGetValue(presentationOrigin, out var directHit) && directHit.Action == actionId &&
+                    directHit.Metadata is { CanTargetSelf: true, Range: 0 };
+                var animationTarget = multi != null || selfCentered ? new GameObjectId { Id = source.GameObjectId } :
+                    petHelper && action is { CanTargetSelf: true, Range: 0, CastType: 2 } ? new GameObjectId { Id = emitter.GameObjectId } : entries[0].Id;
+                sequence = EmitInputEffect(periodic || isAuto || petHelper ? null : Origin(emitted), emitter, new(actionId, ActionType.Action, isAuto?.1f:0, checked((ushort)actionId), 0, 0,
+                    emissionActor.Rotation, ground?groundPosition:emissionActor.Position, AnimationTarget:animationTarget, Targets: entries,SourceSequence:petHelper?(ushort)0:NativeSequence(emitted,periodic)));
+                if (sequence != 0 && presentationOrigin != null) presentedActions[(presentationOrigin, actionId)] = sequence;
+            }
             if (sequence == 0) throw new InvalidOperationException("The native source response was not emitted.");
             for (byte i = 0; i < selected.Count; i++)
             {
@@ -1553,7 +1954,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 {
                     if(!CombatDamageAdmission.Current(transport,blocked)||!transport.TryRead(item.Actor.Token,out var blockedAfter,out _)||blockedAfter?.Health!=item.Actor.Health)
                         throw new InvalidOperationException("Blocked target policy or HP changed after emission.");
-                    transport.Confirm(item.Actor.Token,sequence,i,item.Actor.Health);
+                    if (!impactOnly) transport.Confirm(item.Actor.Token,sequence,i,item.Actor.Health);
                     RecordHostileApplication(potency,item.Actor.Token,sequence,blocked.Decision.State,periodic);
                     if(Origin(emitted) is{} blockedOrigin&&periodicDamageInputs.Contains(blockedOrigin))RecordHostileApplication(potency,item.Actor.Token,sequence,blocked.Decision.State,periodic,initialStatus:true);
                     ReportBlockedDamage(blocked,item.Execution,sequence,item.Actor.Health);continue;
@@ -1565,7 +1966,13 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 var expectedHealth = healing ? item.Actor.Health + expected : item.Actor.Health - expected;
                 if (delta != expected || !transport.TryRead(item.Actor.Token, out var after, out reason) || after?.Health != expectedHealth)
                     throw new InvalidOperationException("Native source HP application did not match its bounded target delta.");
-                transport.Confirm(item.Actor.Token, sequence, i, expectedHealth);
+                if (!impactOnly) transport.Confirm(item.Actor.Token, sequence, i, expectedHealth);
+                else if (item.Amount > 0 && (healing || !item.Actor.PracticeProtected))
+                {
+                    var display = (ICombatPeriodicTransport)transport;
+                    if (healing) display.PresentPeriodicTick(item.Actor.Token, item.Amount, true);
+                    else display.PresentDirectDamage(source, item.Actor.Token, actionId, item.Amount, entries[i].Effects![0].Param0);
+                }
                 if (!transport.TryRead(item.Actor.Token, out after, out reason) || after?.Health != expectedHealth)
                     throw new InvalidOperationException("Native source HP confirmation was not readable.");
                 var receipt=new CombatResolutionResult(item.Execution, "applied", "Source model event applied through the shared native execution chain.", item.Amount,
@@ -1591,6 +1998,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                     if(Origin(emitted) is{} statusOrigin&&periodicDamageInputs.Contains(statusOrigin))RecordHostileApplication(potency,item.Actor.Token,sequence,CombatDamageAdmissionState.Allowed,periodic,initialStatus:true);
                 }
                 completed(receipt);
+                if (healing && !periodic && actionId == 25830) AttachRekindle(item.Actor.Token, receipt, numericProfile);
                 if(healing&&!periodic){ApplyConfirmedHealingDependency(potency,receipt,item.Actor.Token);ApplyConfirmedLinkedHealing(potency,receipt,item.Actor.Token);}
                 if(!healing&&!periodic&&!isAuto){ApplyConfirmedHitRecovery(potency,receipt,action.AttackType,item.Actor.Token);ApplyConfirmedWeaponRecovery(potency,receipt,item.Actor.Token);}
             }
@@ -1621,6 +2029,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if (disposed) return;
         CombatBossModBlm90.Release(this);
         disposed = true;
+        if (transport is ICombatResurrectionTransport resurrection) resurrection.ResurrectionConfirmed -= ObserveSubmittedResurrection;
+        submittedResurrections.Clear();
         RetireThreeHitApplications();
         RetireBunshinApplications();
         if(transport is ICombatSourceLifeObserver life)life.UnregisterSourceLifeObserver(source,this);
@@ -1628,7 +2038,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         ClearDeathProtection();
         ClearVitalEffects();
         ClearGroundFields();
-        ClearEdenSeraphism();
+        ClearSeraphism();
         ClearAuras();
         ClearPetCommandEffects();
         ClearSummons();
@@ -1637,6 +2047,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         ClearDsrTemperance();
         ClearDsrLeyLines();
         ClearConditionalHealing();
+        ClearRekindle();
         ClearFriendlyLinks();
         ClearHealingPayloads();
         if(EnemyAreaMitigationEnabled&&transport is ICombatEnemyAreaMitigationTransport area)area.ClearEnemyAreaMitigations(source);
@@ -1646,4 +2057,3 @@ public sealed partial class CombatJobModelBridge : IDisposable
         dispatch(new { op = "dispose", id });
     }
 }
-

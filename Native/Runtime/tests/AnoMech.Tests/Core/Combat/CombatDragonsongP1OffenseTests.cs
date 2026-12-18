@@ -124,7 +124,7 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport));
         Assert.That(P1Action(model, 2)?.Key, Is.EqualTo("TRUE_THRUST"));
-        Assert.That(PlayerPolicyAction(model)?.Kind, Is.EqualTo("ability"), "The unselected policy retains its old priority.");
+        Assert.That(PlayerPolicyAction(model)?.Key, Is.EqualTo("TRUE_THRUST"), "Both duty selectors preserve the ready melee GCD.");
         Assert.That(P1Action(model, 2, held: a => a.Kind == "ability")?.Key, Is.EqualTo("TRUE_THRUST"));
         AcceptPlayerPolicyAction(model, P1Action(model, 2)!, 1);
         var revision = engine.DispatchRevision;

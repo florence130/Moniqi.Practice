@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using AnoMech.Core.Game;
 using AnoMech.Core.SimObjects;
 namespace AnoMech.Core.Combat;
@@ -27,6 +27,8 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPeriodicTransport
     {
         if (periodicStatuses.Remove((source, target, status), out var tracked) && TryRead(target, out _, out _)) tracked.Despawn();
     }
+    public void PresentDirectDamage(CombatActorToken source, CombatActorToken target, uint action, uint amount, byte flags)
+        => Get(source).Proxy.ShowDirectDamage(Get(target).Proxy, action, amount, flags);
     public void PresentPeriodicTick(CombatActorToken target, uint amount, bool healing)
         => Get(target).Actor.ActorControl.PeriodicHealthTick(amount, healing);
 }

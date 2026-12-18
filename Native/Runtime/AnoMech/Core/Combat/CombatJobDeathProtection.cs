@@ -15,12 +15,12 @@ public sealed partial class CombatJobModelBridge
  private void ApplyDeathProtectionApplication(JsonElement emitted)
  {
   var p=emitted.GetProperty("args")[0];var r=DeathRule??throw new InvalidOperationException("No reviewed death protection rule exists for this source job");var origin=p.GetProperty("originSequence").GetString()!;
-  if(!r.Matches(job,p.GetProperty("actionId").GetUInt32(),profile.Level)||!inputActions.TryGetValue(origin,out var action)||action!=r.ActionKey||deathInstance!=null||transport is not ICombatDeathProtectionTransport)throw new InvalidOperationException("Living Dead application lost its reviewed actual input identity");
+  if(!r.Matches(job,p.GetProperty("actionId").GetUInt32(),profile.Level)||!inputActions.TryGetValue(origin,out var action)||action!=r.ActionKey||deathInstance!=null||transport is not ICombatDeathProtectionTransport)throw new InvalidOperationException("Death protection application lost its reviewed actual input identity");
   if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true,Hostile:false,PartyMember:true}){CancelledTargets++;return;}
   if(!deathInputTargets.TryGetValue(origin,out var selected))throw new InvalidOperationException("Death input lost its frozen selected target");
   if(!transport.TryRead(selected,out var selectedActor,out _)||selectedActor is not{Alive:true}){CancelDeathApplication(origin,r,p.GetProperty("instance").GetString()!,selected,selectedActor);return;}
-  if(!ReleaseStatusInput(origin,r.ActionId,selected))throw new InvalidOperationException(Failure??"Living Dead original native response did not confirm");
-  deathBoundTarget=selected==source?null:selected;deathInstance=p.GetProperty("instance").GetString();var global=nativeInputGlobals.GetValueOrDefault(origin);if(global==0)throw new InvalidOperationException("Living Dead lost the actual native response global sequence");
+  if(!ReleaseStatusInput(origin,r.ActionId,selected))throw new InvalidOperationException(Failure??"Death protection original native response did not confirm");
+  deathBoundTarget=selected==source?null:selected;deathInstance=p.GetProperty("instance").GetString();var global=nativeInputGlobals.GetValueOrDefault(origin);if(global==0)throw new InvalidOperationException("Death protection lost the actual native response global sequence");
   deathInputGlobal=global;ReadState(dispatch(new{op="confirmDeathProtection",id,instance=deathInstance,origin,global}).GetProperty("state"));
  }
  private void CancelDeathApplication(string origin,CombatDeathProtectionRule rule,string instance,CombatActorToken selected,CombatActorState? target)
@@ -35,7 +35,7 @@ public sealed partial class CombatJobModelBridge
   uint global=0;try{
    var native=localPlayer&&nativeSequences.TryGetValue(origin,out var expected)?expected:(ushort)0;
    if(localPlayer&&native==0)throw new InvalidOperationException("Cancelled local input lost its original sequence");
-   global=transport.Emit(source,new(rule.ActionId,ActionType.Action,0,checked((ushort)rule.ActionId),0,0,caster.Rotation,caster.Position,AnimationTarget:new GameObjectId{Id=selected.GameObjectId},Targets:[new(new GameObjectId{Id=selected.GameObjectId},[ActionEffectEntry.ActionMarker(rule.ActionId)])],SourceSequence:native));
+   global=EmitInputEffect(origin, source,new(rule.ActionId,ActionType.Action,0,checked((ushort)rule.ActionId),0,0,caster.Rotation,caster.Position,AnimationTarget:new GameObjectId{Id=selected.GameObjectId},Targets:[new(new GameObjectId{Id=selected.GameObjectId},[ActionEffectEntry.ActionMarker(rule.ActionId)])],SourceSequence:native));
    if(global==0)throw new InvalidOperationException("Cancelled original input emitted no acknowledgement");
    transport.Confirm(selected,global,0,0);
    if(!transport.TryRead(selected,out var after,out _)||after is not{Alive:false,Health:0}||after.Token!=target.Token)throw new InvalidOperationException("Cancelled input acknowledgement lost its original zero-HP target readback");
@@ -58,7 +58,7 @@ public sealed partial class CombatJobModelBridge
    deathRegistered=true;
   }
   if(deathProjectedRevision!=state.Revision){native.ProjectDeathProtectionStatus(source,state);deathProjectedRevision=state.Revision;}
-  DeathProtectionReason=DeathRule!.Mode=="immune"?"Original Hallowed Ground source timer; eligible incoming is prevented before shields/HP/reaction feedback. Type7 is generic native immunity; exact retail Hallowed flags/pixels remain uncalibrated.":DeathRule.Mode=="floor"?"Native-confirmed original Holmgang floor and resource timer. Exact selected hostile death cancels the source instance; bind immunity/88 projection and chain visual are not confirmed for unknown enemies.":"Native-confirmed source lifecycle; nominal healing credit, entry-MaxHP threshold and once-per-input recovery remain explicit uncalibrated reference policies.";
+  DeathProtectionReason=DeathRule!.Mode=="immune"?$"Original {DeathRule.ActionKey} source timer. Eligible incoming damage is prevented before shields, HP and reactions. Generic native immunity indication.":DeathRule.Mode=="floor"?"Native-confirmed original Holmgang floor and resource timer. Exact selected hostile death cancels the source instance; bind immunity/88 projection and chain visual are not confirmed for unknown enemies.":"Native-confirmed source lifecycle; nominal healing credit, entry-MaxHP threshold and once-per-input recovery remain explicit uncalibrated reference policies.";
  }
  private void ClearDeathProtection()
  {
@@ -75,7 +75,7 @@ public sealed partial class CombatJobModelBridge
  private void DrainDeathRecoveries(){foreach(var recovery in pendingDeathRecoveries.ToArray()){pendingDeathRecoveries.Remove(recovery);if(transport is ICombatPeriodicTransport presentation&&ApplyDerivedSelfRecovery(recovery.Parent,recovery.Amount,presentation,"source-living-dead-reference-unvalidated","Walking Dead original weaponskill/spell application produced its versioned source-potency recovery"))AppliedDeathRecoveries++;}}
  private void ApplyDeathRecovery(JsonElement potency,CombatActorToken target,uint global)
  {
-  if(deathInstance==null||DeathState().Phase!="walking"||global==0||OriginOf(potency) is not{} origin||transport is not ICombatPeriodicTransport presentation)return;
+  if(deathInstance==null||DeathState() is not {Phase:"walking", Remaining: > 0}||global==0||OriginOf(potency) is not{} origin||transport is not ICombatPeriodicTransport presentation)return;
   ObserveReceivedHealing(DeathSourceNow);
   var result=dispatch(new{op="deathRecovery",id,instance=deathInstance,revision=DeathState().Revision,origin,global,time=DeathSourceNow});if(!result.GetProperty("eligible").GetBoolean())return;
   var calculated=CombatSourceHealingCalculator.Calculate(result.GetProperty("base").GetInt32(),CurrentNumericProfile());if(!calculated.Supported)throw new InvalidOperationException(calculated.Reason);

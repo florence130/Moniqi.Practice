@@ -54,6 +54,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     {
         Raidboss.Clear();
         Teaching.BeginRun();
+        UnconfirmedHits = 0;
         Rng = new Rng(seed);
         streams.Clear();
         Numbers = null;
@@ -209,8 +210,17 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     public void Voice(SimCharacter? speaker, uint voiceLineId)
     {
-        if (speaker is { IsActive: true, Dead: false } && !Plugin.Config.SuppressBgm)
-            Natives.Bgm.PlayVoice(voiceLineId);
+        if (speaker is not { IsActive: true, Dead: false }) return;
+        if (Natives.Director is IEncounterPresentationRecorder recorder)
+            recorder.RecordVoice(speaker is SimNpc { PacketSpawnPending: true } pending ? pending.ExpectedPacketEntityId : speaker.EntityId, voiceLineId);
+        if (!Plugin.Config.SuppressBgm) Natives.Bgm.PlayVoice(voiceLineId);
+    }
+
+    internal void LinkedTimelines(SimCharacter requiredModel, float latestStart, Action submit)
+    {
+        if (Natives.Director is IEncounterPresentationRecorder recorder)
+            recorder.LinkedTimelines(requiredModel.EntityId, Events.Elapsed, latestStart, submit);
+        else submit();
     }
 
     // True when `local` (scenario-local) is outside the active arena fence; false
@@ -234,6 +244,15 @@ public sealed class SimWorld : ISimObject, IDisposable
     public event Action<string, bool>? Failed;
 
     public void Fail(string reason, bool freeze = false) => Failed?.Invoke(reason, freeze);
+
+    // A missing native receipt is a simulation diagnostic, never a failed mechanic.
+    internal int UnconfirmedHits { get; private set; }
+    internal void ReportUnconfirmedHit(uint action, SimCharacter target, string reason)
+    {
+        UnconfirmedHits++;
+        DiagnosticLog.Warn($"[Incoming] action={action} target={target.EntityId:X} phase={DamageContext.Phase} " +
+            $"unconfirmed={UnconfirmedHits} reason={reason}. No retry.");
+    }
 
     internal SimEvents SimEvents { get; } = new();
     public DamageEventContext DamageContext => SimEvents.DamageContext;

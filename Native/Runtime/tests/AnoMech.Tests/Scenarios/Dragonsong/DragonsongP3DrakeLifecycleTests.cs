@@ -66,6 +66,9 @@ public sealed class DragonsongP3DrakeLifecycleTests
     private static float Time(Dictionary<string, string> row) => float.Parse(row["t"], CultureInfo.InvariantCulture);
     private IEnumerable<Dictionary<string, string>> Leaps(uint actor)
         => fake.Timeline.Rows.Where(r => r["actor"] == actor.ToString("X8") && r["kind"] == "ac"
+            && r["id"] == "0x197" && r["p"].Split(',')[0] == "0x1E39");
+    private IEnumerable<Dictionary<string, string>> MirageDiveHideTimelines(uint actor)
+        => fake.Timeline.Rows.Where(r => r["actor"] == actor.ToString("X8") && r["kind"] == "ac"
             && r["id"] == "0x197" && r["p"].Split(',')[0] == "0x11DD");
     private SimEnemy FirstRay() => game.World.Children.OfType<SimEnemy>().First(e => e.BNpcBaseId == BNpcBaseId.NidhoggDrake
         && e.Proxy is { IsCasting: true, CastActionId: ActionId.Geirskogul });
@@ -84,6 +87,7 @@ public sealed class DragonsongP3DrakeLifecycleTests
                 && r["kind"] == "ability" && r["id"] == ActionId.Geirskogul.ToString());
             var leap = Leaps(clone.EntityId).Single();
             Assert.That(Time(leap) - Time(release), Is.EqualTo(1.5f).Within(.04f));
+            Assert.That(MirageDiveHideTimelines(clone.EntityId), Is.Empty);
         }
     }
 
@@ -169,5 +173,26 @@ public sealed class DragonsongP3DrakeLifecycleTests
         else game.Reset();
         Step(3);
         Assert.That(Leaps(id), Is.Empty);
+    }
+
+    [Test]
+    public void FinalFourTowerClonesWarpOutAfterSoulTetherAnimationWithoutMirageDiveTimeline()
+    {
+        Until(84.2f);
+        var clones = game.World.Children.OfType<SimEnemy>()
+            .Where(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.NidhoggDrake).Take(4).ToArray();
+        Assert.That(clones, Has.Length.EqualTo(4));
+        Until(86.0f);
+        foreach (var clone in clones)
+            Assert.That(Leaps(clone.EntityId).Count(r => Time(r) > 80f), Is.Zero);
+        Until(87.0f);
+        foreach (var clone in clones)
+        {
+            var finalWarp = Leaps(clone.EntityId).Single(r => Time(r) > 80f);
+            Assert.That(Time(finalWarp), Is.EqualTo(84.10f + 2.35f).Within(.06f));
+            Assert.That(MirageDiveHideTimelines(clone.EntityId), Is.Empty);
+        }
+        Until(90.0f);
+        Assert.That(game.World.Children.OfType<SimEnemy>().Any(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.NidhoggDrake), Is.False);
     }
 }

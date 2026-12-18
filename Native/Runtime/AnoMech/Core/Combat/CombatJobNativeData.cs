@@ -9,10 +9,11 @@ namespace AnoMech.Core.Combat;
 
 public sealed class CombatJobNativeData
 {
+    private static readonly CombatJobActionMetadata SaltHelper = new(25756, 100, 5, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, EffectRange: 5, HasTargetPermissions: true);
     private readonly Dictionary<uint,CombatJobActionMetadata> actions=[];
     private readonly Dictionary<(string Job,string Resource),ushort> statuses=[];
-    internal const string EdenPartyInputs100 = "fru-100-il735-party-inputs-v2";
-    internal string? EdenInputProfile { get; private set; }
+    internal const string Level100Inputs = "cn-2026.10.06-100-i735-inputs-v2";
+    internal string? JobInputProfile { get; private set; }
     internal bool ProjectSummonerFavors { get; private set; }
     internal bool Samurai100 { get; private set; }
     public int MappedStatuses=>statuses.Count;
@@ -57,6 +58,10 @@ public sealed class CombatJobNativeData
             _ => key,
         };
     }
+    internal static uint MudraButton(uint action) => action switch
+    {
+        18805 => 2259, 18806 => 2261, 18807 => 2263, _ => action
+    };
     internal static uint? ContinuationMudraId(uint action) => action switch
     {
         2259 => 18805,
@@ -69,7 +74,7 @@ public sealed class CombatJobNativeData
     {
         ProjectSummonerFavors = original.ProjectSummonerFavors;
         Samurai100 = original.Samurai100;
-        EdenInputProfile = original.EdenInputProfile;
+        JobInputProfile = original.JobInputProfile;
         DsrDragoonStatusProfile=original.DsrDragoonStatusProfile;
         BossModBlmStatusProfile=original.BossModBlmStatusProfile;
         foreach(var pair in original.actions)actions.Add(pair.Key,pair.Value);
@@ -107,18 +112,19 @@ public sealed class CombatJobNativeData
                 copy.statuses[(job, "LIGHTSPEED")] = 841;
                 copy.statuses[(job, "DIVINING")] = 3893;
                 break;
-            case "MCH":
-                copy.statuses[(job, "REASSEMBLED")] = 851;
-                copy.statuses[(job, "WILDFIRE_SELF")] = 1946;
-                break;
             case "PCT": copy.statuses[(job, "STARSTRUCK")] = 3681; break;
         }
         return copy;
     }
-    internal CombatJobNativeData WithMachinistOverheated()
+    internal CombatJobNativeData WithMachinistStatuses(bool includeFollowUps)
     {
         var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[("MCH", "OVERHEATED")] = 2688;
+        if (includeFollowUps)
+        {
+            copy.statuses[("MCH", "REASSEMBLED")] = 851;
+            copy.statuses[("MCH", "WILDFIRE_SELF")] = 1946;
+        }
         return copy;
     }
     internal CombatJobNativeData WithDancerFans()
@@ -128,10 +134,11 @@ public sealed class CombatJobNativeData
         copy.statuses[("DNC", "FOURFOLD_FAN_DANCE")] = 2699;
         return copy;
     }
-    internal CombatJobNativeData WithNinjaMudra()
+    internal CombatJobNativeData WithNinjaMudra(bool includeBunshin = false)
     {
         var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[("NIN", "MUDRA")] = 496;
+        if (includeBunshin) copy.statuses[("NIN", "BUNSHIN")] = 1954;
         return copy;
     }
     internal CombatJobNativeData WithJobFollowUps(string job)
@@ -230,7 +237,7 @@ public sealed class CombatJobNativeData
         copy.statuses[(job,CombatDsrDragoonNativeRules.NastrondReady)]=CombatDsrDragoonNativeRules.NastrondReadyStatus;
         return copy;
     }
-    internal CombatJobNativeData WithEdenPartyBarriers()
+    private CombatJobNativeData WithLevel100Barriers()
     {
         var copy = new CombatJobNativeData(this, false, false);
         foreach (var key in new[] { ("PLD", "GUARDIANS_WILL"), ("PLD", "DIVINE_VEIL"), ("WHM", "DIVINE_BENISON") })
@@ -247,14 +254,78 @@ public sealed class CombatJobNativeData
         copy.statuses.Remove(("RDM", "ADDLE"));
         return copy;
     }
-    internal CombatJobNativeData WithEdenRecordedParty100()
+    // Multiple CN sheet rows can share a name. Only project the PvE resource of the
+    // active job. The model decides which grants exist at the synchronized level.
+    internal CombatJobNativeData WithPveFollowUps(string job, int level)
     {
-        var copy = WithEdenPartyBarriers();
+        if (level is not (90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
+        if (job is not ("PLD" or "WAR" or "DRK" or "GNB" or "DRG" or "NIN" or "DNC" or "SCH")) return this;
+        var copy = new CombatJobNativeData(this, false, false);
+        void Map(string key, ushort status) => copy.statuses[(job, key)] = status;
+        switch (job)
+        {
+            case "PLD":
+                Map("ATONEMENT_READY", 1902);
+                Map("SUPPLICATION_READY", 3827);
+                Map("SEPULCHRE_READY", 3828);
+                Map("REQUIESCAT", 1368);
+                Map("CONFITEOR_READY", 3019);
+                break;
+            case "WAR":
+                Map("SURGING_TEMPEST", 2677);
+                Map("NASCENT_CHAOS", 1897);
+                Map("INNER_RELEASE", 1177);
+                Map("INNER_STRENGTH", 2663);
+                if (level == 100)
+                {
+                    Map("BURGEONING_FURY", 3833);
+                    Map("WRATHFUL", 3901);
+                    Map("PRIMAL_RUINATION_READY", 3834);
+                }
+                break;
+            case "DRK":
+                copy.actions[25756] = SaltHelper;
+                Map("DELIRIUM", 3836);
+                if (level == 100) Map("SCORN", 3837);
+                break;
+            case "GNB":
+                Map("NO_MERCY", 1831);
+                Map("READY_TO_RIP", 1842);
+                Map("READY_TO_TEAR", 1843);
+                Map("READY_TO_GOUGE", 1844);
+                if (level == 100) Map("READY_TO_RAZE", 3839);
+                break;
+            case "SCH":
+                Map("RECITATION", 1896);
+                Map("DISSIPATION", 791);
+                break;
+            case "NIN":
+                Map("MEISUI", 2689);
+                break;
+            case "DNC":
+                Map("STANDARD_STEP", 1818);
+                Map("TECHNICAL_STEP", 1819);
+                break;
+            case "DRG":
+                Map("POWER_SURGE", 2720);
+                Map("LIFE_SURGE", 116);
+                Map("LANCE_CHARGE", 1864);
+                Map("ENHANCED_PIERCING_TALON", 1870);
+                Map(CombatDsrDragoonNativeRules.NastrondReady, CombatDsrDragoonNativeRules.NastrondReadyStatus);
+                if (level == 100) Map("STARCROSS_READY", 3846);
+                break;
+        }
+        return copy;
+    }
+
+    internal CombatJobNativeData WithLevel100Rules()
+    {
+        var copy = WithLevel100Barriers();
         // The generated bridge leaves 3860 and 4309 ambiguous. PvE Communio grants 3860 for Perfectio.
         copy.statuses[("RPR", "PERFECTIO_PARATA")] = 3860;
-        copy.EdenInputProfile = EdenPartyInputs100;
-        copy.actions[25756] = new(25756, 100, 5, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, EffectRange: 5, HasTargetPermissions: true);
-        copy.AddRedMageSwords100();
+        copy.JobInputProfile = Level100Inputs;
+        copy.actions[25756] = SaltHelper;
+        copy.AddRedMageSwords();
         return copy;
     }
     internal CombatJobNativeData WithRedMageStatuses(int level)
@@ -268,11 +339,11 @@ public sealed class CombatJobNativeData
             // PvE follow-up actions 37005 and 37007 require these status IDs in the action sheet.
             copy.statuses[("RDM", "THORNED_FLOURISH")] = 3876;
             copy.statuses[("RDM", "PREFULGENCE_READY")] = 3878;
-            if (copy.Action(45960) == null) copy.AddRedMageSwords100();
         }
+        if (copy.Action(45960) == null) copy.AddRedMageSwords();
         return copy;
     }
-    private void AddRedMageSwords100()
+    private void AddRedMageSwords()
     {
         // Installed CN Action 45960-62 match 7527-29 except range, action timeline
         // and the 1971 status cost. Keep the legacy catalog untouched.

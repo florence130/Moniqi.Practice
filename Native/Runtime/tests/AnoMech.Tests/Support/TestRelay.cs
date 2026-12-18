@@ -281,11 +281,13 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
         }
 
         // The send loop wakes on the first message queued, and races the rest of the frame's sends.
-        public Task SendAsync(MpMessage message)
+        public Task SendAsync(MpMessage message) => SendFrameAsync(new(message));
+
+        public Task SendFrameAsync(OutboundMessage frame)
         {
             if (!Joined) return Task.CompletedTask;
-            var carried = relay.Record(this, message);
-            var (body, type) = RelayClient.Encode(message, compress: true);
+            var carried = relay.Record(this, frame.Message);
+            var (body, type) = RelayClient.Encode(frame, compress: true);
             var outgoing = new Outgoing(carried, body, type == WebSocketMessageType.Binary, relay.Now);
             if (writing == null && queued.Count == 0 && race.NextDouble() >= link.SendLoopLate) writing = outgoing;
             else queued.Enqueue(outgoing);

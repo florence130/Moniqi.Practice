@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -24,7 +25,7 @@ public sealed class FruAkhMornTests
         fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 35;
         fake.BattleCharas.Player.Level = 100;
-        Assert.That(FruPartyProfile.Instance.TryStats(35, out var redMage), Is.True);
+        Assert.That(CombatGear100.TryStats(35, out var redMage), Is.True);
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = redMage.Hp;
         game = new Game();
         fake.Timeline.Clock = () => game.Events.Elapsed;
@@ -138,7 +139,7 @@ public sealed class FruAkhMornTests
     [Test]
     public void RecordedFirstPairLandsOnEightLivingRecipients()
     {
-        var party = game.EdenParty!;
+        var party = FruPartyCombat.Of(game)!;
         ushort sequence = 0;
         party.RequestPlayerInput = (action, player, target, cast) =>
         {

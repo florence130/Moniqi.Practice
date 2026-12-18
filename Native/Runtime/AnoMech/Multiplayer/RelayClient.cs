@@ -314,18 +314,29 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
         return (greeting.SessionCode, capabilities);
     }
 
-    public async Task SendAsync(MpMessage message)
+    public Task SendAsync(MpMessage message) => SendFrameAsync(new(message));
+
+    Task IRelayConnection.SendFrameAsync(OutboundMessage frame) => SendFrameAsync(frame);
+
+    private async Task SendFrameAsync(OutboundMessage frame)
     {
         if (!IsConnected) return;
-        var (bytes, type) = Encode(message, SupportsCompression);
+        var (bytes, type) = Encode(frame, SupportsCompression);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!sendQueue.Writer.TryWrite((bytes, type, completion))) return;
         await completion.Task.ConfigureAwait(false);
     }
 
+    internal static byte[] Serialize(MpMessage message) => JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions);
+
     internal static (byte[] Bytes, WebSocketMessageType Type) Encode(MpMessage message, bool compress)
+        => Encode(new OutboundMessage(message), compress);
+
+    internal static (byte[] Bytes, WebSocketMessageType Type) Encode(OutboundMessage frame, bool compress)
     {
-        var jsonBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message, JsonOptions));
+        var jsonBytes = frame.Json ?? Serialize(frame.Message);
+        // Private inputs carry their own serial. Keep the routing header visible to the room relay.
+        if (frame.Message is SeatInputsMessage) return (jsonBytes, WebSocketMessageType.Text);
         return compress && jsonBytes.Length >= CompressionThresholdBytes
             ? (Compress(jsonBytes), WebSocketMessageType.Binary)
             : (jsonBytes, WebSocketMessageType.Text);

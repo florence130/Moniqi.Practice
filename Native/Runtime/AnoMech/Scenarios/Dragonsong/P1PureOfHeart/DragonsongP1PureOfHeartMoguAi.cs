@@ -9,21 +9,12 @@ using static AnoMech.Scenarios.Dragonsong.P1PureOfHeart.DragonsongP1PureOfHeartS
 
 namespace AnoMech.Scenarios.Dragonsong.P1PureOfHeart;
 
-// CN party-finder Mogu (莫古力) Pure of Heart (frames P1 09m52s-11m14s; the guide's board is drawn
-// rotated 180°): healers, ranged, melee, then tanks step up on Ser Charibert's east side (2y; the rest
-// wait 8y north) so the cones point away from the group. Healers and ranged drop Skyblind west of the
-// group, melee and tanks behind Ser Charibert, and each pair is back before its puddle goes off; a pair
-// reaches its drop spot after the previous pair's puddle there has gone off.
 public sealed class DragonsongP1PureOfHeartMoguAi(float waitingDistance = 8f, Vector3? finalGatheringSpot = null) : IScenarioAi<DragonsongP1PureOfHeartState>
 {
     public string Name => "国服 · 莫古力";
     public string Group => "CN";
 
-    // 2y east of Ser Charibert, 22° either side, so neither stands in the other's 15° cone.
     private static readonly Vector3[] BaitSpots = [Charibert + Bearing(68f, 2f), Charibert + Bearing(112f, 2f)];
-    // Waves 1-2 (healers, ranged) west of the group, 7y+ from Ser Charibert; waves 3-4 (melee, tanks)
-    // behind him to the southwest: 3.8y+ from him (the next pair stands at 2y), 4.3y+ from the bait
-    // spots, 5y between partners. All within the 9y prison.
     private static readonly Vector3[][] DropSpots =
     [
         [PrisonCenter + Bearing(250f, 7.5f), PrisonCenter + Bearing(300f, 7.5f)],
@@ -42,7 +33,13 @@ public sealed class DragonsongP1PureOfHeartMoguAi(float waitingDistance = 8f, Ve
         var firstPrison = fight is { Phase: "P1.5", SourceOwnsActions: true, SourceOwnsP1Support: true };
         var staggerDrops = firstPrison || finalGatheringSpot.HasValue && fight != null;
         var waiting = Charibert + new Vector3(0, 0, firstPrison ? -3.5f : -waitingDistance);
-        ai.Move(PrisonAt + 1.5f, () => All(waiting));
+        const float gatherBy = 8f;
+        bool CanFinishSuccor(SimCharacter member) => firstPrison &&
+            member is SimPartyNpc { ClassJob: 28, Casting.ActionId: 186 } &&
+            world.Party.CastRemainingForNavigation(member) > 0 &&
+            Vector3.Distance(DragonsongHelpers.Flat(member.Position), PrisonCenter) < PrisonRadius;
+        ai.Move(PrisonAt + 1.5f, () => All(waiting), arrivalTime: gatherBy,
+            useArrivalTime: CanFinishSuccor, castWindowEnd: _ => gatherBy);
         for (var wave = 0; wave < BrightwingWaves; wave++)
         {
             var w = wave;

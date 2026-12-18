@@ -143,7 +143,7 @@ namespace Moniqi.Control.Transport
                 var copy = new ControlCommand { runtimeId = snapshot.runtimeId, expectedGeneration = snapshot.generation,
                     action = command.action, dutyId = command.dutyId, phaseId = command.phaseId, seed = command.seed, strategy = command.strategy,
                     partyJobs = command.partyJobs?.ToArray(), dancePartnerSeat = command.dancePartnerSeat,
-                    roomOptions = command.roomOptions?.Copy(), practiceOptions = command.practiceOptions?.Copy(), enabled = command.enabled, speed = command.speed, role = command.role, playerAlias = command.playerAlias, playerJob=command.playerJob, playerLevel=command.playerLevel,
+                    roomOptions = command.roomOptions?.Copy(), practiceOptions = command.practiceOptions?.Copy(), limitBreakControl = command.limitBreakControl?.Copy(), enabled = command.enabled, speed = command.speed, role = command.role, playerAlias = command.playerAlias, playerJob=command.playerJob, playerLevel=command.playerLevel,
                     npc = npc == null ? null : new NpcSettings { id = npc.id, operation = npc.operation, enabled = npc.enabled, role = npc.role, presetId = npc.presetId,
                         classJob = npc.classJob, modelId = npc.modelId, x = npc.x, y = npc.y, z = npc.z, rotation = npc.rotation,
                         hp = npc.hp, targetId = npc.targetId, actionId = npc.actionId } };
@@ -307,7 +307,7 @@ namespace Moniqi.Control.Transport
                     {
                         var uncertain = connection.InFlight != null || receipts.Any(r => r.status == "queued" || r.status == "executing");
                         var reason = !connection.HandshakeCompleted
-                            ? "未能连接游戏内模拟器。请检查游戏、卫月和 Moniqi 插件是否已加载。"
+                            ? "未能连接游戏内模拟器。请检查游戏、卫月和塔塔露帮手插件是否已加载。"
                             : "与游戏内模拟器的连接已中断，请检查连接后重连。";
                         if (uncertain) reason += " 已发送命令的结果尚未确认，重连后只查询回执，不会重复执行。";
                         CloseCurrent(reason); state = "error";

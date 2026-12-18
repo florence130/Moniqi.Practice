@@ -30,12 +30,18 @@ public static class FruConstants
     {
         // Territory 1238's resting weather, also observed on entry from the inn.
         public const byte Fatebreaker = 2;
+        // Dense arena fog weather in genv_n4gw.envb (Entry[2]) keeping obset_n4gw_bg1_1 active during Utopian Sky.
+        public const byte UtopianFog = 4;
         public const byte Usurper = 35;
         public const byte Oracle = 105;
         // Ultimate Relativity and Crystallize Time, while time is stopped.
         public const byte TimeStop = 106;
         // n4gw's combat background uses bg6_1; weather 1 enables the victory scene.
         public const byte Pandora = 108;
+        // Void blackout during P2.5 -> P3 Junction and P4 -> P5 Fusion transitions.
+        public const byte VoidBlackout = 132;
+        public const byte IceFreeze = 141;
+        public const byte IceVeil = 142;
     }
 
     public static class BgmId
@@ -51,16 +57,34 @@ public static class FruConstants
     // ContentDirectorManagedSG 181. Packet flags: low16 = state, high16 = timeline mask.
     public static class MapEffect
     {
+        public const byte MirrorFirstSlot = 1;
+        public const uint MirrorShow = 0x00020001;
+        public const uint MirrorHide = 0x00080004;
+
         public const byte P2Platform = 23;
         public const uint P2PlatformReveal = 0x00020001;
+        public const uint P2PlatformHide = 0x00400020;
+        public const byte GaiaIceAura = 24;
+        public const byte IceCenterPiece = 25;
+        public const uint IceShow = 0x00020001;
+        public const uint IceAuraEnd = 0x00080004;
+        public const uint IcePieceBreak = 0x00080004;
+        public const uint IcePieceEnd = 0x00100004;
         // The P3/P4 stage controller.
         public const byte OracleStage = 40;
+        public const uint OracleStageReveal = 0x00020001;
+        public const uint OracleStageHide = 0x00080004;
+        public const uint OracleStageApocalypse = 0x01000080;
+        public const uint OracleStageAfterApocalypse = 0x02000001;
         // UNVERIFIED what it draws: shown through P3, switched for Apocalypse.
         public const byte OracleFloor = 41;
+        public const uint OracleFloorReveal = 0x00020001;
+        public const uint OracleFloorHide = 0x00400004;
         public const uint OracleFloorApocalypse = 0x00200010;
         public const uint OracleFloorAfterApocalypse = 0x00080001;
         public const byte PandoraArena = 47;
         // CN SGB timeline order: crystal_hide / crystal_hide2_a and monitor_on / monitor_on_a.
+        public const uint FragmentReveal = 0x00020001;
         public const uint FragmentFusionFade = 0x00100004;
         public const uint PandoraMonitorReveal = 0x00020001;
 
@@ -148,6 +172,9 @@ public static class FruConstants
         public const uint Ryne = 9829;
         public const uint Gaia = 9830;
         public const uint Usurper = 12809;
+        public const uint CrystalOfLight = 13555;
+        public const uint CrystalOfDarkness = 13556;
+        public const uint IceVeil = 9358;
         public const uint RyneAndGaia = 13699;
         public const uint UsurperAndOracle = 13700;
         public const uint HolyLight = 9318;
@@ -450,11 +477,18 @@ public static class FruConstants
         // mon_sp/show/mon_sp006, mon_sp/hide/mon_sp008, mon_sp/hide/mon_sp009.
         public const ushort MirrorShow = 4566;
         public const ushort MirrorHide = 4580;
+        public const ushort UsurperShow = 4564;
         public const ushort UsurperHide = 4581;
+        public const ushort UsurperFusionHide = 4578;
+        public const ushort OracleFusionHide = 4573;
+        public const ushort PandoraFusionShow = 4561; // m0914/show/mon_sp001, including the fusion camera.
         public const ushort OracleHide = 4576;
         public const ushort OracleShow = 4564;
         // Played by the Visions as Darklit Dragonsong goes off; what they show is UNVERIFIED.
         public const ushort GaiaDarklit = 3207;
+        // Gaia's d1041 timelines include the accompanying sound and actor effects.
+        public const ushort GaiaArrival = 3206;
+        public const ushort GaiaTimeMagic = 7654;
         public const ushort RyneDarklit = 11415;
     }
 }

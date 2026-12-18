@@ -147,6 +147,23 @@ public sealed class InstanceSession
         TeleportPlayerToSpawn();
     }
 
+    // Waiting at a chosen checkpoint must also reposition a player who died inside
+    // the arena. Do not leave Fatebreaker in a later Eden practice arena.
+    internal void PrepareOpening(IPhase phase)
+    {
+        if (Zone.EntrancePhase == phase) ShowEntranceEnemy();
+        else
+        {
+            entranceEnemy?.Despawn();
+            entranceEnemy = null;
+        }
+        ApplyPhase(phase);
+        phase.PrepareArena(world);
+        playerPlaced = true;
+        TeleportPlayerToSpawn();
+        if (Zone.FaceArenaOnFirstStart) Natives.Zone.InitializeArenaView(Zone.Origin);
+    }
+
     private void TeleportPlayerToSpawn() => world.Party.Player?.SetPosition(playerSpawnLocal);
 
     // True when the player was below FallFloor and has been put back at the centre, with

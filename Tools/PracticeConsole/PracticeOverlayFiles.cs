@@ -15,6 +15,7 @@ namespace Moniqi.Desktop
             "MopiMopi", "Ikegami", "Ember", "Amethyst", "Skyline", "ZeffUI", LocalMeterFiles.Simple, LocalMeterFiles.Xephero, LocalMeterFiles.Rdmty
         };
         internal static bool Modern(string key) => key == "Ember" || key == "Skyline" || key == "ZeffUI" || LocalMeterFiles.IsLocal(key);
+        internal static bool StringIsActive(string key) => key == "MopiMopi2" || key == "MopiMopi" || key == "Amethyst" || key == "kagerou";
         internal static string BroadcastStyle(string styleUrl)
         {
             switch ((styleUrl ?? "").Trim().ToLowerInvariant())

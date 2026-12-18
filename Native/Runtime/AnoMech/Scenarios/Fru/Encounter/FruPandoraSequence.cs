@@ -11,6 +11,7 @@ using AnoMech.Scenarios.Fru.P5FulgentBlade;
 using AnoMech.Scenarios.Fru.P5ParadiseRegained;
 using static AnoMech.Core.EnemyActions.EnemyActionEffects;
 using static AnoMech.Scenarios.Fru.FruConstants;
+using static AnoMech.Scenarios.Fru.P5ParadiseRegained.FruP5ParadiseRegainedState;
 
 namespace AnoMech.Scenarios.Fru.Encounter;
 
@@ -40,6 +41,15 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
     private FruP5FulgentBladeScenario? blades;
     private FruP5ParadiseRegainedScenario? wings;
     private bool disposed;
+    private const float FirstWingsAt = 41.23f, SecondWingsAt = 158.52f;
+
+    internal static bool HealerCastFitsWings(float elapsed, float stationary)
+    {
+        var second = elapsed >= SecondWingsAt;
+        var at = elapsed - (second ? SecondWingsAt : FirstWingsAt);
+        var setup = LineSetupAt(EncounterLineShift(second));
+        return at >= setup || at + stationary <= (at < SecondWingMoveAt ? SecondWingMoveAt : setup);
+    }
 
     internal FruPandoraSequence(SimWorld world, SimEnemy pandora, FruEncounterRules rules, int? ai, Func<SimCharacter?>? provokedTarget = null)
     {
@@ -61,11 +71,11 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
 
         actors.At(.04f, () => Talk(36));
         actors.At(3.78f, FulgentBlade);
-        actors.At(41.23f, () => { Talk(35); ParadiseRegained(second: false); });
+        actors.At(FirstWingsAt, () => { Talk(35); ParadiseRegained(second: false); });
         actors.At(100.29f, PandorasBox);
         actors.At(116.96f, FulgentBlade);
         actors.At(116.96f + 26.35f, () => Talk(37));
-        actors.At(158.52f, () => ParadiseRegained(second: true));
+        actors.At(SecondWingsAt, () => ParadiseRegained(second: true));
         actors.At(207.77f, FulgentBlade);
         actors.At(207.77f + 26.35f, () => FruZone.BattleTalk(world, 45, GaiaBattleTalk));
         actors.At(207.77f + 31.35f, () => FruZone.BattleTalk(world, 46, RyneBattleTalk));
@@ -97,14 +107,7 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
     {
         if (original?.IsCurrent != true || disposed) return;
         var holder = provokedTarget?.Invoke();
-        var meter = world.SimEvents.Meter;
-        // The fixed party has no general enmity table. Outside its tanks and last Provoke,
-        // rank remaining living seats by their damage in the current phase.
-        var targets = world.Party.FilledSlots().Where(slot => slot.member.IsAlive())
-            .OrderByDescending(slot => ReferenceEquals(slot.member, holder))
-            .ThenByDescending(slot => slot.role.IsTank())
-            .ThenByDescending(slot => meter.DamageForSeat((int)slot.role))
-            .ThenBy(slot => slot.role).Take(2).OrderBy(slot => slot.role).ToArray();
+        var targets = PartyEnmity.Ordered(world, holder).Take(2).OrderBy(slot => slot.role).ToArray();
         foreach (var (_, member) in targets)
         {
             var helper = actors.Helper(pandora.Placement(), BNpcNameId.Pandora);

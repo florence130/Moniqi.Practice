@@ -39,6 +39,7 @@ public sealed partial class CombatJobModelBridge
         applyingPercentBarriers=true;
         try
         {
+            ApplyWarriorBarriers();
             foreach(var (origin,pending) in percentInputs.ToArray())
             {
                 var resource=snapshot.GetProperty("resources").EnumerateArray().FirstOrDefault(r=>r.GetProperty("key").GetString()==pending.Rule.Resource);
@@ -77,7 +78,7 @@ public sealed partial class CombatJobModelBridge
                     transport.TryRead(source,out var actor,out _);
                     var native=localPlayer&&nativeSequences.TryGetValue(origin,out var request)?request:(ushort)0;
                     issued=true;
-                    response=transport.Emit(source,new(pending.Rule.Action,ActionType.Action,0,(ushort)pending.Rule.Action,0,0,actor!.Rotation,actor.Position,
+                    response=EmitInputEffect(origin, source,new(pending.Rule.Action,ActionType.Action,0,(ushort)pending.Rule.Action,0,0,actor!.Rotation,actor.Position,
                         AnimationTarget:new GameObjectId{Id=source.GameObjectId},
                         Targets:pending.Targets.Select(token=>new ActionEffectTarget(new GameObjectId{Id=token.GameObjectId},[ActionEffectEntry.ActionMarker(pending.Rule.Action)])).ToArray(),SourceSequence:native));
                     if(response==0)throw new InvalidOperationException("Source percent barrier release was not emitted.");

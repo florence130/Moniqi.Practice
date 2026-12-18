@@ -52,8 +52,8 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSourceHealingMagi
         if (!float.IsFinite(remaining) || remaining > 0) return false;
         // An owned status can reach zero in the client one frame before its logical timer retires.
         // The shorter timer ends the bonus. The caller has already checked its source and recipient.
-        return remaining == 0 && float.IsFinite(nativeSeconds) && float.IsFinite(logicalSeconds) && EdenPartyBarriers ||
-            AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true };
+        return remaining == 0 && float.IsFinite(nativeSeconds) && float.IsFinite(logicalSeconds) && UsesLevel100Rules ||
+            world.Numbers?.OwnsHealingStatusExpiry == true;
     }
 
     public IReadOnlyList<string> ReadSourceHealingMagic(CombatActorToken source)

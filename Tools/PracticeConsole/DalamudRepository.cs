@@ -14,10 +14,10 @@ namespace Moniqi.Desktop
 
         internal static bool Configure(string profile, string version, string repository, bool write)
         {
-            var manifest = Path.Combine(profile, "installedPlugins", "Moniqi.Practice", version, "Moniqi.Practice.json");
+            var manifest = Path.Combine(profile, "installedPlugins", "tataruhelper", version, "tataruhelper.json");
             if (!File.Exists(manifest)) return false;
             var sourceReady = Edit(manifest, write, root => {
-                if ((string)root.Element("InternalName") != "Moniqi.Practice" || (string)root.Element("AssemblyVersion") != version)
+                if ((string)root.Element("InternalName") != "tataruhelper" || (string)root.Element("AssemblyVersion") != version)
                     throw new InvalidDataException("练习插件清单与安装版本不匹配。");
                 if ((string)root.Element("InstalledFromUrl") == repository) return false;
                 var source = new XElement("InstalledFromUrl", repository);

@@ -1119,6 +1119,12 @@ public sealed class RelayServer : IAsyncDisposable
     {
         if (rooms.Route(sessionCode, sender) is not (var isFromHost, var targets)) return 0;
 
+        if (isFromHost && type == WebSocketMessageType.Text && RelayWire.SeatDestination(bytes) is { } owner)
+        {
+            targets.RemoveAll(peer => peer.PeerId != owner);
+            if (targets.Count == 0) return 0;
+        }
+
         // Prefix identifying the ORIGINAL sender (see RelayWire.Envelope): host flag, the
         // relay-assigned connection id, the authenticated identity, and whether the body is
         // compressed. All of it is written here, never taken from the client, which is what makes

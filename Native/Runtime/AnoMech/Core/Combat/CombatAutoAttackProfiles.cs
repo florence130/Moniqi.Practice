@@ -71,8 +71,20 @@ public static class CombatAutoAttackProfiles
         if (!NpcCombatPresets.TryGet(preset.JobId, out var plain) || plain == null ||
             CombatConfiguredPartyAttributes.ComposeNpc(plain, jobs).Profile != preset.Profile)
             throw new InvalidOperationException("Weapon settlement requires the configured job's reviewed preset.");
+        return BenchmarkWeaponFrame(preset, plain, CombatConfiguredPartyAttributes.Bonus(jobs));
+    }
+
+    internal static CombatAttributeSnapshot PracticeWeaponFrame(NpcCombatPreset preset)
+    {
+        if (!NpcCombatPresets.TryGet(preset.JobId, out var plain) || plain != preset)
+            throw new InvalidOperationException("Solo practice requires the original level 90 preset.");
+        return BenchmarkWeaponFrame(preset, preset, 0);
+    }
+
+    private static CombatAttributeSnapshot BenchmarkWeaponFrame(NpcCombatPreset preset, NpcCombatPreset plain, int partyBonus)
+    {
         var attributes = CombatAttributeProfile.Compose(benchmarkEquipment.Value[preset.JobId] with
-            { PartyBonusPercent = CombatConfiguredPartyAttributes.Bonus(jobs) });
+            { PartyBonusPercent = partyBonus });
         if ((attributes.Numeric with { Source = preset.Profile.Source }) != preset.Profile ||
             (attributes.HitAttributes with { CriticalHit = plain.CriticalHit, DirectHit = plain.DirectHit }) != new CombatHitAttributes(preset.CriticalHit, preset.DirectHit, preset.Profile.Determination, preset.SkillSpeed, preset.SpellSpeed) ||
             Find(preset.JobId) is not { } weapon || weapon.DelayMilliseconds != attributes.Weapon.DelayMilliseconds || weapon.PhysicalDamage != attributes.Weapon.PhysicalDamage)

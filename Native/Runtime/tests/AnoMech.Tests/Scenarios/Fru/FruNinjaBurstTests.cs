@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using System.Linq;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
+using AnoMech.Scenarios.Fru;
+using AnoMech.Scenarios.Fru.Encounter;
+using Plans = AnoMech.Scenarios.Fru.Encounter.FruPartyCombat.NinjaPlans;
+
+namespace AnoMech.Tests;
+
+public sealed class FruNinjaBurstTests
+{
+    private const PartyRole Ninja = PartyRole.MeleeDpsA;
+
+    [Test]
+    public void MachinistPartyUsesOneDexterityDoseBeforeNinjaSigns()
+    {
+        var plan = Plans.Opening;
+        Assert.That(plan.Select(r => r.TimeMs), Is.Ordered);
+        var dose = plan.Single(r => r.Seat == Ninja && r.MedicineItem != 0);
+        Assert.That(dose.MedicineItem, Is.EqualTo(49235u));
+        var signs = plan.Where(r => r.Seat == Ninja && r.Action != 0).ToArray();
+        Assert.That(signs.Select(r => r.Action), Is.EqualTo(new uint[] { 2259, 18806, 18807 }));
+        Assert.That(signs.First().TimeMs - dose.TimeMs, Is.GreaterThan(1100));
+        Assert.That(plan.Where(r => r.Seat != Ninja && r.MedicineItem != 0).Select(r => r.TimeMs),
+            Is.EqualTo(new[] { 13600, 14000, 14200 }));
+    }
+
+    [Test]
+    public void OracleFinishesSuitonBeforeReturnWithoutMovingFeintLimitBreakOrOtherSeats()
+    {
+        var recorded = FruPartyProfile.Instance.Inputs(EdenPhase.Oracle);
+        var plan = Plans.Oracle;
+        Assert.That(plan.Select(r => r.TimeMs), Is.Ordered);
+        static bool Unchanged(FruPartyProfile.Input r) => r.Seat != Ninja || r.TimeMs is < 54895 or > 58541;
+        Assert.That(plan.Where(Unchanged), Is.EqualTo(recorded.Where(Unchanged)));
+        var chain = plan.Where(r => r.Seat == Ninja && r.TimeMs is >= 54895 and <= 58541).ToArray();
+        Assert.That(chain.Select(r => r.Action), Is.EqualTo(new uint[] { 2259, 18806, 18807, 2271, 2240 }));
+        int suiton = chain.Single(r => r.Action == 2271).TimeMs;
+        Assert.That(suiton + 1500, Is.LessThan(59170));
+        Assert.That(plan.First(r => r.Seat == Ninja && r.TimeMs > suiton && r.Action == 36958).TimeMs - suiton,
+            Is.LessThan(20000));
+    }
+
+    [Test]
+    public void BunshinHasNinkiAndRetryRoomForBothOracleUses()
+    {
+        var uses = Plans.Oracle.Where(r => r.Seat == Ninja && r.Action == 16493).ToArray();
+        Assert.That(uses, Has.Length.EqualTo(2));
+        Assert.That(Plans.ReserveForBunshin(EdenPhase.Oracle, 7866), Is.True);
+        Assert.That(Plans.ReserveForBunshin(EdenPhase.Oracle, 32174), Is.False);
+        Assert.That(Plans.ReserveForBunshin(EdenPhase.Both, 77177), Is.False);
+        Assert.That(Plans.ReserveForBunshin(EdenPhase.Both, 155000), Is.True);
+        Assert.That(Plans.ReserveForBunshin(EdenPhase.Pandora, 155000), Is.False);
+        int latest = uses[0].TimeMs + Plans.OracleRetry(16493, 2500);
+        Assert.That(latest, Is.GreaterThan(uses[0].TimeMs + 2500));
+        Assert.That(latest + 90000, Is.LessThanOrEqualTo(uses[1].TimeMs + Plans.OracleRetry(16493, 2500)));
+        var phantom = Plans.Oracle.First(r => r.Seat == Ninja && r.Action == 25774);
+        Assert.That(latest + 2100, Is.LessThan(phantom.TimeMs + Plans.OracleRetry(25774, 2500)));
+        Assert.That(Plans.OracleRetry(7549, 2500), Is.EqualTo(2500));
+    }
+
+    [Test]
+    public void JointReturnUsesOnlyOneMinuteCooldownsWithTimeToRecoverBeforePandora()
+    {
+        var recorded = FruPartyProfile.Instance.Inputs(EdenPhase.Both);
+        var plan = Plans.Joint;
+        Assert.That(plan.Select(r => r.TimeMs), Is.Ordered);
+        Assert.That(plan.Where(r => r.TimeMs >= Plans.ReturnMs && r.Seat != Ninja),
+            Is.EqualTo(recorded.Where(r => r.TimeMs >= Plans.ReturnMs && r.Seat != Ninja)));
+        Assert.That(plan.Where(r => r.Seat == Ninja && r.TimeMs < Plans.ReturnMs),
+            Is.EqualTo(recorded.Where(r => r.Seat == Ninja && r.TimeMs < Plans.ReturnMs)));
+        var tail = plan.Where(r => r.Seat == Ninja && r.TimeMs >= Plans.ReturnMs).ToArray();
+        Assert.That(tail.Any(r => r.Action is 36957 or 7403 or 16493 or 36960 || r.MedicineItem != 0), Is.False);
+        foreach (uint id in new uint[] { 36958, 2264, 3566 })
+        {
+            int previous = recorded.Last(r => r.Seat == Ninja && r.Action == id && r.TimeMs < Plans.ReturnMs).TimeMs;
+            Assert.That(tail.Single(r => r.Action == id).TimeMs - previous, Is.GreaterThanOrEqualTo(60000));
+        }
+        Assert.That(FruJointSequence.PandoraCombatAt, Is.GreaterThan(60f));
+    }
+
+    private sealed class ReturnArena : IScenario, IFruPartyCombatEncounter
+    {
+        public string Name => "Ninja joint return";
+        public IPhase Phase => FruZone.P4;
+        public bool CanComplete => false;
+        public IReadOnlyList<IScenarioAi> AiStrats => [];
+        public EdenPhase CombatPhase => EdenPhase.Both;
+        public SimEnemy Survivor = null!;
+        public bool Hidden = true;
+        public IReadOnlyList<SimEnemy> DamageTargets => Hidden ? [] : [Survivor];
+
+        public void Run(SimWorld world, int? selectedAi)
+        {
+            world.SetDamageContext("ninja-joint-return");
+            Survivor = world.SpawnEnemy(new((uint)EdenActor.JointOracle, NameId: FruConstants.BNpcNameId.Oracle,
+                Level: 100, Targetable: true, MaxHealth: FruEncounterRules.Maximum(EdenActor.JointOracle)))!;
+        }
+
+        public bool CanApplyPartyDamage(SimWorld world, SimCharacter source, SimEnemy target, uint actionId, DamageEventContext context) =>
+            !Hidden && context == world.DamageContext && ReferenceEquals(target, Survivor) && world.Party.AllMembers().Contains(source);
+    }
+
+    [Test]
+    public void DelayedReturnWaitsForLiveOriginalAndEarnsRaijuOnTheSurvivor()
+    {
+        var fake = FakeGame.Install();
+        fake.BattleCharas.Player.ClassJob = 31;
+        fake.BattleCharas.Player.Level = 100;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var arena = new ReturnArena();
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        game.StartScenario(new(arena, FruRecordedParty.Create(31), null, 0, 1079));
+        fake.Frame(.04f, game.Tick);
+        var party = FruPartyCombat.Of(game)!;
+        var ninja = game.World.Party.Get(Ninja)!;
+        ninja.SetPosition(arena.Survivor.Position);
+        var accepted = new List<uint>();
+        var landed = new List<uint>();
+        party.ObserveRecordedInput = (input, _, used) =>
+        {
+            if (used && input.Seat == Ninja) accepted.Add(input.Action);
+        };
+        party.ObserveSettlement = hit =>
+        {
+            if (hit.SourceEntityId == ninja.EntityId && hit.TargetEntityId == arena.Survivor.EntityId && hit.HealthBefore > hit.HealthAfter)
+                landed.Add(hit.ActionId);
+        };
+        game.Events.Advance(148.8f);
+        fake.Frame(.04f, game.Tick);
+        Assert.That(accepted, Is.Empty);
+        arena.Hidden = false;
+        for (int i = 0; i < 360; ++i) fake.Frame(.04f, game.Tick);
+        Assert.That(accepted.Where(id => id is 2271 or 36958 or 2264 or 16492 or 3566 or 2267),
+            Is.EqualTo(new uint[] { 2271, 36958, 2264, 16492, 3566, 2267 }));
+        foreach (uint id in new uint[] { 2271, 36958, 16492, 2267, 25778 })
+            Assert.That(landed, Does.Contain(id));
+    }
+}

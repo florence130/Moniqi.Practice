@@ -13,18 +13,54 @@ public sealed partial class CombatJobModelBridge
 {
     public string? CompositeHealingReason{get;private set;}
     public CombatShieldCopyAssessment? ShieldCopyAssessment{get;private set;}
+    private (CombatShieldTransferRule Rule,CombatActorToken Target,Guid Original,string Origin)? pendingShieldCopy;
     private void AssessShieldCopy(uint action,CombatActorToken target)
     {
-        if(target==source||!CombatComboHealingRules.Embedded.Transfers.Any(r=>r.Action==action))return;
+        if(job!="GNB"||CombatComboHealingRules.Embedded.Transfers.SingleOrDefault(r=>r.Action==action) is not {} rule)return;
+        pendingShieldCopy=null;
+        if(target==source){ShieldCopyAssessment=null;return;}
         ShieldCopyAssessment=transport is ICombatShieldCopyAssessmentTransport copy?copy.AssessShieldCopy(source,target,action,profile.Level):
             new("unsupported","Native exact source-instance assessment is unavailable.",null,null,null);
         BarrierReason=ShieldCopyAssessment.Reason;
+        if(ShieldCopyAssessment is not {State:"ready",OriginalBarrierExecution:Guid original})return;
+        // ReleaseStatusInput runs after completion and just before the native response. Only
+        // bind an unambiguous accepted input that has not already issued its response.
+        var candidates=inputActions.Where(pair=>pair.Value==rule.ActionKey&&sequences.TryGetValue(pair.Key,out var input)&&input.Accepted&&
+            !pendingInputs.Contains(pair.Key)&&!cancelledInputs.Contains(pair.Key)&&!nativeInputGlobals.ContainsKey(pair.Key)&&
+            (action==25758
+                ? conditionalInputs.TryGetValue(pair.Key,out var pending)&&pending.Rule.ActionId==action&&pending.Target==target
+                : friendlySequences.TryGetValue(pair.Key,out var recipients)&&recipients.Length==1&&recipients[0]==target))
+            .Select(pair=>pair.Key).Take(2).ToArray();
+        if(candidates.Length==1)pendingShieldCopy=(rule,target,original,candidates[0]);
+        else ShieldCopyAssessment=ShieldCopyAssessment with {State="rejected",Reason="No unique completed shield copy input."};
+    }
+    private void ApplyConfirmedShieldCopy()
+    {
+        if(pendingShieldCopy is not {} pending||transport is not ICombatShieldCopyAssessmentTransport copy)return;
+        var origin=pending.Origin;
+        if(!confirmedInputs.Contains(origin)||!nativeInputGlobals.ContainsKey(origin)||cancelledInputs.Contains(origin))return;
+        // GNB refreshBuff queues a separate zero-delay event, so its resource can lack grant metadata.
+        // Stone must actually be active. Corundum must have attached this input's conditional effect.
+        if(pending.Rule.Action==25758)
+        {
+            if(!conditionalBindings.Values.Any(b=>b.Origin==origin&&b.Rule.ActionId==pending.Rule.Action&&b.Target==pending.Target))return;
+        }
+        else if(!snapshot.GetProperty("resources").EnumerateArray().Any(r=>r.GetProperty("key").ValueEquals(pending.Rule.ActionKey)&&
+            r.GetProperty("enabled").GetBoolean()&&r.GetProperty("value").GetDecimal()>0&&
+            r.GetProperty("remaining") is {ValueKind:JsonValueKind.Number} timer&&timer.GetDouble()>0))return;
+        pendingShieldCopy=null;
+        ShieldCopyAssessment=copy.CommitShieldCopy(source,pending.Target,pending.Rule.Action,profile.Level,pending.Original);
+        BarrierReason=ShieldCopyAssessment.Reason;
+        if(ShieldCopyAssessment.State=="registered")AppliedBarriers++;
+        else RejectedBarriers++;
     }
     private bool ApplyComboHealing(JsonElement emitted)
     {
         var potency=emitted.GetProperty("args")[0];var attached=potency.GetProperty("comboHealing");
         var action=potency.GetProperty("actionId").GetUInt32();var origin=Origin(emitted)??throw new InvalidOperationException("Composite input lost its sequence.");
-        if(releasedSequences.Contains(origin))return false;
+        // Release acknowledges input. Only a confirmed impact can retire the composite payload.
+        var impactOnly = presentedActions.TryGetValue((origin, action), out var sequence) && transport is ICombatPeriodicTransport;
+        if (confirmedInputs.Contains(origin) || releasedSequences.Contains(origin) && !impactOnly) return false;
         var rule=CombatComboHealingRules.Embedded.Find(job,action,profile.Level);
         if(rule==null||attached.GetProperty("profile").GetString()!=CombatComboHealingRules.Profile||
             attached.GetProperty("base").GetInt32()!=rule.HealingPotency||attached.GetProperty("trigger").GetString()!=rule.Trigger||
@@ -39,8 +75,8 @@ public sealed partial class CombatJobModelBridge
         var numericProfile=NumericProfileAt(potency,out var primaryPercent);
         var configuredTank = job is "WAR" or "PLD" && NumericProfileId == CombatHitSettlement.Level90 &&
             profile.Source.StartsWith(CombatConfiguredPartyAttributes.NpcContract90 + ";", StringComparison.Ordinal);
-        var recordedEdenTank = EdenRecordedParty100 && NumericProfileId == CombatHitSettlement.Level100 && job is ("PLD" or "DRK");
-        var settleDirectHit = configuredTank || recordedEdenTank;
+        var level100Tank = UsesLevel100JobRules && NumericProfileId == CombatHitSettlement.Level100 && job is ("PLD" or "DRK");
+        var settleDirectHit = configuredTank || level100Tank;
         var directInputs = settleDirectHit ? DirectHitInputs(potency, false, false, false, false, false) : null;
         var damage=DirectCombatCalculator.Calculate(new(damageFormula,damageBase,numericProfile));
         var healingBase=attached.GetProperty("base").GetInt32();var healing=CombatSourceHealingCalculator.Calculate(healingBase,numericProfile);
@@ -50,9 +86,12 @@ public sealed partial class CombatJobModelBridge
         var selected=new List<(CombatActorToken Target,CombatActorState Actor,CombatDamageAdmissionQuote Admission,uint Amount,CombatHitResult? Hit)>();
         foreach(var entry in damageEntries)
         {
-            if(!enemies.TryGetValue(entry.GetProperty("target").GetInt32(),out var target))throw new InvalidOperationException("Composite recovery lost its original hostile identity.");
+            var index = entry.GetProperty("target").GetInt32();
+            var frozen = directTargetSnapshots.GetValueOrDefault(origin);
+            var target = frozen != null ? frozen.Targets.GetValueOrDefault(index) : enemies.GetValueOrDefault(index);
+            if (target == null) { CancelledTargets++; continue; }
             if(!transport.TryRead(target,out var enemy,out _)||enemy is not{Alive:true,Targetable:true,Hostile:true}||
-                System.Numerics.Vector3.Distance(actor.Position,enemy.Position)>native.EffectiveRange+actor.HitboxRadius+enemy.HitboxRadius)
+                frozen is not { Confirmed: true } && System.Numerics.Vector3.Distance(actor.Position,enemy.Position)>native.EffectiveRange+actor.HitboxRadius+enemy.HitboxRadius)
             {CancelledTargets++;continue;}
             var admission = CombatDamageAdmission.Quote(transport, source, target, action, CombatDamageCategory.Direct);
             CombatHitResult? hit = null;
@@ -84,11 +123,11 @@ public sealed partial class CombatJobModelBridge
                 [WithHitFlags(ActionEffectEntry.Damage(s.Actor.PracticeProtected?0:s.Amount,native.AttackType),s.Hit),ActionEffectEntry.ActionMarker(action,ComboContinuation(emitted))])).ToList();
         if(heal)targets.Add(new(new GameObjectId{Id=source.GameObjectId},[ActionEffectEntry.Healing(healingAmount)]));
         var weaponHits=new List<(CombatResolutionResult Receipt,CombatActorToken Target)>();
-        uint sequence=0;
+
         try
         {
             releasedSequences.Add(origin);
-            sequence=transport.Emit(source,new(action,ActionType.Action,0,(ushort)action,0,0,actor.Rotation,actor.Position,
+            if (!impactOnly) sequence=EmitInputEffect(origin, source,new(action,ActionType.Action,0,(ushort)action,0,0,actor.Rotation,actor.Position,
                 AnimationTarget:targets[0].Id,Targets:targets,SourceSequence:localPlayer&&nativeSequences.TryGetValue(origin,out var input)?input:(ushort)0));
             if(sequence==0)throw new InvalidOperationException("Composite input emitted no native response.");
             for(byte index=0;index<selected.Count;index++)
@@ -98,7 +137,9 @@ public sealed partial class CombatJobModelBridge
                 var damageDelta=permitted?CombatDamageAdmission.Apply(transport,item.Admission,item.Amount,damageExecution):0;
                 var expectedDamage=!permitted?0:BoundedSourceDamage(item.Actor,item.Amount);var enemyAfter=item.Actor.Health-expectedDamage;
                 if(damageDelta!=expectedDamage)throw new InvalidOperationException("Composite damage delta differs from its native receipt.");
-                transport.Confirm(item.Target,sequence,index,enemyAfter);
+                if (!impactOnly) transport.Confirm(item.Target,sequence,index,enemyAfter);
+                else if (permitted && !item.Actor.PracticeProtected)
+                    ((ICombatPeriodicTransport)transport).PresentDirectDamage(source, item.Target, action, item.Amount, item.Hit?.EffectFlags ?? 0);
                 if(!transport.TryRead(item.Target,out var afterDamage,out _)||afterDamage?.Health!=enemyAfter)throw new InvalidOperationException("Composite damage confirmation failed readback.");
                 var damageResult=new CombatResolutionResult(damageExecution,"applied","Original damage and derived self recovery share one native release.",
                     item.Amount,damageDelta,item.Actor.Health,enemyAfter,sequence,true,Revision,"source-composite-reference-unvalidated",false,action,source.EntityId,item.Target.EntityId);
@@ -113,7 +154,8 @@ public sealed partial class CombatJobModelBridge
             var healingDelta=transport.ApplyHealing(source,healingAmount);var expectedHealing=Math.Min(healingAmount,actor.MaxHealth-actor.Health);
             var healthAfter=actor.Health+expectedHealing;
             if(healingDelta!=expectedHealing)throw new InvalidOperationException("Composite healing delta differs from its native receipt.");
-            transport.Confirm(source,sequence,checked((byte)selected.Count),healthAfter);
+            if (!impactOnly) transport.Confirm(source,sequence,checked((byte)selected.Count),healthAfter);
+            else ((ICombatPeriodicTransport)transport).PresentPeriodicTick(source, healingAmount, true);
             if(!transport.TryRead(source,out var after,out _)||after?.Health!=healthAfter)throw new InvalidOperationException("Composite healing confirmation failed readback.");
             var result=new CombatResolutionResult(execution,"applied","Derived self healing confirmed with the source-frozen critical result.",
                 healingAmount,healingDelta,actor.Health,healthAfter,sequence,true,Revision,"source-composite-reference-unvalidated",false,action,source.EntityId,source.EntityId,

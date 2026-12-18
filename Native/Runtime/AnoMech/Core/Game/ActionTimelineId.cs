@@ -4,6 +4,7 @@ namespace AnoMech.Core.Game;
 // per model (TOP's left arm unit takes the 2s, Garuda warps out with WarpStart2).
 public static class ActionTimelineId
 {
+    public const ushort Revive = 77;        // normal/revive (motion, light and sound)
     public const ushort WarpStart = 7737;   // warp/warp_start
     public const ushort WarpStart2 = 7738;  // warp/warp_start2
     public const ushort WarpEnd = 7747;     // warp/warp_end

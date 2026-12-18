@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System;
 using System.Collections.Generic;
 using AnoMech.Core.Game.Party;
@@ -11,7 +12,7 @@ namespace AnoMech.Core.Game;
 
 // High-level orchestrator: owns the World, holds the scenario catalog, and routes UI calls to
 // the current InstanceSession (the zone stay) and ScenarioSession (the run inside it).
-public sealed class Game : IDisposable
+public sealed partial class Game : IDisposable
 {
     public EventScheduler Events { get; } = new();
     public SimWorld World { get; }  
@@ -74,8 +75,14 @@ public sealed class Game : IDisposable
     private bool resetDuringEntry;
     private bool disposed;
     internal bool ZoneReady => instance is { IsInitialized: true } stay && Natives.Zone.IsReady(stay.Zone.TerritoryId);
-    private Scenarios.Fru.Encounter.FruPartyCombat? edenParty;
-    internal Scenarios.Fru.Encounter.FruPartyCombat? EdenParty => edenParty;
+    internal CombatParty100? PartyCombat { get; private set; }
+    internal bool AttachPeerPartyCombat(CombatParty100 party)
+    {
+        if (instance?.Mode != SessionMode.Peer || run is not { Ended: false } || PartyCombat != null) return false;
+        PartyCombat = party;
+        return true;
+    }
+
     private ScenarioSession? run;
     private ScenarioSession? endedRun;
     private readonly IUserActions userActionSource;
@@ -135,6 +142,10 @@ public sealed class Game : IDisposable
     public void StartScenario(RunScenarioParams p, Action<string?>? resolved = null)
         => DeferredForStay(() => StartScenarioNow(p), resolved);
 
+    internal void StartRoomScenario(RunScenarioParams p, Func<bool> current, Action<string?> resolved)
+        => DeferredForStay(() => current() ? StartScenarioNow(p) : "the original room pull ended",
+            error => { if (current()) resolved(error); });
+
     private const float PartySettleSeconds = 2f;
 
     // Zones in first unless already staying in the run's zone in `mode`; a stay entered in another
@@ -172,26 +183,33 @@ public sealed class Game : IDisposable
     // doppels are standing by the time the run talks to them. p.Seed must be set, and passed to
     // the StartScenario that follows: the run reseeds to the stream the party was seated from, and
     // its bots keep their ring spots.
-    public void PrepareRun(RunScenarioParams p, Action<string?>? resolved = null)
+    public void PrepareRun(RunScenarioParams p, Action<string?>? resolved = null, Func<bool>? current = null)
         => DeferredForStay(() =>
         {
+            if (current?.Invoke() == false) return "the original room pull ended";
             if (instance is null || instance.Zone != p.Scenario.Phase.Zone) return $"not in {p.Scenario.Phase.Zone.Name}";
             if (!ZoneReady) return $"{instance.Zone.Name} is still loading";
-            PrepareRunNow(p);
+            PrepareRunNow(p, manual: ManualPulls && Mode is SessionMode.Host or SessionMode.Peer);
             return null;
         }, resolved);
 
-    private void PrepareRunNow(RunScenarioParams p)
+    private void PrepareRunNow(RunScenarioParams p, bool manual = false)
     {
-        instance?.ApplyPhase(p.Scenario.Phase);
         var player = Natives.BattleCharas.LocalPlayer;
-        if (!player.Exists) return;
+        if (!player.Exists) throw new InvalidOperationException("No local player for party preparation.");
+        if (!manual) instance?.ApplyPhase(p.Scenario.Phase);
         World.Reseed(p.Seed!.Value);
         World.SeatParty(p.Party.Roster(player.ClassJob));
+        if (!manual) return;
+        instance!.PrepareOpening(p.Scenario.PreparationPhase);
+        Opening = new(p) { Ready = Mode == SessionMode.Local };
+        OpeningPrepared?.Invoke();
     }
 
     public void Reset() => Plugin.Framework.Run(() =>
     {
+        OwnerReset?.Invoke();
+        ForgetOpening();
         ResetRequested?.Invoke();
         if (instance is { IsInitialized: false }) resetDuringEntry = true;
         CancelStagedStart();
@@ -237,20 +255,33 @@ public sealed class Game : IDisposable
         if (!ZoneReady) return $"{instance.Zone.Name} is still loading";
         if (ScenarioSession.Create(World, instance, p, out var refusal) is not { } next) return refusal;
 
+        next.Interactive = Opening?.Parameters.Scenario == p.Scenario;
+        if (next.Interactive) ClearOpening();
+        else ForgetOpening();
         CancelStagedStart();
         EndRun();
         run = next;
         run.Settled += PublishLastRun;
         run.Finished += OnRunFinished;
         run.MechanicFailed += OnMechanicFailed;
-        RunStarting?.Invoke(p, instance.Mode == SessionMode.Local);
-        run.Start();
-        if (instance.Mode == SessionMode.Local && run.Scenario is Scenarios.Fru.Encounter.IFruPartyCombatEncounter encounter)
+        try
         {
-            var active = run;
-            edenParty = new(World, encounter, () => ReferenceEquals(run, active) && !active.Ended);
+            RunStarting?.Invoke(p, instance.Mode == SessionMode.Local);
+            run.Start();
+            if (instance.Mode is SessionMode.Local or SessionMode.Host && run.Scenario is ICombatEncounter100 encounter)
+            {
+                var active = run;
+                PartyCombat = encounter.CreateCombat(World, () => ReferenceEquals(run, active) && !active.Ended);
+            }
+            RunStarted?.Invoke(p, instance.Mode == SessionMode.Local);
         }
-        RunStarted?.Invoke(p, instance.Mode == SessionMode.Local);
+        catch when (next.Interactive)
+        {
+            // Never leave an empty timeline attached to an interactive session.
+            EndRun();
+            if (instance.Mode == SessionMode.Local) ReturnToLocalOpening();
+            throw;
+        }
         return null;
     }
     
@@ -260,8 +291,8 @@ public sealed class Game : IDisposable
         {
             ending.Settle(exited);
             ending.Settled -= PublishLastRun;
-            edenParty?.Dispose();
-            edenParty = null;
+            PartyCombat?.Dispose();
+            PartyCombat = null;
             run = null;
             lock (playerActionGate) playerActions.Clear();
             endedRun = ending;
@@ -280,6 +311,7 @@ public sealed class Game : IDisposable
 
     private void ExitInstance(string reason = "left the zone before it finished loading")
     {
+        ForgetOpening();
         if (instance is not { } stay) return;
         var resolved = entryResolved;
         entryResolved = null;
@@ -344,17 +376,26 @@ public sealed class Game : IDisposable
         instance?.Tick(deltaSeconds);
         if (instance?.CatchFall() == true && run is not null)
             World.Party.Player?.Die(SimCharacterDeathExtensions.Environment, "跌落场外");
+        if (Opening != null)
+        {
+            World.Tick(deltaSeconds);
+            TickOpening(deltaSeconds);
+            return;
+        }
         if (Paused)
         {
+            if (ReturnDue && Mode == SessionMode.Local) ReturnToLocalOpening();
             lock (playerActionGate) playerActions.Clear();
             return;
         }
         if (instance is { IsLoaded: true }) DispatchPlayerActions();
-        Events.Tick(deltaSeconds * EventTimeScale);
-        if (Status is SessionStatus.Running or SessionStatus.RunningWithMistake) edenParty?.Tick();
-        World.Tick(deltaSeconds * EventTimeScale);
-        run?.Tick(deltaSeconds * EventTimeScale);
+        var step = deltaSeconds * ClockRate;
+        Events.Tick(step);
+        if (Status is SessionStatus.Running or SessionStatus.RunningWithMistake) PartyCombat?.Tick();
+        World.Tick(step);
+        run?.Tick(step);
         if (World.SimEvents.Meter.Finished) run?.Settle();
+        if (ReturnDue && Mode == SessionMode.Local) ReturnToLocalOpening();
     }
 
     // Reports the death even in godmode, so the user learns what would have killed them; only the
@@ -397,6 +438,7 @@ public sealed class Game : IDisposable
     {
         if (disposed) return;
         disposed = true;
+        ForgetOpening();
         var resolved = entryResolved;
         entryResolved = null;
         var cancelled = stagedStart;
@@ -404,8 +446,8 @@ public sealed class Game : IDisposable
         userActionSource.Acted -= QueuePlayerAction;
         run?.Settle(exited: true);
         lock (playerActionGate) playerActions.Clear();
-        edenParty?.Dispose();
-        edenParty = null;
+        PartyCombat?.Dispose();
+        PartyCombat = null;
         run = null;
         Events.Clear();
         instance?.Dispose();

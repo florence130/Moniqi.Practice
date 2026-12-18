@@ -12,7 +12,7 @@ namespace AnoMech.Core.Combat;
 public static class CombatDsrTemperanceRules
 {
     public const string Profile90 = "cn-2026.10.06-dsr90-temperance-world-aura-v1";
-    internal const string Eden100 = "fru-100-temperance-v1";
+    internal const string Profile100 = "fru-100-temperance-v1";
     public const string TimingEvidence = "Simulation: world origin 0, period 3s. Retail refresh phase UNVERIFIED; source application .62s/duration20s and recipient TTL5s retained.";
     public const uint Action = 16536;
     public const ushort ProviderStatus = 1872, RecipientStatus = 1873;
@@ -81,7 +81,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatDsrTemperanceTran
         bool supported = (grant.Profile, grant.SourceLevel) switch
         {
             (CombatDsrTemperanceRules.Profile90, 90) => true,
-            (CombatDsrTemperanceRules.Eden100, 100) => EdenPartyBarriers,
+            (CombatDsrTemperanceRules.Profile100, 100) => UsesLevel100Rules,
             _ => false
         };
         if (!Ready || !IsFrameworkThread || !supported ||

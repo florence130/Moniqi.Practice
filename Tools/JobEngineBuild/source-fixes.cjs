@@ -55,6 +55,13 @@ function transform(file,input){
    'rscType: "SURECAST",\n        duration: (state) => (state as any).nativeRoleResistance?.Duration ?? 6.5,\n\t\tapplicationDelay: 0,','role-owned-surecast90-CN-six-seconds');
  }
  if(file.endsWith('/Game/GameState.ts')){
+  // One Iron Jaws node owns both bites. End only the effect that was replaced or expired.
+  edit('effectBuff.node.removeUnresolvedOvertimePotencies(kind, i);',
+   'effectBuff.node.removeUnresolvedOvertimePotencies(kind, i, effect);','bridge-dot-expiry-by-effect');
+  edit('removeBuff.node?.removeUnresolvedOvertimePotencies(kind, targetNumber);',
+   'removeBuff.node?.removeUnresolvedOvertimePotencies(kind, targetNumber, removeEffect);','bridge-dot-exclusion-by-effect');
+  edit('effectBuff.node.removeUnresolvedOvertimePotencies(kind, targetNumber);',
+   'effectBuff.node.removeUnresolvedOvertimePotencies(kind, targetNumber, effectName);','bridge-dot-refresh-by-effect');
   edit('Math.min(applicationDelay, -displayTime) + Debug.epsilon',
    '((this as any).nativeMonotonicAutoStart ? Math.max(0, Math.min(applicationDelay, -displayTime)) : Math.min(applicationDelay, -displayTime)) + Debug.epsilon','bridge-owned-auto-start-cannot-rewind-source-clock');
   edit('\t\tpotency.addModifiers(...this.jobSpecificAutoPotencyModifiers());',
@@ -83,6 +90,10 @@ function transform(file,input){
    'if (skill.aoeHeal) {\n            node.setHealTargetCount((node as any).nativeHealTargetCount ?? this.resources.get("PARTY_SIZE").availableAmount());\n        }\n\t\t// Process the remainder','bridge-preserves-explicit-friendly-roster');
  }
  if(file.endsWith('/Controller/Record.ts')){
+  edit('removeUnresolvedOvertimePotencies(kind: PotencyKind, targetNumber?: number) {',
+   'removeUnresolvedOvertimePotencies(kind: PotencyKind, targetNumber?: number, effect?: ResourceKey) {','bridge-periodic-cleanup-effect-parameter');
+  edit('potencyMap.forEach((pArr) => {',
+   'potencyMap.forEach((pArr, key) => {\n\t\t\tif (effect !== undefined && key !== effect) return;','bridge-periodic-preserve-sibling-effects');
   edit('addPotency(p: Potency) {','addPotency(p: Potency) {\n        (p as any).nativeOrigin=(this as any).nativeSequence;\n        controller.nativePotency?.(p);','bridge-tags-damage-origin');
   edit('addHealingPotency(p: Potency) {','addHealingPotency(p: Potency) {\n        (p as any).nativeOrigin=(this as any).nativeSequence;\n        controller.nativePotency?.(p);','bridge-tags-healing-origin');
   edit('addOverTimePotency(p: Potency, r: ResourceKey, kind: PotencyKind) {','addOverTimePotency(p: Potency, r: ResourceKey, kind: PotencyKind) {\n        (p as any).nativeOrigin=(this as any).nativeSequence;\n        (p as any).nativeOverTime=r;\n        controller.nativePotency?.(p);','bridge-tags-periodic-origin');
@@ -136,6 +147,16 @@ function transform(file,input){
  if(file.endsWith('/Data/Shared/LimitBreak.ts')){
   edit('TERAFLARE: { id: 3009,','TERAFLARE: { id: 4246,','SMN-teraflare-uses-job-limit-break-id');
  }
+ if(file.endsWith('/AST.ts')){
+  edit('onApplication: (state) => state.gainStatus("WHEEL_OF_FORTUNE"),',
+   `onApplication: (state, node) => {
+        if ((state as any).nativePartyOwned && [90, 100].includes(state.config.level)) state.applyHoT("WHEEL_OF_FORTUNE", node);
+        else state.gainStatus("WHEEL_OF_FORTUNE");
+   },`,'AST-owned-collective-unconscious-starts-party-hot');
+  edit('state.gainStatus("COLLECTIVE_UNCONSCIOUS_MIT");',
+   `state.gainStatus("COLLECTIVE_UNCONSCIOUS_MIT");
+        if ((state as any).nativePartyOwned && [90, 100].includes(state.config.level)) node.setHealTargetCount(state.resources.get("PARTY_SIZE").availableAmount());`,'AST-owned-collective-unconscious-party-size');
+ }
  if(file.endsWith('/WHM.ts')){
   edit('import { Modifiers, PotencyModifier }','import { Potency, Modifiers, PotencyModifier }','WHM-bell-expiry-potency-import');
   edit('import { BuffType }','import { Aspect, BuffType }','WHM-bell-expiry-aspect-import');
@@ -173,9 +194,33 @@ function transform(file,input){
    'fnOnRsc: () => { state.applyHoT("DIVINE_AURA", node); state.gainStatus("DIVINE_AURA"); },','WHM-divine-aura-starts-hot');
  }
  if(file.endsWith('/SMN.ts')){
+  // The source supplies the action identity but no SMN spell. Same cast and hit timeline as SCH 190,
+  // without the Scholar healing trait. The session boundary keeps this out of standalone play.
+  // Official SMN guide, Rekindle. Only owned sessions use the native recipient and HoT bridge.
+  edit('makeAbility_SMN("REKINDLE", 80, "cd_ASTRAL_FLOW", {',`makeAbility_SMN("REKINDLE", 80, "cd_ASTRAL_FLOW", {
+    healingPotency: (state) => state.nativePartyOwned && [90, 100].includes(state.config.level) ? 400 : 0,`, 'SMN-owned-rekindle-healing');
+  edit('// PHYSICK\n',`makeSpell_SMN("PHYSICK", 4, {
+    baseCastTime: 1.5,
+    manaCost: 400,
+    applicationDelay: 1.03,
+    healingPotency: 400,
+});
+`, 'SMN-owned-physick-16230');
   edit('makeSpell_SMN("RUBY_RITE", 72, {\n\tautoDowngrade: {\n\t\ttrait: "RUIN_MASTERY_III",\n\t\totherSkill: "RUBY_RITE",', 'makeSpell_SMN("RUBY_RITE", 72, {\n\tautoDowngrade: {\n\t\ttrait: "RUIN_MASTERY_III",\n\t\totherSkill: "RUBY_RUIN_III",', 'SMN-ruby-rite-downgrade-base-not-self');
  }
  if(file.endsWith('/MNK.ts')){
+  // The pinned definitions have the two area forms reversed. Resolve both gates and
+  // transitions from the same form, including the beast chakra under Perfect Balance.
+  edit('const formCondition = params.form', `const formFor = (state: Readonly<MNKState>) => {
+        if ((state as any).nativePartyOwned && [90, 100].includes(state.config.level)) {
+            if (name === "FOUR_POINT_FURY") return { requiredForm: "raptor", nextForm: "coeurl" } as const;
+            if (name === "ROCKBREAKER") return { requiredForm: "coeurl", nextForm: "opo" } as const;
+        }
+        return params.form!;
+    };
+    const formCondition = params.form`, 'MNK-owned-area-form-order');
+  edit('state.canDoForm(params.form!.requiredForm)', 'state.canDoForm(formFor(state).requiredForm!)', 'MNK-owned-area-form-admission');
+  edit('const nextForm = params.form!.nextForm;', 'const nextForm = formFor(state).nextForm;', 'MNK-owned-area-form-transition');
   edit('onConfirm: (state) => state.gainStatus("FIRES_RUMINATION"),', 'onConfirm: (state) => { state.gainStatus("FIRES_RUMINATION"); if((state as any).nativeMnk100)state.resources.get("FIRES_RUMINATION").overrideTimer(state,20); },', 'MNK-owned100-fire-rumination-CN-twenty-seconds');
   edit('\t\t// Override the maximum chakra cap, and set a timer to reset it back to 5 after buff expiry.', '\t\tif(controller.nativeBrotherhoodApplication?.(state))return;\n\t\t// Override the maximum chakra cap, and set a timer to reset it back to 5 after buff expiry.', 'MNK-owned-brotherhood-lifetime-capacity');
   if(!text.includes('import { controller }'))text='import { controller } from "../../Controller/Controller";\n'+text;

@@ -42,10 +42,15 @@ public sealed class MultiplayerSession
     {
         HostId = msg.HostId;
         ClaimedBy = new Dictionary<PartyRole, Guid>(msg.ClaimedBy.Where(kv => Enum.IsDefined(kv.Key)));
-        Names = msg.Names.Take(NetGuard.MaxSessionPeers).ToDictionary(kv => kv.Key, kv => NetGuard.Clean(kv.Value));
-        Builds = msg.Builds.Take(NetGuard.MaxSessionPeers).ToDictionary(kv => kv.Key,
-            kv => new PeerBuildInfo(NetGuard.Clean(kv.Value.Version), NetGuard.Clean(kv.Value.Checksum)));
-        Jobs = msg.Jobs.Take(NetGuard.MaxSessionPeers).ToDictionary(kv => kv.Key, kv => NetGuard.ClassJob(kv.Value));
+        Builds = (msg.Builds ?? new()).Take(NetGuard.MaxSessionPeers).ToDictionary(kv => kv.Key,
+            kv => RoomAlias.ReadBuild(kv.Value?.Version, kv.Value?.Checksum));
+        // Hostless snapshots are local only. Dispatch rejects them on the wire.
+        var localPreview = msg.LocalPreview && HostId == Guid.Empty && msg.Builds is { Count: 0 };
+        var trustedHost = HostId != Guid.Empty && RoomAlias.Verified(Builds.GetValueOrDefault(HostId));
+        Names = msg.Names.Take(NetGuard.MaxSessionPeers).ToDictionary(kv => kv.Key, kv => localPreview
+            ? RoomAlias.FromPeer(kv.Value)
+            : RoomAlias.FromPeer(kv.Value, trustedHost ? Builds.GetValueOrDefault(kv.Key) : null));
+        Jobs = (msg.Jobs ?? new()).Take(NetGuard.MaxSessionPeers).ToDictionary(kv => kv.Key, kv => NetGuard.ClassJob(kv.Value));
         DebugBots = NetGuard.Cap(msg.DebugBots, NetGuard.MaxSessionPeers).ToHashSet();
         PullId = msg.PullId;
         Started = msg.Started;
@@ -58,9 +63,11 @@ public sealed class MultiplayerSession
     }
 
     public LobbyStateMessage ToMessage() => new(
-        HostId, new Dictionary<PartyRole, Guid>(ClaimedBy), new Dictionary<Guid, string>(Names),
+        HostId, new Dictionary<PartyRole, Guid>(ClaimedBy),
+        Names.ToDictionary(kv => kv.Key, kv => RoomAlias.FromPeer(kv.Value, Builds.GetValueOrDefault(kv.Key))),
         new Dictionary<Guid, PeerBuildInfo>(Builds), new Dictionary<Guid, byte>(Jobs), Started, ScenarioIndex, SelectedAi, SelectedWaymark,
-        new List<string>(ScenarioSettings), ScenarioSettingsJson, DebugBots: DebugBots.ToList(), RoomPhase: RoomPhase, PullId: PullId);
+        new List<string>(ScenarioSettings), ScenarioSettingsJson, DebugBots: DebugBots.ToList(), RoomPhase: RoomPhase, PullId: PullId)
+        { LocalPreview = HostId == Guid.Empty };
 
     public PartyRole? RoleOf(Guid peerId) =>
         ClaimedBy.Where(kv => kv.Value == peerId).Select(kv => (PartyRole?)kv.Key).FirstOrDefault();

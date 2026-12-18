@@ -318,6 +318,7 @@ public static class DragonsongConstants
         public const ushort Boiling = 2898;
         public const ushort Freezing = 2899;
         public const ushort Pyretic = 960;
+        public const ushort BurningChains = 769;
     }
 
     public static class TetherId
@@ -340,6 +341,10 @@ public static class DragonsongConstants
     // NpcYell rows: the client shows and voices each as its row says. Speakers and moments from the clears.
     public static class NpcYellId
     {
+        public const uint AdelphelOpening = 2519;
+        public const uint AdelphelFollowup = 2520;
+        public const uint GrinnauxOpening = 2522;
+        public const uint AdelphelCharge = 2523;
         // P4.5, Haurchefant once the spear falls: "You...you are unharmed? Thank goodness..."
         public const uint HaurchefantUnharmed = 13580;
         // P5, King Thordan as Incarnation lands: "Vile dragons! My reign begins with your end!"
@@ -408,16 +413,28 @@ public static class DragonsongConstants
         public const uint ShivaVow = 11;           // "我向希瓦起誓过……"
         public const uint ThankYou = 12;           // "谢谢你，海德林的使徒……"
         public const uint MiracleNarration = 13;
+        public const uint EnrageRoar = 14;         // "吼啊啊啊啊啊啊啊啊！！"
         public const uint Witness = 15;            // "哈哈哈哈！见证吧！畏惧吧！……"
         public const uint EdgeSorrow = 17;         // "吞噬龙眼的圣剑啊！用你悲叹的光辉……" (Exaflare's Edge)
         public const uint EdgeResentment = 18;     // "……用你怨念的光辉……" (Akh Morn's Edge)
         public const uint EdgeRegret = 19;         // "……用你悔恨的光辉……" (Gigaflare's Edge)
-        // The foreign poet's narration before P3, P6 and P7.
+        public const uint MornAfahsEdge = 20;      // "坠入深渊吧！"
+        // The foreign poet's narration before P2, P3, P6 and P7.
+        public const uint P2Narration = 23;
         public const uint P3Narration = 24;
         public const uint P6Narration = 25;
         public const uint P7Narration = 26;
         public const uint IAsk = 27;               // "光之使徒啊，我在此发问。……"
         public const uint ThousandYears = 28;      // "难道你真心认为只要除掉我……"
+    }
+
+    public static class MapEffectId
+    {
+        public const uint EyeReveal = 0x00020001;
+        public const uint EyeHide = 0x00040004;
+
+        public static byte EyeSlotForBearing(float degrees)
+            => (byte)(((int)MathF.Round(degrees / 45f) % 8 + 8) % 8);
     }
 
     public static class ModelStateId
@@ -455,6 +472,7 @@ public static class DragonsongConstants
         public const ushort ThordanBgm = 921;
         public const byte NidhoggWeather = 3;
         public const ushort NidhoggBgm = 922;
+        public const byte EvilSkyWeather = 170;
     }
 
     // Scenario-local direction for a clock bearing in degrees, clockwise from north (-Z).

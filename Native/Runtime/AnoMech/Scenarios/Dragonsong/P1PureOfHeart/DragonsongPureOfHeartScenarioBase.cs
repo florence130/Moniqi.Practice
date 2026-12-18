@@ -49,8 +49,8 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
     private bool prisonUp;
     private readonly HashSet<SimCharacter> escaped = [];
 
-    private const uint PrisonCircle = 0x1EB681;
-    private const ushort PrisonTether = 53;
+    private const uint PrisonCircleEObjId = 0x1EB681;
+    private const ushort PrisonTetherId = 53;
     private const ushort PrisonStun = 149;
     private const ushort PlanarImprisonment = 2662;
     private const float PrisonPulseInterval = .356f;
@@ -78,7 +78,7 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
         world.Events.Add(PrisonAt, Imprison);
         world.Events.Add(3.88f, () => circle = world.SpawnEventObject(new EventObjectSpawnConfig
         {
-            EObjId = PrisonCircle, Placement = new Placement(PrisonCenter, MathF.PI / 2),
+            EObjId = PrisonCircleEObjId, Placement = new Placement(PrisonCenter, MathF.PI / 2),
         }));
         world.Events.Add(3.97f, Bind);
         for (var at = 5.563f; at < ReleaseAt; at += PrisonPulseInterval)
@@ -116,7 +116,7 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
         foreach (var member in world.Party.ActiveMembers())
         {
             if (!member.IsAlive()) continue;
-            prisonTethers.Add(world.Tether(captor, member, PrisonTether, duration: 2f));
+            prisonTethers.Add(world.Tether(captor, member, PrisonTetherId, duration: 2f));
             member.AddStatus(PrisonStun, 1f, sourceObject: captor.GameObjectId);
             if (member.AddStatus(PlanarImprisonment, 0, sourceObject: captor.GameObjectId) is { } token) prisonStatuses.Add(token);
         }

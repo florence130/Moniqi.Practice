@@ -76,14 +76,15 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             =>(bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel",Private)!.Invoke(runtime,[source,target,plan])!;
     }
 
-    [TestCase(false)][TestCase(true)]
-    public void P1ActualFormationSevenNpcBudgetAndNativeHeldCastsDeliverFirstBlazeRecovery(bool continuous)
+    [TestCase(false, false)][TestCase(true, false)][TestCase(true, true)]
+    public void P1ActualFormationSevenNpcBudgetAndNativeHeldCastsDeliverFirstBlazeRecovery(bool continuous, bool room)
     {
         var sqpack=Environment.GetEnvironmentVariable("MONIQI_INSTALLED_CN_SQPACK");
         if(string.IsNullOrWhiteSpace(sqpack)||!Directory.Exists(sqpack))Assert.Ignore("Set MONIQI_INSTALLED_CN_SQPACK for original CN actions");
         var previousBotControl=DebugBotControl.Enabled;
         DebugBotControl.Enabled=true;
         fake=FakeGame.Install();
+        var recorder=room?AnoMech.Multiplayer.PacketRecorder.Install():null;
         fake.BattleCharas.Player.ClassJob=22;
         fake.BattleCharas.Player.Health=fake.BattleCharas.Player.MaxHealth=62742;
         fake.BattleCharas.Player.Mana=fake.BattleCharas.Player.MaxMana=10000;
@@ -94,7 +95,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         installed=new(sqpack!,new LuminaOptions{DefaultExcelLanguage=Language.ChineseSimplified});
         originalManager=typeof(Plugin).GetProperty(nameof(Plugin.DataManager),BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null);
         DalamudServices.Install(nameof(Plugin.DataManager),new InstalledActionSheet(installed));
-        IScenario scenario=continuous?new DragonsongRun():new DragonsongP1KnightsScenario();
+        IScenario scenario=room?new AnoMech.Multiplayer.RoomDragonsongCombatRun():continuous?new DragonsongRun():new DragonsongP1KnightsScenario();
         var opening=(DragonsongP1KnightsScenario)(scenario is DragonsongRun run?run.Opening:scenario);
         game.RunStarting+=(_,_)=>opening.ConfigurePreparation(PreparationReady,prepareFormation:true);
         game.ZoneIn(scenario.Phase.Zone,SessionMode.Local);
@@ -149,7 +150,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         };
         try
         {
-            for(var frame=0;frame<900&&!game.Paused;frame++)
+            for(var frame=0;frame<(room?1080:900)&&!game.Paused;frame++)
             {
                 foreach(var member in game.World.Party.AllMembers())
                 {
@@ -218,6 +219,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             {
                 Assert.That(readyBeforePull,Is.True);
                 Assert.That(prepShieldCount,Is.EqualTo(8));
+                if(room)
+                {
+                    Assert.That(opening.StartedAt, Is.InRange(15f, 15.3f));
+                    Assert.That(route.Admissions.Where(a=>a.Job==28&&a.Phase==null).Select(a=>a.Action),
+                        Is.EqualTo(new uint[]{17215,16542,185,3585,25865}));
+                }
                 Assert.That(opening.StartedAt,Is.GreaterThan(0));
                 Assert.That(Models(),Has.Count.EqualTo(7));
                 Assert.That(Models().Values.All(model=>!model.Faulted),Is.True);
@@ -248,6 +255,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         }
         finally
         {
+            recorder?.Uninstall();
             DebugBotControl.Enabled=previousBotControl;
             foreach(var model in Models().Values)model.Dispose();
         }

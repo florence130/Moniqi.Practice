@@ -74,6 +74,7 @@ public sealed partial class CombatJobModelBridge
                 var nativeSequence = localPlayer && nativeSequences.TryGetValue(sequence, out var request) ? request : (ushort)0;
                 var released = area.ReleaseEnemyAreaMitigation(source, job, profile.Level, sequence,
                     resource.GetProperty("remaining").GetDouble(), nativeSequence);
+                AcknowledgeInputEffect(sequence, released.GlobalSequence);
                 enemyAreaReleases.Add(released);
                 nativeInputGlobals[sequence] = released.GlobalSequence;
                 releasedSequences.Add(sequence);

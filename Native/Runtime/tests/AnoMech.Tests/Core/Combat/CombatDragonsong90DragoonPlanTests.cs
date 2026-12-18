@@ -221,8 +221,8 @@ public sealed partial class CombatJobModelBridgeTests
         finally { player.StopMoving(); DebugBotControl.Enabled = previous; }
     }
 
-    [TestCase(66, 15, false)] [TestCase(68, 15, true)] [TestCase(68, 40, false)]
-    public void P1RecoveryMinuteLanceCannotWaitThroughReachableRangedDamage(double time, float distance, bool expected)
+    [TestCase(66, 15, false)] [TestCase(68, 2, true)] [TestCase(68, 15, false)] [TestCase(68, 40, false)]
+    public void P1RecoveryMinuteLanceRequiresReachableMeleeDamage(double time, float distance, bool expected)
     {
         var model = P1LifeSurgeModel(new ObserveTransport(transport));
         var plan = P1FixedObservedPlan(model);

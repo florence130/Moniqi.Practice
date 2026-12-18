@@ -21,10 +21,16 @@ public class SimNpc : SimCharacter
 
     // The engine creates a packet-spawned actor a few frames after the spawn packet, so the
     // wrapper polls its reserved slot each tick. Failed = nothing arrived within
-    // PacketSpawnTimeoutFrames, or the slot holds somebody else's actor.
+    // packetSpawnTimeoutFrames, or the slot holds somebody else's actor.
     public bool PacketSpawnPending { get; private set; }
     public bool PacketSpawnFailed { get; private set; }
-    private const int PacketSpawnTimeoutFrames = 20;
+    private int packetSpawnTimeoutFrames = 20;
+    // A room mirror and its replay queue must give up the same slot together.
+    // Ordinary local spawns keep the original twenty-frame timeout.
+    internal void AllowReplaySpawnFrames(int frames)
+    {
+        if (PacketSpawnPending) packetSpawnTimeoutFrames = frames;
+    }
     protected int PacketSpawnFrames { get; private set; }
     private uint packetEntityId;
     internal uint ExpectedPacketEntityId=>packetEntityId;
@@ -65,7 +71,7 @@ public class SimNpc : SimCharacter
         if (!PacketSpawnPending || proxy is not { } chara) return;
         if (!chara.Exists)
         {
-            if (PacketSpawnFrames < PacketSpawnTimeoutFrames) return;
+            if (PacketSpawnFrames < packetSpawnTimeoutFrames) return;
             PacketSpawnPending = false;
             PacketSpawnFailed = true;
             Natives.BattleCharas.ReleaseSlot(chara.Slot);
@@ -122,8 +128,8 @@ public class SimNpc : SimCharacter
     private bool TransferPetRetirement()
     {
         if(this is not SimEnemy{SpawnConfig.PetOwnership:{} owner,SpawnConfig.ModelCharaId:>0} pet||
-            proxy==null||Natives.BattleCharas is not ICombatPetRetirement retirement)return false;
-        retirement.RetirePendingPet(new(proxy.Slot,packetEntityId,owner.OwnerEntityId,pet.SpawnConfig.ModelCharaId));
+            proxy == null || Natives.BattleCharas?.TryRetirePendingPet(new(proxy.Slot, packetEntityId,
+                owner.OwnerEntityId, pet.SpawnConfig.ModelCharaId)) != true) return false;
         AbandonNativeOwnership(false);return true;
     }
     public override void Despawn()

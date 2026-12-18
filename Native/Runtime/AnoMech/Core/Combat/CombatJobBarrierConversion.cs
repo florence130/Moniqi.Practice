@@ -33,7 +33,7 @@ public sealed partial class CombatJobModelBridge
             }).ToArray();
             var native=localPlayer&&nativeSequences.TryGetValue(origin,out var request)?request:(ushort)0;
             issued=true;
-            response=transport.Emit(source,new(rule.Action,ActionType.Action,0,(ushort)rule.Action,0,0,actor.Rotation,actor.Position,
+            response=EmitInputEffect(origin, source,new(rule.Action,ActionType.Action,0,(ushort)rule.Action,0,0,actor.Rotation,actor.Position,
                 AnimationTarget:new GameObjectId{Id=source.GameObjectId},Targets:targets.Select(target=>new ActionEffectTarget(new GameObjectId{Id=target.Token.GameObjectId},
                     [ActionEffectEntry.ActionMarker(rule.Action)])).ToArray(),SourceSequence:native));
             if(response==0)throw new InvalidOperationException("The source conversion response was not emitted.");

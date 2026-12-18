@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType>
-    <AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
+    <Version>1.0.0</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
     <Product>塔塔露帮手</Product><AssemblyTitle>塔塔露帮手</AssemblyTitle>
     <Description>塔塔露帮手 · 最终幻想14国服绝境战本地模拟与实战练习控制台</Description>
     <ApplicationIcon>TataruHelper.ico</ApplicationIcon>
@@ -24,6 +24,7 @@
     <Reference Include="Microsoft.CSharp"/><Reference Include="System.Web"/><Reference Include="System.Web.Extensions"/><Reference Include="System.Net.Http"/>
     <Reference Include="System.IO.Compression"/><Reference Include="System.IO.Compression.FileSystem"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" Link="ControlContract.cs"/>
+    <Compile Include="../../Native/Shared/ControlProtocol/FormationRecommendation.cs" Link="FormationRecommendation.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlClient.cs" Link="ControlClient.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlFraming.cs" Link="ControlFraming.cs"/>
     <EmbeddedResource Include="$(ReleaseDescriptor)" LogicalName="release.json" Condition="Exists('$(ReleaseDescriptor)')"/>
