@@ -58,16 +58,16 @@
     "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-    "consoleHash": "35552470ACF8CBEC02E14B3DE26E17F55E614E4F063CC770A2B5100ACFE82CE2",
-    "consoleZipHash": "7B21270988D8C1099CB76587A7A11F42F0B31F689D7557902C6006B39DAE1E34",
-    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.0.0/Moniqi-Practice-Windows.zip"
+    "consoleHash": "444A90D469BA60DF18C6E98D0A451FE8FE89595BA4FA7FC7874F2E31B7C8A029",
+    "consoleZipHash": "7C1C791F997B4411F2D225D60AD89092DEC9407621802215D379CB9BC60CE133",
+    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/Moniqi-Practice-Windows.zip"
   },
   "tataruHelperRelease": {
-    "pluginBuildId": "fdd63f50-139e-4eae-9a8d-4d6f657fc381",
+    "pluginBuildId": "4066ae10-7032-457d-8e46-77c2c5167c13",
     "pluginGameVersion": "any",
     "keepaliveReferenceHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-    "revision": 639331679039503691,
-    "version": "1.0.0.0",
+    "revision": 639332519171196567,
+    "version": "1.0.1.0",
     "gameVersion": "2026.11.25.0000.0000",
     "gameHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
     "frameworkGameVersion": "2026.11.25.0000.0000",
@@ -78,22 +78,22 @@
     "frameworkDll": "D3A4FFD55935E55C1E2677D6DD1A27C89A84BD207C15645AA4FD169845B49276",
     "structsDll": "FB7BAF3C1B88FF1824096A5A64D85C73F4F7B4914D7C2B87E9DD35F5513E3A75",
     "files": {
-      "tataruhelper.dll": "1341BA39DFD088878026D9984237AA085E4A23432DB8CA2175C0474FB3C9CB2A",
-      "tataruhelper.json": "EC971F9A714A383FD9A7E11D927E8FA8F09519B16EF6AABC6351942BC0909C13",
-      "tataruhelper.deps.json": "4C4709AD7780DA8ACBC1A1E34BDDA59050D7A5DA85E65B82419FD69B0F39BE2F",
-      "AnoMech.Relay.dll": "4CF27D2742DDA264E659FBE7F46C11C713DB46783FF39BB58D5CEA604F7D1492",
+      "tataruhelper.dll": "39B1D0CF59FA22EBFDB1B68A2F20B03FDB820ECB0D69C160C2A2A4F23ECE4AA5",
+      "tataruhelper.json": "B6DEE8DB572C37922500D8F5D1DA250F16E0E793BC195692A1D6D95E4844171D",
+      "tataruhelper.deps.json": "1A2824495E24F837841BC36A84D2514151CE961801DD3902B0BBE1F28BEAE616",
+      "AnoMech.Relay.dll": "D2ABD83350A1438297FF644EB42D33C42CF1B77D0CD14497F58BFB60078B9007",
       "NAudio.Core.dll": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
       "NAudio.WinMM.dll": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
       "NVorbis.dll": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
       "LICENSE.AnoMech.md": "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
       "NOTICE.txt": "A2F5529033F720594950A334DCDC553F2B38C3E62F7E820BE4094A9E0BF6CB04"
     },
-    "pluginHash": "2B699E591D90E53BB97E8C0CE18FF775B8447DE404112483C5E9C018CC6C7EA9",
-    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.0.0/tataruhelper.zip",
+    "pluginHash": "FA84009AB7BD322B367B1F14FA88E330C757BF228D310583E85B71FFA15508F9",
+    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/tataruhelper.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-    "consoleHash": "35552470ACF8CBEC02E14B3DE26E17F55E614E4F063CC770A2B5100ACFE82CE2",
-    "consoleZipHash": "7B21270988D8C1099CB76587A7A11F42F0B31F689D7557902C6006B39DAE1E34",
-    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.0.0/Moniqi-Practice-Windows.zip"
+    "consoleHash": "444A90D469BA60DF18C6E98D0A451FE8FE89595BA4FA7FC7874F2E31B7C8A029",
+    "consoleZipHash": "7C1C791F997B4411F2D225D60AD89092DEC9407621802215D379CB9BC60CE133",
+    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/Moniqi-Practice-Windows.zip"
   }
 }

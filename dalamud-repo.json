@@ -2,14 +2,14 @@
   {
     "InternalName": "tataruhelper",
     "MinimumDalamudVersion": "15.0.3.5",
-    "AssemblyVersion": "1.0.0.0",
-    "AcceptsFeedback": false,
-    "LoadSync": false,
-    "DalamudApiLevel": 15,
+    "AssemblyVersion": "1.0.1.0",
     "CanUnloadAsync": false,
-    "ApplicableVersion": "any",
-    "LoadRequiredState": 0,
     "LoadPriority": 0,
+    "DalamudApiLevel": 15,
+    "LoadSync": false,
+    "LoadRequiredState": 0,
+    "ApplicableVersion": "any",
+    "AcceptsFeedback": false,
     "Name": "塔塔露帮手",
     "Author": "塔塔露帮手",
     "RepoUrl": "https://github.com/florence130/Moniqi.Practice",
@@ -20,7 +20,7 @@
       "practice",
       "simulator"
     ],
-    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.0.0/tataruhelper.zip",
-    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.0.0/tataruhelper.zip"
+    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/tataruhelper.zip",
+    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/tataruhelper.zip"
   }
 ]
