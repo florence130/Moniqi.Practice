@@ -71,11 +71,15 @@ internal partial class CombatParty100
             partyBuffs = new(first.SourceActor.WorldId, first.SourceActor.Generation, buffStatuses, enemyStatuses);
         }
         partyEffectOwners.Clear();
+        // A party member can supply a buff without owning a job model here.
+        foreach (var actor in world.Party.ActiveMembers())
+            if (transport.TryBind(actor, out var token) && token != null)
+                partyEffectOwners[actor.GameObjectId.Id] = token;
         foreach (var (actor, model) in models)
         {
-            partyEffectOwners[actor.GameObjectId.Id] = model.SourceActor;
             if (model.Faulted || !actor.IsAlive()) continue;
             var grants = model.ConfirmedGrants().Where(g => buffStatuses.Contains(g.StatusId) ||
+                g.StatusId == CombatMantraRules.Embedded.Rule.StatusId ||
                 g.Scope == "party" && g.StatusId is 1826 or 1934 or 1951 or 1894 or 2707 or 2711 or 2712).ToArray();
             transport.SynchronizePartyEffects(model.SourceActor, grants, id => Metadata(actor, id));
         }
@@ -116,38 +120,7 @@ internal partial class CombatParty100
         // A manual release can fall between model ticks. Publish the cost in the same frame.
         if (source is SimPlayer) SynchronizeMana(source, model);
         if (opener) releasedOpeners.Add(action);
-        if (action is 7535 or 7549 or 7560 && !(action == 7549 && model.JobRotationProfile == CombatJobActionPolicy.Monk100) && model.TryGetConfirmedStatusSequence(key, out _))
-        {
-            var (status, delay) = action switch { 7535 => ((ushort)1193, .62f), 7549 => ((ushort)1195, .537f), _ => ((ushort)1203, .621f) };
-            var eligible = (action == 7535 ? arena.DamageTargets.Where(b => Vector3.Distance(source.Position, b.Position) <=
-                source.HitboxRadius + b.HitboxRadius + 5) : arena.DamageTargets.Where(b => ReferenceEquals(b, target)))
-                .Where(b => arena.CanApplyPartyDamage(world, source, b, action, world.DamageContext)).ToArray();
-            var context = world.DamageContext;
-            world.Events.AddUnowned(delay, () =>
-            {
-                if (disposed || !current() || world.DamageContext != context) return;
-                foreach (var enemy in eligible)
-                    if (enemy.IsAlive() && arena.DamageTargets.Contains(enemy)) enemy.AddStatus(status, 15, sourceObject: source.GameObjectId);
-            });
-        }
-        if (action == 7385 && model.TryGetConfirmedStatusSequence(key, out _) && Metadata(source, action) is { } passageRow)
-            BeginPassage(source, passageRow.EffectRange);
-        if (action is 36920 or 7432 && model.TryGetConfirmedStatusSequence(key, out _) &&
-            source.Proxy != null && CombatGear100.TryStats(source.Proxy.ClassJob, out var stats) && transport.TryBind(target, out var shielded))
-        {
-            var calculated = CombatSourceHealingCalculator.Calculate(action == 36920 ? 1000 : 500, CombatGear100.Numeric(stats));
-            if (!calculated.Supported || !transport.RegisterPotencyShield100(model.SourceActor, shielded!, action, calculated.Baseline))
-                Report(source, action, "Potency shield failed its original recipient readback.");
-        }
-        if (action == 37011 && model.HasConfirmedPlannedInput(key) && Metadata(source, action) is { } caress &&
-            !ApplyDivineCaress(source, model, caress.EffectRange))
-            Report(source, action, "Divine Caress could not confirm its original party shields.");
-        if (action == 3540 && model.TryGetConfirmedStatusSequence(key, out _) && Metadata(source, action) is { } veil &&
-            !transport.DeployDivineVeil100(model.SourceActor, veil.EffectRange, Guid.NewGuid()))
-            Report(source, action, "Divine Veil failed its party shield readback.");
-        if (action == 3585 && model.HasConfirmedPlannedInput(key) && transport.TryBind(target, out var donor) &&
-            Metadata(source, action) is { } row && !transport.DeployGalvanize100(model.SourceActor, donor!, row.EffectRange))
-            Report(source, action, "Deployment could not confirm Galvanize and its recipients.");
+        effects.OnReleased(source, target, model, key, action);
         return true;
     }
 

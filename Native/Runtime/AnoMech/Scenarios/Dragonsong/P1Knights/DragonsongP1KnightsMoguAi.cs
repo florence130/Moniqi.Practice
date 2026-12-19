@@ -190,7 +190,7 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
             world.Events.Add(at, () =>
             {
                 if (!Selected(world) || sword is not { IsCasting: true } || sword.Casting.ActionId != ActionId.HoliestHallowing) return;
-                foreach (var tank in world.Party.AllMembers().OfType<SimPartyNpc>().Where(t => InterruptTank(t.Role) && t.AiEnabled && t.IsAlive()))
+                foreach (var tank in world.Party.AllMembers().OfType<SimPartyNpc>().Where(t => InterruptTank(t.Role) && t.NavigationEnabled && t.IsAlive()))
                 {
                     var contact = MeleeContact(Center(tank.Role, true)!.Value, sword.Position, 2f);
                     if (Vector3.DistanceSquared(tank.Position, contact) > .04f) tank.MovePreciselyTo(contact, AiManager.RunSpeed);

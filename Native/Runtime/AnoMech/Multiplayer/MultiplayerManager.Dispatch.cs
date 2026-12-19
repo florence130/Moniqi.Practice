@@ -212,6 +212,8 @@ public sealed partial class MultiplayerManager
                 Session.Builds[id] = build;
                 if (!LobbyLocked)
                 {
+                    if (verified && hello.LocalCombat) localCombatClients.Add(id);
+                    else localCombatClients.Remove(id);
                     Session.Jobs[id] = job;
                     if (!verified && Session.RoleOf(id) is { } seat) Session.ClaimedBy.Remove(seat);
                     SetDebugBot(id, debugBot);
@@ -287,14 +289,20 @@ public sealed partial class MultiplayerManager
                 ApplyPeerCombatOwnership(ownership);
                 break;
             case PeerStatusResultMessage status when IsHost:
-                ApplyPeerStatusResult(status);
+                ReceivePeerStatuses(status);
+                break;
+            case RoomShieldStateMessage balances when !IsHost && isFromHost:
+                ReceiveRoomShields(balances);
+                break;
+            case RoomCombatFeedbackMessage feedback when !IsHost && isFromHost:
+                ReceiveRoomFeedback(feedback);
                 break;
             // Mitigation reports put statuses on the host's own characters: seated peers only,
             // known ids only, durations clamped.
             case PeerAppliedEnemyStatusMessage applied when IsHost:
             {
                 var who = Session.NameOf(applied.PeerId);
-                if (DelegatedSeat(applied.PeerId) || Session.RoleOf(applied.PeerId) is not { } reporter ||
+                if (OwnerCombat(applied.PeerId) || DelegatedSeat(applied.PeerId) || Session.RoleOf(applied.PeerId) is not { } reporter ||
                     Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
                 if (!AnoMech.Core.UserActions.Mitigation.ByStatusId.ContainsKey(applied.StatusId))
                 {
@@ -319,9 +327,14 @@ public sealed partial class MultiplayerManager
             case PeerAppliedRoleStatusMessage applied when IsHost:
             {
                 var who = Session.NameOf(applied.PeerId);
-                if (DelegatedSeat(applied.PeerId) || Session.RoleOf(applied.PeerId) is not { } reporter ||
-                    Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
                 var sprint = applied.StatusId == SprintHandler.SprintStatusId;
+                if ((OwnerCombat(applied.PeerId) ? !sprint : DelegatedSeat(applied.PeerId)) ||
+                    Session.RoleOf(applied.PeerId) is not { } reporter ||
+                    Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
+                if (OwnerCombat(applied.PeerId) && (applied.Pull != Session.PullId || applied.Roles is not [var only] ||
+                    only != reporter || Plugin.Game.World.Party.Get(reporter) is not { } source ||
+                    !source.IsAlive() || source.LifeRevision != applied.Life || source.HasStatus(50) ||
+                    applied.Duration is not (> 0 and <= 10))) break;
                 if (!sprint && !Mitigation.ByStatusId.ContainsKey(applied.StatusId))
                 {
                     DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported role status {applied.StatusId}, which is no known mitigation -- dropping.");

@@ -87,7 +87,7 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
             Overrides = o => Fixed((DragonsongP5DeathOfTheHeavensStateOverrides)o),
             Probe = p =>
             {
-                var pools = p.World.Children.OfType<SimEventObject>().Where(o => o.IsActive && o.EObjRowId == DragonsongGroundEffects.WingsOfSalvation).ToArray();
+                var pools = p.World.Children.OfType<SimEventObject>().Where(o => o.IsActive && o.EObjRowId == DragonsongConstants.EObjId.WingsOfSalvation).ToArray();
                 var mt = p.Member(PartyRole.MainTank)!;
                 var ot = p.Member(PartyRole.OffTank)!;
                 var clear = p.Member(PartyRole.MeleeDpsA)!;
@@ -187,12 +187,14 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
             .TeleportAt(39.0f, to: new Vector2(2.5f, 0), facing: -MathF.PI / 2)
             .ShouldKill(ActionId.DragonsGazeAoe, PartyRole.MainTank);
 
-    // The caster walks back in once the knockback has carried it out (it ends about 41.0s): its cross
-    // chain to the ranged holds.
+    // Keep the caster at a right angle to the ranged through the push. Moving
+    // back after stretching the chain past 32y cannot restore a broken tether.
     [Test]
     public void UnbrokenChainKillsBothEnds()
         => Negative<DragonsongP5DeathOfTheHeavensScenario>(PartyRole.CasterDps)
             .Overrides<DragonsongP5DeathOfTheHeavensStateOverrides>(Fixed)
+            .TeleportAt(38.8f, to: new Vector2(0, -2.5f), facing: MathF.PI)
             .TeleportAt(41.3f, to: new Vector2(0, -5))
+            .At(41.6f, p => Assert.That(p.Member(PartyRole.CasterDps)!.HasStatus(StatusId.BurningChains), Is.True))
             .ShouldKill(ActionId.HolyChain, PartyRole.CasterDps, PartyRole.PhysRangedDps);
 }

@@ -79,14 +79,14 @@ public sealed class DragonsongP5ProgressionTests
     {
         using var f = new Fixture();
         SimEventObject[] Visible() => f.Game.World.Children.OfType<SimEventObject>()
-            .Where(o => o.IsActive && o.SpawnConfig.EObjId == DragonsongGroundEffects.MeteorVisual).ToArray();
+            .Where(o => o.IsActive && o.SpawnConfig.EObjId == DragonsongConstants.EObjId.MeteorVisual).ToArray();
         f.Until(44.6f);
         Assert.That(Visible(), Is.Empty);
         f.Until(45.1f);
         var original = f.Meteors;
         var visuals = Visible();
         Assert.That(original, Has.Length.EqualTo(8));
-        var actors = f.Fake.Timeline.Rows.Where(r => r["kind"] == "eobj_spawn" && r["id"] == DragonsongGroundEffects.MeteorVisual.ToString())
+        var actors = f.Fake.Timeline.Rows.Where(r => r["kind"] == "eobj_spawn" && r["id"] == DragonsongConstants.EObjId.MeteorVisual.ToString())
             .Select(r => r["actor"]).ToArray();
         var descents = f.Fake.Timeline.Rows.Where(r => r["kind"] == "ac" && r["id"] == "0x19D" && r["p"] == SimTimeline.Params(1, 2) && actors.Contains(r["actor"]))
             .Select(r => r["actor"]);

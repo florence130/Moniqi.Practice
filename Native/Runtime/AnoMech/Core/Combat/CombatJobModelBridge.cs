@@ -522,6 +522,18 @@ public sealed partial class CombatJobModelBridge : IDisposable
         _ => issued
     };
 
+    // Register native variants even while their shared button is cooling down.
+    // ManualActions performs the actual proc and resource checks on each press.
+    internal uint? AlternateManualButton(uint action) => job switch
+    {
+        "NIN" => CombatJobNativeData.ContinuationMudraId(action),
+        "SCH" when profile.Level == 100 && action == EmergencyTactics => SeraphismTactics,
+        "RDM" when action is >= 7527 and <= 7529 => action - 7527 + 45960,
+        _ => null
+    };
+
+    internal bool OwnsManualButton(uint issued) => Actions(ManualButton(issued)).Any(a => a.Kind != "limitbreak");
+
     internal IReadOnlyList<CombatJobModelAction> ManualActions(uint issued)
     {
         var button = ManualButton(issued);
@@ -996,7 +1008,11 @@ public sealed partial class CombatJobModelBridge : IDisposable
         CaptureSummonTargets(sequence);
         if(accepted)ObserveAcceptedResurrectedAction(skill.ActionId);
         ReadState(result.GetProperty("state"));
-        if (accepted && !Faulted) move?.Invoke();
+        if (accepted && !Faulted && move != null)
+        {
+            if (pendingManual.TryGetValue(sequence, out var held)) held.Move = move;
+            else move();
+        }
         return accepted && !Faulted && (!edenSeraphism || deferNative || CompleteInput(sequence));
     }
 
@@ -1005,7 +1021,12 @@ public sealed partial class CombatJobModelBridge : IDisposable
     public bool CompleteInput(string sequence)
     {
         Guard();
-        if (InputContextCurrent?.Invoke(sequence) == false) { CancelInput(sequence); return false; }
+        if (!IsInputCurrent(sequence)) { CancelInput(sequence); return false; }
+        return pendingManual.TryGetValue(sequence, out var held) ? ReleaseManual(sequence, held) : CompletePendingInput(sequence);
+    }
+
+    private bool CompletePendingInput(string sequence)
+    {
         // A cancelled request was accepted at cast start but can no longer be confirmed.
         if (cancelledInputs.Contains(sequence)) return false;
         if (SeraphismInput100(sequence))
@@ -1126,21 +1147,26 @@ public sealed partial class CombatJobModelBridge : IDisposable
             (tankAction == "INTERVENTION" || CombatDsrTankStatusRules.For(job,profile.Level).Any(rule=>rule.ActionKey==tankAction));
         var dsrWhm=inputActions.TryGetValue(sequence,out var whmAction) && (DsrHealerSupportProfile!=null&&CombatDsrHealerSupportRules.ProtectsCancellation(whmAction) || Temperance100 && whmAction=="TEMPERANCE" || JobRotationProfile == CombatWhiteMageActionPolicy.Level100 && whmAction == "AQUAVEIL");
         var leyLines=DsrLeyLinesProfile!=null&&(leyLineInputs.ContainsKey(sequence)||pendingRetraces.ContainsKey(sequence));
-        var fieldPlacement=pendingGroundPlacements.TryGetValue(sequence,out var pendingField)&&pendingField.Rule.Kind=="periodic";
+        var fieldPlacement=pendingGroundPlacements.TryGetValue(sequence,out var pendingField);
         var predictedSummon=(job!="DRK" || LivingShadowEnabled) && snapshot.GetProperty("resources").EnumerateArray().Any(r=>
             CombatTimedSummonRules.Embedded.Find(job,r.GetProperty("key").GetString()!,(int)r.GetProperty("value").GetDecimal())!=null&&
             r.TryGetProperty("grant",out var g)&&g.ValueKind==JsonValueKind.Object&&g.GetProperty("sequence").GetString()==sequence);
         var persistentSummon=inputActions.TryGetValue(sequence,out var summonAction)&&PersistentSummonRules.Any(r=>r.Job==job&&r.InputKey==summonAction);
         var result=dispatch(new {op="cancelInput",id,sequence,retireMultiCenter=multicenter,retireResurrection=resurrection,retireAbsolute=absolute,retireDispel=dispel,retireVital=vital,retireDeath=death,retirePersistentSummon=persistentSummon});
         ReadState(result.GetProperty("state"));
-        if(result.GetProperty("confirmed").GetBoolean() && InputContextCurrent?.Invoke(sequence) != false)
+        // A native interruption before release overrides an engine-side prediction.
+        // The existing late-confirmation policy still applies to scripted actions.
+        if(!pendingManual.ContainsKey(sequence) && result.GetProperty("confirmed").GetBoolean() && IsInputCurrent(sequence))
         {LateCancellationConfirmations++;if(!SeraphismInput100(sequence)&&!leyLines&&!dsrWhm&&!tankStatus&&!roleResistance&&!enemyAreaInputs.Contains(sequence)&&!dream&&!auraInputs.ContainsKey(sequence)&&!multicenter&&!resurrection&&!death&&!vital&&!dispel&&!fieldPlacement&&!absolute&&!layered&&!conditional&&!meleeControl&&!percent&&!composite&&!weaponRecovery&&!partyDefense&&!predictedSummon&&!persistentSummon&&!friendlyLinkInputs.ContainsKey(sequence)&&!healingPayloadInputs.ContainsKey(sequence)&&!areaHealingInputs.ContainsKey(sequence)&&!petCommandInputs.ContainsKey(sequence))return CompleteInput(sequence);}
         pendingDirectReleases.Remove(sequence);
-        manualResponses.Remove(sequence);
         directTargetSnapshots.Remove(sequence);
         if(auraInputs.TryGetValue(sequence,out var cancelledAura))RetireAura(cancelledAura);
-        if(fieldPlacement){RetireGroundField(pendingField!);pendingGroundPlacements.Remove(sequence);}
-        pendingInputs.Remove(sequence);cancelledInputs.Add(sequence);
+        if (fieldPlacement)
+        {
+            if (pendingField!.Rule.Kind == "periodic") RetireGroundField(pendingField);
+            pendingGroundPlacements.Remove(sequence);
+        }
+        RetireUnreleasedInput(sequence);
         painterCastInputs.Remove(sequence);completedSourceInputs.Remove(sequence);
         if(dsrWhm)RetireDsrBenisonInput(sequence);
         if(leyLines)RetireDsrLeyLinesInput(sequence);
@@ -1206,9 +1232,9 @@ public sealed partial class CombatJobModelBridge : IDisposable
 
     public void SetAutoTarget(CombatActorToken? target)=>autoTarget=target;
     private bool enteredThordanOpening;
-    internal static void EnterThordanOpening(IReadOnlyList<CombatJobModelBridge> party)
+    internal static void EnterThordanOpening(IReadOnlyList<CombatJobModelBridge> party, int remoteSeats = 0)
     {
-        if (party.Count != 8 || party.Select(model => model.SourceActor).Distinct().Count() != party.Count)
+        if (remoteSeats is < 0 or > 7 || party.Count + remoteSeats != 8 || party.Select(model => model.SourceActor).Distinct().Count() != party.Count)
             throw new InvalidOperationException("The P2 opening requires eight distinct party members.");
         foreach (var model in party)
         {
@@ -1539,7 +1565,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         // advance for a different button. Keep the originating press through all
         // hits and nested callbacks, including fields with a separate event ID.
         var origin = Origin(emitted) is { } input ? ContextOrigin(emitted, input) : null;
-        if (origin != null && InputContextCurrent?.Invoke(origin) == false) { CancelledTargets++; return; }
+        if (origin != null && !IsInputCurrent(origin)) { CancelledTargets++; return; }
         var previous = deliveringSequence;
         deliveringSequence = origin == null ? (ushort)0 : nativeSequences.GetValueOrDefault(origin);
         try { DeliverEvent(emitted); }
@@ -1605,6 +1631,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         foreach(var sequence in percentInputs.Keys)cancelledInputs.Add(sequence);
         percentInputs.Clear();pendingGroundPlacements.Clear();statusInputs.Clear();
         resurrectionInputs.Clear();completedSourceInputs.Clear();pendingInputs.Clear();pendingEvents.Clear();directTargetSnapshots.Clear();
+        pendingManual.Clear();
         pendingDirectReleases.Clear();
         manualResponses.Clear();
         utilityInputs.Clear();
@@ -1641,7 +1668,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if (saltTick)
         {
             if (saltPlacement is not { } field || !confirmedInputs.Contains(field.Sequence) ||
-                Origin(emitted) is { } ownerInput && ownerInput != field.Sequence || InputContextCurrent?.Invoke(field.Sequence) == false) return false;
+                Origin(emitted) is { } ownerInput && ownerInput != field.Sequence || !IsInputCurrent(field.Sequence)) return false;
             var tick = (field.Sequence, potency.GetProperty("applicationTime").GetDouble());
             if (lastSaltTick == tick) return false;
             lastSaltTick = tick;
@@ -1652,8 +1679,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if (!periodic && !healing && actionId == 25755 && SharedSalt)
         {
             if (Origin(emitted) is not { } key || !saltBursts.TryGetValue(key, out salt) || salt.Targets.Count == 0 ||
-                InputContextCurrent?.Invoke(key) == false) return false;
-            actionId = 25756;
+                !IsInputCurrent(key)) return false;
+            actionId = CombatJobNativeData.SaltHelperActionId;
             ground = true;
             groundPosition = salt.Position;
         }
@@ -1991,7 +2018,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
                         CalculationSteps=new Dictionary<string,decimal>(receipt.CalculationSteps??new Dictionary<string,decimal>()){{"sourceCritical",plan.Amount.Critical?1:0},{"emergencyTactics",plan.Amount.EmergencyTactics?1:0},{"nominalHealingBeforeConversion",plan.Amount.NominalHealing}}};
                 }
                 if(healing){ConfirmHealingFeedback(receipt,item.Actor.Token);receipt=ConfirmAreaHealingRecipient(potency,item.Actor.Token,receipt);}
-                PublishConfirmedAction(potency,receipt,healing,periodic);
+                if (PublishConfirmedAction(potency, receipt, healing, periodic) is { } confirmed)
+                    receipt = receipt with { ConfirmedAction = confirmed };
                 if(!healing)
                 {
                     RecordHostileApplication(potency,item.Actor.Token,sequence,CombatDamageAdmissionState.Allowed,periodic);
@@ -2029,6 +2057,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
         if (disposed) return;
         CombatBossModBlm90.Release(this);
         disposed = true;
+        pendingManual.Clear();
+        releasedManualWindows.Clear();
         if (transport is ICombatResurrectionTransport resurrection) resurrection.ResurrectionConfirmed -= ObserveSubmittedResurrection;
         submittedResurrections.Clear();
         RetireThreeHitApplications();

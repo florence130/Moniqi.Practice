@@ -9,6 +9,7 @@ using AnoMech.Core.Game.Motion;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Multiplayer;
 
@@ -70,6 +71,7 @@ public sealed partial class MultiplayerManager
             forcedSeatFollows.Remove(bot.Role);
         if (move is ForcedMove.PushAway away)
             move = new ForcedMove.Push(MathF.Atan2(bot.Position.X - away.From.X, bot.Position.Z - away.From.Z), away.Distance, away.DurationSeconds);
+        if (move is ForcedMove.Teleport && OwnerCombat(owner)) FlushPackets(force: true);
         _ = Send(ForcedMoveMessage(world, bot.Role, move));
     }
 
@@ -83,6 +85,23 @@ public sealed partial class MultiplayerManager
     private Task? pendingRolesSend;
     private List<RoleState>? lastRoles;
     private long lastRolesMs;
+    private long rolesFrame;
+    private DragonsongRoomPlan? lastDragonsongPlan;
+
+    private static SeatNavigation? NavigationFor(SimCharacter member, float now)
+    {
+        if (member.SimulatedWalk is not { AssignToOwner: true } walk) return null;
+        var to = member.IsForcedMoving ? null : member.MoveDestination;
+        return new(to?.X, to?.Y, to?.Z, walk.AssignedSpeed, walk.AssignedTolerance,
+            to == null ? walk.OwnerFacing : walk.AssignedFinalRotation, member.PlannedDepartureAt)
+        {
+            Life = member.LifeRevision,
+            CastDeadline = to == null ? null : member.CastMoveDeadline,
+            SprintAt = walk.SprintRequestedAt is { } at && now - at <= 1f ? at : null,
+            FacingWindow = walk.FacingWindow is { } hold && hold.Until > now
+                ? new(hold.Rotation, hold.At, hold.Until) : null,
+        };
+    }
 
     // All claimed seats use role snapshots. Only unclaimed bots send separate movement packets.
     private void BroadcastRoles()
@@ -104,12 +123,18 @@ public sealed partial class MultiplayerManager
                 roles.Add(new RoleState(role, member.Position.X, member.Position.Y, member.Position.Z, member.Rotation, velocity.X, velocity.Z, jumping)
                 {
                     SeatRevision = seatRevisions.GetValueOrDefault(Session.ClaimedBy.GetValueOrDefault(role)),
+                    Navigation = NavigationFor(member, Plugin.Game.World.Events.Elapsed),
                 });
             }
-        if (lastRoles != null && roles.SequenceEqual(lastRoles) && NowMs - lastRolesMs < PoseRefreshMs) return;
+        var world = Plugin.Game.World;
+        var plan = currentRoomRun is RoomDragonsongCombatRun && ownerCombatPeers.Count != 0
+            ? DragonsongFight.Of(world)?.RoomPlan(world) : null;
+        if (lastRoles != null && roles.SequenceEqual(lastRoles) && NowMs - lastRolesMs < PoseRefreshMs &&
+            (plan == null ? lastDragonsongPlan == null : plan.SameAs(lastDragonsongPlan))) return;
+        lastDragonsongPlan = plan;
         lastRoles = roles;
         lastRolesMs = NowMs;
-        pendingRolesSend = Send(new RolesSnapshotMessage(roles, Session.PullId));
+        pendingRolesSend = Send(new RolesSnapshotMessage(roles, Session.PullId) { Frame = ++rolesFrame, Dragonsong = plan });
     }
 
     // An enemy goes by its entity id on the host, as its packets name it.

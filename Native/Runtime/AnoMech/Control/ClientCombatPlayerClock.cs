@@ -70,13 +70,13 @@ public sealed partial class ClientCombatRuntime
         var autoEnabled = Core.Native.Interfaces.Natives.PlayerInput.IsAutoAttacking;
         if (RoomCombatPeer)
         {
-            if (PeerDelegated)
+            if (PlayerAiEnabled)
             {
-                // Keep the clock and already accepted work alive. The host alone
-                // selects new actions, swings and the displayed job state.
-                targetId = 0;
-                autoEnabled = false;
-                synchronize = null;
+                var selected = Scenarios.Dragonsong.DragonsongPartyCombat.Target(game.World, actor,
+                    CombatJobActionPolicy.RequiresMeleeTarget(playerModel));
+                targetId = selected?.GameObjectId.Id ?? 0;
+                autoEnabled = selected != null && !IsP1Preparing &&
+                    Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.OpeningPrecast != true;
             }
             else if (autoEnabled) targetId = Core.Native.Interfaces.Natives.PlayerInput.AutoAttackTargetId;
         }

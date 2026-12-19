@@ -5,6 +5,7 @@ public sealed partial class CombatJobModelBridge
 {
     private readonly Dictionary<string,(CombatMaxHealthRule Rule,CombatActorToken Target)> vitalInputs=[];
     private readonly Dictionary<string,(CombatMaxHealthRule Rule,CombatActorToken Target)> vitalBindings=[];
+    private readonly HashSet<string> roomVitalTimers = [];
     public string? VitalReason{get;private set;}public int AppliedVitalTransitions{get;private set;}
     private string? PrepareVitalInput(CombatJobModelAction skill,string sequence,IReadOnlyList<CombatActorToken> targets,IReadOnlyList<CombatActorToken> recipients,bool healing,CombatJobActionMetadata native,CombatActorState caster)
     {
@@ -12,7 +13,7 @@ public sealed partial class CombatJobModelBridge
         if(!healing||targets.Count!=1||recipients.Count!=1||targets[0]!=recipients[0]||rule.SelfOnly&&targets[0]!=source||!native.HasTargetPermissions||!AbsoluteRecipientAllowed(native,caster,targets[0])||!transport.TryRead(targets[0],out var target,out _)||target is not{PartyMember:true,Hostile:false})throw new InvalidOperationException("Vital action requires exactly its actual permitted self or selected party recipient.");
         vitalInputs.Add(sequence,(rule,targets[0]));return targets[0].InstanceId.ToString("N");
     }
-    private JsonElement CalculateVital(object request)
+    internal JsonElement CalculateVital(object request)
     {
         var body=JsonSerializer.SerializeToElement(request).EnumerateObject().ToDictionary(p=>p.Name,p=>(object)p.Value.Clone());body.Add("id",id);return dispatch(body);
     }
@@ -30,6 +31,19 @@ public sealed partial class CombatJobModelBridge
         {
             started=true;sequence=EmitInputEffect(origin, source,new(input.Rule.ActionId,ActionType.Action,0,(ushort)input.Rule.ActionId,0,0,from.Rotation,from.Position,AnimationTarget:new GameObjectId{Id=input.Target.GameObjectId},Targets:[new(new GameObjectId{Id=input.Target.GameObjectId},[ActionEffectEntry.ActionMarker(input.Rule.ActionId)])],SourceSequence:NativeSequence(emitted,false)));
             if(sequence==0)throw new InvalidOperationException("Vital native marker was not emitted.");
+            if (transport is OwnedWorldCombatTransport { ForwardRoomVital: { } forward })
+            {
+                if (!forward(new(execution, source, input.Target, input.Rule, contract.GetProperty("remaining").GetDouble())))
+                    throw new CombatVitalPreflightRejected("The room no longer owns this vital application.");
+                // The source owns the cooldown and the original native response. Only the
+                // shared recipient can combine this grant with another caster's active grant.
+                transport.Confirm(input.Target, sequence, 0, to.Health);
+                roomVitalTimers.Add(instance);
+                releasedSequences.Add(origin);
+                ConfirmNativeInput(origin, p.GetProperty("applicationTime").GetDouble());
+                VitalReason = "Confirmed local release and submitted the original living recipient for shared HP settlement.";
+                return true;
+            }
             var plan=native.ApplyVital(source,input.Target,input.Rule,instance,contract.GetProperty("remaining").GetDouble(),profile.Level,sequence,CalculateVital,()=>RetiredVital(instance));
             transport.Confirm(input.Target,sequence,0,plan.Health);
             if(!transport.TryRead(input.Target,out var after,out _)||after?.Health!=plan.Health||after.MaxHealth!=plan.Maximum)throw new InvalidOperationException("Final vital HP/maximum confirmation differs from the source plan.");
@@ -54,6 +68,14 @@ public sealed partial class CombatJobModelBridge
     private void SynchronizeVitalEffects()
     {
         if(transport is not ICombatVitalTransport native||!snapshot.TryGetProperty("vitals",out var states))return;
+        if (roomVitalTimers.Count != 0)
+            foreach (var instance in roomVitalTimers.ToArray())
+                if (!states.EnumerateArray().Any(s => s.GetProperty("instance").GetString() == instance &&
+                    s.GetProperty("active").GetBoolean() && s.GetProperty("remaining").GetDouble() > 0))
+                {
+                    roomVitalTimers.Remove(instance);
+                    RetiredVital(instance);
+                }
         foreach(var pair in vitalBindings.ToArray())
         {
             var state=states.EnumerateArray().SingleOrDefault(s=>s.GetProperty("instance").GetString()==pair.Key);
@@ -61,5 +83,10 @@ public sealed partial class CombatJobModelBridge
         }
     }
     private void ClearVitalEffects()
-    {if(transport is ICombatVitalTransport native)foreach(var instance in vitalBindings.Keys.ToArray())native.RetireVital(source,instance);vitalInputs.Clear();}
+    {
+        if(transport is ICombatVitalTransport native)foreach(var instance in vitalBindings.Keys.ToArray())native.RetireVital(source,instance);
+        foreach (var instance in roomVitalTimers) RetiredVital(instance);
+        roomVitalTimers.Clear();
+        vitalInputs.Clear();
+    }
 }

@@ -3,7 +3,10 @@ using System;using System.Collections.Generic;
 namespace AnoMech.Core.Native.Interfaces;
 public sealed record CombatVitalLeaseIdentity(Guid WorldId,long Generation,Guid ActorInstance,Guid LeaseId,uint EntityId,ulong GameObjectId);
 public sealed record CombatVitalWrite(Guid MutationId,CombatVitalLeaseIdentity Identity,uint BaselineMaximum,uint ExpectedMaximum,uint ExpectedHealth,uint Maximum,uint Health,
-    uint SourceEntityId,ulong SourceGameObjectId,byte SourceJob,int SourceLevel,uint ConfirmedGlobalSequence,bool Release=false,bool Retirement=false);
+    uint SourceEntityId,ulong SourceGameObjectId,byte SourceJob,int SourceLevel,uint ConfirmedGlobalSequence,bool Release=false,bool Retirement=false)
+{
+    public ushort StatusId { get; init; }
+}
 public interface ICombatVitalState
 {
     bool TryWriteVitalState(CombatVitalWrite write,IReadOnlyList<StatusSlot> statuses,uint mana,byte shield,out string reason);

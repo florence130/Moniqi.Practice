@@ -135,37 +135,49 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
 
     internal SimEnemy? Target(SimWorld world, SimCharacter source, IEnumerable<SimEnemy> candidates, bool melee)
     {
+        if (AcquiringLane(world)) return null;
+        return SelectMeteor(world, source, candidates, melee, e => shot?.Targets.Contains(e) == true,
+            shotDamage, LinePending(world), TimeToDetonation(world));
+    }
+
+    private bool AcquiringLane(SimWorld world) =>
+        shot == null && !released && world.Events.Elapsed < acquireLaneUntil &&
+        DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } rangedSeat } &&
+        LimitBreakHandler.RangedDamage(LimitBreakHandler.ActionId(rangedSeat.ClassJob, world.Party.LimitBreak.FilledBars)).Damage > 0;
+
+    private bool LinePending(SimWorld world) => released ? world.Events.Elapsed < impactAt :
+        DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } ranged } bard &&
+        (world.Party.IsUsingLimitBreak(bard) || world.Events.Elapsed < lastStart &&
+            LimitBreakHandler.ActionId(ranged.ClassJob, world.Party.LimitBreak.FilledBars) == shot?.ActionId);
+
+    internal DragonsongMeteorLane RoomLane(SimWorld world)
+    {
+        var bard = DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps);
+        SimEnemy? aim = null;
+        var reserved = bard != null && WantsLimitBreak(world, bard, out aim);
+        return new(detonation, AcquiringLane(world), LinePending(world), shotDamage,
+            shot?.Targets.Select(t => t.EntityId).ToArray() ?? [], reserved, aim?.EntityId ?? 0);
+    }
+
+    internal static SimEnemy? SelectMeteor(SimWorld world, SimCharacter source, IEnumerable<SimEnemy> candidates,
+        bool melee, Func<SimEnemy, bool> inLine, uint shotDamage, bool linePending, float remaining)
+    {
         var live = candidates.ToArray();
         if (live.Length == 0) return null;
-        // Packet-spawned meteors become targetable across several frames. The first visible
-        // meteor can be on the bard's line. Keep the opening damage for an uncovered target.
-        if (shot == null && !released && world.Events.Elapsed < acquireLaneUntil &&
-            DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } rangedSeat } &&
-            LimitBreakHandler.RangedDamage(LimitBreakHandler.ActionId(rangedSeat.ClassJob, world.Party.LimitBreak.FilledBars)).Damage > 0)
-            return null;
         float Distance(SimEnemy e) => Vector3.Distance(source.Position, e.Position);
-        bool InLine(SimEnemy e) => shot?.Targets.Contains(e) == true;
+        bool InLine(SimEnemy e) => inLine(e);
         bool NeedsDamage(SimEnemy e) => !InLine(e) || e.Health > shotDamage;
         var available = live.Where(NeedsDamage).ToArray();
-        if (available.Length == 0)
-        {
-            var bard = DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps);
-            var pendingImpact = released && world.Events.Elapsed < impactAt;
-            var canStillFire = !released && bard is { Proxy: { } ranged } &&
-                (world.Party.IsUsingLimitBreak(bard) || world.Events.Elapsed < lastStart &&
-                 LimitBreakHandler.ActionId(ranged.ClassJob, world.Party.LimitBreak.FilledBars) == shot?.ActionId);
-            return pendingImpact || canStillFire ? null : live.MinBy(Distance);
-        }
+        if (available.Length == 0) return linePending ? null : live.MinBy(Distance);
         if (melee) return available.OrderBy(e => Distance(e) > 3 + e.HitboxRadius + source.HitboxRadius)
             .ThenBy(e => !InLine(e) || Distance(e) > 9).ThenBy(Distance).First();
         // Account for tanks and melee already in striking distance. Otherwise the ranged
         // group splits damage with them while a distant meteor survives the last cast.
         var closeAttackers = world.Party.ActiveMembers().Where(member => member.IsAlive() &&
-            member is not SimPartyNpc { AiEnabled: false } && DragonsongPartyCombat.MeleeOrTank(member)).ToArray();
+            member is not SimPartyNpc { NavigationEnabled: false } && DragonsongPartyCombat.MeleeOrTank(member)).ToArray();
         double Share(SimEnemy meteor, int extra) => (double)meteor.Health /
             (1 + extra + closeAttackers.Count(member => DragonsongPartyCombat.InMelee(member, meteor)));
         double UncoveredHealth(SimEnemy meteor) => Share(meteor, 0);
-        var remaining = TimeToDetonation(world);
         var finalGcd = remaining is > 0f and <= 3f;
         var flankAttacker = remaining is > 0 and <= 5 ? DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) : null;
         var flank = flankAttacker == null || world.Party.IsUsingLimitBreak(flankAttacker) ? null : available

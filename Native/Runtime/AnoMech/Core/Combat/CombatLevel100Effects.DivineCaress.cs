@@ -5,7 +5,7 @@ using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Combat;
 
-internal partial class CombatParty100
+internal sealed partial class CombatLevel100Effects
 {
     // First observed Divine Aura ticks per recipient in 6MaK1w4hXbt3cZvQ/6, modulo three seconds.
     private static readonly float[] DivineAuraOffsets = [.421f, .348f, .438f, .527f, 1.122f, .482f, .989f, .438f];
@@ -22,7 +22,7 @@ internal partial class CombatParty100
         var speed = (1000 + decimal.Floor(130m * (stats.SpellSpeed - profile.BaseSub) / profile.LevelDiv)) / 1000;
         var potency = 200 * speed;
         var applied = world.Events.Elapsed;
-        var clock = recoveryOrigin ?? applied;
+        var clock = RecoveryOrigin ?? applied;
         return transport.BeginDivineCaress(model.SourceActor, profile.Level, radius, barrier.Baseline, (member, aura) =>
         {
             if (member is not ISimPartyMember seat) return;
@@ -35,7 +35,7 @@ internal partial class CombatParty100
             {
                 world.Events.AddUnowned(tick - start, () =>
                 {
-                    if (disposed || !current() || !member.IsAlive() || !aura.IsActive || aura.Revision != revision) return;
+                    if (!Active || !member.IsAlive() || !aura.IsActive || aura.Revision != revision) return;
                     var input = new CombatHitInput(CombatHitSettlement.Level100, 1, "periodic", potency, 0, potency,
                         [], 1, 0, 0, false, false, true, false, false, false, medicated, applied, applied, world.Events.Elapsed,
                         attributes, Periodic: new(200, "sps"));
@@ -43,10 +43,9 @@ internal partial class CombatParty100
                         profile, input, CombatHealingRolls.Draw(rng.NextDouble), medicine);
                     var before = member.Health;
                     var restored = member.ApplyHealing(heal.Amount);
-                    if (ObserveSettlement != null)
-                        ObserveSettlement(new(Guid.NewGuid(), "applied", "Divine Aura tick", heal.Amount, restored,
-                            before, member.Health, FormulaRevision: CombatPeriodicSettlement.HealingRevision,
-                            ActionId: 37011, SourceEntityId: source.EntityId, TargetEntityId: member.EntityId));
+                    observeSettlement(new(Guid.NewGuid(), "applied", "Divine Aura tick", heal.Amount, restored,
+                        before, member.Health, FormulaRevision: CombatPeriodicSettlement.HealingRevision,
+                        ActionId: 37011, SourceEntityId: source.EntityId, TargetEntityId: member.EntityId));
                 });
             }
         });

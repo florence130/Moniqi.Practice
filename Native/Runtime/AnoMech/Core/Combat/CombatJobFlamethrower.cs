@@ -39,7 +39,7 @@ public sealed partial class CombatJobModelBridge
     private bool ChannelStillActive()
     {
         if (flamethrower is { } channel && !cancelledInputs.Contains(channel.Sequence) &&
-            InputContextCurrent?.Invoke(channel.Sequence) != false && transport.TryRead(source, out var actor, out _) &&
+            IsInputCurrent(channel.Sequence) && transport.TryRead(source, out var actor, out _) &&
             actor is { Alive: true } && actor.Position == channel.Position && actor.Rotation == channel.Rotation &&
             snapshot.GetProperty("time").GetDouble() - channel.Started <= 11) return true;
         EndFlamethrower();

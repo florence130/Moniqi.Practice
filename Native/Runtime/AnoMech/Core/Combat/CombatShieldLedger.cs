@@ -74,6 +74,18 @@ public sealed class CombatShieldLedger
     }
     public bool Dispel(CombatShieldKey key)
     { if(!Valid(key.Target)||!entries.Remove(key))return false;Changed(key.Target);return true; }
+
+    // A confirmed partial absorption changes neither the application order nor
+    // the expiry. Only a new application may increase a layer's remaining HP.
+    internal bool ReduceRemaining(CombatShieldKey key, uint remaining)
+    {
+        if (!Valid(key.Target) || uncertain.Contains(key.Target) || remaining == 0 ||
+            !entries.TryGetValue(key, out var row) || remaining > row.RemainingHp) return false;
+        if (remaining == row.RemainingHp) return true;
+        entries[key] = row with { RemainingHp = remaining };
+        Changed(key.Target);
+        return true;
+    }
     public bool RegisterBatch(IReadOnlyList<CombatShieldRegistration> registrations,double now)
     {
         if(registrations==null||registrations.Count==0||!double.IsFinite(now)||now<observedAt)return false;

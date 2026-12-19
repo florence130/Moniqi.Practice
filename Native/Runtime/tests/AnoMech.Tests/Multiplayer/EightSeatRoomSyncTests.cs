@@ -2,6 +2,7 @@ using System.Reflection;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
 using AnoMech.Network;
@@ -10,6 +11,112 @@ namespace AnoMech.Tests;
 
 public sealed class EightSeatRoomSyncTests
 {
+    [TestCase("dragonsong.combat90", Category = "InstalledClientIntegration")]
+    [TestCase("fru.full")]
+    [NonParallelizable]
+    public void AllSevenGuestsKeepTheirOwnModelWhenControlChanges(string id)
+    {
+        var duty = ProjectRoomDuty.All.Single(d => d.Id == id);
+        bool eden = id == "fru.full";
+        byte[] jobs = [19, 21, 24, 40, 22, 39, 31, 42];
+        var guests = Enumerable.Range(1, 7).Select(i => new PlayerSeat((PartyRole)i, i % 2 == 1)).ToArray();
+        var models = new CombatJobModelBridge?[8];
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var playerField = typeof(ClientCombatRuntime).GetField("playerModel", flags)!;
+        var botsField = typeof(ClientCombatRuntime).GetField("liveJobModels", flags)!;
+        CombatJobModelBridge? Model(TestClient c) => eden ? c.Game.PartyCombat?.ExistingPlayerModel(c.Game.Player!) :
+            (CombatJobModelBridge?)playerField.GetValue(c.Multiplayer.PeerCombatRuntime);
+        var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        for (int slot = 0; slot < 8; slot++)
+        {
+            int i = slot;
+            for (int tick = 0; tick < 314; tick++)
+                inputs.Add((1 + tick * .1, i, c => c.Multiplayer.PeerCombatRuntime!.Tick()));
+            if (i == 0) continue;
+            inputs.Add((4.15, i, c =>
+            {
+                models[i] = Model(c);
+                Assert.That(models[i], Is.Not.Null, $"{c.Seat} did not start a job");
+                Assert.That(c.Multiplayer.PeerOwnsLocalCombat, Is.True);
+                Assert.That(c.Multiplayer.PeerCombatRuntime!.PlayerAiEnabled, Is.EqualTo(i % 2 == 1));
+                Assert.That(c.Multiplayer.SetDebugBotControlled(i % 2 == 0), Is.True);
+            }));
+            inputs.Add((7.15, i, c =>
+            {
+                Assert.That(c.Multiplayer.OwnAiConfirmed, Is.True);
+                Assert.That(c.Multiplayer.PeerCombatRuntime!.PlayerAiEnabled, Is.EqualTo(i % 2 == 0));
+                Assert.That(Model(c), Is.SameAs(models[i]));
+                Assert.That(models[i]!.Faulted, Is.False, models[i]!.Failure);
+                Assert.That(models[i]!.Snapshot.GetProperty("job").GetString(), Is.EqualTo(CombatJobCatalog.Find(jobs[i])!.Key));
+                Assert.That(c.Multiplayer.SetDebugBotControlled(i % 2 == 1), Is.True);
+            }));
+            inputs.Add((9.55, i, c =>
+            {
+                Assert.That(c.Multiplayer.OwnAiConfirmed, Is.True);
+                Assert.That(c.Multiplayer.PeerCombatRuntime!.PlayerAiEnabled, Is.EqualTo(i % 2 == 1));
+                Assert.That(Model(c), Is.SameAs(models[i]));
+            }));
+            inputs.Add((31.9, i, c =>
+            {
+                Assert.That(Model(c), Is.SameAs(models[i]));
+                Assert.That(models[i]!.Faulted, Is.False, $"{c.Seat}: {models[i]!.Failure}");
+                Assert.That(c.Multiplayer.PeerOwnsLocalCombat, Is.True);
+            }));
+            inputs.Add((32.5, i, c => c.Multiplayer.PeerCombatRuntime!.Dispose()));
+        }
+        inputs.Add((32.1, 0, c =>
+        {
+            Assert.That(models.Skip(1).Distinct().Count(), Is.EqualTo(7));
+            foreach (var guest in guests)
+            {
+                var actor = (SimPartyNpc)c.Game.World.Party.Get(guest.Role)!;
+                Assert.That(c.Multiplayer.RemoteCombatSeat(actor), Is.True);
+                Assert.That(actor.AiEnabled, Is.False);
+                Assert.That(c.Game.World.Party.IsBotDriven(actor), Is.EqualTo(guest.BotControlled));
+                Assert.That(c.Multiplayer.IsManualRoomRole(guest.Role), Is.EqualTo(!guest.BotControlled));
+                Assert.That(c.Multiplayer.IsManualRoomSeat(actor), Is.EqualTo(!guest.BotControlled));
+                if (eden) Assert.That(c.Game.PartyCombat!.Model(actor), Is.Null);
+                var owner = c.Multiplayer.Session.ClaimedBy[guest.Role];
+                var damage = c.StreamTaken.Select(t => t.Message).OfType<PeerCombatResultMessage>()
+                    .Where(m => m.PeerId == owner && m.Pull == c.Multiplayer.Session.PullId)
+                    .SelectMany(m => m.Results).Where(result => !result.Healing).ToArray();
+                var meter = c.Game.World.SimEvents.Meter.Capture(c.Game.Events.Elapsed).rows
+                    .Where(row => row.role == (int)guest.Role && row.job == jobs[(int)guest.Role]).Sum(row => row.damage);
+                Assert.That(meter, Is.EqualTo(damage.Sum(hit => (long)hit.AppliedDelta)), $"{guest.Role}: one shared result");
+                if (guest.BotControlled && guest.Role != PartyRole.ShieldHealer)
+                    Assert.That(damage.Any(hit => !hit.Automatic && hit.AppliedDelta > 0), Is.True, guest.Role.ToString());
+            }
+            Assert.That((System.Collections.IDictionary)botsField.GetValue(c.Multiplayer.PeerCombatRuntime)!, Is.Empty);
+            Assert.That(c.Multiplayer.ReceivedSeatChoices, Is.Zero);
+        }));
+        inputs.Add((32.8, 0, c => { c.Multiplayer.PeerCombatRuntime!.Dispose(); c.Game.Reset(); }));
+        var sheets = eden ? null : new DelegatedManualTests();
+        try
+        {
+            sheets?.InstallNativeSheets();
+            var run = MultiplayerRun.Play(duty.Create().GetType(), 0, 2026, new PlayerSeat(PartyRole.MainTank, false), guests,
+                peerLink: TestRelay.Perfect with { UploadLatency = .035, DownloadLatency = .045, DownloadJitter = .01 },
+                roomDuty: duty, immortal: true, publishDuty: true, inputs: inputs, timeout: 39,
+                configure: c =>
+                {
+                    c.Fake.BattleCharas.Player.ClassJob = jobs[(int)c.Seat];
+                    c.Fake.BattleCharas.Player.MaxMana = c.Fake.BattleCharas.Player.Mana = 10000;
+                    if (eden) c.Fake.BattleCharas.Player.Level = 100;
+                    c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
+                    c.Do(() =>
+                    {
+                        var runtime = new ClientCombatRuntime(c.Game);
+                        if (c.IsHost) c.Multiplayer.AssistedDragonsongInput = runtime.ActForAssistedSeat;
+                    });
+                }, inLobby: eden ? null : c => c.Multiplayer.SelectRoomJob(jobs[(int)c.Seat]));
+            Assert.That(run.Failure, Is.Null, string.Join("\n", run.Peers.Prepend(run.Host).SelectMany(c => c.Log.Warnings).TakeLast(8)));
+            Assert.That(run.InputsLeft, Is.Zero);
+            Assert.That(run.Relay.Rejected, Is.Empty);
+            Assert.That(run.Relay.Sends.Any(s => s.Message is SeatInputsMessage), Is.False);
+        }
+        finally { sheets?.RestoreNativeSheets(); }
+    }
+
     [Test]
     public void MixedOwnersReplayPrivateJobsAndShareOpeningState()
     {
@@ -80,11 +187,15 @@ public sealed class EightSeatRoomSyncTests
             Assert.That(c.Multiplayer.ReceivedSeatChoices, Is.GreaterThanOrEqualTo(guests.Count(s => s.BotControlled)));
             c.Game.Reset();
         }));
+        var previousActors = Natives.BattleCharas;
+        var previousRoom = Plugin.Multiplayer;
         var run = MultiplayerRun.Play(typeof(RoomDragonsongCombatRun), 0, 2026,
             new PlayerSeat(PartyRole.MainTank, false), guests, roomDuty: duty, publishDuty: true, timeout: 12, inputs: inputs,
             configure: c => c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); },
             inLobby: c => c.Multiplayer.SelectRoomJob(jobs[(int)c.Seat]));
         Assert.That(run.Failure, Is.Null);
+        Assert.That(Natives.BattleCharas, Is.SameAs(previousActors));
+        Assert.That(Plugin.Multiplayer, Is.SameAs(previousRoom));
         Assert.That(run.InputsLeft, Is.Zero);
         Assert.That(run.Relay.Rejected, Is.Empty);
         Assert.That(streams.Distinct().Count(), Is.EqualTo(8)); // Slot zero stays local (Guid.Empty).

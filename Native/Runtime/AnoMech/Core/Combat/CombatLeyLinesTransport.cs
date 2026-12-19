@@ -11,8 +11,10 @@ namespace AnoMech.Core.Combat;
 
 public interface ICombatLeyLinesTransport
 {
-    bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local);
-    bool ValidLeyLinesGround(CombatActorToken source, uint action, Vector3 position, ushort nativeSequence, bool local);
+    bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local,
+        Vector3? queuedGround = null);
+    bool ValidLeyLinesGround(CombatActorToken source, uint action, Vector3 position, ushort nativeSequence, bool local,
+        Vector3? queuedGround = null);
     bool MoveLeyLines(CombatActorToken source, string instance, Vector3 position);
     bool LeyLinesGeometry(CombatActorToken source, string instance, out bool inside);
     bool ApplyLeyLines(CombatActorToken source, string instance, CombatJobConfirmedGrant grant, uint receipt);
@@ -43,12 +45,15 @@ public sealed partial class OwnedWorldCombatTransport : ICombatLeyLinesTransport
         field.Context == world.DamageContext && TryRead(field.Source, out var actor, out _) &&
         actor is { Alive: true, Hostile: false, PartyMember: true } && Get(field.Source).Proxy.ClassJob == 25;
 
-    public bool ValidLeyLinesGround(CombatActorToken source, uint action, Vector3 position, ushort nativeSequence, bool local)
+    public bool ValidLeyLinesGround(CombatActorToken source, uint action, Vector3 position, ushort nativeSequence, bool local,
+        Vector3? queuedGround = null)
     {
         if (!Ready || !IsFrameworkThread || action is not (CombatDsrLeyLinesRules.Action or CombatDsrLeyLinesRules.Retrace) ||
             !TryRead(source, out var actor, out _) || actor is not { Alive: true, Hostile: false, PartyMember: true } || actor.LocalPlayer != local ||
-            Get(source).Proxy.ClassJob != 25 || !CombatDsrLeyLinesRules.Inside(position, position) || Vector3.Distance(actor.Position, position) > .01f ||
+            Get(source).Proxy.ClassJob != 25 || !CombatDsrLeyLinesRules.Inside(position, position) ||
+            (queuedGround.HasValue ? queuedGround != position : !CombatPlannedNativeInput.GroundInRange(actor.Position, position, .01f)) ||
             Natives.Data.Action(action) is not { TargetArea: true, CastSeconds: 0 }) return false;
+        // Only the local hook can verify a native sequence. A peer's queue is held by the host.
         return local ? nativeSequence != 0 && Natives.PlayerInput is IPlayerGroundActionReadback read &&
             read.TryGetGroundAction(nativeSequence, action, out var accepted) && accepted == position : nativeSequence == 0;
     }
@@ -60,9 +65,10 @@ public sealed partial class OwnedWorldCombatTransport : ICombatLeyLinesTransport
         return true;
     }
 
-    public bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local)
+    public bool PrepareLeyLines(CombatActorToken source, string instance, Vector3 position, ushort nativeSequence, bool local,
+        Vector3? queuedGround = null)
     {
-        if (!ValidLeyLinesGround(source, CombatDsrLeyLinesRules.Action, position, nativeSequence, local) ||
+        if (!ValidLeyLinesGround(source, CombatDsrLeyLinesRules.Action, position, nativeSequence, local, queuedGround) ||
             string.IsNullOrWhiteSpace(instance) || instance.Length > 64 || leyLines.ContainsKey((source, instance)) || leyLines.Count >= 256 ||
             leyLines.Values.Any(f => f.Source == source && !f.Retired && f.Receipt != 0 && f.Expires > world.Events.Elapsed) ||
             ActionActorSnapshot.Capture(Get(source).Actor) is not { } owner) return false;

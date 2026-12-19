@@ -100,7 +100,7 @@ internal sealed class PacketRecorder
         {
             recorder.realGround.ShadowCharges(owner, charges);
             if (recorder.Recording && recorder.ActorOf(owner) is var actor && PacketActor.IsSeat(actor, out _))
-                recorder.pending.Add(new ShadowChargesPacket(actor, charges));
+                recorder.Add(new ShadowChargesPacket(actor, charges));
         }
 
         public IDisposable? Place(uint vfxRow, Vector3 worldPosition)
@@ -109,7 +109,7 @@ internal sealed class PacketRecorder
             if (!recorder.Recording || !GroundPresentation.KnownField(vfxRow)) return local;
             // A missing effect on one client must not hide the confirmed placement on others.
             var id = ++recorder.nextField;
-            recorder.pending.Add(new GroundFieldPacket(id, vfxRow, worldPosition.X, worldPosition.Y, worldPosition.Z));
+            recorder.Add(new GroundFieldPacket(id, vfxRow, worldPosition.X, worldPosition.Y, worldPosition.Z));
             if (local == null) DiagnosticLog.Warn($"[Multiplayer] Local field VFX {vfxRow} unavailable.");
             return new FieldLease(recorder, id, local);
         }
@@ -122,7 +122,7 @@ internal sealed class PacketRecorder
         {
             if (disposed) return;
             disposed = true;
-            if (recorder.Recording) recorder.pending.Add(new GroundFieldPacket(id, 0));
+            recorder.Add(new GroundFieldPacket(id, 0));
             local?.Dispose();
         }
     }
@@ -316,14 +316,25 @@ internal sealed class PacketRecorder
                 ActorOf(effect.Ballista)) { RequiresModel = PacketActor.IsSpawned(actor) && proxy.IsModelReady };
         });
 
-    private void RecordStatusList(IBattleCharaProxy proxy, IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield)
+    private void RecordStatusList(IBattleCharaProxy proxy, IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield,
+        CombatVitalWrite? write = null)
         => Record(proxy, Delivery.Everyone, (actor, _) =>
         {
             var slots = new List<StatusSlotPacket>();
             for (var i = 0; i < statuses.Count; i++)
                 if (statuses[i] is { StatusId: not 0 } s)
                     slots.Add(new StatusSlotPacket((byte)i, s.StatusId, s.Param, s.RemainingTime, SourceOf(s.SourceEntityId)));
-            return new StatusListPacket(actor, slots, health, proxy.MaxHealth, mana, shield);
+            var packet = new StatusListPacket(actor, slots, health, proxy.MaxHealth, mana, shield);
+            if (write == null || !PacketActor.IsSeat(actor, out var targetRole) ||
+                !PacketActor.IsSeat(ActorOf(write.SourceEntityId), out var sourceRole) ||
+                Plugin.Game.World.Party.Get(sourceRole) is not { } source ||
+                Plugin.Game.World.Party.Get(targetRole) is not { } target) return packet;
+            return packet with
+            {
+                Vital = new(write.MutationId, write.Identity.LeaseId, PacketActor.Seat(sourceRole),
+                    source.LifeRevision, target.LifeRevision, write.StatusId, write.BaselineMaximum,
+                    write.ExpectedMaximum, write.ConfirmedGlobalSequence, write.Retirement, write.Release)
+            };
         });
 
     // A despawn always goes out: a peer's copy of an actor the host dropped before it arrived
@@ -423,24 +434,13 @@ internal sealed class PacketRecorder
 
     // spawnedEntityId: the spawn packet's, for a despawn before the actor arrived; 0 for the local
     // player.
-    private sealed class RecordingBattleChara(IBattleCharaProxy inner, PacketRecorder recorder, uint spawnedEntityId) : IBattleCharaProxy, IRoomCombatReadback, IActorModelScale, ICombatEffectOwnership, ICombatVitalState
+    private sealed class RecordingBattleChara(IBattleCharaProxy inner, PacketRecorder recorder, uint spawnedEntityId) : IBattleCharaProxy, IRoomEffectOwner, IActorModelScale, ICombatVitalState
     {
-        // The underlying actor is the sole owner of native effect and vital state.
-        private ICombatEffectOwnership Effects => inner as ICombatEffectOwnership ??
-            throw new InvalidOperationException("Native effect ownership is unavailable");
-        public bool AcquireEffectOwnership(CombatEffectLeaseIdentity identity, uint nativeSequence, out string reason) =>
-            Effects.AcquireEffectOwnership(identity, nativeSequence, out reason);
-        public bool AcquirePendingInputOwnership(CombatEffectLeaseIdentity identity, ushort acceptedSequence, out string reason) =>
-            Effects.AcquirePendingInputOwnership(identity, acceptedSequence, out reason);
-        public bool BeginEffectMutation(CombatEffectLeaseIdentity identity, out string reason) => Effects.BeginEffectMutation(identity, out reason);
-        public bool EffectOwnershipCurrent(CombatEffectLeaseIdentity identity, out string reason) => Effects.EffectOwnershipCurrent(identity, out reason);
-        public void FailEffectOwnership(CombatEffectLeaseIdentity identity, string reason) => Effects.FailEffectOwnership(identity, reason);
-        public bool ReleaseEffectOwnership(CombatEffectLeaseIdentity identity, out string reason) => Effects.ReleaseEffectOwnership(identity, out reason);
         public bool TryWriteVitalState(CombatVitalWrite write, IReadOnlyList<StatusSlot> statuses, uint mana, byte shield, out string reason)
         {
             reason = "Native vital state is unavailable";
             if (inner is not ICombatVitalState vital || !vital.TryWriteVitalState(write, statuses, mana, shield, out reason)) return false;
-            recorder.RecordStatusList(this, statuses, write.Health, mana, shield);
+            recorder.RecordStatusList(this, statuses, write.Health, mana, shield, write);
             return true;
         }
 
@@ -487,13 +487,15 @@ internal sealed class PacketRecorder
 
         public void Move(Vector3 position, float rotation, ActorMoveFlags flags, float speed)
         {
-            recorder.Record(this, Delivery.Movement, (actor, _) => new MovePacket(actor, position.X, position.Y, position.Z, rotation, flags, speed));
+            recorder.Record(this, Delivery.Movement, (actor, _) => new MovePacket(actor, position.X, position.Y, position.Z, rotation, flags, speed)
+                { RequiresModel = PacketActor.IsSpawned(actor) && IsModelReady });
             inner.Move(position, rotation, flags, speed);
         }
 
         public void NpcKnockback(Vector3 position, float rotation, float durationSeconds)
         {
-            recorder.Record(this, Delivery.Movement, (actor, _) => new NpcKnockbackPacket(actor, position.X, position.Y, position.Z, rotation, durationSeconds));
+            recorder.Record(this, Delivery.Movement, (actor, _) => new NpcKnockbackPacket(actor, position.X, position.Y, position.Z, rotation, durationSeconds)
+                { RequiresModel = PacketActor.IsSpawned(actor) && IsModelReady });
             inner.NpcKnockback(position, rotation, durationSeconds);
         }
 

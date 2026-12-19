@@ -225,5 +225,120 @@ if ($legacyJson) {
     Assert ([IO.File]::ReadAllText(($newConfig + '.json')) -ceq '{"changed":true}') 'Repeat installation preserves edited 1.0 settings'
 }
 
+# Notification fixtures run against the packaged desktop. Never contact GitHub or the player's profile.
+$inspectionType = $assembly.GetType('Moniqi.Desktop.UpdateInspection', $true)
+$githubType = $assembly.GetType('Moniqi.Desktop.GitHubReleaseNews', $true)
+$messageType = $assembly.GetType('Moniqi.Desktop.UpdateMessage', $true)
+$inboxType = $assembly.GetType('Moniqi.Desktop.UpdateInbox', $true)
+$compare = $inspectionType.GetMethod('Compare', $static)
+$sameOffer = $inspectionType.GetMethod('SameOffer', $static)
+$from = $messageType.GetMethod('From', $static)
+$parseNews = $githubType.GetMethod('Parse', $static)
+$newsFolder = [string](Join-Path $work 'messages')
+function Get-InspectionField($result, [string]$field) { $inspectionType.GetProperty($field, $instance).GetValue($result, $null) }
+function New-FixtureInbox([string]$channel) {
+    $inboxType.GetConstructors($instance)[0].Invoke(@($newsFolder.psobject.BaseObject, $channel.psobject.BaseObject))
+}
+function Save-FixtureMessage($box, $item) { $inboxType.GetMethod('Record', $instance).Invoke($box, @($item.psobject.BaseObject)) }
+function Confirm-FixtureMessage($box, $item, [bool]$auto, [long]$now, [long]$later=0) {
+    $inboxType.GetMethod('Acknowledge', $instance).Invoke($box, @($item.psobject.BaseObject, $auto, $now, $later))
+}
+function Get-FixtureHistory($box) { $inboxType.GetProperty('History', $instance).GetValue($box, $null) }
+$local = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
+$future = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
+$future.version = '9.0.2.0'
+$future.revision++
+$future.pluginHash = 'D' * 64
+$future.pluginUrl = 'https://github.com/florence130/Moniqi.Practice/releases/download/v9.0.2.0/tataruhelper.zip'
+$latest = $parseNews.Invoke($null, @('{"tag_name":"v9.0.2","draft":false,"prerelease":false,"body":"- **测试** [说明](https://example.org/)"}'))
+Assert ($latest.body -ceq '测试 说明') 'Release notes are rendered as short plain text'
+foreach ($invalid in @('{"tag_name":"v9.0.2","draft":true,"prerelease":false}', '{"tag_name":"v9.0.2","draft":false,"prerelease":true}', '{"tag_name":"v9.0.2/other","draft":false,"prerelease":false}')) {
+    Assert ($null -eq $parseNews.Invoke($null, @($invalid.psobject.BaseObject))) 'Ignore drafts, prereleases and invalid tags'
+}
+$redirect = $githubType.GetMethod('LatestTag', $static)
+Assert ($redirect.Invoke($null, @([uri]'https://github.com/florence130/Moniqi.Practice/releases/tag/v9.0.2.0')) -eq 'v9.0.2.0' -and
+    $null -eq $redirect.Invoke($null, @([uri]'https://example.org/releases/tag/v9.0.2.0'))) 'Only the official release redirect can supply a fallback tag'
+Assert (!$githubType.GetMethod('IsOfficial', $static).Invoke($null, @('https://example.org/updates', $local))) 'Custom feeds do not use official GitHub news'
+foreach ($plugin in $true,$false) {
+    foreach ($console in $true,$false) {
+        $comparison = $compare.Invoke($null, @('', $local, $local, $future, $plugin, $console, $true))
+        Assert ((Get-InspectionField $comparison 'Plugin') -eq $plugin -and (Get-InspectionField $comparison 'Console') -eq $console -and
+            [bool](Get-InspectionField $comparison 'Offer') -eq ($plugin -or $console)) "Offer identifies only required components (plugin=$plugin, console=$console)"
+    }
+}
+$ready = $compare.Invoke($null, @('', $local, $local, $future, $true, $true, $true))
+$repair = $compare.Invoke($null, @('', $local, $local, $local, $true, $true, $true))
+$fresh = $compare.Invoke($null, @('', $local, $null, $local, $true, $false, $true))
+$older = $compare.Invoke($null, @('', $future, $future, $local, $true, $true, $true))
+Assert (!(Get-InspectionField $repair 'Offer') -and !(Get-InspectionField $fresh 'Offer') -and !(Get-InspectionField $older 'Offer')) 'Repairs, first install and older builds do not announce a new version'
+$repacked = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
+$repacked.revision++
+Assert (!(Get-InspectionField ($compare.Invoke($null, @('', $local, $local, $repacked, $true, $false, $true))) 'Offer')) 'Revision alone does not alert for a damaged copy of the same plugin'
+$repacked.pluginHash = 'E' * 64
+Assert ((Get-InspectionField ($compare.Invoke($null, @('', $local, $local, $repacked, $true, $false, $true))) 'Plugin')) 'A changed same-version hotfix can be offered'
+$repacked.keepaliveReferenceHash = 'F' * 64
+Assert (!(Get-InspectionField ($compare.Invoke($null, @('', $local, $local, $repacked, $true, $true, $true))) 'Offer')) 'An unqualified game image never receives an install action'
+Assert ($sameOffer.Invoke($null, @($future, $future)) -and !$sameOffer.Invoke($null, @($future, $local)) -and !$sameOffer.Invoke($null, @($future, $null))) 'Changed or withdrawn offers require confirmation again'
+$noticeOnly = $from.Invoke($null, @($null, $latest, $local.version, $local.version))
+$packageOnly = $from.Invoke($null, @($ready, $null, $local.version, $local.version))
+Assert ($noticeOnly.Version -eq '9.0.2.0' -and $noticeOnly.Revision -eq 0 -and $null -eq $from.Invoke($null, @($null, $latest, $future.version, $local.version))) 'Announce a newer GitHub version without treating a matching three-part tag as newer'
+Assert ($packageOnly.Tag -eq 'v9.0.2.0' -and $packageOnly.Revision -gt 0) 'A verified manifest can announce an update while the notes API is unavailable'
+$one = New-FixtureInbox 'test'
+$two = New-FixtureInbox 'test/'
+$early = Save-FixtureMessage $one $noticeOnly
+$other = Save-FixtureMessage $two $from.Invoke($null, @($null, $latest, $local.version, $local.version))
+$now = [datetime]::UtcNow.Ticks
+$later = [datetime]::UtcNow.AddDays(1).Ticks
+Assert ((Confirm-FixtureMessage $one $early $true $now) -and !(Confirm-FixtureMessage $two $other $true $now)) 'Only one console can claim the same automatic popup'
+Assert (Confirm-FixtureMessage $one $early $false $now $later) 'Save the reminder time'
+$arrived = Save-FixtureMessage $two $packageOnly
+Assert ($arrived.Read -and $arrived.RemindAt -eq $later -and $arrived.Notes -eq $latest.body -and @(Get-FixtureHistory $two).Count -eq 1) 'A matching package merges with a snoozed GitHub announcement'
+$reopened = New-FixtureInbox 'test'
+Assert (!(Confirm-FixtureMessage $reopened $arrived $true ($later - 1)) -and (Confirm-FixtureMessage $reopened $arrived $true $later) -and
+    !(Confirm-FixtureMessage $one $early $true ($later + 1))) 'The 24-hour reminder survives restart and fires only once'
+Assert (@(Get-FixtureHistory (New-FixtureInbox 'another-source')).Count -eq 0) 'History is isolated by update source'
+foreach ($index in 3..12) {
+    $next = $from.Invoke($null, @($null, $latest, $local.version, $local.version))
+    $next.Version = "9.0.$index.0"
+    $newest = Save-FixtureMessage $two $next
+}
+$history = @(Get-FixtureHistory (New-FixtureInbox 'test'))
+Assert ($history.Count -eq 8 -and $history[0].Version -eq '9.0.12.0' -and !$newest.Read) 'Newer versions stay unread and history retains the eight most recent messages'
+
+# Use the real feed resolver on a local dummy game image. A changed package must stop before any installer writes.
+[IO.File]::WriteAllText($ver, $local.gameVersion)
+$published = $liveOffer
+$published.gameHash = (Get-FileHash -LiteralPath $game).Hash
+$published.keepaliveReferenceHash = $published.gameHash
+$published.version = $future.version
+$published.revision = (Get-Content -Raw -Encoding UTF8 -LiteralPath $record | ConvertFrom-Json).revision
+$published.pluginHash = $future.pluginHash
+Offer
+$inspectUpdates = $installerType.GetMethod('InspectUpdates', $instance)
+$conflict = $false
+try { $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None)).GetAwaiter().GetResult() | Out-Null }
+catch { $conflict = $_.Exception.GetBaseException().Message.Contains('同一发布编号') }
+Assert $conflict 'The background check refuses a different plugin ZIP under an installed revision'
+$published.revision++
+Offer
+$scan = $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+$expected = Get-InspectionField $scan 'Offer'
+Assert ($expected.version -eq $future.version -and (Get-InspectionField $scan 'Plugin')) 'Background inspection resolves a newer compatible feed without installing it'
+$beforeReceipt = FileState $record
+$published.consoleZipHash = 'A' * 64
+Offer
+$blocked = $false
+try {
+    $installerType.GetMethod('CheckAndUpdate', $instance).Invoke($probe, @($game.psobject.BaseObject, '', '', $false, [Progress[string]]::new(), $expected.psobject.BaseObject)).GetAwaiter().GetResult() | Out-Null
+} catch { $blocked = $_.Exception.GetBaseException().Message.Contains('可用版本已变化') }
+Assert ($blocked -and (FileState $record) -eq $beforeReceipt -and !(Test-Path (Join-Path $profileDir ('installedPlugins/tataruhelper/' + $future.version)))) 'A changed Windows package stops the confirmed action before installation'
+$cancel = [Threading.CancellationTokenSource]::new()
+$cancel.Cancel()
+$cancelled = $false
+try { $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, $cancel.Token)).GetAwaiter().GetResult() | Out-Null }
+catch { $cancelled = $_.Exception.GetBaseException() -is [OperationCanceledException] }
+finally { $cancel.Dispose() }
+Assert $cancelled 'Changing source or closing the console cancels a pending version check'
+
 [ordered]@{desktop=(Get-FileHash $desktop).Hash; checks=$checks; count=$checks.Count} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'results.json') -Encoding UTF8
 Write-Output "$($checks.Count) automatic-version checks passed."

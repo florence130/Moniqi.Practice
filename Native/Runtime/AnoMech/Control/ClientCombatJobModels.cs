@@ -33,7 +33,7 @@ public sealed partial class ClientCombatRuntime
         }
     }
     private readonly Dictionary<SimPartyNpc,CombatJobModelBridge> liveJobModels=[];
-    private sealed record ModelPlan(SimPartyNpc Source,SimCharacter Target,CombatJobModelBridge Model,CombatJobModelAction Action,string Sequence,bool Healing,IReadOnlyList<CombatActorToken> Targets,IReadOnlyList<CombatActorToken> Friends,bool ConfirmAtRelease=false,Vector3? GroundPosition=null,Func<bool>? Valid=null,Action<bool>? OnResolved=null,Action? ConfirmGroupHeal=null,CombatJobActionMetadata? HostileInput=null,uint? AcceptedMudra=null,bool EmptyDance=false,bool ManualRequest=false);
+    private sealed record ModelPlan(SimPartyNpc Source,SimCharacter Target,CombatJobModelBridge Model,CombatJobModelAction Action,string Sequence,bool Healing,IReadOnlyList<CombatActorToken> Targets,IReadOnlyList<CombatActorToken> Friends,bool ConfirmAtRelease=false,Vector3? GroundPosition=null,Func<bool>? Valid=null,Action<bool>? OnResolved=null,Action? ConfirmGroupHeal=null,CombatJobActionMetadata? HostileInput=null,ManualCombatInput? Manual=null);
     private readonly Dictionary<DsrNpcCastPlan,ModelPlan> modelPlans=new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<SimPartyNpc> activeModelPlans=[];
     private double previousModelTime;
@@ -93,6 +93,7 @@ public sealed partial class ClientCombatRuntime
     }
     private CombatJobModelBridge? Model(SimPartyNpc source,NpcCombatPreset preset)
     {
+        if (RoomCombatHost && Plugin.Multiplayer?.RemoteCombatSeat(source) == true) return null;
         var identity=CombatJobCatalog.Find(source.ClassJob);if(identity==null||source.Proxy==null||!transport!.TryBind(source,out var token))return null;
         if(liveJobModels.TryGetValue(source,out var retained))return retained;
         if(CurrentNpcPartyPreset(preset) is not { } composed)return null;
@@ -1873,6 +1874,7 @@ public sealed partial class ClientCombatRuntime
 
     private bool PressModelPlan(ModelPlan plan)
     {
+        if (plan.Manual is { } manual) return manual.Press(plan.Model, plan.Sequence);
         var targets = plan.Targets;
         if (plan.HostileInput is { } metadata)
         {
@@ -1881,8 +1883,8 @@ public sealed partial class ClientCombatRuntime
             if (targets.Count == 0) return false;
         }
         return plan.Model.Press(plan.Action.Key, plan.Sequence, targets,
-            plan.Healing, true, plan.Friends, groundPosition: plan.GroundPosition, acceptedMudraId: plan.AcceptedMudra,
-            redMageSwordId: plan.Action.ActionId is >= 45960 and <= 45962 ? plan.Action.ActionId : null, finishWithoutTarget: plan.EmptyDance, manualRequest: plan.ManualRequest);
+            plan.Healing, true, plan.Friends, groundPosition: plan.GroundPosition,
+            redMageSwordId: plan.Action.ActionId is >= 45960 and <= 45962 ? plan.Action.ActionId : null);
     }
 
     private bool BeginModel(SimPartyNpc source,DsrNpcCastPlan plan)
@@ -1953,7 +1955,7 @@ public sealed partial class ClientCombatRuntime
         if (seconds < CombatAutomaticInput.ModelBatchSeconds - 1e-6)
         {
             if (playerModelClock == null && playerModelFailure == null && playerModel is { } player &&
-                (DragonsongFight || SelectedTrainingRun) && player.EventDue(now - ModelWorldTime(player)))
+                (PlayerDragonsong || SelectedTrainingRun) && player.EventDue(now - ModelWorldTime(player)))
             {
                 var elapsed = now - ModelWorldTime(player);
                 incomingModelWorldTimes[player] = now;
@@ -2007,8 +2009,11 @@ public sealed partial class ClientCombatRuntime
         TickPartyBuffs(now);
         TickPartyResources(now);
     }
+    internal CombatJobModelBridge? RoomVitalCalculator => playerModel ?? liveJobModels.Values.FirstOrDefault();
+
     private void ClearModels()
     {
+        if (RoomCombatHost) transport?.RetireRoomVitals();
         ClearP1Preparation();
         ClearFixedDragoonPlans();
         ConfigureShieldFeedback(null);

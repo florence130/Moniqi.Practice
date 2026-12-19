@@ -40,7 +40,7 @@ internal sealed class ConfirmedEnemyDamage
         BeforePartyDefense = beforePartyDefense;
         hasSnapshotHpFloor = admitTankProtection && this.target.Statuses.Any(IncomingDamage.GivesHpFloor);
         this.resolveProtectionAtImpact = resolveProtectionAtImpact;
-        Immune = admitTankProtection && target.ResurrectionActionLocked;
+        Immune = admitTankProtection && (target.ResurrectionActionLocked || RoomProtection(target)?.Mode == "immune");
         if (admitTankProtection && world.PrepareEnemyDamageAbsorption?.Target is OwnedWorldCombatTransport owned && owned.HasDeathProtection(target))
         {
             protection = owned;
@@ -50,6 +50,15 @@ internal sealed class ConfirmedEnemyDamage
             protection = world.PrepareEnemyDamageAbsorption?.Target as OwnedWorldCombatTransport
                 ?? throw new InvalidOperationException("Incoming death protection lost its encounter transport.");
         Kind = kind;
+    }
+
+    private static CombatDeathProtectionRule? RoomProtection(SimCharacter recipient)
+    {
+        foreach (var status in recipient.ActiveStatuses)
+            if (status.ProtectionLease != null && status.RoomProviderLife == recipient.LifeRevision &&
+                status.SourceObject.Id == recipient.GameObjectId.Id &&
+                CombatDeathProtectionRule.ByStatus.TryGetValue(status.StatusId, out var rule)) return rule;
+        return null;
     }
 
     // Multi-hit abilities can snapshot several packets before the first one changes HP.
@@ -74,6 +83,14 @@ internal sealed class ConfirmedEnemyDamage
             {
                 Immune = deathQuote.Immune;
                 return protection.ApplyDeathDamage(attacker!, action, execution, deathQuote);
+            }
+            // Only a remote lease lacks a local job to quote the protection
+            // active at impact. Snapshot-only hits retain their existing rule.
+            if (resolveProtectionAtImpact && RoomProtection(target.Actor) is { } remote)
+            {
+                if (remote.Mode == "immune") { Immune = true; effective = 0; return 0; }
+                if (remote.Mode is "floor" or "living-dead" && effective >= currentHp)
+                    effective = currentHp > 0 ? currentHp - 1 : 0;
             }
         }
         return target.Actor.ApplyDamage(effective, action, explanation ?? $"受到 {effective} 点伤害", damageSource, execution);

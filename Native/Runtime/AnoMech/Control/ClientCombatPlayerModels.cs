@@ -41,10 +41,15 @@ public sealed partial class ClientCombatRuntime
         return result.ToArray();
     }
     private CombatJobModelBridge? playerModel;
+    internal CombatJobModelBridge? RoomPlayerModel => ReferenceEquals(playerModelActor, game.Player) ? playerModel : null;
+    private CombatLevel100Effects? playerEffects;
     private SimPlayer? playerModelActor;
     private uint playerModelJob;
     private readonly Dictionary<uint,string> playerSourceActions=[];
-    private readonly Dictionary<ushort,(uint Action,ulong Target,string Sequence,SimCharacter Recipient,float? StrengthSlot,int PhaseGeneration,uint ResolvedAction)> playerSourceInputs=[];
+    internal readonly record struct PlayerSourceRequest(uint Action, ulong Target, string Sequence, SimCharacter Recipient,
+        float? StrengthSlot, int PhaseGeneration, uint ResolvedAction);
+    private readonly Dictionary<ushort, PlayerSourceRequest> playerSourceInputs = [];
+    internal IReadOnlyDictionary<ushort, PlayerSourceRequest> PlayerSourceInputs => playerSourceInputs;
 
     public bool PermitsSteeredCast(uint action, ulong target, ushort sequence)
     {
@@ -86,28 +91,24 @@ public sealed partial class ClientCombatRuntime
         var mnk100=PracticeJobOverride.Current?.ConfirmedMnk100;
         var actual=PracticeJobOverride.Current?.ConfirmedActualDsr;
         var selectedDsr90=UsesNumericalDsrSupport90(numeric.Level,actual!=null||directHitsEnabled&&(ConfirmedPracticeProfile is {Level:90}||RoomCombatPeer));
-        if (selectedDsr90 && DragonsongFight && directHitsEnabled && PracticeJobOverride.Current is { } activeOverride &&
+        if (selectedDsr90 && PlayerDragonsong && directHitsEnabled && (RoomCombatPeer || PracticeOverrideActive) &&
             DragonsongPlayerPreset(preset, actual?.ConfiguredPartyJobs, CurrentPartyJobs()) is { } composedPlayer &&
             CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset, composedPlayer) is > 0 and var fedHp &&
             proxy.Health > 0 && proxy.Health == proxy.MaxHealth)
         {
-            if (proxy.MaxHealth == fedHp)
-            {
+            var originalHp = proxy.MaxHealth;
+            if (originalHp != fedHp && proxy.TrySetDragonsongPlayerMaxHealth(proxy.EntityId, originalHp, fedHp))
+                dragonsongPlayerHealth = (proxy, proxy.EntityId, originalHp, fedHp);
+            if (proxy.MaxHealth == fedHp && PracticeJobOverride.Current is { Active: true } activeOverride)
                 activeOverride.EncounterMaxHealth = fedHp;
-            }
-            else
-            {
-                var originalHp = proxy.MaxHealth;
-                if (proxy.TrySetDragonsongPlayerMaxHealth(proxy.EntityId, originalHp, fedHp))
-                {
-                    activeOverride.EncounterMaxHealth = fedHp;
-                    dragonsongPlayerHealth = (proxy, proxy.EntityId, originalHp, fedHp);
-                }
-            }
         }
-        if (DragonsongFight && directHitsEnabled)
+        if (PlayerDragonsong && directHitsEnabled)
             Core.DiagnosticLog.Info($"[DsrVitals] player initialization job={job} selected={selectedDsr90} configured={actual?.ConfiguredPartyJobs?.Count} visible={string.Join(",", CurrentPartyJobs())} hp={proxy.Health}/{proxy.MaxHealth} encounter={PracticeJobOverride.Current?.EncounterMaxHealth}");
         playerModel=CreatePlayerModel(token!,identity,preset,numeric,actual,mnk100,selectedDsr90);
+        if (transport.UsesLevel100Rules)
+            playerEffects = new(game.World, transport, actor => ManualEnemies(game.World, actor),
+                (_, action, reason) => Core.DiagnosticLog.Warn($"[PlayerCombat] Lv100/i735 action {action}: {reason}"), Retain)
+                { RecoveryOrigin = game.World.Events.Elapsed };
         playerModelActor=player;playerModelJob=job;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelFailure=null;
         playerModelClock=CombatPlayerModelClock.Select(job,numeric.Level,actual!=null,mnk100!=null,game.World.Events.Elapsed);
         SubscribePartyResourceModel(playerModel);
@@ -173,13 +174,8 @@ public sealed partial class ClientCombatRuntime
         {
             if (!SourceOwnsPlayerAction(action, selected)) continue;
             playerSourceActions.TryAdd(action.ActionId, action.Key);
-            if (playerModelJob == 28 && action.ActionId == CombatJobModelBridge.EmergencyTactics &&
-                playerModel?.Snapshot.GetProperty("level").GetInt32() == 100 && DefaultSelectedTraining100)
-                playerSourceActions.TryAdd(CombatJobModelBridge.SeraphismTactics, action.Key);
-            if (selected && playerModelJob == 30 && CombatJobNativeData.ContinuationMudraId(action.ActionId) is { } continuation)
-                playerSourceActions.TryAdd(continuation, action.Key);
-            if (selected && playerModelJob == 35 && action.ActionId is >= 7527 and <= 7529)
-                playerSourceActions.TryAdd(action.ActionId - 7527 + 45960, action.Key);
+            if (selected && playerModel?.AlternateManualButton(action.ActionId) is { } alternate)
+                playerSourceActions.TryAdd(alternate, action.Key);
         }
     }
 
@@ -187,6 +183,8 @@ public sealed partial class ClientCombatRuntime
         => BeginPlayerModelInput(action, PlayerOwnsP1Support, SynchronizePlayerModel);
 
     private readonly ManualActionSeat manualQueue = new();
+    private readonly record struct PreparedPlayerInput(CombatJobModelAction Skill, CombatJobActionMetadata Row,
+        SimCharacter Target, uint ReleaseAction, Func<string, bool> Press);
 
     internal bool BeginPlayerModelInput(PlayerAction action, bool selectedP1, Action synchronize)
         => BeginPlayerModelInput(action, selectedP1, synchronize, null);
@@ -200,11 +198,6 @@ public sealed partial class ClientCombatRuntime
             return true; // Keep ownership so the legacy handler cannot replay a declined press.
         }
         if (manualQueue.Contains(action.SourceSequence)) return true;
-        selectedP1=selectedP1&&playerModel!.Snapshot.GetProperty("level").GetInt32()==90&&
-            AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is {Phase:"P1",SourceOwnsActions:true,SourceOwnsP1Support:true};
-        var encounterArea = selectedP1 || playerModel!.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is
-            { MeteorStrategy: not null, SourceOwnsActions: true, SourceOwnsP1Support: true };
         if (playerModel!.Faulted || playerModelFailure != null) return true;
         if (retry == null)
         {
@@ -225,26 +218,22 @@ public sealed partial class ClientCombatRuntime
             var level = playerModel.Snapshot.GetProperty("level").GetInt32();
             var shared = level is 90 or 100 && (SelectedTrainingRun || DragonsongFight || RoomCombatPeer);
             var fight = AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World);
-            var extendedSword = playerModelJob == 35 && action.ActionId is >= 45960 and <= 45962;
-            var candidates = game.World.Party.AllMembers().Concat(shared
-                ? game.World.Children.OfType<SimEnemy>() : game.World.Children.OfType<SimCharacter>()).Distinct().ToArray();
-            CombatJobModelAction selected;
-            CombatJobActionMetadata metadata;
-            SimCharacter? target;
-            bool offensive;
-            var groundPosition = action.GroundPosition;
+            PreparedPlayerInput prepared;
             if (shared)
             {
                 admission = "selection";
                 var model = playerModel;
                 var owner = playerModelActor!;
-                if (manualQueue.Select(game.World, owner, model, action, retry, ModelActionMetadata, candidates, null,
-                    (next, release) =>
+                var world = game.World;
+                var candidates = world.Party.AllMembers().Concat(world.Children.OfType<SimEnemy>());
+                var manual = manualQueue.Prepare(world, transport!, owner, model, action, retry, ModelActionMetadata, candidates,
+                    _ => ManualEnemies(world, owner), null, (next, release) =>
                     {
                         if (!ReferenceEquals(playerModel, model) || !ReferenceEquals(playerModelActor, owner)) return;
                         if (BeginPlayerModelInput(action, selectedP1, synchronize, next) && release != null)
                             CompletePlayerModelInput(release, synchronize);
-                    }, out var failure) is not { } request)
+                    }, out var failure);
+                if (manual == null)
                 {
                     if (failure != null)
                     {
@@ -253,137 +242,17 @@ public sealed partial class ClientCombatRuntime
                     }
                     return true;
                 }
-                selected = request.Skill;
-                metadata = request.Row;
-                target = request.Target.Actor;
-                offensive = request.Target.Offensive;
-                groundPosition = request.Target.Ground;
+                prepared = new(manual.Skill, manual.Row, manual.Target, manual.ReleaseAction,
+                    key => manual.Press(model, key, action.SourceSequence));
             }
-            else
-            {
-                // Preserve independent captured-equipment and legacy scenario contracts.
-                if (playerModel.ActionByKey(playerSourceActions[action.ActionId]) is not { } standalone ||
-                    !CombatCastMovement.HasRequiredBar(action, standalone.CastSeconds)) return true;
-                selected = standalone;
-                metadata = (extendedSword ? playerModel.NativeMetadata(action.ActionId) : ModelActionMetadata(selected.ActionId))
-                    ?? throw new InvalidOperationException("Native action metadata is absent.");
-                if (playerModel.IsSelectedLeyLines(selected, metadata) &&
-                    (action.TargetId != CombatDsrLeyLinesRules.GroundTarget || groundPosition == null))
-                    throw new InvalidOperationException("Ley Lines requires the accepted original ground request.");
-                if (P6AreaShape(metadata) && UsesP6Area(fight, level) || level == 90 && DsrSelfCenteredCircle(fight, metadata))
-                    encounterArea = true;
-                var recipientId = metadata.UsesCasterTarget && playerModelActor != null ? playerModelActor.GameObjectId.Id : action.TargetId;
-                offensive = selected.DamagePotency > 0 || selected.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()) ||
-                    metadata.CanTargetHostile && !metadata.CanTargetSelf && !metadata.CanTargetParty && !metadata.CanTargetAlly;
-                target = offensive ? candidates.FirstOrDefault(t => t.GameObjectId.Id == recipientId && t is SimEnemy) :
-                    candidates.FirstOrDefault(t => t.GameObjectId.Id == recipientId && !(t is SimEnemy enemy && enemy.SpawnConfig.IsHostile)) ?? playerModelActor;
-                if ((encounterArea || SelectedTrainingRun || DragonsongFight) && offensive && metadata.IsSelfCenteredCircle &&
-                    playerModelActor is { IsActive: true, Dead: false } self) target = self;
-                if(selected.PetCommandEffectActionId!=0)
-                {
-                    var job=CombatJobCatalog.Find(playerModelJob)?.Key;
-                    var rule=job==null?null:CombatPetCommandRules.Embedded.FindAction(job,selected.ActionId,ConfirmedPracticeProfile?.Level??0);
-                    target=offensive||playerModelActor==null||rule==null?null:
-                        SelectPlayerPetCommandRecipient(playerModelActor,game.World.Party.AllMembers(),recipientId,rule,metadata);
-                    if(target==null)throw new InvalidOperationException("An owned pet command requires its reviewed native input target and actual living party identity.");
-                }
-                if(selected.Dispel)target=SelectPlayerDispelRecipient(playerModelActor!,candidates,recipientId,metadata);
-                if(selected.VitalState)
-                {
-                    var job=CombatJobCatalog.Find(playerModelJob)?.Key;
-                    var rule=job==null?null:CombatMaxHealthRules.Embedded.Find(job,selected.ActionId,ConfirmedPracticeProfile?.Level??0);
-                    target=rule==null?null:SelectPlayerVitalRecipient(playerModelActor!,candidates,recipientId,metadata,rule.SelfOnly);
-                }
-                if(selected.DeathProtection)
-                    target=SelectPlayerDeathProtectionRecipient(playerModelActor!,candidates,recipientId,metadata,
-                        CombatJobCatalog.Find(playerModelJob)?.Key??"",ConfirmedPracticeProfile?.Level??0);
-                if(selected.Resurrection)
-                    target=SelectPlayerResurrectionRecipient(playerModelActor!,candidates,recipientId,metadata,
-                        CombatJobCatalog.Find(playerModelJob)?.Key??"",ConfirmedPracticeProfile?.Level??0,transport);
-                if (selected.FriendlyLink)
-                    target = candidates.FirstOrDefault(t => t.GameObjectId.Id == recipientId && t is ISimPartyMember);
-            }
-            if (target == null || retry is { } held && !ReferenceEquals(held.Target, target) || !transport!.TryBind(target, out var recipient))
-            {
-                declinedHostileInputs.Add(action.SourceSequence, (action.ActionId, action.TargetId));
-                Core.DiagnosticLog.Info($"[PlayerInputDeclined] action={action.ActionId} sequence={action.SourceSequence} has no current recipient.");
-                return true;
-            }
-
-            ManualCombatInput? manual = null;
-            IReadOnlyList<CombatActorToken> recipients = [recipient!];
-            IReadOnlyList<CombatActorToken> friends = recipients;
-            bool finishWithoutTarget = false;
-            if (shared)
-            {
-                manual = ManualCombatInput.Prepare(transport, playerModel, playerModelActor!, new(target, offensive, groundPosition),
-                    selected, metadata, action.ActionId, game.World.Party.AllMembers(), ManualEnemies(game.World, playerModelActor!));
-                if (manual == null)
-                {
-                    ManualActionSeat.Decline(action, "no eligible effect recipients");
-                    declinedHostileInputs.Add(action.SourceSequence, (action.ActionId, action.TargetId));
-                    return true;
-                }
-            }
-            else
-            {
-                if (selected.AoeHeal || offensive) friends = ModelParty();
-                var manualArea = offensive && level == 90 && encounterArea
-                    ? PlayerTargeting.EffectArea(metadata) : default;
-
-                if (manualArea.Active)
-                {
-                    recipients = ManualDamageTargets(game.World, transport, playerModel, playerModelActor!, target, metadata, manualArea);
-                    if (recipients.Count == 0 && playerModelJob == 38 && selected.ActionId is 16192 or 16196 &&
-                        metadata.IsSelfCenteredCircle && ReferenceEquals(target, playerModelActor))
-                    {
-                        finishWithoutTarget = true;
-                        offensive = false;
-                        recipients = friends = [recipient!];
-                    }
-                    if (recipients.Count == 0)
-                    {
-                        declinedHostileInputs.Add(action.SourceSequence, (action.ActionId, action.TargetId));
-                        return true;
-                    }
-                }
-                else if(offensive&&encounterArea)
-                    recipients=EncounterAreaTokens(playerModelActor!,target,metadata, liveHostileCircle: selectedP1);
-                else if(offensive&&metadata.CastType==2&&metadata.EffectRange>0)
-                {
-                    var aoe=new List<CombatActorToken>();
-                    foreach(var enemy in candidates.OfType<SimEnemy>().Where(e=>!e.Dead&&e.Targetable&&e.SpawnConfig.IsHostile&&Vector3.Distance(e.Position,target.Position)<=metadata.EffectRange+e.HitboxRadius))
-                        if(transport.TryBind(enemy,out var bound))aoe.Add(bound!);
-                    recipients=aoe.Take(16).ToArray();
-                    if (recipients.Count == 0)
-                    {
-                        declinedHostileInputs.Add(action.SourceSequence, (action.ActionId, action.TargetId));
-                        return true;
-                    }
-                }
-                if (!manualArea.Active && offensive && target is SimEnemy &&
-                    selectedP1 && metadata is { CanTargetHostile: true, CanTargetSelf: false, CastType: 1 or 2 })
-                {
-                    recipients = playerModel.ReachableHostileTargets(recipient!, recipients, metadata);
-                    if (recipients.Count == 0)
-                    {
-                        declinedHostileInputs.Add(action.SourceSequence, (action.ActionId, action.TargetId));
-                        Core.DiagnosticLog.Info($"[PlayerInputDeclined] action={action.ActionId} sequence={action.SourceSequence} target={action.TargetId:X} no longer eligible at submission.");
-                        return true;
-                    }
-                }
-                playerModel.SetFriendlyParty(ModelParty());
-            }
+            else if (PrepareStandaloneInput(action, selectedP1, level) is { } legacy) prepared = legacy;
+            else return true;
+            var (selected, metadata, target, releaseAction, press) = prepared;
             var strengthSlot = selected.AoeHeal && level == 90 && selected.ActionId is 133 or 186 && playerModelActor != null
                 ? fight?.StrengthGroupHealSlot(game.World, playerModelActor, playerModelJob, selected.ActionId, selected.CastSeconds, metadata.EffectRange) : null;
             var sequence="native-"+(++playerModelInput);
             admission = shared ? sequence : null;
-            var accepted = manual?.Press(playerModel, sequence, action.SourceSequence) ??
-                playerModel.Press(selected.Key, sequence, !offensive && selected.AoeHeal && selected.PetCommandEffectActionId == 0 ? friends : recipients,
-                    !offensive, true, friends, action.SourceSequence, groundPosition,
-                    acceptedMudraId: playerModelJob == 30 && CombatJobNativeData.MudraButton(action.ActionId) != action.ActionId ? action.ActionId : null,
-                    redMageSwordId: extendedSword ? action.ActionId : null, finishWithoutTarget: finishWithoutTarget);
-            if (!accepted)
+            if (!press(sequence))
             {
                 admission = null;
                 declinedHostileInputs.Add(action.SourceSequence, (action.ActionId, action.TargetId));
@@ -396,7 +265,8 @@ public sealed partial class ClientCombatRuntime
                 return true;
             }
             admission = null;
-            playerSourceInputs.Add(action.SourceSequence,(action.ActionId,action.TargetId,sequence,target,strengthSlot,fight?.PhaseGeneration ?? -1,extendedSword ? action.ActionId : selected.ActionId));
+            playerSourceInputs.Add(action.SourceSequence, new(action.ActionId, action.TargetId, sequence, target,
+                strengthSlot, fight?.PhaseGeneration ?? -1, releaseAction));
             synchronize();
         }
         catch (InvalidOperationException error) when (admission != null && playerModel.CanDeclineInput(admission))
@@ -440,6 +310,10 @@ public sealed partial class ClientCombatRuntime
             var result=playerModel.CompleteInput(input.Sequence);synchronize();
             if (result && playerModelCommitted.Add(input.Sequence) && playerModelActor is { } player)
             {
+                if (p1PreparationAttempts.TryGetValue(player, out var preparation) &&
+                    preparation.FirstOrDefault(attempt => attempt.Sequence == input.Sequence) is { } attempt)
+                    attempt.Released = true;
+                playerEffects?.OnReleased(player, input.Recipient, playerModel, input.Sequence, input.ResolvedAction);
                 Core.UserActions.SprintHandler.ApplyConfirmed(player, action, playerModel, input.Sequence);
                 if (RoomCombatPeer) Plugin.Multiplayer?.ReportPeerOwnedAction(action with { ActionId = input.ResolvedAction });
                 if (input.StrengthSlot is { } at && AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P2" } fight &&
@@ -492,12 +366,15 @@ public sealed partial class ClientCombatRuntime
     }
     private void ClearPlayerModel()
     {
-        Plugin.Multiplayer?.SetPeerLocalCombat(false);
         peerStatusReported.Clear();
         manualQueue.Clear();
+        playerEffects?.Dispose();
+        playerEffects = null;
         ResetPlayerAiRunState();
         SourceJobGaugeMirror.RestoreSummonerBuddyPet();
         playerModel?.Dispose();playerModel=null;playerModelActor=null;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelCommitted.Clear();playerModelFailure=null;
+        // The Eden party owns its player until Game.RetireCombat disposes it.
+        if (!EdenRoomPeer || game.PartyCombat == null) Plugin.Multiplayer?.SetPeerLocalCombat(false);
         if (dragonsongPlayerHealth is { } savedHp)
         {
             if (savedHp.Actor.Exists && savedHp.Actor.EntityId == savedHp.Entity && savedHp.Actor.MaxHealth == savedHp.Encounter)

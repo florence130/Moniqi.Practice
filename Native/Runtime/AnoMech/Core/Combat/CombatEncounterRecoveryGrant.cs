@@ -16,6 +16,11 @@ internal sealed class CombatEncounterRecoveryGrant
     internal SimStatus Status { get; }
     private readonly long revision;
 
+    internal bool Matches(SimCharacter source, SimCharacter target, SimStatus status) =>
+        world.DamageContext == context && Source.IsCurrent && Target.IsCurrent &&
+        ReferenceEquals(Source.Actor, source) && ReferenceEquals(Target.Actor, target) &&
+        ReferenceEquals(Status, status) && status.IsActive && status.Revision == revision;
+
     internal CombatEncounterRecoveryGrant(SimWorld world, ActionActorSnapshot source, ActionActorSnapshot target, SimStatus status)
     {
         this.world = world;

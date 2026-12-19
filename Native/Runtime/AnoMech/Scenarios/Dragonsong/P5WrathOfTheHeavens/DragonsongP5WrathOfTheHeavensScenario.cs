@@ -174,7 +174,7 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         world.Events.Add(TwisterSnapshotAt, () =>
         {
             twisters.AddRange(world.Party.ActiveMembers().Where(m => m.IsAlive()).Select(m => DragonsongHelpers.Flat(m.Position)));
-            foreach (var at in twisters) twisterEffects.Add(world, DragonsongGroundEffects.Twister, at, TwistersActiveAt - TwisterSnapshotAt);
+            foreach (var at in twisters) twisterEffects.Add(world, DragonsongConstants.EObjId.Twister, at, TwistersActiveAt - TwisterSnapshotAt);
         });
         world.Events.Add(TwistersActiveAt, () => twistersUp = true);
         world.Events.Add(RevealedCastAt, () => thordan?.Cast(Actions.AscalonsMercyRevealed));
@@ -334,7 +334,7 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         vedrfolnir?.Cast(Actions.LiquidHeaven, at);
         var index = pools.Count;
         pools.Add((at, false));
-        poolEffects.Add(world, DragonsongGroundEffects.LiquidHeaven, at, LiquidPoolDelay);
+        poolEffects.Add(world, DragonsongConstants.EObjId.LiquidHeaven, at, LiquidPoolDelay);
         poolsUp = true;
         world.Events.Add(LiquidPoolDelay, () => { if (index < pools.Count) pools[index] = (at, true); });
     }

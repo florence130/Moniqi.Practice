@@ -8,6 +8,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Multiplayer;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Core.Combat;
@@ -22,7 +23,7 @@ internal partial class CombatParty100
     internal bool HasQueuedPlayerInput => manualQueue.HasPending;
     internal bool HasPlayerRequest(PlayerAction action) => manualQueue.Matches(action) ||
         pendingPlayer.TryGetValue(action.SourceSequence, out var pending) && ManualActionSeat.SameRequest(pending.Action, action);
-    protected sealed record PeerCastInput(ushort Input, uint ActionId, uint ResolvedAction, SimCharacter Target, string Key, DamageEventContext Context, float Expires);
+    protected sealed record PeerCastInput(PeerCast Origin, uint ResolvedAction, SimCharacter Target, string Key);
     protected readonly Dictionary<SimCharacter, PeerCastInput> peerCasts = [];
     private readonly Dictionary<SimCharacter, Queue<ushort>> peerFinishedInputs = [];
     private readonly Dictionary<SimNetworkPuppet, (CombatActorToken Target, float Updated)> peerAutoTargets = [];
@@ -53,7 +54,7 @@ internal partial class CombatParty100
         action.SourceSequence != 0 && world.Party.Player is { } player && Model(player) is { Faulted: false } model &&
         (manualQueue.Matches(action) || pendingPlayer.TryGetValue(action.SourceSequence, out var held) &&
             held.Action.ActionId == action.ActionId && held.Action.TargetId == action.TargetId ||
-            model.Actions(model.ManualButton(action.ActionId)).Any(a => a.Kind != "limitbreak"));
+            model.OwnsManualButton(action.ActionId));
 
     internal void AcceptPlayer(PlayerAction action) => AcceptPlayer(action, null);
     internal bool AcceptMedicineItem(PlayerAction action)
@@ -75,7 +76,8 @@ internal partial class CombatParty100
             arena.CanPrecast(player, opener, skill.ActionId, skill.CastSeconds) ? opener : null;
         var candidates = world.Party.AllMembers().Concat(arena.DamageTargets)
             .Concat(world.Children.OfType<SimEnemy>().Where(e => !e.SpawnConfig.IsHostile));
-        if (manualQueue.Select(world, player, model, action, retry, id => Metadata(player, id), candidates, Opener,
+        if (manualQueue.Prepare(world, transport, player, model, action, retry, id => Metadata(player, id), candidates,
+            skill => arena.EligibleTargets(world, player, skill.ActionId), Opener,
             (next, release) =>
             {
                 if (disposed || !current() || !ReferenceEquals(world.Party.Player, player) ||
@@ -83,40 +85,22 @@ internal partial class CombatParty100
                 AcceptPlayer(action, next);
                 if (release != null) ReleasePlayer(release);
             }, out _) is not { } selected) return;
-        var (skill, row, resolved, precast) = selected;
-        var target = resolved.Actor;
+        var skill = selected.Skill;
         var key = $"player:{action.SourceSequence}:{++sequence}";
         try
         {
-            if (PressManual(player, resolved, model, row, skill, key, action.ActionId, precast, action.SourceSequence))
-                pendingPlayer.Add(action.SourceSequence, new(action, player, target, key, skill.ActionId, world.DamageContext));
+            if (PressManual(selected, model, key, action.SourceSequence))
+                pendingPlayer.Add(action.SourceSequence, new(action, player, selected.Target, key, selected.ReleaseAction, world.DamageContext));
             else Core.DiagnosticLog.Info($"[PartyCast] input={action.SourceSequence} button={action.ActionId} action={skill.ActionId} key={skill.Key} declined={model.UnsupportedActionReason ?? "admission"}");
         }
         catch (InvalidOperationException error) { Report(player, action.ActionId, error.Message); }
     }
 
-    private bool PressManual(SimCharacter actor, PlayerTargeting.ManualTarget input, CombatJobModelBridge model, CombatJobActionMetadata row,
-        CombatJobModelAction skill, string key, uint action, bool precast, ushort nativeSequence)
+    private bool PressManual(ManualCombatInput manual, CombatJobModelBridge model, string key, ushort nativeSequence)
     {
-        var target = input.Actor;
-        bool Eligible(SimEnemy e) => CombatAttackTarget.Available(e) &&
-            arena.CanApplyPartyDamage(world, actor, e, skill.ActionId, world.DamageContext);
-        if (!precast && input.Offensive && target is SimEnemy enemy && !Eligible(enemy)) return false;
-        var manual = ManualCombatInput.Prepare(transport, model, actor, input, skill, row, action,
-            world.Party.AllMembers(), arena.DamageTargets.Where(Eligible), precast);
-        if (manual == null) return false;
-        inputWindows[key] = world.DamageContext;
-        var pressed = false;
-        try
-        {
-            pressed = manual.Press(model, key, nativeSequence);
-            if (pressed && precast) countdownCasts.Add(key);
-            return pressed;
-        }
-        finally
-        {
-            if (!pressed) inputWindows.Remove(key);
-        }
+        var pressed = manual.Press(model, key, nativeSequence);
+        if (pressed && manual.Precast) countdownCasts.Add(key);
+        return pressed;
     }
 
     protected bool Press(SimCharacter actor, SimCharacter target, CombatJobModelBridge model, CombatJobActionMetadata row,
@@ -160,8 +144,7 @@ internal partial class CombatParty100
         if (optionalEnemies)
         {
             // The caster remains the input target even when no eligible enemy survives admission.
-            var enemies = arena.DamageTargets.Where(e => CombatAttackTarget.Available(e) &&
-                arena.CanApplyPartyDamage(world, actor, e, skill.ActionId, world.DamageContext)).ToArray();
+            var enemies = arena.EligibleTargets(world, actor, skill.ActionId).ToArray();
             if (PlayerTargeting.NearestInCircle(actor, row.EffectRange, enemies) is { } nearest)
             {
                 var hits = Tokens(PlayerTargeting.Hostile(PlayerTargeting.EffectArea(row), actor, nearest, enemies).Take(16));
@@ -278,7 +261,7 @@ internal partial class CombatParty100
         }
         if (peerCasts.TryGetValue(puppet, out var pending))
         {
-            if (acted.Input == pending.Input && acted.ActionId == pending.ActionId && acted.Step != PlayerActionStep.CastStarted)
+            if (pending.Origin.Matches(acted))
             {
                 Finish(acted.Input);
                 peerCasts.Remove(puppet);
@@ -287,43 +270,33 @@ internal partial class CombatParty100
                     Withdraw(model, pending.Key);
                     return true; // The party must cancel the accepted cast.
                 }
-                if (pending.Context != world.DamageContext || world.Events.Elapsed >= pending.Expires ||
-                    pending.Target is SimEnemy { SpawnConfig.IsHostile: true } enemy && !arena.CanApplyPartyDamage(world, puppet, enemy, pending.ResolvedAction, pending.Context))
+                if (!pending.Origin.IsCurrent(world) ||
+                    pending.Target is SimEnemy { SpawnConfig.IsHostile: true } enemy && !arena.CanApplyPartyDamage(world, puppet, enemy, pending.ResolvedAction, pending.Origin.Context))
                 {
                     Withdraw(model, pending.Key);
                     return false;
                 }
                 return Release(puppet, pending.Target, model, pending.Key, pending.ResolvedAction);
             }
-            if (acted.Step != PlayerActionStep.CastStarted || acted.Input == pending.Input) return false;
-            Finish(pending.Input);
+            if (acted.Step != PlayerActionStep.CastStarted || acted.Input == pending.Origin.Input) return false;
+            Finish(pending.Origin.Input);
             peerCasts.Remove(puppet);
             Withdraw(model, pending.Key);
         }
-        if (acted.Step == PlayerActionStep.Interrupted) return false;
-        if (acted.ActionId is CombatJobModelBridge.EmergencyTactics or CombatJobModelBridge.SeraphismTactics &&
-            acted.Step != PlayerActionStep.Resolved) return false;
-        var skill = AnoMech.Multiplayer.MultiplayerManager.SelectPeerButton(model, puppet, acted);
-        if (skill == null || Metadata(puppet, skill.ActionId) is not { } row ||
-            !CombatCastMovement.HasRequiredBar(AnoMech.Multiplayer.MultiplayerManager.PeerButton(acted), skill.CastSeconds)) return false;
-        var precast = arena.CountdownTarget is { } opener && acted.Target == opener.EntityId &&
-            acted.Step == PlayerActionStep.CastStarted && arena.CanPrecast(puppet, opener, skill.ActionId, skill.CastSeconds) ? opener : null;
-        if (PlayerTargeting.ResolveManual(puppet, skill, row, target ?? precast, acted.Target == AnoMech.Multiplayer.PacketActor.None,
-            acted.Ground, precast) is not { } resolved) return false;
-        target = resolved.Actor;
-        if (!(Plugin.Multiplayer?.PeerButtonReady(puppet, target, acted, skill) ?? skill.Ready)) return false;
+        if (PeerCombatInput.Prepare(world, transport, model, puppet, acted, target, arena) is not { } manual) return false;
+        target = manual.Target;
+        var skill = manual.Skill;
         var key = $"peer:{seat.Role}:{acted.Input}:{++sequence}";
         try
         {
-            if (!PressManual(puppet, resolved, model, row, skill, key, acted.ActionId, precast != null, 0))
-                return false;
-            Plugin.Multiplayer?.ObservePeerRelease(model, key, acted, skill.ActionId);
+            if (!PressManual(manual, model, key, 0)) return false;
+            Plugin.Multiplayer?.ObservePeerRelease(model, key, acted, manual.ReleaseAction);
             if (acted.Step == PlayerActionStep.CastStarted)
-                peerCasts[puppet] = new(acted.Input, acted.ActionId, skill.ActionId, target, key, world.DamageContext, world.Events.Elapsed + skill.CastSeconds + 2f);
+                peerCasts[puppet] = new(PeerCast.Start(world, acted, skill.CastSeconds), manual.ReleaseAction, target, key);
             else
             {
                 Finish(acted.Input);
-                return Release(puppet, target, model, key, skill.ActionId);
+                return Release(puppet, target, model, key, manual.ReleaseAction);
             }
             return true;
         }

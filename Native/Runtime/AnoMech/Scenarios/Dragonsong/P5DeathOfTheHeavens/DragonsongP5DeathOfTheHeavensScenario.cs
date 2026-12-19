@@ -175,7 +175,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         world.Events.Add(TwisterSnapshotAt, () =>
         {
             twisters.AddRange(world.Party.ActiveMembers().Where(m => m.IsAlive()).Select(m => DragonsongHelpers.Flat(m.Position)));
-            foreach (var at in twisters) twisterEffects.Add(world, DragonsongGroundEffects.Twister, at, TwistersActiveAt - TwisterSnapshotAt);
+            foreach (var at in twisters) twisterEffects.Add(world, DragonsongConstants.EObjId.Twister, at, TwistersActiveAt - TwisterSnapshotAt);
         });
         world.Events.Add(TwistersActiveAt, () => twistersUp = true);
         world.Events.Add(TwistersEndAt, () => { twistersUp = false; twisters.Clear(); twisterEffects.Clear(); });
@@ -229,7 +229,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
                 // The ground target stays in melee range. Its separate SharedGroup contains the
                 // airborne comet, its descent and falling sound. Bit 2 selects come_on_anim.
                 if (meteor != null && world.SpawnEventObject(new EventObjectSpawnConfig
-                    { EObjId = DragonsongGroundEffects.MeteorVisual, Placement = meteor.Placement(), TimelineState = 1 }) is { } visual)
+                    { EObjId = DragonsongConstants.EObjId.MeteorVisual, Placement = meteor.Placement(), TimelineState = 1 }) is { } visual)
                 {
                     fallingMeteors.Add(meteor, visual);
                     world.Events.Add(.2f, () => { if (visual.IsActive) visual.PlayBeat(1, 2); });
@@ -314,7 +314,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
             // The ground cast plays the pillar. The reference opens the prop 0.24s after impact.
             world.Events.Add(.24f, () =>
             {
-                if (salvationWindow) cleanseEffects.Add(world, DragonsongGroundEffects.WingsOfSalvation, at, .65f, activeCleanses.Add);
+                if (salvationWindow) cleanseEffects.Add(world, DragonsongConstants.EObjId.WingsOfSalvation, at, .65f, activeCleanses.Add);
             });
         }
         if (!healthGated || returned || meteorsFailed || release.Sequence == 0 || release.Action.ActionId != ActionId.MeteorImpact

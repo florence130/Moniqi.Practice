@@ -88,7 +88,7 @@ public sealed partial class CombatJobModelBridge
             if(!transport.TryRead(pair.Value.Target,out var recipient,out _)||recipient is not{Alive:true,Hostile:false})
             {
                 dispatch(new{op="retireConditionalInput",id,sequence=pair.Key});conditionalInputs.Remove(pair.Key);statusInputs.Remove(pair.Key);
-                pendingInputs.Remove(pair.Key);cancelledInputs.Add(pair.Key);
+                RetireUnreleasedInput(pair.Key);
             }
         foreach(var pair in conditionalCompanions.ToArray())
             if(!transport.TryRead(pair.Value.Target,out var actor,out _)||actor is not{Alive:true})

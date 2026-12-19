@@ -91,7 +91,7 @@ public sealed class AiManager
                 var role = partyMember?.Role.ToString() ?? $"slot{i}";
                 var dist = Vector2.Distance(new Vector2(member.Position.X, member.Position.Z), new Vector2(target.X, target.Z));
                 var fight = DragonsongFight.Of(world);
-                var steered = member is SimPlayer player && world.Party.IsBotDriven(player) &&
+                var steered = member.SimulatedWalk?.AssignToOwner == true || member is SimPlayer player && world.Party.IsBotDriven(player) &&
                     (player.PlanSteeredArrival || fight is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } or
                         { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true });
                 var (sprinting, delay) = scheduledArrival is { } arrival
@@ -149,6 +149,11 @@ public sealed class AiManager
     {
         if (DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } fight)
             return fight.NavigationSpeed(world, member, distance, sprint);
+        if (member.SimulatedWalk is { AssignToOwner: true } walk)
+        {
+            if (sprint && distance > .4f && !member.HasStatus(50)) walk.RequestSprint(world.Events.Elapsed);
+            return sprint || member.HasStatus(50) ? SprintSpeed : RunSpeed;
+        }
         if (sprint && member is ISimPartyMember seat) seat.UseSprint(distance / SprintSpeed + 1f);
         return sprint ? SprintSpeed : RunSpeed;
     }

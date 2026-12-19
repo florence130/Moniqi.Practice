@@ -54,6 +54,7 @@ public sealed partial class Game : IDisposable
     // bool: a local run, not a multiplayer one.
     public event Action<RunScenarioParams, bool>? RunStarting;
     public event Action<RunScenarioParams, bool>? RunStarted;
+    internal event Action<ScenarioSession>? RunEnding;
     public event Action<bool>? RunFinished;
     public event Action<string>? MechanicFailed;
     // statusId names the status that killed, for a death no action dealt (DieOfStatus).
@@ -291,8 +292,7 @@ public sealed partial class Game : IDisposable
         {
             ending.Settle(exited);
             ending.Settled -= PublishLastRun;
-            PartyCombat?.Dispose();
-            PartyCombat = null;
+            RetireCombat(ending);
             run = null;
             lock (playerActionGate) playerActions.Clear();
             endedRun = ending;
@@ -300,6 +300,17 @@ public sealed partial class Game : IDisposable
             ending.MechanicFailed -= OnMechanicFailed;
             ending.End();
         }
+    }
+
+    // A paused result may resume. Only the actual teardown releases the job
+    // and restores the player's temporary vitals while the instance is valid.
+    private void RetireCombat(ScenarioSession? ending)
+    {
+        PartyCombat?.Dispose();
+        PartyCombat = null;
+        if (ending == null) return;
+        try { RunEnding?.Invoke(ending); }
+        catch (Exception e) { DiagnosticLog.Warn($"[Game] Combat cleanup failed: {e}"); }
     }
 
     private void CancelStagedStart()
@@ -446,8 +457,7 @@ public sealed partial class Game : IDisposable
         userActionSource.Acted -= QueuePlayerAction;
         run?.Settle(exited: true);
         lock (playerActionGate) playerActions.Clear();
-        PartyCombat?.Dispose();
-        PartyCombat = null;
+        RetireCombat(run);
         run = null;
         Events.Clear();
         instance?.Dispose();

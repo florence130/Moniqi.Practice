@@ -45,21 +45,28 @@ public sealed partial class CombatJobModelBridge
         if (DsrLeyLinesProfile == null || action.Key != "LEY_LINES" && !(DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile100 && action.Key == "RETRACE")) return null;
         if (!IsSelectedLeyLines(action, native) || !healing || targets.Count != 1 || targets[0] != source || position is not { } point)
             throw new InvalidOperationException("Ley Lines requires its actual ground-self input, not invented actor target permissions.");
+        var queuedGround = pendingManual.GetValueOrDefault(sequence)?.Origin.QueuedGround;
         if (action.ActionId == CombatDsrLeyLinesRules.Retrace)
         {
             var existing = leyLineInputs.Values.SingleOrDefault(f => f.Applied && !f.Retired);
             var ground = (ICombatLeyLinesTransport)transport;
             if (existing == null || !ground.LeyLinesGeometry(source, existing.Instance, out _) ||
-                !ground.ValidLeyLinesGround(source, action.ActionId, point, nativeSequence, localPlayer))
+                !ground.ValidLeyLinesGround(source, action.ActionId, point, nativeSequence, localPlayer, queuedGround))
                 throw new InvalidOperationException("Retrace requires the current owned field and accepted ground position.");
             pendingRetraces.Add(sequence, (existing, point));
             return new { instance = existing.Instance, origin = existing.Origin };
         }
         var field = new LeyLinesInput(sequence, Guid.NewGuid().ToString("N"), point);
-        if (!((ICombatLeyLinesTransport)transport).PrepareLeyLines(source, field.Instance, point, nativeSequence, localPlayer))
+        var fields = (ICombatLeyLinesTransport)transport;
+        if (!fields.PrepareLeyLines(source, field.Instance, point, nativeSequence, localPlayer, queuedGround))
             throw new InvalidOperationException("Ley Lines input did not match its current owned source and accepted native ground location/sequence.");
+        if (!fields.LeyLinesGeometry(source, field.Instance, out field.Inside))
+        {
+            fields.RetireLeyLines(source, field.Instance);
+            throw new InvalidOperationException("The accepted Ley Lines field is no longer current.");
+        }
         leyLineInputs.Add(sequence, field);
-        return new { instance = field.Instance, inside = true };
+        return new { instance = field.Instance, inside = field.Inside };
     }
     private Vector3 DsrLeyLinesReleasePosition(string sequence, Vector3 fallback) =>
         pendingRetraces.TryGetValue(sequence, out var move) ? move.Position :

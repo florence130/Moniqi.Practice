@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core;
+using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 
@@ -12,7 +13,6 @@ internal sealed partial class PacketReplay
 {
     // Host and guest clocks can have different origins. Measure local waiting
     // time against the last ordered host batch, never wall time while paused.
-    private const float ModelGraceSeconds = 1f;
     private float hostTime, observedAt;
     private float HostNow => hostTime + Math.Max(0, world.Events.Elapsed - observedAt);
     internal void ObserveHostTime(float elapsed)
@@ -22,14 +22,139 @@ internal sealed partial class PacketReplay
         observedAt = world.Events.Elapsed;
     }
 
-    private bool ModelReady(GamePacket packet)
+    // Entity creation is an ordering barrier. Streaming the mesh is not: HP,
+    // targeting, tethers and packets with real effect entries must stay live.
+    // Keep only presentation work here, scoped to this particular spawn.
+    private readonly Dictionary<uint, List<Deferred>> modelCues = [];
+    private const float TransientSeconds = 5;
+    private const int MaxCuesPerActor = 32;
+
+    private static bool VisualOnly(EffectPacket effect) =>
+        effect.Targets == null || effect.Targets.Count <= MaxEffectTargets && effect.Targets.All(t =>
+            t != null && (t.Effects == null || t.Effects.Count <= MaxEntriesPerTarget &&
+                t.Effects.All(e => e.Type == ActionEffectEntry.ActionMarkerType)));
+
+    private static bool VisibilityCue(GamePacket packet) => packet is ControlPacket { Category: 0x24 } or
+        ControlPacket { Category: 0x197, Args: [ActionTimelineId.WarpEnd or ActionTimelineId.WarpEnd2 or
+            ActionTimelineId.WarpStart or ActionTimelineId.WarpStart2, ..] };
+
+    private void Deliver(Deferred item)
     {
-        if (!packet.RequiresModel || packet is not (ControlPacket { Category: 0x197 or 0x24 } or CastPacket or EffectPacket))
-            return true;
+        try { DeliverToActor(item); }
+        catch (Exception error)
+        {
+            DiagnosticLog.Warn($"[Multiplayer] Peer: error preparing {item.Packet.GetType().Name}: {error}");
+        }
+    }
+
+    private void ReleasePendingMarker(uint sequence)
+    {
+        foreach (var (actor, pending) in modelCues)
+        {
+            var index = pending.FindIndex(c => c.Packet is EffectPacket effect && effect.Sequence == sequence);
+            if (index < 0) continue;
+            var marker = pending[index];
+            pending.RemoveAt(index);
+            if (pending.Count == 0) modelCues.Remove(actor);
+            Play(marker.Packet);
+            return;
+        }
+    }
+
+    private void DeliverToActor(Deferred item)
+    {
+        var packet = item.Packet;
         var actor = ActorOf(packet);
-        return !spawned.TryGetValue(actor, out var copy) || copy.Enemy is not { } enemy ||
-            enemy.SpawnConfig.Visibility == SpawnVisibility.InvisibleHelper || Readiness(actor) != true ||
-            copy.Character!.IsModelReady;
+        if (!spawned.TryGetValue(actor, out var copy) || copy.Enemy == null ||
+            copy.Enemy.SpawnConfig.Visibility == SpawnVisibility.InvisibleHelper || Readiness(actor) != true)
+        {
+            Play(packet);
+            return;
+        }
+        if (modelCues.TryGetValue(actor, out var pending))
+        {
+            // A release ends its own bar even if the mesh never showed it.
+            if (packet is ControlPacket { Category: 0x0E or 0x27 or 0x3C }) pending.Clear();
+            if (packet is ControlPacket { Category: 0x0F } or CastPacket) pending.RemoveAll(c => c.Packet is CastPacket);
+            if (packet is EffectPacket release)
+                pending.RemoveAll(c => c.Packet is CastPacket cast && cast.ActionId == release.ActionId);
+            if (packet is MovePacket or SetPosPacket or NpcKnockbackPacket)
+                pending.RemoveAll(c => c.Packet is MovePacket or NpcKnockbackPacket);
+            if (VisibilityCue(packet))
+                pending.RemoveAll(c => VisibilityCue(c.Packet) && (packet is ControlPacket { Category: 0x197 } ||
+                    c.Packet is ControlPacket { Category: 0x24 }));
+            DrainModelCues(actor);
+        }
+        if (packet is not (ControlPacket { Category: 0x197 or 0x24 } or CastPacket or
+                EffectPacket or MovePacket or NpcKnockbackPacket) || packet is EffectPacket effect && !VisualOnly(effect))
+        {
+            Play(packet);
+            return;
+        }
+        if (!packet.RequiresModel || copy.Character!.IsModelReady)
+        {
+            PlayCue(item, followed: false);
+            return;
+        }
+        // Update the simulation even if the native model can't animate the step yet.
+        if (packet is MovePacket or NpcKnockbackPacket)
+        {
+            if (!TryMotion(packet, out var position, out var rotation)) return;
+            latePoses.Remove(actor);
+            Follow(actor, position, rotation);
+        }
+        if (!modelCues.TryGetValue(actor, out pending)) modelCues.Add(actor, pending = []);
+        if (pending.Count == MaxCuesPerActor)
+        {
+            // Do not lose the latest pose or visibility behind a burst of VFX.
+            var transient = pending.FindIndex(c => !VisibilityCue(c.Packet) &&
+                c.Packet is not (MovePacket or NpcKnockbackPacket or CastPacket));
+            if (transient < 0) return;
+            pending.RemoveAt(transient);
+        }
+        pending.Add(item);
+    }
+
+    private void DrainModelCues(uint actor)
+    {
+        if (!modelCues.TryGetValue(actor, out var pending)) return;
+        var now = world.Events.Elapsed;
+        var character = Character(actor);
+        if (pending.Count > 0 && character is { IsModelReady: false })
+        {
+            // Visibility is a state, not a transient animation. An unready P7
+            // actor still needs its warp-end when the model finally arrives.
+            pending.RemoveAll(c => c.Packet is CastPacket cast ? now - c.At >= cast.CastTime :
+                !VisibilityCue(c.Packet) && c.Packet is not (MovePacket or NpcKnockbackPacket) && now - c.At >= TransientSeconds);
+            if (pending.Count > 0) return;
+        }
+        modelCues.Remove(actor);
+        if (character == null) return;
+        foreach (var item in pending) PlayCue(item, followed: true);
+    }
+
+    // The named target and the caster's model can arrive in either order.
+    // Both waits use the same original receipt time, so neither restarts a bar.
+    private void PlayCue(Deferred item, bool followed)
+    {
+        var age = Math.Max(0, world.Events.Elapsed - item.At);
+        switch (item.Packet)
+        {
+            case CastPacket cast when age > 0:
+                if (cast.CastTime > age) Play(cast with
+                {
+                    CastTime = cast.CastTime - age, OmenDelay = Math.Max(0, cast.OmenDelay - age)
+                });
+                break;
+            case MovePacket or NpcKnockbackPacket when followed || age > 0:
+                if (!followed && TryMotion(item.Packet, out var end, out var rotation))
+                    Follow(ActorOf(item.Packet), end, rotation);
+                Play(item.Packet, age);
+                break;
+            default:
+                if (VisibilityCue(item.Packet) || age < TransientSeconds) Play(item.Packet);
+                break;
+        }
     }
 
     private void Speech(SpeechPacket cue)
@@ -77,6 +202,7 @@ internal sealed partial class PacketReplay
                 continue;
             }
             if (HostNow < group.Start || group.Tracks.Any(t => Readiness(t.Actor) != true || waiting.ContainsKey(t.Actor)) ||
+                modelCues.ContainsKey(group.RequiredModel) ||
                 Character(group.RequiredModel) is not { IsModelReady: true })
             {
                 i++;
@@ -93,6 +219,40 @@ internal sealed partial class PacketReplay
     // after travel time before we correct it. Never repeat a move or hit.
     private readonly record struct LatePose(Vector3 Position, float Rotation, float Due, Vector3? Observed = null);
     private readonly Dictionary<uint, LatePose> latePoses = [];
+
+    private static bool TryMotion(GamePacket packet, out Vector3 position, out float rotation)
+    {
+        var (x, y, z, facing) = packet switch
+        {
+            MovePacket p => (p.X, p.Y, p.Z, p.Rotation),
+            NpcKnockbackPacket p => (p.X, p.Y, p.Z, p.Rotation),
+            _ => throw new ArgumentException("Expected an NPC motion packet.")
+        };
+        rotation = NetGuard.Rotation(facing);
+        return NetGuard.TryPosition(x, y, z, out position);
+    }
+
+    private void PresentMotion(GamePacket packet, float? held)
+    {
+        var actor = ActorOf(packet);
+        if (!TryMotion(packet, out var position, out var rotation)) return;
+        var duration = packet is MovePacket move ? TravelSeconds(actor, position, move.Speed)
+            : NetGuard.Clamp(((NpcKnockbackPacket)packet).DurationSeconds, 0f, 10f);
+        var remaining = Math.Max(0, duration - held.GetValueOrDefault());
+        ObserveLatePose(actor, position, rotation, remaining);
+        var native = Character(actor);
+        if (held != null && remaining == 0) native?.SetPos(position, rotation);
+        else if (packet is MovePacket step && native != null)
+        {
+            // Preserve the authored speed. The native move starts at the current
+            // position, so skip the distance already travelled while loading.
+            if (held > 0 && duration > 0)
+                native.SetPos(Vector3.Lerp(native.Position, position, held.Value / duration), rotation);
+            native.Move(position, rotation, step.Flags, NetGuard.Clamp(step.Speed, 0f, 100f));
+        }
+        else native?.NpcKnockback(position, rotation, remaining);
+        if (held == null) Follow(actor, position, rotation);
+    }
 
     private float TravelSeconds(uint actor, Vector3 end, float speed) =>
         speed > 0 && float.IsFinite(speed) && Character(actor) is { } character
@@ -163,6 +323,14 @@ internal sealed partial class PacketReplay
     private void RetirePresentation(uint actor)
     {
         latePoses.Remove(actor);
+        modelCues.Remove(actor);
+        foreach (var pending in modelCues.Values)
+            for (var i = pending.Count - 1; i >= 0; --i)
+            {
+                var item = pending[i];
+                if (WithoutActor(item.Packet, actor) is { } remaining) pending[i] = item with { Packet = remaining };
+                else pending.RemoveAt(i);
+            }
         linked.RemoveAll(group => group.Tracks.Any(t => t.Actor == actor));
         if (arena.Any(p => p is DirectorUpdatePacket { Category: 0x80000027 } line && line.Arg4 == actor))
         {
@@ -193,6 +361,7 @@ internal sealed partial class PacketReplay
     private void ClearPresentation()
     {
         linked.Clear();
+        modelCues.Clear();
         latePoses.Clear();
         hostTime = observedAt = 0;
         arenaFrames = 0;

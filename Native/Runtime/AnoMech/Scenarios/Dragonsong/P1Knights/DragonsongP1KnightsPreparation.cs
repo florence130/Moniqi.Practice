@@ -44,7 +44,7 @@ public sealed partial class DragonsongP1KnightsScenario
         StartedAt = null;
         PreparationFailed = false;
         float? earliestPull = CountdownEnabled ? DragonsongPullCountdown.Start(world) : null;
-        var manualCountdown = earliestPull.HasValue && PullCountdown.PlayerInitiated(world);
+        var fixedCountdown = earliestPull.HasValue && (liveFormation || PullCountdown.PlayerInitiated(world));
         void Pull(bool actorsReady)
         {
             PreparationPending = false;
@@ -127,7 +127,7 @@ public sealed partial class DragonsongP1KnightsScenario
             catch (Exception error)
             {
                 DiagnosticLog.Warn("[P1Preparation] Original preparation failed: " + error.Message);
-                if (current && manualCountdown && error is InvalidOperationException)
+                if (current && fixedCountdown && error is InvalidOperationException)
                 {
                     CancelPreparation();
                     TimedPull(ActivateKnights);
@@ -137,8 +137,7 @@ public sealed partial class DragonsongP1KnightsScenario
             }
             // Optional shields cannot own the pull deadline. The confirmed layers
             // still settle normally, even when only part of the party was in range.
-            if (current && !complete && earliestPull is { } due && world.Events.Elapsed >= due &&
-                (manualCountdown || (liveFormation ? world.Party.AllMembers().Any(member => !world.Party.IsBotDriven(member)) : mixedRoom)))
+            if (current && !complete && earliestPull is { } due && world.Events.Elapsed >= due && (fixedCountdown || mixedRoom))
             {
                 DiagnosticLog.Warn("[P1Preparation] Countdown ended without a confirmed full party shield; starting with observed effects.");
                 CancelPreparation();
@@ -154,7 +153,7 @@ public sealed partial class DragonsongP1KnightsScenario
                     mechanics!.Run(() =>
                     {
                         ActivateKnights();
-                        fight.WaitForOpeningCast(world, () => Pull(true), earliestPull, fixedTime: manualCountdown);
+                        fight.WaitForOpeningCast(world, () => Pull(true), earliestPull, fixedTime: fixedCountdown);
                     });
                 }
                 else TimedPull(ActivateKnights);

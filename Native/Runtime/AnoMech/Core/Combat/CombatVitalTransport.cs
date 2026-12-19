@@ -2,6 +2,8 @@
 using System;using System.Linq;using System.Collections.Generic;using System.Text.Json;using AnoMech.Core.Native.Interfaces;using AnoMech.Core.SimObjects;
 namespace AnoMech.Core.Combat;
 public sealed record CombatVitalTransition(uint BeforeHealth,uint BeforeMaximum,uint Health,uint Maximum,uint NominalRecovery,uint ActualRecovery,uint ClampedHealth);
+internal sealed record CombatRoomVitalRequest(Guid Execution, CombatActorToken Source, CombatActorToken Target,
+    CombatMaxHealthRule Rule, double Remaining);
 // Only a rejection before attaching a status or writing HP can leave the rest of the job running.
 internal sealed class CombatVitalPreflightRejected(string reason) : InvalidOperationException(reason);
 public interface ICombatVitalTransport
@@ -12,9 +14,30 @@ public interface ICombatVitalTransport
 }
 public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
 {
+    internal Func<CombatRoomVitalRequest, bool>? ForwardRoomVital { get; set; }
     private sealed record VitalEffect(CombatActorToken Source,CombatMaxHealthRule Rule,string Instance,uint Global,Func<object,JsonElement> Calculator,Action Retired,SimStatus Status,int SourceLevel);
     private sealed class VitalTarget(CombatActorToken token,uint baseline){public CombatActorToken Token=token;public uint Baseline=baseline;public Guid Lease=Guid.NewGuid();public uint ExpectedMaximum=baseline;public Dictionary<ushort,VitalEffect> Effects=[];}
     private readonly Dictionary<CombatActorToken,VitalTarget> vitalTargets=[];
+    internal CombatVitalTransition ApplyRoomVital(CombatRoomVitalRequest request, uint global, Func<object, JsonElement> calculator)
+    {
+        var instance = request.Execution.ToString("N");
+        var result = ApplyVital(request.Source, request.Target, request.Rule, instance, request.Remaining,
+            UsesLevel100Rules ? 100 : 90, global, calculator, () => { });
+        var effect = vitalTargets[request.Target].Effects[request.Rule.StatusId];
+        // A remote source has no host job clock. Its confirmed recipient's own
+        // expiry closes the lease. Replacement and run teardown already retire it.
+        effect.Status.Ended += status =>
+        {
+            if (status.LastLossReason == AnoMech.Core.Game.StatusLossReason.Expired)
+                RetireVital(request.Source, instance);
+        };
+        return result;
+    }
+
+    internal void RetireRoomVitals()
+    {
+        foreach (var target in vitalTargets.Keys.ToArray()) RetireVitalTarget(target);
+    }
     private Binding VitalBinding(CombatActorToken token,bool retiring)
     {
         if(!retiring)return Get(token);
@@ -42,7 +65,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
     {
         string reason="";var mana=target.Proxy.Mana;var job=CombatJobCatalog.Jobs.Single(j=>j.Key==proof.Rule.Job).JobId;
         var write=new CombatVitalWrite(Guid.NewGuid(),new(worldId,generation(),state.Token.InstanceId,state.Lease,state.Token.EntityId,state.Token.GameObjectId),state.Baseline,plan.BeforeMaximum,plan.BeforeHealth,plan.Maximum,plan.Health,proof.Source.EntityId,proof.Source.GameObjectId,checked((byte)job),proof.SourceLevel,proof.Global,release,retiring);
-        target.Actor.ApplyVitalWrite(write);
+        target.Actor.ApplyVitalWrite(write with { StatusId = proof.Rule.StatusId });
         if(target.Proxy.Health!=plan.Health||target.Proxy.MaxHealth!=plan.Maximum||target.Proxy.Mana!=mana||!VitalCensus(target,out reason))throw new InvalidOperationException("Final vital native HP/MP/status readback failed: "+reason);
         state.ExpectedMaximum=plan.Maximum;
     }

@@ -52,10 +52,7 @@ internal sealed class PeerNatives
     // Only while this client's own combat seat model is alive. Local settlement then reaches
     // this client's mirrors and presentation; every other peer write remains host-owned.
     public bool LocalOwnsCombat { get; set; }
-    // A cast can land after its seat has been delegated. This narrower grant
-    // applies only inside the original model's effect callback, never to gauges,
-    // spawns or new input. The effect may commit its target HP with its packet.
-    internal Func<bool>? DeliveringReleasedInput { get; set; }
+    internal OwnedWorldCombatTransport? Combat { get; set; }
 
     private (IBattleCharaProxy Chara, uint EntityId)? adoptingCharacter;
     private IEventObjectProxy? adoptingObject;
@@ -69,7 +66,7 @@ internal sealed class PeerNatives
         RealHaters = Natives.HaterList;
         RealZone = Natives.Zone;
         RealConditions = Natives.PlayerConditions;
-        LocalPlayer = new PeerProxy(RealCharas.LocalPlayer, PeerSeat.LocalPlayer, this);
+        LocalPlayer = new LocalPeerProxy(RealCharas.LocalPlayer, this);
     }
 
     public static PeerNatives Install()
@@ -128,8 +125,8 @@ internal sealed class PeerNatives
 
         public IBattleCharaProxy LocalPlayer => natives.LocalPlayer;
 
-        // Only the host spawns encounter actors. The local seat's summon uses
-        // its existing owned transport for census, binding and safe retirement.
+        // The host spawns encounter actors. A local job can also place its
+        // own reviewed ground prop or summon through the normal lifecycle.
         public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
         {
             if (natives.adoptingCharacter is { } adopted)
@@ -138,10 +135,11 @@ internal sealed class PeerNatives
                 return new PeerProxy(adopted.Chara, PeerSeat.Silent, natives);
             }
             if (natives.LocalOwnsCombat && LocalPlayer is { Exists: true, Level: 90 or 100 } player &&
-                config.PetOwnership is { } pet && pet.OwnerEntityId == player.EntityId && config.Level == player.Level &&
-                config.HasValidHealth && config.BattalionOverride == null && !config.ProtectWithParty &&
-                (pet.PetRowId != 46 || config.Level == 100) &&
-                CombatJobModelBridge.MatchesSummon(pet.PetRowId, config.BNpcBaseId, config.ModelCharaId, config.NameId, player.ClassJob))
+                config.Level == player.Level && config.HasValidHealth &&
+                (GroundPresentation.OwnedProp(config, player.ClassJob) ||
+                 config.PetOwnership is { } pet && pet.OwnerEntityId == player.EntityId &&
+                 config.BattalionOverride == null && !config.ProtectWithParty && (pet.PetRowId != 46 || config.Level == 100) &&
+                 CombatJobModelBridge.MatchesSummon(pet.PetRowId, config.BNpcBaseId, config.ModelCharaId, config.NameId, player.ClassJob)))
                 return natives.RealCharas.SpawnBattleNpcFromPacket(config, placement, out entityId);
             entityId = 0;
             DiagnosticLog.Warn($"[Multiplayer] Peer: refused unowned local spawn of BNpcBase {config.BNpcBaseId}.");
@@ -286,12 +284,45 @@ internal interface IRoomCombatReadback : ICombatStatusReadback, ICombatShieldRea
     }
 }
 
+internal interface IRoomEffectOwner : IRoomCombatReadback, ICombatEffectOwnership
+{
+    bool CanAcquireEffect => true;
+    private ICombatEffectOwnership Effects => Inner as ICombatEffectOwnership ??
+        throw new InvalidOperationException("Native effect ownership is unavailable");
+    bool ICombatEffectOwnership.AcquireEffectOwnership(CombatEffectLeaseIdentity identity, uint sequence, out string reason)
+    {
+        reason = "Only the active local combat owner may acquire a native effect.";
+        return CanAcquireEffect && Effects.AcquireEffectOwnership(identity, sequence, out reason);
+    }
+    bool ICombatEffectOwnership.AcquirePendingInputOwnership(CombatEffectLeaseIdentity identity, ushort sequence, out string reason)
+    {
+        reason = "Only the active local combat owner may acquire a pending input.";
+        return CanAcquireEffect && Effects.AcquirePendingInputOwnership(identity, sequence, out reason);
+    }
+    bool ICombatEffectOwnership.BeginEffectMutation(CombatEffectLeaseIdentity identity, out string reason) =>
+        Effects.BeginEffectMutation(identity, out reason);
+    bool ICombatEffectOwnership.EffectOwnershipCurrent(CombatEffectLeaseIdentity identity, out string reason) =>
+        Effects.EffectOwnershipCurrent(identity, out reason);
+    void ICombatEffectOwnership.FailEffectOwnership(CombatEffectLeaseIdentity identity, string reason) =>
+        Effects.FailEffectOwnership(identity, reason);
+    bool ICombatEffectOwnership.ReleaseEffectOwnership(CombatEffectLeaseIdentity identity, out string reason) =>
+        Effects.ReleaseEffectOwnership(identity, out reason);
+}
+
+// The original lease remains releasable during retirement, after input has been disabled.
+internal sealed class LocalPeerProxy(IBattleCharaProxy inner, PeerNatives owner)
+    : PeerProxy(inner, PeerSeat.LocalPlayer, owner), IRoomEffectOwner
+{
+    bool IRoomEffectOwner.CanAcquireEffect => IsCurrentLocalCombatant;
+}
+
 // An actor's native as this client's own sim reaches it on a peer (see PeerSeat). Reads always go
 // through: the sim reads what its client shows.
-internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? owner = null) : IBattleCharaProxy, IActorModelScale, IRoomCombatReadback
+internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? owner = null) : IBattleCharaProxy, IActorModelScale, IRoomCombatReadback
 {
     private bool LocalOwnsCombat => owner?.LocalOwnsCombat == true;
-    private bool CanApplyEffect => LocalOwnsCombat || owner?.DeliveringReleasedInput?.Invoke() == true;
+    protected bool IsCurrentLocalCombatant => owner is { LocalOwnsCombat: true } && ReferenceEquals(owner.LocalPlayer, this) &&
+        Seat == PeerSeat.LocalPlayer && Exists && owner.RealCharas.LocalPlayer.GameObjectId.Id == GameObjectId.Id;
 
     public float ModelScale => (inner as IActorModelScale)?.ModelScale ?? 1f;
     public bool TrySetModelScale(float scale) => (inner as IActorModelScale)?.TrySetModelScale(scale) == true;
@@ -353,14 +384,14 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNati
 
     public void ShowDirectDamage(IBattleCharaProxy target, uint action, uint amount, byte flags)
     {
-        if (Seat == PeerSeat.LocalPlayer && CanApplyEffect) inner.ShowDirectDamage(target, action, amount, flags);
+        if (Seat == PeerSeat.LocalPlayer && LocalOwnsCombat) inner.ShowDirectDamage(target, action, amount, flags);
     }
     public uint ReceiveActionEffect(ActionEffectData effect)
-        => Seat == PeerSeat.LocalPlayer && CanApplyEffect ? inner.ReceiveActionEffect(effect) : 0;
+        => Seat == PeerSeat.LocalPlayer && LocalOwnsCombat ? inner.ReceiveActionEffect(effect) : 0;
 
     public void ReceiveEffectResult(uint globalSequence, byte targetIndex, uint health)
     {
-        if (CanApplyEffect) inner.ReceiveEffectResult(globalSequence, targetIndex, health);
+        if (LocalOwnsCombat) inner.ReceiveEffectResult(globalSequence, targetIndex, health);
     }
 
     public void ActorControl(uint category, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0, uint arg5 = 0, uint arg6 = 0, uint arg7 = 0, uint arg8 = 0)
@@ -397,21 +428,55 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNati
 
     private StatusSlot[] hostStatuses = new StatusSlot[StatusSlots];
     private StatusSlot[] ownStatuses = new StatusSlot[StatusSlots];
+    private readonly HashSet<ushort> localGrants = [];
     private byte hostShield;
+    private byte exactShieldDisplay;
+    private bool UsesShieldLedger => LocalOwnsCombat && owner?.Combat != null;
+
+    // The native player proxy spans the stay. Grants from a previous job or
+    // pull must stop masking host statuses once that pull's leases have retired.
+    internal void ResetPullStatuses()
+    {
+        Array.Clear(hostStatuses);
+        Array.Clear(ownStatuses);
+        localGrants.Clear();
+        hostShield = exactShieldDisplay = 0;
+    }
 
     // From our own sim: only what our presses put on us, since every status the run puts on us
     // is on the host's copy of the seat.
     public void ReceiveStatusList(IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield)
     {
-        if (Seat == PeerSeat.LocalPlayer)
+        // End-of-pull lobby state closes input before the deferred game reset.
+        // A field also owns grants on OTHER party members. Let the old model
+        // withdraw just those grants without overwriting their final vitals.
+        if (!LocalOwnsCombat && localGrants.Count != 0 && owner != null)
+        {
+            var source = owner.LocalPlayer.EntityId;
+            for (var i = 0; i < ownStatuses.Length; i++)
+            {
+                var slot = ownStatuses[i];
+                if (slot.StatusId == 0) continue;
+                if (slot.SourceEntityId != source || !localGrants.Contains(slot.StatusId) ||
+                    !statuses.Any(s => s.StatusId == slot.StatusId && s.SourceEntityId == source))
+                    ownStatuses[i] = default;
+            }
+            WriteStatuses(inner.Health, inner.Mana, (inner as ICombatShieldReadback)?.ReadCombatShieldPercent() ?? hostShield);
+            return;
+        }
+        if (Seat == PeerSeat.LocalPlayer || UsesShieldLedger)
         {
             ownStatuses = Fill(statuses);
-            if (LocalOwnsCombat) WriteStatuses(health, mana, Math.Max(hostShield, shield));
-            else if (CanApplyEffect) WriteStatuses(health, inner.Mana, Math.Max(hostShield, shield));
+            if (UsesShieldLedger)
+                foreach (var slot in ownStatuses)
+                    if (slot.StatusId != 0 && slot.SourceEntityId == owner!.LocalPlayer.EntityId)
+                        localGrants.Add(slot.StatusId);
+            exactShieldDisplay = shield;
+            if (LocalOwnsCombat) WriteStatuses(health, mana, UsesShieldLedger ? exactShieldDisplay : Math.Max(hostShield, shield));
             else WriteStatuses(inner.Health, inner.Mana, Math.Max(hostShield, shield));
             return;
         }
-        if (CanApplyEffect) inner.ReceiveStatusList(statuses, health, LocalOwnsCombat ? mana : inner.Mana, shield);
+        if (LocalOwnsCombat) inner.ReceiveStatusList(statuses, health, mana, shield);
     }
 
     // The host's statuses for our seat, with its health already on our scale.
@@ -421,25 +486,65 @@ internal sealed class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNati
         hostShield = shield;
         // The host owns shared HP and status changes. A locally settling seat
         // spends MP on its own clock, even when a delayed snapshot arrives.
-        WriteStatuses(health, LocalOwnsCombat && health > 0 && inner.Health > 0 ? inner.Mana : mana, shield);
+        if (health == 0)
+        {
+            exactShieldDisplay = 0;
+            if (UsesShieldLedger) Array.Clear(ownStatuses);
+        }
+        WriteStatuses(health, Seat == PeerSeat.LocalPlayer && LocalOwnsCombat && health > 0 && inner.Health > 0 ? inner.Mana : mana,
+            UsesShieldLedger ? exactShieldDisplay : shield);
     }
 
-    // The host's keep their slots. One of ours fills its own slot, or the next free one, unless
-    // the host shows it too; a status our press reports to the host (mitigation, Sprint) is shown
-    // from there, as the server's answer to the press, so the host's damage checks and every
-    // client agree on it.
-    private void WriteStatuses(uint health, uint mana, byte shield)
+    // Ending a pull stops new input before all the native leases retire.
+    // Until their last local write, an older echo cannot restore a removed grant.
+    private void WriteStatuses(uint health, uint mana, byte shield) =>
+        inner.ReceiveStatusList(CombinedStatuses(), health, mana, shield);
+
+    internal void ApplyHostVital(CombatVitalWrite write, StatusSlot[]? statuses, byte shield)
+    {
+        if (inner is not ICombatVitalState native || inner.EntityId != write.Identity.EntityId ||
+            inner.GameObjectId.Id != write.Identity.GameObjectId)
+            throw new InvalidOperationException("Room maximum HP lost its original native recipient.");
+        if (statuses != null) hostStatuses = statuses;
+        else
+            for (var slot = 0; slot < hostStatuses.Length; slot++)
+                if (MultiplayerManager.IsVitalStatus(hostStatuses[slot].StatusId)) hostStatuses[slot] = default;
+        if (!native.TryWriteVitalState(write, CombinedStatuses(), inner.Mana, shield, out var reason))
+            throw new InvalidOperationException("Room maximum HP native readback failed: " + reason);
+        exactShieldDisplay = shield;
+    }
+
+    private StatusSlot[] CombinedStatuses()
     {
         var combined = hostStatuses.ToArray();
+        if (UsesShieldLedger || localGrants.Count != 0)
+            for (var i = 0; i < combined.Length; i++)
+            {
+                var entry = combined[i];
+                if (entry.StatusId != 0 && (UsesShieldLedger && owner!.Combat!.RoomShieldStatus(entry.StatusId) ||
+                    entry.SourceEntityId == owner!.LocalPlayer.EntityId &&
+                    (localGrants.Contains(entry.StatusId) ||
+                     UsesShieldLedger && CombatLayeredBarrierRules.Embedded.Rules.Any(rule => rule.CounterStatus == entry.StatusId))))
+                    combined[i] = default;
+            }
         for (var i = 0; i < ownStatuses.Length; i++)
         {
             var own = ownStatuses[i];
-            if (own.StatusId == 0 || HostReport.IsReported(own.StatusId)) continue;
-            if (Array.Exists(combined, s => s.StatusId == own.StatusId)) continue;
+            if (own.StatusId == 0) continue;
+            var exact = UsesShieldLedger && owner!.Combat!.RoomShieldStatus(own.StatusId);
+            var local = localGrants.Contains(own.StatusId) && own.SourceEntityId == owner!.LocalPlayer.EntityId;
+            if (!exact && !local && HostReport.IsReported(own.StatusId)) continue;
+            var same = Array.FindIndex(combined, s => s.StatusId == own.StatusId &&
+                (!UsesShieldLedger || s.SourceEntityId == own.SourceEntityId));
+            if (same >= 0)
+            {
+                if (local) combined[same] = own;
+                continue;
+            }
             var slot = combined[i].StatusId == 0 ? i : Array.FindIndex(combined, s => s.StatusId == 0);
             if (slot >= 0) combined[slot] = own;
         }
-        inner.ReceiveStatusList(combined, health, mana, shield);
+        return combined;
     }
 
     private static StatusSlot[] Fill(IReadOnlyList<StatusSlot> statuses)

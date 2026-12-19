@@ -11,7 +11,7 @@ namespace AnoMech.Scenarios.Dragonsong;
 public sealed class DragonsongHelpers
 {
     internal static bool CanRefreshFacing(SimCharacter member)
-        => member is SimPartyNpc { AiEnabled: true } || member is SimPlayer && DebugBotControl.Enabled;
+        => member is SimPartyNpc { NavigationEnabled: true } || member is SimPlayer && DebugBotControl.Enabled;
 
     private readonly List<SimEnemy> pool = [];
     private int next;

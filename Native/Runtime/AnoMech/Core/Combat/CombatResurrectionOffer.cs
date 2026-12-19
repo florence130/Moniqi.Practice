@@ -30,9 +30,9 @@ internal sealed class CombatResurrectionOffer : IDisposable
         target.ResurrectionOffer = this;
         if (target is SimPlayer)
             prompt = new ResurrectionPrompt(caster, spell, () => expires - clock(), accept => Decide(accept));
-        else if (target is SimNetworkPuppet peer)
+        else if (target is SimNetworkPuppet || Plugin.Multiplayer?.RemoteCombatSeat(target) == true)
         {
-            prompt = Plugin.Multiplayer?.OfferResurrection(peer, id, caster, spell, () => expires - clock(), accept => Decide(accept));
+            prompt = Plugin.Multiplayer?.OfferResurrection(target, id, caster, spell, () => expires - clock(), accept => Decide(accept));
             if (prompt == null) Dispose();
         }
         else riseAt = clock() + rules.RiseSeconds;
@@ -40,7 +40,7 @@ internal sealed class CombatResurrectionOffer : IDisposable
             Plugin.Log?.Information($"[Resurrection] Offered {spell} to {target.GetType().Name} death={death} at={clock():F3} automatic={riseAt.HasValue}");
     }
 
-    internal bool Decide(bool accept) => target is (SimPlayer or SimNetworkPuppet) && target.ResurrectionOffer == this &&
+    internal bool Decide(bool accept) => target.ResurrectionOffer == this &&
         riseAt == null && clock() < expires && Interlocked.CompareExchange(ref decision, accept ? 1 : -1, 0) == 0;
 
     internal void Tick()
@@ -85,6 +85,11 @@ public sealed partial class OwnedWorldCombatTransport
         if (globalSequence == 0 || !resurrectionPlans.Remove(plan.ExecutionId, out var stored) ||
             !ReferenceEquals(plan, stored) || !CorpseCurrent(plan))
             throw new InvalidOperationException("Resurrection lost its original party member before delivery");
+        if (ForwardRoomResurrection is { } publish)
+        {
+            publish(plan);
+            return null;
+        }
         var caster = Get(plan.Source);
         var position = caster.Actor.Position;
         var job = caster.Proxy.ClassJob switch

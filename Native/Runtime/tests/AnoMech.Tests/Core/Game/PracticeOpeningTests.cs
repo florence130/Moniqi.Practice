@@ -143,6 +143,7 @@ public sealed class PracticeOpeningTests
         var entry = ProjectRoomDuty.All.Single(x => x.Id == id);
         var host = new PlayerSeat(PartyRole.MeleeDpsA, false);
         var guest = new PlayerSeat(PartyRole.ShieldHealer, false);
+        using var scope = new TestClient.RoomScope();
         var room = new MultiplayerRun(633, host, [guest], TestRelay.Perfect, TestRelay.Perfect, manualPulls: true);
         var h = room.Host;
         var p = room.Peers.Single();

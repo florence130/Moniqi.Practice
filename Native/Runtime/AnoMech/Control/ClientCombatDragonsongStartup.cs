@@ -19,7 +19,7 @@ public sealed partial class ClientCombatRuntime
     internal static bool RoomOpeningHealer(System.Collections.Generic.IReadOnlyList<PartySlot?> roster, byte playerJob, bool playerAi)
     {
         if (roster.Count != 8 || roster.Any(slot => slot == null)) return false;
-        // Delegated peers are BotSlots on the host. A manual healer must never be asked to execute the bot opener.
+        // A BotSlot here means automatic preparation, including a healer running on another client.
         int Job(PartySlot? slot) => slot switch { BotSlot bot => bot.Preset.ClassJob, PuppetSlot peer => peer.Preset.ClassJob, PlayerSlot => playerJob, _ => 0 };
         var shieldJob = roster.Any(slot => Job(slot) == 28) ? 28 : 40;
         return roster.Count(slot => Job(slot) == shieldJob) == 1 &&

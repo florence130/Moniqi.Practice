@@ -14,34 +14,143 @@ namespace AnoMech.Tests;
 
 public sealed class TrainingUnificationSmokeTests
 {
+    private sealed class RegisteredTraining : IDisposable
+    {
+        internal readonly FakeGame Fake = FakeGame.Install();
+        internal readonly Game Game;
+        internal readonly ClientCombatRuntime Runtime;
+        internal readonly CombatJobModelBridge Model;
+        internal SimPlayer Player => Game.Player!;
+        internal SimEnemy Dummy => Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.Targetable);
+
+        internal RegisteredTraining(uint job)
+        {
+            Fake.BattleCharas.Player.ClassJob = checked((byte)job);
+            Fake.BattleCharas.Player.Level = 100;
+            Fake.BattleCharas.Player.MaxHealth = Fake.BattleCharas.Player.Health = 150000;
+            Game = new();
+            DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
+            DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+            DalamudServices.Install(nameof(Plugin.Game), Game);
+            Runtime = new(Game);
+            Game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
+            Frames(2);
+            new TrainingControlDuty(Game).Start("dummies1", 7, _ => { });
+            Frames(5);
+            Assert.That(Game.PartyCombat, Is.Null);
+            Model = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetField("playerModel",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Runtime)!;
+            Assert.That(Model, Is.Not.Null);
+        }
+
+        internal void Frames(int count)
+        {
+            for (var i = 0; i < count; i++) Fake.Frame(.05f, delta => { Game.Tick(delta); Runtime.Tick(); });
+        }
+
+        internal PlayerActionResponseDisposition? Commit(PlayerAction input) =>
+            Runtime.Prepare(input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 })?.Commit();
+
+        public void Dispose()
+        {
+            Runtime.Dispose();
+            Game.Dispose();
+        }
+    }
+
+    [Test]
+    public void QueuedLeyLinesKeepsTheConfirmedPointWhileThePlayerWalks()
+    {
+        using var run = new RegisteredTraining(25);
+        var player = run.Player;
+        player.SetPosition(Vector3.Zero);
+        var addle = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 7560, run.Dummy.GameObjectId.Id, SourceSequence: 1);
+        run.Runtime.ObserveAccepted(addle);
+        Assert.That(run.Commit(addle), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+        run.Frames(6);
+        var point = player.Proxy!.Position;
+        var field = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 3573, CombatDsrLeyLinesRules.GroundTarget,
+            SourceSequence: 2, GroundPosition: point);
+        run.Fake.PlayerInput.AcceptedGroundAction = (2, 3573, point);
+        Assert.That(run.Model.Actions(3573).Any(a => a.Ready), Is.False, "Press during animation lock.");
+        run.Runtime.ObserveAccepted(field);
+        Assert.That(run.Commit(field), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+        player.SetPosition(Vector3.UnitX * 8);
+        run.Frames(26);
+        Assert.That(player.FindStatus(737, player.GameObjectId), Is.Not.Null, run.Model.Failure);
+        Assert.That(player.FindStatus(738, player.GameObjectId), Is.Null);
+        player.SetPosition(Vector3.Zero);
+        run.Frames(8);
+        Assert.That(player.FindStatus(738, player.GameObjectId), Is.Not.Null);
+        Assert.That(run.Fake.BattleCharas.ActionEffects.Count(e => e.Source == player.EntityId &&
+            e.Effect.ActionId == 3573 && e.Effect.SourceSequence == 2), Is.EqualTo(1));
+    }
+
+    [TestCase("interrupt")]
+    [TestCase("new-window")]
+    [TestCase("release")]
+    public void ManualMovementWaitsForItsOwnRelease(string completion)
+    {
+        using var run = new RegisteredTraining(24);
+        var player = run.Player;
+        player.SetPosition(Vector3.Zero);
+        var dash = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 37008, player.GameObjectId.Id, SourceSequence: 1);
+        run.Runtime.ObserveAccepted(dash);
+        Assert.That(player.IsForcedMoving, Is.False, "Admission must not start movement.");
+        if (completion == "interrupt") run.Runtime.ObserveInterrupted(dash with { Step = PlayerActionStep.Interrupted });
+        if (completion == "new-window") run.Game.World.SetDamageContext("another phase");
+        Assert.That(run.Commit(dash), Is.EqualTo(completion == "release" ?
+            PlayerActionResponseDisposition.Owned : PlayerActionResponseDisposition.Uncertain));
+        run.Frames(18);
+        Assert.That(player.Position.Length(), Is.EqualTo(completion == "release" ? 15 : 0).Within(.01f));
+        Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+    }
+
+    [Test]
+    public void InterruptedCastCannotReleaseFromAnEnginePrediction()
+    {
+        using var run = new RegisteredTraining(25);
+        var spell = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 152, run.Dummy.GameObjectId.Id,
+            2.5f, SourceSequence: 1);
+        run.Runtime.ObserveAccepted(spell);
+        run.Frames(50);
+        Assert.That(run.Model.AwaitingInputResponse, Is.True);
+        run.Runtime.ObserveInterrupted(spell with { Step = PlayerActionStep.Interrupted });
+        Assert.That(run.Commit(spell), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        run.Frames(32);
+        Assert.That(run.Runtime.Results.Any(r => r.ActionId == 152 && r.AppliedDelta > 0), Is.False);
+        Assert.That(run.Fake.BattleCharas.ActionEffects.Any(e => e.Source == run.Player.EntityId &&
+            e.Effect.ActionId == 152 && e.Effect.SourceSequence == 1), Is.False);
+        Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+    }
+
+    [Test]
+    public void CastCannotHitTheNextDamageWindow()
+    {
+        using var run = new RegisteredTraining(25);
+        var spell = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 152, run.Dummy.GameObjectId.Id, 2.5f, SourceSequence: 1);
+        run.Runtime.ObserveAccepted(spell);
+        run.Frames(50);
+        run.Game.World.SetDamageContext("next pull");
+        Assert.That(run.Commit(spell), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        run.Frames(32);
+        Assert.That(run.Runtime.Results.Any(r => r.ActionId == 152 && r.AppliedDelta > 0), Is.False);
+        Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+    }
+
     [TestCase(25u, TestName = "RegisteredDummyPlacesRetracesAndReturnsToLeyLines")]
     [TestCase(27u, TestName = "RegisteredDummyAcceptsTheExistingCarbuncleForSolarBahamut")]
-    public void RegisteredDummyExecutesTheSelectedJob(uint job)
+    [TestCase(24u, 7432u, (ushort)1218, TestName = "RegisteredDummyConfirmsDivineBenisonOnce")]
+    [TestCase(19u, 36920u, (ushort)3830, TestName = "RegisteredDummyConfirmsGuardianOnce")]
+    [TestCase(19u, 3540u, (ushort)1362, TestName = "RegisteredDummyConfirmsDivineVeilOnce")]
+    [TestCase(25u, 7560u, (ushort)1203, TestName = "RegisteredDummyConfirmsAddleOnce")]
+    public void RegisteredDummyExecutesTheSelectedJob(uint job, uint support = 0, ushort status = 0)
     {
-        var fake = FakeGame.Install();
-        fake.BattleCharas.Player.ClassJob = checked((byte)job);
-        fake.BattleCharas.Player.Level = 100;
-        fake.BattleCharas.Player.MaxHealth = fake.BattleCharas.Player.Health = 150000;
-        using var game = new Game();
-        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
-        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
-        DalamudServices.Install(nameof(Plugin.Game), game);
-        using var runtime = new ClientCombatRuntime(game);
-        void Frames(int count)
-        {
-            for (var i = 0; i < count; i++) fake.Frame(.05f, delta => { game.Tick(delta); runtime.Tick(); });
-        }
-        game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
-        Frames(2);
-        new TrainingControlDuty(game).Start("dummies1", 7, _ => { });
-        Frames(5);
-        Assert.That(game.PartyCombat, Is.Null);
-        var player = game.Player!;
-        var model = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetField("playerModel",
-            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(runtime)!;
-        Assert.That(model, Is.Not.Null);
+        using var run = new RegisteredTraining(job);
+        var (fake, game, runtime, player, model) = (run.Fake, run.Game, run.Runtime, run.Player, run.Model);
+        void Frames(int count) => run.Frames(count);
         ushort sequence = 0;
-        void Press(uint action, ulong target, Vector3? point = null)
+        PlayerAction Press(uint action, ulong target, Vector3? point = null)
         {
             var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, action, target,
                 SourceSequence: ++sequence, GroundPosition: point);
@@ -50,6 +159,26 @@ public sealed class TrainingUnificationSmokeTests
             runtime.ObserveAccepted(input);
             Assert.That(runtime.Prepare(input)?.Commit(), Is.EqualTo(PlayerActionResponseDisposition.Owned),
                 $"Button {action} {model.Failure} {model.SummonReason}");
+            return input;
+        }
+
+        if (support != 0)
+        {
+            SimCharacter target = support == 7560
+                ? game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.Targetable) : player;
+            var released = Press(support, target.GameObjectId.Id);
+            Frames(20);
+            Assert.That(model.Faulted, Is.False, model.Failure);
+            var confirmed = target.FindStatus(status, player.GameObjectId);
+            Assert.That(confirmed, Is.Not.Null, $"Missing status {status} after {support}");
+            var shield = target.ConfirmedShieldHp;
+            if (target == player) Assert.That(shield, Is.Positive);
+            var revision = confirmed!.Revision;
+            Assert.That(runtime.Prepare(released)?.Commit(), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            Frames(20);
+            Assert.That(target.FindStatus(status, player.GameObjectId)?.Revision, Is.EqualTo(revision));
+            Assert.That(target.ConfirmedShieldHp, Is.EqualTo(shield));
+            return;
         }
 
         if (job == 27)

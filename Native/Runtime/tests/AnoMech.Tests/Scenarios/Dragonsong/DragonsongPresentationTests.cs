@@ -21,8 +21,8 @@ public class DragonsongPresentationTests
                 var props = p.World.Children.OfType<SimEventObject>().Where(o => o.IsActive).ToArray();
                 if (p.Crossed(12))
                 {
-                    Assert.That(props.Count(o => o.EObjRowId == DragonsongGroundEffects.Fire), Is.EqualTo(4));
-                    Assert.That(props.Count(o => o.EObjRowId == DragonsongGroundEffects.Ice), Is.EqualTo(4));
+                    Assert.That(props.Count(o => o.EObjRowId == DragonsongConstants.EObjId.Fire), Is.EqualTo(4));
+                    Assert.That(props.Count(o => o.EObjRowId == DragonsongConstants.EObjId.Ice), Is.EqualTo(4));
                     checks++;
                 }
                 if (p.Crossed(DragonsongP2SanctityMeteorsState.VoidzonesEndAt + .5f))
@@ -41,7 +41,7 @@ public class DragonsongPresentationTests
         {
             Probe = p =>
             {
-                var count = p.World.Children.OfType<SimEventObject>().Count(o => o.IsActive && o.EObjRowId == DragonsongGroundEffects.AkhMorn);
+                var count = p.World.Children.OfType<SimEventObject>().Count(o => o.IsActive && o.EObjRowId == DragonsongConstants.EObjId.AkhMorn);
                 if (p.Crossed(20)) { Assert.That(count, Is.EqualTo(4)); checks++; }
                 if (p.Crossed(29.5f)) { Assert.That(count, Is.Zero); checks++; }
             }
@@ -59,8 +59,8 @@ public class DragonsongPresentationTests
             Probe = p =>
             {
                 var props = p.World.Children.OfType<SimEventObject>().Where(o => o.IsActive).ToArray();
-                if (p.Crossed(DragonsongP5WrathOfTheHeavensScenario.IntroLead + 43)) { Assert.That(props.Count(o => o.EObjRowId == DragonsongGroundEffects.Twister), Is.EqualTo(8)); checks++; }
-                if (p.Crossed(DragonsongP5WrathOfTheHeavensScenario.IntroLead + 53)) { Assert.That(props.Count(o => o.EObjRowId == DragonsongGroundEffects.LiquidHeaven), Is.EqualTo(5)); checks++; }
+                if (p.Crossed(DragonsongP5WrathOfTheHeavensScenario.IntroLead + 43)) { Assert.That(props.Count(o => o.EObjRowId == DragonsongConstants.EObjId.Twister), Is.EqualTo(8)); checks++; }
+                if (p.Crossed(DragonsongP5WrathOfTheHeavensScenario.IntroLead + 53)) { Assert.That(props.Count(o => o.EObjRowId == DragonsongConstants.EObjId.LiquidHeaven), Is.EqualTo(5)); checks++; }
                 if (p.Crossed(DragonsongP5WrathOfTheHeavensScenario.IntroLead + 60))
                 {
                     Assert.That(props, Is.Empty);
@@ -83,7 +83,7 @@ public class DragonsongPresentationTests
             {
                 var props = p.World.Children.OfType<SimEventObject>().Where(o => o.IsActive).ToArray();
                 if (p.Crossed(37.5f))
-                { Assert.That(props.Count(o => o.EObjRowId == DragonsongGroundEffects.WingsOfSalvation), Is.EqualTo(4)); checks++; }
+                { Assert.That(props.Count(o => o.EObjRowId == DragonsongConstants.EObjId.WingsOfSalvation), Is.EqualTo(4)); checks++; }
                 if (p.Crossed(DragonsongP5DeathOfTheHeavensState.CleansesEndAt + .5f))
                 { Assert.That(props, Is.Empty); checks++; }
                 if (p.Crossed(45.2f))

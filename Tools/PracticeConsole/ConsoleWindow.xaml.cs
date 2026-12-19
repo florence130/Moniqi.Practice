@@ -94,12 +94,17 @@ namespace Moniqi.Desktop
         private string gameConnectionError, practiceLoadFailure, lastBannerKey;
         private int connectedGamePid;
         private bool checkingGame;
-        private string installedPluginBuild;
+        private string installedPluginBuild, installedPluginVersion;
 
         private void ReadInstalledBuild()
         {
-            try { installedPluginBuild = EnvironmentInstaller.ReadInstalledRelease(EnvironmentInstaller.DefaultProfile)?.pluginBuildId; }
-            catch (Exception) { installedPluginBuild = null; }
+            try
+            {
+                var installed = EnvironmentInstaller.ReadInstalledRelease(EnvironmentInstaller.DefaultProfile);
+                installedPluginBuild = installed?.pluginBuildId;
+                installedPluginVersion = installed?.version;
+            }
+            catch (Exception) { installedPluginBuild = installedPluginVersion = null; }
         }
 
         private RuntimeSnapshot current;
@@ -183,7 +188,7 @@ namespace Moniqi.Desktop
                 timer.Start();
                 Refresh();
                 if (launchPractice) await OpenPracticeLogin();
-                else await CheckUpdatesOnOpen();
+                if (IsLoaded) await StartNews(!launchPractice);
             };
             Closing += (s, e) =>
             {
@@ -197,6 +202,7 @@ namespace Moniqi.Desktop
             Closed += (s, e) =>
             {
                 timer.Stop();
+                StopNews();
                 client.Dispose();
                 gameClaim?.Dispose();
                 overlays.StopPreview();
@@ -902,6 +908,7 @@ namespace Moniqi.Desktop
                 if (view.State == "disconnected" || view.State == "error") client.Connect();
             }
             Render(view);
+            UpdateNewsAvailability();
         }
 
         private async void RefreshGameConnection()
@@ -2024,6 +2031,7 @@ namespace Moniqi.Desktop
         private async void LocalLoginClicked(object sender, RoutedEventArgs e)
         {
             if (installing) return;
+            CancelNewsCheck();
             installing = true;
             LocalLogin.IsEnabled = false;
             try
@@ -2036,7 +2044,7 @@ namespace Moniqi.Desktop
                 InstallStatus.Text = "免登录客户端与卫月练习环境已启动（PID " + pid + "）。";
             }
             catch (Exception ex) { InstallStatus.Text = ex.GetBaseException().Message; }
-            finally { installing = false; LocalLogin.IsEnabled = true; }
+            finally { installing = false; LocalLogin.IsEnabled = true; await RecheckAfterLogin(); }
         }
 
         private async void PracticeLogin(object sender, RoutedEventArgs e) => await OpenPracticeLogin();
@@ -2044,7 +2052,7 @@ namespace Moniqi.Desktop
         private async Task OpenPracticeLogin()
         {
             if (installing) return;
-            manualUpdateStarted = true;
+            CancelNewsCheck();
             installing = true;
             Install.IsEnabled = false;
             var game = GamePath.Text.Trim();
@@ -2073,6 +2081,7 @@ namespace Moniqi.Desktop
             {
                 installing = false;
                 Install.IsEnabled = true;
+                await RecheckAfterLogin();
             }
         }
 
@@ -2082,33 +2091,12 @@ namespace Moniqi.Desktop
             catch (System.Runtime.InteropServices.ExternalException) { InstallStatus.Text = "启动器官网 https://ottercorp.github.io/"; }
         }
 
-        private async Task CheckUpdatesOnOpen()
-        {
-            var path = GamePath.Text.Trim();
-            if (!File.Exists(path)) return;
-            var source = UpdateSource.Text.Trim();
+        private async void InstallClicked(object sender, RoutedEventArgs e) => await RunInstallation(null);
 
-            InstallStatus.Text = "正在检查练习组件版本…";
-            string message;
-            try
-            {
-                message = await Task.Run(() =>
-                {
-                    var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile,
-                        EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
-                    return installer.CheckAvailable(path, source, false);
-                });
-            }
-            catch (Exception ex) { message = "自动检查未完成 · " + ex.GetBaseException().Message; }
-            if (IsLoaded && !manualUpdateStarted && path == GamePath.Text.Trim() && source == UpdateSource.Text.Trim())
-                InstallStatus.Text = message;
-        }
-
-        private bool manualUpdateStarted;
-        private async void InstallClicked(object sender, RoutedEventArgs e)
+        private async Task RunInstallation(ReleaseInfo expected)
         {
             if (installing) return;
-            manualUpdateStarted = true;
+            CancelNewsCheck();
             installing = true;
             Install.IsEnabled = false;
             Save();
@@ -2120,7 +2108,7 @@ namespace Moniqi.Desktop
             try
             {
                 var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile, EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
-                var ready = await Task.Run(() => installer.CheckAndUpdate(path, source, url, false, progress));
+                var ready = await Task.Run(() => installer.CheckAndUpdate(path, source, url, false, progress, expected));
                 nextConnect = DateTime.MinValue;
                 if (!ready)
                 {
@@ -2129,6 +2117,7 @@ namespace Moniqi.Desktop
                     return;
                 }
                 ReadInstalledBuild();
+                ClearNewsOffer();
                 var availability = EnvironmentInstaller.ReadInstalledRelease(EnvironmentInstaller.DefaultProfile)?.PracticeAvailability;
                 var launcher = installer.LauncherPath;
                 settings.launcher = launcher;
@@ -2159,7 +2148,12 @@ namespace Moniqi.Desktop
                 InstallStatus.Text = "练习组件安装完毕！" + (string.IsNullOrEmpty(availability) ? "可点击「练习登录」或「免登录启动」进入旅馆。" : availability.TrimStart());
             }
             catch (Exception ex) { InstallStatus.Text = "更新未完成 · " + ex.GetBaseException().Message; }
-            finally { installing = false; Install.IsEnabled = true; }
+            finally
+            {
+                installing = false;
+                Install.IsEnabled = true;
+                if (IsLoaded) await CheckForNews(false);
+            }
         }
     }
 }

@@ -16,6 +16,7 @@ public sealed class SimPartyNpc : SimNpc, ISimPartyMember
     public byte ClassJob { get; }
     public string DisplayName { get; }
     public bool AiEnabled { get; set; } = true;
+    internal bool NavigationEnabled => AiEnabled || SimulatedWalk?.AssignToOwner == true;
     // Yield only automatic actions. Movement and assigned mechanics continue during a manual weave.
     internal float ManualActionUntil { get; set; } = float.NegativeInfinity;
 
@@ -30,7 +31,10 @@ public sealed class SimPartyNpc : SimNpc, ISimPartyMember
 
     public void UseSprint(float duration)
     {
-        if (!ActionsLocked) SprintHandler.Apply(this, duration);
+        // Disabling an offline rotation does not revoke an explicit action.
+        // A player-controlled room seat must wait for its owner's release.
+        if (ActionsLocked || !AiEnabled && Plugin.Multiplayer?.IsPlayerRoomSeat(this) == true) return;
+        SprintHandler.Apply(this, duration);
     }
 
     public override void Despawn()

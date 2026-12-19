@@ -469,15 +469,18 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
     public bool ConfigurePracticeMaxHealth(uint maximum) => Slot >= 0 && SetPracticeHealth(maximum);
 
     public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
-        ReferenceEquals(this, LocalPlayer) && Plugin.Framework.IsInFrameworkUpdateThread &&
-        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode is (Game.SessionMode.Local or Game.SessionMode.Host) &&
-        Plugin.Game.Zone == Scenarios.Fru.FruZone.Instance && (Plugin.Game.Player == null || Plugin.Game.Player.EntityId == entity) &&
-        EntityId == entity && entity is not (0 or NoTarget) && MaxHealth == expected && SetPracticeHealth(maximum);
+        TrySetEncounterHealth(entity, expected, maximum, Scenarios.Fru.FruZone.Instance, 100);
 
     public bool TrySetDragonsongPlayerMaxHealth(uint entity, uint expected, uint maximum) =>
+        TrySetEncounterHealth(entity, expected, maximum, Scenarios.Dragonsong.DragonsongZone.Instance, 90);
+
+    private bool TrySetEncounterHealth(uint entity, uint expected, uint maximum, Scenarios.IZone zone, byte level) =>
         ReferenceEquals(this, LocalPlayer) && Plugin.Framework.IsInFrameworkUpdateThread &&
-        ZoneControl.Current?.IsContained == true && Plugin.Game?.Mode is (Game.SessionMode.Local or Game.SessionMode.Host) &&
-        Plugin.Game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance && (Plugin.Game.Player == null || Plugin.Game.Player.EntityId == entity) &&
+        ZoneControl.Current?.IsContained == true && Plugin.Game is { } game && game.Zone == zone &&
+        (game.Mode is Game.SessionMode.Local or Game.SessionMode.Host ||
+            game.Mode == Game.SessionMode.Peer && game.ActiveScenario is Multiplayer.IRoomCombatScenario duty &&
+            duty.RequiredLevel == level && game.Player?.EntityId == entity && Level == level) &&
+        (game.Player == null || game.Player.EntityId == entity) &&
         EntityId == entity && entity is not (0 or NoTarget) && MaxHealth == expected && SetPracticeHealth(maximum);
 
     private bool SetPracticeHealth(uint maximum)

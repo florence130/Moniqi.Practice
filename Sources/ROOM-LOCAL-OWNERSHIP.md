@@ -1,36 +1,78 @@
-# Room combat local ownership migration
+# Room combat ownership
 
-2026-12-18 JST · Working tree. The current release scope is described below. Earlier slices record historical behavior and their original checks.
+2026-12-19 JST · Working tree. The current release scope is described below. Earlier slices record historical behavior and their original checks.
 
 ## Current ownership
 
 | Seat | Job state and decisions | Shared effects |
 | --- | --- | --- |
-| Dragonsong manual guest | Guest Lv.90 i605 model, local manual input, auto attacks and medicine | Host consumes owner results once |
-| Dragonsong delegated guest | Host runs its existing full rotation. The guest stops choosing actions and advancing auto attacks. | Earlier confirmed guest releases may finish in their original damage window |
-| Eden manual or delegated guest | One local Lv.100 i735 `FruPartyCombat` seat. Controller changes reuse its clock, cooldowns, casts and medicine. | The host owns all other seats and party scheduling |
-| Encounter and NPCs | Host owns choreography, targetability and encounter decisions | Each guest remaps host actors and presents the ordered stream |
+| Dragonsong guest, manual or automatic | One local Lv.90 i605 `ClientCombatRuntime` player model, including the shared player AI, preparation, healing and planned support | Host publishes `DragonsongRoomPlan` and applies each accepted result once |
+| Eden guest, manual or automatic | One local Lv.100 i735 `FruPartyCombat` player model with the same `IFruCombatTimeline` as local practice | Host publishes `FruRoomPlan` and owns enemy registration, HP, aggro and phase changes |
+| Host player and unclaimed NPCs | Host runs its own player and fills unclaimed seats | Each guest remaps actors and presents the ordered stream |
 
-`SeatRevision` binds an ownership update to the acknowledged controller change. A late update
-cannot disable the new host bot. A pending manual cast or queued input must resolve, expire or
-be interrupted before a Dragonsong guest hands the seat to the host. During effect delivery
-the previous owner may present a confirmed input only for its original pull, actor, life and
-damage window. This permission cannot start a new cast or write another job's gauge.
-`ExecutionId` deduplicates applications. Multiple targets and delayed hits keep the originating
-request number independently of the current controller.
+**2026-12-19 JST.** A verified `HelloMessage.LocalCombat` reserves the claimed role before
+the host constructs the party. `RemoteCombatSeat` excludes it from host job creation,
+auto attacks, AI presses and the legacy `SeatRotation` stream. A missing or paused model
+cannot start a second rotation. `SeatRevision` acknowledges the player's choice of input.
+Changing it preserves the job clock, charges, gauges, medicine, accepted casts, queued
+presses and delayed applications. Manual input takes priority. An interruption, death,
+replacement, stale target or new damage window still invalidates the corresponding work.
+The host deduplicates HP results by pull, owner, execution and target.
 
-[REMOVED] The partial Dragonsong guest rotation and switching between two Eden guest parties.
-[DEPRECATED] Using `SeatRotation` to overwrite the gauge or recasts of a locally owned seat.
-Keep host fallback paths for seats without an active local model. Full cross-client transfer of
-Dragonsong job resources, exact shared shield absorption and live-client validation remain open.
+The host sends shared positions, deadlines and encounter assignments. The owner steers its
+player, yields to manual movement, checks Sprint against its own job model and reports
+poses by pull, revision, life and frame. Forced movement remains an encounter event. The
+Dragonsong view includes the Thordan reset, cease-fire, eye permissions, meteor lanes,
+healing paths and final burst windows. Eden uses the opening actor, generation, actual
+target list, HP floors and intermission times. Music and lobby labels do not set job time.
 
-## Target after the remaining migration
+`PeerStatusResultMessage` carries the owner's ordinary status changes and exact barrier
+grants or withdrawals. Only the host consumes shared barrier HP. `RoomShieldStateMessage`
+returns balances, retirements and confirmed breaks for the original source, target, lives
+and barrier execution. Only that source may react to a break. A HUD percentage cannot supply
+an amount. `RoomCombatFeedbackMessage` returns confirmed hits and actions to the receiving
+jobs' existing reaction and party-resource code. These receipts do not apply HP again.
 
-Every occupied seat owns its own job model on its own client. Host and peers run the same
-`ClientCombatRuntime` / `CombatParty100` manual, AI and medicine paths. The owning client
-settles its own damage, healing, resources, cooldowns and Tincture. The host only applies the
-reported changes to shared enemy HP and other shared mechanics; the host does not re-run the
-seat's job model or validate its numbers.
+**Shared recovery and protection, 2026-12-19 JST.** The host identifies the original
+recipient and life before applying an owner's release. Healing modifiers retain the
+provider's job, life, stacks and remaining time. In Dragonsong's rescue, the guest binds
+the actual ally and spear penalty to the current encounter window. Changing that window
+invalidates an older heal. The player who casts a raise spends the resource locally.
+The host validates the offer against the same death and preserves the recipient's choice.
+Acceptance projects the shared raise, penalty and remaining immunity on that life.
+
+An owner keeps its tank protection timer and job transitions. The host applies the
+confirmed protection to shared hits, including the cost of Superbolide and a lethal hit
+at 1 HP. It sends the ordered damage and healing receipts back to the Dark Knight.
+Only the original lease can signal failed recovery. A change in maximum HP uses the
+existing shared vital planner and a separate native lease on each recipient. Each
+client checks the change against its own baseline. Death, removal, reset and zone exit
+retire the corresponding effects before a replacement can take ownership.
+
+**Host input and playback, 2026-12-19 JST.** For seats using host fallback, `PeerCombatInput`
+applies the shared manual targeting and admission rules. `PeerCast` matches the sender, pull,
+sequence, action, target and original ground point before a completion can consume a cast.
+Only a validated queued placement can keep its point when the caster moves. Use matching
+client builds for the new room messages. For a slow model, `PacketReplay` holds presentation separately from settlement.
+An outstanding summon waits for its original owner and life and is discarded on replacement.
+
+**Guest fields and summons, 2026-12-19 JST.** `CombatRoomPresentation` reads started
+placements and confirmed native summons from the owner's existing model. A change
+publishes `RoomSeatViews` on the ordered status stream. Each update carries the
+owner's life, an increasing revision, the active placement identities and the current
+summon. Pet movement alone is limited to ten updates per simulation second. A helper
+release carries its reviewed action and target immediately. `MultiplayerManager.SeatPresentation`
+resolves the job's local asset definitions, mirrors the view and feeds the existing host
+recorder with `ShownBy` set to the owner. A helper has no damage entry, job input or
+resource write on the host. The original player does not replay their own summon.
+On teardown the retiring model can withdraw its field effects on party members after
+input has closed. Their final HP, MP and shield display remain intact.
+
+[REMOVED] Handing a declared guest's job to the host on delegation, the partial Dragonsong
+guest rotation and the second Eden guest party. [DEPRECATED] Using `SeatRotation` to write
+a locally owned gauge or recast. Compatibility handling remains for sessions without a
+declared local combat runtime and for mechanics-only practice. Live input, presentation,
+latency and sustained eight-client performance still need field evidence.
 
 ## [DEPRECATED] Evidence before the ownership changes
 
@@ -49,7 +91,7 @@ seat's job model or validate its numbers.
 - `ActionEffect` on a guest locally applies some statuses and reports only mitigation and
   Sprint through `HostReport`. Its damage/heal paths remain host-side.
 
-## Slice 1: Dragonsong peer local seat and manual medicine (2026-12-17 JST)
+## [DEPRECATED] Slice 1: Dragonsong peer local seat and manual medicine (2026-12-17 JST)
 
 - `ClientCombatRuntime` now recognizes a Dragonsong room peer (`SessionMode.Peer` with
   `RoomDragonsongCombatRun`) as a local seat owner. `OnRunStarted`, the transport lifetime, the
@@ -200,7 +242,7 @@ Known limits of slice 4:
   helper, but only the MCH cast-time/instant path is covered headlessly. Limit Break and exact
   numeric shield absorption remain unmigrated; live-client presentation is unverified.
 
-### DSR delegated AI rollback (2026-12-18 JST)
+### [DEPRECATED] DSR delegated AI rollback (2026-12-18 JST)
 
 Live feedback identified missing heals and casts when the incomplete guest rotation disabled
 the full host bot. [REMOVED] The guest planner. `ApplyPeerCombatOwnership` checks the current
@@ -209,19 +251,21 @@ manual ownership message arrives. Eden can delegate rotation choice on the guest
 
 ## Local-result contract
 
-Add one owner-result path from the seat owner to the host. It carries results, not inputs to
-be re-admitted:
+2026-12-19 JST · A declared owner reports the pull, sender, original input sequence, released
+action and execution, source and target lives, host actor address and presentation flags.
+An ordinary HP receipt supplies the nominal amount, before and after HP and actual delta.
+The host checks the recipient and current damage or recovery window before consuming
+the execution key. It applies that delta once, bounded by current shared HP. The input
+sequence alone can wrap and cannot identify a settlement. A replayed animation carries
+no authority to execute the job again.
 
-- pull id, acting peer id, originating native input sequence and resolved action id;
-- host enemy identity plus the owner-settled HP delta or periodic application, and enough
-  presentation metadata (amount, critical/direct flags) to show the same result;
-- owner-settled HP/shield changes for its own seat, with the same "apply once" identity.
-
-The host applies the result once to the matching shared actor. It must not call
-`RoomPlayerCombat.Act`, `CombatParty100.ActPeer`, `CombatJobModelBridge.Press` or a second
-numeric settlement for that peer action. Repeated transport of the same result is deduplicated
-by its identity. The owner's local screen uses the same settled result; it does not predict a
-different number.
+`ActedMessage.OwnerSettled` coordinates presentation. Its dedicated raise and vital
+payloads carry the original identities needed for a shared offer or maximum-HP change.
+Neither effect can also enter the ordinary HP or status path. For a barrier, the host
+consumes the exact shared balance and returns the confirmed break to its original
+source. A reversed status, a stale life or a repeated break cannot credit the next
+cast. The host never calls `RoomPlayerCombat.Act`, `CombatParty100.ActPeer` or
+`CombatJobModelBridge.Press` to reproduce a declared guest's decision.
 
 ## [DEPRECATED] Original migration order
 

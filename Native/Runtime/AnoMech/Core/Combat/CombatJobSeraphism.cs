@@ -78,7 +78,7 @@ public sealed partial class CombatJobModelBridge
         if (seraphismCast is not { } cast) return;
         var native = (OwnedWorldCombatTransport)transport;
         var now = snapshot.GetProperty("time").GetDouble();
-        if (!cast.Owner.IsCurrent || !native.Ready || InputContextCurrent?.Invoke(cast.Sequence) == false)
+        if (!cast.Owner.IsCurrent || !native.Ready || !IsInputCurrent(cast.Sequence))
         {
             ClearSeraphism();
             return;

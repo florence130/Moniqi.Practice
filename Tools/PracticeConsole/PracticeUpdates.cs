@@ -131,18 +131,19 @@ namespace Moniqi.Desktop
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
-        static async Task<ReleaseInfo> RemoteRelease(Uri address)
+        static async Task<ReleaseInfo> RemoteRelease(Uri address, CancellationToken cancellation)
         {
             var candidates = CandidateDownloadUrls(address.AbsoluteUri);
             Exception lastError = null;
             for (int index = 0; index < candidates.Count; index++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 var candidate = new Uri(candidates[index]);
                 try
                 {
                     using (var handler = new HttpClientHandler { AllowAutoRedirect = index > 0 })
                     using (var http = new HttpClient(handler) { MaxResponseContentBufferSize = 131072, Timeout = TimeSpan.FromSeconds(10) })
-                    using (var response = await http.GetAsync(candidate).ConfigureAwait(false))
+                    using (var response = await http.GetAsync(candidate, cancellation).ConfigureAwait(false))
                     {
                         if (index == 0 && response.StatusCode == HttpStatusCode.NotFound) return null;
                         if (response.StatusCode == HttpStatusCode.NotFound && index + 1 == candidates.Count) return null;
@@ -152,7 +153,8 @@ namespace Moniqi.Desktop
                         return ReleaseInfo.ParseOffer(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
                     }
                 }
-                catch (Exception ex) when (index + 1 < candidates.Count && (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException))
+                catch (Exception ex) when (!cancellation.IsCancellationRequested && index + 1 < candidates.Count &&
+                    (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException))
                 {
                     lastError = ex;
                 }
@@ -161,7 +163,7 @@ namespace Moniqi.Desktop
             return null;
         }
         private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
-            string updateSource, bool forPracticeLogin = false)
+            string updateSource, bool forPracticeLogin = false, CancellationToken cancellation = default)
         {
             bool MatchesClient(ReleaseInfo candidate) => candidate != null && !candidate.IsLegacy &&
                 (forPracticeLogin ? AcceptsPracticeLogin(candidate, version, imageHash) : candidate.AcceptsGame(version, imageHash));
@@ -184,7 +186,7 @@ namespace Moniqi.Desktop
             {
                 feed = ReleaseInfo.Https(source.TrimEnd('/') + "/");
                 if (feed.Query.Length != 0) throw new InvalidDataException("更新源应填写发布目录地址。");
-                offered = await RemoteRelease(new Uri(feed, version + ".json")).ConfigureAwait(false);
+                offered = await RemoteRelease(new Uri(feed, version + ".json"), cancellation).ConfigureAwait(false);
             }
             if (offered != null)
             {
@@ -326,41 +328,54 @@ namespace Moniqi.Desktop
 
 
         internal async Task<string> CheckAvailable(string game, string updateSource, bool looks)
+            => (await InspectUpdates(game, updateSource, true).ConfigureAwait(false)).Status;
+
+        // Alerts and the full environment check must use the same game and release selection.
+        // Periodic checks do not need to re-hash the entire framework or inspect the launcher.
+        internal async Task<UpdateInspection> InspectUpdates(string game, string updateSource, bool inspectEnvironment,
+            CancellationToken cancellation = default)
         {
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
-            var offer = await ResolveRelease(version, imageHash, updateSource).ConfigureAwait(false);
+            var offer = await ResolveRelease(version, imageHash, updateSource, cancellation: cancellation).ConfigureAwait(false);
+            cancellation.ThrowIfCancellationRequested();
             var selected = offer.selected;
-            if (selected == null) return "当前更新源没有适配游戏 " + version + " 的练习包。";
-            if (!selected.AcceptsGame(version, imageHash)) return "游戏文件与版本 " + version + " 的发布清单不匹配。";
+            if (selected == null) return new UpdateInspection("当前更新源没有适配游戏 " + version + " 的练习包。");
+            if (!selected.AcceptsGame(version, imageHash)) return new UpdateInspection("游戏文件与版本 " + version + " 的发布清单不匹配。");
             var updates = new List<string>();
             var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected);
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
             var installed = ReadInstalledRelease(profile);
-            if (Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed))
+            bool needsPlugin = Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed);
+            bool needsConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
+            if (needsPlugin)
                 updates.Add("塔塔露帮手插件 " + selected.version);
-            else if (!DalamudRepository.Configure(profile, selected.version, selected.Repository, false))
+            else if (inspectEnvironment && !DalamudRepository.Configure(profile, selected.version, selected.Repository, false))
                 updates.Add("卫月的塔塔露帮手插件仓库");
-            if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
-            if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
-            if (IsLiveConsoleBundle)
+            if (inspectEnvironment)
             {
-                if (!DotNetDesktopRuntimeReady(profile, selected)) updates.Add("x64 .NET 10 运行时");
-                if (ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected)) updates.Add("塔塔露帮手控制台");
+                if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
+                if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
+                if (IsLiveConsoleBundle && !DotNetDesktopRuntimeReady(profile, selected)) updates.Add("x64 .NET 10 运行时");
             }
+            if (needsConsole) updates.Add("塔塔露帮手控制台");
             // Publishing can also activate a framework that is already present on disk.
             if (updates.Count == 0 && installed != null && (installed.gameVersion != selected.gameVersion ||
                 installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase)))
                 updates.Add("练习启动配置");
-            return (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
+            var status = (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
                 : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查更新」安装。") + selected.PracticeAvailability;
+            return UpdateInspection.Compare(status, release, installed, selected, needsPlugin, needsConsole, updates.Count != 0);
         }
 
-        internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress)
+        internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress,
+            ReleaseInfo expected = null)
         {
             var version = ReadGameVersion(game);
             progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
             var (selected, packageDir, packageUrl) = await ResolveRelease(version, Hash(game), updateSource).ConfigureAwait(false);
+            if (expected != null && !UpdateInspection.SameOffer(expected, selected))
+                throw new InvalidDataException("可用版本已变化，请在消息中心重新检查后再更新。");
             if (selected == null)
             {
                 return false;

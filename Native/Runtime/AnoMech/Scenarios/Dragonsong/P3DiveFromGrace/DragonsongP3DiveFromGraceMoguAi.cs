@@ -102,7 +102,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         if (world.DamageContext != context) { End(); return; }
         foreach (var (member, order) in orders.ToArray())
         {
-            if (member.IsAlive() && member.LifeRevision == order.Life && world.Party.IsBotDriven(member) && member is not SimPartyNpc { AiEnabled: false }) continue;
+            if (member.IsAlive() && member.LifeRevision == order.Life && world.Party.IsBotDriven(member) && member is not SimPartyNpc { NavigationEnabled: false }) continue;
             if (member.LifeRevision == order.Life && member.MoveDestination is { } destination && Vector3.Distance(destination, order.Destination) < .01f) member.StopMoving();
             orders.Remove(member);
         }
@@ -123,7 +123,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             ? NidhoggRearPosition(nidhogg.Position, nidhogg.Rotation) : (Vector3?)null;
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (world.Party.Get(role) is not { } member || !member.IsAlive() || member is SimPartyNpc { AiEnabled: false }) continue;
+            if (world.Party.Get(role) is not { } member || !member.IsAlive() || member is SimPartyNpc { NavigationEnabled: false }) continue;
             var driven = world.Party.IsBotDriven(member);
             if (!driven && !(member is SimPlayer && world.Teaching.Enabled)) continue;
             var desired = Destination(role, member, rays, links, out var facing, out var regroup);

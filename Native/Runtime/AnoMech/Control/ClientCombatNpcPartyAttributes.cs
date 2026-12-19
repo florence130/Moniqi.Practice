@@ -10,9 +10,7 @@ public sealed partial class ClientCombatRuntime
 
     private NpcCombatPreset? CurrentNpcPartyPreset(NpcCombatPreset baseline)
     {
-        if (!DragonsongFight) return baseline;
-        var jobs = CurrentPartyJobs();
-        if (!jobs.Contains(baseline.JobId) || jobs.Any(job => CombatJobCatalog.Find(job) == null)) return null;
-        return CombatConfiguredPartyAttributes.ComposeNpc(baseline, jobs);
+        if (!PlayerDragonsong) return baseline;
+        return DragonsongPlayerPreset(baseline, null, CurrentPartyJobs());
     }
 }

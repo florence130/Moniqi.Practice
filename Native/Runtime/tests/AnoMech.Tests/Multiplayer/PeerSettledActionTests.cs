@@ -24,7 +24,7 @@ public sealed class PeerSettledActionTests
         uint resultTarget = 0, resultInput = 0, resultAction = 0;
         uint resultDelta = 0;
         bool ownerSettledActed = false, hostRoomCombatNull = false, sameHealth = false;
-        bool localEffectHasDamage = false, peerOnlySettled = false;
+        bool localEffectHasDamage = false;
         bool peerSentActed = false, peerSentSettledActed = false, ownsAction = false;
         string modelFailure = "";
         string finalFailure = "";

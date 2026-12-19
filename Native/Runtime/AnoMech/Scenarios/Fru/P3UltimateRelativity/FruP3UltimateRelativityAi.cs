@@ -42,9 +42,14 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
         const float turnLead = 1f;
         world.Events.Add(faceAt - turnLead, () =>
         {
-            if (world.Party.Player is not { } player || !world.Party.IsBotDriven(player)) return;
-            var outward = Direction(player.Role);
-            player.PrepareAiFacing(MathF.Atan2(outward.X, outward.Z), turnLead, StunAt - faceAt + .25f);
+            foreach (var (role, member) in world.Party.FilledSlots())
+            {
+                if (!world.Party.IsBotDriven(member) || !member.IsAlive()) continue;
+                var outward = Direction(role);
+                var rotation = MathF.Atan2(outward.X, outward.Z);
+                if (member is SimPlayer player) player.PrepareAiFacing(rotation, turnLead, StunAt - faceAt + .25f);
+                else member.SimulatedWalk?.AssignFacing(rotation, world.Events.Elapsed + turnLead, StunAt - faceAt + .25f);
+            }
         });
         world.Events.Add(faceAt, () => FaceOutwardForShadoweye(world));
         world.Events.Add(StunAt - .15f, () =>

@@ -97,7 +97,7 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
         var index = pools.Count;
         pools.Add((at, false));
         Core.DiagnosticLog.Info($"[AkhMornPool] drop={index + 1} bait={state.AkhMornTarget} elapsed={world.Events.Elapsed:F3} center=({at.X:F2},{at.Z:F2})");
-        poolEffects.Add(world, DragonsongGroundEffects.AkhMorn, at, AkhMornPoolDelay);
+        poolEffects.Add(world, DragonsongConstants.EObjId.AkhMorn, at, AkhMornPoolDelay);
         poolsUp = true;
         world.Events.Add(AkhMornPoolDelay, () => { if (index < pools.Count) pools[index] = (at, true); });
     }

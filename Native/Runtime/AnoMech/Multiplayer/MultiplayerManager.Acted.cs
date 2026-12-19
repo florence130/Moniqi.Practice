@@ -10,6 +10,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Core.UserActions;
+using AnoMech.Scenarios;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
@@ -24,44 +25,82 @@ public sealed partial class MultiplayerManager
     private RoomPlayerCombat? roomCombat;
     internal ClientCombatRuntime? PeerCombatRuntime { get; set; }
     private Guid ownerCombatPull;
+    private readonly HashSet<Guid> localCombatClients = [];
     private readonly HashSet<Guid> ownerCombatPeers = [];
     private PeerNatives? ownershipNatives;
     private Guid ownershipPull, ownershipRevision;
     private bool ownershipSent, ownershipSentAi;
+    private bool localSeatReserved;
     internal bool PeerOwnsLocalCombat => !IsHost && peerNatives?.LocalOwnsCombat == true;
     internal bool OwnerCombat(Guid owner) => IsHost &&
         owner != MyPeerId && Session.PullId != Guid.Empty && ownerCombatPull == Session.PullId && ownerCombatPeers.Contains(owner);
+    internal bool RemoteCombatSeat(SimCharacter actor) => actor is ISimPartyMember seat &&
+        Session.ClaimedBy.TryGetValue(seat.Role, out var owner) && OwnerCombat(owner) &&
+        ReferenceEquals(Plugin.Game.World.Party.Get(seat.Role), actor);
+
+    // Reserve the seat before constructing the party. A client which is still
+    // loading its model (or has stopped it) must not get a second rotation.
+    private void ReserveLocalSeats(IScenario scenario)
+    {
+        if (!IsHost || scenario is not (RoomDragonsongCombatRun or ICombatEncounter100)) return;
+        ownerCombatPull = Session.PullId;
+        foreach (var owner in Session.ClaimedBy.Values)
+            if (owner != MyPeerId && localCombatClients.Contains(owner)) ownerCombatPeers.Add(owner);
+    }
     internal void SetPeerLocalCombat(bool owned)
     {
         if (IsHost) return;
         if (peerNatives is not { } natives) return;
+        if (owned && ActiveRoomTransport() is { } current && !ReferenceEquals(natives.Combat, current))
+        {
+            DetachPeerCombat(natives);
+            natives.Combat = current;
+            current.ForwardRoomResurrection = ReportRoomResurrection;
+            current.ForwardRoomVital = ReportRoomVital;
+            current.ForwardRoomDeathExpiry = ReportRoomDeathExpiry;
+            current.ForwardRoomPetAction = ReportPeerPetAction;
+        }
         var ownsAi = owned && DelegatedSeat(MyPeerId);
         var pull = peerRunStarted ? Session.PullId : Guid.Empty;
         if (ReferenceEquals(ownershipNatives, natives) && ownershipPull == pull && ownershipRevision == ownSeatRevision &&
             ownershipSent == owned && ownershipSentAi == ownsAi) return;
+        var announced = ReferenceEquals(ownershipNatives, natives) && ownershipPull == pull && ownershipSent;
         ownershipPull = pull;
         ownershipRevision = ownSeatRevision;
         natives.LocalOwnsCombat = owned;
-        natives.DeliveringReleasedInput = DeliveringReleasedInput;
-        if (currentRoomRun is ICombatEncounter100) DebugBotControl.Enabled = ownsAi;
+        if (!owned) DetachPeerCombat(natives);
+        if (currentRoomRun is RoomDragonsongCombatRun or ICombatEncounter100) DebugBotControl.Enabled = ownsAi;
         ownershipNatives = natives;
         ownershipSent = owned;
         ownershipSentAi = ownsAi;
-        if (peerRunStarted && Session.PullId != Guid.Empty)
+        if ((owned || announced) && peerRunStarted && Session.PullId != Guid.Empty)
             _ = Send(new PeerCombatOwnershipMessage(MyPeerId, Session.PullId, owned, ownsAi) { SeatRevision = ownSeatRevision });
     }
+
+    private void DetachPeerCombat(PeerNatives natives)
+    {
+        if (natives.Combat is { } transport)
+        {
+            replay?.RetireRoomVitals();
+            if (transport.ForwardRoomResurrection == ReportRoomResurrection) transport.ForwardRoomResurrection = null;
+            if (transport.ForwardRoomVital == ReportRoomVital) transport.ForwardRoomVital = null;
+            if (transport.ForwardRoomDeathExpiry == ReportRoomDeathExpiry) transport.ForwardRoomDeathExpiry = null;
+            if (transport.ForwardRoomPetAction == ReportPeerPetAction) transport.ForwardRoomPetAction = null;
+        }
+        natives.Combat = null;
+    }
+
     internal void ReportPeerOwnedAction(PlayerAction action)
     {
         if (IsHost || !peerRunStarted || replay is not { } r || !IsJobButton(action.ActionId) || action.SourceSequence == 0) return;
-        if (action.Step == PlayerActionStep.Resolved && currentRoomRun is RoomDragonsongCombatRun &&
-            Plugin.Game.Player is { } player && PeerOwnsLocalCombat)
-            RememberRelease(MyPeerId, action.SourceSequence, player);
+        // The confirmed application carries the original life and execution for these effects.
+        if (action.Step == PlayerActionStep.Resolved && (IsRoomRaise(action.ActionId) || IsRoomVital(action.ActionId))) return;
         _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds, Session.PullId, action.SourceSequence,
             action.GroundPosition?.X, action.GroundPosition?.Y, action.GroundPosition?.Z) { OwnerSettled = true });
     }
     internal Func<SimPartyNpc, ActedMessage, SimCharacter?, bool>? AssistedDragonsongInput { get; set; }
     internal Core.Combat.CombatJobModelBridge? RemoteJobModel(SimNetworkPuppet seat) =>
-        !IsHost ? null :
+        !IsHost || RemoteCombatSeat(seat) ? null :
         Plugin.Game.ActiveScenario is RoomDragonsongCombatRun ? (roomCombat ??= new(Plugin.Game)).Model(seat) :
         Plugin.Game.PartyCombat?.Model(seat);
     private const float ActionAnimationLock = 0.6f;
@@ -113,10 +152,10 @@ public sealed partial class MultiplayerManager
     internal static PlayerAction PeerButton(ActedMessage message) => new(message.Step, message.ActionType, message.ActionId,
         message.Target, message.CastSeconds, message.Input, message.Ground);
 
-    internal static CombatJobModelAction? SelectPeerButton(CombatJobModelBridge model, SimCharacter source, ActedMessage message)
+    internal ManualActionQueue.Retry? PeerRetry(SimCharacter source, ActedMessage message)
     {
-        var dispatch = Plugin.Multiplayer?.peerButtons.GetValueOrDefault(source)?.Dispatch;
-        return model.SelectManualAction(message.ActionId, dispatch is { } d && ReferenceEquals(d.Message, message) ? d.Retry : null);
+        var dispatch = peerButtons.GetValueOrDefault(source)?.Dispatch;
+        return dispatch is { } d && ReferenceEquals(d.Message, message) ? d.Retry : null;
     }
 
     internal bool PeerButtonReady(SimCharacter source, SimCharacter target, ActedMessage message, CombatJobModelAction skill)
@@ -156,10 +195,23 @@ public sealed partial class MultiplayerManager
     private void OnPeerActed(ActedMessage acted)
     {
         if (Session.RoleOf(acted.PeerId) is not { } seat || !running || !hostScenarioStarted) return;
-        if (!Enum.IsDefined(acted.Step) || acted.ActionType != ActionType.Action || !SimAssets.AllowAction(acted.ActionId, "a player's action")) return;
+        if (!Enum.IsDefined(acted.Step) || !acted.HasValidGround || acted.ActionType != ActionType.Action ||
+            !SimAssets.AllowAction(acted.ActionId, "a player's action")) return;
         var target = PacketActor.IsSeat(acted.Target, out var role) ? Plugin.Game.World.Party.Get(role) :
             Plugin.Game.World.Children.OfType<SimEnemy>().FirstOrDefault(actor => actor.EntityId == acted.Target);
         var member = Plugin.Game.World.Party.Get(seat);
+        if (acted.Vital != null || acted.OwnerSettled && acted.Step == PlayerActionStep.Resolved && IsRoomVital(acted.ActionId))
+        {
+            ApplyRoomVital(acted, seat, member, target);
+            return;
+        }
+        if (acted.Resurrection != null || acted.OwnerSettled && acted.Step == PlayerActionStep.Resolved && IsRoomRaise(acted.ActionId))
+        {
+            ApplyRoomResurrection(acted, seat, member, target);
+            return;
+        }
+        if (!acted.OwnerSettled && OwnerCombat(acted.PeerId) &&
+            (IsJobButton(acted.ActionId) || AutoAttackHandler.IsAutoAttack(acted.ActionId))) return;
         if (acted.OwnerSettled && !(
             (member is SimNetworkPuppet && (!DelegatedSeat(acted.PeerId) || OwnerCombat(acted.PeerId))) ||
             (member is SimPartyNpc && OwnerCombat(acted.PeerId)))) return;
@@ -231,11 +283,6 @@ public sealed partial class MultiplayerManager
             }
         }
         else return;
-        if (currentRoomRun is RoomDragonsongCombatRun && acted.OwnerSettled && acted.Step == PlayerActionStep.Resolved &&
-            acted.Input != 0 && IsJobButton(acted.ActionId) && acted.Pull == Session.PullId && member != null)
-        {
-            RememberRelease(acted.PeerId, acted.Input, member);
-        }
         // Job models own their release, even if the first effect lands several frames later.
         if (acted.Step != PlayerActionStep.Resolved || acted.OwnerSettled || Plugin.Game.ActiveScenario is not IRoomCombatScenario || !IsJobButton(acted.ActionId))
             ShowAction(seat, acted.Step, acted.ActionId, HostObjectOf(acted.Target),
@@ -326,30 +373,8 @@ public sealed partial class MultiplayerManager
 
     // ---- Owner-settled peer results -----------------------------------------
 
-    // A handover may overtake an already released projectile. Only the old
-    // release address, actor life and damage window survive the handover.
-    private sealed record PriorRelease(Guid Pull, ushort Input, SimCharacter Actor, long Life, DamageEventContext Context);
-    private readonly Dictionary<Guid, Queue<PriorRelease>> priorOwnerReleases = [];
-
-    private void RememberRelease(Guid peer, ushort input, SimCharacter actor)
-    {
-        if (!priorOwnerReleases.TryGetValue(peer, out var recent))
-            priorOwnerReleases.Add(peer, recent = new());
-        if (recent.Count >= 256) recent.Dequeue();
-        recent.Enqueue(new(Session.PullId, input, actor, actor.LifeRevision, Plugin.Game.World.DamageContext));
-    }
-
-    private bool ReleasedHere(Guid peer, ushort input, SimCharacter actor) =>
-        input != 0 && actor.IsAlive() && priorOwnerReleases.TryGetValue(peer, out var prior) &&
-        prior.Any(p => p.Input == input && p.Pull == Session.PullId && ReferenceEquals(p.Actor, actor) &&
-            p.Life == actor.LifeRevision && p.Context == Plugin.Game.World.DamageContext);
-
-    private bool DeliveringReleasedInput() => !IsHost && peerRunStarted && Session.PullId != Guid.Empty &&
-        PeerCombatRuntime?.DeliveringSeatInput is > 0 and var input && Plugin.Game.Player is { } player &&
-        ReleasedHere(MyPeerId, input, player);
-
     private Guid peerResultPull;
-    private readonly HashSet<Guid> peerResultApplied = [];
+    private readonly HashSet<(Guid Owner, Guid Execution, uint Target)> peerResultApplied = [];
 
     // Peer: this client's local job model applied the result to its own actors. The host only
     // applies the reported delta to its shared actor; it never runs the seat's model.
@@ -357,12 +382,13 @@ public sealed partial class MultiplayerManager
     {
         if (IsHost || !peerRunStarted || Session.PullId == Guid.Empty || replay is not { } r ||
             MyClaimedRole is not { } role || Session.RoleOf(MyPeerId) != role) return;
-        if (result.State != "applied" || result.ActionId == 0 || result.AppliedDelta == 0) return;
+        if (result.State != "applied" || result.ActionId == 0 ||
+            result.AppliedDelta == 0 && result.NominalAmount == 0 && result.FormulaRevision != CombatAbsoluteHealingRules.Profile) return;
         var player = Plugin.Game.World.Party.Player;
         if (player == null || result.SourceEntityId != player.EntityId) return;
         var isAuto = AutoAttackHandler.IsAutoAttack(result.ActionId) ||
             result.CalculationSteps?.TryGetValue("autoAttack", out var autoAttack) == true && autoAttack == 1;
-        if (input == 0 && !isAuto) return;
+        if (!PeerOwnsLocalCombat) return;
         var target = Plugin.Game.World.Party.AllMembers().Concat(Plugin.Game.World.Children.OfType<SimCharacter>())
             .FirstOrDefault(actor => actor.EntityId == result.TargetEntityId);
         if (target == null)
@@ -378,29 +404,67 @@ public sealed partial class MultiplayerManager
         }
         var critical = result.CalculationSteps?.TryGetValue("critical", out var c) == true && c == 1;
         var direct = result.CalculationSteps?.TryGetValue("direct", out var d) == true && d == 1;
+        var encounter = Scenarios.Dragonsong.DragonsongFight.Of(Plugin.Game.World);
+        // A fully overhealed Walking Dead recipient still gets the confirmed
+        // nominal credit. A zero-delta damage marker can never supply it.
+        var recovery = target.Proxy?.ClassJob == 32 && peerNatives?.Combat is { } transport &&
+            transport.TryBind(target, out var recipient) ? transport.RoomHealing(result.ExecutionId, recipient!) : null;
+        if (result.AppliedDelta == 0 && recovery == null) return;
         var entry = new PeerCombatResultEntry(result.ExecutionId, targetActor, result.NominalAmount, result.AppliedDelta,
             result.HealthBefore, result.HealthAfter, result.ShieldAbsorbed, result.ShieldRemaining,
-            result.HealthAfter > result.HealthBefore, critical, direct, isAuto);
+            recovery != null || result.HealthAfter > result.HealthBefore, critical, direct, isAuto)
+            { SourceLife = player.LifeRevision, TargetLife = target.LifeRevision,
+                FullRestoreMaximum = recovery?.FullRestoreMaximum ?? 0,
+                EncounterGeneration = target is SimEnemy ? EdenPlan?.Generation ?? encounter?.PhaseGeneration : null,
+                EyeGrant = target is SimEnemy enemy ? encounter?.RoomEyeGrant(enemy) : null,
+                RescueRecovery = target is SimEnemy { SpawnConfig.IsHostile: false } &&
+                    ReferenceEquals(target, encounter?.RescueRecipient?.Actor) ? encounter.RoomRescue()?.Recovery : null,
+                PartyAction = result.ConfirmedAction is { } confirmed ? DescribePartyAction(confirmed) : null };
         _ = Send(new PeerCombatResultMessage(MyPeerId, Session.PullId, input, result.ActionId, [entry]));
         if (isAuto)
             _ = Send(new ActedMessage(MyPeerId, PlayerActionStep.Resolved, ActionType.Action, result.ActionId, targetActor,
                 0f, Session.PullId, 0) { OwnerSettled = true });
     }
 
-    // Host: apply the owner-settled HP delta once. No model press, admission or numeric check.
+    private bool CurrentEnemyResult(SimCharacter actor, SimEnemy enemy, uint action, PeerCombatResultEntry entry)
+    {
+        var world = Plugin.Game.World;
+        if (currentRoomRun is ICombatEncounter100 eden)
+            return !entry.Healing && entry.EncounterGeneration == world.DamageContext.Generation &&
+                eden.CanApplyPartyDamage(world, actor, enemy, action, world.DamageContext);
+        if (currentRoomRun is not RoomDragonsongCombatRun || Scenarios.Dragonsong.DragonsongFight.Of(world) is not { } fight)
+            return false;
+        if (entry.Healing)
+            return entry.EncounterGeneration == fight.PhaseGeneration && fight.RescueRecipient is { IsCurrent: true } ally &&
+                ReferenceEquals(ally.Actor, enemy) && fight.RoomRescue() is { } rescue && entry.RescueRecovery == rescue.Recovery;
+        return fight.AcceptRoomDamage(world, actor, enemy, action, entry.EncounterGeneration, entry.EyeGrant);
+    }
+
+    private static bool ValidPeerDelta(PeerCombatResultEntry entry)
+    {
+        if (entry.HealthBefore == 0 || entry.AppliedDelta > entry.Amount) return false;
+        if (entry.AppliedDelta == 0 && (!entry.Healing || entry.Amount == 0 && entry.FullRestoreMaximum == 0))
+            return false;
+        var change = (long)entry.HealthAfter - entry.HealthBefore;
+        return change == (entry.Healing ? entry.AppliedDelta : -(long)entry.AppliedDelta);
+    }
+
+    // Validate the shared encounter window before consuming the receipt. The
+    // job, cooldowns and numerical work remain on the originating client.
     private void ApplyPeerCombatResult(PeerCombatResultMessage message)
     {
         if (!running || !hostScenarioStarted || message.Pull == Guid.Empty || message.Pull != Session.PullId ||
-            message.Results is not { Count: > 0 } || Session.RoleOf(message.PeerId) is not { } seat) return;
+            message.Results is not { Count: > 0 } || Session.RoleOf(message.PeerId) is not { } seat ||
+            IsRoomVital(message.ActionId) || IsRoomRaise(message.ActionId)) return;
         if (!IsJobButton(message.ActionId) && !AutoAttackHandler.IsAutoAttack(message.ActionId)) return;
         if (Plugin.Game.World.Party.Get(seat) is not SimCharacter actor || !actor.IsAlive() ||
             actor is not (SimNetworkPuppet or SimPartyNpc)) return;
-        if (DelegatedSeat(message.PeerId) && !OwnerCombat(message.PeerId) &&
-            !ReleasedHere(message.PeerId, message.Input, actor)) return;
+        if (!OwnerCombat(message.PeerId)) return;
         if (actor is SimPartyNpc bot && OwnerCombat(message.PeerId) && bot.AiEnabled) bot.AiEnabled = false;
         foreach (var entry in NetGuard.Cap(message.Results, 64))
         {
-            if (entry.ExecutionId == Guid.Empty || !PeerResultApplied(message.Pull, entry.ExecutionId)) continue;
+            if (entry == null || entry.ExecutionId == Guid.Empty || entry.SourceLife != actor.LifeRevision ||
+                !ValidPeerDelta(entry)) continue;
             SimCharacter? target;
             if (PacketActor.IsSeat(entry.Target, out var targetRole)) target = Plugin.Game.World.Party.Get(targetRole);
             else target = Plugin.Game.World.Children.OfType<SimEnemy>().FirstOrDefault(enemy => enemy.EntityId == entry.Target);
@@ -409,9 +473,27 @@ public sealed partial class MultiplayerManager
                 DiagnosticLog.Warn($"[Multiplayer] Host: {Session.NameOf(message.PeerId)} result action={message.ActionId} target=0x{entry.Target:X} has no shared actor -- dropped.");
                 continue;
             }
-            if (entry.AppliedDelta == 0) continue;
-            if (entry.Healing) target.ApplyHealing(entry.AppliedDelta);
-            else target.ApplyDamage(entry.AppliedDelta, message.ActionId, "Owner-settled peer result", source: actor, executionId: entry.ExecutionId);
+            if (entry.TargetLife != target.LifeRevision || !target.IsAlive() ||
+                target is ISimPartyMember && !entry.Healing ||
+                entry.FullRestoreMaximum != 0 && (!entry.Healing || entry.FullRestoreMaximum != entry.HealthAfter ||
+                    actor.Proxy is not { } caster || CombatJobCatalog.Find(caster.ClassJob) is not { } job ||
+                    CombatAbsoluteHealingRules.Embedded.Find(job.Key, message.ActionId, caster.Level) == null) ||
+                target is SimEnemy enemy && !CurrentEnemyResult(actor, enemy, message.ActionId, entry) ||
+                !PeerResultApplied(message.Pull, message.PeerId, entry.ExecutionId, entry.Target)) continue;
+            if (entry.Healing)
+            {
+                var before = target.Health;
+                if (entry.AppliedDelta > 0) target.ApplyHealing(entry.AppliedDelta);
+                RecordRoomRecovery(target, seat, entry.ExecutionId, message.ActionId, before, target.Health,
+                    entry.Amount, entry.FullRestoreMaximum);
+            }
+            else
+            {
+                target.ApplyDamage(entry.AppliedDelta, message.ActionId, "Owner-settled peer result", source: actor, executionId: entry.ExecutionId);
+                if (entry.PartyAction is { } action && action.Caster == seat && action.Receipt == entry.ExecutionId &&
+                    action.Action == message.ActionId && !entry.Automatic && target is SimEnemy)
+                    AcceptRoomPartyAction(action);
+            }
         }
     }
 
@@ -422,28 +504,15 @@ public sealed partial class MultiplayerManager
         if (!running || message.Pull == Guid.Empty || message.Pull != Session.PullId ||
             Session.RoleOf(message.PeerId) is not { } role) return;
         if (message.SeatRevision != seatRevisions.GetValueOrDefault(message.PeerId)) return;
-        if (ownerCombatPull != message.Pull)
-        {
-            ownerCombatPull = message.Pull;
-            ownerCombatPeers.Clear();
-        }
-        // A delayed manual ownership announcement cannot disable a newly
-        // delegated Dragonsong bot. The host controls that seat's full rotation.
-        if (!message.OwnsJob || currentRoomRun is RoomDragonsongCombatRun && DelegatedSeat(message.PeerId))
-        {
-            ownerCombatPeers.Remove(message.PeerId);
-            if (Plugin.Game.World.Party.Get(role) is SimPartyNpc restored && DelegatedSeat(message.PeerId))
-                restored.AiEnabled = true;
-            return;
-        }
-        ownerCombatPeers.Add(message.PeerId);
+        // A late acknowledgement cannot claim an already constructed fallback
+        // model. The verified hello reserved the owner before party creation.
+        if (!OwnerCombat(message.PeerId) || !message.OwnsJob ||
+            message.OwnsAi != DelegatedSeat(message.PeerId)) return;
         if (Plugin.Game.World.Party.Get(role) is not { } member) return;
+        if (peerButtons.Remove(member, out var pending)) pending.Queue.Clear();
+        manualTargets.Remove(role);
         if (member is SimPartyNpc owned)
-        {
-            owned.AiEnabled = false;
-            owned.SimulatedWalk?.KeepFacing(null);
-            if (!owned.IsForcedMoving) owned.StopMoving();
-        }
+            ApplySeatControl(owned, message.PeerId);
         else if (member is SimNetworkPuppet puppet)
         {
             roomCombat?.SetAutoTarget(puppet, 0);
@@ -451,14 +520,14 @@ public sealed partial class MultiplayerManager
         }
     }
 
-    private bool PeerResultApplied(Guid pull, Guid execution)
+    private bool PeerResultApplied(Guid pull, Guid owner, Guid execution, uint target)
     {
         if (peerResultPull != pull)
         {
             peerResultPull = pull;
             peerResultApplied.Clear();
         }
-        return peerResultApplied.Add(execution);
+        return peerResultApplied.Add((owner, execution, target));
     }
 
     // Peer: report a status the owner model applied/removed on a shared actor. The host adds or
@@ -466,39 +535,56 @@ public sealed partial class MultiplayerManager
     internal void ReportPeerLocalCombatStatus(SimCharacter actor, SimStatus status, ushort stacks, bool hidden, bool active)
     {
         if (IsHost || !peerRunStarted || Session.PullId == Guid.Empty || replay is not { } r ||
-            MyClaimedRole is not { } role || Session.RoleOf(MyPeerId) != role) return;
+            MyClaimedRole is not { } role || Session.RoleOf(MyPeerId) != role ||
+            peerNatives?.Combat?.RoomShieldStatus(status.StatusId) == true || IsVitalStatus(status.StatusId)) return;
         var targetActor = r.HostActorOfObject(actor.GameObjectId.Id);
         if (targetActor == PacketActor.None) return;
         var sourceActor = r.HostActorOfObject(status.SourceObject.Id);
-        if (sourceActor == PacketActor.None) sourceActor = targetActor;
+        if (sourceActor != PacketActor.Seat(role) || Plugin.Game.Player is not { } player) return;
         _ = Send(new PeerStatusResultMessage(MyPeerId, Session.PullId,
         [
             new PeerStatusResultEntry(targetActor, sourceActor, status.StatusId, stacks,
                 active ? Math.Max(0f, status.RemainingTime) : 0f, hidden, active)
+                { SourceLife = player.LifeRevision, TargetLife = actor.LifeRevision, ProtectionLease = status.ProtectionLease }
         ]));
     }
 
     // Host: apply an owner-settled status result to the same shared actor identity.
-    private void ApplyPeerStatusResult(PeerStatusResultMessage message)
+    private void ApplyPeerStatusResult(PeerStatusResultMessage message, OwnedWorldCombatTransport transport)
     {
         if (!running || message.Pull == Guid.Empty || message.Pull != Session.PullId ||
             message.Changes is not { Count: > 0 } || Session.RoleOf(message.PeerId) is not { } seat ||
             Plugin.Game.World.Party.Get(seat) is not SimCharacter actor || !actor.IsAlive() ||
-            DelegatedSeat(message.PeerId) && !OwnerCombat(message.PeerId)) return;
+            !OwnerCombat(message.PeerId)) return;
         foreach (var change in NetGuard.Cap(message.Changes, 128))
         {
+            if (change == null || change.StatusId == 0 || change.SourceLife != actor.LifeRevision ||
+                !float.IsFinite(change.RemainingTime) || change.RemainingTime is < 0 or > 86400 ||
+                transport.RoomShieldStatus(change.StatusId) || IsVitalStatus(change.StatusId) ||
+                IsResurrectionStatus(change.StatusId)) continue;
             var target = HostActor(change.Target);
             if (target == null || !target.IsActive)
             {
                 DiagnosticLog.Warn($"[Multiplayer] Host: {Session.NameOf(message.PeerId)} status {change.StatusId} target=0x{change.Target:X} has no shared actor -- dropped.");
                 continue;
             }
-            var source = HostActor(change.Source) ?? target;
+            if (!ReferenceEquals(HostActor(change.Source), actor) || change.TargetLife != target.LifeRevision ||
+                change.Active && !target.IsAlive()) continue;
+            if (CombatDeathProtectionRule.ByStatus.TryGetValue(change.StatusId, out var protection))
+            {
+                if (ReferenceEquals(actor, target)) ApplyRoomProtection(actor, change, protection);
+                continue;
+            }
             if (change.Active)
-                target.AddStatus(change.StatusId, Math.Max(0f, change.RemainingTime), change.Stacks, overrideStacks: true,
-                    sourceObject: source.GameObjectId, broadcastAddEvent: true, hidden: change.Hidden);
+            {
+                if (HealingStatusRules.Received.Contains(change.StatusId) && (change.Hidden || change.RemainingTime <= 0 ||
+                    actor.Proxy is not { } source || !HealingStatusRules.AllowsRoomGrant(source.ClassJob, transport.JobSync,
+                        change.StatusId, change.Stacks, change.RemainingTime, ReferenceEquals(actor, target)))) continue;
+                if (target.GrantFrom(change.StatusId, change.RemainingTime, change.Stacks, actor.GameObjectId, change.Hidden) is { } grant)
+                    grant.RoomProviderLife = actor.LifeRevision;
+            }
             else
-                target.RemoveStatus(change.StatusId, source.GameObjectId);
+                target.RemoveStatus(change.StatusId, actor.GameObjectId);
         }
     }
 

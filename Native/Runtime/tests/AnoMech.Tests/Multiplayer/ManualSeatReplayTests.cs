@@ -15,6 +15,30 @@ namespace AnoMech.Tests;
 
 public class ManualSeatReplayTests
 {
+    [Test]
+    public void CastReceiptMustMatchTheIssuedPeerPullTargetAndPoint()
+    {
+        var request = new ActedMessage(Guid.NewGuid(), PlayerActionStep.CastStarted, ActionType.Action,
+            25859, 0x40001000, 1.5f, Guid.NewGuid(), 17, 5, 0, 7);
+        var cast = new PeerCast(request, new(Guid.NewGuid(), 1, "P1"), 3.5f);
+        var response = request with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
+        foreach (var step in new[] { PlayerActionStep.Resolved, PlayerActionStep.Interrupted })
+        {
+            var receipt = response with { Step = step };
+            Assert.That(cast.Matches(receipt), Is.True);
+            Assert.That(cast.Matches(receipt with { GroundX = null, GroundY = null, GroundZ = null }), Is.True);
+            Assert.That(cast.Matches(receipt with { PeerId = Guid.NewGuid() }), Is.False);
+            Assert.That(cast.Matches(receipt with { Pull = Guid.NewGuid() }), Is.False);
+            Assert.That(cast.Matches(receipt with { Input = 18 }), Is.False);
+            Assert.That(cast.Matches(receipt with { ActionId = 190 }), Is.False);
+            Assert.That(cast.Matches(receipt with { Target = PacketActor.None }), Is.False);
+            Assert.That(cast.Matches(receipt with { GroundZ = 8 }), Is.False);
+            Assert.That(cast.Matches(receipt with { GroundZ = null }), Is.False);
+            Assert.That(cast.Matches(receipt with { GroundZ = float.NaN }), Is.False);
+        }
+        Assert.That(cast.Matches(request), Is.False);
+    }
+
     private static IEnumerable<GamePacket> GuestPackets(MultiplayerRun run) => run.Host.StreamSent
         .Select(s => s.Message).OfType<GamePacketsMessage>().SelectMany(m => m.Packets)
         .Where(p => p.ShownBy == PartyRole.CasterDps);
@@ -457,6 +481,41 @@ public class ManualSeatReplayTests
                 (17, 0, c => c.Game.Reset())]);
         Assert.That(run.Failure, Is.Null);
         Assert.That(run.InputsLeft, Is.Zero);
+    }
+
+    [TestCase(90)]
+    [TestCase(100)]
+    public void HostKeepsAQueuedGuestLeyLinesAtItsOriginalPosition(int level)
+    {
+        const PartyRole seat = PartyRole.CasterDps;
+        var room = new GuestRoom(level, seat, 25, false);
+        var start = level == 90 ? 24d : 18d;
+        Vector3 point = default;
+        var run = room.Play(start + 3, [
+            (start, 1, c => Press(c, 7560, PlayerActionStep.Resolved, 40)),
+            (start + .27, 0, c => Assert.That(room.Model(c).Actions(3573).Any(a => a.Ready), Is.False)),
+            (start + .3, 1, c =>
+            {
+                point = c.Game.Player!.Proxy!.Position;
+                c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 3573,
+                    CombatDsrLeyLinesRules.GroundTarget, 0, 41, point));
+            }),
+            (start + .4, 1, c => c.Game.Player!.SetPosition(c.Game.Player.Position + Vector3.UnitX * 8)),
+            (start + 2, 0, c =>
+            {
+                var caster = c.Game.World.Party.Get(seat)!;
+                Assert.That(Vector3.Distance(caster.Proxy!.Position, point), Is.GreaterThan(4));
+                Assert.That(caster.FindStatus(737, caster.GameObjectId), Is.Not.Null, room.Model(c).Failure);
+                Assert.That(caster.FindStatus(738, caster.GameObjectId), Is.Null);
+            }),
+            (start + 2.1, 1, c =>
+            {
+                var effect = c.Fake.BattleCharas.ActionEffects.Single(e => e.Source == c.Game.Player!.EntityId &&
+                    e.Effect.ActionId == 3573 && e.Effect.SourceSequence == 41).Effect;
+                Assert.That(effect.Position, Is.EqualTo(point));
+            })
+        ]);
+        AssertOneRelease(run, seat, 3573);
     }
 
     [Test]

@@ -18,7 +18,7 @@ internal sealed partial class FruPartyCombat
         get
         {
             if (phase != EdenPhase.Both || preparing || encounter.CombatPhase != EdenPhase.Both || encounter.PartyPreparation ||
-                encounter is FruEncounterScenario { NeedsJointEnrageBurst: true }) return false;
+                encounter is IFruCombatTimeline { NeedsJointEnrageBurst: true }) return false;
             float elapsed = world.Events.Elapsed - entered;
             if (elapsed < 140f) return false;
             int alive = 0;
@@ -39,7 +39,7 @@ internal sealed partial class FruPartyCombat
             // DamageTargets drops a defeated body immediately. Only the sequence can
             // confirm the margin on both originals when one is no longer visible.
             if (usurper == null && oracle == null) return false;
-            if ((usurper == null || oracle == null) && encounter is not FruEncounterScenario { SaveForPandora: true }) return false;
+            if ((usurper == null || oracle == null) && encounter is not IFruCombatTimeline { SaveForPandora: true }) return false;
             return JointKillMargin(elapsed, usurper ?? 0, oracle ?? 0);
         }
     }

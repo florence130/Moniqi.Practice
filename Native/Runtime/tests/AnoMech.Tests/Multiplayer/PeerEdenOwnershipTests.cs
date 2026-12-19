@@ -1,16 +1,100 @@
 using System.Reflection;
+using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
+using AnoMech.Scenarios.Fru.Encounter;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
 
 public sealed class PeerEdenOwnershipTests
 {
+    [Test]
+    public void UsurperStartKeepsTheOpeningActorAndLocalClockThroughTheCountdown()
+    {
+        var duty = ProjectRoomDuty.All.Single(entry => entry.Id == "fru.p2");
+        ClientCombatRuntime? runtime = null;
+        SimEnemy? opening = null;
+        CombatJobModelBridge? model = null;
+        float pullAt = 0;
+        var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        for (int i = 0; i < 190; i++) inputs.Add((1 + i * .1, 1, _ => runtime!.Tick()));
+        var destination = new Vector3(7, 0, -9);
+        inputs.Add((3.05, 0, c =>
+        {
+            var world = c.Game.World;
+            var seat = (SimPartyNpc)world.Party.Get(PartyRole.CasterDps)!;
+            Assert.That(seat.AiEnabled, Is.False);
+            Assert.That(FruPositioning.CanTimePartyCast(world, seat), Is.True);
+            new FruPositioning(world).Move(_ => destination, role => role == seat.Role, world.Events.Elapsed + 4);
+        }));
+        inputs.Add((3.35, 1, c =>
+        {
+            Assert.That(c.Game.Player!.MoveDestination, Is.EqualTo(destination));
+            Assert.That(c.Game.Player.CastMoveDeadline, Is.GreaterThan(c.Game.Events.Elapsed));
+        }));
+        inputs.Add((5.15, 0, c =>
+        {
+            var world = c.Game.World;
+            world.Party.Get(PartyRole.CasterDps)!.StopMoving();
+            new FruPositioning(world).HoldDiamondDustFacing(new(0, 0, -15),
+                AnoMech.Scenarios.Fru.P2DiamondDust.FruP2DiamondDustState.IceStart - 1.5f);
+        }));
+        inputs.Add((5.5, 1, c => Assert.That(c.Game.Player!.HoldingAiFacing, Is.True)));
+        inputs.Add((7.25, 1, c => Assert.That(c.Game.Player!.HoldingAiFacing, Is.False)));
+        inputs.Add((8.05, 1, c =>
+        {
+            var timeline = new PeerFruPartyEncounter(c.Game.World);
+            Assert.That(timeline.StartingPhase, Is.EqualTo(EdenPhase.Usurper));
+            Assert.That(timeline.PartyPreparation, Is.True);
+            Assert.That(timeline.CountdownRemaining, Is.InRange(5f, 10f));
+            pullAt = c.Game.Events.Elapsed + timeline.CountdownRemaining!.Value;
+            opening = timeline.CountdownTarget;
+            Assert.That(opening?.BNpcBaseId, Is.EqualTo((uint)EdenActor.Usurper));
+            model = c.Game.PartyCombat!.Model(c.Game.Player!);
+            Assert.That(model, Is.Not.Null);
+        }));
+        inputs.Add((19.05, 1, c =>
+        {
+            var timeline = new PeerFruPartyEncounter(c.Game.World);
+            var plan = c.Multiplayer.EdenPlan!;
+            Assert.That(timeline.PartyPreparation, Is.False);
+            Assert.That(timeline.CombatPhase, Is.EqualTo(EdenPhase.Usurper));
+            Assert.That(timeline.PhaseStartedAt, Is.EqualTo(pullAt).Within(.1));
+            Assert.That(timeline.CountdownTarget, Is.Null);
+            Assert.That(timeline.DamageTargets.Single(), Is.SameAs(opening));
+            var interval = timeline.NextIntermission(opening!);
+            Assert.That(interval?.TargetableFor, Is.GreaterThan(0));
+            Assert.That(interval?.HiddenFor, Is.GreaterThan(0));
+            var receive = typeof(MultiplayerManager).GetMethod("ReceiveRoomFeedback", Private)!;
+            foreach (var (pull, generation) in new[] { (Guid.NewGuid(), plan.Generation + 1),
+                (c.Multiplayer.Session.PullId, plan.Generation - 1) })
+                receive.Invoke(c.Multiplayer, [new RoomCombatFeedbackMessage(pull, [], [])
+                    { Eden = plan with { Generation = generation, Phase = EdenPhase.Fatebreaker } }]);
+            receive.Invoke(c.Multiplayer, [new RoomCombatFeedbackMessage(c.Multiplayer.Session.PullId, [], [])
+                { Eden = plan with { Preparing = true, PullAt = pullAt } }]);
+            Assert.That(c.Multiplayer.EdenPlan, Is.SameAs(plan));
+            Assert.That(c.Game.PartyCombat!.Model(c.Game.Player!), Is.SameAs(model));
+        }));
+        inputs.Add((20.05, 1, _ => runtime!.Dispose()));
+        inputs.Add((20.25, 0, c => c.Game.Reset()));
+        var run = MultiplayerRun.Play(typeof(FruEncounterScenario), 0, 2026, new PlayerSeat(PartyRole.MainTank, false),
+            [new PlayerSeat(PartyRole.CasterDps, true)], roomDuty: duty, immortal: true, publishDuty: true,
+            configure: c =>
+            {
+                c.Fake.BattleCharas.Player.Level = 100;
+                c.Fake.BattleCharas.Player.ClassJob = c.IsHost ? (byte)21 : (byte)42;
+                if (!c.IsHost) c.Do(() => runtime = new ClientCombatRuntime(c.Game));
+            }, inputs: inputs);
+        Assert.That(run.Failure, Is.Null);
+        Assert.That(run.InputsLeft, Is.Zero);
+        Assert.That(run.Relay.Rejected, Is.Empty);
+    }
+
     [Test]
     public void EdenControlTransferPreservesTheSeatAndMedicineCooldown()
     {

@@ -50,7 +50,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         Guid? InterruptCast = null, float Started = 0f, PlayerRaise? Raise = null);
 
     internal static bool CeaseFire(SimWorld world)
-        => DragonsongFight.Of(world)?.Progression is { HasSurrenderGate: true, Surrendered: true };
+        => DragonsongFight.Of(world) is { RoomCeaseFire: true } or { Progression: { HasSurrenderGate: true, Surrendered: true } };
 
     // The boss the party attacks: of the targetable hostile bosses up, the one with the most HP
     // left, so two bosses fought together (P4's eyes, P6's dragons) go down evenly.
@@ -76,6 +76,8 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
                 == CombatDamageAdmissionState.Allowed);
         if (DragonsongFight.Of(world)?.MeteorStrategy is { } strategy)
             return strategy.Target(world, source, candidates.Where(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.MeteorCircle), melee);
+        if (DragonsongFight.Of(world) is { RoomMeteors: not null } room)
+            return room.SelectRoomMeteor(world, source, candidates.Where(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.MeteorCircle), melee);
         if (DragonsongFight.Of(world)?.Progression?.HasSurrenderGate == true
             && candidates.Where(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.MeteorCircle)
                 .OrderBy(e => Vector3.DistanceSquared(source.Position, e.Position)).FirstOrDefault() is { } meteor)
@@ -155,10 +157,10 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         var pressed = fight?.PressDue(world, bot => !pending.ContainsKey(bot) && swiftRaise?.Spell.Caster != bot, resolver.OwnsRequiredActions
             ? (bot, move, enemy, target) => TryBeginRequired(world, fight, bot, move, enemy, target)
             : null, RefusalOf) ?? [];
-        if (fight?.MeteorStrategy is { } meteors && world.Party.GetByJobSeat(PartyRole.PhysRangedDps) is SimPartyNpc ranged &&
+        if (fight?.MeteorStrategy is { } meteors && world.Party.GetByJobSeat(PartyRole.PhysRangedDps) is SimPartyNpc { AiEnabled: true } ranged &&
             !pressed.Contains(ranged) && !pending.ContainsKey(ranged) && readyAt.GetValueOrDefault(ranged) <= now &&
             meteors.TryLimitBreak(world, ranged, resolver.CanQueryOrdinaryActions(ranged))) pressed.Add(ranged);
-        if (fight?.FinalLimitBreakUser(world) is SimPartyNpc melee && !pressed.Contains(melee) &&
+        if (fight?.FinalLimitBreakUser(world) is SimPartyNpc { AiEnabled: true } melee && !pressed.Contains(melee) &&
             !pending.ContainsKey(melee) && readyAt.GetValueOrDefault(melee) <= now && resolver.CanQueryOrdinaryActions(melee) &&
             Target(world, melee) is { BNpcBaseId: DragonsongConstants.BNpcBaseId.DragonKingThordan } king &&
             world.Party.UseMeleeLimitBreak(melee.Role, king)) pressed.Add(melee);

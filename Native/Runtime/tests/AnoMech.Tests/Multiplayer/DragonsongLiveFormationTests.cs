@@ -1,4 +1,6 @@
 using System.Numerics;
+using AnoMech.Control;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
@@ -10,6 +12,56 @@ namespace AnoMech.Tests;
 public sealed class DragonsongLiveFormationTests
 {
     private const PartyRole Guest = PartyRole.PhysRangedDps;
+
+    [TestCase(40, 24292u, 2609)]
+    [TestCase(28, 3585u, 297)]
+    public void AutomaticGuestPreparesItsOwnPartyBarrierAndTheCountdownStillEnds(int job, uint action, int barrier)
+    {
+        const PartyRole healer = PartyRole.ShieldHealer;
+        var duty = ProjectRoomDuty.ListedDuties.Single(d => d.Id == "dragonsong.combat90");
+        DragonsongP1KnightsScenario? opening = null;
+        var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        for (var i = 0; i < 152; i++)
+            inputs.Add((.2 + i * .1, 1, c => c.Multiplayer.PeerCombatRuntime!.Tick()));
+        inputs.Add((14.8, 0, c =>
+        {
+            var member = (SimPartyNpc)c.Game.World.Party.Get(healer)!;
+            Assert.That(c.Multiplayer.RemoteCombatSeat(member), Is.True);
+            Assert.That(member.AiEnabled, Is.False);
+            var releases = c.StreamTaken.Select(t => t.Message).OfType<ActedMessage>()
+                .Where(m => m.OwnerSettled && m.Step == AnoMech.Core.Native.Interfaces.PlayerActionStep.Resolved).ToArray();
+            Assert.That(releases.Count(m => m.ActionId == action), Is.EqualTo(1),
+                $"Observed actions: {string.Join(",", releases.Select(m => m.ActionId))}. Waiting for formation: {opening!.PreparationPending}");
+            var ledger = (OwnedWorldCombatTransport)c.Game.World.PrepareEnemyDamageAbsorption!.Target!;
+            var layers = ledger.RoomShields(member).Where(l => l.Status == barrier).ToArray();
+            Assert.That(layers.Select(l => l.Target).Distinct().Count(), Is.EqualTo(8));
+            Assert.That(layers.All(l => l.RemainingHp > 0 && l.Source == healer), Is.True);
+        }));
+        inputs.Add((15.45, 1, c => c.Multiplayer.PeerCombatRuntime!.Dispose()));
+        inputs.Add((15.6, 0, c =>
+        {
+            Assert.That(opening!.StartedAt, Is.InRange(15f, 15.15f));
+            Assert.That(opening.PreparationFailed, Is.False);
+            c.Game.Reset();
+        }));
+        var run = MultiplayerRun.Play(typeof(RoomDragonsongCombatRun), 0, 2026,
+            new PlayerSeat(PartyRole.MainTank, true), [new PlayerSeat(healer, true)], roomDuty: duty,
+            immortal: true, publishDuty: true, configure: c =>
+            {
+                c.Multiplayer.PrepareCombatJob = (selected, ready) => { c.Fake.BattleCharas.Player.ClassJob = selected; ready(null); };
+                if (!c.IsHost) { c.Do(() => _ = new ClientCombatRuntime(c.Game)); return; }
+                c.Multiplayer.AssistedDragonsongInput = (_, _, _) => throw new InvalidOperationException("Guest button reached host admission.");
+                c.Game.RunStarting += (parameters, _) =>
+                {
+                    opening = (DragonsongP1KnightsScenario)((RoomDragonsongCombatRun)parameters.Scenario).Opening;
+                    // Keep the readiness check pending to exercise an all-automatic room at the pull deadline.
+                    opening.ConfigurePreparation(_ => false, prepareFormation: true);
+                };
+            }, inLobby: c => c.Multiplayer.SelectRoomJob(c.IsHost ? 19 : job), inputs: inputs);
+        Assert.That(run.Failure, Is.Null, string.Join("\n", run.Peers.Prepend(run.Host).SelectMany(c => c.Log.Warnings).TakeLast(8)));
+        Assert.That(run.InputsLeft, Is.Zero);
+        Assert.That(run.Relay.Rejected, Is.Empty);
+    }
 
     [TestCase(true, false)]
     [TestCase(true, true)]

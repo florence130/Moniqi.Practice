@@ -6,7 +6,7 @@ using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Combat;
 
-internal partial class CombatParty100
+internal sealed partial class CombatLevel100Effects
 {
     // Level 100 Passage v1. The initial pulse uses the real channel status. 6MaK/6 +85.363
     // grants five seconds to each ally in range, including after the channel ends at +85.944.
@@ -44,7 +44,7 @@ internal partial class CombatParty100
         nextPassagePulse = world.Events.Elapsed;
     }
 
-    private void UpdatePassage(float now)
+    internal void UpdatePassage(float now)
     {
         if (passage is not { } channel) return;
         var caster = channel.Source.Actor;

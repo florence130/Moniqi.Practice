@@ -328,7 +328,7 @@ public class RoomCombatTests
     public void UpgradedPlayerEffectsAreRegistered()
     {
         FakeGame.Install();
-        foreach (var action in new[] { 24314u, 3545u, 16465u, 18805u, 18806u, 18807u, 37037u, 45960u, 45961u, 45962u })
+        foreach (var action in new[] { 24314u, 3545u, 16465u, 18805u, 18806u, 18807u, 25756u, 37037u, 45960u, 45961u, 45962u })
             Assert.That(SimAssets.AllowAction(action, "test"), Is.True, $"Action {action}");
         Assert.That(SimAssets.AllowAction(uint.MaxValue, "test"), Is.False);
     }

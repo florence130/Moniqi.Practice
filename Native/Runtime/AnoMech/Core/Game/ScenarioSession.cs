@@ -319,7 +319,8 @@ public sealed class ScenarioSession
     // full wipes still settle after the existing failure presentation window.
     public void OnKilled()
     {
-        if ((Interactive || Scenario is ICombatEncounter100) && world.Party.IsAlive) return;
+        if ((Interactive || Scenario is ICombatEncounter100 ||
+             Mode != SessionMode.Local && Scenario is Multiplayer.IRoomCombatScenario) && world.Party.IsAlive) return;
         deathOccurred = true;
         if (!world.Party.IsAlive) wipedAt = world.Events.Elapsed;
         if (!Scenario.FreezeOnPartyDeath && world.Party.AllMembers().Any(m => m.IsAlive())) return;

@@ -276,19 +276,23 @@ public sealed partial class DragonsongFight
         key is "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "DOKUMORI" ||
         managed && key is "ARCANE_CIRCLE" or "EMBOLDEN";
 
-    internal void InitializeFinalRaidPlan(SimWorld world, IEnumerable<CombatJobModelBridge> models)
+    internal void InitializeFinalRaidPlan(SimWorld world, IEnumerable<CombatJobModelBridge> models, int remoteSeats = 0)
     {
         if (phase != "P7" || finalRaidWindows != null || finalOutputDeadline is not { } end || LogTime(world) is not { } now) return;
         var party = models.ToArray();
-        if (party.Length is < 7 or > 8 || party.Any(m => m.Faulted || m.Snapshot.GetProperty("level").GetInt32() != 90)) return;
+        if (remoteSeats is < 0 or > 7 || party.Length + remoteSeats is < 7 or > 8 ||
+            party.Any(m => m.Faulted || m.Snapshot.GetProperty("level").GetInt32() != 90)) return;
         var readiness = party.SelectMany(m => m.Snapshot.GetProperty("cooldowns").EnumerateArray())
             .Where(c => c.GetProperty("key").GetString() is { } key && key.StartsWith("cd_", System.StringComparison.Ordinal) &&
                 FinalRaidBuff(key[3..], SourceOwnsActions))
             .GroupBy(c => c.GetProperty("key").GetString())
             .Select(g => g.Min(c => (double)now + (c.GetProperty("stacks").GetInt32() > 0 ? 0 : c.GetProperty("nextStack").GetDouble())))
             .ToArray();
-        if (readiness.Length == 0) { finalRaidWindows = []; return; }
-        var first = CombatRaidBurstPlanner.First(end, readiness, System.Math.Max(2.5, now));
+        if (readiness.Length == 0 && remoteSeats == 0) { finalRaidWindows = []; return; }
+        // In an all-player party the host may have no raid buff. Publish the
+        // normal opener and let each owner check its own cooldown and charges.
+        var opener = System.Math.Max(2.5, now);
+        var first = readiness.Length == 0 ? opener : CombatRaidBurstPlanner.First(end, readiness, opener);
         finalRaidWindows = Enumerable.Range(0, 16).Select(i => (float)(first + i * 120)).Where(at => at + .7 < end).ToArray();
     }
     // Chain can return one animation lock before Battle Voice. Use that gap before
@@ -306,7 +310,8 @@ public sealed partial class DragonsongFight
         var a = AutomaticPartyMember(world, Core.Game.Party.PartyRole.MeleeDpsA);
         var b = AutomaticPartyMember(world, Core.Game.Party.PartyRole.MeleeDpsB);
         // Keep a player-controlled melee's established assignment; a non-melee main delegates to D1.
-        var user = b is SimPlayer ? b : a ?? b;
+        var user = RoomProjection ? roomMeleeLimitBreak is { } role ? world.Party.Get(role) : null
+            : b is SimPlayer ? b : a ?? b;
         if (user == null || user is SimPlayer { IsMoving: true } || user.Casting.IsBusy || user.ActionsLocked ||
             user.MoveDestination is { } to && System.Numerics.Vector2.DistanceSquared(new(to.X,to.Z), new(user.Position.X,user.Position.Z)) > .25f ||
             FinalMovementIn(user) < 9 || OutputDowntimeIn(world,user) < 9) return null;
@@ -556,6 +561,7 @@ public sealed partial class DragonsongFight
     public float OutputDowntimeIn(SimWorld world, SimCharacter actor)
     {
         if (MeteorStrategy is { } meteors) return meteors.TimeToDetonation(world);
+        if (RoomMeteors is { } lane) return System.Math.Max(0, lane.Detonation - world.Events.Elapsed);
         // Both Thordan finales have a real release deadline. A reference kill ends its burn earlier.
         var twins = phase == "P6" && SourceOwnsActions && SourceOwnsP1Support ? Progression?.TwinEnrageRemaining() : null;
         if ((ThordanBurnRemaining(world) ?? NidhoggBurnRemaining(world) ?? twins) is { } finale)

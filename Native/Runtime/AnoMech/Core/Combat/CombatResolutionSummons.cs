@@ -24,6 +24,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
     private sealed record SummonKey(CombatActorToken Owner,Guid ModelLifetime,string Sequence,long Revision,string Resource);
     private sealed class SummonSlot(SummonKey key,CombatJobSummonInstance source)
     {
+        public Guid RoomId;
         public SummonKey Key{get;}=key;public CombatJobSummonInstance Source=source;public SimEnemy? Pawn;public CombatActorToken? Token;
         public string State="pending";public string Reason="Waiting for the owned native pet actor.";public double Created;
     }

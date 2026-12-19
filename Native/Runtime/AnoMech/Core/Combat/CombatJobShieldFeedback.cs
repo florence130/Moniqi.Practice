@@ -35,14 +35,13 @@ public sealed partial class CombatJobModelBridge
             ReadState(reply.GetProperty("state"));
     }
     // Party transports deliver these receipts immediately. The local level 90 clock drains its own queue.
-    internal static void RouteSageShieldBreak<T>(Dictionary<T, CombatJobModelBridge> models,
-        CombatConfirmedShieldBreak receipt, Action<T, string> report) where T : notnull
+    internal static void RouteShieldBreak<T>(Dictionary<T, CombatJobModelBridge> models,
+        CombatConfirmedShieldBreak receipt, Action<T, string> report, Func<CombatJobModelBridge, double> eventTime) where T : notnull
     {
-        if (receipt.StatusId is not (2607 or 2609)) return;
         foreach (var (actor, model) in models)
         {
             if (model.SourceActor != receipt.Source || model.Faulted) continue;
-            try { model.ObserveShieldBroken(receipt); }
+            try { model.ObserveShieldBroken(receipt, receipt.StatusId is 2612 or 2613 ? eventTime(model) : null); }
             catch (Exception error) { report(actor, error.Message); }
             return;
         }

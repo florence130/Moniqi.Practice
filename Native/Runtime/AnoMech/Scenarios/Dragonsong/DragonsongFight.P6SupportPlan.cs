@@ -142,7 +142,7 @@ public sealed partial class DragonsongFight
         }
     }
     private bool P6OwnerEligible(SimWorld world, ActionActorSnapshot? owner)
-        => owner is { IsCurrent: true } && (owner.Actor is SimPartyNpc bot && bot.AiEnabled && world.Party.IsBotDriven(bot) ||
+        => owner is { IsCurrent: true } && (AutomaticTeammate(world, owner.Actor) ||
             ReferenceEquals(owner.Actor, p6EligiblePlayer?.Actor) && p6EligiblePlayer is { IsCurrent: true } &&
             p6PlayerContext == world.DamageContext && owner.Proxy.ClassJob == p6PlayerJob);
     private static uint P6Job(SimCharacter actor) => actor is SimPartyNpc bot ? bot.ClassJob : (uint?)(actor.Proxy?.ClassJob) ?? 0u;

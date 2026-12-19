@@ -10,22 +10,46 @@ namespace AnoMech.Core.Combat.Player;
 // Encounters supply eligible enemies. The job model owns resources and applies the same release rules.
 internal sealed record ManualCombatInput(CombatJobModelAction Skill, CombatJobActionMetadata Row, SimCharacter Target,
     IReadOnlyList<CombatActorToken> Targets, IReadOnlyList<CombatActorToken> Friends, bool Friendly,
-    Vector3? Ground, uint? Mudra, bool EmptyDance, uint? Tactics = null)
+    Vector3? Ground, uint? Mudra, bool EmptyDance, ManualActionOrigin Origin, uint? Tactics = null, bool Precast = false)
 {
+    // Continuation signs and Seraphism use a base cooldown but emit their own
+    // native action ID. A regular proc uses the model's selected replacement.
+    internal uint ReleaseAction => Mudra ?? Tactics ?? Skill.ActionId;
+
     internal bool Press(CombatJobModelBridge model, string key, ushort nativeSequence = 0) =>
-        Tactics is { } tactics ? model.PressManualEmergencyTactics(tactics, key, nativeSequence) :
-        model.Press(Skill.Key, key, Targets, Friendly, deferNative: true, friendlyTargets: Friends,
-            nativeSequence: nativeSequence, groundPosition: Ground, acceptedMudraId: Mudra,
-            redMageSwordId: Skill.ActionId is >= 45960 and <= 45962 ? Skill.ActionId : null, finishWithoutTarget: EmptyDance, manualRequest: true);
+        model.PressManual(this, key, nativeSequence);
+
+    internal static PlayerTargeting.ManualTarget? ResolveTarget(CombatJobModelBridge model, SimCharacter actor,
+        CombatJobModelAction skill, CombatJobActionMetadata row, SimCharacter? selected, bool noSelection,
+        Vector3? point, SimEnemy? precast, ManualActionQueue.Retry? retry)
+    {
+        if (!model.IsSelectedLeyLines(skill, row))
+            return PlayerTargeting.ResolveManual(actor, skill, row, selected, noSelection, point, precast);
+        // Validate the first button at the caster's feet. Only an already admitted
+        // queue entry can carry that same point across movement during animation lock.
+        if (!noSelection || point is not { } ground || actor.Proxy is not { Exists: true } caster) return null;
+        if (retry is { } held)
+        {
+            if (held.Ground != ground || held.ActionId != skill.ActionId || !ReferenceEquals(held.Target, actor)) return null;
+        }
+        else if (!CombatPlannedNativeInput.GroundInRange(caster.Position, ground, .01f)) return null;
+        return new(actor, false, ground);
+    }
 
     internal static ManualCombatInput? Prepare(OwnedWorldCombatTransport transport, CombatJobModelBridge model,
         SimCharacter actor, PlayerTargeting.ManualTarget input, CombatJobModelAction skill, CombatJobActionMetadata row,
-        uint issued, IEnumerable<SimCharacter> members, IEnumerable<SimEnemy> enemies, bool precast = false)
+        uint issued, IEnumerable<SimCharacter> members, IEnumerable<SimEnemy> enemies, bool precast = false,
+        ManualActionQueue.Retry? retry = null)
     {
-        if (actor.Proxy is not { } caster || !transport.TryBind(input.Actor, out var chosen) || chosen == null) return null;
+        if (actor.Proxy is not { } caster || !transport.TryBind(input.Actor, out var chosen) || chosen == null ||
+            transport.CaptureManualOrigin(actor, input.Actor, skill.Resurrection) is not { } origin) return null;
+        if (retry is { Ground: { } point } && model.IsSelectedLeyLines(skill, row))
+            origin = origin with { QueuedGround = point };
+        if (transport.UsesLevel100Rules && !precast && input.Offensive && input.Actor is SimEnemy enemy &&
+            !enemies.Contains(enemy)) return null;
         if (transport.UsesLevel100Rules && issued is CombatJobModelBridge.EmergencyTactics or CombatJobModelBridge.SeraphismTactics)
             return ReferenceEquals(actor, input.Actor) && !input.Ground.HasValue
-                ? new(skill, row, actor, [chosen], [chosen], true, null, null, false, issued) : null;
+                ? new(skill, row, actor, [chosen], [chosen], true, null, null, false, origin, issued) : null;
         var party = members.ToArray();
         model.SetFriendlyParty(party.Where(member => member.IsAlive()).Select(member =>
             transport.TryBind(member, out var token) ? token : null).OfType<CombatActorToken>().ToArray());
@@ -49,7 +73,7 @@ internal sealed record ManualCombatInput(CombatJobModelAction Skill, CombatJobAc
         else if (hostile && !precast) targets = model.ReachableHostileTargets(chosen, targets, row);
         if (targets.Count == 0) return null;
         return new(skill, row, input.Actor, targets, friends, !hostile, input.Ground,
-            caster.ClassJob == 30 && model.ManualButton(issued) != issued ? issued : null, emptyDance);
+            caster.ClassJob == 30 && model.ManualButton(issued) != issued ? issued : null, emptyDance, origin, Precast: precast);
     }
 
     internal static IReadOnlyList<CombatActorToken> AreaTargets(OwnedWorldCombatTransport transport, CombatJobModelBridge model,

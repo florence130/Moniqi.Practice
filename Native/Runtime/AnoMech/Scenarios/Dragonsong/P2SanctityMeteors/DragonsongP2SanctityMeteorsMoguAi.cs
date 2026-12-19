@@ -300,7 +300,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         return sameQuadrant || !IsSupport(role) ? Bearing(c + 45, OuterTower) : Bearing(c, OuterTower);
     }
 
-    private bool CanDrive(SimCharacter member) => member.IsAlive() && world.Party.IsBotDriven(member) && member is not SimPartyNpc { AiEnabled: false };
+    private bool CanDrive(SimCharacter member) => member.IsAlive() && world.Party.IsBotDriven(member) && member is not SimPartyNpc { NavigationEnabled: false };
     private void Move(SimCharacter member, Vector3 at, float budget)
     {
         var distance = Vector3.Distance(Flat(member.Position), at);

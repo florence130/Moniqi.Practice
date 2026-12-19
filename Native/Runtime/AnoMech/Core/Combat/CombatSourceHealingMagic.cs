@@ -16,6 +16,21 @@ internal static class HealingStatusRules
     internal static readonly CombatPetCommandStatus[] SourceModifiers = CombatPetCommandRules.Embedded.Rules
         .SelectMany(rule => rule.Statuses ?? []).Where(status => status.HealingMagicModifier != null)
         .DistinctBy(status => status.StatusId).ToArray();
+
+    internal static bool AllowsRoomGrant(byte sourceJob, CombatJobSync sync, ushort status, ushort stacks, float remaining, bool self)
+    {
+        if (sync is not (CombatJobSync.Level90Item605V1 or CombatJobSync.Level100Item735V1)) return false;
+        var level = sync == CombatJobSync.Level100Item735V1 ? 100 : 90;
+        var job = CombatJobCatalog.Find(sourceJob)?.Key;
+        var mantra = CombatMantraRules.Embedded.Rule;
+        if (status == mantra.StatusId)
+            return job == "MNK" && level >= mantra.MinimumLevel && stacks == 1 && remaining <= mantra.DurationSeconds + .001f;
+        return CombatGroundEffectRules.Embedded.Rules.Any(rule => rule.RecipientStatus == status &&
+                   rule.ReceivedHealingModifier != null && rule.Job == job && level >= rule.StatusMinimumLevel) ||
+               CombatMaxHealthRules.Embedded.Rules.Any(rule => rule.StatusId == status && rule.Job == job &&
+                   (!rule.SelfOnly || self) && rule.ReceivedHealingModifier != null &&
+                   level >= rule.ReceivedHealingMinimumLevel);
+    }
 }
 
 public sealed partial class OwnedWorldCombatTransport : ICombatSourceHealingMagic
@@ -23,24 +38,40 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSourceHealingMagi
 
     public IReadOnlyList<CombatPartyBuffObservation> ReadReceivedHealingEffects(CombatActorToken target)
     {
-        var binding=Get(target);if(binding.Proxy is not ICombatStatusReadback reader||reader.ReadCombatStatuses() is not{} native)throw new InvalidOperationException("Received-healing context requires actual native readback.");
-        var result=new List<CombatPartyBuffObservation>();
-        foreach(var rule in HealingStatusRules.Received)
+        var binding = Get(target);
+        // A room grant can arrive between the party's normal status flush and a healer's advance.
+        binding.Actor.FlushPendingStatuses();
+        if (binding.Proxy is not ICombatStatusReadback reader || reader.ReadCombatStatuses() is not { } native)
+            throw new InvalidOperationException("Received-healing context requires actual native readback.");
+        var result = new List<CombatPartyBuffObservation>();
+        var active = binding.Actor.ActiveStatuses;
+        foreach (var rule in HealingStatusRules.Received)
         {
-                var logical=binding.Actor.ActiveStatuses.Where(s=>s.IsActive&&s.StatusId==rule).ToArray();var rows=native.Where(s=>s.StatusId==rule).ToArray();
-            if(logical.Length!=rows.Length||logical.Any(s=>rows.Count(n=>n.SourceEntityId==(uint)s.SourceObject.Id)!=1))throw new InvalidOperationException("Received-healing native/logical recipient identity differs: "+rule);
-            foreach(var status in logical)
+            var logical = active.Where(s => s.StatusId == rule).ToArray();
+            var rows = native.Where(s => s.StatusId == rule).ToArray();
+            if (logical.Length != rows.Length || logical.Any(s => rows.Count(n => n.SourceEntityId == (uint)s.SourceObject.Id) != 1))
+                throw new InvalidOperationException("Received-healing native/logical recipient identity differs: " + rule);
+            foreach (var status in logical)
             {
-                var provider=world.Party.AllMembers().FirstOrDefault(a=>a.GameObjectId.Id==status.SourceObject.Id);
-                if(provider==null||!TryBind(provider,out var source))throw new InvalidOperationException("Received-healing authorization lacks its confirmed provider.");
-                var vital=OwnedVitalStatus(source!,target,status);
-                var mantra = rule == CombatMantraRules.Embedded.Rule.StatusId && IsConfirmedPartyEffect(source!, target, rule);
-                if(!((periodicStatuses.TryGetValue((source!,target,rule),out var tracked)&&ReferenceEquals(tracked,status))||vital||mantra))throw new InvalidOperationException("Received-healing authorization lacks its confirmed owned field, Mantra grant, or vital recipient.");
-                if(vital&&!OwnedVitalHealingStatus(source!,target,status))continue;
-                var row=rows.Single(s=>s.SourceEntityId==source!.EntityId);var remaining=Math.Min(status.RemainingTime,row.RemainingTime);
+                var provider = world.Party.AllMembers().FirstOrDefault(a => a.GameObjectId.Id == status.SourceObject.Id);
+                if (provider == null || !TryBind(provider, out var source) || source == null)
+                    throw new InvalidOperationException("Received-healing authorization lacks its confirmed provider.");
+                var row = rows.Single(s => s.SourceEntityId == source.EntityId);
+                var vital = OwnedVitalStatus(source, target, status);
+                var mantra = rule == CombatMantraRules.Embedded.Rule.StatusId && IsConfirmedPartyEffect(source, target, rule);
+                var field = periodicStatuses.TryGetValue((source, target, rule), out var tracked) && ReferenceEquals(tracked, status);
+                if (status.RoomProviderLife is { } life && life != provider.LifeRevision) continue;
+                var room = status.RoomProviderLife.HasValue && !status.Hidden && row.Param == status.Stacks &&
+                    HealingStatusRules.AllowsRoomGrant(Get(source).Proxy.ClassJob, JobSync, rule,
+                        status.Stacks, status.RemainingTime, source == target);
+                if (!field && !vital && !mantra && !room)
+                    throw new InvalidOperationException("Received-healing authorization lacks its confirmed owned field, Mantra grant, or vital recipient.");
+                if (vital && !OwnedVitalHealingStatus(source, target, status)) continue;
+                var remaining = Math.Min(status.RemainingTime, row.RemainingTime);
                 if (ExpiredOwnedHealingWindow(row.RemainingTime, status.RemainingTime)) continue;
-                if(!float.IsFinite(remaining)||remaining<=0)throw new InvalidOperationException("Received-healing field window is not current.");
-                result.Add(new(source!,target,rule,status.Stacks,remaining,status.Revision,false));
+                if (!float.IsFinite(remaining) || remaining <= 0)
+                    throw new InvalidOperationException("Received-healing field window is not current.");
+                result.Add(new(source, target, rule, status.Stacks, remaining, status.Revision, false));
             }
         }
         result.AddRange(ReadEncounterRecovery(target));

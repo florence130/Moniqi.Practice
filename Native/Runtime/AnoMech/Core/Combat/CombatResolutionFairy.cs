@@ -14,6 +14,8 @@ namespace AnoMech.Core.Combat;
 public sealed partial class OwnedWorldCombatTransport
 {
     internal const string FairyHealing100 = "fru-100-il735-6mak-fairy-healing-v1";
+    internal const uint EmbraceActionId = 802;
+    internal const uint SeraphicVeilActionId = 16548;
 
     internal bool TryGetScholarFairy(CombatActorToken owner, out SimEnemy? fairy, out uint action)
     {
@@ -30,8 +32,8 @@ public sealed partial class OwnedWorldCombatTransport
             Natives.BattleCharas is not ICombatPetRegistry registry || registry.ReadOwnedPets(owner.EntityId) is not [var only] || only != id) return false;
         action = (slot.Source.Rule.PetRow, slot.Key.Resource) switch
         {
-            (6, "MONIQI_PERSISTENT_EOS") => 802,
-            (15, "SERAPH_SUMMON_TIMER") => 16548,
+            (6, "MONIQI_PERSISTENT_EOS") => EmbraceActionId,
+            (15, "SERAPH_SUMMON_TIMER") => SeraphicVeilActionId,
             _ => 0
         };
         fairy = action == 0 ? null : pawn;
@@ -70,7 +72,7 @@ public sealed partial class OwnedWorldCombatTransport
         }
         var amount = checked((uint)nominal);
         bool grant = false;
-        if (action == 16548)
+        if (action == SeraphicVeilActionId)
         {
             if (!ShieldReady(out _) || !Census(target, shieldOwners.GetValueOrDefault(target), out _)) return null;
             // Both Seraph skills use 1917. A weaker new grant leaves the remaining stronger barrier alone.

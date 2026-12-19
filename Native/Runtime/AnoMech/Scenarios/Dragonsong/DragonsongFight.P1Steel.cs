@@ -54,6 +54,7 @@ public sealed partial class DragonsongFight
         if (settlingAction.HasValue && Of(world) is { OpeningPrecast: true } opening &&
             (opening.pullAt == null || world.Events.Elapsed < opening.pullAt.Value))
             return new(CombatDamageAdmissionState.Denied, "Opening countdown is active.", "DSR.OpeningPrecast");
+        if (Of(world)?.RoomDamagePermission(world, source, target, category) is { } permission) return permission;
         if (Of(world) is { Phase: "P1" } fight && fight.p1Steel.TryGetValue(target, out var grant) &&
             grant.Context == world.DamageContext && grant.Knight.IsCurrent)
             return new(grant.Invincibility.IsActive && grant.Invincibility.Revision == grant.Revision

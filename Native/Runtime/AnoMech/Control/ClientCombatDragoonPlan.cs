@@ -43,6 +43,7 @@ public sealed partial class ClientCombatRuntime
 
     private float? DragoonOpeningEpoch => game.ActiveScenario switch
     {
+        Multiplayer.RoomDragonsongCombatRun when RoomCombatPeer => Fight.Of(game.World)?.RoomKnightsStartedAt,
         DragonsongP1KnightsScenario opening => opening.StartedAt,
         DragonsongRun { Opening: DragonsongP1KnightsScenario opening } => opening.StartedAt,
         _ => null,

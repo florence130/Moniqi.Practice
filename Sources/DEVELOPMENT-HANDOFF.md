@@ -1,6 +1,6 @@
 # Engineering evidence, 21-job BiS tables and handoff
 
-2026-12-18 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+2026-12-19 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
 
 - For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
 - For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
@@ -9,6 +9,73 @@
 ---
 
 ## 1. Local CN field review and frozen builds (2026-12-17 JST)
+
+### Tataru Helper 1.0.1.0 (2026-12-19 JST)
+
+Installed local package `1.0.1.0` (desktop label `1.0.1`), desktop revision `639332519171196567`, plugin MVID `4066ae10-7032-457d-8e46-77c2c5167c13`. CN `2026.11.25.0000.0000`, Dalamud `15.0.4.2`, API 15. The desktop, update offer, plugin manifest and assembly agree on the version. The display name remains `塔塔露帮手`, the loader ID `tataruhelper` and the command `/tataruhelper`. Use the same build on each machine and restart the practice client before joining a room.
+
+**Final qualification, 2026-12-19 JST.** The r2 desktop and the unchanged r1 runtime match 2,240 effective source inputs. The source comparison accepts Git line-ending normalization. Rechecked all 406 r1 and 21 r2 frozen inventory entries. The runtime, test assembly, bridge assembly and selection script digests appear below. Both suites used the frozen assemblies.
+
+| Suite and selection | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `ControlBridgeTests.dll`, all cases | 127 | 127 | 0 | 0 |
+| [Encounter core](../Tools/encounter-validation/test-encounter-core.ps1), complete selection with installed CN sheets | 871 | 871 | 0 | 0 |
+
+The exact core `filter.txt` SHA-256 was `FB08558E10A480510E585CCA0E4DE2FE39BF5D045DF0483B3C57B6B51B1C95A6`. All 104 required groups ran and every named manual case was present. An earlier invocation without the CN sheet location was interrupted and produced no complete report. It contributes no cases. The focused and desktop checks below can overlap these results.
+
+**Single-client smoke check, 2026-12-19 JST.** A restart replaced the old live build. The default control endpoint reported `1.0.1.0` and the expected MVID throughout a single logged-in session. At normal speed with invincibility off, the Lv.100 Ninja entered `training/close1`. One local model and one 50,000,000 HP dummy were present before and after a restart. The elapsed clock reset. In `dragonsong/DragonsongP1KnightsScenario` the prepared group had seven bots and a Lv.90 Ninja with 62,046 maximum HP. Switching AI off and back on retained the selected opening and roster. In `fru/FruP2DiamondDustScenario` the prepared group had seven bots and the Lv.100 Ninja with the original 128,181 maximum HP. All three exits cleared the simulated actors and returned to the inn. After settling, entry was available, the original job and level were active and no restoration was pending. No sampled runtime issue or faulted model appeared.
+
+The desktop was open and the process-specific status request timed out. The default endpoint supplied the live observations above. No manual hit was observed. Neither duty was pulled. This sample does not establish combat handover, native rendering, eight-client behavior or load performance.
+
+**Desktop r2 and local deployment, 2026-12-19 JST.** The message center reads stable releases and offers installation only after the CN manifest resolver finds a compatible package. The installed executable read public tag `v1.0.0.0` and found no upgrade. No release or feed was published. The packaged desktop passed 71 checks including a manifest change between inspection and installation, cross-window deduplication and 24-hour reminders. Separate overlapping fixtures passed 27 package and install checks, nine upgrades from 1.0.0.0 and four legacy updater checks. A separate WPF build with an isolated data path passed 16 offscreen checks with synthetic `v1.0.2.0` data. These covered deferred popups, the sidebar, history, long notes, the minimum window size and four palettes. The synthetic tag was never published.
+
+The r2 build captured 93 desktop and updater inputs and reused the frozen r1 plugin. Repackaging changed the ZIP digest. All nine plugin payload digests and the MVID were unchanged. The deployment backed up the r1 desktop, Windows archive and receipt, replaced the three changed desktop files and Windows archive, then saved the new receipt. All 13 desktop files, installed plugin files, launcher prerequisites, preferences and progress were checked. The shortcut still points to `Builds/PracticeConsole/MoniqiConsole.exe`. No running application was closed or restarted. The default status endpoint reported offline `0.8.69.0` and the process-specific request timed out. No running `1.0.1.0` plugin was verified.
+
+| Installed r2 item | SHA-256 |
+| --- | --- |
+| Desktop source manifest | `C4321159C71514BC349B5FDDFB876B3A6ECC0AAB3F9DF942C6EBC9E469D58855` |
+| Desktop binary manifest | `1A8930AC95D6D768D5489E3D0A99FF74E2061CB4627349BCF6806D483EC67DF2` |
+| `MoniqiConsole.exe` | `444A90D469BA60DF18C6E98D0A451FE8FE89595BA4FA7FC7874F2E31B7C8A029` |
+| `Moniqi-Practice-Windows.zip` | `7C1C791F997B4411F2D225D60AD89092DEC9407621802215D379CB9BC60CE133` |
+| `tataruhelper.zip` | `FA84009AB7BD322B367B1F14FA88E330C757BF228D310583E85B71FFA15508F9` |
+| `verify-practice-update-check.ps1` | `EA330B69507A484E52F0377E87561D6F086368EE292D8C2159BB483797B82F19` |
+
+**[DEPRECATED] Original r1 desktop, revision `639332487478891346`.** The following results belong to the original build before the message center. The runtime DLL is identical in r2.
+
+The non-diagnostic build captured 2,236 inputs and froze 406 binary, test and distribution files. The package and runtime tests used the same plugin DLL. The working inputs, captured inputs, two local mirrors and frozen files matched after the focused runs. `Builds/Moniqi-Practice-Windows.zip` was replaced with the verified Windows archive. Its previous contents were backed up outside the distribution.
+
+| Check | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Room ownership, AI handover, shared results and cleanup | 20 | 20 | 0 | 0 |
+| Late peer in Dragonsong P3, P4.5, P6 and P7 | 4 | 4 | 0 | 0 |
+
+Both selections used the frozen runtime test settings and zero NUnit workers. The first included two simulated eight-seat openings. Neither run measures native graphics, live network performance or a full clear.
+
+<details><summary>Focused VSTest filters</summary>
+
+```text
+FullyQualifiedName~AllSevenGuestsKeepTheirOwnModelWhenControlChanges|FullyQualifiedName~OwnerHostAndObserverSeeOneSummonHelperAndOnePlacement|FullyQualifiedName~DelegatedNavigationUsesLocalInputAndTheHostOnlyFollowsReportedPositions|FullyQualifiedName~BlackestNightUsesAbsoluteHpAcrossTheRoomAndTriggersOnlyItsOwner|FullyQualifiedName~ALocalSpellNeedsOneRecipientDecisionAndOneSharedRevival|FullyQualifiedName~TheNextPullReusesTheSeatWithoutAnOldJobOrProtectionLease|FullyQualifiedName~EdenDelegatedPeerRunsExistingFruAiLocallyAndHostStopsBot|FullyQualifiedName~SamuraiReactsToOneHostConfirmedHitWithoutApplyingTheDamageAgain|FullyQualifiedName~SharedMaximumUsesOneLeaseAcrossTwoOwnersAndControlChanges|FullyQualifiedName~OldEncounterResultsCannotHitAReusedEnemyOrConsumeTheCurrentReceipt
+FullyQualifiedName~DragonsongKeepsItsOpeningOnALatePeer
+```
+
+</details>
+
+The automatic update script passed 44 checks. Separate .NET Framework fixtures passed 27 package and installation checks, nine upgrade checks from the published 1.0.0.0 Windows archive and four 0.8.7.0 updater checks. These checks overlap. All 13 desktop files matched after self-update. The 1.0.0.0 fixture retained the plugin ID, disabled flag, settings and Dragonsong progress across upgrade and repeat installation. The nested archive contained the nine expected plugin files.
+
+| Frozen item | SHA-256 |
+| --- | --- |
+| Source manifest | `94B52AD9D634435ECE14F1814D446DEE81F0A5375E080C1A3680D85533E78AE6` |
+| Binary manifest | `08C8C0691DB5227EEE52A94B5AE9C7A132526739E0F8F5C89B9EC386BC46D1A6` |
+| `tataruhelper.dll` in package and runtime tests | `39B1D0CF59FA22EBFDB1B68A2F20B03FDB820ECB0D69C160C2A2A4F23ECE4AA5` |
+| `tataruhelper.zip` | `C2B331AD5C1F9C70790A04D13EC7A2A1B931DC22814120C8C9A8BDBAF09D1A0D` |
+| `Moniqi-Practice-Windows.zip` | `2CD9EEAA788B8EC83A2A3AEDD7DD1EF904A14BECF19E08DFA12BDF64DE7B4BC7` |
+| `MoniqiConsole.exe` | `FCCC95A7BC85F659B3CDE1A45365B612A72475960078DE332975CA665CF0F9EF` |
+| `AnoMech.Tests.dll` | `DE4084F21C8CE1DC8E788411E7F65BA95CD3777C329747FB1E6C93FCC7FD28C2` |
+| `ControlBridgeTests.dll` | `9AD7FDD2AB6A0E8D5EFDB722632C7B6D2B6064FD4EF74CE3114F6DD15506BDB2` |
+| `test-encounter-core.ps1` | `F6290109BF089FBE03FE09817CC64489B9EFD0E4BF67643A024CA76D1FDD59AC` |
+| `verify-practice-update-check.ps1` | `AEA572098E522C89E79F5E5FABC2BD4818042C80E95CDC1F28DBAF975FB8BA22` |
+
+Before local installation the receipt was `1.0.0.0` / `fdd63f50-139e-4eae-9a8d-4d6f657fc381`. The r1 installation then verified 13 desktop files, nine plugin files, loader identity and enablement, preferences, progress and login prerequisites. The observed offline status remained `0.8.69.0` / `7a892c7b-71a1-4369-9e1a-ce87e925d780`. Full release qualification and publication remain separate.
 
 ### Tataru Helper 1.0.0.0 (2026-12-18 JST)
 
@@ -52,12 +119,16 @@ FullyQualifiedName~ClientBridgeWindowTests|FullyQualifiedName~PracticeOpeningTes
 
 </details>
 
-Local deployment verified nine plugin files and 13 Windows files together with loader identity, preferences, Dragonsong progress and login prerequisites. The existing inn session remained open. Running identity after disk installation was `0.8.69.0` / `7a892c7b-71a1-4369-9e1a-ce87e925d780`. The P3 observations below belong to the earlier opening candidate. Physical room playback, P4.5 and P7, natural wipes and full 1.0 in-game behavior remain outside this evidence.
+Local deployment verified nine plugin files and 13 Windows files together with loader identity, preferences, Dragonsong progress and login prerequisites. The existing inn session remained open. Running identity after disk installation was `0.8.69.0` / `7a892c7b-71a1-4369-9e1a-ce87e925d780`. The live observations below belong to the opening candidates. A first load of 1.0 and physical room playback remain unverified.
+
+**Publication, 2026-12-18 JST.** GitHub published [塔塔露帮手 1.0](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.0.0) at 16:02:20 JST. The source and tag resolved to `12dfa22ffec64618a0311f3c86ad45b45a78a787`. The update branch resolved to `c9d7d59c6e6183821a1690a50dbac335e7c1cfe2`. Anonymous retrieval confirmed the public latest release with both draft and prerelease flags off. Both release downloads and both package mirrors matched the frozen SHA-256 values. The pinned and branch versions of the CN offer and Dalamud index matched the frozen files. The old top-level offer supports migration. The current offer and plugin index identify version `1.0.0.0`.
 
 ### Practice opening, controls and uncertain hits (2026-12-18 JST)
 
 - **Installed opening candidate**, 0.8.69.0, revision `639331640863213142`, MVID `89a893cc-cd63-48c6-9fa1-63fd5b785ea9`. The 2,192-input package passed 17 focused checks. Plugin SHA-256 `D3DD48A820DF422AB899E0787F0EC79E0D0BBDF237582E8F3996198498FD35B7`. The matching loaded client entered Dragonsong P3 on eight seats. The player synced from Lv.100 to Lv.90 and waited over 15 seconds with elapsed time zero. Native icons, gold countdown text, five audible beats, start notices, boss movement, casts, effects and damage appeared. After more than 110 seconds, manual return restored the selected P3 entry, eight seats and a zero clock. Exit restored the inn job, level, HP, normal speed and disabled overrides. No pending restoration remained.
-- **Installed panel correction**, 0.8.69.0, revision `639331653890557867`, MVID `7a892c7b-71a1-4369-9e1a-ce87e925d780`. Plugin SHA-256 `3FF16CA30F59D408D1EF34754C6048AF464254A55AA80CA378B90C2D08353F82`. The 2,193-input build passed 20/20 focused checks including the preceding selection. All nine plugin files, 13 desktop files and the practice shortcut were checked. The reloaded inn reported this MVID and a visible panel. The P3 run above used the preceding build. No physical peer, natural wipe, P4.5 or P7 was exercised.
+- **Installed panel correction**, 0.8.69.0, revision `639331653890557867`, MVID `7a892c7b-71a1-4369-9e1a-ce87e925d780`. Plugin SHA-256 `3FF16CA30F59D408D1EF34754C6048AF464254A55AA80CA378B90C2D08353F82`. The 2,193-input build passed 20/20 focused checks including the preceding selection. All nine plugin files, 13 desktop files and the practice shortcut were checked. The reloaded inn reported this MVID and a visible panel. The P3 run above used the preceding build.
+- **Additional single-client observations, 2026-12-18 JST, 16:09–16:18.** The panel correction stayed loaded while 1.0 was on disk. With invincibility off, the P3 run switched from AI to manual. An unfilled dive tower at about 47.6 seconds killed party members. Without a restart command the client returned to P3 with eight seats, elapsed zero, waiting for pull and no countdown. The P7 pull showed different Dragon-king poses, a first Akh Morn's Edge cast, a bright impact and damage text. Confirming return after the first sequence rearmed P7. The P4.5 sample showed Pure of Heart and the spear, the rescue transition and P5. No actor anomaly was apparent in those samples. The close camera and effects obscured some actors. These observations do not establish continuous playback, reproducibility or a peer result. The inn then showed the original level 100 Ninja and 128,181 HP. The bridge reported zero practice actors, no pending restore, speed 1, personal AI off and invincibility off. All 22 deployed files passed another check. No game restart occurred.
+- **Bookmark boundary.** The installer copied the P4 Dragonsong bookmark before the additional observations. The old process later saved P5 in its own profile during the rescue recording. The 1.0 profile retains the pre-recording P4 bookmark. No progress file was overwritten to reconcile those two snapshots.
 - [DEPRECATED] The following development-only status predates both installations.
 
 - Working tree only. Release compilation completed for the runtime test target and the desktop console. The final focused run passed 63/63 with one test host. This is not a release freeze.
@@ -101,6 +172,32 @@ FullyQualifiedName~IndependentArenaRunsTheSelectedBardThroughItsSongCycle|FullyQ
 Earlier diagnostics are separate. The overly broad r2 discovery run was interrupted at 202 executed, one failed and zero skipped. The lone Gunbreaker shield case passed in isolation on r5 (`FullyQualifiedName~ActualPlayerRequestSequenceAppearsOnlyOnSingleCompositeRelease`, 1/0/0). Reproduction under the original order remains unconfirmed. Both r2 and r3 focused runs were 18/1/0. The P6 test now checks the friendly actor after both dragons die and scopes spawn records to that interlude. The interrupted r4 core run was 89/2/0. Both cancelled Ley Lines cases now require rejection of late completion. The full r5 core run was 564/2/0. The Samurai test checks a single input marker followed by one hit with Fuka and no repeated request number. The concurrent Dragoon test update checks that the AI kit yields swings to the manual model. Both r4 and r5 passed their focused (18/0/0) and bridge (127/0/0) runs. These diagnostics changed no job settlement rules.
 
 ### Manual combat development checks
+
+### 2026-12-19 JST — local room ownership and shared settlement, working tree only
+
+- [REMOVED] Host rotation and job reconstruction on a declared guest's controller change. The verified room hello reserves each player's seat before party construction. Dragonsong Lv.90 i605 and Eden Lv.100 i735 use the same local player model across manual and AI control. The host publishes encounter assignments, validates results, applies shared HP and runs unclaimed NPCs. A controller change cannot start a second job. See [current room ownership](ROOM-LOCAL-OWNERSHIP.md#current-ownership) for the compatibility boundary.
+- The eight-seat simulations run through 32.8 seconds with 35 ms uplink, 45 ms downlink and 10 ms downlink jitter. All seven guests switch twice. The checks compare each model by reference, match each guest's reported damage with the host meter and reject a second host job or `SeatInputsMessage` stream. Separate cases cover manual steering, cast completion across a switch, medicine, a new pull, a lost batch and cleanup.
+- Only the host spends exact barrier HP. The Blackest Night cases leave 37 HP under a zero-percent display, then apply a hit of 58. The remaining 21 reaches HP and one break returns Dark Arts once. Haima replaces a consumed layer without renewing its deadline. The same owner and life checks cover party resources, raises, temporary maximum HP, Mantra, tank protection and the original P4.5 rescue target.
+- Before the ordering fixes, four of five cases in `room-order-before-40.trx` failed. An invalid HP delta could spend the next result identity. Delayed protection and a lethal hit followed by a heal in one batch could lose a Dark Knight transition. Validation now precedes deduplication, protection is checked at impact and local transitions are published in order. The protocol test also checks its peer-message inventory against both the actual message types and the relay. The relay allowlist did not change.
+- In `room-views-before-43.trx` the host missed a guest's Carbuncle in both duties. The next run exposed an Eden field withdrawal during teardown. The owner now publishes confirmed placements and summon changes through the existing ordered stream. Three-seat checks compare pet identity, helper counts, Asylum placement and removal, and Bell detonation. They replay duplicate, obsolete, wrong-life and invalid pet updates. A display mirror has no job or damage authority.
+- The P5 `UnbrokenChainKillsBothEnds` fixture previously moved the caster back after the tether had already stretched beyond 32 yalms. The fixture now sets the knockback direction at 38.8 s and checks Burning Chains at 41.6 s before asserting both deaths. The encounter's break rule is unchanged.
+- [DEPRECATED] Before the Sprint fix, `tataruhelper.dll` had SHA-256 `AEE2B63A840D135FB0CA4624BE16CDC46CEAC2383A5056085E760C02B66A148A` and `AnoMech.Tests.dll` had `A0817D29BCCE8116DD2082EE4E5DDE49749FBAF08132873BC51157892DE7ED6F`. `room-views-46.trx` passed 13/13 and `room-final-47.trx` passed 125/125 with 126 distinct IDs across both. `room-final-core-48.trx` passed 371/374 with three failures and no skips. Disabling automatic rotation had also suppressed an explicit offline NPC Sprint, bypassing resurrection status validation. The corrected guard checks the room seat before declining the request. The navigation test now also issues a direct host Sprint request before the owner's first release.
+- Local Release build after the Sprint fix, packaging disabled, one test host and `NUnit.NumberOfTestWorkers=0`. The plugin and test directories both contained `tataruhelper.dll` with SHA-256 `7CAFF5EBFA046A574E7CD576CD1E8ECABE072B1FB1A25A23CCCED91AF50B0250`. `AnoMech.Tests.dll` had SHA-256 `B53AA79E3024784217583026FADBB1E8291904F6E5E55796504BE8788DA878F9`. The build completed with zero errors and the same 16 warnings outside the changed lines.
+- `room-final-input-49.trx` passed 156/156. The 63 consecutive-input cases sample two presses per job for all 21 jobs in Lv.90 training, registered Lv.100 training and Eden. Other checks include interrupted or replaced inputs, Ley Lines, resurrection feedback, mitigation, fairy timing and unchanged behavior outside the selected contracts. This does not exercise every action in each job.
+- `room-sprint-and-core-50.trx` passed 135/135. All six offline NPC Sprint cases passed, including the three failed IDs from `room-final-core-48.trx`. The guest navigation case checks that the host cannot directly grant Sprint, the owner spends it, manual movement takes priority and an old pose cannot move the seat. The focused selection also covers exact barriers, incoming damage, P1 preparation, P4.5 rescue, P5 chains, Eden support and practice openings.
+- `room-ownership-and-playback-51.trx` passed 147/147. It repeats every ID from `room-final-47.trx` and adds 22 compatibility cases for input identity, re-entry, queued placements, casts, healing, summons and replay. The 84 legacy guest opener combinations passed in the earlier `room-fallback-22.trx` and were outside this final selection.
+- The three post-fix runs executed 438 cases with **437 distinct passing test IDs, zero failures and zero skips**. Only `DelegatedNavigationUsesLocalInputAndTheHostOnlyFollowsReportedPositions` ran twice. The earlier 374-case selection was sampled again at the affected boundaries. Counts from earlier builds are excluded.
+- Use matching client builds for this protocol. This is simulator and model evidence only. Native graphics, real hotbar and gauge behavior, network timing and sustained eight-client play still require field observation. No installation, publication or change to the frozen 1.0.0.0 release.
+
+### 2026-12-19 JST — manual releases and room presentation, working tree only
+
+- Paired Dragonsong runs lost all four P6 Akh Morn objects on the guest even with a fast model. The seven ground IDs were outside the encounter's discoverable `EObjId` class. Moving their declarations there preserved asset validation. Both 105-second P6 runs now check the boss cast and hits `27974, 27975, 27975, 27975` separately from helpers and verify creation, activation and removal of all four `2012803` objects. P3, P4.5 and P7 checks compare normal and delayed guests, including the protected ally, linked objects, movement and effects.
+- A slow mesh used to block live combat state. Waiting for a cast target could restart a four-second bar after 1.25 or 4.25 seconds. Replay now accounts for both waits from the original receipt, discards finished bars and retains the latest visibility and motion for that spawn. Late movement uses an estimate along the original segment. Confirm the visual timing in a client. The delayed pet checks cover arrival, owner replacement, job mismatch and removal.
+- Registered i735 training originally missed the effects of `7432`, `36920`, `3540` and `7560`. It now uses Eden's shared post-release component. The input regressions also reproduced early movement, a hit in the next damage window, lost queued Ley Lines after moving and an off-centre first press. Adjusted Ninja `18806` and Scholar `37037` now answer with their released IDs while retaining the base cooldown. See [manual ownership](DEVELOPMENT.md#job-definition-level-sync-and-encounter-ownership-2026-12-18-jst) and [room ownership](ROOM-LOCAL-OWNERSHIP.md#current-ownership).
+- Local Release test build with packaging disabled, SHA-256 `A51201C7695900436D413B91505D18B395302E14DD939DEE2BED3920182B7C37` for `tataruhelper.dll`. The build had 0 errors and 17 warnings outside the changed files. One test host at a time with `NUnit.NumberOfTestWorkers=0`. `refactor-integrated.trx` passed 123/123 with no skips. This includes 21 jobs pressing successive actions on the Lv.90 dummy, registered Lv.100 dummy and Eden, plus the paired openings, delayed models, input identity, movement, ground, summon, mitigation and resurrection cases. Each setting samples two presses per job. Complete job kits still need separate evidence.
+- The first supplemental run passed 23/24. The last simulated peer left its native adapters installed, so the next offline Eden fixture correctly refused to open. The test harness now restores the caller's services, native interfaces and bot flag at room exit. The isolation guard is unchanged. With the same plugin binary, `refactor-room-isolated.trx` passed 26/26 in the corrected harness, including the original test order, eight-seat ownership and lost-batch recovery, Divine Caress and the white mage bell, fairy and guest summon delivery, guest healing and placement, and host-only countdown after a wipe in P3 and the full combat duty.
+- `refactor-presentation-and-legacy.trx` passed 32/32 after the harness correction. It repeats the 24 presentation cases and adds eight checks of unselected movement, resources and shield behavior at levels 70, 80, 90 and 100. Across the three passing runs, 157 distinct test IDs passed with zero skips. The test output and plugin output contained the same DLL hash.
+- No client installation, live multiplayer observation or publication. The frozen 1.0.0.0 release is unchanged. [DEPRECATED] At that build, resource transfer between Dragonsong manual and delegated controllers and exact shared shield absorption remained open. The current design retains one local job model and a shared barrier ledger. A HUD percentage alone cannot establish a shield's numerical ledger.
 
 ### 2026-12-18 JST — selected combat and room playback refactor, working tree only
 

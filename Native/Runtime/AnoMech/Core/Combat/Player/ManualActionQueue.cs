@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text.Json;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
@@ -12,22 +13,9 @@ namespace AnoMech.Core.Combat.Player;
 // A second issued action must not overwrite the first action's response.
 internal sealed class ManualActionQueue
 {
-    internal readonly record struct Retry(string Key, uint ActionId, SimCharacter Target, int Attempts);
+    internal readonly record struct Retry(string Key, uint ActionId, SimCharacter Target, int Attempts, Vector3? Ground = null);
 
-    // A raise must stay bound to the same death, even if the actor dies again before unlock.
-    private readonly record struct QueuedActor(SimCharacter Actor, IBattleCharaProxy Proxy, uint EntityId,
-        ulong GameObjectId, long LifeRevision, bool Dead)
-    {
-        internal static QueuedActor? Capture(SimCharacter actor, bool dead = false) =>
-            actor.IsActive && actor.Dead == dead && actor.Proxy is { Exists: true } proxy
-                ? new(actor, proxy, proxy.EntityId, proxy.GameObjectId.Id, actor.LifeRevision, dead) : null;
-
-        internal bool IsCurrent => Actor.IsActive && Actor.Dead == Dead && Actor.LifeRevision == LifeRevision &&
-            ReferenceEquals(Actor.Proxy, Proxy) && Proxy.Exists && Proxy.EntityId == EntityId && Proxy.GameObjectId.Id == GameObjectId;
-    }
-
-    private readonly record struct Slot(DamageEventContext Context, QueuedActor Source, QueuedActor Target,
-        uint ResolvedAction, System.Numerics.Vector3? Ground);
+    private readonly record struct Slot(ManualActionOrigin Origin, uint ResolvedAction, Vector3? Ground);
 
     private sealed class Entry(PlayerAction input, Slot slot)
     {
@@ -61,11 +49,10 @@ internal sealed class ManualActionQueue
     {
         if (source.ResurrectionActionLocked || !TryDelay(skill, out var delay) || previous is { } prior && (prior.Attempts >= 3 || delay > .05f) ||
             action.Step is not (PlayerActionStep.Resolved or PlayerActionStep.CastStarted) || action.SourceSequence == 0 ||
-            QueuedActor.Capture(source) is not { } caster || QueuedActor.Capture(target, skill.Resurrection) is not { } recipient) return false;
-        var context = world.DamageContext;
-        var entry = new Entry(action, new(context, caster, recipient, skill.ActionId, action.GroundPosition));
+            ManualActionOrigin.Capture(world, source, target, skill.Resurrection) is not { } origin) return false;
+        var entry = new Entry(action, new(origin, skill.ActionId, action.GroundPosition));
         if (!pending.TryAdd(action.SourceSequence, entry)) return Matches(action);
-        var next = new Retry(skill.Key, skill.ActionId, target, (previous?.Attempts ?? 0) + 1);
+        var next = new Retry(skill.Key, skill.ActionId, target, (previous?.Attempts ?? 0) + 1, action.GroundPosition);
 
         world.Events.AddUnowned(delay, () =>
         {
@@ -76,7 +63,7 @@ internal sealed class ManualActionQueue
             // request without a matching commit must expire without spending resources.
             if (release == null && action.Step != PlayerActionStep.CastStarted)
                 ManualActionSeat.Decline(action, "queued instant expired without release");
-            else if (world.DamageContext != context || !caster.IsCurrent || !recipient.IsCurrent || source.ActionsLocked)
+            else if (!origin.CanRelease)
                 ManualActionSeat.Decline(action, "queued actor or damage window changed");
             else retry(next, release);
         });
@@ -87,7 +74,7 @@ internal sealed class ManualActionQueue
     {
         if (action.Step != PlayerActionStep.Resolved || !Matches(action) || pending[action.SourceSequence].Resolution != null) return false;
         var entry = pending[action.SourceSequence];
-        if (entry.Slot.Source.Actor.ResurrectionActionLocked || !entry.Slot.Source.IsCurrent)
+        if (!entry.Slot.Origin.CanRelease)
         {
             pending.Remove(action.SourceSequence);
             return false;

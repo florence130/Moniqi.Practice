@@ -28,6 +28,9 @@ public sealed class SimStatus : ISimObject
     // In effect for the sim but left out of the status list until Reveal, like a status the server
     // only shows the client with the action's EffectResult.
     internal bool Hidden { get; private set; }
+    internal bool RoomObservation { get; init; }
+    internal long? RoomProviderLife { get; set; }
+    internal Guid? ProtectionLease { get; set; }
 
     // 0 = permanent until removed.
     public float RemainingTime => duration > 0f ? Math.Max(0f, duration - elapsed) : 0f;
@@ -58,8 +61,20 @@ public sealed class SimStatus : ISimObject
         if (IsActive && Slot >= 0) target.StatusListChanged();
     }
 
+    // A newer clock sample of the same observed grant is not a new application.
+    internal void UpdateRoomObservation(float remaining, ushort param, long? life)
+    {
+        if (!RoomObservation || !IsActive) return;
+        if (Stacks != param || RoomProviderLife != life) Revision++;
+        Stacks = param;
+        RoomProviderLife = life;
+        duration = remaining;
+        elapsed = 0;
+    }
+
     public void Reapply(float duration, int stacks)
     {
+        RoomProviderLife = null;
         Revision++;
         if (duration > 0f)
         {
@@ -91,6 +106,7 @@ public sealed class SimStatus : ISimObject
             target.StatusListChanged();
             target.ActorControl.LoseEffect(StatusId, Stacks, SourceObject);
         }
+        if (RoomObservation) return;
         if (reason.HasValue && target.SimEvents?.Raidboss is { Enabled: true } log) log.Status(target, this, false, null);
         if (reason is { } why) target.SimEvents?.Raise(new StatusLost(target, StatusId, Stacks, why));
         Ended?.Invoke(this);

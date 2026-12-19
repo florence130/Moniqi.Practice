@@ -74,6 +74,7 @@ internal sealed class MultiplayerRun
         Action<TestRelay>? interrupt = null, IEnumerable<(double At, int Client, Action<TestClient> Input)>? inputs = null,
         Action<TestClient>? configure = null, ProjectRoomDuty? roomDuty = null, Action<TestClient>? inLobby = null, bool publishDuty = false)
     {
+        using var scope = new TestClient.RoomScope();
         var run = new MultiplayerRun(seed, host, peers, hostLink ?? TestRelay.Perfect, peerLink ?? TestRelay.Perfect);
         interrupt?.Invoke(run.Relay);
         foreach (var client in run.Peers.Prepend(run.Host)) configure?.Invoke(client);

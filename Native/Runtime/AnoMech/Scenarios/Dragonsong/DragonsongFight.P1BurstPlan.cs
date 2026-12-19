@@ -32,6 +32,15 @@ public sealed partial class DragonsongFight
     private P1SupportEntry AssignP1RaidProvider(SimWorld world,P1SupportStep step)
     {
         var roster = world.Party.AllMembers().Where(a => P1Job(a) == step.Job).ToArray();
+        if (RoomProjection || world.SimEvents.Listener is Multiplayer.RoomDragonsongCombatRun)
+        {
+            // Every client sees a different SimPlayer. Assign the two Litany windows
+            // by the same seat order before testing whether that seat is automatic.
+            var actor = roster.OrderByDescending(a => (a as ISimPartyMember)?.Role == PartyRole.MeleeDpsB)
+                .ThenBy(a => (a as ISimPartyMember)?.Role).ElementAtOrDefault(step.ProviderIndex);
+            var owner = actor == null ? null : ActionActorSnapshot.Capture(actor);
+            return new(step, P1Eligible(world, owner) ? owner : null, step.Action);
+        }
         var singleProvider = roster.Length == 1;
         var provider=roster.Where(a=>
             (singleProvider ? step.ProviderIndex == 0 : step.ProviderIndex==0?a is SimPartyNpc:a is SimPlayer)&&P1Eligible(world,ActionActorSnapshot.Capture(a)))

@@ -144,6 +144,7 @@ public sealed class ManualRecastTests
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = job;
         var preset = scene == "Training90";
+        var registered = scene == "Training";
         fake.BattleCharas.Player.Level = preset ? (byte)90 : (byte)100;
         fake.BattleCharas.Player.Mana = fake.BattleCharas.Player.MaxMana = 10000;
         fake.BattleCharas.Player.MaxHealth = fake.BattleCharas.Player.Health = 150000;
@@ -157,7 +158,11 @@ public sealed class ManualRecastTests
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.CreateDelegate<Action<double>>(runtime);
         void Frame(float seconds)
         {
-            fake.Frame(seconds, game.Tick);
+            fake.Frame(seconds, delta =>
+            {
+                game.Tick(delta);
+                if (registered) runtime.Tick();
+            });
             if (preset) advance(game.Events.Elapsed);
         }
         void Wait(float seconds)
@@ -178,22 +183,26 @@ public sealed class ManualRecastTests
             Wait(.1f);
             if (preset) game.StartScenario(new(new TrainingScenario(1, 90) { UsesSelectedProfile = true },
                 new LocalPartyProvider { Solo = true }, null, 0, 7));
-            else game.StartScenario(new(new Training100Scenario(1, false),
-                new LocalPartyProvider { Solo = true }, null, 0, 7));
+            else new TrainingControlDuty(game).Start("dummies1", 7, _ => { });
         }
         Wait(.3f);
-        var target = preset ? game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive) :
+        var target = preset || registered ? game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.Targetable) :
             ((ICombatEncounter100)game.ActiveScenario!).DamageTargets.Single();
         var player = game.Player!;
         player.SetPosition(target.Position);
         Wait(.05f);
         var hits = new List<CombatResolutionResult>();
         CombatJobModelBridge model;
-        if (preset)
+        System.Reflection.FieldInfo Field(string name) => typeof(ClientCombatRuntime).GetField(name,
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        if (registered)
+        {
+            Assert.That(game.PartyCombat, Is.Null);
+            model = (CombatJobModelBridge)Field("playerModel").GetValue(runtime)!;
+        }
+        else if (preset)
         {
             // The fake game cannot confirm equipment through the live client.
-            System.Reflection.FieldInfo Field(string name) => typeof(ClientCombatRuntime).GetField(name,
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
             var transport = (OwnedWorldCombatTransport)Field("transport").GetValue(runtime)!;
             Assert.That(transport.TryBind(player, out var token), Is.True);
             Assert.That(NpcCombatPresets.TryGet(job, out var baseline), Is.True);
@@ -238,7 +247,7 @@ public sealed class ManualRecastTests
         Assert.That(fake.BattleCharas.ActionEffects.Where(p => p.Source == player.EntityId &&
             (p.Effect.ActionId == first || p.Effect.ActionId == second)).Select(p => p.Effect.SourceSequence),
             Is.EqualTo(new[] { 23, 24 }), "Only the two accepted presses may animate, including after impact.");
-        if (preset) hits.AddRange(runtime.Results);
+        if (preset || registered) hits.AddRange(runtime.Results);
         Assert.That(hits.Where(h => h.SourceEntityId == player.EntityId && h.TargetEntityId == target.EntityId &&
             (h.ActionId == first || h.ActionId == second) && h.State == "applied" && h.HealthAfter < h.HealthBefore)
             .Select(h => h.ActionId), Is.EqualTo(new[] { first, second }));

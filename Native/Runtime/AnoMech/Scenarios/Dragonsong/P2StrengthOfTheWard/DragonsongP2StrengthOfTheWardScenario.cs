@@ -148,7 +148,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             if (!UsePrecast) StageOpeningMelee(selectedAi);
             if (UsePrecast && selectedAi is >= 0 && selectedAi < AiStrats.Count &&
                 DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
-                world.Party.GetByJobSeat(PartyRole.CasterDps) is SimPartyNpc { ClassJob: 25, AiEnabled: true })
+                world.Party.GetByJobSeat(PartyRole.CasterDps) is SimPartyNpc { ClassJob: 25, NavigationEnabled: true })
                 new AiManager(world).Move(0f, () => AiMove.Single(world.Party.SwapJobSeat(PartyRole.CasterDps), new Vector2(0, 3)),
                     jitter: 0f, casterArrivalTime: 6.5f);
             DragonsongAutoAttack.Swings(world, () => thordan, DragonsongAutoAttack.Id.KingThordan,

@@ -53,7 +53,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     // own action, whose cast time the handler knows).
     private sealed record Raidwide(uint Cue, float Lead, float Through, Move[] Kinds);
 
-    private sealed record Due(Func<IEnumerable<SimPartyNpc>> Candidates, Move Move, Func<SimEnemy?> Boss, Func<SimCharacter?> Target, float Until, Func<bool>? Valid = null, PartyRole? AssignedRole = null);
+    private sealed record Due(Func<IEnumerable<SimPartyNpc>> Candidates, Move Move, Func<SimEnemy?> Boss, Func<SimCharacter?> Target, float Until, Func<bool>? Valid = null, PartyRole? AssignedRole = null, DragonsongAssignment? RoomAssignment = null);
 
     // How long an entry waits for its bot to be free (out of a cast or another action) before it is
     // dropped.
@@ -89,6 +89,12 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         member.LimitSprintSpeed = true;
         if (member.HasStatus(50)) return Core.Game.Ai.AiManager.SprintSpeed;
         var now = world.Events.Elapsed;
+        if (member.SimulatedWalk is { AssignToOwner: true } walk)
+        {
+            if (!requestSprint || distance <= .4f) return Core.Game.Ai.AiManager.RunSpeed;
+            walk.RequestSprint(now);
+            return Core.Game.Ai.AiManager.SprintSpeed;
+        }
         if (requestSprint && distance > .4f && member is ISimPartyMember seat && world.Party.IsBotDriven(member) &&
             member is not SimPartyNpc { AiEnabled: false } && member.IsAlive() && !member.MovementLocked &&
             !member.ActionsLocked && !member.Casting.IsBusy && !world.Party.IsUsingLimitBreak(member) && now >= sprintReadyAt.GetValueOrDefault(member))
@@ -222,6 +228,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         RetireP6SupportPlan();
         RetireP1SupportPlan();
         ThordanOpeningPending = phase == "P1.5" && next == "P2";
+        if (!RoomProjection) crossedThordan |= ThordanOpeningPending;
         if (ThordanOpeningPending) recharging.Clear();
         logZero = scheduledLogZero = logClockRequestedAt = logClockAppliedAt = null;
         phase = next;
@@ -321,7 +328,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     internal PartyRole? HeelMightHolder { get; private set; }
 
     internal static bool CanSoloHeel(SimCharacter tank, DragonsongFight fight, float now) =>
-        tank.IsAlive() && (tank is SimPartyNpc { AiEnabled: true } || tank is SimPlayer && DebugBotControl.Enabled) &&
+        tank.IsAlive() && (tank is SimPartyNpc { NavigationEnabled: true } || tank is SimPlayer && DebugBotControl.Enabled) &&
         !tank.ActionsLocked && P1Job(tank) is 19 or 21 &&
         !fight.RechargingAt(tank, Move.Invulnerability, now);
 
@@ -679,11 +686,15 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         return false;
     }
 
+    private static bool AutomaticTeammate(SimWorld world, SimCharacter member) =>
+        member is SimPartyNpc { NavigationEnabled: true } && world.Party.IsBotDriven(member) ||
+        member is SimNetworkPuppet { BotDriven: true } && Of(world) is { RoomProjection: true };
+
     internal static SimCharacter? AutomaticPartyMember(SimWorld world, PartyRole role)
     {
         var member = world.Party.GetByJobSeat(role);
         return member != null && member.IsAlive() && world.Party.IsBotDriven(member) &&
-            (member is SimPartyNpc { AiEnabled: true } || member is SimPlayer && Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true })
+            (AutomaticTeammate(world, member) || member is SimPlayer && Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true })
             ? member : null;
     }
 
@@ -713,7 +724,20 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
 
     public void OnMemberAction(SimCharacter caster, PlayerAction action, SimWorld world)
     {
+        if (action.Step == PlayerActionStep.CastStarted && caster is SimPartyNpc { SimulatedWalk.AssignToOwner: true })
+            OpeningCastStarted(world, caster, action.ActionId, action.CastSeconds);
         if (action.Step != PlayerActionStep.Resolved) return;
+        if (caster is SimPartyNpc { SimulatedWalk.AssignToOwner: true } remote)
+        {
+            var assigned = due.FirstOrDefault(e => (e.AssignedRole == remote.Role ||
+                e.AssignedRole == null && e.Candidates().FirstOrDefault() == remote) &&
+                Kit.For(remote.ClassJob, e.Move)?.ActionId == action.ActionId);
+            if (assigned != null)
+            {
+                due.Remove(assigned);
+                ConfirmPlannedAction(remote, assigned.Move, assigned.Boss(), world.Events.Elapsed);
+            }
+        }
         if (action.ActionId == 3 && SourceOwnsActions && SourceOwnsP1Support && caster is SimPlayer sp) sprintReadyAt[sp] = world.Events.Elapsed + 60f;
         if (world.Children.OfType<SimEnemy>().FirstOrDefault(e => e.IsActive && e.GameObjectId.Id == action.TargetId) is not { } boss) return;
         if (action.ActionId == Kit.Provoke) Provoke(boss, caster);
@@ -744,6 +768,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
             }
             foreach (var bot in entry.Candidates())
             {
+                if (bot.SimulatedWalk?.AssignToOwner == true) break;
                 if (!world.Party.IsBotDriven(bot) || !bot.IsAlive() || !bot.AiEnabled || bot.ActionsLocked || bot.Casting.IsBusy ||
                     world.Party.IsUsingLimitBreak(bot) || pressed.Contains(bot) || !free(bot)) continue;
                 var started = execute != null
@@ -767,6 +792,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
             if (entry.AssignedRole != player.Role || world.Events.Elapsed > entry.Until ||
                 Intent(player, proxy.ClassJob, entry.Move, entry.Boss(), entry.Target()) is not { } intent) continue;
             if (!submit(intent)) continue;
+            if (entry.RoomAssignment != null) submittedAssignments.Add(entry.RoomAssignment);
             due.Remove(entry);
             return true;
         }

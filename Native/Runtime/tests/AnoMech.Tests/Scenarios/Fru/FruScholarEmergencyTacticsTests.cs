@@ -57,6 +57,8 @@ public sealed class FruScholarEmergencyTacticsTests
         game.StartScenario(new(arena, new Party(), null, 0, 1079), error => Assert.That(error, Is.Null));
         Advance(10);
         var driver = FruPartyCombat.Of(game)!;
+        var releases = new List<PlayerAction>();
+        driver.PlayerReleased = releases.Add;
         var scholar = game.World.Party.Get(PartyRole.ShieldHealer)!;
         Assert.That(scholar is SimNetworkPuppet, Is.EqualTo(remote));
         arena.Boss.SetPosition(scholar.Position);
@@ -104,6 +106,9 @@ public sealed class FruScholarEmergencyTacticsTests
             Assert.That(reply.ActionId, Is.EqualTo(action));
             Assert.That(reply.SpellId, Is.EqualTo(action));
             Assert.That(reply.SourceSequence, Is.EqualTo(remote ? 0 : sequence));
+            if (!remote)
+                Assert.That(releases.Single(r => r.SourceSequence == sequence).ActionId, Is.EqualTo(action),
+                    "The room must see the same button as the local client.");
             Assert.That(reply.Targets!.Single().Id.Id, Is.EqualTo(scholar.GameObjectId.Id));
             Assert.That(reply.Targets!.Single().Effects!.Single(), Is.EqualTo(ActionEffectEntry.ActionMarker(action)));
             Assert.That(model.Resource("EMERGENCY_TACTICS"), Is.EqualTo(1));

@@ -15,7 +15,7 @@ using static AnoMech.Scenarios.Fru.FruConstants;
 namespace AnoMech.Scenarios.Fru.Encounter;
 
 // A single local ScenarioSession owns the roster, random streams, world and HP for the pull.
-internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFruPartyCombatEncounter, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
+internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySource, IFruCombatTimeline, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
 {
     public byte RequiredLevel => 100;
     public bool AllowsJobOverride => false;
@@ -34,7 +34,7 @@ internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFru
     private SimEnemy? defeatedPandora;
     public SimEnemy? CountdownTarget { get; private set; }
     private float pullAt;
-    internal float? CountdownRemaining => PartyPreparation && pullAt > 0 ? pullAt - world.Events.Elapsed : null;
+    public float? CountdownRemaining => PartyPreparation && pullAt > 0 ? pullAt - world.Events.Elapsed : null;
 
     public bool AcceptEntranceEnemy(SimEnemy enemy)
     {
@@ -44,8 +44,11 @@ internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFru
     }
 
     public bool CanPrecast(SimCharacter source, SimEnemy target, uint action, float castSeconds) =>
-        PartyPreparation && ReferenceEquals(target, CountdownTarget) &&
-        castSeconds > 0 && world.Events.Elapsed < pullAt && world.Events.Elapsed + castSeconds >= pullAt &&
+        AllowsPrecast(this, world, source, target, action, castSeconds);
+
+    internal static bool AllowsPrecast(IFruCombatTimeline arena, SimWorld world, SimCharacter source, SimEnemy target, uint action, float castSeconds) =>
+        arena.PartyPreparation && ReferenceEquals(target, arena.CountdownTarget) &&
+        arena.CountdownRemaining is > 0 and var remaining && castSeconds >= remaining &&
         source.IsAlive() && target.IsAlive() && world.Party.AllMembers().Contains(source) &&
         ((source.Proxy?.ClassJob, action) is (24, 25859) or (28, 25865) or (35, 25856) ||
          action != 0 && source.Proxy is { } proxy && action == CombatJobActionPolicy.CountdownSpell(proxy.ClassJob, proxy.Level));
@@ -60,7 +63,7 @@ internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFru
     private FruEncounterScenario(EdenPhase startingPhase) => StartingPhase = CombatPhase = startingPhase;
 
     // The defeated joint originals leave several actionable seconds before 40232 applies 2408.
-    internal bool JointVictoryBeforeStun => CombatPhase == EdenPhase.Both && !changing && rules.BothDefeated &&
+    public bool JointVictoryBeforeStun => CombatPhase == EdenPhase.Both && !changing && rules.BothDefeated &&
         rules.DarkCrystalsDestroyed == 0 && rules.Health(new(EdenActor.Fragment)) > 0;
     public (double TargetableFor, double HiddenFor)? NextIntermission(SimEnemy enemy) => sequence switch
     {
@@ -69,21 +72,21 @@ internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFru
         _ => null
     };
     public double? TargetableFor(SimEnemy enemy) => NextIntermission(enemy)?.TargetableFor;
-    internal float? TimeUntilSecondOriginal => (sequence as FruJointSequence)?.TimeUntilSecondOriginal;
-    internal double? TimeUntilSingleOriginalReturn => sequence switch
+    public float? TimeUntilSecondOriginal => (sequence as FruJointSequence)?.TimeUntilSecondOriginal;
+    public double? TimeUntilSingleOriginalReturn => sequence switch
     {
         FruFatebreakerSequence fatebreaker => fatebreaker.TimeUntilReturn,
         FruUsurperSequence usurper => usurper.TimeUntilReturn,
         _ => null
     };
-    internal double? TimeUntilOriginalsReturn => (sequence as FruJointSequence)?.TimeUntilOriginalsReturn;
-    internal float? TimeUntilTowerBlastburn => (sequence as FruFatebreakerSequence)?.TimeUntilTowerBlastburn;
-    internal float? TimeUntilPandoraRelease => (sequence as FruPandoraSequence)?.TimeUntilFinalRelease;
+    public double? TimeUntilOriginalsReturn => (sequence as FruJointSequence)?.TimeUntilOriginalsReturn;
+    public float? TimeUntilTowerBlastburn => (sequence as FruFatebreakerSequence)?.TimeUntilTowerBlastburn;
+    public float? TimeUntilPandoraRelease => (sequence as FruPandoraSequence)?.TimeUntilFinalRelease;
     internal FruIceSequence? ActiveRays => sequence is FruIceSequence { RaysPending: true } ice ? ice : null;
-    internal bool PreparingJunction => CombatPhase == EdenPhase.Ice && PreparingEntry(EdenPhase.Oracle) &&
+    public bool PreparingJunction => CombatPhase == EdenPhase.Ice && PreparingEntry(EdenPhase.Oracle) &&
         junctionAt - world.Events.Elapsed is > 0 and <= 5;
     internal bool PreparingEntry(EdenPhase next) => changing && rules.Phase == next;
-    internal EdenPhase StartingPhase { get; }
+    public EdenPhase StartingPhase { get; }
     internal static FruEncounterScenario FromStage(EdenPhase stage) => stage switch
     {
         EdenPhase.Usurper or EdenPhase.Ice or EdenPhase.Oracle or EdenPhase.Both or EdenPhase.Pandora => new(stage),
@@ -106,8 +109,8 @@ internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFru
     public IReadOnlyList<IScenarioAi> AiStrats { get; } = [new DefaultMovement()];
     public EdenPhase CombatPhase { get; private set; }
     internal event Action<EdenPhase>? PhaseEntered;
-    internal bool SaveForPandora => sequence is FruJointSequence { SaveForPandora: true };
-    internal bool NeedsJointEnrageBurst => sequence is FruJointSequence { NeedsEnrageBurst: true };
+    public bool SaveForPandora => sequence is FruJointSequence { SaveForPandora: true };
+    public bool NeedsJointEnrageBurst => sequence is FruJointSequence { NeedsEnrageBurst: true };
     public IReadOnlyList<SimEnemy> DamageTargets => receipts?.DamageTargets ?? [];
     public bool CanApplyPartyDamage(SimWorld currentWorld, SimCharacter source, SimEnemy target, uint actionId, DamageEventContext acceptedContext)
         => receipts?.CanApplyPartyDamage(currentWorld, source, target, actionId, acceptedContext) == true;
@@ -127,6 +130,7 @@ internal sealed class FruEncounterScenario : IScenario, IPartyEnmitySource, IFru
         transition = world.Events.CreateScope();
         receipts = null;
         CombatPhase = StartingPhase;
+        entered = world.Events.Elapsed;
         PartyPreparation = true;
         pullAt = 0;
         if (StartingPhase == EdenPhase.Oracle)

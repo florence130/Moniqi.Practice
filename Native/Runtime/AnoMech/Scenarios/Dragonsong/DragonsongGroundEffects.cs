@@ -8,13 +8,6 @@ namespace AnoMech.Scenarios.Dragonsong;
 // Presentation lifetime follows the mechanic's existing active interval.
 public sealed class DragonsongGroundEffects
 {
-    public const uint Twister = 0x1E8910;
-    public const uint LiquidHeaven = 0x1EB684;
-    public const uint WingsOfSalvation = 0x1EB685;
-    public const uint MeteorVisual = 0x1EB687;
-    public const uint AkhMorn = 0x1EB683;
-    public const uint Fire = 0x1EB686;
-    public const uint Ice = 0x1EB682;
     private readonly List<SimEventObject> objects = [];
 
     public void Add(SimWorld world, uint id, Vector3 at, float activationDelay = 0f, System.Action<SimEventObject>? onActivated = null)

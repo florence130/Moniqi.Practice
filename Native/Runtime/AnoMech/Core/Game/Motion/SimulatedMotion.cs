@@ -106,6 +106,11 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     // still aims where it faced; only the model turns at the turn speed.
     public override void TurnTo(float newRotation)
     {
+        if (AssignToOwner)
+        {
+            OwnerFacing = newRotation;
+            return;
+        }
         rotation = newRotation;
         model.Turn(newRotation);
     }
@@ -114,7 +119,18 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void Face(Vector3 target) => navigator.Face(target);
 
-    public override void MoveTo(Vector3 target, float speed, float? finalRotation) => navigator.MoveTo(target, speed, finalRotation);
+    public override void MoveTo(Vector3 target, float speed, float? finalRotation)
+    {
+        OwnerFacing = null;
+        navigator.MoveTo(target, speed, finalRotation);
+    }
+
+    public override void MovePreciselyTo(Vector3 target, float speed, float tolerance)
+    {
+        if (!AssignToOwner) { base.MovePreciselyTo(target, speed, tolerance); return; }
+        OwnerFacing = null;
+        navigator.MovePreciselyTo(target, speed, tolerance);
+    }
 
     public override void Follow(SimCharacter? target, float speed) => navigator.Follow(target, speed, forced: false);
 
@@ -132,9 +148,37 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     internal Action<ForcedMove>? RelayForcedMove { get; set; }
     internal Vector3 WalkVelocity { get; private set; }
+    internal bool AssignToOwner { get; private set; }
+    internal float? OwnerFacing { get; private set; }
+    internal (float Rotation, float At, float Until)? FacingWindow { get; private set; }
+    internal void AssignFacing(float rotation, float at, float duration)
+    {
+        if (AssignToOwner) FacingWindow = (rotation, at, at + duration);
+    }
+    internal float? SprintRequestedAt { get; private set; }
+    internal void RequestSprint(float at)
+    {
+        if (AssignToOwner) SprintRequestedAt = at;
+    }
+    internal float AssignedSpeed => navigator.Speed;
+    internal float AssignedTolerance => navigator.ArrivalTolerance ?? .05f;
+    internal float? AssignedFinalRotation => navigator.FinalRotation;
+    internal void AssignNavigation(bool value)
+    {
+        if (AssignToOwner == value) return;
+        AssignToOwner = value;
+        OwnerFacing = null;
+        FacingWindow = null;
+        SprintRequestedAt = null;
+        navigator.DropUnforced();
+        navigator.KeepFacing(null);
+    }
 
     public override void Force(ForcedMove move)
     {
+        OwnerFacing = null;
+        FacingWindow = null;
+        SprintRequestedAt = null;
         WalkVelocity = default;
         RelayForcedMove?.Invoke(move);
         skillTravel = move is ForcedMove.Skill;
@@ -249,7 +293,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
         else
         {
             if (gates.MovementLocked) navigator.DropUnforced();
-            navigator.Tick(deltaSeconds, held: gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed);
+            navigator.Tick(deltaSeconds, held: gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed, assignmentOnly: AssignToOwner);
         }
 
         model.Flush(deltaSeconds);

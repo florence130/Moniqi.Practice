@@ -9,6 +9,7 @@ namespace AnoMech.Control;
 public sealed partial class ClientCombatRuntime
 {
     private CombatPartyResourceRouter partyResources=new();
+    internal CombatPartyResourceRouter RoomResources => partyResources;
     private readonly HashSet<CombatJobModelBridge> partyResourceModels=[];
     private string? partyResourceFailure;
     private int partyResourceObserved;
@@ -18,7 +19,12 @@ public sealed partial class ClientCombatRuntime
     }
     private void QueuePartyAction(CombatJobConfirmedAction action)
     {
-        try{ObservePlayerNativeConfirmation(action);partyResources.Enqueue(action,game.World.Events.Elapsed);}
+        try
+        {
+            ObservePlayerNativeConfirmation(action);
+            partyResources.Enqueue(action,game.World.Events.Elapsed);
+            if (RoomCombatHost || RoomCombatPeer) Plugin.Multiplayer?.ReportPartyAction(action);
+        }
         catch(Exception error){partyResourceFailure=error.Message;}
     }
     private void TickPartyResources(double now)

@@ -354,6 +354,7 @@ public sealed partial class MultiplayerManager : IDisposable
         IsHost = true;
         RelayUrl = relayUrl;
         relayAccessToken = Embedded.IsRunning ? null : Plugin.Config.TokenForRelay(relayUrl);
+        localCombatClients.Clear();
         Session = new MultiplayerSession { HostId = MyPeerId, ScenarioIndex = Embedded.IsRunning ? ProjectRoomDuty.All[0].WireId : -1 };
         OpenStream(host: true);
         Session.Names[MyPeerId] = DisplayName;
@@ -894,6 +895,8 @@ public sealed partial class MultiplayerManager : IDisposable
         foreach (var r in Session.ClaimedBy.Where(kv => kv.Value == peerId).Select(kv => kv.Key).ToList())
             Session.ClaimedBy.Remove(r);
         Session.Names.Remove(peerId);
+        localCombatClients.Remove(peerId);
+        ownerCombatPeers.Remove(peerId);
         stream?.Forget(peerId);
         Session.Builds.Remove(peerId);
         Session.Jobs.Remove(peerId);
@@ -1220,9 +1223,11 @@ public sealed partial class MultiplayerManager : IDisposable
         ClearResurrectionOffers(endPull: true);
         Session.PullId = Guid.NewGuid();
         ResetLiveSeatAi();
-        // Switchable seats need the runtime's shared manual input path.
-        liveSeatAi = SupportsSeatAi(scenario) && AssistedDragonsongInput != null;
         Session.Started = true;
+        ReserveLocalSeats(scenario);
+        // Only fallback seats require a host-side manual input adapter.
+        liveSeatAi = SupportsSeatAi(scenario) && (AssistedDragonsongInput != null ||
+            ownerCombatPeers.Count > 0 && ownerCombatPeers.Count == networkRoles.Count);
         if (scenario is RoomDragonsongRun dragonsong)
         {
             Session.RoomPhase = dragonsong.Phase.Name;
@@ -1389,7 +1394,7 @@ public sealed partial class MultiplayerManager : IDisposable
             else if (IsHost && party.Get(role) is SimPartyNpc { SimulatedWalk: { } walk } bot &&
                 Session.ClaimedBy.TryGetValue(role, out var owner) && (UsesLiveSeat(owner) || DelegatedSeat(owner)))
             {
-                if (UsesLiveSeat(owner)) ApplySeatControl(bot, owner);
+                if (UsesLiveSeat(owner) || OwnerCombat(owner)) ApplySeatControl(bot, owner);
                 walk.RelayForcedMove = move => RelaySeatForce(bot, move);
             }
     }
@@ -1414,7 +1419,7 @@ public sealed partial class MultiplayerManager : IDisposable
     private void SyncPeerEdenHealth()
     {
         RestorePeerEdenHealth();
-        if (IsHost || MyClaimedRole is not { } role) return;
+        if (IsHost || PeerCombatRuntime != null || MyClaimedRole is not { } role) return;
         var actor = Natives.BattleCharas.LocalPlayer;
         if (!actor.Exists || actor.Level != 100 || actor.Health == 0) return;
         uint hp = LobbyPartyProvider.FruPeerMaxHealth(actor.ClassJob, role);

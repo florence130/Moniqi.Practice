@@ -81,7 +81,7 @@ public sealed partial class ClientCombatRuntime
         foreach (var member in party)
         {
             // Manual players still receive shields but have no host-owned action plan to wait for.
-            if (RoomCombatHost && !world.Party.IsBotDriven(member)) continue;
+            if (RoomCombatHost && (!world.Party.IsBotDriven(member) || Plugin.Multiplayer?.RemoteCombatSeat(member) == true)) continue;
             CombatJobModelBridge? model;
             if (member is SimPartyNpc bot)
             {
@@ -100,6 +100,11 @@ public sealed partial class ClientCombatRuntime
         var scholars = models.Where(pair => pair.Model.Snapshot.GetProperty("job").GetString() == "SCH").ToArray();
         if (scholars.Length == 0)
         {
+            if (RoomCombatHost && party.FirstOrDefault(member => Plugin.Multiplayer?.RemoteCombatSeat(member) == true &&
+                    member.Proxy?.ClassJob is 28 or 40 && world.Party.IsBotDriven(member)) is { } remote &&
+                transport.TryBind(remote, out var shieldSource))
+                return P1PreparationShieldSetReady(world, transport, shieldSource!,
+                    remote.Proxy!.ClassJob == 28 ? (ushort)297 : (ushort)2609, ManualPlayerTimedOut);
             var sages = models.Where(pair => pair.Model.Snapshot.GetProperty("job").GetString() == "SGE").ToArray();
             return sages.Length == 1 && P1PreparationShieldSetReady(world, transport, sages[0].Model.SourceActor, 2609, ManualPlayerTimedOut);
         }
@@ -276,6 +281,16 @@ public sealed partial class ClientCombatRuntime
         result = null;
         if (!PlayerOwnsP1Support || playerModelActor is not { } player || playerModel is not { } model ||
             playerModelJob is not (27 or 28 or 40) || transport == null || player.IsMoving) return false;
+        if (ModelAiInput)
+        {
+            var next = NextP1Preparation(player, model, ModelActionMetadata);
+            if (next == null || SubmitModelAiAction(next.ActionId, player, next.CastSeconds) is not { } submittedModel ||
+                !playerSourceInputs.TryGetValue(submittedModel.After, out var source)) return false;
+            var reserved = ReserveP1Preparation(player, model, next.ActionId, source.Sequence);
+            reserved.Released = playerModelCommitted.Contains(source.Sequence);
+            result = submittedModel;
+            return true;
+        }
         var manager = ActionManager.Instance();
         var native = (FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
         if (manager == null || native == null) return false;

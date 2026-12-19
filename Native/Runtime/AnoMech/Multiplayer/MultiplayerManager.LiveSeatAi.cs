@@ -18,8 +18,6 @@ public sealed partial class MultiplayerManager
     private readonly Dictionary<PartyRole, (uint Target, long At)> manualTargets = [];
     private readonly Dictionary<PartyRole, SimCharacter> forcedSeatFollows = [];
     private long seatAiSentAt;
-    private bool waitingForSeatRelease;
-    internal bool SendingSeatToHost => debugBotControlled && pendingSeatAi != Guid.Empty && !waitingForSeatRelease;
     private float manualSteering;
 
     private bool ForcedSeatFollow(PartyRole role) => forcedSeatFollows.TryGetValue(role, out var target) && target.IsAlive();
@@ -32,8 +30,9 @@ public sealed partial class MultiplayerManager
     internal bool UsesLiveSeat(Guid owner) => IsHost && liveSeatAi && Session.Started && owner != MyPeerId &&
         Session.ClaimedBy.ContainsValue(owner);
 
+    // Preparation follows the player's choice, independent of which client runs the job.
     internal bool IsManualRoomRole(PartyRole role) => IsHost && Session.ClaimedBy.TryGetValue(role, out var owner) &&
-        (OwnerCombat(owner) || liveSeatAi && UsesLiveSeat(owner) && !DelegatedSeat(owner));
+        (OwnerCombat(owner) || UsesLiveSeat(owner)) && !DelegatedSeat(owner);
 
     internal bool IsPlayerRoomSeat(SimPartyNpc bot) => IsHost && Session.ClaimedBy.TryGetValue(bot.Role, out var owner) &&
         (UsesLiveSeat(owner) || DelegatedSeat(owner)) && ReferenceEquals(Plugin.Game.World.Party.Get(bot.Role), bot);
@@ -46,7 +45,11 @@ public sealed partial class MultiplayerManager
 
     private void ResetLiveSeatAi()
     {
+        ResetSeatViews();
+        ResetRoomShields();
+        ResetRoomFeedback();
         liveSeatAi = false;
+        localSeatReserved = false;
         ownerCombatPull = ownershipPull = Guid.Empty;
         if (peerNatives != null) peerNatives.LocalOwnsCombat = false;
         ownershipNatives = null;
@@ -57,9 +60,14 @@ public sealed partial class MultiplayerManager
         manualTargets.Clear();
         forcedSeatFollows.Clear();
         seatAiSentAt = 0;
-        waitingForSeatRelease = false;
-        priorOwnerReleases.Clear();
         manualSteering = 0;
+        receivedRolesFrame = 0;
+        acceptedSprintRequest = null;
+        nextSprintAttempt = 0;
+        sentPoseFrame = 0;
+        receivedPoseFrames.Clear();
+        lastSelfPose = null;
+        ClearSeatWalk();
     }
 
     private bool SetLiveSeatAi(bool value)
@@ -84,8 +92,7 @@ public sealed partial class MultiplayerManager
         {
             ClearSeatWalk();
             pendingSeatAi = Guid.NewGuid();
-            waitingForSeatRelease = value && PeerCombatRuntime?.AwaitingSeatRelease == true;
-            if (!waitingForSeatRelease) SendSeatAiRequest(role);
+            SendSeatAiRequest(role);
         }
         return true;
     }
@@ -103,12 +110,7 @@ public sealed partial class MultiplayerManager
     private void RetrySeatAiRequest()
     {
         if (pendingSeatAi == Guid.Empty || IsHost || !CanChangeLiveSeatAi || MyClaimedRole is not { } role) return;
-        if (waitingForSeatRelease)
-        {
-            if (PeerCombatRuntime?.AwaitingSeatRelease == true) return;
-            waitingForSeatRelease = false;
-        }
-        else if (NowMs - seatAiSentAt < 2000) return;
+        if (NowMs - seatAiSentAt < 2000) return;
         SendSeatAiRequest(role);
     }
 
@@ -128,11 +130,7 @@ public sealed partial class MultiplayerManager
         }
         seatRevisions[owner] = change.SeatAiRequest;
         SetDebugBot(owner, enabled);
-        if (enabled && currentRoomRun is RoomDragonsongCombatRun)
-        {
-            ownerCombatPeers.Remove(owner);
-            if (Plugin.Game.World.Party.Get(change.Role) is SimPartyNpc bot) ApplySeatControl(bot, owner);
-        }
+        if (Plugin.Game.World.Party.Get(change.Role) is SimPartyNpc bot) ApplySeatControl(bot, owner);
         feeds.GetValueOrDefault(change.Role)?.DiscardChoices();
         manualTargets.Remove(change.Role);
         lastRoles = null;
@@ -156,6 +154,7 @@ public sealed partial class MultiplayerManager
 
     private void ApplySeatControl(SimPartyNpc bot, Guid owner)
     {
+        bot.SimulatedWalk?.AssignNavigation(DelegatedSeat(owner) && OwnerCombat(owner));
         var enabled = DelegatedSeat(owner) && !OwnerCombat(owner);
         if (bot.AiEnabled == enabled) return;
         bot.AiEnabled = enabled;

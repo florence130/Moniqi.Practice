@@ -238,7 +238,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     }
     internal bool PracticeProtected => (this is ISimPartyMember || this is SimEnemy { SpawnConfig.ProtectWithParty: true })
         && Plugin.Game?.GodMode == true;
-    private bool AiNavigationDisabled => this is SimPartyNpc { AiEnabled: false };
+    private bool AiNavigationDisabled => this is SimPartyNpc { NavigationEnabled: false };
 
     // An AI order; a mechanic that takes control uses ForceFollow. A null or dead target releases it.
     public void Follow(SimCharacter? target = null, float speed = 6f)
@@ -403,18 +403,19 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     // A status as the server grants it from an action: the caster is its source, Param carries the
     // status's own value (0 for most), and reapplying refreshes it in place.
-    internal SimStatus? GrantFrom(ushort statusId, float duration, ushort param, GameObjectId source)
+    internal SimStatus? GrantFrom(ushort statusId, float duration, ushort param, GameObjectId source, bool hidden = false)
     {
         if (PracticeProtected && IsControlStatus(statusId)) return null;
         if (FindStatus(statusId, source) is { } existing)
         {
             var previous = existing.Stacks;
             existing.Reapply(duration, param - existing.Stacks);
+            if (!hidden) existing.Reveal();
             if (existing.Slot >= 0 && !existing.Hidden) statusListChanged = true;
             RaiseStatusAdded(existing, previous, appliedBy: null);
             return existing;
         }
-        var added = SpawnStatus(statusId, duration, param, source, broadcastAddEvent: true, hidden: false);
+        var added = SpawnStatus(statusId, duration, param, source, broadcastAddEvent: true, hidden: hidden);
         RaiseStatusAdded(added, 0, appliedBy: null);
         return added;
     }
@@ -422,6 +423,25 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // One the spawn packet already carried: tracked like any other, with nothing sent for it.
     internal void AdoptSpawnStatus(ushort statusId, ushort param)
         => statusList.Add(new SimStatus(this, statusId, 0f, param, default, FreeStatusSlot(statusId), hidden: false));
+
+    // Replay already delivered the host's native list. Make foreign party
+    // grants visible to the combat model without another native slot, gain,
+    // loss, combat log event or outgoing grant.
+    internal void ObserveRoomStatuses(IReadOnlyDictionary<(ushort Id, GameObjectId Source), (StatusSlot Slot, long? Life)> observed)
+    {
+        foreach (var status in statusList)
+            if (status.RoomObservation && status.IsActive && !observed.ContainsKey((status.StatusId, status.SourceObject)))
+                status.End(null);
+        foreach (var ((id, source), (slot, life)) in observed)
+        {
+            if (FindStatus(id, source) is not { } old)
+                statusList.Add(new SimStatus(this, id, slot.RemainingTime, slot.Param, source, -1, false)
+                    { RoomObservation = true, RoomProviderLife = life });
+            else if (old.RoomObservation && (old.Stacks != slot.Param || old.RoomProviderLife != life ||
+                Math.Abs(old.RemainingTime - slot.RemainingTime) > .2f))
+                old.UpdateRoomObservation(slot.RemainingTime, slot.Param, life);
+        }
+    }
 
     private SimStatus SpawnStatus(ushort statusId, float duration, ushort param, GameObjectId sourceObject, bool broadcastAddEvent, bool hidden)
     {
@@ -483,7 +503,14 @@ public abstract class SimCharacter : ISimObject, IPositioned
     }
 
     private object? vitalOwner;private Action? retireVitals;private uint? vitalBaselineMaxHealth;
-    internal void SetVitalOwner(object owner,Action retire){if(vitalOwner!=null&&!ReferenceEquals(vitalOwner,owner))throw new InvalidOperationException("Another vital lease owns this actor.");vitalOwner=owner;retireVitals=retire;}
+    internal void SetVitalOwner(object owner, Action retire, uint? baseline = null)
+    {
+        if (vitalOwner != null && !ReferenceEquals(vitalOwner, owner))
+            throw new InvalidOperationException("Another vital lease owns this actor.");
+        vitalOwner = owner;
+        retireVitals = retire;
+        if (baseline.HasValue) vitalBaselineMaxHealth = baseline.Value;
+    }
     internal void ClearVitalOwner(object owner){if(ReferenceEquals(vitalOwner,owner)){vitalOwner=null;retireVitals=null;vitalBaselineMaxHealth=null;}}
     private readonly Dictionary<object,Action> lifeCleanups=[];
     internal void RegisterLifeCleanup(object owner,Action cleanup){if(!lifeCleanups.TryAdd(owner,cleanup))throw new InvalidOperationException("Life cleanup owner already registered");}
@@ -735,6 +762,12 @@ public abstract class SimCharacter : ISimObject, IPositioned
         Dead = false;
         LifeRevision++;
         LastDeathStatuses = [];
+    }
+
+    internal void ConfirmNetworkSpellResurrection(long life)
+    {
+        if (this is SimPlayer && !Dead && life == LifeRevision)
+            ConfirmedResurrectionLife = SpellResurrectionLife = life;
     }
 
     internal void ReviveFromLimitBreak() => Revive();

@@ -190,7 +190,7 @@ public sealed partial class CombatJobModelBridge
                 consumed.ContainsKey(emitted.GetProperty("eventId").GetInt64()) ||
                 Origin(emitted) is not { } origin || cancelledInputs.Contains(origin) || pendingInputs.Contains(origin)) continue;
             var potency = emitted.GetProperty("args")[0];
-            if (!SummonHelper(potency) || InputContextCurrent?.Invoke(origin) == false) continue;
+            if (!SummonHelper(potency) || !IsInputCurrent(origin)) continue;
             var helper = SummonHelperKey(potency);
             if (!MatchesSummonOrigin(previous, helper, origin)) continue;
             if (job == "SCH" && (!petCommandInputs.TryGetValue(origin, out var command) || command.PetSequence != previous.Sequence ||

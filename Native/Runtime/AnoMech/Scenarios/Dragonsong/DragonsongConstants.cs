@@ -12,6 +12,19 @@ public static class DragonsongConstants
     // The square arenas (P1, P3, P4, P6, P7) reach 22y from the center on each axis.
     public const float SquareHalfSize = 22f;
 
+    // Room replay discovers event objects by this ID class, including the
+    // ground effects created through DragonsongGroundEffects.Add.
+    public static class EObjId
+    {
+        public const uint Twister = 0x1E8910;
+        public const uint LiquidHeaven = 0x1EB684;
+        public const uint WingsOfSalvation = 0x1EB685;
+        public const uint MeteorVisual = 0x1EB687;
+        public const uint AkhMorn = 0x1EB683;
+        public const uint Fire = 0x1EB686;
+        public const uint Ice = 0x1EB682;
+    }
+
     public static class BNpcBaseId
     {
         public const uint Helper = 0x233C;

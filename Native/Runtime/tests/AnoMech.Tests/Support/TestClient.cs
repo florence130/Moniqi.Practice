@@ -15,6 +15,29 @@ namespace AnoMech.Tests;
 // only starts with its run, after it has already shown the host's first packets.
 internal sealed class TestClient
 {
+    // One scope per room, outside the frame loop. A peer can still have its
+    // replay adapters installed when the simulation returns or an assertion fails.
+    internal sealed class RoomScope : IDisposable
+    {
+        private readonly NativesState previous = new();
+        private readonly bool auto = DebugBotControl.Enabled;
+        private readonly (string Name, object? Value)[] services =
+        [
+            (nameof(Plugin.Framework), Plugin.Framework), (nameof(Plugin.Log), Plugin.Log),
+            (nameof(Plugin.Config), Plugin.Config), (nameof(Plugin.ObjectTable), Plugin.ObjectTable),
+            (nameof(Plugin.Game), Plugin.Game), (nameof(Plugin.Multiplayer), Plugin.Multiplayer)
+        ];
+
+        public RoomScope() => previous.Capture();
+
+        public void Dispose()
+        {
+            previous.Restore();
+            foreach (var (name, value) in services) DalamudServices.Install(name, value!);
+            DebugBotControl.Enabled = auto;
+        }
+    }
+
     private static readonly IObjectTable NoObjects = DispatchProxy.Create<IObjectTable, DalamudServices.NullService>();
 
     private readonly Configuration config = new();

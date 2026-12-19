@@ -146,8 +146,8 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
             helpers.At(at)?.Cast(Actions.HiemalStormAoe, member);
         }
         // UNVERIFIED delay: the logs show every pair walking off its storm spot, so the zones form after.
-        foreach (var at in fire) zoneEffects.Add(world, DragonsongGroundEffects.Fire, at, 1.6f);
-        foreach (var at in ice) zoneEffects.Add(world, DragonsongGroundEffects.Ice, at, 1.6f);
+        foreach (var at in fire) zoneEffects.Add(world, DragonsongConstants.EObjId.Fire, at, 1.6f);
+        foreach (var at in ice) zoneEffects.Add(world, DragonsongConstants.EObjId.Ice, at, 1.6f);
         foreach (var at in fire.Concat(ice))
             obstacles.Add(world.Obstacles.Add(new CircleObstacle(new Vector2(at.X, at.Z), VoidzoneRadius + .15f)));
         world.Events.Add(1.6f, () => zonesUp = true);

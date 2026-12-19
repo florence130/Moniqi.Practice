@@ -9,7 +9,8 @@ namespace AnoMech.Core.Combat;
 
 public sealed class CombatJobNativeData
 {
-    private static readonly CombatJobActionMetadata SaltHelper = new(25756, 100, 5, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, EffectRange: 5, HasTargetPermissions: true);
+    internal const uint SaltHelperActionId = 25756;
+    private static readonly CombatJobActionMetadata SaltHelper = new(SaltHelperActionId, 100, 5, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, EffectRange: 5, HasTargetPermissions: true);
     private readonly Dictionary<uint,CombatJobActionMetadata> actions=[];
     private readonly Dictionary<(string Job,string Resource),ushort> statuses=[];
     internal const string Level100Inputs = "cn-2026.10.06-100-i735-inputs-v2";
@@ -284,7 +285,7 @@ public sealed class CombatJobNativeData
                 }
                 break;
             case "DRK":
-                copy.actions[25756] = SaltHelper;
+                copy.actions[SaltHelperActionId] = SaltHelper;
                 Map("DELIRIUM", 3836);
                 if (level == 100) Map("SCORN", 3837);
                 break;
@@ -324,7 +325,7 @@ public sealed class CombatJobNativeData
         // The generated bridge leaves 3860 and 4309 ambiguous. PvE Communio grants 3860 for Perfectio.
         copy.statuses[("RPR", "PERFECTIO_PARATA")] = 3860;
         copy.JobInputProfile = Level100Inputs;
-        copy.actions[25756] = SaltHelper;
+        copy.actions[SaltHelperActionId] = SaltHelper;
         copy.AddRedMageSwords();
         return copy;
     }

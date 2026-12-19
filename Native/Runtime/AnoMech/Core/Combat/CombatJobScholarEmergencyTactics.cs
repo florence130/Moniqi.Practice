@@ -12,7 +12,7 @@ public sealed partial class CombatJobModelBridge
         if (action == SeraphismTactics)
         {
             if (seraphismCast is not { ChannelAttached: true } cast || !cast.Owner.IsCurrent ||
-                InputContextCurrent?.Invoke(cast.Sequence) == false || SeraphismRemaining(Seraphism.ChannelResource, cast.Sequence) <= 0 ||
+                !IsInputCurrent(cast.Sequence) || SeraphismRemaining(Seraphism.ChannelResource, cast.Sequence) <= 0 ||
                 transport is not OwnedWorldCombatTransport native ||
                 native.PeriodicStatusState(source, source, Seraphism.ChannelStatusId) != CombatPeriodicStatusState.Active) return false;
         }

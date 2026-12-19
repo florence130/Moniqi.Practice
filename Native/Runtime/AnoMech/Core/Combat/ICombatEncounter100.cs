@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.SimObjects;
 
@@ -19,4 +20,8 @@ public interface ICombatEncounter100
     internal CombatParty100 CreateCombat(SimWorld world, Func<bool> current) => new(world, this, current);
     IReadOnlyList<SimEnemy> DamageTargets { get; }
     bool CanApplyPartyDamage(SimWorld world, SimCharacter source, SimEnemy target, uint actionId, DamageEventContext acceptedContext);
+
+    internal IEnumerable<SimEnemy> EligibleTargets(SimWorld world, SimCharacter source, uint actionId) =>
+        DamageTargets.Where(enemy => CombatAttackTarget.Available(enemy) &&
+            CanApplyPartyDamage(world, source, enemy, actionId, world.DamageContext));
 }

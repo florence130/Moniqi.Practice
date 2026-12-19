@@ -72,7 +72,7 @@ internal sealed partial class FruPartyCombat
         }
         if (preparing)
         {
-            if (encounter is FruEncounterScenario { CountdownRemaining: > 0 and <= 5 } countdown &&
+            if (encounter is IFruCombatTimeline { CountdownRemaining: > 0 and <= 5 } countdown &&
                 Model(actor) is { Faulted: false } prepModel)
             {
                 if (actor is SimPlayer { Proxy.ClassJob: 34 } samurai &&
@@ -108,10 +108,10 @@ internal sealed partial class FruPartyCombat
             encounter.CanApplyPartyDamage(world, actor, target, basicAttack, world.DamageContext))
             transport.TryBind(target, out original);
         double? returnsIn = original == null && (meleeRole || model.JobRotationProfile == CombatJobActionPolicy.Machinist100) &&
-            encounter is FruEncounterScenario scenario ? scenario.TimeUntilOriginalsReturn ??
+            encounter is IFruCombatTimeline scenario ? scenario.TimeUntilOriginalsReturn ??
                 (model.JobRotationProfile is (CombatJobActionPolicy.Samurai100 or CombatJobActionPolicy.Machinist100 or CombatJobActionPolicy.Viper100)
                     ? scenario.TimeUntilSingleOriginalReturn : null) : null;
-        if (original == null && model.JobRotationProfile == CombatJobActionPolicy.BlackMage100 && encounter is FruEncounterScenario eden)
+        if (original == null && model.JobRotationProfile == CombatJobActionPolicy.BlackMage100 && encounter is IFruCombatTimeline eden)
             // The remaining free inputs precede the fusion stun. Pandora cannot be attacked during the stun.
             returnsIn = eden.JointVictoryBeforeStun ? FruJointSequence.FusionStunDuration :
                 eden.TimeUntilOriginalsReturn ?? eden.TimeUntilSingleOriginalReturn;
@@ -130,7 +130,7 @@ internal sealed partial class FruPartyCombat
             liveBurstLeft = Math.Max(liveBurstLeft, bossRaidDebuff.RemainingTime);
         if (liveBurstLeft > burst.Left) burst = (liveBurstLeft, 0f);
         // Joint enemies are fought to zero. The earlier Usurper and Oracle end at an HP check.
-        var enrageReleaseIn = (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease;
+        var enrageReleaseIn = (encounter as IFruCombatTimeline)?.TimeUntilPandoraRelease;
         double? terminalEnrageIn = enrageReleaseIn ?? (target?.Casting.ActionId is 40128 or 40224 or 40259 or 40300 or 40245 or 40305
             ? target.Casting.Total * (1 - target.Casting.Progress) : null);
         bool samuraiModel = model.JobRotationProfile == CombatJobActionPolicy.Samurai100;
@@ -139,10 +139,10 @@ internal sealed partial class FruPartyCombat
         if (model.JobRotationProfile == CombatJobActionPolicy.Viper100 && target?.Casting.ActionId is 40245 or 40305)
             lifetime = target.Casting.Total * (1 - target.Casting.Progress);
         if (model.JobRotationProfile == CombatJobActionPolicy.Viper100 && phase == EdenPhase.Pandora)
-            lifetime = (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease ?? target?.EstimatedTargetableSeconds(world.DamageContext, now);
+            lifetime = (encounter as IFruCombatTimeline)?.TimeUntilPandoraRelease ?? target?.EstimatedTargetableSeconds(world.DamageContext, now);
         bool raidBuffProvider = painter || model.JobRotationProfile is (CombatJobActionPolicy.Summoner100 or
             CombatJobActionPolicy.Monk100 or CombatJobActionPolicy.Astrologian100 or CombatJobActionPolicy.Dragoon100);
-        if (raidBuffProvider) lifetime = encounter is FruEncounterScenario { NeedsJointEnrageBurst: true } && target?.Casting.ActionId is 40245 or 40305
+        if (raidBuffProvider) lifetime = encounter is IFruCombatTimeline { NeedsJointEnrageBurst: true } && target?.Casting.ActionId is 40245 or 40305
             ? target.Casting.Total * (1 - target.Casting.Progress) : enrageReleaseIn;
         if (model.JobRotationProfile == CombatJobActionPolicy.BlackMage100 && target != null)
             lifetime = target.Casting.ActionId == 40224 ? target.Casting.Total * (1 - target.Casting.Progress) :
@@ -152,7 +152,7 @@ internal sealed partial class FruPartyCombat
                 (phase == EdenPhase.Both ? target?.EstimatedTargetableSeconds(world.DamageContext, now) : null);
         // Arriving at the tower approach ends navigation, but the fire sword still forces movement.
         var blastburnIn = actor is SimPartyNpc && model.JobRotationProfile == CombatJobActionPolicy.BlackMage100
-            ? (encounter as FruEncounterScenario)?.TimeUntilTowerBlastburn : null;
+            ? (encounter as IFruCombatTimeline)?.TimeUntilTowerBlastburn : null;
         bool CastNeedsMovement(CombatJobModelAction candidate) => (healing || painter || samuraiModel || model.JobRotationProfile is CombatJobActionPolicy.BlackMage100 or CombatJobActionPolicy.Summoner100) &&
             (candidate.CastSeconds > 0 && !CanCastWhileSteering(actor) && (actor.IsForcedMoving || !actor.CastFitsBeforeDeparture(now, candidate.CastSeconds) ||
                 blastburnIn is { } push && candidate.CastSeconds > push + Plugin.Config.CastInterruptThreshold ||
@@ -177,7 +177,7 @@ internal sealed partial class FruPartyCombat
         if (target?.Casting.ActionId is 40128 or 40224 or 40245 or 40305)
             horizon = Math.Min(horizon ?? double.PositiveInfinity, target.Casting.Total * (1 - target.Casting.Progress));
         var policyLifetime = raidBuffProvider && phase == EdenPhase.Both && target?.Casting.ActionId is 40245 or 40305 &&
-            encounter is FruEncounterScenario { NeedsJointEnrageBurst: false } ? null : lifetime ?? horizon;
+            encounter is IFruCombatTimeline { NeedsJointEnrageBurst: false } ? null : lifetime ?? horizon;
         var castBudget = mobileCast ? float.MaxValue : stationaryCastWindow is { } window
             ? (float)Math.Max(0, window - Plugin.Config.CastInterruptThreshold)
             : actor.IsForcedMoving || !samuraiModel && actor.NeedsCastTravel ? 0f : float.MaxValue;
@@ -234,7 +234,7 @@ internal sealed partial class FruPartyCombat
         bool holdBard = closingJoint && ReserveForPandora || bard && phase == EdenPhase.Pandora &&
             liveBurstLeft <= 0 && !PandoraWeaveOpen(partyBurstWindows, now - entered);
         bool saveIre = model.JobRotationProfile == CombatJobActionPolicy.Viper100 &&
-            encounter is FruEncounterScenario { SaveForPandora: true };
+            encounter is IFruCombatTimeline { SaveForPandora: true };
         var nextIntermission = target != null && encounter.DamageTargets.Count == 1 ? encounter.NextIntermission(target) : null;
         float untilAddle = actor is SimPartyNpc && Rotation(seat) == PartyRole.CasterDps && phase is EdenPhase.Oracle or EdenPhase.Both
             ? UntilAssignedAddle(phase, seat, (now - entered) * 1000, CombatInputs(), cursor) : 0;
@@ -249,7 +249,7 @@ internal sealed partial class FruPartyCombat
                 hitsTwoTargets: phase == EdenPhase.Both ? HitsTwoOriginals : null,
                 partyBurst: closingJoint || phase == EdenPhase.Pandora ? null : burst, intermission: nextIntermission,
                 spendBeforeEnrage: closingJoint && !holdBard || target?.Casting.ActionId is 40128 or 40224 or 40259 or 40300 or 40245 or 40305 or 40327 ||
-                    encounter is FruEncounterScenario { TimeUntilPandoraRelease: > 0 })
+                    encounter is IFruCombatTimeline { TimeUntilPandoraRelease: > 0 })
             : CombatJobActionPolicy.Select(model.Snapshot.GetProperty("job").GetString()!, model, original!, id => Metadata(actor, id),
                 candidate => held(candidate) || CastNeedsMovement(candidate) ||
                     CrowdsAddle(untilAddle, candidate) ||
@@ -270,7 +270,7 @@ internal sealed partial class FruPartyCombat
                     Metadata(actor, candidate.ActionId) is { CanTargetHostile: true } attack && target != null &&
                     !CombatAttackTarget.InRange(actor, target, attack.EffectiveRange),
                 actionQueryProfile: model.JobRotationProfile == CombatJobActionPolicy.Machinist100 ? CombatJobModelBridge.RangedPriority100 : model.EnrageQueryProfile100, gcdAware: true, moving: actor.IsForcedMoving || !samuraiModel && !mobileCast && actor.NeedsCastTravel, targetLifetime: policyLifetime,
-                secondTargetIn: (encounter as FruEncounterScenario)?.TimeUntilSecondOriginal, partyBurst: burst, enrageReleaseIn: terminalEnrageIn,
+                secondTargetIn: (encounter as IFruCombatTimeline)?.TimeUntilSecondOriginal, partyBurst: burst, enrageReleaseIn: terminalEnrageIn,
                 hitsTwoOriginals: phase == EdenPhase.Both ? HitsTwoOriginals : null, stationaryCastWindow: stationaryCastWindow);
         bool Submit(CombatJobModelAction action)
         {

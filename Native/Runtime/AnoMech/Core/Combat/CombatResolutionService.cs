@@ -364,7 +364,9 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
         var b = Get(source);
         foreach (var target in action.Targets ?? [])
             if (!bindings.Values.Any(t => t.Token.GameObjectId == target.Id.Id && TryRead(t.Token, out _, out _))) throw new InvalidOperationException("Unowned response target.");
-        return b.Proxy.ReceiveActionEffect(action);
+        var sequence = b.Proxy.ReceiveActionEffect(action);
+        if (sequence != 0 && ForwardRoomPetAction != null) ObserveRoomPetAction(source, action);
+        return sequence;
     }
     public uint ApplyDamage(CombatActorToken target, uint amount, uint actionId)
     {

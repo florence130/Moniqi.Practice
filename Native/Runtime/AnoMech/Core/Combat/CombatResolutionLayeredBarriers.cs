@@ -65,7 +65,9 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
         var balance=TankSupplementBalance(target);
         if(amount>uint.MaxValue-balance){reason="The combined barrier amount exceeds the exact ledger range.";return null;}
         if(!TryPrepareShield(target,balance,0,out var census,out reason))return null;
-        var plan=new CombatNativeLayeredBarrierPlan(source,target,rule,execution,amount,stacks,world.Events.Elapsed+remaining,census!,renewal);
+        var expiry=world.Events.Elapsed+remaining;
+        if(renewal?.RoomExpiry is { } original)expiry=Math.Min(expiry,original);
+        var plan=new CombatNativeLayeredBarrierPlan(source,target,rule,execution,amount,stacks,expiry,census!,renewal);
         layeredPlans.Add(plan);return plan;
     }
     public CombatLayeredBarrierCommit CommitLayeredBarrier(CombatNativeLayeredBarrierPlan plan,CombatResolutionResult? release)

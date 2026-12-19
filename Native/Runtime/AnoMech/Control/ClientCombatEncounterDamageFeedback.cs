@@ -12,6 +12,12 @@ public sealed partial class ClientCombatRuntime
     private readonly Dictionary<CombatJobModelBridge, double> incomingModelWorldTimes = [];
     private bool processingEncounterDamage;
 
+    internal void ReceiveRoomHit(CombatConfirmedIncomingDamage hit)
+    {
+        if (RoomCombatPeer && incomingFeedbackFailure == null && playerModel is { Faulted: false } model &&
+            model.HasIncomingReaction(hit.Target)) ProcessIncomingFeedback(model, hit);
+    }
+
     private void ObserveEncounterDamage(IReadOnlyList<EnemyDamageConfirmation> confirmations)
     {
         if (!DragonsongFight || incomingFeedbackFailure != null || incomingFeedbackTransport is not { Ready: true } current ||
@@ -35,7 +41,7 @@ public sealed partial class ClientCombatRuntime
 
     private void AdvanceEncounterIncomingOwner(CombatJobModelBridge model, double worldTime)
     {
-        if (!DragonsongFight || !double.IsFinite(worldTime) || worldTime > game.World.Events.Elapsed)
+        if ((!DragonsongFight && !RoomCombatPeer) || !double.IsFinite(worldTime) || worldTime > game.World.Events.Elapsed)
             throw new InvalidOperationException("Encounter feedback requires its original current world event time.");
         if (ReferenceEquals(model, playerModel) && playerModelClock != null)
         {

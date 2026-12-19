@@ -13,14 +13,14 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 internal sealed class FruPositioning(SimWorld world)
 {
     internal static bool CanTimePartyCast(SimWorld world, SimCharacter member) => !member.MovementLocked &&
-        (member is SimPartyNpc { AiEnabled: true } || member is SimPlayer { PlanSteeredArrival: true } && world.Party.IsBotDriven(member)) &&
+        (member is SimPartyNpc { NavigationEnabled: true } || member is SimPlayer { PlanSteeredArrival: true } && world.Party.IsBotDriven(member)) &&
         member.Proxy is { } actor && (actor.ClassJob is 34 or 39 || CombatJobCatalog.Find(actor.ClassJob)?.Role is "caster" or "healer");
 
     internal static bool CanTimeRecordedCast(SimWorld world, SimCharacter member)
         => world.Numbers is FruEncounterNumbers or P5ParadiseRegained.FruParadiseRegainedNumbers { Encounter: FruEncounterNumbers } &&
             world.PrepareEnemyDamageAbsorption != null && world.Party.IsBotDriven(member) &&
             (member.Proxy?.ClassJob is 24 or 28 or 35 or 39 ||
-             member.Proxy is { ClassJob: 25 or 27 or 42, Level: 100 }) && member is not SimPartyNpc { AiEnabled: false };
+             member.Proxy is { ClassJob: 25 or 27 or 42, Level: 100 }) && member is not SimPartyNpc { NavigationEnabled: false };
 
     internal static Vector3 Clock(float octant, float radius)
     {
@@ -38,7 +38,7 @@ internal sealed class FruPositioning(SimWorld world)
     {
         foreach (var (role, member) in world.Party.FilledSlots())
         {
-            if (!member.IsAlive() || member.MovementLocked || member is SimPartyNpc { AiEnabled: false }) continue;
+            if (!member.IsAlive() || member.MovementLocked || member is SimPartyNpc { NavigationEnabled: false }) continue;
             var driven = world.Party.IsBotDriven(member);
             if (!driven && (member is not SimPlayer || !world.Teaching.Enabled) || included != null && !included(role)) continue;
             var point = destination(role);
@@ -69,9 +69,10 @@ internal sealed class FruPositioning(SimWorld world)
         new(.87f, 0, 1.64f), new(.24f, 0, -3.79f), new(.02f, 0, 4.78f), new(.14f, 0, 11.04f)
     ];
 
-    private bool OpeningReaper(PartyRole role) => role == PartyRole.MeleeDpsB && world.Party.Get(role) is SimPartyNpc { ClassJob: 39 };
+    private bool OpeningReaper(PartyRole role) => role == PartyRole.MeleeDpsB && world.Party.Get(role) is SimPartyNpc { ClassJob: 39, AiEnabled: true };
 
-    private bool OpeningPainter(PartyRole role) => role == PartyRole.CasterDps && world.Party.Get(role) is SimPlayer { Proxy: { ClassJob: 42, Level: 100 } };
+    private bool OpeningPainter(PartyRole role) => role == PartyRole.CasterDps &&
+        world.Party.Get(role) is (SimPlayer or SimPartyNpc { SimulatedWalk.AssignToOwner: true }) and { Proxy: { ClassJob: 42, Level: 100 } };
 
     internal void PrepareFatebreaker(float pullAt) => Move(role =>
         OpeningReaper(role) ? new Vector3(.05f, 0, 11.23f) :
@@ -82,13 +83,21 @@ internal sealed class FruPositioning(SimWorld world)
 
     internal void HoldDiamondDustFacing(Vector3 gaze, float elapsed)
     {
-        if (elapsed >= P2DiamondDust.FruP2DiamondDustState.IceStart || world.Party.Player is not { } player ||
-            !world.Party.IsBotDriven(player) || !player.IsAlive() || player.MovementLocked ||
-            player.IsForcedMoving || player.IsIntercepting) return;
-        var away = player.Position - gaze;
-        float facing = MathF.Atan2(away.X, away.Z);
-        player.PrepareAiFacing(facing, 0, P2DiamondDust.FruP2DiamondDustState.IceStart - elapsed);
-        if (player.HoldingAiFacing) player.TurnTo(facing);
+        var remaining = P2DiamondDust.FruP2DiamondDustState.IceStart - elapsed;
+        if (remaining <= 0) return;
+        foreach (var member in world.Party.AllMembers())
+        {
+            if (!world.Party.IsBotDriven(member) || !member.IsAlive() || member.MovementLocked ||
+                member.IsForcedMoving || member.IsIntercepting) continue;
+            var away = member.Position - gaze;
+            float facing = MathF.Atan2(away.X, away.Z);
+            if (member is SimPlayer player)
+            {
+                player.PrepareAiFacing(facing, 0, remaining);
+                if (player.HoldingAiFacing) player.TurnTo(facing);
+            }
+            else member.SimulatedWalk?.AssignFacing(facing, world.Events.Elapsed, remaining);
+        }
     }
 
     // A facing hold can outlive its walk order. Interception owns the route even without a destination.
@@ -109,7 +118,7 @@ internal sealed class FruPositioning(SimWorld world)
         }
         foreach (var (_, member) in world.Party.FilledSlots())
         {
-            if (member is not (SimPartyNpc { AiEnabled: true } or SimPlayer) || !world.Party.IsBotDriven(member) ||
+            if (member is not (SimPartyNpc { NavigationEnabled: true } or SimPlayer) || !world.Party.IsBotDriven(member) ||
                 !member.IsAlive() || MechanicOwnsMovement(member) ||
                 HasActiveRoute(member) ||
                 world.Party.IsUsingLimitBreak(member) || member.PlannedDepartureAt > world.Events.Elapsed ||

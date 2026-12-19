@@ -86,7 +86,7 @@ public sealed partial class CombatJobModelBridge
     }
 
     private bool GroundOwnerCurrent(GroundPlacement placement) => !cancelledInputs.Contains(placement.Origin) &&
-        InputContextCurrent?.Invoke(placement.Origin) != false && transport.TryRead(source, out var owner, out _) && owner is { Alive: true };
+        IsInputCurrent(placement.Origin) && transport.TryRead(source, out var owner, out _) && owner is { Alive: true };
 
     private bool GroundResourceActive(GroundPlacement placement) => placement.Rule.Kind switch
     {

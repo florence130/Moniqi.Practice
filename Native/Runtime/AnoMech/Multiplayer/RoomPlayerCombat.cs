@@ -13,15 +13,16 @@ using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Multiplayer;
 
-// One host-side job engine per pull. Each remote seat has its own resources, cooldowns and cast.
+// Only for seats that did not declare a local combat runtime at room entry.
 internal sealed class RoomPlayerCombat : IDisposable
 {
     private readonly Game game;
     private readonly EmbeddedJobEngine engine = new();
     private readonly CombatJobNativeData data = CombatJobNativeData.LoadEmbedded();
     private readonly OwnedWorldCombatTransport transport;
+    private readonly bool ownsTransport;
     private readonly Dictionary<SimNetworkPuppet, CombatJobModelBridge> models = new();
-    private readonly Dictionary<SimNetworkPuppet, (ushort Input, uint Action, string Key, DamageEventContext Context, float Expires)> casts = new();
+    private readonly Dictionary<SimNetworkPuppet, (PeerCast Origin, string Key)> casts = new();
     private readonly Dictionary<SimNetworkPuppet, Queue<ushort>> finishedInputs = new();
     private readonly Dictionary<SimNetworkPuppet, (CombatActorToken Target, float Updated)> autoTargets = new();
     private readonly Dictionary<SimNetworkPuppet, float> advancedAt = new();
@@ -33,14 +34,20 @@ internal sealed class RoomPlayerCombat : IDisposable
         this.game = game;
         var run = game.LastRun;
         last = game.Events.Elapsed;
-        transport = new(game.World, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread,
-            () => game.Mode == SessionMode.Host && game.ActiveScenario is RoomDragonsongCombatRun &&
-                ReferenceEquals(run, game.LastRun) && run is { Paused: false, Ended: false }) { JobSync = CombatJobSync.Level90Item605V1 };
-        transport.EncounterTargetEffectPolicy = target => DragonsongFight.Of(game.World)?.EncounterTargetEffects(target) ?? [];
-        transport.DamageAdmissionPolicy = (source, target, action, category) => DragonsongFight.QuoteOutgoingDamage(game.World, source, target, category, action);
-        transport.ShieldBroken += ReceiveSageShieldBreak;
+        if (game.World.PrepareEnemyDamageAbsorption?.Target is OwnedWorldCombatTransport installed)
+            transport = installed;
+        else
+        {
+            ownsTransport = true;
+            transport = new(game.World, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread,
+                () => game.Mode == SessionMode.Host && game.ActiveScenario is RoomDragonsongCombatRun &&
+                    ReferenceEquals(run, game.LastRun) && run is { Paused: false, Ended: false }) { JobSync = CombatJobSync.Level90Item605V1 };
+            transport.EncounterTargetEffectPolicy = target => DragonsongFight.Of(game.World)?.EncounterTargetEffects(target) ?? [];
+            transport.DamageAdmissionPolicy = (source, target, action, category) => DragonsongFight.QuoteOutgoingDamage(game.World, source, target, category, action);
+            game.World.PrepareEnemyDamageAbsorption ??= transport.PrepareEncounterShieldAbsorption;
+        }
+        transport.ShieldBroken += ReceiveShieldBreak;
         transport.ResurrectionConfirmed += ReceiveResurrection;
-        game.World.PrepareEnemyDamageAbsorption ??= transport.PrepareEncounterShieldAbsorption;
     }
 
     internal CombatJobModelBridge? Model(SimNetworkPuppet seat)
@@ -71,21 +78,6 @@ internal sealed class RoomPlayerCombat : IDisposable
         return model;
     }
 
-    // Switching a room seat to AI changes its rotation only. A real button always uses this path.
-    internal static ManualCombatInput? PrepareInput(Game game, OwnedWorldCombatTransport transport, CombatJobModelBridge model,
-        SimCharacter seat, ActedMessage action, SimCharacter? target)
-    {
-        if (seat.ResurrectionActionLocked) return null;
-        if (action.Step == PlayerActionStep.Interrupted || MultiplayerManager.SelectPeerButton(model, seat, action) is not { } skill ||
-            model.NativeMetadata(skill.ActionId) is not { } row || !CombatCastMovement.HasRequiredBar(MultiplayerManager.PeerButton(action), skill.CastSeconds)) return null;
-        if (seat.Proxy is not { } caster) return null;
-        row = PlayerTargeting.WithWeaponRange(row, caster.ClassJob);
-        if (PlayerTargeting.ResolveManual(seat, skill, row, target, action.Target == PacketActor.None, action.Ground) is not { } resolved ||
-            !(Plugin.Multiplayer?.PeerButtonReady(seat, resolved.Actor, action, skill) ?? skill.Ready)) return null;
-        return ManualCombatInput.Prepare(transport, model, seat, resolved, skill, row, action.ActionId,
-            game.World.Party.AllMembers(), ClientCombatRuntime.ManualEnemies(game.World, seat));
-    }
-
     internal bool Act(SimNetworkPuppet seat, ActedMessage action, SimCharacter? target)
     {
         if (!transport.Ready || action.Input == 0 || !seat.IsAlive() || seat.ActionsLocked || Model(seat) is not { Faulted: false } model) return false;
@@ -95,7 +87,7 @@ internal sealed class RoomPlayerCombat : IDisposable
         if (model.Faulted || finished.Contains(action.Input)) return false;
         if (casts.TryGetValue(seat, out var cast))
         {
-            if (action.Input == cast.Input && action.ActionId == cast.Action && action.Step != PlayerActionStep.CastStarted)
+            if (cast.Origin.Matches(action))
             {
                 Finish(seat, action.Input);
                 casts.Remove(seat);
@@ -106,19 +98,19 @@ internal sealed class RoomPlayerCombat : IDisposable
                 }
                 return model.CompleteInput(cast.Key);
             }
-            if (action.Step != PlayerActionStep.CastStarted || action.Input == cast.Input) return false;
-            Finish(seat, cast.Input);
+            if (action.Step != PlayerActionStep.CastStarted || action.Input == cast.Origin.Input) return false;
+            Finish(seat, cast.Origin.Input);
             model.CancelInput(cast.Key);
             casts.Remove(seat);
         }
-        if (PrepareInput(game, transport, model, seat, action, target) is not { } input) return false;
+        if (PeerCombatInput.Prepare(game.World, transport, model, seat, action, target) is not { } input) return false;
         var key = (++sequence).ToString();
         var casting = action.Step == PlayerActionStep.CastStarted;
         if (!input.Press(model, key)) return false;
-        Plugin.Multiplayer?.ObservePeerRelease(model, key, action, input.Skill.ActionId);
+        Plugin.Multiplayer?.ObservePeerRelease(model, key, action, input.ReleaseAction);
         if (casting)
         {
-            casts[seat] = (action.Input, action.ActionId, key, game.World.DamageContext, game.Events.Elapsed + input.Skill.CastSeconds + 2f);
+            casts[seat] = (PeerCast.Start(game.World, action, input.Skill.CastSeconds), key);
             return true;
         }
         Finish(seat, action.Input);
@@ -164,10 +156,10 @@ internal sealed class RoomPlayerCombat : IDisposable
     private void AdvanceSeat(SimNetworkPuppet seat, CombatJobModelBridge model, float now, bool force)
     {
         if (casts.TryGetValue(seat, out var pending) && (seat.Dead || seat.ResurrectionActionLocked ||
-            pending.Context != game.World.DamageContext || now >= pending.Expires))
+            !pending.Origin.IsCurrent(game.World)))
         {
             casts.Remove(seat);
-            Finish(seat, pending.Input);
+            Finish(seat, pending.Origin.Input);
             model.CancelInput(pending.Key);
         }
         var elapsed = now - advancedAt[seat];
@@ -190,17 +182,18 @@ internal sealed class RoomPlayerCombat : IDisposable
     private void ReceiveResurrection(CombatConfirmedResurrection receipt) =>
         models.Values.SingleOrDefault(model => model.SourceActor == receipt.Target)?.ObserveResurrection(receipt);
 
-    private void ReceiveSageShieldBreak(CombatConfirmedShieldBreak receipt) =>
-        CombatJobModelBridge.RouteSageShieldBreak(models, receipt,
-            (seat, reason) => DiagnosticLog.Warn($"[RoomCombat] {seat.Role} shield feedback: {reason}"));
+    private void ReceiveShieldBreak(CombatConfirmedShieldBreak receipt) =>
+        CombatJobModelBridge.RouteShieldBreak(models, receipt,
+            (seat, reason) => DiagnosticLog.Warn($"[RoomCombat] {seat.Role} shield feedback: {reason}"),
+            model => model.Snapshot.GetProperty("time").GetDouble() + receipt.WorldTime - last);
 
     public void Dispose()
     {
-        transport.ShieldBroken -= ReceiveSageShieldBreak;
+        transport.ShieldBroken -= ReceiveShieldBreak;
         transport.ResurrectionConfirmed -= ReceiveResurrection;
-        if (game.World.PrepareEnemyDamageAbsorption == transport.PrepareEncounterShieldAbsorption)
+        if (ownsTransport && game.World.PrepareEnemyDamageAbsorption == transport.PrepareEncounterShieldAbsorption)
             game.World.PrepareEnemyDamageAbsorption = null;
-        transport.ClearExactShields();
+        if (ownsTransport) transport.ClearExactShields();
         foreach (var model in models.Values) model.Dispose();
         engine.Dispose();
     }

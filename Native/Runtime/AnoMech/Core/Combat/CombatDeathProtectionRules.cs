@@ -1,5 +1,5 @@
 #nullable enable
-using System;using System.Linq;using System.IO;using System.Text.Json;
+using System;using System.Collections.Generic;using System.Linq;using System.IO;using System.Text.Json;
 namespace AnoMech.Core.Combat;
 public sealed record CombatDeathProtectionRule(string Profile,string GameVersion,string SourceCommit,string Job,string ActionKey,uint ActionId,int MinimumLevel,string LivingResource,string WalkingResource,string RebirthResource,ushort LivingStatus,ushort WalkingStatus,ushort RebirthStatus,int RecoveryPotency,string HealingCredit,string Threshold,string RecoveryMultiplicity,string Source,string Mode="living-dead",bool AllowHostileBinding=false,ushort BoundStatus=0,bool CapHealthAtHalf=false)
 {
@@ -7,6 +7,9 @@ public sealed record CombatDeathProtectionRule(string Profile,string GameVersion
  private static readonly Lazy<CombatDeathProtectionRule> value=new(()=>Load("Moniqi.Combat.DeathProtection.json")),holmgang=new(()=>Load("Moniqi.Combat.Holmgang.json")),hallowed=new(()=>Load("Moniqi.Combat.HallowedGround.json")),superbolide=new(()=>Load("Moniqi.Combat.Superbolide.json"));
  public static CombatDeathProtectionRule Embedded=>value.Value;
  public static CombatDeathProtectionRule? ForJob(string job)=>job==Embedded.Job?Embedded:job==holmgang.Value.Job?holmgang.Value:job==hallowed.Value.Job?hallowed.Value:job=="GNB"?superbolide.Value:null;
+ internal static readonly IReadOnlyDictionary<ushort,CombatDeathProtectionRule> ByStatus =
+     new[] { Embedded, holmgang.Value, hallowed.Value, superbolide.Value }
+         .SelectMany(rule => rule.Statuses.Select(status => (status, rule))).ToDictionary(pair => pair.status, pair => pair.rule);
  public static CombatDeathProtectionRule? Find(string job,uint action,int level)=>ForJob(job) is{} rule&&rule.Matches(job,action,level)?rule:null;
  public ushort[] Statuses=>new[]{LivingStatus,WalkingStatus,RebirthStatus}.Where(s=>s!=0).Distinct().ToArray();
  public bool Matches(string job,uint action,int level)=>Job==job&&ActionId==action&&level>=MinimumLevel;

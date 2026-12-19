@@ -122,7 +122,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
     private static readonly FruPartyProfile.Input[] PandoraInputs = FruPartyProfile.Instance.Inputs(EdenPhase.Pandora)
         .Where(r => r.Action != 33218).ToArray();
 
-    private bool FreshUsurperPractice => encounter is FruEncounterScenario { StartingPhase: EdenPhase.Usurper or EdenPhase.Ice };
+    private bool FreshUsurperPractice => encounter is IFruCombatTimeline { StartingPhase: EdenPhase.Usurper or EdenPhase.Ice };
 
     private readonly PartyRole[] rotations = Enum.GetValues<PartyRole>();
     private readonly Dictionary<IReadOnlyList<FruPartyProfile.Input>, IReadOnlyList<FruPartyProfile.Input>> routedPlans = [];
@@ -255,7 +255,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
 
     private void TrySyncPlayerEncounterHealth(IBattleCharaProxy actor)
     {
-        if (encounter.LocalSeatOnly || phase == EdenPhase.Training || playerHealth != null || actor.Health == 0 || PlayerGear?.Hp is not { } hp || hp == actor.MaxHealth) return;
+        if (phase == EdenPhase.Training || playerHealth != null || actor.Health == 0 || PlayerGear?.Hp is not { } hp || hp == actor.MaxHealth) return;
         var original = actor.MaxHealth;
         if (actor.TrySetEdenPlayerMaxHealth(actor.EntityId, original, hp))
             playerHealth = (actor, actor.EntityId, original, hp);
@@ -279,7 +279,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         preparing = encounter.PartyPreparation;
         phase = encounter.CombatPhase;
         usurperOriginal = null;
-        entered = now;
+        entered = encounter is IFruCombatTimeline { LocalSeatOnly: true, PhaseStartedAt: { } started } ? started : now;
         BindRotations();
         hasNinjaRotation = world.Party.Get(Owner(PartyRole.MeleeDpsA)) is SimPartyNpc { ClassJob: 30 } or { Proxy.ClassJob: 30 };
         partyBurstWindows = preparing ? [] : FruPartyProfile.Instance.PartyBurstWindows(phase.Value, CombatInputs(),
@@ -343,7 +343,10 @@ internal sealed partial class FruPartyCombat : CombatParty100
 
     protected override void AfterFrame(float now)
     {
-        if (encounter.LocalSeatOnly && RequestPlayerInput == null)
+        var manualPeer = encounter.LocalSeatOnly && RequestPlayerInput == null;
+        if (!manualPeer) RefreshSwiftRaise();
+        base.AfterFrame(now);
+        if (manualPeer)
         {
             // Consume the schedule, never the player's resources, while manual.
             // A later takeover must not replay old openers or queued suggestions.
@@ -354,10 +357,8 @@ internal sealed partial class FruPartyCombat : CombatParty100
             skipInputsThrough = now;
             return;
         }
-        RefreshSwiftRaise();
-        if (!encounter.LocalSeatOnly) base.AfterFrame(now);
         if (phase == EdenPhase.Training) return;
-        if (preparing && encounter is FruEncounterScenario { CountdownRemaining: > 0 and <= 6 } && now >= nextOpeningSpell)
+        if (preparing && encounter is IFruCombatTimeline { CountdownRemaining: > 0 and <= 6 } && now >= nextOpeningSpell)
         {
             nextOpeningSpell = now + CombatAutomaticInput.PendingInputRetry;
             foreach (var (seat, actor) in world.Party.FilledSlots())
@@ -391,14 +392,14 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         if (!preparing && !triedDowntimeSoulsow && (phase == EdenPhase.Usurper && encounter.DamageTargets.Count == 0 &&
             inputs.Skip(cursor).TakeWhile(r => r.TimeMs < elapsedMs + 30000).Any(r => r.Action == 24387) ||
-            phase == EdenPhase.Oracle && encounter is FruEncounterScenario joint && joint.PreparingEntry(EdenPhase.Both)) &&
+            phase == EdenPhase.Oracle && encounter is IFruCombatTimeline { PreparingJoint: true }) &&
             world.Party.Get(Owner(PartyRole.MeleeDpsB)) is { Proxy.ClassJob: 39 } reaper && AutomaticPartyInput(reaper) && Model(reaper) is { Faulted: false } scythe &&
             scythe.Resource("SOULSOW") == 0)
         {
             triedDowntimeSoulsow = true;
             due.Add(new((int)elapsedMs, Owner(PartyRole.MeleeDpsB), 24387, -(int)Owner(PartyRole.MeleeDpsB) - 1, 0));
         }
-        if (phase == EdenPhase.Both && encounter is FruEncounterScenario { JointVictoryBeforeStun: true } &&
+        if (phase == EdenPhase.Both && encounter is IFruCombatTimeline { JointVictoryBeforeStun: true } &&
             now >= nextOpenGcd && world.Party.Get(Owner(PartyRole.RegenHealer)) is { Proxy.ClassJob: 24 } whiteMage && AutomaticPartyInput(whiteMage))
         {
             nextOpenGcd = now + .25f;
@@ -439,7 +440,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         // Junction follows the actual Veil kill. Even a full-health caster
         // can need the party barrier before the transition hit.
-        if (!queuedJunctionBarrier && encounter is FruEncounterScenario { PreparingJunction: true })
+        if (!queuedJunctionBarrier && encounter is IFruCombatTimeline { PreparingJunction: true })
         {
             due.Add(new((int)elapsedMs, Owner(PartyRole.CasterDps), 25857, -((int)Owner(PartyRole.CasterDps) + 1), 0));
             queuedJunctionBarrier = true;
@@ -516,7 +517,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             ? openTargets.FirstOrDefault(enemy => enemy.Casting.ActionId is 40128 or 40224 or 40300 or 40327)
             : phase == EdenPhase.Both ? openTargets.Where(enemy => enemy.Casting.ActionId is 40245 or 40305)
                 .OrderByDescending(enemy => enemy.Health).FirstOrDefault() : null;
-        if (phase == EdenPhase.Pandora && finalTarget == null && encounter is FruEncounterScenario { TimeUntilPandoraRelease: > 0 })
+        if (phase == EdenPhase.Pandora && finalTarget == null && encounter is IFruCombatTimeline { TimeUntilPandoraRelease: > 0 })
             finalTarget = openTargets.FirstOrDefault(enemy => enemy.BNpcBaseId == (uint)EdenActor.Pandora);
         bool checkOpenGcd = now >= nextOpenGcd && !preparing && finalTarget == null &&
             (phase is EdenPhase.Fatebreaker or EdenPhase.Usurper or EdenPhase.Oracle or EdenPhase.Pandora && openTargets.Count == 1 || phase == EdenPhase.Both && openTargets.Count > 0 || phase == EdenPhase.Ice &&
@@ -555,7 +556,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 break;
             }
         }
-        if (encounter is FruEncounterScenario { ActiveRays: { } ice } &&
+        if (encounter is IFruCombatTimeline { RaysPending: true } ice &&
             world.Party.Get(Owner(PartyRole.RegenHealer)) is { } rayHealer && AutomaticPartyInput(rayHealer) &&
             models.TryGetValue(rayHealer, out var rayModel) && !rayModel.Faulted && rayModel.SourceCanAct)
         {
@@ -678,7 +679,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             if (phase == EdenPhase.Usurper && !FreshUsurperPractice && input.TimeMs is >= 80000 and <= 100000 &&
                 IsTwoMinuteBurst(input.Action) && openTargets.Any(CombatAttackTarget.Available))
                 maxDelayMs = 15000;
-            if (phase == EdenPhase.Pandora && encounter is FruEncounterScenario { StartingPhase: not EdenPhase.Pandora } &&
+            if (phase == EdenPhase.Pandora && encounter is IFruCombatTimeline { StartingPhase: not EdenPhase.Pandora } &&
                 IsTwoMinuteBurst(input.Action)) maxDelayMs = 32000;
             // Fresh Pandora needs Dokumori's forty Ninki before its first Bunshin. Keep
             // later Bunshins long enough for the actual ninety-second recast to return.
@@ -828,7 +829,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                     !models.TryGetValue(actor, out var model) || model.Faulted) continue;
                 var upcoming = UpcomingInputs(inputs, seat, elapsedMs, 6000);
                 // A queued combo GCD leaves its weave free. Support and burst assignments still own their slots.
-                bool lastSoul = CombatReaperActionPolicy.CanSpendLastSoul(model, (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease);
+                bool lastSoul = CombatReaperActionPolicy.CanSpendLastSoul(model, (encounter as IFruCombatTimeline)?.TimeUntilPandoraRelease);
                 bool LeavesSoulWeave(FruPartyProfile.Input input) => input.Action is 24373 or 24374 or 24375 || lastSoul &&
                     input.Target == finalTarget.BNpcBaseId && input.MedicineItem == 0 && input.Action is not (4241 or 4243) &&
                     Natives.Data.Action(input.Action)?.ActionCategory is 2 or 3;
@@ -1079,7 +1080,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             // first while both can still fit, and spend Ideal Host before it is overwritten.
             bool latePandoraHarvestReady = phase == EdenPhase.Pandora && !idealHost &&
                 model.Resource("IMMORTAL_SACRIFICE") > 0 && model.Resource("BLOODSOWN_CIRCLE") == 0 &&
-                (elapsedMs >= 253000 || encounter is FruEncounterScenario { TimeUntilPandoraRelease: <= 20 });
+                (elapsedMs >= 253000 || encounter is IFruCombatTimeline { TimeUntilPandoraRelease: <= 20 });
             bool consecutiveCycles = finishing && !latePandoraHarvestReady && (idealHost || shroud >= 50 && upcoming.Any(r => r.Action == 24385));
             float reserveUntil = finishing ? elapsedMs + 16000 : float.PositiveInfinity;
             bool returnedJoint = phase == EdenPhase.Both && elapsedMs >= 148600;
@@ -1180,7 +1181,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         return CombatJobActionPolicy.Select(job, model, original, id => Metadata(actor, id), held: candidate =>
             candidate.DamagePotency <= 0 || candidate.Kind == "ability" && candidate.RecastSeconds > 35 &&
                 !(phase == EdenPhase.Usurper && enemy.Casting.ActionId == 40224 && !HoldUsurperBurst) &&
-                encounter is not FruEncounterScenario { TimeUntilPandoraRelease: > 0 } ||
+                encounter is not IFruCombatTimeline { TimeUntilPandoraRelease: > 0 } ||
             Metadata(actor, candidate.ActionId) is not { CanTargetHostile: true } row || row.EffectiveRange < gap || hold(candidate),
             actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true);
     }
@@ -1283,6 +1284,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
              world.Party.Get(-input.Target - 1) != held.Target)) return false;
         if (HoldUsurperBurst && !KeepUsurperAssignment(input)) return false;
         var member = world.Party.Get(input.Seat);
+        if (encounter.LocalSeatOnly && !ReferenceEquals(member, world.Party.Player)) return false;
         // Recorded openers and medicine must never consume a human peer's action lock.
         if (member is SimNetworkPuppet { BotDriven: false }) return false;
         if (input.Action == 16006 && member is SimPartyNpc && world.Party.DancePartnerSeat != -1)
@@ -1442,7 +1444,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 .MinBy(e => Vector3.DistanceSquared(npc.Position, e.Position))) is { } spellTarget &&
             transport.TryBind(spellTarget, out var spellToken) && spellToken != null)
         {
-            double? lifetime = encounter is FruEncounterScenario { TimeUntilPandoraRelease: { } release } ? release :
+            double? lifetime = encounter is IFruCombatTimeline { TimeUntilPandoraRelease: { } release } ? release :
                 spellTarget.EstimatedTargetableSeconds(world.DamageContext, now);
             if (encounter.TargetableFor(spellTarget) is { } untilHidden)
                 lifetime = Math.Min(untilHidden, lifetime ?? double.PositiveInfinity);
@@ -1491,7 +1493,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         // At the final bar a paid Enshroud can leave no time to consume Harvest's
         // Perfectio Occulta. Bloom Harvest on a free GCD before this last cycle.
         if (phase == EdenPhase.Pandora && Rotation(input.Seat) == PartyRole.MeleeDpsB &&
-            encounter is FruEncounterScenario { TimeUntilPandoraRelease: > 0 and < 22 } &&
+            encounter is IFruCombatTimeline { TimeUntilPandoraRelease: > 0 and < 22 } &&
             model.Resource("ENSHROUDED") == 0 && model.Resource("PERFECTIO_OCCULTA") == 0 &&
             model.Resource("PERFECTIO_PARATA") == 0 && model.Resource("IMMORTAL_SACRIFICE") > 0)
         {
@@ -1502,7 +1504,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         // Keep the recorded Soul Slice on the return and carry gauge through a fast kill.
         if (phase == EdenPhase.Both && now - entered >= 148.6f && Rotation(input.Seat) == PartyRole.MeleeDpsB && input.Action == 24394 &&
-            encounter is not FruEncounterScenario { NeedsJointEnrageBurst: true } &&
+            encounter is not IFruCombatTimeline { NeedsJointEnrageBurst: true } &&
             (encounter.DamageTargets.Sum(target => (long)target.Health) < 2_500_000 ||
              encounter.DamageTargets.All(target => target.Casting.ActionId is not (40245 or 40305)) &&
              CombatInputs().Skip(cursor).Any(next => next.Seat == input.Seat && next.Action == 24380))) return false;
@@ -1520,7 +1522,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (model.JobRotationProfile == CombatNinja90Rotation.Level100 && input.Action is 7402 or 36960 && model.Resource("NINKI") < 100)
         {
             var elapsedMs = (now - entered) * 1000;
-            if ((NinjaPlans.ReserveForBunshin(phase, elapsedMs) && encounter is not FruEncounterScenario { NeedsJointEnrageBurst: true }) ||
+            if ((NinjaPlans.ReserveForBunshin(phase, elapsedMs) && encounter is not IFruCombatTimeline { NeedsJointEnrageBurst: true }) ||
                 due.Any(other => other.Seat == input.Seat && other.Action == 16493)) return false;
             var plan = CombatInputs();
             bool earnsFive = false;
@@ -1630,7 +1632,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         // A simulated partner can generate less Esprit than the recorded Dancer. Use
         // Technical Finish's earned Tillana to fund the next spender on this GCD.
-        if (phase == EdenPhase.Pandora && encounter is FruEncounterScenario { StartingPhase: not EdenPhase.Pandora } &&
+        if (phase == EdenPhase.Pandora && encounter is IFruCombatTimeline { StartingPhase: not EdenPhase.Pandora } &&
             Rotation(input.Seat) == PartyRole.PhysRangedDps && input is { Target: (int)EdenActor.Pandora, Action: 36985 or 16005 } &&
             model.Resource("ESPRIT_GAUGE") < 50 && model.Actions(25790).Any(a => a.Ready))
             input = input with { Action = 25790 };
@@ -1648,7 +1650,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (phase == EdenPhase.Pandora && input.Target == (int)EdenActor.Pandora)
         {
             if (input.Action is 3617 or 3623 or 3632 && model.Resource("DELIRIUM") == 0 &&
-                model.Resource("BLOOD_GAUGE") >= (encounter is FruEncounterScenario { TimeUntilPandoraRelease: > 0 } ? 50 : 80) &&
+                model.Resource("BLOOD_GAUGE") >= (encounter is IFruCombatTimeline { TimeUntilPandoraRelease: > 0 } ? 50 : 80) &&
                 model.Actions(7392).Any(skill => skill.Ready)) input = input with { Action = 7392 };
         }
         if (input.Action is 15995 or 15996 && CombatJobActionPolicy.RecoverDancerAreaProc(model, input.Action) is { } filler &&
@@ -1727,7 +1729,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         // The original finishes its cast before the lethal helper. A moving or hardcasting
         // Scholar can still land Ruin II while the final Broil would arrive after release.
         if (phase == EdenPhase.Pandora && input.Action == 25865 && action.CastSeconds > 0 &&
-            encounter is FruEncounterScenario { TimeUntilPandoraRelease: { } remainingTime } &&
+            encounter is IFruCombatTimeline { TimeUntilPandoraRelease: { } remainingTime } &&
             remainingTime > .7f && remainingTime < action.CastSeconds + .45f &&
             model.Actions(17870).FirstOrDefault(a => a.Ready) is { } lastRuin)
         {
@@ -1817,7 +1819,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (model.JobRotationProfile == CombatReaperActionPolicy.Level100 && target is SimEnemy chosenEnemy &&
             action.Kind == "weaponskill" && input.Target > 0 && token != null &&
             CombatReaperActionPolicy.MarkWeaponskill(model, action.ActionId, token,
-                encounter is FruEncounterScenario { TimeUntilPandoraRelease: { } lethal } ? lethal :
+                encounter is IFruCombatTimeline { TimeUntilPandoraRelease: { } lethal } ? lethal :
                 chosenEnemy.EstimatedTargetableSeconds(world.DamageContext, now)) is { } mark &&
             Metadata(npc, mark.ActionId) is { } markRow && CombatAttackTarget.InRange(npc, chosenEnemy, markRow.EffectiveRange))
         {

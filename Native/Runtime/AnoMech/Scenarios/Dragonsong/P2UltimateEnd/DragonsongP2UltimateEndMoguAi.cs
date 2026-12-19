@@ -182,7 +182,7 @@ public sealed class DragonsongP2UltimateEndMoguAi : IScenarioAi<DragonsongP2Ulti
     }
 
     private bool Driven(SimCharacter member) => member.IsAlive() && world.Party.IsBotDriven(member)
-        && member is not SimPartyNpc { AiEnabled: false };
+        && member is not SimPartyNpc { NavigationEnabled: false };
     private static Vector3 Forward(float rotation) => new(MathF.Sin(rotation), 0, MathF.Cos(rotation));
     private static Vector3 Flat(Vector3 position) => new(position.X, 0, position.Z);
 }

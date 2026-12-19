@@ -273,7 +273,7 @@ internal sealed partial class FruPartyCombat
                 target.EstimatedTargetableSeconds(world.DamageContext, world.Events.Elapsed));
         double? blastburnIn = null, killIn = null;
         bool nastrondReady = false;
-        if (encounter is FruEncounterScenario { CombatPhase: EdenPhase.Fatebreaker } opening && untilHidden == null &&
+        if (encounter is IFruCombatTimeline { CombatPhase: EdenPhase.Fatebreaker } opening && untilHidden == null &&
             target.BNpcBaseId == (uint)EdenActor.Fatebreaker && world.Party.Player is { } player)
         {
             blastburnIn = player.IsForcedMoving ? 0 : opening.TimeUntilTowerBlastburn;
@@ -284,7 +284,7 @@ internal sealed partial class FruPartyCombat
                 FruDragoonPlayer.DistanceToHitbox(player, target) <= 15;
         }
         // Pandora's own cast ends early. Only the helper's release closes the damage window.
-        double? enrageIn = currentPhase == EdenPhase.Pandora ? (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease :
+        double? enrageIn = currentPhase == EdenPhase.Pandora ? (encounter as IFruCombatTimeline)?.TimeUntilPandoraRelease :
             target.Casting.ActionId is 40128 or 40224 ? target.Casting.Total * (1 - target.Casting.Progress) : null;
         return FruDragoonPlayer.Window(currentPhase, HoldUsurperBurst, untilHidden, enrageIn,
             blastburnIn, killIn, nastrondReady, reserveForPandora: currentPhase == EdenPhase.Both && ReserveForPandora);
@@ -307,7 +307,7 @@ internal sealed partial class FruPartyCombat
     internal bool PlayerBurstWindowOpen(uint action, double recast, double duration, double recovery) =>
         SeatBurstWindowOpen(world.Party.Player?.Role ?? PartyRole.MeleeDpsA, action, recast, duration, recovery);
 
-    internal bool PreparingCountdown => preparing && encounter is FruEncounterScenario { StartingPhase: EdenPhase.Fatebreaker, CountdownRemaining: > 0 and <= 1.6f };
+    internal bool PreparingCountdown => preparing && encounter is IFruCombatTimeline { StartingPhase: EdenPhase.Fatebreaker, CountdownRemaining: > 0 and <= 1.6f };
 
     internal bool SeatBurstWindowOpen(PartyRole seat, uint action, double recast, double duration, double recovery)
     {
@@ -370,7 +370,7 @@ internal sealed partial class FruPartyCombat
         if (enemy == null || !CombatAttackTarget.Available(enemy) ||
             !encounter.CanApplyPartyDamage(world, player, enemy, FruDragoonPlayer.Weapon.ActionId, world.DamageContext)) return true;
         if (DragoonSwingElapsed is not { } elapsed ||
-            !PandoraSwing.YieldOnce(elapsed, (encounter as FruEncounterScenario)?.TimeUntilPandoraRelease)) return false;
+            !PandoraSwing.YieldOnce(elapsed, (encounter as IFruCombatTimeline)?.TimeUntilPandoraRelease)) return false;
         return phase == EdenPhase.Pandora || enemy.Casting.ActionId is not (40128 or 40224 or 40300) &&
             ReferenceEquals(enemy, DragoonTarget(player)) &&
             FruDragoonPlayer.CanYieldEarlySwing(encounter.CombatPhase, (EdenActor)enemy.BNpcBaseId, enemy.Health,

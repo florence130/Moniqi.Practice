@@ -18,8 +18,7 @@ public sealed partial class ClientCombatRuntime
 {
     private readonly Queue<(string Step, bool PreparationGcd, CombatPlannedNativeInput Input)> playerP1SupportInputs = [];
     private int playerP1SupportGeneration;
-    private bool PlayerOwnsP1Support => PlayerAiEnabled && DragonsongFight && DragonsongPlayerReady &&
-        ConfirmedPracticeProfile is { Level: 90 } profile && profile.JobId == playerModelJob &&
+    private bool PlayerOwnsP1Support => PlayerPlanReady &&
         game.LastRun is { Ended: false } && ReferenceEquals(owner, game.LastRun) &&
         ReferenceEquals(playerModelActor, game.Player) && playerModelActor is { Dead: false, ActionsLocked: false, Proxy.Exists: true } &&
         Fight.Of(game.World) is { SourceOwnsActions: true, SourceOwnsP1Support: true } fight &&
@@ -103,6 +102,19 @@ public sealed partial class ClientCombatRuntime
             }
             if (recipient == null || ActionActorSnapshot.Capture(player) is not { } sourceLife ||
                 ActionActorSnapshot.Capture(recipient) is not { } targetLife || !transport.TryBind(recipient, out _)) continue;
+            if (ModelAiInput)
+            {
+                var held = fight.ReserveP1Support(game.World, entry, () => targetLife.IsCurrent, recipient);
+                if (held == null) continue;
+                result = SubmitModelAiAction(entry.InputAction, recipient, action.CastSeconds, ground);
+                var request = result is { } issued ? playerSourceInputs.GetValueOrDefault(issued.After).Sequence : null;
+                fight.ResolveP1Support(game.World, held, request != null,
+                    () => request != null && model.HasConfirmedPlannedInput(request),
+                    () => !sourceLife.IsCurrent || !targetLife.IsCurrent || model.Faulted,
+                    () => request != null && playerModelCommitted.Contains(request));
+                if (request != null) return true;
+                continue;
+            }
             var manager = ActionManager.Instance();
             var local = (FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
             if (manager == null || local == null || ActionManager.Addresses.GetActionStatus.Value == 0) continue;

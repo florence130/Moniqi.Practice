@@ -17,7 +17,7 @@ internal sealed partial class FruPartyCombat
     {
         // Give the recorded P1 request one full GCD first. A cancelled cast must still
         // pay the normal MP, cast and GCD on retry. Direct entries skip that recording.
-        if (encounter is FruEncounterScenario entry && entry.StartingPhase == phase &&
+        if (encounter is IFruCombatTimeline entry && entry.StartingPhase == phase &&
             now >= nextEosRequest && model.MissingPersistentPetSpell() is { ActionId: 17215 } &&
             (phase != EdenPhase.Fatebreaker || !preparing || now - entered >= 3.7f && scholar.ReadyForStationaryCast(now, 1.5f)) &&
             TryInput(new(0, Owner(PartyRole.ShieldHealer), 17215, -(int)Owner(PartyRole.ShieldHealer) - 1, 0), now))

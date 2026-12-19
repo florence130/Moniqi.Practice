@@ -4,7 +4,9 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using AnoMech.Core;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -41,6 +43,8 @@ public sealed partial class MultiplayerManager
     private Task? pendingSelfPoseSend;
     private SelfPoseMessage? lastSelfPose;
     private long lastSelfPoseMs;
+    private long sentPoseFrame;
+    private readonly Dictionary<Guid, long> receivedPoseFrames = [];
 
     private uint LocalSwingTarget(SimPlayer player)
     {
@@ -56,7 +60,7 @@ public sealed partial class MultiplayerManager
 
     private void SendSelfPose()
     {
-        if (liveSeatAi && !OwnAiConfirmed || DelegatedSeat(MyPeerId) && manualSteering <= 0) return;
+        if (liveSeatAi && !OwnAiConfirmed || DelegatedSeat(MyPeerId) && !PeerOwnsLocalCombat && manualSteering <= 0) return;
         if (pendingSelfPoseSend is not (null or { IsCompleted: true })) return;
         var player = Plugin.Game.World.Party.Player;
         if (player == null) return;
@@ -66,16 +70,17 @@ public sealed partial class MultiplayerManager
             combat ? (peerNatives?.LocalOwnsCombat == true ? 0u : LocalSwingTarget(player)) : 0)
         {
             SteeringManually = manualSteering > 0, SeatRevision = ownSeatRevision,
+            Life = localSeatReserved ? player.LifeRevision : 0,
         };
         if (pose == lastSelfPose && NowMs - lastSelfPoseMs < PoseRefreshMs) return;
         lastSelfPose = pose;
         lastSelfPoseMs = NowMs;
-        pendingSelfPoseSend = Send(pose);
+        pendingSelfPoseSend = Send(combat && PeerOwnsLocalCombat ? pose with { Frame = ++sentPoseFrame } : pose);
     }
 
     public void ReportAppliedEnemyStatus(IReadOnlyList<SimEnemy> enemies, ushort statusId, float duration, ushort param)
     {
-        if (IsHost || DelegatedSeat(MyPeerId) || relay is not { IsConnected: true } || replay is null || enemies.Count == 0) return;
+        if (IsHost || PeerOwnsLocalCombat || DelegatedSeat(MyPeerId) || relay is not { IsConnected: true } || replay is null || enemies.Count == 0) return;
         var hostIds = enemies.Select(replay.HostActorOf).Where(id => id != PacketActor.None).ToList();
         if (hostIds.Count == 0) return;
         DiagnosticLog.Info($"[Multiplayer] Peer: reporting applied status {statusId} on the host's enemies [{string.Join(",", hostIds.Select(id => $"0x{id:X}"))}].");
@@ -84,9 +89,14 @@ public sealed partial class MultiplayerManager
 
     public void ReportAppliedRoleStatus(IReadOnlyList<PartyRole> roles, ushort statusId, float duration, ushort param)
     {
-        if (IsHost || DelegatedSeat(MyPeerId) || relay is not { IsConnected: true } || roles.Count == 0) return;
+        if (IsHost || (PeerOwnsLocalCombat ? statusId != Core.UserActions.SprintHandler.SprintStatusId : DelegatedSeat(MyPeerId)) ||
+            relay is not { IsConnected: true } || roles.Count == 0) return;
         DiagnosticLog.Info($"[Multiplayer] Peer: reporting applied status {statusId} on roles [{string.Join(",", roles)}] to host.");
-        _ = Send(new PeerAppliedRoleStatusMessage(MyPeerId, roles.ToList(), statusId, duration, param));
+        _ = Send(new PeerAppliedRoleStatusMessage(MyPeerId, roles.ToList(), statusId, duration, param)
+        {
+            Pull = Session.PullId,
+            Life = Plugin.Game.Player?.LifeRevision ?? 0,
+        });
     }
 
     // ---- Host: applying a peer's reported pose to their puppet -------------
@@ -100,7 +110,15 @@ public sealed partial class MultiplayerManager
             return;
         }
         if (!NetGuard.TryPosition(msg.X, msg.Y, msg.Z, out var pose)) return;
-        if (UsesLiveSeat(msg.PeerId) && Plugin.Game.World.Party.Get(role) is SimPartyNpc bot)
+        if (OwnerCombat(msg.PeerId))
+        {
+            if (!running || !hostScenarioStarted || msg.Pull != Session.PullId ||
+                msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) ||
+                Plugin.Game.World.Party.Get(role)?.LifeRevision != msg.Life ||
+                msg.Frame <= receivedPoseFrames.GetValueOrDefault(msg.PeerId)) return;
+            receivedPoseFrames[msg.PeerId] = msg.Frame;
+        }
+        if ((UsesLiveSeat(msg.PeerId) || OwnerCombat(msg.PeerId)) && Plugin.Game.World.Party.Get(role) is SimPartyNpc bot)
         {
             if (!running || !hostScenarioStarted || msg.Pull != Session.PullId || msg.Pull == Guid.Empty ||
                 msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) || !bot.IsAlive()) return;
@@ -108,13 +126,16 @@ public sealed partial class MultiplayerManager
             {
                 if (!msg.SteeringManually) return;
             }
-            else manualTargets[role] = (!bot.ResurrectionActionLocked && PacketActor.IsSpawned(msg.AutoTarget) ? msg.AutoTarget : 0, NowMs);
+            else if (!OwnerCombat(msg.PeerId))
+                manualTargets[role] = (!bot.ResurrectionActionLocked && PacketActor.IsSpawned(msg.AutoTarget) ? msg.AutoTarget : 0, NowMs);
             if (!bot.IsForcedMoving && !ForcedSeatFollow(role) && !bot.MovementLocked && !bot.ActorControl.Confused && !Plugin.Game.Paused)
                 bot.SetPosition(new Placement(pose, NetGuard.Rotation(msg.Rotation)));
             return;
         }
         if (Plugin.Game.World.Party.Get(role) is SimNetworkPuppet puppet)
         {
+            if (OwnerCombat(msg.PeerId) && (!running || !hostScenarioStarted || msg.Pull != Session.PullId ||
+                msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) || !puppet.IsAlive())) return;
             puppet.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping);
             if (hostScenarioStarted && msg.Pull == Session.PullId && msg.Pull != Guid.Empty && !OwnerCombat(msg.PeerId))
             {
@@ -189,6 +210,7 @@ public sealed partial class MultiplayerManager
         peerNatives ??= PeerNatives.Install();
         // The native hooks span the stay, but the local seat can change between pulls.
         replay?.Clear();
+        peerNatives.LocalPlayer.ResetPullStatuses();
         replay = new PacketReplay(peerNatives, Plugin.Game.World, myRole);
         replay.Copied += (local, host) => ActorReplayed?.Invoke(local, host);
         earlyPackets.Clear();
@@ -247,6 +269,7 @@ public sealed partial class MultiplayerManager
         if (IsHost || peerRunStarted || clock is null) return;
         if (!running || !peerEnteredInstance || peerRunParams is not { } p) return;
         peerBriefings.Begin(clock.RunId, MyClaimedRole);
+        localSeatReserved = PeerCombatRuntime != null && currentRoomRun is RoomDragonsongCombatRun or ICombatEncounter100;
         peerRunStarted = true;
         peerRunStartPending = true;
         var receivedAt = Time.GetTimestamp();
@@ -344,21 +367,32 @@ public sealed partial class MultiplayerManager
         if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
     }
 
-    private sealed record SeatWalk(Guid Pull, SimPlayer Owner, Vector3 Position, Vector3 Velocity);
+    private sealed record SeatWalk(Guid Pull, SimPlayer Owner, Vector3 Position, Vector3 Velocity, SeatNavigation? Assignment);
     private SeatWalk? seatWalk;
+    private SeatNavigation? activeAssignment;
+    private long receivedRolesFrame;
     private float seatWalkAge;
     private bool steeringSeat;
+    private float? acceptedSprintRequest;
+    private float nextSprintAttempt;
 
     private void StopSeatInput()
     {
+        if (activeAssignment != null && seatWalk?.Owner is { } owner)
+        {
+            owner.PlannedDepartureAt = null;
+            owner.StopMoving();
+            owner.ClearAiFacing();
+        }
+        activeAssignment = null;
         if (steeringSeat) Natives.PlayerInput.Steer(null, 0f);
         steeringSeat = false;
     }
 
     private void ClearSeatWalk()
     {
-        seatWalk = null;
         StopSeatInput();
+        seatWalk = null;
     }
 
     private void TickSeatWalk(float deltaSeconds)
@@ -378,23 +412,77 @@ public sealed partial class MultiplayerManager
             StopSeatInput();
             return;
         }
+        if (localSeatReserved)
+        {
+            if (!PeerOwnsLocalCombat || !DebugBotControl.Enabled || order.Assignment is not { } goal || goal.Life != player.LifeRevision)
+            {
+                StopSeatInput();
+                return;
+            }
+            var now = game.World.Events.Elapsed;
+            if (goal.SprintAt is { } sprint && now - sprint is >= -.25f and <= 1f &&
+                acceptedSprintRequest != sprint && now >= nextSprintAttempt)
+            {
+                nextSprintAttempt = now + .1f;
+                if (player.HasStatus(50) || PeerCombatRuntime?.TryPeerNavigationSprint() == true)
+                    acceptedSprintRequest = sprint;
+            }
+            if (activeAssignment == goal) return;
+            if (activeAssignment?.FacingWindow != null && goal.FacingWindow == null) player.ClearAiFacing();
+            activeAssignment = goal;
+            player.LimitSprintSpeed = true;
+            player.PlannedDepartureAt = goal.Departure is { } at && float.IsFinite(at) ? at : null;
+            if (goal.FacingWindow is { } hold && float.IsFinite(hold.At) && float.IsFinite(hold.Until) &&
+                hold.Until > now && hold.Until > hold.At && hold.Until - now <= 60f)
+                player.PrepareAiFacing(NetGuard.Rotation(hold.Rotation), Math.Max(0, hold.At - now),
+                    hold.Until - Math.Max(now, hold.At));
+            var facing = goal.Facing is { } angle && float.IsFinite(angle) ? NetGuard.Rotation(angle) : (float?)null;
+            if (NetGuard.TryPosition(goal.X, goal.Y, goal.Z) is { } point && goal.Speed is > 0 and <= 15)
+            {
+                var speed = Math.Min(goal.Speed, AiManager.SprintSpeed);
+                if (facing != null) player.MoveTo(point, speed, facing);
+                else player.MovePreciselyTo(point, speed, NetGuard.Clamp(goal.Tolerance, .01f, .4f));
+                if (goal.CastDeadline is { } deadline && float.IsFinite(deadline) && deadline > now)
+                {
+                    player.CastMoveDeadline = deadline;
+                    player.CastMoveSpeed = player.FindStatus(50)?.RemainingTime >= deadline - now
+                        ? speed : Math.Min(speed, AiManager.RunSpeed);
+                    var remaining = game.World.Party.CastRemainingForNavigation(player);
+                    if (remaining > 0) player.TryPauseNavigationForCast(now, remaining);
+                }
+            }
+            else
+            {
+                player.StopMoving();
+                if (facing.HasValue) player.TurnTo(facing.Value);
+            }
+            return;
+        }
         // Run locally, looking at most one short network interval ahead. A stop packet
         // immediately removes that lead. Never pull back to an extrapolated stale point.
-        var goal = order.Position + order.Velocity * Math.Min(.18f, seatWalkAge + .06f);
-        var delta = goal - player.Position;
+        var projectedPosition = order.Position + order.Velocity * Math.Min(.18f, seatWalkAge + .06f);
+        var delta = projectedPosition - player.Position;
         if (delta.X * delta.X + delta.Z * delta.Z <= .0064f)
         {
             StopSeatInput();
             return;
         }
-        Natives.PlayerInput.SteerTo(game.World.Coordinates.ToGlobal(goal), 6f, .05f);
+        Natives.PlayerInput.SteerTo(game.World.Coordinates.ToGlobal(projectedPosition), 6f, .05f);
         steeringSeat = true;
     }
 
     // Claimed seats follow the host. Only an opted-in owner follows their own current pull.
     private void OnRolesSnapshotReceived(RolesSnapshotMessage snap)
     {
-        if (!PeerInRun) return;
+        if (!PeerInRun || snap.Pull != Guid.Empty && snap.Pull != Session.PullId ||
+            snap.Frame > 0 && snap.Frame <= receivedRolesFrame) return;
+        if (snap.Frame > 0) receivedRolesFrame = snap.Frame;
+        if (snap.Dragonsong is { } plan && currentRoomRun is RoomDragonsongCombatRun && PeerCombatRuntime != null &&
+            peerRunStarted && snap.Pull != Guid.Empty && snap.Pull == Session.PullId && replay is { } actors)
+        {
+            Scenarios.Dragonsong.DragonsongFight.FollowRoomPlan(Plugin.Game.World, plan, hostId =>
+                actors.MirrorOfHost(hostId) is SimEnemy { IsActive: true } enemy ? enemy : null);
+        }
         foreach (var r in NetGuard.Cap(snap.Roles, Enum.GetValues<PartyRole>().Length))
         {
             if (!NetGuard.TryPosition(r.X, r.Y, r.Z, out var position)) continue;
@@ -405,7 +493,7 @@ public sealed partial class MultiplayerManager
                     snap.Pull != Guid.Empty && snap.Pull == Session.PullId && OwnMember(r.Role, "AI") is SimPlayer player)
                 {
                     var velocity = NetGuard.Velocity(r.VX, r.VZ);
-                    seatWalk = new(snap.Pull, player, position, velocity.LengthSquared() <= 100 ? velocity : default);
+                    seatWalk = new(snap.Pull, player, position, velocity.LengthSquared() <= 100 ? velocity : default, r.Navigation);
                     seatWalkAge = 0;
                 }
             }

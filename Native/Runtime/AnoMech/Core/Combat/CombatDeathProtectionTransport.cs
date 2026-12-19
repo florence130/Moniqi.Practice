@@ -35,6 +35,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
   try{
   foreach(var sid in rule.Statuses)RemovePeriodicStatus(owner,owner,sid);
   if(!AddPeriodicStatus(owner,owner,state.StatusId,(float)state.Remaining))throw new InvalidOperationException("Original death status could not attach");
+  periodicStatuses[(owner,owner,state.StatusId)].ProtectionLease = binding.Lease.LeaseId;
   if(rule.CapHealthAtHalf && superbolideCosts.Add(binding.Lease)) Get(owner).Actor.ApplySuperbolideCost();
   FlushDeathProtectionStatus(owner,state.StatusId);
   }catch(Exception error){FailDeathBinding(owner,binding,error.Message);throw;}
@@ -87,7 +88,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
   if(!Ready||result.State!="applied"||result.ExecutionId==Guid.Empty||result.NominalAmount<result.AppliedDelta||result.HealthBefore>result.HealthAfter||result.HealthAfter-result.HealthBefore!=result.AppliedDelta||result.GlobalSequence==0&&!result.ResponseEmissionStarted&&result.ParentGlobalSequence==0||confirmedHealing.Count>=16384||!TryRead(source,out _,out _)||!TryRead(target,out var recipient,out _)||recipient is not{Alive:true,Hostile:false}||recipient.Health!=result.HealthAfter)throw new InvalidOperationException("Healing feedback requires final owned native HP readback and a real direct/periodic/derived receipt");
   var receipt=new CombatConfirmedHealing(Guid.NewGuid(),result.ExecutionId,source,target,result.ActionId,result.GlobalSequence,result.ParentGlobalSequence,result.NominalAmount,result.AppliedDelta,result.HealthBefore,result.HealthAfter,world.Events.Elapsed,result.FormulaRevision==CombatAbsoluteHealingRules.Profile&&result.CalculationSteps?.TryGetValue("applicationMaxHealth",out var requested)==true?checked((uint)requested):0);confirmedHealing.Add(key,receipt);
   // Only Walking Dead can credit a heal. Its native status can expire before the next source advance.
-  if (deathBindings.TryGetValue(target, out var binding) && binding.State() is { Phase: "walking", Remaining: > 0 })
+  if (ForwardRoomDeathExpiry == null && deathBindings.TryGetValue(target, out var binding) && binding.State() is { Phase: "walking", Remaining: > 0 })
   {
    CheckDeathStatus(target,binding);
    try { binding.Healing(receipt); } catch(Exception error) { FailDeathBinding(target,binding,error.Message); throw; }
@@ -117,5 +118,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDeathProtectionTran
  {if(!deathBindings.TryGetValue(owner,out var binding)||binding.Instance!=instance||binding.State().Phase!="failed")throw new InvalidOperationException("Death expiry does not own its failed original source instance");var actor=Get(owner).Actor;
   var walking=CombatDeathProtectionRule.Embedded.WalkingStatus;
   if(!periodicStatuses.TryGetValue((owner,owner,walking),out var tracked)||!tracked.IsActive&&tracked.LastLossReason!=AnoMech.Core.Game.StatusLossReason.Expired){FailDeathBinding(owner,binding,"Walking expiry lost its actually owned status lifecycle");throw new InvalidOperationException("Walking expiry preserves unknown removed status context");}
-  RetireDeathProtection(owner,instance);if(actor.Proxy is{Exists:true} proxy&&proxy.Health>0&&!actor.Dead)actor.ApplyDamage(proxy.Health,CombatDeathProtectionRule.Embedded.ActionId,"Walking Dead expired without its reviewed recovery threshold");}
+  RetireDeathProtection(owner,instance);
+  if (ForwardRoomDeathExpiry is { } report) report(binding.Lease);
+  else if(actor.Proxy is{Exists:true} proxy&&proxy.Health>0&&!actor.Dead)actor.ApplyDamage(proxy.Health,CombatDeathProtectionRule.Embedded.ActionId,"Walking Dead expired without its reviewed recovery threshold");}
 }

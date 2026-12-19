@@ -21,18 +21,19 @@ public sealed partial class CombatJobModelBridge
     public event Action<CombatJobConfirmedAction>? ActionConfirmed;
     public int ObservedPartyActions{get;private set;}
     public string? PartyResourceReason{get;private set;}
-    private void PublishConfirmedAction(JsonElement potency,CombatResolutionResult receipt,bool healing,bool periodic)
+    private CombatJobConfirmedAction? PublishConfirmedAction(JsonElement potency,CombatResolutionResult receipt,bool healing,bool periodic)
     {
         if(periodic||receipt.State!="applied"||receipt.NominalAmount==0||receipt.GlobalSequence==0||
             !potency.TryGetProperty("originSequence",out var origin)||origin.ValueKind!=JsonValueKind.String||origin.GetString() is not{} sequence||
             !inputKinds.TryGetValue(sequence,out var kind)||!inputActions.TryGetValue(sequence,out var inputAction)||
-            potency.GetProperty("skill").GetString()!=inputAction||!publishedActions.Add(sequence))return;
+            potency.GetProperty("skill").GetString()!=inputAction||!publishedActions.Add(sequence))return null;
         var confirmation=potency.GetProperty("snapshotTime").GetDouble();
         var application=potency.GetProperty("applicationTime").GetDouble();
         var action=new CombatJobConfirmedAction(receipt.ExecutionId,source,sequence,receipt.ActionId,kind,
             CombatJobCatalog.Jobs.Single(j=>j.Key==job).JobId,confirmation,application,snapshot.GetProperty("time").GetDouble(),
             receipt.GlobalSequence,!healing,healing);
         ActionConfirmed?.Invoke(action);
+        return action;
     }
     public IReadOnlyList<CombatJobPartyResourceGrant> ConfirmedPartyResourceGrants()
     {

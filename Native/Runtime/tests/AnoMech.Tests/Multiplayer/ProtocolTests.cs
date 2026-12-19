@@ -11,7 +11,8 @@ public class ProtocolTests
 {
     // The peer types a relay passes from peers to the host; the rest are the host's alone.
     private static readonly string[] PeerTypes = ["hello", "claim", "release", "pose", "pong", "startCheckResponse", "startAbort", "entered",
-        "sessionEnded", "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost", "acted", "seatChoices"];
+        "sessionEnded", "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost",
+        "acted", "peerCombatResult", "peerCombatOwnership", "peerStatusResult", "seatChoices"];
 
     // Host messages are only typed by RelayWire; the rest falls to deserialization.
     [Test]
@@ -38,12 +39,14 @@ public class ProtocolTests
     {
         var id = RelayWire.PeerId(RelayWire.NewSecret());
         var forms = typeof(MpMessage).GetCustomAttributes<JsonDerivedTypeAttribute>().Select(a => a.DerivedType).ToArray();
+        Assert.That(RelayWire.PeerMessageTypes, Is.EquivalentTo(PeerTypes));
         var peerForms = 0;
         foreach (var form in forms)
         {
             var bytes = JsonSerializer.SerializeToUtf8Bytes(Sample<MpMessage>(form, id));
             var type = RelayWire.Validate(bytes, true, id);
             Assert.That(Receive(bytes, true, id), Is.TypeOf(form), $"{type} round-trips from the host");
+            Assert.That(typeof(IPeerMessage).IsAssignableFrom(form), Is.EqualTo(PeerTypes.Contains(type)), type);
             if (!PeerTypes.Contains(type))
             {
                 Rejects(() => RelayWire.Validate(bytes, false, id), $"{type} refused from a peer");

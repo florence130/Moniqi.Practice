@@ -30,8 +30,8 @@ public sealed partial class CombatJobModelBridge
     private SaltBurst CaptureSaltBurst()
     {
         if (saltPlacement is not { } field || !confirmedInputs.Contains(field.Sequence) ||
-            InputContextCurrent?.Invoke(field.Sequence) == false || Resource("SALTED_EARTH") == 0 ||
-            NativeMetadata(25756) is not { EffectRange: > 0 } helper) return new(default, []);
+            !IsInputCurrent(field.Sequence) || Resource("SALTED_EARTH") == 0 ||
+            NativeMetadata(CombatJobNativeData.SaltHelperActionId) is not { EffectRange: > 0 } helper) return new(default, []);
         var targets = new Dictionary<int, CombatActorToken>();
         foreach (var target in FieldEnemiesAt(field.Centre, helper.EffectRange).ToArray())
         {

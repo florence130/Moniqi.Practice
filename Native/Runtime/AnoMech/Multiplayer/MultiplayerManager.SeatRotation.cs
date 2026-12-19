@@ -229,7 +229,7 @@ public sealed partial class MultiplayerManager
     {
         if (!IsHost || !Session.Started || !SupportsSeatAi(currentRoomRun) || Session.PullId == Guid.Empty ||
             actor is not (SimPartyNpc or SimNetworkPuppet) || actor is not ISimPartyMember member ||
-            !Session.ClaimedBy.TryGetValue(member.Role, out var owner) || owner == MyPeerId ||
+            !Session.ClaimedBy.TryGetValue(member.Role, out var owner) || owner == MyPeerId || OwnerCombat(owner) ||
             (actor is SimPartyNpc) != (UsesLiveSeat(owner) || DelegatedSeat(owner))) return engine.Dispatch;
         var feed = feeds[member.Role] = new(owner, Session.PullId, id);
         return request => feed.Dispatch(engine, request);
@@ -247,7 +247,7 @@ public sealed partial class MultiplayerManager
 
     private void ReceiveSeatInputs(SeatInputsMessage batch)
     {
-        if (!running || !Session.Started || !SupportsSeatAi(currentRoomRun) || batch.Pull != Session.PullId ||
+        if (localSeatReserved || PeerOwnsLocalCombat || !running || !Session.Started || !SupportsSeatAi(currentRoomRun) || batch.Pull != Session.PullId ||
             batch.Owner != MyPeerId || MyClaimedRole == null) return;
         if (localRotation.RequestGap(batch, NowMs))
         {

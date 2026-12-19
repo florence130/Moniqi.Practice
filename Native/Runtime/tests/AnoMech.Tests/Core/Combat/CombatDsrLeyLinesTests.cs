@@ -300,6 +300,19 @@ public sealed partial class CombatDsrLeyLinesTests
         Assert.Throws<InvalidOperationException>(() => model.Press("LEY_LINES", "bad", [source], true, true, [source], groundPosition: point));
         Assert.That(model.Snapshot.GetProperty("cooldowns").GetRawText(), Is.EqualTo(cooldown)); Assert.That(Releases, Is.Zero);
     }
+
+    [Test]
+    public void GroundReadbackAloneCannotAuthorizeAnOffCentreFirstPress()
+    {
+        var model = Model(local: true);
+        ground.Point += Vector3.UnitX;
+        var cooldown = model.Snapshot.GetProperty("cooldowns").GetRawText();
+        Assert.Throws<InvalidOperationException>(() => model.Press("LEY_LINES", "bad", [source], true, true,
+            [source], nativeSequence: ground.Sequence, groundPosition: ground.Point));
+        Assert.That(model.Snapshot.GetProperty("cooldowns").GetRawText(), Is.EqualTo(cooldown));
+        Assert.That(Releases, Is.Zero);
+    }
+
     [TestCase(70)] [TestCase(80)] [TestCase(100)] public void SelectedContractRejectsOtherLevels(int level)
         => Assert.Throws<InvalidOperationException>(() => Model(level: level));
     [Test] public void SelectedContractRejectsWrongJobProfileAndMissingNumericSource()

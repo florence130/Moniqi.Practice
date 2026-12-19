@@ -172,7 +172,7 @@ public sealed partial class DragonsongFight
     private bool P1Enabled(SimWorld world) => SourceOwnsP1Support && SourceOwnsActions && phase=="P1" && ReferenceEquals(Of(world),this);
     private static uint P1Job(SimCharacter actor) => actor is SimPartyNpc bot ? bot.ClassJob : (uint?)(actor.Proxy?.ClassJob)??0;
     private bool P1Eligible(SimWorld world, ActionActorSnapshot? owner) => owner is {IsCurrent:true} &&
-        world.Party.AllMembers().Contains(owner.Actor) && (owner.Actor is SimPartyNpc bot && bot.AiEnabled && world.Party.IsBotDriven(bot) ||
+        world.Party.AllMembers().Contains(owner.Actor) && (AutomaticTeammate(world, owner.Actor) ||
         p1SupportPlayer is {IsCurrent:true} player && ReferenceEquals(owner.Actor,player.Actor) && owner.LifeRevision==player.LifeRevision);
     internal void SetP1PlayerSupportOwner(SimWorld world, SimPlayer? player)
     {

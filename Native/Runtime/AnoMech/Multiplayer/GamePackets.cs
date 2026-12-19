@@ -119,7 +119,13 @@ public sealed record ControlPacket(uint Actor, uint Category, uint[] Args, int A
 
 public sealed record ControlTargetPacket(uint Actor, uint Category, uint Target, uint[] Args, int ArgIndex = -1, uint ArgActor = 0) : GamePacket;
 
-public sealed record StatusListPacket(uint Actor, List<StatusSlotPacket> Slots, uint Health, uint MaxHealth, uint Mana, byte Shield) : GamePacket;
+public sealed record StatusListPacket(uint Actor, List<StatusSlotPacket> Slots, uint Health, uint MaxHealth, uint Mana, byte Shield) : GamePacket
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomVitalChange? Vital { get; init; }
+}
+
+public sealed record RoomVitalChange(System.Guid Mutation, System.Guid Lease, uint Source, long SourceLife, long TargetLife,
+    ushort Status, uint Baseline, uint Before, uint Sequence, bool Retiring, bool Release);
 
 public sealed record StatusSlotPacket(byte Slot, ushort StatusId, ushort Param, float RemainingTime, uint Source);
 

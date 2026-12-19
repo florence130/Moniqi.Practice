@@ -18,8 +18,7 @@ public sealed partial class ClientCombatRuntime
 {
     private readonly Queue<(string Step, bool PreparationGcd, CombatPlannedNativeInput Input)> playerPlannedSupportInputs = [];
     private int playerPlannedSupportGeneration;
-    private bool PlayerOwnsP6Support => PlayerAiEnabled && DragonsongFight && DragonsongPlayerReady &&
-        ConfirmedPracticeProfile is { Level: 90 } profile && profile.JobId == playerModelJob &&
+    private bool PlayerOwnsP6Support => PlayerPlanReady &&
         game.LastRun is { Ended: false } && ReferenceEquals(owner, game.LastRun) &&
         ReferenceEquals(playerModelActor, game.Player) && playerModelActor is { Dead: false, ActionsLocked: false, Proxy.Exists: true } &&
         Fight.Of(game.World) is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true };
@@ -56,7 +55,7 @@ public sealed partial class ClientCombatRuntime
             PlayerOwnsP6Support && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
             Fight.Of(game.World)!.P6ReservedAetherflow(game.World, playerModelActor!, playerModel) is > 0 and var reserved &&
             playerModel!.Resource("AETHERFLOW") <= reserved ||
-            PlayerAiEnabled && DragonsongFight && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
+            PlayerAiEnabled && PlayerDragonsong && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
             Fight.Of(game.World) is { } soilFight && soilFight.SoilReserved(game.World) &&
             playerModel!.Resource("AETHERFLOW") <= (soilFight is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true }
                 ? P7ReservedSoilStacks(soilFight, game.World, playerModel) : 1);
@@ -99,6 +98,19 @@ public sealed partial class ClientCombatRuntime
             }
             if (recipient == null || ActionActorSnapshot.Capture(player) is not { } sourceLife ||
                 ActionActorSnapshot.Capture(recipient) is not { } targetLife || !transport.TryBind(recipient, out _)) continue;
+            if (ModelAiInput)
+            {
+                var held = fight.ReserveP6Support(game.World, entry, entry.Step.PreparationGcd ? 0 : Math.Max(0, .7 - gcd),
+                    () => targetLife.IsCurrent);
+                if (held == null) continue;
+                result = SubmitModelAiAction(entry.Action, recipient, action.CastSeconds, ground);
+                var request = result is { } issued ? playerSourceInputs.GetValueOrDefault(issued.After).Sequence : null;
+                fight.ResolveP6Support(game.World, held, request != null,
+                    () => request != null && model.HasConfirmedPlannedInput(request),
+                    () => !sourceLife.IsCurrent || !targetLife.IsCurrent || model.Faulted);
+                if (request != null) return true;
+                continue;
+            }
             var manager = ActionManager.Instance();
             var local = (FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
             if (manager == null || local == null || ActionManager.Addresses.GetActionStatus.Value == 0) continue;

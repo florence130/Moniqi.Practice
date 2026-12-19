@@ -36,6 +36,7 @@ public sealed record CombatResolutionResult(Guid ExecutionId, string State, stri
     // Local response address for the original model press. ExecutionId, not this
     // wrapping number, is the peer's exactly-once settlement identity.
     internal ushort IssuedSequence { get; init; }
+    internal CombatJobConfirmedAction? ConfirmedAction { get; init; }
 }
 public sealed record CombatIncomingBatchPresentation(CombatActorToken AnimationTarget,Vector3 Position,float Rotation,string Evidence);
 public sealed record CombatIncomingBatchRequest(Guid ExecutionId, CombatActorToken Source, uint ActionId,

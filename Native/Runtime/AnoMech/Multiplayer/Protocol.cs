@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
+using AnoMech.Scenarios.Fru.Encounter;
 using AnoMech.Scenarios.Top;
 using AnoMech.Scenarios.Umad.P1TeleTrouncing;
 using AnoMech.Scenarios.Umad.P2Forsaken;
@@ -74,6 +77,8 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(PeerCombatResultMessage), "peerCombatResult")]
 [JsonDerivedType(typeof(PeerCombatOwnershipMessage), "peerCombatOwnership")]
 [JsonDerivedType(typeof(PeerStatusResultMessage), "peerStatusResult")]
+[JsonDerivedType(typeof(RoomShieldStateMessage), "roomShields")]
+[JsonDerivedType(typeof(RoomCombatFeedbackMessage), "roomCombatFeedback")]
 [JsonDerivedType(typeof(SeatInputsMessage), "seatInputs")]
 [JsonDerivedType(typeof(SeatChoicesMessage), "seatChoices")]
 [JsonDerivedType(typeof(StreamStateMessage), "streamState")]
@@ -130,7 +135,10 @@ internal interface IScenarioMidRunUpdateMessage : IHostOnlyMessage;
 // peer's stream (a new epoch for each join) and how far it has taken the host's, -1 if not yet.
 // DebugBot: the peer's own debug bot plays its seat.
 public sealed record HelloMessage(Guid PeerId, string DisplayName, string Version, string Checksum, byte ClassJob = 0,
-    long StreamEpoch = 0, long StreamSent = 0, long StreamReceived = -1, bool DebugBot = false) : MpMessage, IPeerMessage, IUnsequencedMessage;
+    long StreamEpoch = 0, long StreamSent = 0, long StreamReceived = -1, bool DebugBot = false) : MpMessage, IPeerMessage, IUnsequencedMessage
+{
+    public bool LocalCombat { get; init; }
+}
 
 public sealed record PeerBuildInfo(string Version, string Checksum)
 {
@@ -211,15 +219,31 @@ public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, flo
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SteeringManually { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Frame { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Life { get; init; }
 }
 
 // The players' seats, the host's own included, where the host has them.
 public sealed record RoleState(PartyRole Role, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SeatNavigation? Navigation { get; init; }
 }
 
-public sealed record RolesSnapshotMessage(List<RoleState> Roles, Guid Pull = default) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
+public readonly record struct SeatFacing(float Rotation, float At, float Until);
+public sealed record SeatNavigation(float? X, float? Y, float? Z, float Speed, float Tolerance, float? Facing, float? Departure)
+{
+    public long Life { get; init; }
+    public float? CastDeadline { get; init; }
+    public float? SprintAt { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SeatFacing? FacingWindow { get; init; }
+}
+
+public sealed record RolesSnapshotMessage(List<RoleState> Roles, Guid Pull = default) : MpMessage, IHostOnlyMessage, IUnsequencedMessage
+{
+    public long Frame { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DragonsongRoomPlan? Dragonsong { get; init; }
+}
 
 // One per Game.PartyMemberKilled; the recipient kills whatever holds that role locally.
 public sealed record RoleKilledMessage(PartyRole Role, string Cause) : MpMessage, IHostOnlyMessage;
@@ -398,7 +422,11 @@ public sealed record PeerAppliedEnemyStatusMessage(Guid PeerId, List<uint> Enemi
 
 // Party counterpart, the peer's own role included: a peer's presses land only on its own
 // client, and the host decides who lives from the statuses on its own copies.
-public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> Roles, ushort StatusId, float Duration, ushort Param = 0) : MpMessage, IPeerMessage;
+public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> Roles, ushort StatusId, float Duration, ushort Param = 0) : MpMessage, IPeerMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid Pull { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Life { get; init; }
+}
 
 internal sealed record SeatInputsMessage(Guid Owner, Guid Pull, Guid Stream, int Serial, System.Text.Json.JsonElement[] Inputs) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
 internal sealed record SeatChoicesMessage(Guid PeerId, Guid Pull, Guid Stream, int Serial, ulong Fingerprint, string[] Keys) : MpMessage, IPeerMessage, IUnsequencedMessage;
@@ -410,19 +438,52 @@ public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType
 {
     internal System.Numerics.Vector3? Ground => GroundX is { } x && GroundY is { } y && GroundZ is { } z &&
         NetGuard.TryPosition(x, y, z, out var point) ? point : null;
+    internal bool HasValidGround => (GroundX == null && GroundY == null && GroundZ == null) || Ground.HasValue;
 
     // The seat owner settled this action locally. The host shows it for the rest of the party
     // but applies only the owner-result message instead of pressing a host-side job model.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OwnerSettled { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RoomResurrectionCast? Resurrection { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RoomVitalCast? Vital { get; init; }
 }
+
+public sealed record RoomResurrectionCast(Guid Execution, long CasterLife, long Death);
+public sealed record RoomVitalCast(Guid Execution, long CasterLife, long TargetLife, double Remaining);
 
 // Peer -> host. One entry per owner-settled hit, heal or periodic result. Target uses the host's
 // actor naming: PacketActor.Seat(role) for a party member or the host's enemy entity id.
 // ExecutionId is the owner's result identity; repeated delivery applies once per pull.
 public sealed record PeerCombatResultEntry(Guid ExecutionId, uint Target, uint Amount, uint AppliedDelta,
     uint HealthBefore, uint HealthAfter, uint ShieldAbsorbed, uint ShieldRemaining, bool Healing,
-    bool Critical, bool Direct, bool Automatic = false);
+    bool Critical, bool Direct, bool Automatic = false)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long SourceLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TargetLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? EncounterGeneration { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? EyeGrant { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ushort? RescueRecovery { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomPartyAction? PartyAction { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint FullRestoreMaximum { get; init; }
+}
+
+// Only direct, confirmed actions can feed another seat's source-owned resource
+// window. Clocks are mapped into the common pull timeline by the sender.
+public sealed record RoomPartyAction(Guid Receipt, PartyRole Caster, long Life, uint Job, uint Action, string Kind,
+    uint Sequence, double ConfirmedAt, double AppliedAt);
+public sealed record RoomIncomingHit(Guid Receipt, Guid Execution, uint Enemy, PartyRole Target, long Life,
+    uint Action, uint Sequence, byte Index, uint Before, uint After, uint Maximum, uint Nominal, uint Absorbed,
+    IncomingDamageType? Type, bool AbsorptionKnown, bool Periodic);
+public sealed record RoomProtectionEvent(Guid Lease, Guid Execution, PartyRole Target, long Life, uint Action,
+    uint Sequence, uint Before, uint After, uint Maximum, uint Nominal, PartyRole? Healer = null, uint FullRestoreMaximum = 0);
+public sealed record RoomCombatFeedbackMessage(Guid Pull, List<RoomPartyAction> Actions, List<RoomIncomingHit> Hits)
+    : MpMessage, IHostOnlyMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FruRoomPlan? Eden { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<RoomProtectionEvent>? Protection { get; init; }
+}
 
 public sealed record PeerCombatResultMessage(Guid PeerId, Guid Pull, ushort Input, uint ActionId,
     List<PeerCombatResultEntry> Results) : MpMessage, IPeerMessage;
@@ -435,8 +496,27 @@ public sealed record PeerCombatOwnershipMessage(Guid PeerId, Guid Pull, bool Own
 }
 
 // Peer -> host: owner-applied status add/refresh/remove on a shared actor. Target and Source use
-// the host's actor naming; Source falls back to Target when the owner source has no host identity.
+// the host's actor naming. Only the claimed source may publish its own grants.
 public sealed record PeerStatusResultEntry(uint Target, uint Source, ushort StatusId, ushort Stacks,
-    float RemainingTime, bool Hidden, bool Active);
+    float RemainingTime, bool Hidden, bool Active)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long SourceLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TargetLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProtectionLease { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool ProtectionFailed { get; init; }
+}
 
-public sealed record PeerStatusResultMessage(Guid PeerId, Guid Pull, List<PeerStatusResultEntry> Changes) : MpMessage, IPeerMessage;
+public sealed record PeerStatusResultMessage(Guid PeerId, Guid Pull, List<PeerStatusResultEntry> Changes) : MpMessage, IPeerMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long ShieldRevision { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<RoomShieldLayer>? ShieldChanges { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomSeatViews? Views { get; init; }
+}
+
+public sealed record RoomSeatViews(long Revision, long Life, RoomGroundView[] Fields, RoomSummonView? Summon,
+    uint PetAction = 0, uint Target = 0);
+
+// The owner publishes grants and withdrawals. Only the host may confirm
+// consumption. Both messages use the ordered stream, including on reconnect.
+public sealed record RoomShieldStateMessage(Guid Pull, long Revision, List<RoomShieldLayer> Layers,
+    List<RoomShieldLayer> Retired, List<RoomShieldBreak> Breaks) : MpMessage, IHostOnlyMessage;

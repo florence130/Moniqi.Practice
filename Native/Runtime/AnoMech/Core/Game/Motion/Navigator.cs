@@ -62,6 +62,8 @@ internal sealed class Navigator(INavigated walker)
 
     public bool IsMoving => destination != null;
     public Vector3? Destination => destination;
+    internal float Speed => speed;
+    internal float? FinalRotation => finalRotation;
     public bool IsIntercepting => interceptTether != null;
     public bool HasOrders => destination != null || followTarget != null || interceptTether != null || faceTarget != null;
 
@@ -185,7 +187,7 @@ internal sealed class Navigator(INavigated walker)
     }
 
     // held: an animation lock roots the walker in place for now; the order resumes after.
-    public void Tick(float deltaSeconds, bool held, float maxWalkSpeed = float.PositiveInfinity)
+    public void Tick(float deltaSeconds, bool held, float maxWalkSpeed = float.PositiveInfinity, bool assignmentOnly = false)
     {
         if (held)
         {
@@ -212,6 +214,17 @@ internal sealed class Navigator(INavigated walker)
         var dx = dest2.X - cur.X;
         var dz = dest2.Y - cur.Z;
         var distSq = dx * dx + dz * dz;
+        if (assignmentOnly && !moveForced)
+        {
+            var tolerance = ArrivalTolerance ?? .05f;
+            if (distSq <= tolerance * tolerance)
+            {
+                if (finalRotation is { } facing) walker.Turn(facing);
+                finalRotation = null;
+                Stop();
+            }
+            return;
+        }
         var walkSpeed = MathF.Min(speed, maxWalkSpeed);
         var step = walkSpeed * deltaSeconds;
 

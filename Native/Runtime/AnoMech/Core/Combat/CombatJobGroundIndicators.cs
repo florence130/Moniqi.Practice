@@ -16,28 +16,45 @@ public sealed partial class CombatJobModelBridge
         CombatDsrLeyLinesRules.Action, CombatDsrLeyLinesRules.Radius, "ley");
     private static readonly CombatGroundEffectRule LandscapeBoundary = Indicator("PCT", "INSPIRATION", "STARRY_MUSE", 34675, 7.5f, "landscape");
     internal static readonly CombatGroundEffectRule ShadowCharges = Indicator("NIN", "BUNSHIN", "BUNSHIN", 16493, 0, "bunshin");
+    private static readonly CombatGroundEffectRule Slipstream = Indicator("SMN", "SLIPSTREAM", "SLIPSTREAM", 25837, 0, "damage");
+    private static readonly CombatGroundEffectRule[] SelfFields =
+    [
+        LandscapeBoundary,
+        Indicator("RPR", "THRESHOLD", "HELLS_INGRESS", 24401, .75f, "return"),
+        Indicator("RPR", "THRESHOLD", "HELLS_EGRESS", 24402, .75f, "return"),
+        Indicator("NIN", "DOTON", "DOTON", 2270, 0, "damage"),
+        Indicator("NIN", "DOTON", "DOTON_CHI", 18880, 0, "damage")
+    ];
+
+    internal static CombatGroundEffectRule? RoomGroundRule(string job, uint action, byte level)
+    {
+        if (CombatGroundEffectRules.Embedded.Placement(job, action, level) is { } placement) return placement;
+        var rule = action switch
+        {
+            3639 => CombatGroundEffectRules.Salt,
+            CombatDsrLeyLinesRules.Action => LeyBoundary,
+            16493 => ShadowCharges,
+            25837 => Slipstream,
+            _ => Array.Find(SelfFields, field => field.PlacementAction == action)
+        };
+        return rule?.Job == job && rule.MinimumLevel <= level ? rule : null;
+    }
 
     private GroundPlacement? ManualSelfField(string sequence)
     {
         if (!ManualTargeting) return null;
         var action = inputActions[sequence];
-        var rule = (job, action) switch
-        {
-            ("PCT", "STARRY_MUSE") => LandscapeBoundary,
-            ("RPR", "HELLS_INGRESS") => Indicator(job, "THRESHOLD", action, 24401, .75f, "return"),
-            ("RPR", "HELLS_EGRESS") => Indicator(job, "THRESHOLD", action, 24402, .75f, "return"),
-            ("NIN", "DOTON") => DamageBoundary(action, 2270, "DOTON"),
-            ("NIN", "DOTON_CHI") => DamageBoundary(action, 18880, "DOTON"),
-            _ => null
-        };
+        var rule = Array.Find(SelfFields, field => field.Job == job && field.PlacementKey == action);
+        if (rule?.Kind == "damage") rule = DamageBoundary(rule);
         if (rule == null || !transport.TryRead(source, out var caster, out _) || caster is not { Alive: true }) return null;
         // Capture before movement. Doton has a periodic payload but no required direct hit.
         if (rule.Kind == "damage") statusInputs[sequence] = (rule.PlacementAction, source);
         return new(rule, Guid.NewGuid().ToString("N"), sequence, caster.Position);
     }
 
-    private CombatGroundEffectRule? DamageBoundary(string key, uint action, string resource) =>
-        NativeMetadata(action) is { EffectRange: > 0 } row ? Indicator(job, resource, key, action, row.EffectRange, "damage") : null;
+    private CombatGroundEffectRule? DamageBoundary(CombatGroundEffectRule indicator) =>
+        NativeMetadata(indicator.PlacementAction) is { EffectRange: > 0 } row
+            ? indicator with { HealingRadius = row.EffectRange } : null;
 
     private void CaptureSlipstreamImpact(JsonElement potency)
     {
@@ -49,7 +66,7 @@ public sealed partial class CombatJobModelBridge
             !directTargetSnapshots.TryGetValue(origin, out var cast) || cast is not { Confirmed: true, Action: 25837 } ||
             !cast.Targets.ContainsValue(cast.Primary) || !transport.TryRead(cast.Primary, out var target, out _) ||
             target is not { Alive: true, Hostile: true, Targetable: true } ||
-            DamageBoundary("SLIPSTREAM", 25837, "SLIPSTREAM") is not { } rule) return;
+            DamageBoundary(Slipstream) is not { } rule) return;
         pendingGroundPlacements.TryAdd(origin, new(rule, Guid.NewGuid().ToString("N"), origin, target.Position));
     }
 
@@ -130,7 +147,7 @@ public sealed partial class CombatJobModelBridge
         if (!ManualTargeting || job != "NIN" || BunshinProfileId == null || transport is not OwnedWorldCombatTransport native) return;
         var count = IndicatorStacks("BUNSHIN", out var origin);
         if (count <= 0 || origin == null || !confirmedInputs.Contains(origin) || cancelledInputs.Contains(origin) ||
-            InputContextCurrent?.Invoke(origin) == false || !transport.TryRead(source, out var actor, out _) || actor is not { Alive: true })
+            !IsInputCurrent(origin) || !transport.TryRead(source, out var actor, out _) || actor is not { Alive: true })
         {
             bunshinIndicator?.Dispose();
             bunshinIndicator = null;

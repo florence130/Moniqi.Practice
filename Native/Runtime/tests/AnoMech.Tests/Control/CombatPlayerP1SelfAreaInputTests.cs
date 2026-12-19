@@ -54,8 +54,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                 Assert.That(retained.Action, Is.EqualTo(actionId));
                 Assert.That(model.CompleteInput(retained.Sequence), Is.True);
                 if (actionId is 18806 or 18807)
+                {
+                    Assert.That(retained.ResolvedAction, Is.EqualTo(actionId), "Seat release must preserve the adjusted sign.");
                     Assert.That(fake.BattleCharas.ActionEffects.Any(hit => hit.Effect.ActionId == actionId &&
                         hit.Effect.SourceSequence == sequence), Is.True, $"confirmation {actionId}");
+                }
                 model.Advance(.75);
                 Assert.That(model.Faulted, Is.False, model.Failure);
             }
@@ -217,9 +220,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         model.Dispose();
     }
 
-    private Dictionary<ushort, (uint Action, ulong Target, string Sequence, SimCharacter Recipient, float? StrengthSlot, int PhaseGeneration)> P1AreaPlayerInputs()
-        => (Dictionary<ushort, (uint, ulong, string, SimCharacter, float?, int)>)typeof(ClientCombatRuntime)
-            .GetField("playerSourceInputs", Private)!.GetValue(runtime)!;
+    private IReadOnlyDictionary<ushort, ClientCombatRuntime.PlayerSourceRequest> P1AreaPlayerInputs()
+        => runtime.PlayerSourceInputs;
 
     [TestCase("PLD", 23u, false)] [TestCase("PLD", 23u, true)]
     [TestCase("WHM", 3571u, false)] [TestCase("WHM", 3571u, true)]

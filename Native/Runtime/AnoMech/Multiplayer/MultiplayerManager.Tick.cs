@@ -313,9 +313,12 @@ public sealed partial class MultiplayerManager
             }
             TickBriefings(true);
             roomCombat?.Tick();
+            TickRoomShields();
+            TickSeatViews();
             FlushSeatInputs();
             recorder?.RecordAfflictions(Plugin.Game.World.Party);
             FlushPackets();
+            FlushRoomFeedback();
             if (!aiReplayStateSent) TrySendAiReplayState();
             SendMidRunUpdate();
             SendForcedMoves();
@@ -335,6 +338,8 @@ public sealed partial class MultiplayerManager
             TickDebugBotReplay(deltaSeconds);
             SyncClockToHost();
             CatchUpClockToHost();
+            TickRoomShields();
+            TickRoomFeedback();
             RetrySeatAiRequest();
             TickSeatWalk(deltaSeconds);
             SendSelfPose();

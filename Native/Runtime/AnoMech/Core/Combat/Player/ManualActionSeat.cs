@@ -45,14 +45,12 @@ internal sealed class ManualActionSeat
     internal bool MatchesIssued(PlayerAction action) =>
         issued.TryGetValue(action.SourceSequence, out var prior) && SameRequest(prior, action);
 
-    internal readonly record struct Selection(CombatJobModelAction Skill, CombatJobActionMetadata Row,
-        PlayerTargeting.ManualTarget Target, bool Precast);
-
     // Both level contracts resolve the original button, range, ground and cast
     // requirements here. Only the encounter can admit a countdown target.
-    internal Selection? Select(SimWorld world, SimCharacter actor, CombatJobModelBridge model, PlayerAction action,
-        ManualActionQueue.Retry? retry, Func<uint, CombatJobActionMetadata?> metadata,
-        IEnumerable<SimCharacter> candidates, Func<CombatJobModelAction, SimEnemy?>? opener,
+    internal ManualCombatInput? Prepare(SimWorld world, OwnedWorldCombatTransport transport,
+        SimCharacter actor, CombatJobModelBridge model, PlayerAction action, ManualActionQueue.Retry? retry,
+        Func<uint, CombatJobActionMetadata?> metadata, IEnumerable<SimCharacter> candidates,
+        Func<CombatJobModelAction, IEnumerable<SimEnemy>> enemies, Func<CombatJobModelAction, SimEnemy?>? opener,
         Action<ManualActionQueue.Retry, PlayerAction?> resume, out string? failure)
     {
         failure = null;
@@ -68,19 +66,27 @@ internal sealed class ManualActionSeat
         else if ((action.ActionId is >= 45960 and <= 45962 ? model.NativeMetadata(action.ActionId) : metadata(skill.ActionId)) is not { } row)
             failure = "missing action metadata";
         else if (model.IsSelectedLeyLines(skill, row) &&
-                 (action.TargetId != CombatDsrLeyLinesRules.GroundTarget || !action.GroundPosition.HasValue))
+                 (action.TargetId != CombatDsrLeyLinesRules.GroundTarget || action.GroundPosition is not { } point ||
+                  Natives.PlayerInput is not IPlayerGroundActionReadback read ||
+                  !read.TryGetGroundAction(action.SourceSequence, skill.ActionId, out var issued) || issued != point))
             failure = "missing accepted field location";
         else
         {
             var precast = opener?.Invoke(skill);
             var requested = PlayerTargeting.FindSelected(precast == null ? candidates : candidates.Append(precast), action.TargetId);
-            if (PlayerTargeting.ResolveManual(actor, skill, row, requested,
-                    action.TargetId is 0 or CombatPlannedNativeInput.GroundTarget, action.GroundPosition, precast) is not { } target)
+            var resolved = ManualCombatInput.ResolveTarget(model, actor, skill, row, requested,
+                action.TargetId is 0 or CombatPlannedNativeInput.GroundTarget, action.GroundPosition, precast, retry);
+            if (resolved is not { } target)
                 failure = "invalid target or ground position";
             else if (retry is { } held && !ReferenceEquals(held.Target, target.Actor))
                 failure = "queued target replaced";
             else if (skill.Ready)
-                return new(skill, row, target, precast != null);
+            {
+                var input = ManualCombatInput.Prepare(transport, model, actor, target, skill, row, action.ActionId,
+                    world.Party.AllMembers(), enemies(skill), precast != null, retry);
+                if (input != null) return input;
+                failure = "no eligible effect recipients";
+            }
             else if (!queue.Hold(world, action, actor, target.Actor, skill, retry, resume))
                 failure = "queue window expired or request superseded";
         }

@@ -44,6 +44,13 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
     internal bool Disposed => disposed;
     private int shadowCharges;
     private uint shadowOwner;
+    private Guid roomId;
+
+    internal RoomGroundView RoomView()
+    {
+        if (roomId == Guid.Empty) roomId = Guid.NewGuid();
+        return new(roomId, rule.PlacementAction, point.X, point.Y, point.Z, shadowCharges);
+    }
 
     // CN VFX sheet rows for sustained effects. The action timeline owns the cast and impact.
     private static readonly System.Collections.Generic.Dictionary<uint, uint> Fields = new()
@@ -61,6 +68,12 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
     internal static uint FieldRow(uint action) => Fields.TryGetValue(action, out var row) ? row : 0;
     internal static bool KnownField(uint row) => Fields.ContainsValue(row);
     internal static readonly (uint Base, uint Name, uint Model) Bell = (13961, 10349, 3437), Star = (7245, 6565, 2023);
+
+    internal static bool OwnedProp(EnemySpawnConfig config, byte job) =>
+        config is { IsHostile: false, Engaged: false, EnemyList: EnemyListMode.Never, Targetable: false,
+            MaxHealth: 1, InitialHealth: 1, PetOwnership: null, BattalionOverride: null, ProtectWithParty: false } &&
+        (job == 24 && (config.BNpcBaseId, config.NameId, config.ModelCharaId) == Bell ||
+         job == 33 && (config.BNpcBaseId, config.NameId, config.ModelCharaId) == Star);
 
     internal void Start(byte level)
     {
