@@ -181,33 +181,9 @@ namespace Moniqi.Desktop
             var path = Path.Combine(Root, hash + ".zip");
             if (File.Exists(path) && EnvironmentInstaller.Hash(path) == hash) return path;
             var candidates = EnvironmentInstaller.CandidateDownloadUrls(url);
-            Exception lastError = null;
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                if (i > 0) progress?.Report("正在切换练习世界备用下载线路 (" + (i + 1) + "/" + candidates.Count + ")…");
-                var temp = path + "." + Guid.NewGuid().ToString("N");
-                try
-                {
-                    using (var resp = await http.GetAsync(candidates[i], HttpCompletionOption.ResponseHeadersRead))
-                    {
-                        resp.EnsureSuccessStatusCode();
-                        if (resp.RequestMessage.RequestUri.Scheme != Uri.UriSchemeHttps)
-                            throw new IOException("下载重定向未使用 HTTPS。");
-                        using (var stream = await resp.Content.ReadAsStreamAsync())
-                        using (var file = File.Create(temp))
-                            await stream.CopyToAsync(file);
-                    }
-                    if (EnvironmentInstaller.Hash(temp) != hash) throw new IOException("下载内容与此版练习世界不匹配。");
-                    if (File.Exists(path)) File.Replace(temp, path, null); else File.Move(temp, path);
-                    return path;
-                }
-                catch (Exception ex) when (i + 1 < candidates.Count && (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException))
-                {
-                    lastError = ex;
-                }
-                finally { if (File.Exists(temp)) File.Delete(temp); }
-            }
-            throw lastError ?? new IOException("下载本机练习世界组件失败。");
+            await new ComponentDownload(http, progress).Save(url == WorldArchive ? "本机练习世界" : "练习世界压缩组件",
+                candidates, path, file => EnvironmentInstaller.Hash(file) == hash, long.MaxValue).ConfigureAwait(false);
+            return path;
         }
 
         private static void WriteConfig(string world, string gameDir)

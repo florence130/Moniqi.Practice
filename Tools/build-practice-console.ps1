@@ -1,4 +1,4 @@
-param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild)
+param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild, [string]$ExistingPluginArchive)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Use-ProjectCache.ps1')
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
@@ -70,8 +70,24 @@ if ($GitHubRepository) {
 }
 $manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $stage.FullName 'tataruhelper.json')
 $payload=Join-Path $release 'tataruhelper.zip'
-Write-Package -Files @(Get-ChildItem $stage.FullName -File | ForEach-Object FullName) -Destination $payload
 $hashes=[ordered]@{};foreach($name in $files){$hashes[$name]=(Get-FileHash (Join-Path $stage.FullName $name)).Hash}
+if ($ExistingPluginArchive) {
+    # A desktop-only refresh must not change the plugin digest because of ZIP timestamps.
+    Copy-Item -LiteralPath $ExistingPluginArchive -Destination $payload -Force
+    $archive = [IO.Compression.ZipFile]::OpenRead($payload)
+    try {
+        if ($archive.Entries.Count -ne $files.Count) { throw 'Unexpected number of plugin files.' }
+        foreach ($name in $files) {
+            $entry = $archive.GetEntry($name)
+            if (!$entry) { throw "Missing plugin file $name" }
+            $stream = $entry.Open()
+            try { if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $hashes[$name]) { throw "Plugin file changed $name" } }
+            finally { $stream.Dispose() }
+        }
+    } finally { $archive.Dispose() }
+} else {
+    Write-Package -Files @(Get-ChildItem $stage.FullName -File | ForEach-Object FullName) -Destination $payload
+}
 $descriptor=Join-Path $stage.FullName 'release.json'
 $pluginHash=(Get-FileHash $payload).Hash
 $moduleId = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $stage.FullName 'tataruhelper.dll'))).ManifestModule.ModuleVersionId.ToString('D')

@@ -9,7 +9,6 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
@@ -193,8 +192,7 @@ namespace Moniqi.Desktop
             progress?.Report("正在部署 x64 .NET " + runtimeVer + " 运行时…");
             Directory.CreateDirectory(cache);
             string hashesJson;
-            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
-            using (var http = new HttpClient())
+            using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 524288 })
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
                 hashesJson = await http.GetStringAsync("https://aonyx.ffxiv.wang/Dalamud/Release/Runtime/Hashes/" + runtimeVer).ConfigureAwait(false);
@@ -243,37 +241,13 @@ namespace Moniqi.Desktop
                 try { using (var z = ZipFile.OpenRead(destination)) { if (z.Entries.Count > 10) return; } }
                 catch (InvalidDataException) { File.Delete(destination); }
             }
-            var part = destination + "." + Guid.NewGuid().ToString("N") + ".part";
-            try
+            using (var http = new HttpClient())
             {
-                using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8)))
-                using (var http = new HttpClient())
-                using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
-                {
-                    request.Headers.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
-                    using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false))
-                    {
-                        response.EnsureSuccessStatusCode();
-                        if (response.RequestMessage.RequestUri.Scheme != Uri.UriSchemeHttps)
-                            throw new IOException("运行时下载重定向未使用 HTTPS。");
-                        using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                        using (var output = File.Create(part))
-                        {
-                            var buffer = new byte[81920]; int n; long total = 0; long shown = 0;
-                            while ((n = await input.ReadAsync(buffer, 0, buffer.Length, timeout.Token).ConfigureAwait(false)) > 0)
-                            {
-                                total += n;
-                                if (total > 128 * 1024 * 1024) throw new InvalidDataException("运行时包体积超过安全上限。");
-                                await output.WriteAsync(buffer, 0, n, timeout.Token).ConfigureAwait(false);
-                                if (total - shown >= 2 * 1048576) { shown = total; progress?.Report("正在下载运行时 · " + (total / 1048576) + " MiB"); }
-                            }
-                        }
-                    }
-                }
-                if (File.Exists(destination)) File.Replace(part, destination, null);
-                else File.Move(part, destination);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
+                var component = Path.GetFileName(destination).StartsWith("windowsdesktop-", StringComparison.OrdinalIgnoreCase)
+                    ? ".NET 桌面运行时" : ".NET 运行时";
+                await new ComponentDownload(http, progress).Save(component, new[] { uri.AbsoluteUri }, destination, null).ConfigureAwait(false);
             }
-            finally { if (File.Exists(part)) File.Delete(part); }
         }
 
         private static void ExtractZipSafely(string zipPath, string destinationRoot, bool overwrite)
@@ -421,7 +395,7 @@ namespace Moniqi.Desktop
                         var urls = item.FileName.EndsWith("NotoSansCJKsc-Medium.otf", StringComparison.OrdinalIgnoreCase)
                             ? new[] { item.Url }.Concat(CtanFontMirrors).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
                             : new[] { item.Url };
-                        await DownloadAssetWithSha1(http, urls, verTarget, item.Hash).ConfigureAwait(false);
+                        await DownloadAssetWithSha1(http, urls, verTarget, item.Hash, progress).ConfigureAwait(false);
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(devTarget));
                     if (!Sha1Matches(devTarget, item.Hash))
@@ -441,38 +415,13 @@ namespace Moniqi.Desktop
                 return string.Equals(BitConverter.ToString(sha1.ComputeHash(stream)).Replace("-", ""), expectedSha1.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
-        private static async Task DownloadAssetWithSha1(HttpClient http, IReadOnlyList<string> urls, string target, string expectedSha1)
+        private static Task DownloadAssetWithSha1(HttpClient http, IReadOnlyList<string> urls, string target,
+            string expectedSha1, IProgress<string> progress)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(target));
-            Exception last = null;
-            for (int i = 0; i < urls.Count; i++)
-            {
-                var uri = ReleaseInfo.Https(urls[i]);
-                var part = target + "." + Guid.NewGuid().ToString("N") + ".part";
-                try
-                {
-                    using (var resp = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
-                    {
-                        resp.EnsureSuccessStatusCode();
-                        if (resp.RequestMessage.RequestUri.Scheme != Uri.UriSchemeHttps)
-                            throw new IOException("资源下载重定向未使用 HTTPS。");
-                        using (var input = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                        using (var output = File.Create(part))
-                            await input.CopyToAsync(output).ConfigureAwait(false);
-                    }
-                    if (!Sha1Matches(part, expectedSha1))
-                        throw new InvalidDataException("卫月资源校验失败：" + Path.GetFileName(target));
-                    if (File.Exists(target)) File.Replace(part, target, null);
-                    else File.Move(part, target);
-                    return;
-                }
-                catch (Exception ex) when (i + 1 < urls.Count && (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException || ex is InvalidDataException))
-                {
-                    last = ex;
-                }
-                finally { if (File.Exists(part)) File.Delete(part); }
-            }
-            throw last ?? new IOException("下载卫月资源失败：" + Path.GetFileName(target));
+            return new ComponentDownload(http, progress).Save("卫月资源 " + Path.GetFileName(target),
+                urls.Select(url => ReleaseInfo.Https(url).AbsoluteUri).ToArray(), target,
+                file => Sha1Matches(file, expectedSha1), long.MaxValue);
         }
 
         internal async Task<DalamudLaunchSpec> PrepareLocalWorldDalamud(string game, string updateSource, string zipOverride, IProgress<string> progress)
@@ -562,7 +511,7 @@ namespace Moniqi.Desktop
                 var fallback = !string.IsNullOrWhiteSpace(selected.consoleZipUrl) ? selected.FeedConsoleZipUrl : null;
                 if (string.IsNullOrWhiteSpace(primary))
                     throw new IOException("更新清单未提供控制台发布包下载地址。");
-                zipPath = await Fetch(primary, selected.consoleZipHash, progress, fallback).ConfigureAwait(false);
+                zipPath = await Fetch("帮手控制台", primary, selected.consoleZipHash, progress, fallback).ConfigureAwait(false);
             }
 
             Directory.CreateDirectory(cache);

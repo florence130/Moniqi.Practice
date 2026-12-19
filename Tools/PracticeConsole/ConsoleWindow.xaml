@@ -1334,7 +1334,7 @@
             <ColumnDefinition Width="*"/>
            </Grid.ColumnDefinitions>
            <Border Background="{DynamicResource Accent}"/>
-           <TextBlock x:Name="InstallStatus" Grid.Column="1" Foreground="{DynamicResource Ink}" FontSize="12.5" Margin="11,8"/>
+           <TextBlock x:Name="InstallStatus" Grid.Column="1" Foreground="{DynamicResource Ink}" FontSize="12.5" Margin="11,8" TextWrapping="Wrap"/>
           </Grid>
          </Border>
 

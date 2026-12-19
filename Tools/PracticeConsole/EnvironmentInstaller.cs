@@ -71,7 +71,7 @@ namespace Moniqi.Desktop
                 var framework = FrameworkFolder(profile, release);
                 if (!FrameworkReady(framework, release))
                 {
-                    var archive = await Fetch("https://aonyx.ffxiv.wang/File/Get/latest." + release.frameworkArchive.ToLowerInvariant() + ".7z", release.frameworkArchive, progress);
+                    var archive = await Fetch("卫月框架", "https://aonyx.ffxiv.wang/File/Get/latest." + release.frameworkArchive.ToLowerInvariant() + ".7z", release.frameworkArchive, progress);
                     Stage(framework, temp => {
                         ExtractVerifiedArchive(archive,temp);
                         File.WriteAllText(Path.Combine(temp,"version.json"),release.frameworkMetadata);
@@ -99,14 +99,11 @@ namespace Moniqi.Desktop
         private async Task EnsureLauncher(IProgress<string> progress)
         {
             if(LauncherReady(LauncherPath))return;
-            progress.Report("正在下载配套国服启动器…");
-            var archive = await Fetch(
-                "https://github.com/ottercorp/FFXIVQuickLauncher/releases/download/6.8.0-2/XIVLauncherCN-win-Portable.7z",
-                LauncherPackageHash,
-                progress,
-                "https://api.github.com/repos/ottercorp/FFXIVQuickLauncher/releases/assets/422339098");
+            var (archive, isFullPackage) = await ResolveLauncherArchive(progress).ConfigureAwait(false);
+            progress.Report("正在解压并校验国服启动器…");
             Stage(Path.GetDirectoryName(Path.GetDirectoryName(LauncherPath)),temp=>{
-                ExtractVerifiedArchive(archive,temp);
+                if (isFullPackage) ExtractLauncherFullPackage(archive, temp);
+                else ExtractVerifiedArchive(archive,temp);
                 if(!LauncherReady(Path.Combine(temp,"current","XIVLauncherCN.exe")))throw new IOException("启动器校验失败。");
             });
         }
@@ -223,7 +220,7 @@ namespace Moniqi.Desktop
                 var fallback = customOverride ? null : release.FeedPackageUrl;
                 if (string.IsNullOrWhiteSpace(source)) source = fallback;
                 if (string.IsNullOrWhiteSpace(source)) throw new IOException("缺少配套插件。请将 tataruhelper.zip 放回控制台旁，或填写该版本的 HTTPS 下载地址。");
-                zip = await Fetch(source, release.pluginHash, progress, fallback);
+                zip = await Fetch("练习插件", source, release.pluginHash, progress, fallback);
             }
             Stage(destination, temp => {
                 using (var z = ZipFile.OpenRead(zip))
@@ -336,7 +333,7 @@ namespace Moniqi.Desktop
             }
             catch(ArgumentException){return false;} catch(InvalidOperationException){return false;} catch(KeyNotFoundException){return false;}
         }
-        private async Task<string> Fetch(string address, string expected, IProgress<string> progress, params string[] fallbackAddresses)
+        private async Task<string> Fetch(string component, string address, string expected, IProgress<string> progress, params string[] fallbackAddresses)
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var firstUri) || firstUri.Scheme != "https" || firstUri.UserInfo.Length != 0)
                 throw new ArgumentException("下载地址必须使用 HTTPS。");
@@ -346,48 +343,13 @@ namespace Moniqi.Desktop
             var cached = Path.Combine(cache, expected + ".package");
             if (Matches(cached, expected)) return cached;
 
-            Exception lastError = null;
-            for (int index = 0; index < candidates.Count; index++)
+            using (var http = new HttpClient())
             {
-                var uri = new Uri(candidates[index]);
-                if (index > 0) progress?.Report("正在切换备用下载线路 (" + (index + 1) + "/" + candidates.Count + ")…");
-                var part = cached + "." + Guid.NewGuid().ToString("N") + ".part";
-                try
-                {
-                    using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(index == 0 ? 3 : 8)))
-                    using (var http = new HttpClient())
-                    using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
-                    {
-                        request.Headers.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
-                        request.Headers.Accept.ParseAdd("application/octet-stream");
-                        using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
-                        {
-                            response.EnsureSuccessStatusCode();
-                            if (response.RequestMessage.RequestUri.Scheme != "https") throw new IOException("下载重定向未使用 HTTPS。");
-                            using (var input = await response.Content.ReadAsStreamAsync())
-                            using (var output = File.Create(part))
-                            {
-                                var buffer = new byte[81920]; int n; long total = 0; long shown = 0;
-                                while ((n = await input.ReadAsync(buffer, 0, buffer.Length, timeout.Token)) > 0)
-                                {
-                                    total += n; if (total > 128 * 1024 * 1024) throw new InvalidDataException("下载文件超过发布包上限。");
-                                    await output.WriteAsync(buffer, 0, n, timeout.Token);
-                                    if (total - shown >= 1048576) { shown = total; progress?.Report("正在下载 · " + (total / 1048576) + " MiB"); }
-                                }
-                            }
-                        }
-                    }
-                    if (!Matches(part, expected)) throw new InvalidDataException("下载文件与发布清单不匹配。");
-                    if (File.Exists(cached)) File.Replace(part, cached, null); else File.Move(part, cached);
-                    return cached;
-                }
-                catch (Exception ex) when (index + 1 < candidates.Count && (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException || ex is InvalidDataException))
-                {
-                    lastError = ex;
-                }
-                finally { if (File.Exists(part)) File.Delete(part); }
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
+                await new ComponentDownload(http, progress).Save(component, candidates, cached,
+                    part => Matches(part, expected), binary: true).ConfigureAwait(false);
             }
-            throw lastError ?? new IOException("下载组件失败。");
+            return cached;
         }
         private static void MoveDirectory(string source,string target)
         {
