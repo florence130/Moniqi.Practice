@@ -58,16 +58,16 @@
     "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-    "consoleHash": "444A90D469BA60DF18C6E98D0A451FE8FE89595BA4FA7FC7874F2E31B7C8A029",
-    "consoleZipHash": "7C1C791F997B4411F2D225D60AD89092DEC9407621802215D379CB9BC60CE133",
-    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/Moniqi-Practice-Windows.zip"
+    "consoleHash": "108580E83FE9900472D9F6906ACFA135FA2FF83F47C2076FFDD33583591696E7",
+    "consoleZipHash": "27E142B54CC13B82A01A69E96535BF306C6C084E887F5F78F8EF17DD54391682",
+    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip"
   },
   "tataruHelperRelease": {
-    "pluginBuildId": "4066ae10-7032-457d-8e46-77c2c5167c13",
+    "pluginBuildId": "ed63cce1-1a40-44ed-9759-cb7425301e61",
     "pluginGameVersion": "any",
     "keepaliveReferenceHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-    "revision": 639332519171196567,
-    "version": "1.0.1.0",
+    "revision": 639332733792603394,
+    "version": "1.0.2.0",
     "gameVersion": "2026.11.25.0000.0000",
     "gameHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
     "frameworkGameVersion": "2026.11.25.0000.0000",
@@ -78,22 +78,23 @@
     "frameworkDll": "D3A4FFD55935E55C1E2677D6DD1A27C89A84BD207C15645AA4FD169845B49276",
     "structsDll": "FB7BAF3C1B88FF1824096A5A64D85C73F4F7B4914D7C2B87E9DD35F5513E3A75",
     "files": {
-      "tataruhelper.dll": "39B1D0CF59FA22EBFDB1B68A2F20B03FDB820ECB0D69C160C2A2A4F23ECE4AA5",
-      "tataruhelper.json": "B6DEE8DB572C37922500D8F5D1DA250F16E0E793BC195692A1D6D95E4844171D",
-      "tataruhelper.deps.json": "1A2824495E24F837841BC36A84D2514151CE961801DD3902B0BBE1F28BEAE616",
-      "AnoMech.Relay.dll": "D2ABD83350A1438297FF644EB42D33C42CF1B77D0CD14497F58BFB60078B9007",
+      "tataruhelper.dll": "1FA92934D05BAE36227CC62FF859A39EE116316DD9213FB19F74271D980F55F2",
+      "tataruhelper.json": "7F33D33FA8CC4519E475FA48F562CCE226899E1E22BDF462C8B9CEAC77C3BD00",
+      "tataruhelper.deps.json": "BB14EE2EDAD239E91773A47E199FC48CD37877ED6C89B40ED47E812F9822FABC",
+      "AnoMech.Relay.dll": "A3C4E89A49BAADED08186538EDE3AA9561E1ED30D870DD6A10377EFCB32BD060",
       "NAudio.Core.dll": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
       "NAudio.WinMM.dll": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
       "NVorbis.dll": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
       "LICENSE.AnoMech.md": "8486A10C4393CEE1C25392769DDD3B2D6C242D6EC7928E1414EFFF7DFB2F07EF",
       "NOTICE.txt": "A2F5529033F720594950A334DCDC553F2B38C3E62F7E820BE4094A9E0BF6CB04"
     },
-    "pluginHash": "FA84009AB7BD322B367B1F14FA88E330C757BF228D310583E85B71FFA15508F9",
-    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/tataruhelper.zip",
+    "pluginHash": "D9627A7D8529DE26A750D0394532C57B46FF7E3D004D131DD4E132774A3AB7C1",
+    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/tataruhelper.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-    "consoleHash": "444A90D469BA60DF18C6E98D0A451FE8FE89595BA4FA7FC7874F2E31B7C8A029",
-    "consoleZipHash": "7C1C791F997B4411F2D225D60AD89092DEC9407621802215D379CB9BC60CE133",
-    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.1.0/Moniqi-Practice-Windows.zip"
+    "updateNotes": "龙诗、伊甸入场即有标点，开战保留手动标点和目标标记。\n忍者天地人恢复三枚印，分身只显示增益层数，移除五个光点。\n爆发药补回动作、音效和属性增益，按钮显示剩余冷却时间。\n龙诗 P2 万物终结后，托尔丹边移动边挥剑。\n两端阶段选择已统一，按钮说明改为悬浮提示，仅桌面可调速。",
+    "consoleHash": "108580E83FE9900472D9F6906ACFA135FA2FF83F47C2076FFDD33583591696E7",
+    "consoleZipHash": "27E142B54CC13B82A01A69E96535BF306C6C084E887F5F78F8EF17DD54391682",
+    "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip"
   }
 }
