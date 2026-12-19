@@ -58,15 +58,15 @@
     "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v0.8.7.0/Moniqi.Practice.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-    "consoleHash": "108580E83FE9900472D9F6906ACFA135FA2FF83F47C2076FFDD33583591696E7",
-    "consoleZipHash": "27E142B54CC13B82A01A69E96535BF306C6C084E887F5F78F8EF17DD54391682",
+    "consoleHash": "5C96342CBD4B518C7F5149ACF60873A03163326DBAB1E16E30C5C7A500466977",
+    "consoleZipHash": "890797F993E4002FFB6739964DA85317381F47DE696497EDAAB527A896030483",
     "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip"
   },
   "tataruHelperRelease": {
     "pluginBuildId": "ed63cce1-1a40-44ed-9759-cb7425301e61",
     "pluginGameVersion": "any",
     "keepaliveReferenceHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-    "revision": 639332733792603394,
+    "revision": 639332849527043053,
     "version": "1.0.2.0",
     "gameVersion": "2026.11.25.0000.0000",
     "gameHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
@@ -92,9 +92,9 @@
     "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/tataruhelper.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
     "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
-    "updateNotes": "龙诗、伊甸入场即有标点，开战保留手动标点和目标标记。\n忍者天地人恢复三枚印，分身只显示增益层数，移除五个光点。\n爆发药补回动作、音效和属性增益，按钮显示剩余冷却时间。\n龙诗 P2 万物终结后，托尔丹边移动边挥剑。\n两端阶段选择已统一，按钮说明改为悬浮提示，仅桌面可调速。",
-    "consoleHash": "108580E83FE9900472D9F6906ACFA135FA2FF83F47C2076FFDD33583591696E7",
-    "consoleZipHash": "27E142B54CC13B82A01A69E96535BF306C6C084E887F5F78F8EF17DD54391682",
+    "updateNotes": "国服启动器优先走国内线路。下载时显示进度，连接超时或长时间无数据会自动换线。\n龙诗、伊甸入场即有标点，开战保留手动标点和目标标记。\n忍者天地人恢复三枚印，分身移除五个光点。爆发药补回动作、音效和属性增益，按钮显示冷却时间。\n龙诗 P2 万物终结后，托尔丹边移动边挥剑。\n两端阶段选择已统一，按钮说明改为悬浮提示，仅桌面可调速。",
+    "consoleHash": "5C96342CBD4B518C7F5149ACF60873A03163326DBAB1E16E30C5C7A500466977",
+    "consoleZipHash": "890797F993E4002FFB6739964DA85317381F47DE696497EDAAB527A896030483",
     "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip"
   }
 }
