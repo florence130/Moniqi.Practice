@@ -1,6 +1,8 @@
-# 塔塔露帮手 1.0
+# 塔塔露帮手 1.0.2
 
-**[下载 Windows 完整包](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/latest)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
+**[下载 Windows 完整包 · 1.0.2 安装修订版](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip?rev=890797f9)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.2.0)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
+
+**12 月 19 日更新**　国服启动器优先从国内线路下载，控制台会显示进度，超时后自动换线。如果旧版一直停在「正在切换备用下载线路」，请下载上方修订版，解压到新文件夹，打开 `MoniqiConsole.exe`，在 **环境设置** 里点 **一键检查更新**。
 
 塔塔露帮手是一款基于卫月框架和 [AnoMech](https://github.com/anomek/AnoMech) 开发的 FF14 国服副本练习工具。进了旅馆房间，就能用熟悉的游戏界面和技能栏练习**绝龙诗、绝伊甸**，也可以去**木人练习场**打循环。
 
@@ -16,7 +18,7 @@
 ## 第一次使用
 
 1. 点页面顶部的 **下载 Windows 完整包**，将 `Moniqi-Practice-Windows.zip` 全部解压到一个新文件夹。打开 `MoniqiConsole.exe`，旁边的 `tataruhelper.zip` 保持原样，插件已经包含在内。
-2. 在控制台左侧点 **环境设置**，确认游戏路径指向国服安装目录下的 `game\ffxiv_dx11.exe`。更新源留空，点 **一键检查更新**，等组件安装完成。
+2. 在控制台左侧点 **环境设置**，确认游戏路径指向国服安装目录下的 `game\ffxiv_dx11.exe`。更新源留空，点 **一键检查更新**。首次安装会按需下载配套卫月、运行时和国服启动器，已校验通过的组件会直接复用。
 3. 点 **练习登录**，登录角色并进入旅馆房间。等控制台右上角显示 **已连接**。
 4. 在 **副本练习** 里选择副本，将 **入口分组** 设为 **阶段开场**，选好 **起始阶段** 后点 **进入场地**。使用塔塔露 AI 时，小队阵容建议选 **推荐**。
 5. 点 **开始练习**。在游戏聊天框输入 `/tataruhelper` 打开面板，准备好了再点 **开始倒计时**。副本倒数 15 秒开战，木人练习直接开始。

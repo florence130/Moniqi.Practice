@@ -1,6 +1,6 @@
 # 塔塔露帮手 — FFXIV Client-Side Ultimate Raid Simulator & Practice Console
 
-2026-12-18 JST · **[Download 塔塔露帮手 1.0](https://github.com/florence130/Moniqi.Practice/releases/latest)** · [Player guide](Tools/PracticeConsole/首次使用.txt). The plugin display name is `塔塔露帮手`. The assembly and loader ID are `tataruhelper`, and the primary command is `/tataruhelper`. [DEPRECATED] The `Moniqi.Practice` plugin directory is retired during upgrade. The `/moniqi` alias, the repository URL, desktop executable and IPC protocols remain compatible.
+2026-12-19 JST · **[Download 塔塔露帮手 1.0.2 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip?rev=890797f9)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.2.0) · [Player guide](Tools/PracticeConsole/首次使用.txt). This desktop refresh adds a domestic CN launcher download, progress reporting and automatic failover. The plugin display name is `塔塔露帮手`. The assembly and loader ID are `tataruhelper`, and the primary command is `/tataruhelper`. [DEPRECATED] The `Moniqi.Practice` plugin directory is retired during upgrade. The `/moniqi` alias, the repository URL, desktop executable and IPC protocols remain compatible.
 
 塔塔露帮手 pairs a CN Final Fantasy XIV practice plugin (`tataruhelper.dll`, Dalamud API 15) with a Windows desktop console (`MoniqiConsole.exe`, WPF .NET Framework 4.8). It supports local practice in an inn, AI teammates and multiplayer rooms.
 
