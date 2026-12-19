@@ -33,6 +33,14 @@ public sealed partial class Game
     internal bool CanPull => Opening is { Ready: true, Requested: false } && NativePetRetirementState.Capture().Clear &&
         Mode is SessionMode.Local or SessionMode.Host && ZoneReady && EncounterScenePlaying?.Invoke() != true;
 
+    // The entrance is already editable, before the player confirms a party or starts a countdown.
+    internal void EnterPractice(IPhase preview, Action<string?> resolved)
+        => ZoneIn(preview.Zone, SessionMode.Local, error =>
+        {
+            if (error == null && ManualPulls) World.Waymarks.Prepare(preview);
+            resolved(error);
+        });
+
     internal void SelectPractice(Func<RunScenarioParams> create, Action<string?> resolved)
     {
         var p = create();
@@ -53,6 +61,7 @@ public sealed partial class Game
     {
         ResetRequested?.Invoke();
         CancelStagedStart();
+        if (run == null) World.Party.ClearPreparedMarks();
         ClearOpening();
         EndRun();
         Events.Clear();

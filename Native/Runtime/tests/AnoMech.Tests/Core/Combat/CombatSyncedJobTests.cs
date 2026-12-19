@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Core.Native.Implementations;
 using AnoMech.Scenarios;
 
 namespace AnoMech.Tests.Core.Combat;
@@ -24,6 +25,13 @@ public sealed class CombatSyncedJobTests
         Assert.That(hits.SmnAutoApplicationProfileId != null, Is.EqualTo(job == 27));
         Assert.That(hits.BarrageProfileId != null, Is.EqualTo(job == 23));
         Assert.That(hits.DreamProfileId != null, Is.EqualTo(job == 30));
+        var medicine = hits.Medicine ?? hits.Timeline?.At(0).Medicine;
+        Assert.That(medicine, Is.Not.Null);
+        medicine!.Validate(model.Numeric, hits.Attributes);
+        var selection = sync ? CombatMedicineProfile.DsrSelection(job)
+            : new CombatConsumableSelection(CombatGear100.For(job).MedicineItem, true);
+        Assert.That(CombatAttributeReader.DecodeConsumable(49, medicine.StatusParameter), Is.EqualTo(selection));
+        Assert.That(medicine.BoostedNumeric.MainStat, Is.GreaterThan(model.Numeric.MainStat));
         return hits;
     }
 
@@ -41,6 +49,9 @@ public sealed class CombatSyncedJobTests
         var b = CheckManual(grouped, job, 90);
         CheckManual(full, job, 90);
         CheckManual(equipped, job, 90);
+        var standalone = CombatSyncedJob.Equipped90(gear, preset.Action.Formula, enableMedicine: false).Settlement(new Rng(1079).Fork);
+        Assert.That(standalone.Medicine, Is.Null);
+        Assert.That(standalone.Timeline!.At(0).Medicine, Is.Null);
         Assert.That(grouped.Numeric with { Source = solo.Numeric.Source }, Is.EqualTo(solo.Numeric));
         Assert.That(full.Numeric.MainStat, Is.EqualTo(solo.Numeric.MainStat * 105 / 100));
         Assert.That(full.Attributes, Is.EqualTo(solo.Attributes));

@@ -56,14 +56,16 @@ public sealed partial class MultiplayerManager
             Plugin.Game.World.Party.Get(role) is not { Proxy: { Exists: true, Level: 90 or 100 } proxy } source ||
             !source.IsAlive() || !RemoteCombatSeat(source) || source.LifeRevision != packet.Life ||
             CombatJobCatalog.Find(proxy.ClassJob) is not { } job) return;
-        var fields = new Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point, int Charges)>();
+        var fields = new Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point)>();
         foreach (var field in packet.Fields)
         {
+            // Retire the legacy shadow overlay without dropping other fields in the same snapshot.
+            if (job.Key == "NIN" && field.Action == 16493) continue;
             if (field.Instance == Guid.Empty || !NetGuard.TryPosition(field.X, field.Y, field.Z, out var point) ||
                 CombatJobModelBridge.RoomGroundRule(job.Key, field.Action, proxy.Level) is not { } rule ||
-                (rule.Kind == "bunshin" ? field.Charges is < 1 or > 5 : field.Charges != 0) ||
+                field.Charges != 0 ||
                 fields.Values.Any(v => v.Rule.Resource == rule.Resource) ||
-                !fields.TryAdd(field.Instance, (rule, point, field.Charges))) return;
+                !fields.TryAdd(field.Instance, (rule, point))) return;
         }
         CombatTimedSummonRule? summon = null;
         if (packet.Summon is { } pet)
@@ -122,7 +124,7 @@ public sealed partial class MultiplayerManager
         internal bool Current(SimCharacter actor) => ReferenceEquals(owner, actor) && owner.IsAlive() && owner.LifeRevision == life;
 
         internal void Apply(RoomSeatViews packet,
-            Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point, int Charges)> desired, CombatTimedSummonRule? summon)
+            Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point)> desired, CombatTimedSummonRule? summon)
         {
             if (packet.Revision <= revision) return;
             revision = packet.Revision;
@@ -139,7 +141,6 @@ public sealed partial class MultiplayerManager
                         fields.Add(id, view);
                         view.Start(level);
                     }
-                    if (entry.Rule.Kind == "bunshin") view.SetShadowCharges(entry.Charges);
                 }
                 if (lastPet?.Instance != packet.Summon?.Instance) RetirePet();
                 if (packet.Summon is not { } pet || summon == null) return;

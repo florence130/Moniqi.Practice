@@ -33,6 +33,7 @@ namespace Moniqi.Desktop
         public string structsDll { get; set; }
         public string frameworkMetadata { get; set; }
         public string updateBaseUrl { get; set; }
+        public string updateNotes { get; set; }
         public string pluginRepository { get; set; }
         public string consoleHash { get; set; }
         public string consoleZipHash { get; set; }

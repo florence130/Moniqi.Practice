@@ -2,11 +2,28 @@ using AnoMech.Control;
 using AnoMech.Core.Game;
 using AnoMech.Scenarios.Fru;
 using AnoMech.Scenarios.Fru.Encounter;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Tests;
 
 public sealed class FruControlDutyTests
 {
+    [Test]
+    public void BothPickersShowTheSixAvailableOpeningsAndSavedIceEntry()
+    {
+        FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration { EdenPracticeCheckpoint = "FruEncounterScenario.Ice" });
+        Assert.That(PracticeEntry.Available(new FruControlDuty(game, developmentEntry: false).Describe()), Is.Empty);
+        var duty = new FruControlDuty(game, developmentEntry: true).Describe();
+        var entries = PracticeEntry.Available(duty);
+        Assert.That(entries.Select(e => e.Id), Is.EqualTo(new[] { "FruEncounterScenario", "FruEncounterScenario.P2",
+            "FruEncounterScenario.Ice", "FruEncounterScenario.P3", "FruEncounterScenario.P4", "FruEncounterScenario.P5",
+            "FruEncounterScenario.ResumePractice" }));
+        Assert.That(PracticeEntry.WithCustomSeed(duty, entries.Last().Id), Is.EqualTo(entries[2].Id));
+        Assert.That(PracticeEntry.ForStage(duty.id, EdenPhase.Oracle.ToString()), Is.SameAs(entries[3]));
+    }
+
     [Test]
     public void ReloadedLocalDevelopmentOptInExposesTheContinuousEntry()
     {

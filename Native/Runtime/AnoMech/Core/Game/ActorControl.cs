@@ -225,12 +225,12 @@ public sealed class ActorControl
     public void ClearTarget() => SetTarget(NoTarget);
 
     // ActorControlTarget sent to the local player; p2 is whoever placed the marker.
-    public void Mark(Sign sign, GameObjectId target)
+    public void Mark(Sign sign, GameObjectId target, uint? placedBy = null)
     {
-        if (proxy() is { } chara) chara.ActorControlTarget(MarkingCategory, target, (uint)sign, chara.EntityId);
+        if (proxy() is { } chara) chara.ActorControlTarget(MarkingCategory, target, (uint)sign, placedBy ?? chara.EntityId);
     }
 
-    public void ClearMark(Sign sign) => Mark(sign, NoTarget);
+    public void ClearMark(Sign sign, uint? placedBy = null) => Mark(sign, NoTarget, placedBy);
 
     public void ClearMarks()
     {

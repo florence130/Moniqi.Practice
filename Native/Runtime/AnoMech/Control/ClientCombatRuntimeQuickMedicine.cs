@@ -1,5 +1,6 @@
 using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
 using AnoMech.Core.UserActions;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -7,6 +8,11 @@ namespace AnoMech.Control;
 
 public sealed partial class ClientCombatRuntime
 {
+    // Drawing the practice panel may only read an existing seat. Never create or advance a job here.
+    internal double QuickMedicineCooldown => game.Player is not { } player ? 0 :
+        playerModel is { Faulted: false } model && ReferenceEquals(playerModelActor, player) ? model.MedicineCooldown :
+        game.PartyCombat?.ExistingPlayerModel(player) is { Faulted: false } partyModel ? partyModel.MedicineCooldown : 0;
+
     internal uint QuickMedicineItem => game.Player is not { } player ? 0 :
         playerModel is { Faulted: false } model && ReferenceEquals(playerModelActor, player) ? model.QuickMedicineItem :
         game.PartyCombat != null ? CombatGear100.Find(player.Proxy.ClassJob, 100)?.MedicineItem ?? 0 : 0;
@@ -24,6 +30,11 @@ public sealed partial class ClientCombatRuntime
         if (player == null)
         {
             reason = "还没有进入练习。";
+            return false;
+        }
+        if (game.Paused || game.LastRun is not { Ended: false } || !player.IsAlive() || player.ActionsLocked)
+        {
+            reason = "当前无法使用爆发药。";
             return false;
         }
         if (playerModel is { Faulted: false } model && ReferenceEquals(playerModelActor, player))

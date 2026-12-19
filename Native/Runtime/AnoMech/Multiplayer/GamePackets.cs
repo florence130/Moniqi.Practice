@@ -40,6 +40,7 @@ internal static class PacketActor
 [JsonDerivedType(typeof(SpawnNpcPacket), "npc")]
 [JsonDerivedType(typeof(ShadowChargesPacket), "shadowCharges")]
 [JsonDerivedType(typeof(GroundFieldPacket), "field")]
+[JsonDerivedType(typeof(WaymarksPacket), "waymarks")]
 [JsonDerivedType(typeof(SpawnObjPacket), "obj")]
 [JsonDerivedType(typeof(DespawnPacket), "despawn")]
 [JsonDerivedType(typeof(SetPosPacket), "setPos")]

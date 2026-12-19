@@ -7,8 +7,8 @@ using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
-// The rebuilt duty in the Unity console: one phase per catalogued Dragonsong scenario, each run
-// with the Mogu strategy and the local NPC party.
+// The bridge also exposes individual mechanic blocks for development. Both player pickers
+// select the same phase openings from this catalog.
 public sealed class DragonsongControlDuty : IControlDuty
 {
     private const string Validation = "莫古力打法：从任一阶段开始都会连续打到P7，Boss只在被击杀或到达血量门槛时结束（玩家AI默认开启，可在开始前关闭）。";
@@ -36,28 +36,43 @@ public sealed class DragonsongControlDuty : IControlDuty
     public string CurrentPhaseId => (game.ActiveScenario ?? game.Opening?.Parameters.Scenario) is { } active && active.Phase.Zone == DragonsongZone.Instance
         ? active is DragonsongRunFrom ? lastPhaseId : Id(active) : "";
 
-    public DutyInfo Describe() => new()
+    public DutyInfo Describe()
     {
-        id = "dragonsong", name = "龙诗绝境战（重构）", available = true, validation = Validation,
-        phases = Scenarios.Select(s => new PhaseInfo
+        var scenarios = Scenarios;
+        return new()
         {
-            id = Id(s), strategy = s.AiStrats.FirstOrDefault()?.Name,
-            name = s.DisplayName(),
-            available = true, validation = Validation
-        }).Concat(ResumeEntry()).ToArray()
-    };
+            id = "dragonsong", name = "龙诗绝境战（重构）", available = true, validation = Validation,
+            phases = scenarios.Select(s => new PhaseInfo
+            {
+                id = Id(s), strategy = s.AiStrats.FirstOrDefault()?.Name,
+                name = s.DisplayName(),
+                available = true, validation = Validation
+            }).Concat(ResumeEntry(scenarios)).ToArray()
+        };
+    }
 
-    private IEnumerable<PhaseInfo> ResumeEntry()
+    private static string SavedOpening(DragonsongBookmark saved, IReadOnlyList<IScenario> scenarios) =>
+        saved.Phase == DragonsongZone.Thordan.Name ? nameof(DragonsongThordanCheckpoint) :
+        Id(scenarios.First(s => s.Phase.Name == saved.Phase));
+
+    private IEnumerable<PhaseInfo> ResumeEntry(IReadOnlyList<IScenario> scenarios)
     {
         if (progress.Saved is { } saved)
-            yield return new PhaseInfo { id = ResumeId, strategy = Scenarios[0].AiStrats.FirstOrDefault()?.Name, name = $"继续龙诗练习 · {saved.Phase}", available = true,
+            yield return new PhaseInfo { id = ResumeId, resumePhaseId = SavedOpening(saved, scenarios),
+                strategy = scenarios[0].AiStrats.FirstOrDefault()?.Name, name = $"继续龙诗练习 · {saved.Phase}", available = true,
                 validation = $"从 {saved.Phase} 开场重新练习，使用存档种子 {saved.Seed} 和当前配队的初始资源。" };
     }
 
-    public void Enter(Action<ControlOutcome> completed)
+    public void Enter(Action<ControlOutcome> completed) => Enter(nameof(DragonsongRun), completed);
+
+    public void Enter(string phaseId, Action<ControlOutcome> completed)
     {
         if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in Dragonsong")); return; }
-        game.ZoneIn(DragonsongZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered Dragonsong")));
+        var scenarios = Scenarios;
+        if (phaseId == ResumeId && progress.Saved is { } saved) phaseId = SavedOpening(saved, scenarios);
+        var preview = scenarios.FirstOrDefault(s => Id(s) == phaseId);
+        game.EnterPractice(preview?.PreparationPhase ?? DragonsongZone.Knights,
+            error => completed(new(error == null, error ?? "Entered Dragonsong")));
     }
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
@@ -66,8 +81,7 @@ public sealed class DragonsongControlDuty : IControlDuty
         if (phaseId == ResumeId)
         {
             if (progress.Saved is not { } saved) { completed(new(false, "没有可恢复的龙诗阶段存档。")); return; }
-            phaseId = saved.Phase == DragonsongZone.Thordan.Name ? nameof(DragonsongThordanCheckpoint)
-                : Id(scenarios.First(s => s.Phase.Name == saved.Phase));
+            phaseId = SavedOpening(saved, scenarios);
             seed = saved.Seed;
         }
         if (scenarios.FirstOrDefault(s => Id(s) == phaseId) is not { } scenario) { completed(new(false, "Unknown Dragonsong phase")); return; }

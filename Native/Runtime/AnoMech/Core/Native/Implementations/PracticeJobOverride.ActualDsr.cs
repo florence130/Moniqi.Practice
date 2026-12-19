@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Implementations.Pointers;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
@@ -87,6 +89,28 @@ internal sealed unsafe partial class PracticeJobOverride
         foreach(var status in player->StatusManager.Status)if(status.StatusId is 48 or 49)return false;
         return true;
     }
+    internal static bool MatchesPracticeMedicine(SimPlayer? owner, uint entity, StatusSlot actual)
+    {
+        if (owner is not { IsActive: true, Dead: false } || owner.EntityId != entity || actual.SourceEntityId != entity ||
+            actual.StatusId != CombatMedicineProfile.StatusId || actual.RemainingTime is not (> 0 and <= 30.1f))
+            return false;
+        return owner.FindStatus(actual.StatusId, owner.GameObjectId) is
+            { IsPracticeMedicine: true, IsActive: true, Hidden: false, RoomObservation: false, Slot: >= 0,
+                RemainingTime: > 0 and <= 30.1f } status && status.Stacks == actual.Param;
+    }
+
+    private static bool ValidPracticeConsumables(BattleChara* player)
+    {
+        bool found = false;
+        foreach (var status in player->StatusManager.Status)
+        {
+            if (status.StatusId is not (48 or 49)) continue;
+            if (found || !MatchesPracticeMedicine(Plugin.Game?.Player, player->EntityId,
+                new(status.StatusId, status.Param, status.RemainingTime, status.SourceObject.ObjectId))) return false;
+            found = true;
+        }
+        return true;
+    }
     private string? ValidateActualDsr()
     {
         if(!Plugin.Framework.IsInFrameworkUpdateThread||ZoneControl.Current?.IsContained!=true||saved==null||actualDsr==null||actualDsrCapture==null)
@@ -97,7 +121,7 @@ internal sealed unsafe partial class PracticeJobOverride
             ui->PlayerState.EntityId!=saved.Entity||ui->PlayerState.ContentId!=actualDsrCapture.ContentId||player->ClassJob!=p.JobId||player->Level!=90||
             ui->PlayerState.CurrentClassJobId!=p.JobId||ui->PlayerState.CurrentLevel!=actualDsrCapture.Current.Level||
             ui->PlayerState.SyncedLevel!=(actualDsrCapture.Current.Level>90?90:0)||ui->PlayerState.IsLevelSynced!=(actualDsrCapture.Current.Level>90)||
-            gauge->ClassJobId!=p.JobId||player->MaxHealth!=(BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum??EncounterMaxHealth??p.MaxHealth)||player->MaxMana!=p.MaxMana||!NoAttributeConsumables(player))
+            gauge->ClassJobId!=p.JobId||player->MaxHealth!=(BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum??EncounterMaxHealth??p.MaxHealth)||player->MaxMana!=p.MaxMana||!ValidPracticeConsumables(player))
             return "Actual DSR identity, synced level, vital maximum or consumable state changed.";
         foreach(var (stat,value) in actualDsr.NativeAttributes)
             if(ui->PlayerState.Attributes[(int)stat]!=value)return "Actual DSR native attributes differ from the selected calculation.";

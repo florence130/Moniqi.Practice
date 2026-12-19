@@ -264,7 +264,7 @@ jump, the practice start state applies.
 | 152.45 → 167.5 | — | Weather 44 (the space scene) in video 2, then back to 45 under the glass shatter |
 | 155.95..157.24 | Thordan | 25533 Ultimate End |
 | 164.36..165.64 | Thordan | 25534 Ultimate End: the raidwide. Speech box 32605 at 169.2 (video 2) |
-| 170.06..171.35 | Thordan | 25535, then he stands at (0,-9) |
+| 170.06..171.35 | Thordan | 25535 starts at (0,-19). The simulation starts the sword action and advance to (0,-9) together (2026-12-19 JST). |
 | 173.7..175.2 | Thordan | Broad Swing begins (25536/25537, 2.7 s); three hits (25538) about 1 s apart from 177.6 |
 | 182.8 | Thordan | Broad Swing again, if he is still alive (JTYX) |
 | 190.91 | Thordan | Aetheric Burst begins (25539, 5.7 s): the enrage (JTYX only) |

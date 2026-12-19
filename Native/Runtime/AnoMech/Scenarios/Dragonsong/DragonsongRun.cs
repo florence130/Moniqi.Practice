@@ -61,16 +61,23 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
     }
     internal IScenario Opening => blocks[0];
     // The peer receives actors and director updates from the host. Only its presentation cursor advances here.
-    internal bool FollowPhase(string phase)
+    internal bool FollowPhase(string phase, SimWorld presentation)
     {
         if (Current.Phase.Name == phase) return false;
         for (var next = index + 1; next < blocks.Count; next++)
             if (blocks[next].Phase.Name == phase)
             {
-                index = next;
+                SelectBlock(next, presentation);
                 return true;
             }
         return false;
+    }
+
+    private void SelectBlock(int next, SimWorld presentation)
+    {
+        var previous = Current.Phase;
+        index = next;
+        if (previous != Current.Phase) presentation.Waymarks.Prepare(Current.Phase);
     }
     internal bool PreparingThordan => Current.Phase == DragonsongZone.PureOfHeart && index + 1 < blocks.Count &&
         blocks[index + 1] is P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario;
@@ -430,7 +437,7 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
         RetireBlock();
         if (oldPhase != blocks[nextIndex].Phase) ReleasePhaseState();
         CleanupActors();
-        index = nextIndex;
+        SelectBlock(nextIndex, world);
         if (previous is DragonsongP6ScenarioBase a && Current is DragonsongP6ScenarioBase b)
             b.ContinuedState = a.CurrentState;
         if (oldPhase != Current.Phase)

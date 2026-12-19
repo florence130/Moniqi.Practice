@@ -65,8 +65,14 @@ namespace Moniqi.Desktop
         {
             var item = new JavaScriptSerializer { MaxJsonLength = 262144 }.Deserialize<Publication>(text);
             if (item == null || item.draft != false || item.prerelease != false || !ValidTag(item.tag_name)) return null;
+            item.body = Preview(item.body);
+            return item;
+        }
+
+        internal static string Preview(string text)
+        {
             // Render a bounded plain-text preview. Never open a URL supplied by a release body.
-            var lines = (item.body ?? "").Replace("\r", "").Split('\n')
+            var lines = (text ?? "").Replace("\r", "").Split('\n')
                 .Select(line => line.Trim().TrimStart('#', '*', '-', ' ', '•', '>'))
                 .Where(line => line.Length > 0 && !line.StartsWith("![") && !line.StartsWith("<") &&
                     !line.StartsWith("```") && !line.StartsWith("|"))
@@ -76,8 +82,7 @@ namespace Moniqi.Desktop
             var preview = string.Join("\n", lines);
             if (preview.Length > 240)
                 preview = preview.Substring(0, char.IsHighSurrogate(preview[238]) ? 238 : 239).TrimEnd() + "…";
-            item.body = preview;
-            return item;
+            return preview;
         }
 
         // The public latest-release redirect can still identify the version when the API quota is exhausted.

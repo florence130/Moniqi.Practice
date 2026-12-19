@@ -33,6 +33,7 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
     // As many as a spawn packet carries.
     private const int SpawnStatuses = 30;
     private const int SignCount = 17;
+    private uint displayedSigns;
     private const int MaxEffectTargets = 64;
     private const int MaxEntriesPerTarget = 8;
     private const int MaxDirectorDataBytes = 256;
@@ -55,27 +56,6 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
     private readonly Dictionary<uint, PendingPet> pendingPets = [];
     private readonly Dictionary<uint, IDisposable> fields = new();
     private uint lastField;
-    private readonly Dictionary<PartyRole, GroundPresentation> shadows = new();
-
-    private void ShadowCharges(ShadowChargesPacket packet)
-    {
-        if (!PacketActor.IsSeat(packet.Owner, out var seat) || packet.Charges is < 0 or > 5) return;
-        if (packet.Charges == 0)
-        {
-            if (shadows.Remove(seat, out var old)) old.Dispose();
-            return;
-        }
-        if (world.Party.Get(seat) is not { Proxy: { Exists: true, ClassJob: 30 } proxy } owner) return;
-        if (!shadows.TryGetValue(seat, out var view) || view.Disposed)
-        {
-            view = new GroundPresentation(world, owner, CombatJobModelBridge.ShadowCharges, proxy.Position,
-                reason => DiagnosticLog.Warn($"[Multiplayer] Peer Bunshin: {reason}"));
-            view.Start(proxy.Level);
-            shadows[seat] = view;
-        }
-        view.SetShadowCharges(packet.Charges);
-    }
-
     private void GroundField(GroundFieldPacket packet)
     {
         if (packet.Id == 0) return;
@@ -169,8 +149,12 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
             case SpeechPacket p when !SimAssets.AllowsSpeech(p): return;
             case SpeechPacket { Kind: SpeechKind.BattleTalk } p: Speech(p); return;
             case DespawnPacket p when PacketActor.IsSpawned(p.Actor): Despawn(p.Actor); return;
-            case ShadowChargesPacket p: ShadowCharges(p); return;
+            case ShadowChargesPacket: return; // Older hosts sent a redundant Bunshin overlay.
             case GroundFieldPacket p: GroundField(p); return;
+            case WaymarksPacket p:
+                if (world.Map.IsInInstance && RoomWaymark.Decode(p.Points) is { } points)
+                    world.Waymarks.Edit(null, points);
+                return;
             case SpawnNpcPacket p: SpawnNpc(p); return;
             case SpawnObjPacket p: SpawnObject(p); return;
             case DirectorUpdatePacket { Category: 0x80000027, Arg4: not (0 or NoTarget) }:
@@ -271,12 +255,18 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
     // Whatever the host's own despawns didn't reach: the run ended, the host left, or we did.
     public void Clear()
     {
+        // A host can stop during preparation, before normal run teardown was recorded.
+        if (displayedSigns != 0 && world.Map.IsInInstance && natives.LocalPlayer.Inner.Exists)
+        {
+            var control = new ActorControl(() => natives.LocalPlayer.Inner);
+            for (var i = 0; i < SignCount; ++i)
+                if ((displayedSigns & (1u << i)) != 0) control.ClearMark((Sign)i);
+        }
+        displayedSigns = 0;
         RetireRoomVitals();
         ClearResurrectionProtection();
         responses.Clear();
         responseOrder.Clear();
-        foreach (var shadow in shadows.Values) shadow.Dispose();
-        shadows.Clear();
         lastField = 0;
         foreach (var id in fields.Keys.ToArray()) GroundField(new(id, 0));
         foreach (var actor in spawned.Keys.ToList()) Despawn(actor);
@@ -738,12 +728,20 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
 
     private void ControlTarget(ControlTargetPacket p)
     {
-        if (p.Args.Length != 4 || !PacketRules.TargetControls.ContainsKey(p.Category)) return;
-        if (p.Category == MarkingCategory && p.Args[0] >= SignCount) return;
+        if (p.Args is not { Length: 4 } || !PacketRules.TargetControls.TryGetValue(p.Category, out var rule)) return;
+        if (p.Category == MarkingCategory && (p.Actor != PacketActor.Self || p.Args[0] >= SignCount ||
+            (p.ArgIndex != -1 && p.ArgIndex != rule.ActorArg))) return;
         var args = p.Args.ToArray();
         if (p.ArgIndex is >= 0 and < 4) args[p.ArgIndex] = EntityOf(p.ArgActor);
         var target = ObjectIdOf(p.Target) ?? new GameObjectId { ObjectId = NoTarget, Type = 0 };
-        Character(p.Actor)?.ActorControlTarget(p.Category, target, args[0], args[1], args[2], args[3]);
+        if (Character(p.Actor) is not { } recipient) return;
+        recipient.ActorControlTarget(p.Category, target, args[0], args[1], args[2], args[3]);
+        if (p.Category == MarkingCategory)
+        {
+            var bit = 1u << (int)args[0];
+            if (target.ObjectId == NoTarget) displayedSigns &= ~bit;
+            else displayedSigns |= bit;
+        }
     }
 
     private uint StatusSource(uint actor, ushort statusId, uint source)

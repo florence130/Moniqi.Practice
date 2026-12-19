@@ -129,7 +129,8 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
             helpers.Spawn(world, 4);
         });
         // Thordan's return and Ultimate End cast as logged (P2 log time = this block + 148.64s).
-        stage.Own(BNpcBaseId.KingThordan, () => thordan, 25532, 25533, ActionId.BroadSwingRightLeft, ActionId.BroadSwingLeftRight, ActionId.AethericBurstP2)
+        stage.Own(BNpcBaseId.KingThordan, () => thordan, 25532, 25533, ActionId.ThordanAdvance,
+                ActionId.BroadSwingRightLeft, ActionId.BroadSwingLeftRight, ActionId.AethericBurstP2)
             .Play(world, DragonsongChoreography.P2, offset: 148.64f, from: 150f, layouts: DragonsongChoreography.P2Layouts);
         DragonsongFight.Clock(world, 148.64f);
         DragonsongFight.Of(world)?.PlanUltimateEndSupport(world, () => thordan);
@@ -155,8 +156,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         });
         world.Events.Add(DragonsongP2UltimateEndState.SpaceAt, () => world.Map.SetPhaseWeather(DragonsongP2UltimateEndState.SpaceWeather, false));
         world.Events.Add(DragonsongP2UltimateEndState.SpaceEndsAt, () => world.Map.SetPhaseWeather(PhaseEnvironment.ThordanWeather, false));
-        world.Events.Add(DragonsongP2UltimateEndState.ThordanWalkAt, () =>
-            thordan?.MoveTo(DragonsongP2UltimateEndState.ThordanSwingSpot, DragonsongP2UltimateEndState.ThordanWalkSpeed, finalRotation: 0f));
+        world.Events.Add(DragonsongP2UltimateEndState.ThordanWalkAt, AdvanceWithSword);
         // P2 169.2 as Ultimate End is withstood; the poet's narration 3.6s before P3.
         world.Events.Add(20.56f, () => DragonsongZone.Talk(world, thordan, BattleTalkLine.EndWithstood, BNpcNameId.KingThordan));
         if (!fullPhase) world.Events.Add(DragonsongP2UltimateEndState.EndAt - 3.6f, () => DragonsongZone.Narrate(world, BattleTalkLine.P3Narration));
@@ -221,6 +221,17 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
             world.Events.Add(DragonsongP2UltimateEndState.DefeatAt, () => thordan?.Defeat(corpseFadeDelay: 2f));
             world.Events.Add(DragonsongP2UltimateEndState.EndAt, () => { });
         }
+    }
+
+    private void AdvanceWithSword()
+    {
+        if (!active || world.DamageContext != context || thordan is not { IsActive: true, Dead: false, Health: > 0 } boss ||
+            boss.LifeRevision != thordanLife || boss.IsCasting) return;
+        // 25535 targets the end of the walk. Its sword animation and motion start together.
+        // The later Broad Swing casts still snapshot their actual origin independently.
+        var destination = DragonsongP2UltimateEndState.ThordanSwingSpot;
+        boss.Cast(ActionId.ThordanAdvance, destination, animationLock: 0f);
+        boss.MoveTo(destination, DragonsongP2UltimateEndState.ThordanWalkSpeed, finalRotation: 0f);
     }
 
     private static void ShowOnThordan(SimEnemy boss, uint id)

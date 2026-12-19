@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -69,9 +70,10 @@ namespace Moniqi.Desktop
             public string Id { get; }
             public string Label { get; }
             public int JobId { get; }
+            public string Group { get; }
             public string Icon => JobId >= 19 && JobId <= 42 ? "/MoniqiConsole;component/JobIcons/" + JobId + ".png" : null;
             public Visibility IconVisibility => Icon == null ? Visibility.Collapsed : Visibility.Visible;
-            public Option(string id, string label, int jobId = 0) { Id = id; Label = label; JobId = jobId; }
+            public Option(string id, string label, int jobId = 0, string group = null) { Id = id; Label = label; JobId = jobId; Group = group; }
             public override string ToString() => Label;
         }
 
@@ -134,7 +136,9 @@ namespace Moniqi.Desktop
                 string releaseVer = typeof(ConsoleWindow).Assembly.GetName().Version.ToString(3);
                 try
                 {
-                    var rawVer = ReleaseInfo.Read()?.version;
+                    var bundled = ReleaseInfo.Read();
+                    var rawVer = bundled.version;
+                    bundledNotes = GitHubReleaseNews.Preview(bundled.updateNotes);
                     if (!string.IsNullOrWhiteSpace(rawVer) && Version.TryParse(rawVer, out var parsedVer))
                         releaseVer = parsedVer.ToString(3);
                 }
@@ -428,14 +432,22 @@ namespace Moniqi.Desktop
 
         private static string Id(ComboBox box) => (box.SelectedItem as Option)?.Id;
 
-        private static void Options(ComboBox box, IEnumerable<Option> options, string preferred = null)
+        private static void Options(ComboBox box, IEnumerable<Option> options, string preferred = null, bool follow = false)
         {
             var items = options.ToArray();
             var old = box.ItemsSource as Option[];
-            if (old != null && old.Length == items.Length && old.Zip(items, (a, b) => a.Id == b.Id && a.Label == b.Label).All(s => s)) return;
+            bool unchanged = old != null && old.Length == items.Length && old.Zip(items, (a, b) => a.Id == b.Id && a.Label == b.Label && a.Group == b.Group).All(s => s);
+            if (unchanged && (!follow || string.IsNullOrEmpty(preferred) || Id(box) == preferred)) return;
             var previous = Id(box);
-            box.ItemsSource = items;
-            box.SelectedItem = items.FirstOrDefault(i => i.Id == previous)
+            if (unchanged) items = old;
+            else
+            {
+                if (items.Length > 1 && items.Any(i => i.Group != items[0].Group))
+                    CollectionViewSource.GetDefaultView(items).GroupDescriptions.Add(new PropertyGroupDescription(nameof(Option.Group)));
+                box.ItemsSource = items;
+            }
+            box.SelectedItem = (follow ? items.FirstOrDefault(i => i.Id == preferred) : null)
+                ?? items.FirstOrDefault(i => i.Id == previous)
                 ?? items.FirstOrDefault(i => i.Id == preferred)
                 ?? items.FirstOrDefault();
         }
@@ -502,95 +514,46 @@ namespace Moniqi.Desktop
             UpdatePhases();
         }
 
-        private static readonly Option[] DragonsongOpenings =
-        {
-            new Option("DragonsongRun", "P1 双骑士 (连续至 P7)"),
-            new Option("DragonsongP1PureOfHeartScenario", "P1.5 纯洁心灵"),
-            new Option("DragonsongThordanCheckpoint", "P2 骑神托尔丹"),
-            new Option("DragonsongP3DiveFromGraceScenario", "P3 尼德霍格"),
-            new Option("DragonsongP4EyesScenario", "P4 双眼"),
-            new Option("DragonsongP45RescueScenario", "P4.5 救援"),
-            new Option("DragonsongP5WrathOfTheHeavensScenario", "P5 骑神再临"),
-            new Option("DragonsongP6WyrmsbreathScenario", "P6 双龙"),
-            new Option("DragonsongP7Scenario", "P7 龙神托尔丹")
-        };
-
-        private static readonly Option[] EdenOpenings =
-        {
-            new Option("FruEncounterScenario", "P1 绝命战士 (连续至 P5)"),
-            new Option("FruEncounterScenario.P2", "P2 希瓦·米特隆"),
-            new Option("FruEncounterScenario.Ice", "P2.5 冰晶转场"),
-            new Option("FruEncounterScenario.P3", "P3 暗之巫女"),
-            new Option("FruEncounterScenario.P4", "P4 双首领"),
-            new Option("FruEncounterScenario.P5", "P5 潘多拉")
-        };
-
-        private static bool DragonsongEntry(string id) => id == "DragonsongRun.ResumePractice" ||
-            DragonsongOpenings.Any(p => p.Id == id);
-
-        private static string EntryGroup(string id) =>
-            id.EndsWith(".ResumePractice", StringComparison.Ordinal) ? "继续上次进度" : "阶段开场";
-
-        private static string FormatPhaseLabel(string dutyId, PhaseInfo phase)
-        {
-            if (dutyId == "dragonsong")
-                return DragonsongOpenings.FirstOrDefault(o => o.Id == phase.id)?.Label ?? phase.name;
-            if (dutyId == "fru")
-            {
-                var mapped = EdenOpenings.FirstOrDefault(o => o.Id == phase.id)?.Label;
-                if (mapped != null) return mapped;
-                if (phase.id.EndsWith(".ResumePractice", StringComparison.Ordinal))
-                    return phase.name.Replace("·阶段验证", "").Replace("·阶段练习", "");
-            }
-            return phase.name;
-        }
-
+        private readonly PracticeEntrySelection entrySelection = new();
         private bool updatingPhases;
-        private void UpdatePhases()
+
+        private bool EntryAvailable(string dutyId, string phaseId) =>
+            PracticeEntry.Available(current?.duties?.FirstOrDefault(d => d.id == dutyId)).Any(p => p.Id == phaseId);
+
+        private void UpdatePhases(bool followRuntime = false)
         {
-            if (Phase == null || PhaseGroup == null || updatingPhases) return;
+            if (Phase == null || updatingPhases) return;
             bool isFru = Id(Duty) == "fru";
             if (EdenJobHint != null) EdenJobHint.Visibility = isFru ? Visibility.Visible : Visibility.Collapsed;
             if (EdenFullRow != null) EdenFullRow.Visibility = isFru && current?.capabilities?.Contains("command.setPracticeOptions") == true ? Visibility.Visible : Visibility.Collapsed;
 
             var duty = current?.duties?.FirstOrDefault(d => d.id == Id(Duty));
-            var phases = (duty?.phases ?? new PhaseInfo[0]).Where(p => p.available).ToArray();
-            if (duty?.id == "fru")
-                phases = phases.Where(p => p.id.StartsWith("FruEncounterScenario", StringComparison.Ordinal)).ToArray();
-            // Filter the backing collection before grouping, text search and selection restoration.
-            if (duty?.id == "dragonsong")
-                phases = phases.Where(p => DragonsongEntry(p.id)).ToArray();
-
-            var groups = duty == null
-                ? new string[0]
-                : phases.Select(p => EntryGroup(p.id)).Distinct().OrderBy(g => g == "阶段开场" ? 0 : 1).ToArray();
-
+            var entries = PracticeEntry.Available(duty);
+            var selected = followRuntime && duty?.id == current?.dutyId ? PracticeEntry.Selected(entries, current?.phaseId) : null;
             updatingPhases = true;
-            try { Options(PhaseGroup, groups.Select(g => new Option(g, g))); }
+            try
+            {
+                Options(Phase, entries.Select(p => new Option(p.Id, p.Label, group: p.Group)), selected?.Id, followRuntime);
+                Phase.IsEnabled = Phase.Items.Count > 0;
+            }
             finally { updatingPhases = false; }
-            PhaseGroup.IsEnabled = PhaseGroup.Items.Count > 1;
-
-            var entries = duty == null
-                ? Enumerable.Empty<PhaseInfo>()
-                : phases.Where(p => EntryGroup(p.id) == Id(PhaseGroup));
-            if (duty?.id == "dragonsong" && Id(PhaseGroup) == "阶段开场")
-                entries = entries.OrderBy(p => Array.FindIndex(DragonsongOpenings, o => o.Id == p.id));
-            if (duty?.id == "fru" && Id(PhaseGroup) == "阶段开场")
-                entries = entries.OrderBy(p => Array.FindIndex(EdenOpenings, o => o.Id == p.id));
-
-            Options(Phase, entries.Select(p => new Option(p.id, FormatPhaseLabel(duty?.id, p))), current?.phaseId);
-            Phase.IsEnabled = Phase.Items.Count > 0;
             UpdateStrategy();
         }
 
-        private void PhaseChanged(object sender, SelectionChangedEventArgs e) => UpdateStrategy();
+        private void PhaseChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!updatingPhases) UpdateStrategy();
+        }
 
         private void UpdateStrategy()
         {
-            if (Strategy == null) return;
-            var strategy = current?.duties?.FirstOrDefault(d => d.id == Id(Duty))?.phases?.FirstOrDefault(p => p.id == Id(Phase))?.strategy;
-            Options(Strategy, string.IsNullOrWhiteSpace(strategy) ? new Option[0] : new[] { new Option(strategy, strategy) });
-            Strategy.IsEnabled = Strategy.Items.Count > 0;
+            var selected = current?.duties?.FirstOrDefault(d => d.id == Id(Duty))?.phases?.FirstOrDefault(p => p.id == Id(Phase));
+            var help = selected == null ? Id(Duty) == "fru" ? "勾选「连续练习」后可选择起点。" : null
+                : string.Join("\n", new[] { Phase.SelectedItem?.ToString(),
+                string.IsNullOrWhiteSpace(selected.strategy) ? null : "打法  " + selected.strategy,
+                selected.validation }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            if ((Phase.ToolTip as TextBlock)?.Text != help)
+                Phase.ToolTip = help == null ? null : new TextBlock { Text = help, MaxWidth = 328, TextWrapping = TextWrapping.Wrap };
         }
 
         private void SeedModeChanged(object sender, RoutedEventArgs e)
@@ -685,60 +648,13 @@ namespace Moniqi.Desktop
         }
 
         private string ResolveResumeConcretePhaseId(string dutyId, string phaseId)
-        {
-            if (string.IsNullOrEmpty(phaseId) || !phaseId.EndsWith(".ResumePractice", StringComparison.Ordinal))
-                return phaseId;
-            var duty = current?.duties?.FirstOrDefault(d => d.id == dutyId);
-            var resumeInfo = duty?.phases?.FirstOrDefault(p => p.id == phaseId);
-            if (resumeInfo == null || string.IsNullOrEmpty(resumeInfo.name)) return phaseId;
-            if (dutyId == "dragonsong")
-            {
-                if (resumeInfo.name.EndsWith("P1.5", StringComparison.Ordinal)) return "DragonsongP1PureOfHeartScenario";
-                if (resumeInfo.name.EndsWith("P2", StringComparison.Ordinal)) return "DragonsongThordanCheckpoint";
-                if (resumeInfo.name.EndsWith("P3", StringComparison.Ordinal)) return "DragonsongP3DiveFromGraceScenario";
-                if (resumeInfo.name.EndsWith("P4", StringComparison.Ordinal)) return "DragonsongP4EyesScenario";
-                if (resumeInfo.name.EndsWith("P4.5", StringComparison.Ordinal)) return "DragonsongP45RescueScenario";
-                if (resumeInfo.name.EndsWith("P5", StringComparison.Ordinal)) return "DragonsongP5WrathOfTheHeavensScenario";
-                if (resumeInfo.name.EndsWith("P6", StringComparison.Ordinal)) return "DragonsongP6WyrmsbreathScenario";
-                if (resumeInfo.name.EndsWith("P7", StringComparison.Ordinal)) return "DragonsongP7Scenario";
-            }
-            else if (dutyId == "fru")
-            {
-                if (resumeInfo.name.Contains("P2.5")) return "FruEncounterScenario.Ice";
-                if (resumeInfo.name.Contains("P2")) return "FruEncounterScenario.P2";
-                if (resumeInfo.name.Contains("P3")) return "FruEncounterScenario.P3";
-                if (resumeInfo.name.Contains("P4")) return "FruEncounterScenario.P4";
-                if (resumeInfo.name.Contains("P5")) return "FruEncounterScenario.P5";
-            }
-            return phaseId;
-        }
+            => PracticeEntry.WithCustomSeed(current?.duties?.FirstOrDefault(d => d.id == dutyId), phaseId);
 
         private string ResolveLiveInRunStageId(string dutyId)
         {
             var activePhaseId = current?.phaseId ?? "";
             var meterPhase = current?.damageMeter?.phase ?? "";
-            if (dutyId == "dragonsong" && activePhaseId == "DragonsongRun")
-            {
-                switch (meterPhase)
-                {
-                    case "P1.5": return "DragonsongP1PureOfHeartScenario";
-                    case "P2": return "DragonsongThordanCheckpoint";
-                    case "P3": return "DragonsongP3DiveFromGraceScenario";
-                    case "P4": return "DragonsongP4EyesScenario";
-                    case "P4.5": return "DragonsongP45RescueScenario";
-                    case "P5": return "DragonsongP5WrathOfTheHeavensScenario";
-                    case "P6": return "DragonsongP6WyrmsbreathScenario";
-                    case "P7": return "DragonsongP7Scenario";
-                }
-            }
-            else if (dutyId == "fru" && activePhaseId == "FruEncounterScenario")
-            {
-                if (meterPhase == "Usurper") return "FruEncounterScenario.P2";
-                if (meterPhase == "Ice") return "FruEncounterScenario.Ice";
-                if (meterPhase == "Oracle" || meterPhase.Contains("Oracle")) return "FruEncounterScenario.P3";
-                if (meterPhase == "Both") return "FruEncounterScenario.P4";
-                if (meterPhase == "Pandora") return "FruEncounterScenario.P5";
-            }
+            if (PracticeEntry.ForStage(dutyId, meterPhase) is { } entry && EntryAvailable(dutyId, entry.Id)) return entry.Id;
             return !string.IsNullOrEmpty(activePhaseId) ? activePhaseId : (Id(Phase) ?? "");
         }
 
@@ -785,8 +701,8 @@ namespace Moniqi.Desktop
             else if (ready && view.Can("start"))
             {
                 string targetPhase = ResolveResumeConcretePhaseId(dutyId, Id(Phase) ?? "");
-                if (dutyId == "dragonsong" && !DragonsongEntry(targetPhase)) { UpdatePhases(); return; }
-                var strategy = current?.duties?.FirstOrDefault(d => d.id == dutyId)?.phases?.FirstOrDefault(p => p.id == targetPhase)?.strategy ?? Id(Strategy);
+                if (!EntryAvailable(dutyId, targetPhase)) { UpdatePhases(); return; }
+                var strategy = current?.duties?.FirstOrDefault(d => d.id == dutyId)?.phases?.FirstOrDefault(p => p.id == targetPhase)?.strategy;
                 cmd = new ControlCommand
                 {
                     action = "start",
@@ -987,9 +903,10 @@ namespace Moniqi.Desktop
                 }
             }
 
-            Options(Duty, (current?.duties ?? new DutyInfo[0]).Where(x => x.available && x.id != "uwu").Select(x => new Option(x.id, CleanDutyLabel(x))), current?.dutyId);
+            var followRuntime = entrySelection.Observe(connectedSnapshot);
+            Options(Duty, (current?.duties ?? new DutyInfo[0]).Where(x => x.available && x.id != "uwu").Select(x => new Option(x.id, CleanDutyLabel(x))), current?.dutyId, followRuntime);
             UpdateDutyBanner();
-            UpdatePhases();
+            UpdatePhases(followRuntime);
 
             var jobs = current?.practiceJob?.supportedJobs ?? new PracticeJobOption[0];
             var edenCombat = Id(Duty) == "fru" && Id(Phase)?.StartsWith("FruEncounterScenario", StringComparison.Ordinal) == true;
@@ -1057,19 +974,24 @@ namespace Moniqi.Desktop
 
             var state = current?.state;
             bool edenUnchecked = Id(Duty) == "fru" && current?.practiceOptions != null && !current.practiceOptions.edenFullPractice;
+            RunState.ToolTip = current == null ? "首次使用时，请在「环境设置」安装插件，登录后进入旅馆房间。"
+                : countingDown ? "可在游戏内取消倒计时，返回当次开场。"
+                : waitingForPull ? "等队伍就位后，在游戏内点击「开始倒计时」。"
+                : state == "ready" ? "确认职业和站位后，点击「开始练习」。"
+                : state == "paused" ? "可重开本轮或返回准备。" : null;
             RunState.Text = current == null
-                ? (gameConnectionError ?? "未连接游戏。首次使用请前往「环境设置」一键安装插件，并进入旅馆房间。")
-                : loggedOut ? "练习插件已连接，请登录角色并进入旅馆房间。"
+                ? (gameConnectionError ?? "未连接游戏 · 请检查环境设置")
+                : loggedOut ? "请登录角色并进入旅馆"
                 : !string.IsNullOrWhiteSpace(current.blockReason)
                     ? current.blockReason
-                    : countingDown ? "正在倒计时，可在游戏内取消并返回开场。"
+                    : countingDown ? "开战倒计时"
                     : waitingForPull ? current.room?.state == "running" && !current.room.host
-                        ? "已就位，等待房主发起倒计时。" : "已就位，请在游戏内控制台点击「开始倒计时」。"
-                    : edenUnchecked ? "请勾选「连续练习」以显示绝伊甸阶段。"
-                    : state == "offline" ? view.Can("enter") ? "旅馆已就绪，选择副本后点击「进入场地」。" : "等待练习场地就绪。"
-                    : state == "ready" ? "场地已就绪：确认职业与站位后点击「▶ 开始」。"
-                    : state == "running" ? string.Join(" · ", new[] { "练习中", current.damageMeter?.phase, Time(current.elapsed) }.Where(s => !string.IsNullOrWhiteSpace(s)))
-                    : state == "paused" ? "已暂停：可点击「重开」或「返回准备」。"
+                        ? "已就位 · 等待房主倒计时" : "已就位 · 请在游戏内开始倒计时"
+                    : edenUnchecked ? "勾选「连续练习」后选择阶段"
+                    : state == "offline" ? view.Can("enter") ? "旅馆已就绪" : "等待场地就绪"
+                    : state == "ready" ? "场地已就绪"
+                    : state == "running" ? string.Join(" · ", new[] { "练习中", PracticeEntry.ForStage(current.dutyId, current.damageMeter?.phase)?.Label ?? current.damageMeter?.phase, Time(current.elapsed) }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                    : state == "paused" ? "已暂停"
                     : "场地切换中…";
 
             LookState.Text = current == null || RoomDisplay.InRoom(current) ? ""
@@ -1114,8 +1036,8 @@ namespace Moniqi.Desktop
             StyleIconToggle(Teaching, view.Can("setTeaching"), current?.teachingEnabled == true, "ic_guide.png", "场地指引");
             var canBrief = view.Can("setBriefing");
             var briefEnabled = current?.briefingEnabled == true;
-            StyleIconToggle(Briefing, canBrief, briefEnabled, "ic_guide.png", "机制简述", "仅已编写机制简述的场景会在聊天栏打印提示");
-            StyleIconToggle(RoomBriefing, canBrief, briefEnabled, "ic_guide.png", "个人机制简述", "仅对本人生效 · 已编写简述的场景在聊天栏提示");
+            StyleIconToggle(Briefing, canBrief, briefEnabled, "ic_guide.png", "机制简述");
+            StyleIconToggle(RoomBriefing, canBrief, briefEnabled, "ic_guide.png", "个人机制简述");
 
             bool canSpeed = view.Can("setSpeed");
             SpeedSlider.IsEnabled = canSpeed;
@@ -1161,13 +1083,13 @@ namespace Moniqi.Desktop
             finally { syncingOptions = false; }
         }
 
-        private void StyleIconToggle(Button button, bool canUse, bool active, string iconFile, string title, string subtitle = null)
+        private void StyleIconToggle(Button button, bool canUse, bool active, string iconFile, string title)
         {
             if (button == null) return;
             button.IsEnabled = canUse;
             button.SetResourceReference(BackgroundProperty, active ? "AccentSoft" : "CardAlt");
             button.SetResourceReference(BorderBrushProperty, active ? "Accent" : "Line");
-            string sig = iconFile + "|" + title + "|" + subtitle + "|" + active;
+            string sig = iconFile + "|" + title + "|" + active;
             if (Equals(button.DataContext, sig)) return;
             button.DataContext = sig;
 
@@ -1188,7 +1110,6 @@ namespace Moniqi.Desktop
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
             grid.Children.Add(icon);
 
-            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var label = new TextBlock
             {
                 Text = title,
@@ -1198,22 +1119,8 @@ namespace Moniqi.Desktop
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             label.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
-            textStack.Children.Add(label);
-            if (!string.IsNullOrEmpty(subtitle))
-            {
-                var sub = new TextBlock
-                {
-                    Text = subtitle,
-                    FontSize = 11,
-                    Margin = new Thickness(0, 1, 0, 0),
-                    TextWrapping = TextWrapping.NoWrap,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                };
-                sub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-                textStack.Children.Add(sub);
-            }
-            Grid.SetColumn(textStack, 1);
-            grid.Children.Add(textStack);
+            Grid.SetColumn(label, 1);
+            grid.Children.Add(label);
 
             var pill = new Border
             {
@@ -1424,8 +1331,8 @@ namespace Moniqi.Desktop
             {
                 if (FixedSeedCheck.IsChecked == true && command.phaseId.EndsWith(".ResumePractice", StringComparison.Ordinal))
                     command.phaseId = ResolveResumeConcretePhaseId(command.dutyId, command.phaseId);
-                if (command.dutyId == "dragonsong" && !DragonsongEntry(command.phaseId)) { UpdatePhases(); return; }
-                command.strategy = current?.duties?.FirstOrDefault(d => d.id == command.dutyId)?.phases?.FirstOrDefault(p => p.id == command.phaseId)?.strategy ?? Id(Strategy);
+                if (!EntryAvailable(command.dutyId, command.phaseId)) { UpdatePhases(); return; }
+                command.strategy = current?.duties?.FirstOrDefault(d => d.id == command.dutyId)?.phases?.FirstOrDefault(p => p.id == command.phaseId)?.strategy;
             }
             if (action == "setTeaching") command.enabled = current?.teachingEnabled != true;
             if (action == "setBriefing") command.enabled = current?.briefingEnabled != true;

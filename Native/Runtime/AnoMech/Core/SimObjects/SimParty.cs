@@ -26,6 +26,9 @@ public sealed class SimParty : ISimObject
     public static readonly SimParty Empty = new();
 
     private readonly SimCharacter?[] slots = new SimCharacter?[8];
+    // The local character exists at the entrance before the player has a seat.
+    private readonly ActorControl signControl = new(() => Natives.BattleCharas.LocalPlayer);
+    private readonly Dictionary<Sign, (IBattleCharaProxy Target, ulong Id)> signs = new();
 
     public SimParty()
     {
@@ -419,6 +422,9 @@ public sealed class SimParty : ISimObject
                 slots[i] = null;
             }
         }
+        foreach (var (sign, marked) in signs)
+            if (!marked.Target.Exists || marked.Target.GameObjectId.Id != marked.Id)
+                ClearMark(sign);
         Natives.PartyHud.Refresh(this);
     }
 
@@ -428,11 +434,50 @@ public sealed class SimParty : ISimObject
         foreach (var member in AllMembers()) member.ActorControl.SetInCombat(inCombat);
     }
 
-    public void Mark(Sign sign, SimCharacter target) => Player?.ActorControl.Mark(sign, target.GameObjectId);
+    // Automatic assignments set a sign. Only a player's second press toggles it off.
+    internal bool ToggleMark(Sign sign, IBattleCharaProxy target, uint? placedBy = null)
+        => SetMark(sign, target, toggle: true, placedBy);
 
-    public void ClearMark(Sign sign) => Player?.ActorControl.ClearMark(sign);
+    public void Mark(Sign sign, SimCharacter target)
+    {
+        if (Player != null && target.Proxy is { } proxy) SetMark(sign, proxy, toggle: false);
+    }
 
-    public void ClearMarks() => Player?.ActorControl.ClearMarks();
+    private bool SetMark(Sign sign, IBattleCharaProxy target, bool toggle, uint? placedBy = null)
+    {
+        if (!Enum.IsDefined(sign) || !Natives.BattleCharas.LocalPlayer.Exists || !target.Exists ||
+            target.EntityId is 0 or 0xE0000000) return false;
+        var id = target.GameObjectId;
+        if (toggle && signs.TryGetValue(sign, out var current) && current.Id == id.Id)
+        {
+            ClearMark(sign, placedBy);
+            return true;
+        }
+        foreach (var (other, marked) in signs)
+            if (other != sign && marked.Id == id.Id) ClearMark(other, placedBy);
+        signControl.Mark(sign, id, placedBy);
+        signs[sign] = (target, id.Id);
+        return true;
+    }
+
+    public void ClearMark(Sign sign) => ClearMark(sign, null);
+
+    private void ClearMark(Sign sign, uint? placedBy)
+    {
+        if (!Enum.IsDefined(sign)) return;
+        if (signs.Remove(sign) || Player != null) signControl.ClearMark(sign, placedBy);
+    }
+
+    public void ClearMarks()
+    {
+        if (Player != null || signs.Count != 0) signControl.ClearMarks();
+        signs.Clear();
+    }
+
+    internal void ClearPreparedMarks()
+    {
+        foreach (var sign in signs.Keys) ClearMark(sign);
+    }
 
     // Between runs of one zone stay: the members stay spawned, what the run left on them goes.
     internal void EndRun()

@@ -13,8 +13,8 @@ using AnoMech.Core.Native.Interfaces;
 
 namespace AnoMech.Core.SimObjects;
 
-// Holds the live game state Game manipulates, in two lifetimes: Map and Party last the zone stay,
-// the children (enemies, tethers, waymarks, ...) one run, gone in Despawn. Spawn entry points
+// Map, party and interactive waymarks last the zone stay. The children (enemies,
+// tethers, ...) last one run, gone in Despawn. Spawn entry points
 // (ApplyParty, SpawnEnemy, Tether, PlaceWaymarks, EnforceArenaBoundary) construct the SimObject
 // and register it for teardown. Zone loading and map effects go through world.Map.
 public sealed class SimWorld : ISimObject, IDisposable
@@ -33,6 +33,7 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     // No members outside a zone stay. Ticked before the children, which reference it.
     public SimParty Party { get; } = new();
+    internal SimWaymarks Waymarks { get; }
     public IEnumerable<ISimObject> Children => children;
     // Root container — Game owns its lifetime; no parent reaps it.
     public bool IsActive => true;
@@ -81,6 +82,7 @@ public sealed class SimWorld : ISimObject, IDisposable
         Raidboss = new(this);
         SimEvents.Raidboss = Raidboss;
         Coordinates = new Coordinates(() => ScenarioOrigin);
+        Waymarks = new SimWaymarks(Coordinates);
     }
 
     // A fixed end is just the character; dynamic ends are End.Passable(...) /
@@ -141,7 +143,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     // Places the scenario's waymark layout (scenario-local offsets), replacing any markers already
     // placed.
     public void PlaceWaymarks(IReadOnlyList<Waymark> layout)
-        => children.GetOrAdd(() => new SimWaymarks(Coordinates)).Place(layout);
+        => Waymarks.Place(layout);
 
     // Per-frame arena fence at `radius` from ScenarioOrigin. Kills any active
     // party member (player included) who leaves the ring.
@@ -292,19 +294,28 @@ public sealed class SimWorld : ISimObject, IDisposable
     }
 
     // The run's teardown; the party stays. The listener goes first, so the teardown raises nothing.
-    public void Despawn()
+    public void Despawn() => EndRun(interactive: false);
+
+    internal void EndRun(bool interactive)
     {
         Raidboss.Clear();
         Teaching.Clear();
         SimEvents.Clear();
         children.Despawn();
+        // Interactive reset leaves the player in a marked arena. Preparing a different
+        // phase replaces only the untouched preset, and exiting clears the whole layout.
+        if (!interactive) Waymarks.EndRun();
         enemyList.Clear();
         Obstacles.Clear();
         NpcKnockbackStopRadius = null;
         Party.EndRun();
     }
 
-    public void DespawnParty() => Party.Despawn();
+    public void DespawnParty()
+    {
+        try { Waymarks.Despawn(); }
+        finally { Party.Despawn(); }
+    }
 
     public void Dispose()
     {

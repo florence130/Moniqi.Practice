@@ -10,15 +10,18 @@ namespace AnoMech.Control;
 public sealed partial class GameRuntimeControlAdapter
 {
     private (string Action, string Duty, string Phase)? selectedStart;
+    private (string Duty, string Phase)? entryPreview;
     internal bool Busy => completed != null;
     internal bool LocalAi => combat?.PlayerAiEnabled == true;
     internal bool CanEnableLocalAi => combat?.CanEnablePlayerAi == true;
     internal uint MedicineItem => combat?.QuickMedicineItem ?? 0;
+    internal double MedicineCooldown => combat?.QuickMedicineCooldown ?? 0;
     internal DutyInfo? SelectedDuty() => duties.Active?.Describe();
     internal string SelectedPhase => duties.Active?.CurrentPhaseId ?? "";
+    internal string EntryPreview(string duty) => entryPreview is { } entry && entry.Duty == duty ? entry.Phase : "";
 
     // Called on a framework tick. The panel shares the desktop adapter's admission
-    // checks for job/phase changes, player control, briefings, speed and limit break.
+    // checks for job/phase changes, player control, briefings and limit break.
     internal void BeginFromPanel(ControlCommand command, Action<ControlOutcome> done)
     {
         if (Busy) throw new InvalidOperationException("上一个操作正在处理，请稍候。");

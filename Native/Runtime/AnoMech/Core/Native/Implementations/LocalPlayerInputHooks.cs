@@ -145,6 +145,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     private readonly Hook<ActionManager.Delegates.UseAction> useActionHook;
     private readonly Hook<ActionManager.Delegates.UseActionLocation> useActionLocationHook;
     private readonly Hook<Hotbar.Delegates.CancelCast> cancelCastHook;
+    private readonly PracticeMarkerInput markers;
 
     public LocalPlayerInputHooks(IGameInteropProvider hook)
     {
@@ -164,10 +165,12 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         useActionHook.Enable();
         useActionLocationHook.Enable();
         cancelCastHook.Enable();
+        markers = new PracticeMarkerInput(hook);
     }
 
     public void Dispose()
     {
+        markers.Dispose();
         groundAction = null;
         Array.Clear(issuedFields);
         rmiWalkHook?.Dispose();

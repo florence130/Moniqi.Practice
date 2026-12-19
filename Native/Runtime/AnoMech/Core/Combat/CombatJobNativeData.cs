@@ -16,6 +16,7 @@ public sealed class CombatJobNativeData
     internal const string Level100Inputs = "cn-2026.10.06-100-i735-inputs-v2";
     internal string? JobInputProfile { get; private set; }
     internal bool ProjectSummonerFavors { get; private set; }
+    internal ushort? MedicineParameter { get; private set; }
     internal bool Samurai100 { get; private set; }
     public int MappedStatuses=>statuses.Count;
     public string? DsrDragoonStatusProfile { get; private set; }
@@ -74,6 +75,7 @@ public sealed class CombatJobNativeData
     private CombatJobNativeData(CombatJobNativeData original,bool earth,bool melee)
     {
         ProjectSummonerFavors = original.ProjectSummonerFavors;
+        MedicineParameter = original.MedicineParameter;
         Samurai100 = original.Samurai100;
         JobInputProfile = original.JobInputProfile;
         DsrDragoonStatusProfile=original.DsrDragoonStatusProfile;
@@ -100,6 +102,12 @@ public sealed class CombatJobNativeData
     {
         var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[(job, resource)] = status;
+        return copy;
+    }
+    internal CombatJobNativeData WithMedicine(string job, CombatMedicineProfile medicine)
+    {
+        var copy = WithJobStatus(job, "TINCTURE", CombatMedicineProfile.StatusId);
+        copy.MedicineParameter = medicine.StatusParameter;
         return copy;
     }
     internal CombatJobNativeData WithSelectedCastStatuses100(string job)

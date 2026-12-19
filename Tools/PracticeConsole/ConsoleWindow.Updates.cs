@@ -21,6 +21,7 @@ namespace Moniqi.Desktop
         private UpdateInspection inspection;
         private UpdateInbox inbox;
         private UpdateMessage news;
+        private readonly string bundledNotes;
         private DateTime checkedAt;
         private string newsError;
         private bool officialSource;
@@ -239,7 +240,7 @@ namespace Moniqi.Desktop
 
         private void OpenReleaseNotes(object sender, RoutedEventArgs e)
         {
-            var pageUrl = GitHubReleaseNews.ReleasePage(sender is Hyperlink link ? link.Tag as string : news?.Tag);
+            var pageUrl = GitHubReleaseNews.ReleasePage(sender is Hyperlink link ? link.Tag as string : NewsReleaseButton.Tag as string);
             if (!officialSource || pageUrl == null) return;
             try { using (Process.Start(new ProcessStartInfo(pageUrl) { UseShellExecute = true })) { } }
             catch (Exception) { NewsActivity.Text = "无法打开浏览器，请在 GitHub 仓库的 Releases 页面查看。"; }
@@ -261,9 +262,16 @@ namespace Moniqi.Desktop
                 : news != null ? "GitHub 已发布新版本，当前游戏版本的安装包尚未同步。稍后会自动再检查。"
                 : CheckingNews ? "正在核对适配当前游戏版本的安装包。"
                 : "保持控制台打开，有新版本时会在这里提醒你。";
-            NewsNotes.Text = news?.Notes ?? "";
-            NewsNotes.Visibility = string.IsNullOrWhiteSpace(NewsNotes.Text) ? Visibility.Collapsed : Visibility.Visible;
-            NewsReleaseButton.Visibility = officialSource && GitHubReleaseNews.ReleasePage(news?.Tag) != null
+            // Installed notes are display-only. They must never create an offer, a badge or a reminder.
+            var notesVersion = news?.Version ?? desktopVersion;
+            var notes = news == null ? bundledNotes : news.Notes;
+            NewsNotesTitle.Text = (news == null ? "当前控制台 " : "") + "v" + UpdateInspection.Display(notesVersion) + " 更新笔记";
+            NewsNotes.Text = string.IsNullOrWhiteSpace(notes) ? "" :
+                string.Join("\n", notes.Split('\n').Select(line => "•  " + line));
+            NewsNotesTitle.Visibility = NewsNotes.Visibility = string.IsNullOrWhiteSpace(notes) ? Visibility.Collapsed : Visibility.Visible;
+            var tag = news == null && !string.IsNullOrWhiteSpace(notes) ? "v" + desktopVersion : news?.Tag;
+            NewsReleaseButton.Tag = tag;
+            NewsReleaseButton.Visibility = officialSource && GitHubReleaseNews.ReleasePage(tag) != null
                 ? Visibility.Visible : Visibility.Collapsed;
             NewsActivity.Text = (officialSource ? "GitHub 正式版" : "自定义更新源") +
                 (CheckingNews ? "   ·   正在检查…" : checkedAt == default ? "" : "   ·   " + checkedAt.ToString("MM-dd HH:mm") + " 检查") +
@@ -271,7 +279,7 @@ namespace Moniqi.Desktop
             NewsRows.Children.Clear();
             if (inbox != null)
             {
-                foreach (var item in inbox.History.Where(m => m.Version != news?.Version))
+                foreach (var item in inbox.History.Where(m => m.Version != notesVersion || (news == null && string.IsNullOrWhiteSpace(notes))))
                 {
                     var row = new TextBlock
                     {

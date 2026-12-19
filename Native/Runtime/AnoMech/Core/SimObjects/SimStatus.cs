@@ -29,6 +29,8 @@ public sealed class SimStatus : ISimObject
     // only shows the client with the action's EffectResult.
     internal bool Hidden { get; private set; }
     internal bool RoomObservation { get; init; }
+    // Only the local model's status synchronizer can attest this application.
+    internal bool IsPracticeMedicine { get; set; }
     internal long? RoomProviderLife { get; set; }
     internal Guid? ProtectionLease { get; set; }
 
@@ -74,6 +76,7 @@ public sealed class SimStatus : ISimObject
 
     public void Reapply(float duration, int stacks)
     {
+        IsPracticeMedicine = false;
         RoomProviderLife = null;
         Revision++;
         if (duration > 0f)

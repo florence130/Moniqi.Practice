@@ -81,6 +81,8 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(RoomCombatFeedbackMessage), "roomCombatFeedback")]
 [JsonDerivedType(typeof(SeatInputsMessage), "seatInputs")]
 [JsonDerivedType(typeof(SeatChoicesMessage), "seatChoices")]
+[JsonDerivedType(typeof(SignRequestMessage), "signRequest")]
+[JsonDerivedType(typeof(WaymarkRequestMessage), "waymarkRequest")]
 [JsonDerivedType(typeof(StreamStateMessage), "streamState")]
 [JsonDerivedType(typeof(StreamGapMessage), "streamGap")]
 [JsonDerivedType(typeof(StreamLostMessage), "streamLost")]

@@ -115,7 +115,8 @@ namespace Moniqi.Control.Transport
                 duties = (s.duties ?? new DutyInfo[0]).Where(d => d != null).Select(d => new DutyInfo {
                     id = d.id, name = d.name, available = d.available, validation = d.validation,
                     phases = (d.phases ?? new PhaseInfo[0]).Where(p => p != null).Select(p => new PhaseInfo {
-                        id = p.id, name = p.name, available = p.available, strategy = p.strategy, validation = p.validation }).ToArray() }).ToArray(),
+                        id = p.id, name = p.name, available = p.available, strategy = p.strategy, validation = p.validation,
+                        resumePhaseId = p.resumePhaseId }).ToArray() }).ToArray(),
                 actors = (s.actors ?? new ActorSnapshot[0]).Where(a => a != null).Select(a => new ActorSnapshot {
                     id = a.id, name = a.name, kind = a.kind, classJob = a.classJob, role = a.role, x = a.x, y = a.y, z = a.z,
                     rotation = a.rotation, hp = a.hp, maxHp = a.maxHp, alive = a.alive, castActionId = a.castActionId, aiEnabled = a.aiEnabled }).ToArray() };

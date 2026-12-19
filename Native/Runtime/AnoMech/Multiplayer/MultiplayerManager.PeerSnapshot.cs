@@ -309,7 +309,7 @@ public sealed partial class MultiplayerManager
         if (!Session.Started || Session.RoomPhase is not { } phase || Plugin.Game.Mode != SessionMode.Peer) return;
         if (Plugin.Game.ActiveScenario is RoomDragonsongRun dragonsong)
         {
-            if (dragonsong.FollowPhase(phase) && !Plugin.Config.SuppressBgm)
+            if (dragonsong.FollowPhase(phase, Plugin.Game.World) && !Plugin.Config.SuppressBgm)
                 Plugin.Game.World.PlayBgm(dragonsong.Phase.Bgm, dragonsong.Current.BgmSecondsAtStart);
             return;
         }

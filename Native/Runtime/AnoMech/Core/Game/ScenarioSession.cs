@@ -173,7 +173,7 @@ public sealed class ScenarioSession
         var phase = Scenario.Phase;
         world.SimEvents.Meter.BeginPhase(phase.Name);
         var zone = phase.Zone;
-        world.PlaceWaymarks(ResolveWaymarks(zone, run.SelectedWaymark));
+        world.Waymarks.Prepare(phase, run.SelectedWaymark);
         // Before ApplyParty: the spawn ring draws from the run's party-spawn stream.
         var seed = run.Seed ?? Random.Shared.Next();
         ActiveSeed = seed;
@@ -377,7 +377,7 @@ public sealed class ScenarioSession
         try { Scenario.OnRunEnd(world); }
         catch (Exception e) { DiagnosticLog.Warn($"[ScenarioSession.End] scenario cleanup failed: {e}"); }
         world.Events.Clear();
-        world.Despawn();
+        world.EndRun(Interactive);
 #if DEBUG
         AnoMech.Windows.DamageDebugWindow.Instance?.ResetFreeze();
 #endif
@@ -391,14 +391,6 @@ public sealed class ScenarioSession
             world.PlayBgm(phase.Bgm, Scenario.BgmSecondsAtStart);
     }
 
-    // The selected preset, or [0] as the default.
-    private static IReadOnlyList<Waymark> ResolveWaymarks(IZone zone, int selectedWaymark)
-    {
-        var presets = zone.WaymarkPresets;
-        if (selectedWaymark >= 0 && selectedWaymark < presets.Count)
-            return presets[selectedWaymark].Markers;
-        return presets[0].Markers;
-    }
 }
 
 public sealed record RunIssue(float Time, string Description);

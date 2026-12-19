@@ -15,7 +15,6 @@ public sealed partial class CombatJobModelBridge
     private static readonly CombatGroundEffectRule LeyBoundary = Indicator("BLM", "LEY_LINES", "LEY_LINES",
         CombatDsrLeyLinesRules.Action, CombatDsrLeyLinesRules.Radius, "ley");
     private static readonly CombatGroundEffectRule LandscapeBoundary = Indicator("PCT", "INSPIRATION", "STARRY_MUSE", 34675, 7.5f, "landscape");
-    internal static readonly CombatGroundEffectRule ShadowCharges = Indicator("NIN", "BUNSHIN", "BUNSHIN", 16493, 0, "bunshin");
     private static readonly CombatGroundEffectRule Slipstream = Indicator("SMN", "SLIPSTREAM", "SLIPSTREAM", 25837, 0, "damage");
     private static readonly CombatGroundEffectRule[] SelfFields =
     [
@@ -33,7 +32,6 @@ public sealed partial class CombatJobModelBridge
         {
             3639 => CombatGroundEffectRules.Salt,
             CombatDsrLeyLinesRules.Action => LeyBoundary,
-            16493 => ShadowCharges,
             25837 => Slipstream,
             _ => Array.Find(SelfFields, field => field.PlacementAction == action)
         };
@@ -139,21 +137,5 @@ public sealed partial class CombatJobModelBridge
             return;
         }
         if (previous != null) RetirePlacement(previous);
-    }
-
-    private GroundPresentation? bunshinIndicator;
-    private void SynchronizeBunshinIndicator()
-    {
-        if (!ManualTargeting || job != "NIN" || BunshinProfileId == null || transport is not OwnedWorldCombatTransport native) return;
-        var count = IndicatorStacks("BUNSHIN", out var origin);
-        if (count <= 0 || origin == null || !confirmedInputs.Contains(origin) || cancelledInputs.Contains(origin) ||
-            !IsInputCurrent(origin) || !transport.TryRead(source, out var actor, out _) || actor is not { Alive: true })
-        {
-            bunshinIndicator?.Dispose();
-            bunshinIndicator = null;
-            return;
-        }
-        bunshinIndicator ??= native.ShowGround(source, ShadowCharges, actor.Position, (byte)profile.Level, reason => GroundEffectReason = reason);
-        bunshinIndicator?.SetShadowCharges(count);
     }
 }

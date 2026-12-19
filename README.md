@@ -29,6 +29,9 @@
 ## 2. Quick Start
 
 ### 2.1 End-User / Local Practice Launch
+
+**Updates (2026-12-19 JST).** In **消息中心**, choose **检查更新** to see the available version and **立即更新** to install it outside a practice or room. The console restarts itself. Restart the practice client separately to load the new plugin. From 1.0.2 onward, **更新笔记** also shows the current desktop release offline. Earlier announcements are under **历史消息**.
+
 1. Launch `塔塔露帮手.cmd` (or `启动模拟器.cmd`) from the repository root, or extract `Builds/Moniqi-Practice-Windows.zip` and run `MoniqiConsole.exe` (**塔塔露帮手**).
 2. Open **环境设置**, confirm or select your CN `ffxiv_dx11.exe` installation (auto-detected on startup when installed in standard paths), and click **一键检查更新** to verify executable compatibility and automatically deploy the selected compatible `tataruhelper` and Dalamud versions, the portable x64 `.NET 10` runtime, and any newer console bundle.
 3. Start the client via **练习登录** (pre-configured with `GamePath` and Dalamud `EntryPoint` enabled) or **免登录启动** (local offline practice world with automatic `Dalamud.Injector.exe` entrypoint injection), and enter any inn room (**旅馆房间**).

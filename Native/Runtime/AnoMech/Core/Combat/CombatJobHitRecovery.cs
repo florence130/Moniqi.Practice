@@ -31,6 +31,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHitRecoveryTranspor
             ReferenceEquals(Get(target).Actor.FindStatus(sid,Get(s.Source).Actor.GameObjectId),s.Status));
         if(sid==50 && provider==0)return Get(target).Actor.HasStatus(50);
         if(provider!=target.EntityId)return false;
+        if (sid == CombatMedicineProfile.StatusId) return HasSelfRecoveryModelStatus(target, sid, "TINCTURE");
         if(sid==CombatMeleeArmsLengthRules.Rule.StatusId)return HasConfirmedArmsLength(target);
         var job=Get(target).Proxy.ClassJob;
         if(job==22&&sid==786)return IsConfirmedPartyEffect(target,target,sid);

@@ -12,6 +12,14 @@ public static class DragonsongConstants
     // The square arenas (P1, P3, P4, P6, P7) reach 22y from the center on each axis.
     public const float SquareHalfSize = 22f;
 
+    // Shared geometry for the default markers and the two P1 Hyperdimensional Slash waves.
+    // The route is independent of a player's edits to the displayed markers.
+    internal static Vector3 SlashPosition(bool first, int index)
+    {
+        ReadOnlySpan<float> bearings = first ? [290f, 340f, 20f, 70f] : [110f, 160f, 200f, 250f];
+        return Bearing(bearings[index], 8f);
+    }
+
     // Room replay discovers event objects by this ID class, including the
     // ground effects created through DragonsongGroundEffects.Add.
     public static class EObjId
@@ -159,6 +167,7 @@ public static class DragonsongConstants
         public const uint SacredSever = 25571;
         public const uint UltimateEnd = 25533;
         public const uint UltimateEndAoe = 25534;
+        public const uint ThordanAdvance = 25535;
         public const uint BroadSwingRightLeft = 25536;
         public const uint BroadSwingLeftRight = 25537;
         public const uint BroadSwingAoe = 25538;

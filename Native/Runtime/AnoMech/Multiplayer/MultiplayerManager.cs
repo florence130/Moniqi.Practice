@@ -563,6 +563,7 @@ public sealed partial class MultiplayerManager : IDisposable
         LeaveSession();
         if (gameEventsSubscribed)
         {
+            if (ReferenceEquals(Plugin.Game.RoomMarkers, this)) Plugin.Game.RoomMarkers = null;
             Plugin.Game.LastRunReady -= PublishRunReport;
             Plugin.Game.OwnerReset -= OnOwnerReset;
             Plugin.Game.InstanceExited -= OnInstanceExited;
@@ -1296,6 +1297,7 @@ public sealed partial class MultiplayerManager : IDisposable
         }
         recorder?.TagSeats(Plugin.Game.World.Party, Session.ClaimedBy);
         TagBotSeats();
+        if (Plugin.Game.World.Waymarks.Edited) recorder?.RecordWaymarks(Plugin.Game.World.Waymarks.Current);
         hostStageSetFor = 0f;
     }
 

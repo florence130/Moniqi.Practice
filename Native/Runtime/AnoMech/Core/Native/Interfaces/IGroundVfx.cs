@@ -8,5 +8,4 @@ namespace AnoMech.Core.Native.Interfaces;
 public interface IGroundVfx
 {
     IDisposable? Place(uint vfxRow, Vector3 worldPosition);
-    void ShadowCharges(uint owner, int charges) { }
 }

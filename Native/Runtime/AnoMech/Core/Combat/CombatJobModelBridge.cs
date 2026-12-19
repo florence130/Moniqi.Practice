@@ -386,12 +386,9 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         if(nativeData?.DsrDragoonStatusProfile is{} dragoonProfile)CombatDsrDragoonNativeRules.Validate(dragoonProfile,job,profile.Level);
         this.job=job;this.nativeData=MnkEarthEnabled?nativeData?.WithMnkEarth():nativeData;this.localPlayer=localPlayer;this.autoAttack=autoAttack;
-        // Do not project TINCTURE as native status 49 in actual-DSR practice: its guard
-        // treats any native attribute consumable as a fatal context change. Medicine remains
-        // in the model's TINCTURE resource and settlement profile there.
-        if (this.nativeData != null &&
-            AnoMech.Core.Native.Implementations.PracticeJobOverride.Current?.OwnsActualDsr != true)
-            this.nativeData = this.nativeData.WithJobStatus(job, "TINCTURE", 49);
+        // Food can change between attribute frames. The selected medicine is fixed for the run.
+        if ((hitSettlement?.Medicine ?? hitSettlement?.Timeline?.At(0).Medicine) is { } medicine)
+            this.nativeData = this.nativeData?.WithMedicine(job, medicine);
         selectedJob90 = selectedDsrCaster && profile.Level == 90;
         selectedManual90 = (localPlayer || remotePlayer90) && selectedJob90;
         manualSeat = localPlayer || selectedManual90 || remotePlayer100 && profile.Level == 100;
@@ -597,8 +594,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
         return PressSourceMedicine();
     }
 
-    // A manual item press arrives as ActionType.Item. Map it to the same source-owned TINCTURE
-    // input the scheduler uses; the native item use has already consumed the real item.
+    // A resolved item and the quick button share the scheduler's model-owned input.
+    // The practice response never calls item use or touches inventory.
     internal bool TryUseMedicineItem(uint item)
     {
         Guard();
@@ -617,8 +614,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
         var result=dispatch(new{op="press",id,action="TINCTURE",sequence,targets=new[]{1}});
         ReadState(result.GetProperty("state"));
         if (!result.GetProperty("accepted").GetBoolean() || Faulted) return false;
-        ConfirmNativeInput(sequence);
-        return true;
+        return PresentMedicine(sequence);
     }
 
     private bool OrdinaryRecast100 => JobRotationProfile == CombatJobActionPolicy.Samurai100 ||

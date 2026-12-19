@@ -16,7 +16,6 @@ public sealed partial class CombatJobModelBridge
     {
         foreach (var placement in groundPlacements.Values)
             if (placement.Presentation is { Disposed: false } field) views.Add(field.RoomView());
-        if (bunshinIndicator is { Disposed: false } shadow) views.Add(shadow.RoomView());
     }
 
 }

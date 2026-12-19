@@ -13,6 +13,7 @@ public interface IControlDuty
     bool OwnsCurrentSession { get; }
     string CurrentPhaseId { get; }
     void Enter(Action<ControlOutcome> completed);
+    void Enter(string phaseId, Action<ControlOutcome> completed) => Enter(completed);
     void Start(string phaseId, int seed, Action<ControlOutcome> completed);
     void Restart(int seed, Action<ControlOutcome> completed);
     void Jump(string phaseId, int seed, Action<ControlOutcome> completed);

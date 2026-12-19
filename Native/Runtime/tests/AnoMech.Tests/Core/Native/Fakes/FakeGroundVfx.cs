@@ -12,8 +12,6 @@ internal sealed class FakeGroundVfx : IGroundVfx
     }
     public List<Entry> Instances { get; } = [];
     public bool Unavailable { get; set; }
-    public List<(uint Owner, int Charges)> Shadows { get; } = [];
-    public void ShadowCharges(uint owner, int charges) => Shadows.Add((owner, charges));
     public IDisposable? Place(uint vfxRow, Vector3 worldPosition)
     {
         if (Unavailable) return null;

@@ -12,6 +12,45 @@ namespace AnoMech.Tests;
 
 public sealed class DragonsongP2SwingLifecycleTests
 {
+    [Test]
+    public void SwordAnimationStartsWithTheWalkAndBothFinishBeforeBroadSwing()
+    {
+        using var f = new Fixture();
+        const float start = DragonsongP2UltimateEndState.ThordanWalkAt;
+        var from = DragonsongP2UltimateEndState.ThordanReturnSpot;
+        var to = DragonsongP2UltimateEndState.ThordanSwingSpot;
+        f.Until(start - .05f);
+        Assert.That(f.Boss.Position, Is.EqualTo(from));
+        Assert.That(f.Fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == ActionId.ThordanAdvance), Is.False);
+        f.Until(start + .2f);
+        var step = f.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == ActionId.ThordanAdvance);
+        Assert.That(step.Source, Is.EqualTo(f.Boss.EntityId));
+        Assert.That(step.Effect.Position, Is.EqualTo(f.Game.World.Coordinates.ToGlobal(to)));
+        Assert.That(step.Effect.AnimationLock, Is.Zero);
+        Assert.That(f.Boss.Position.Z, Is.InRange(from.Z + .45f, from.Z + 1.3f));
+        f.Until(start + 1.34f);
+        Assert.That(f.Boss.Position.Z, Is.EqualTo(-13.26f).Within(.25f));
+        f.Until(24.9f);
+        Assert.That(f.Boss.Position, Is.EqualTo(to));
+        f.Until(32);
+        Assert.That(f.Fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == ActionId.ThordanAdvance), Is.EqualTo(1));
+        Assert.That(f.Cones(), Is.EqualTo(3));
+    }
+
+    [TestCase("life"), TestCase("context"), TestCase("end")]
+    public void RetiredThordanCannotBeginTheAdvance(string change)
+    {
+        using var f = new Fixture();
+        f.Until(DragonsongP2UltimateEndState.ThordanWalkAt - .1f);
+        var boss = f.Boss;
+        if (change == "life") { boss.Defeat(corpseFadeDelay: 30); boss.ClearRunState(); }
+        else if (change == "context") f.Game.World.SetDamageContext("replacement scene");
+        else f.Scenario.OnRunEnd(f.Game.World);
+        f.Until(DragonsongP2UltimateEndState.ThordanWalkAt + 1);
+        Assert.That(f.Fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == ActionId.ThordanAdvance), Is.False);
+        Assert.That(boss.Position, Is.EqualTo(DragonsongP2UltimateEndState.ThordanReturnSpot));
+    }
+
     [TestCase("cancel")][TestCase("instant")][TestCase("bar")]
     [TestCase("life")][TestCase("context")][TestCase("end")]
     public void TheOldSwingCannotEmitConesAfterItsExecutionIsRetired(string change)

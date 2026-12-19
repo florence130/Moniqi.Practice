@@ -5,6 +5,12 @@ namespace AnoMech.Tests;
 
 public sealed class ClientBridgeWindowTests
 {
+    [TestCase(270, "4:30"), TestCase(269.9, "4:30"), TestCase(60, "1:00")]
+    [TestCase(9.05, "0:10"), TestCase(.01, "0:01"), TestCase(0, ""), TestCase(-1, "")]
+    [TestCase(double.PositiveInfinity, ""), TestCase(double.NaN, "")]
+    public void MedicineUsesCeilingUntilReady(double remaining, string expected) =>
+        Assert.That(ClientBridgeWindow.CooldownLabel(remaining), Is.EqualTo(expected));
+
     [Test]
     public void ShrinkingTheGameBringsTheEntirePanelBackIntoView()
     {

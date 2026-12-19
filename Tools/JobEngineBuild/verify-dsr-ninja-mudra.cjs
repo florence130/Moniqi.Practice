@@ -5,10 +5,11 @@ const assert = require('node:assert/strict');
 
 const context = vm.createContext({ console });
 vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../Native/JobEngine/Generated/job-engine.js'), 'utf8'), context);
-function run(id, selected, signs, finish) {
+function run(id, selected, signs, finish, level = 90) {
     const request = (op, args = {}) => JSON.parse(context.MoniqiJobEngine(JSON.stringify({ id, op, ...args })));
-    request('create', { job: 'NIN', level: 90, ...(selected ? {
-        numericProfile: 'cn-2026.10.06-numeric90-v1', encounterTargetProfile: 'cn-2026.10.06-dsr-target-effects90-v1'
+    request('create', { job: 'NIN', level, ...(selected ? {
+        numericProfile: `cn-2026.10.06-numeric${level}-v1`,
+        ...(selected === 'party' ? { ownedParty: true } : { encounterTargetProfile: 'cn-2026.10.06-dsr-target-effects90-v1' })
     } : {}) });
     let sequence = 0;
     const press = (action) => {
@@ -47,3 +48,6 @@ run('standalone-one-sign', false, 1, false);
 run('dsr-one-sign-timeout', true, 1, false);
 run('dsr-two-sign-timeout', true, 2, false);
 run('dsr-complete-sequence', true, 2, true);
+run('standalone-100-two-sign', false, 2, false, 100);
+for (const level of [90, 100]) for (const signs of [1, 2])
+    run(`party-${level}-${signs}-timeout`, 'party', signs, false, level);

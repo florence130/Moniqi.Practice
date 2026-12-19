@@ -418,8 +418,12 @@ Recorded P6 170-240. Log times are 0.13s behind block time.
 
 ### P2 end: Thordan swings from (0,-9) (Claude, 2026-11-02; batch u)
 
-In all three kills, Thordan stands at (0,-19) through Ultimate End and 25535 (170.06-171.35). His Broad
-Swings then come from (0,-9) (176.71-179.66). The sim cast them from the middle. Now:
+**2026-12-19 JST.** All three logs place Thordan at (0,-19) for Ultimate End and at the start of
+25535 (170.06–171.35). The Broad Swing hits then come from (0,-9) (176.71–179.66). The player
+reported that the sword motion overlaps the advance. [REMOVED] The separate generic self-cast of
+25535 with a movement lock. `DragonsongP2UltimateEndScenario` owns the presentation once, targeting
+the destination with zero animation lock on the tick that starts the walk. The later 25536/25537
+casts and 25538 damage checks keep their own timing. The precise visual overlap still needs a client check.
 - Thordan returns to (0,-19) and walks to (0,-9) from 21.84 in the block, at 4.3y/s.
 - The swing helpers stand at (0,-9).
 - The strategy dodges around (0,-9).

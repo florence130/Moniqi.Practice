@@ -3,6 +3,7 @@ using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
@@ -240,6 +241,7 @@ public sealed class PeerEdenOwnershipTests
         int resultMessages = 0, autoMessages = 0;
         bool hostTincture = false, localTincture = false, localAuto = false, ownerMessage = false;
         uint medicine = CombatGear100.For(42).MedicineItem;
+        int localReleases = 0;
         var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
         for (double t = 17.0; t <= 27.0; t += 0.1)
             inputs.Add((t, 1, c => runtime!.Tick()));
@@ -264,13 +266,17 @@ public sealed class PeerEdenOwnershipTests
             autoMessages = messages.Count(m => m.Results.Any(e => e.Automatic));
             resultDelta = messages.SelectMany(m => m.Results).Sum(entry => (long)entry.AppliedDelta);
             hostTincture = c.Game.World.Party.Get(PartyRole.CasterDps) is { } seat &&
-                seat.ActiveStatuses.Any(status => status.StatusId == 49);
+                seat.ActiveStatuses.Any(status => status.StatusId == 49 && status.SourceObject == seat.GameObjectId &&
+                    CombatAttributeReader.DecodeConsumable(49, status.Stacks) ==
+                    new CombatConsumableSelection(medicine, true));
             ownerMessage = c.StreamTaken.Any(t => t.Message is PeerCombatOwnershipMessage { OwnsJob: true });
         }));
         inputs.Add((26.0, 1, c =>
         {
             localTincture = c.Game.Player!.ActiveStatuses.Any(status => status.StatusId == 49) &&
                 model?.Resource("TINCTURE") > 0;
+            localReleases = c.Fake.BattleCharas.ActionEffects.Count(e => e.Source == c.Game.Player.EntityId &&
+                e.Effect.ActionId == 846 && e.Effect.AnimationTarget == c.Game.Player.GameObjectId);
             localAuto = model?.SettledAutoHits > 0;
         }));
         inputs.Add((27.1, 1, c => { c.Fake.PlayerInput.AutoAttackTargetId = 0; runtime!.Dispose(); }));
@@ -294,6 +300,7 @@ public sealed class PeerEdenOwnershipTests
         Assert.That(localTincture, Is.True, $"local Eden Tincture missing; faulted={model!.Faulted} failure={model.Failure}");
         Assert.That(localAuto, Is.True, $"local Eden auto attack missing; faulted={model.Faulted} failure={model.Failure}");
         Assert.That(hostTincture, Is.True, "Host Eden actor must receive the owner Tincture status.");
+        Assert.That(localReleases, Is.EqualTo(1));
         Assert.That(resultMessages, Is.GreaterThan(0));
         Assert.That(autoMessages, Is.GreaterThan(0));
         Assert.That(resultDelta, Is.GreaterThan(0));

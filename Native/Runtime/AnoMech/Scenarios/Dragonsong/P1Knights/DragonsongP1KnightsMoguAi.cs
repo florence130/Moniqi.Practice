@@ -24,7 +24,6 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
     internal const float PlayerKnockbackLean = 2f;
     internal const float PlayerKnockbackTolerance = .3f;
     internal const float TearKnockbackTolerance = .08f;
-    private const float SlashRadius = 8f;
     private const float SlashStackRadius = 6f;
 
     private static readonly Vector3 Adelphel = new(-5, 0, 0);
@@ -126,8 +125,7 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
         void SlashWave(bool first, float showAt, float moveAt, float deadline, float hitAt)
         {
             var marked = first ? state.FirstSlashMarked : state.SecondSlashMarked;
-            float[] bearings = first ? [290f, 340f, 20f, 70f] : [110f, 160f, 200f, 250f];
-            Vector3 Spot(PartyRole role) => SlashSpot(role, marked, bearings, first ? 180f : 0f);
+            Vector3 Spot(PartyRole role) => SlashSpot(role, marked, first);
             world.Teaching.Explain(showAt, hitAt - showAt, first ? "多维空间斩 · 第一轮" : "多维空间斩 · 第二轮",
                 "所有位置都可能先放直线或先分摊，两轮交换。", role => marked.Contains(role)
                     ? $"你有点名，{(first ? "北" : "南")}侧向外放直线。"
@@ -391,10 +389,10 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
         _ => new Vector3(5, 0, 7),
     };
 
-    private static Vector3 SlashSpot(PartyRole role, IReadOnlyList<PartyRole> marked, float[] bearings, float stackBearing)
+    private static Vector3 SlashSpot(PartyRole role, IReadOnlyList<PartyRole> marked, bool first)
     {
         var index = marked.ToList().IndexOf(role);
-        return index >= 0 ? Bearing(bearings[index], SlashRadius) : Bearing(stackBearing, SlashStackRadius);
+        return index >= 0 ? SlashPosition(first, index) : Bearing(first ? 180f : 0f, SlashStackRadius);
     }
 
     private static readonly string[] KnockbackDirections = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];

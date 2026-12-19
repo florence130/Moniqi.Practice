@@ -11,7 +11,7 @@ namespace AnoMech.Windows;
 internal enum PracticeIcon
 {
     Countdown, Ready, Assist, Invincible, Briefing, Teaching, Medicine,
-    Reset, Leave, Speed, LimitBreak, Victory, Duty, Party
+    Reset, Leave, LimitBreak, Victory, Duty, Party
 }
 
 // These are sheet rows, not files shipped with the plugin. Keep the shared texture
@@ -36,7 +36,6 @@ internal sealed class PracticeIcons
             PracticeIcon.Party => Command(12),
             PracticeIcon.Victory => Command(76),
             PracticeIcon.LimitBreak => General(3),
-            PracticeIcon.Speed => General(4),
             PracticeIcon.Reset => General(8),
             PracticeIcon.Leave => General(7),
             PracticeIcon.Invincible => data.GetExcelSheet<ActionRow>().GetRowOrDefault(30)?.Icon ?? 0u,
@@ -45,7 +44,7 @@ internal sealed class PracticeIcons
         };
     }
 
-    internal void Paint(PracticeIcon icon, Vector2 position, float size, bool disabled = false, uint item = 0)
+    internal bool Paint(PracticeIcon icon, Vector2 position, float size, uint item = 0)
     {
         var key = (icon, item);
         if (!icons.TryGetValue(key, out var texture))
@@ -58,8 +57,9 @@ internal sealed class PracticeIcons
             catch (Exception error) { Core.DiagnosticLog.Warn($"[PracticePanel] {icon} unavailable: {error.Message}"); }
             icons[key] = texture;
         }
-        if (texture?.GetWrapOrDefault() is not { } image) return;
+        if (texture?.GetWrapOrDefault() is not { } image) return false;
         ImGui.GetWindowDrawList().AddImage(image.Handle, position, position + new Vector2(size),
-            Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, disabled ? .42f : 1)));
+            Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One));
+        return true;
     }
 }

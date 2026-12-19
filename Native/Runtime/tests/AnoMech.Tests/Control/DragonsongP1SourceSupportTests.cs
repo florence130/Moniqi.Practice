@@ -5,6 +5,7 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
 
@@ -1098,21 +1099,23 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase("npc:ShieldHealer")]
     public void SelectedDsrPeriodicDamageUsesItsOwnStreamForPresetSeats(string seat)
     {
-        StartP1Source("SCH");
-        NpcCombatPresets.TryGet(28, out var preset);
-        var stats = new CombatHitAttributes(preset!.CriticalHit, preset.DirectHit, preset.Profile.Determination,
-            preset.SkillSpeed, preset.SpellSpeed);
-        var factory = typeof(ClientCombatRuntime).GetMethod("HitSettlementFor", Private)!;
-        var context = (CombatHitSettlementContext)factory.Invoke(runtime, [preset.Profile, stats, seat, null, preset])!;
+        Assert.That(NpcCombatPresets.TryGet(28, out var preset), Is.True);
+        var player = seat == "player";
+        var job = CombatSyncedJob.Preset90(preset!, [28], player);
+        var random = new Rng(1079).Fork(seat);
+        var context = job.Settlement(random.Fork);
         Assert.That(context.PeriodicProfileId, Is.EqualTo(CombatPeriodicSettlement.Level90));
         Assert.That(context.PeriodicDamageRoll, Is.Not.Null);
-        Assert.That(context.PeriodicHealingRoll, Is.Null);
-        Assert.That(context.HealingProfileId, Is.Null);
-        Assert.That(context.AutoProfileId, Is.Null);
-        var directOnly = (CombatHitSettlementContext)factory.Invoke(runtime, [preset.Profile, stats, seat, null, null])!;
-        Assert.That(directOnly.PeriodicProfileId, Is.Null);
-        typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, false);
-        Assert.That(factory.Invoke(runtime, [preset.Profile, stats, seat, null, preset]), Is.Null);
+        Assert.That(context.PeriodicHealingRoll != null, Is.EqualTo(player));
+        Assert.That(context.HealingProfileId, Is.EqualTo(player ? CombatHealingSettlement.Level90 : null));
+        Assert.That(context.AutoProfileId, Is.EqualTo(player ? CombatAutoSettlement.Level90 : null));
+        var ticks = random.Fork("ticks");
+        for (var i = 0; i < 3; i++)
+        {
+            context.Roll();
+            context.PeriodicHealingRoll?.Invoke();
+            Assert.That(context.PeriodicDamageRoll!(), Is.EqualTo(CombatHitRolls.Draw(ticks.NextDouble)));
+        }
     }
 
     [TestCase(2f, false)]
@@ -1127,15 +1130,31 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [Test]
     public void SelectedDsrMedicineBaselineIsProvisionedBeforeTheFirstNpcSchedulerTick()
     {
-        StartP1Source("DRG");P6Fight.SourceOwnsActions=false;
-        NpcCombatPresets.TryGet(22,out var preset);
-        var attributes=new CombatHitAttributes(preset!.CriticalHit,preset.DirectHit,preset.Profile.Determination,preset.SkillSpeed,preset.SpellSpeed);
-        var method=typeof(ClientCombatRuntime).GetMethod("HitSettlementFor",Private)!;
-        var context=(CombatHitSettlementContext?)method.Invoke(runtime,[preset.Profile,attributes,"player",null,preset]);
-        Assert.That(context?.Medicine,Is.Not.Null,"The player initializes before the NPC scheduler asserts SourceOwnsActions");
-        context!.Medicine!.Validate(preset.Profile,attributes);
-        typeof(ClientCombatRuntime).GetField("directHitsEnabled",Private)!.SetValue(runtime,false);
-        Assert.That(method.Invoke(runtime,[preset.Profile,attributes,"player",null,preset]),Is.Null,"Unselected practice must remain unchanged");
+        Start("WAR");
+        game.World.Numbers = DragonsongNumbers.For("P1");
+        P6Fight.SourceOwnsActions = false;
+        Assert.That(owned.TryBind(game.Player!, out var player), Is.True);
+        Assert.That(NpcCombatPresets.TryGet(22, out var preset), Is.True);
+        CombatJobModelBridge Player(bool selected) => runtime.CreatePlayerModel(player!, CombatJobCatalog.Find(22)!,
+            preset!, preset!.Profile, actual: null, mnk100: null, selectedDsr90: runtime.UsesNumericalDsrSupport90(90, selected));
+        var direct = typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!;
+        direct.SetValue(runtime, true);
+        using (var selected = Player(true))
+        {
+            Assert.That(P6Fight.SourceOwnsActions, Is.False);
+            Assert.That(selected.QuickMedicineItem, Is.EqualTo(39727u));
+            Assert.That(selected.PeriodicProfileId, Is.EqualTo(CombatPeriodicSettlement.Level90));
+        }
+        using (var directOnly = Player(false))
+        {
+            Assert.That(directOnly.NumericProfileId, Is.EqualTo(CombatHitSettlement.Level90));
+            Assert.That(directOnly.PeriodicProfileId, Is.Null);
+            Assert.That(directOnly.QuickMedicineItem, Is.Zero);
+        }
+        direct.SetValue(runtime, false);
+        using var unselected = Player(false);
+        Assert.That(unselected.NumericProfileId, Is.Null);
+        Assert.That(unselected.QuickMedicineItem, Is.Zero);
     }
 
     [TestCase(22u, false)]

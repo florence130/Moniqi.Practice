@@ -458,7 +458,11 @@ function execute(request: any, previous?: PriorityRead) {
             }
         }
         const ninja = session.game;
-        const advancingTenChiJin = session.encounterTargetProfile && ninja.job === "NIN" && ninja.hasResourceAvailable("TEN_CHI_JIN");
+        // The upstream tracker normally clears on the third sign. A timed-out partial
+        // sequence must also end in managed training and duty sessions.
+        const advancingTenChiJin = ninja.job === "NIN" && (session.encounterTargetProfile ||
+            (ninja.nativePartyOwned && session.numericProfile && [90, 100].includes(ninja.config.level))) &&
+            ninja.hasResourceAvailable("TEN_CHI_JIN");
         const cancelFlame = request.cancelFlamethrower === true && session.game.job === "MCH";
         if (cancelFlame) session.game.cancelChanneledSkills();
         try{session.game.tick(request.seconds);}catch(error){session.faulted=true;throw error;}

@@ -82,6 +82,33 @@ public sealed partial class CombatJobModelBridgeTests
     }
 
     [Test, Category("JobStateProjection")]
+    public void MedicineWithdrawalReachesTheNativeListBeforeTheNextOwnershipCheck()
+    {
+        var actor = game.Player!;
+        Assert.That(transport.TryBind(actor, out var source), Is.True);
+        Assert.That(NpcCombatPresets.TryGet(25, out var preset), Is.True);
+        var medicine = CombatMedicineProfile.FromNpc(preset!);
+        var data = CombatJobNativeData.LoadEmbedded().WithMedicine("BLM", medicine);
+        void Project(int value) => transport.SynchronizeJobState(source!, "BLM", JsonSerializer.SerializeToElement(new
+        {
+            resources = new[] { new { key = "TINCTURE", value, remaining = value * 30, enabled = true } },
+            debuffs = Array.Empty<object>()
+        }), data, new Dictionary<int, CombatActorToken>(), new Dictionary<string, IReadOnlyList<CombatActorToken>>());
+        foreach (var reset in new[] { false, true })
+        {
+            Project(1);
+            actor.FlushPendingStatuses();
+            var slot = fake.BattleCharas.Player.Statuses.Values.Single(s => s.StatusId == 49);
+            Assert.That(slot.Param, Is.EqualTo(medicine.StatusParameter));
+            // The model can retire a grant just after the character has flushed this frame.
+            if (reset) transport.ClearJobState(source!);
+            else Project(0);
+            Assert.That(actor.FindStatus(49, actor.GameObjectId), Is.Null);
+            Assert.That(fake.BattleCharas.Player.Statuses.Values.Any(s => s.StatusId == 49), Is.False);
+        }
+    }
+
+    [Test, Category("JobStateProjection")]
     public void HiddenTrackerCannotSupplyMudraAndHidingEitherRowRemovesIt()
     {
         var actor = game.Player!;

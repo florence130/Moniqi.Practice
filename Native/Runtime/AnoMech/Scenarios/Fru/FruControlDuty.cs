@@ -65,7 +65,7 @@ public sealed class FruControlDuty : IControlDuty
     private IEnumerable<PhaseInfo> SavedPractice()
     {
         if (DevelopmentAvailable && SavedEntry() is { } saved)
-            yield return new PhaseInfo { id = ResumeId, strategy = FruEncounterScenario.StrategyName, name = "继续上次进度 · " + saved.Name,
+            yield return new PhaseInfo { id = ResumeId, resumePhaseId = saved.Id, strategy = FruEncounterScenario.StrategyName, name = "继续上次进度 · " + saved.Name,
                 available = true, validation = $"从已到达的阶段开场重新练习，使用存档种子 {Plugin.Config.EdenPracticeCheckpointSeed}。" };
     }
 
@@ -91,7 +91,7 @@ public sealed class FruControlDuty : IControlDuty
     public void Enter(Action<ControlOutcome> completed)
     {
         if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in Futures Rewritten")); return; }
-        game.ZoneIn(FruZone.Instance, SessionMode.Local, error => completed(new(error == null, error ?? "Entered Futures Rewritten")));
+        game.EnterPractice(FruZone.Opening, error => completed(new(error == null, error ?? "Entered Futures Rewritten")));
     }
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)

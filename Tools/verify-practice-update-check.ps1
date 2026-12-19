@@ -245,8 +245,15 @@ function Confirm-FixtureMessage($box, $item, [bool]$auto, [long]$now, [long]$lat
 }
 function Get-FixtureHistory($box) { $inboxType.GetProperty('History', $instance).GetValue($box, $null) }
 $local = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
+$notesFile = Join-Path $PSScriptRoot "PracticeConsole/ReleaseNotes/$($local.version).txt"
+if (Test-Path -LiteralPath $notesFile) {
+    $notes = [IO.File]::ReadAllText($notesFile).Replace("`r", "").Trim()
+    Assert ($notes.Length -gt 0 -and $local.updateNotes -ceq $notes -and $liveOffer.updateNotes -ceq $notes) 'Current release notes are present offline and identical in the feed'
+    Assert ($githubType.GetMethod('Preview', $static).Invoke($null, @($notes.psobject.BaseObject)) -ceq $notes) 'All release notes fit in the message preview'
+}
 $future = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
 $future.version = '9.0.2.0'
+$future.updateNotes = $null
 $future.revision++
 $future.pluginHash = 'D' * 64
 $future.pluginUrl = 'https://github.com/florence130/Moniqi.Practice/releases/download/v9.0.2.0/tataruhelper.zip'
@@ -283,6 +290,17 @@ $noticeOnly = $from.Invoke($null, @($null, $latest, $local.version, $local.versi
 $packageOnly = $from.Invoke($null, @($ready, $null, $local.version, $local.version))
 Assert ($noticeOnly.Version -eq '9.0.2.0' -and $noticeOnly.Revision -eq 0 -and $null -eq $from.Invoke($null, @($null, $latest, $future.version, $local.version))) 'Announce a newer GitHub version without treating a matching three-part tag as newer'
 Assert ($packageOnly.Tag -eq 'v9.0.2.0' -and $packageOnly.Revision -gt 0) 'A verified manifest can announce an update while the notes API is unavailable'
+$future.updateNotes = "- **修复** 冷却显示`n- 调整标点"
+$withNotes = $from.Invoke($null, @($ready, $null, $local.version, $local.version))
+Assert ($withNotes.Notes -ceq "修复 冷却显示`n调整标点" -and $withNotes.Version -eq $future.version) 'The selected package supplies notes without GitHub'
+Assert ($from.Invoke($null, @($ready, $latest, $local.version, $local.version)).Notes -ceq $withNotes.Notes) 'Package notes take priority over the general GitHub preview'
+$future.updateNotes = ('长' * 238) + [char]::ConvertFromUtf32(0x1f4e6) + '末'
+$bounded = $from.Invoke($null, @($ready, $null, $local.version, $local.version)).Notes
+Assert ($bounded.Length -eq 239 -and $bounded.EndsWith('…') -and ![char]::IsHighSurrogate($bounded[237])) 'Long feed notes fit the inbox without cutting a surrogate pair'
+$future.updateNotes = $null
+$unrelated = $parseNews.Invoke($null, @('{"tag_name":"v9.0.3","draft":false,"prerelease":false,"body":"other release"}'))
+Assert (!$from.Invoke($null, @($ready, $unrelated, $local.version, $local.version)).Notes) 'A different release cannot supply the offered version notes'
+Assert ($null -eq $from.Invoke($null, @($repair, $null, $local.version, $local.version))) 'Bundled notes alone never trigger an update action or alert'
 $one = New-FixtureInbox 'test'
 $two = New-FixtureInbox 'test/'
 $early = Save-FixtureMessage $one $noticeOnly

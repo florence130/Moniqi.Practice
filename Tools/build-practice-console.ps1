@@ -75,7 +75,15 @@ $hashes=[ordered]@{};foreach($name in $files){$hashes[$name]=(Get-FileHash (Join
 $descriptor=Join-Path $stage.FullName 'release.json'
 $pluginHash=(Get-FileHash $payload).Hash
 $moduleId = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $stage.FullName 'tataruhelper.dll'))).ManifestModule.ModuleVersionId.ToString('D')
-[ordered]@{pluginBuildId=$moduleId;pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;pluginRepository=$repoIndex;updateBaseUrl=$UpdateBaseUrl} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
+$details = [ordered]@{pluginBuildId=$moduleId;pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;pluginRepository=$repoIndex;updateBaseUrl=$UpdateBaseUrl}
+# The bundled descriptor and the modern feed share the exact notes for this version.
+$notesFile = Join-Path $PSScriptRoot "PracticeConsole/ReleaseNotes/$($manifest.AssemblyVersion).txt"
+if (Test-Path -LiteralPath $notesFile) {
+    $notes = [IO.File]::ReadAllText($notesFile).Replace("`r", "").Trim()
+    if (!$notes -or $notes.Length -gt 240 -or $notes.Split("`n").Length -gt 5) { throw 'Use one to five lines and at most 240 characters for the console release notes.' }
+    $details.updateNotes = $notes
+}
+$details | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}

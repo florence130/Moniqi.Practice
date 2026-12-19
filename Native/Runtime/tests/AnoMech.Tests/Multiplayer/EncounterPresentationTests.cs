@@ -14,6 +14,29 @@ namespace AnoMech.Tests;
 public sealed class EncounterPresentationTests
 {
     [Test]
+    public void LegacyBunshinDotsDoNotStartASecondDisplayOrQueueWork()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var natives = PeerNatives.Install();
+        var replay = new PacketReplay(natives, game.World, PartyRole.MainTank);
+        try
+        {
+            foreach (var owner in new[] { PacketActor.Self, Actor })
+                foreach (var stacks in new[] { 5, 4, 0 }) replay.Apply(new ShadowChargesPacket(owner, stacks));
+            replay.Tick();
+            Assert.That(replay.Waiting, Is.Zero);
+            Assert.That(fake.GroundVfx.Instances, Is.Empty);
+            Assert.That(fake.BattleCharas.ActionEffects, Is.Empty);
+            Assert.That(SimAssets.AllowAction(CombatMedicineProfile.PresentationActionId, "practice medicine"), Is.True);
+        }
+        finally { replay.Clear(); natives.Uninstall(); }
+    }
+
+    [Test]
     public void DragonsongGroundObjectsAreRegisteredForReplay()
     {
         foreach (var id in new[] { DragonsongConstants.EObjId.Twister, DragonsongConstants.EObjId.LiquidHeaven,

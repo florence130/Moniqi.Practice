@@ -456,33 +456,6 @@ public class ManualSeatReplayTests
         Assert.That(sent.OfType<GroundFieldPacket>().Count(p => p.Id == placed.Id && p.Row == 0), Is.EqualTo(1));
     }
 
-    [Test]
-    public void NinjaChargesUseTheSeatOwnerAndClearOnRelease()
-    {
-        const PartyRole seat = PartyRole.MeleeDpsA;
-        var run = MultiplayerRun.Play(typeof(FruEncounterScenario), 0, 2026,
-            new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(seat, false)],
-            roomDuty: ProjectRoomDuty.All.Single(d => d.Id == "fru.full"), immortal: true,
-            configure: c =>
-            {
-                c.Fake.BattleCharas.Player.Level = 100;
-                c.Fake.BattleCharas.Player.ClassJob = c.IsHost ? (byte)21 : (byte)30;
-            }, inputs: [
-                (15, 0, c =>
-                {
-                    var owner = c.Game.World.Party.Get(seat)!;
-                    foreach (var count in new[] { 5, 6, 4, 4, 0 }) Natives.GroundVfx.ShadowCharges(owner.EntityId, count);
-                }),
-                (16, 1, c =>
-                {
-                    var id = c.Game.Player!.EntityId;
-                    Assert.That(c.Fake.GroundVfx.Shadows, Is.EqualTo(new[] { (id, 5), (id, 4), (id, 0) }));
-                }),
-                (17, 0, c => c.Game.Reset())]);
-        Assert.That(run.Failure, Is.Null);
-        Assert.That(run.InputsLeft, Is.Zero);
-    }
-
     [TestCase(90)]
     [TestCase(100)]
     public void HostKeepsAQueuedGuestLeyLinesAtItsOriginalPosition(int level)

@@ -778,12 +778,12 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/entry.ts",
-      "sha256": "a8295e0bea0e2af90c80dbb3ea6267c6d11b593b33b2c18e9631ddf7a1a96699"
+      "sha256": "2b13b5b4c5a82f0b41bd33e4b3a14dcd238555646c475084903eeca8515b68c2"
     },
     {
       "path": "Tools/JobEngineBuild/source-fixes.cjs",
       "sha256": "4fd1b318752acae2596df4d024c1ee9020a5d157f57b45fdb5d3bc7644b24862"
     }
   ],
-  "bundleSha256": "f62ed98b1719fab3247d5a5b33482a44d257c594b3f056b521f21428f3873569"
+  "bundleSha256": "82e383cf1665a859fc177305587ac5405dee6d65c11c7a2f32d44e0622f88c57"
 }

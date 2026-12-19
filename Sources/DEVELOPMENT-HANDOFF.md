@@ -10,7 +10,102 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-17 JST)
 
+### Tataru Helper 1.0.2.0 (2026-12-19 JST)
+
+**Release identity.** CN `2026.11.25.0000.0000`, Dalamud `15.0.4.2`, API 15. The final desktop revision is `639332733792603394`. The `tataruhelper` plugin, test payload and desktop descriptor use MVID `ed63cce1-1a40-44ed-9759-cb7425301e61`. Players restart the practice client separately from the desktop. Match the plugin build ID before attributing a live observation to this version.
+
+**Scope.** The [practice corrections](#practice-corrections-2026-12-19-jst) cover native marker input, phase layouts, countdown retention, shared opening selection, Ninja, medicine and Thordan. The [five-line update summary](../Tools/PracticeConsole/ReleaseNotes/1.0.2.0.txt) appears in the desktop, the CN offer and the first five lines of the GitHub release. Bundled notes stay readable offline and do not create a pending update. Custom sources have separate histories.
+
+**Qualification.** `Builds/TataruHelper-1.0.2.0` contains the frozen runtime, bridge and selection script in `r1`. The final `r2` desktop uses the same nine plugin payload files, including the exact DLLs tested. The ZIP digest changed when repackaged. The only changes among the 95 desktop inputs were the message view, its formatting and the five lines of text. Both inventories (406 and 21 entries) were verified against 2,250 effective source inputs. The Git comparison also checks the equivalent LF form of CRLF files.
+
+| Suite and selection | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `ControlBridgeTests.dll`, all cases | 131 | 131 | 0 | 0 |
+| [Encounter core](../Tools/encounter-validation/test-encounter-core.ps1), all 106 groups with installed CN data | 893 | 893 | 0 | 0 |
+| Practice corrections outside the core selection | 371 | 371 | 0 | 0 |
+
+No named manual case was missing. Together the two runtime selections cover every case in the earlier 447-case development check. The supplemental selection excludes overlapping core cases. Source checks passed for nine Ninja mudra routes, 36 Bunshin scenarios and the 84 job and level action graphs. These checks have separate scopes.
+
+**Desktop and upgrade checks.** The packaged desktop passed 78 update checks and 27 isolated package and profile checks. Separate readers passed nine checks each from 1.0.1 and 1.0.0, and four from 0.8.7. Both 1.0.1 readers, public and local, recognized the new desktop and plugin and displayed the five matching lines in the release fixture. The 1.0.2 reader showed no repeat offer. The isolated WPF preview passed 23 checks, including the 840 × 580 window, the offline state, history deduplication and busy-session deferral. These are overlapping checks. The preview has its own data directory.
+
+**Limits.** The session checked before publication still ran 1.0.1. The release tests do not establish native rendering of the signs, waymarks or hotbar, medicine audio, Thordan's visible animation overlap or physical multiplayer. The P2–P7 Dragonsong ring radius remains an estimate. The checks did not include a stress run.
+
+| Local evidence | SHA-256 |
+| --- | --- |
+| `r1/source-manifest.json` | `78198D70668CD18A0494BA28DD8F5FEF9D059E8DB21FF9FEC68F967DF128A4B4` |
+| `r1/frozen-binaries.json` | `F318BED414AC19CC0154E801038D7799E2EB6F26333D86392514BE06973E7685` |
+| `r2/source-manifest.json` | `D4871EF64450BEAC924399CD6694AC621DD1C08ABAB1ACC73E08A291E3F825BF` |
+| `r2/frozen-binaries.json` | `5B561264E42A38C516A045D5006BA48BB40A8FE54A0A928D7E8F0172D55A343C` |
+| `qualification/merged-inputs.json` | `E73E1D09714EE9F43137AEBD79BB8DEFD63CBB4B44F2401E4A23F58C0AF4ED51` |
+| `r1/runtime/AnoMech.Tests.dll` | `5BEC5197A72042ACE86B480B912290973265ED4C6EBD5334F64B9F684D9B9D6C` |
+| `r1/runtime/tataruhelper.dll` | `1FA92934D05BAE36227CC62FF859A39EE116316DD9213FB19F74271D980F55F2` |
+| `r1/runtime/AnoMech.Relay.dll` | `A3C4E89A49BAADED08186538EDE3AA9561E1ED30D870DD6A10377EFCB32BD060` |
+| `r1/bridge/ControlBridgeTests.dll` | `3B03BBC1AA14899B4CB4364A795B33658CC9566A3B75E821E13D6AD18330900A` |
+| `r1/src/Tools/encounter-validation/test-encounter-core.ps1` | `A7154768E6C2B7A127C6304FC4AC1B6F2CAF17F5A1945DA3850E55ED129D9542` |
+| `qualification/bridge/bridge.trx` | `79E8956B73E289F266CD46E36EEABCC90F3EA51F86EF860A64009947FDF0414E` |
+| `qualification/core-cn/filter.txt` | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` |
+| `r2/src/Tools/verify-practice-update-check.ps1` | `83A31E6C32F82E00A98245BA5EA45E4735DC17FF779DBE67408D6802688B2A3D` |
+| `r2/update-inspection/results.json` | `F2044B0FFDC3545B7A2DBECBE4E79AB08241DF853CDCF38EB993AAE567FE6F8D` |
+| `r2/dist/PracticeConsole/MoniqiConsole.exe` | `108580E83FE9900472D9F6906ACFA135FA2FF83F47C2076FFDD33583591696E7` |
+| `r2/dist/Moniqi-Practice-Windows.zip` | `27E142B54CC13B82A01A69E96535BF306C6C084E887F5F78F8EF17DD54391682` |
+| `r2/dist/PracticeConsole/tataruhelper.zip` | `D9627A7D8529DE26A750D0394532C57B46FF7E3D004D131DD4E132774A3AB7C1` |
+| `r2/dist/practice-updates/2026.11.25.0000.0000.json` | `E8E5F25FBA14E32ADE02FB8BF2FAB06662B585E8255FB33145F964ACC13B92FE` |
+| `r2/dist/practice-updates/dalamud-repo.json` | `1BE76E491578DEFD2BB51A2C92BEFABEB74F4891AF7C2638CC34BAA4045B7A57` |
+| `r2/release-notes.md` | `4382F5AEFB265C182584E4B9CA1B884B61F7CAE7F840F02CE31DA1BB655DC92B` |
+| `qualification/core-cn/encounter-core.trx` | `F90943A730FB594A0DF514983826FDAF89FF38C2E4ED725DD12911C0771521CC` |
+| `qualification/practice/filter.txt` | `61916982FB342DFFE49CD164D2B5640863A71D7925FE62EB7E44CAD06F40E4AA` |
+| `qualification/practice/extra.trx` | `0622B173105E175246EC0B122D13F57B49FD27EB184E91FDFBC45608A842DA09` |
+
+### Practice corrections (2026-12-19 JST)
+
+**Local candidate.** Assembly `1.0.1.0`, desktop revision `639332715123046085`, plugin MVID `cb2a3d64-49f3-48bf-9cb4-458ab26e84a7`. At 10:07 UTC the practice bridge reported the public `4066ae10-7032-457d-8e46-77c2c5167c13` idle outside practice. The marker candidate on disk had a different identity. Compare the build ID when evaluating live reports.
+
+- **Openings.** The desktop and in-game pickers share nine Dragonsong and six enabled Eden openings, plus any available resume entry. The runtime publishes its concrete resume ID for fixed-seed replay. The desktop follows an actual change of selection and keeps drafts during repeated polls. [REMOVED] Duplicate phase lists, the single-option strategy selector and the in-game speed row. The desktop keeps its speed controls. Offline WPF renders at widths 328, 458 and 550 include a compact button row, light and dark themes, separate resume grouping and wrapped help.
+- **Waymarks.** Local entry previews the chosen layout before seating. P1 and P1.5 use `1 A B 2` north and `D 4 C 3` south, read west to east in the Moogle P1 guide at 04:37. The positions share the strategy's eight-yalm slash geometry. P2 through P7 use `A 1 B 2 C 3 D 4` clockwise from north, following P2 01:52 and P3 03:07. The 12-yalm radius is an estimate. A manual edit, including an explicitly empty layout, survives selection, countdown, combat and retries until exit. Untouched defaults follow the phase. The pull keeps signs on retained actors. A reset or actor replacement ends those assignments.
+- **Ninja.** [REMOVED] The initial boolean `1` as the native Ten Chi Jin parameter. It occupied the first sign before any input. The tests inspect the first visible status 1186 slot, each replacement, all six orders at 90 and 100, one release per step, Doton and timeout. [REMOVED] The five-dot Bunshin display on the actor and its room sender. Status 1954 and the five independently settled strikes remain.
+- **Medicine.** The installed CN ItemAction rows for 39727–39731, 49234, 49235, 49237, 49238 and 45999 use action 846, timeline 85 `normal/item_end`, hit 1875 and status 49. The shared source admits one presentation, supplies the 0.64-second delay, 30-second effect and 270-second cooldown, and snapshots the stat bonus. The quick button reads the model clock and rounds up to `m:ss`. The actual-gear guard checks ownership, source and full HQ parameter. Practice does not consume items.
+- **Thordan.** [REMOVED] The duplicate scheduling path and the generic movement lock for 25535. The Ultimate End block starts this action and movement together at 21.84 seconds (P2 170.48), from `(0,-19)` toward `(0,-9)` at 4.3 yalms per second. The subsequent Broad Swing casts and cones keep their original timing and cast identity.
+
+**Build evidence.** `Builds/FieldReview-20261219/dragonsong-openings/verified` contains the 2,248-input `source-manifest.json` (SHA-256 `BC313F15F251E04A64A75AE42138A19655EE6C7641080082C14A9409C8CAAB97`) and `frozen-binaries.json` (`EA6B800EDC4AC853513EF17966DCCBA967A6404D98A01103B7B2CEAE27A57526`). The package uses the tested plugin DLL `6DD43544B33D36C8A561DDEF3E976CD3705F15528045DEAABF5D9C2C1B941F87` and relay DLL `8F299B2C8B2989DA45ACDA9029932E440018CB281DD2C27AAB6A75828CA9B064`. The plugin ZIP is `8B73620FE45DB605678B84151065B8CEC2611A04F445CC6721ACEA8582621B04` and its matching desktop executable is `77B6064FA0E0EC696B52875D74245C30F291797738653C6BE4F0EEFD82790485`. All 85 desktop and shared protocol inputs matched the offline preview.
+
+**Test migration.** The first runtime selection had 389 passes and one failure. Two fixtures still called the retired `HitSettlementFor` by reflection. [REMOVED] Those calls. `CreatePlayerModel` now checks the selected, direct-only and unselected player before the first NPC scheduler tick. `CombatSyncedJob.Settlement` checks independent periodic rolls for both seat types. The 21-job cases decode status 49 back to the expected HQ medicine, validate the numerical baseline and check that unselected equipped profiles carry no potion. All 46 targeted cases passed. This subset overlaps the final run.
+
+**Final selection.** All 447 runtime checks and 131 control bridge checks executed and passed with no skips. The runtime filter `final/filter.txt` has SHA-256 `05DFBF5F2D2AF49DCB2BA7054B4EC4D16D6B6B36AEA30B3189203F9F8CCCB5B2`. `final/tests.trx` has `F2078CC493E73EC96639055A7C0A8341AAA578E58AEA416E1C7AC85D0CD23795` and `bridge/tests.trx` has `5BADE899C0CD1077959FA00E390D8484D7C678B3128C800EF25039A91A45D0E1`. The local check matched all tested plugin DLLs to the ZIP, all 30 frozen files to their inventory and both source trees to the input list. This was a focused development check.
+
+**Engine checks.** `nin.log` records nine mudra sequences, `bunshin.json` records 36 shadow cases and `action-graph.json` records 84 job/level combinations with the generated bundle's matching SHA-256. All passed. The separate `verify-additive-rules.cjs` audit is blocked by missing historical Monk evidence, starting with `Builds/mnk100-readonly.json`. No historical inputs were reconstructed.
+
+**Local installation.** `verified/before-install` retains the previous marker build's 13 desktop files, nine plugin files and installed release receipt. Replaced the plugin and relay DLLs, desktop executable and bundled plugin ZIP, then saved the matching receipt. A second process verified the new files, login readiness, preserved settings, bookmark and loader manifest. The public archive and feed were unchanged. No application was closed or restarted. The 10:10 UTC status still identified the public assembly, with no active run or room and no pending restoration.
+
+**Field limits.** The fake client checks the published slots, action identity and motion coordinates. The WPF previews exercise the desktop controls in isolation. Native hotbar rendering, in-game marker persistence, medicine audio and animation, Thordan's visual overlap and physical multiplayer still require a matching loaded build.
+
+### Manual practice markers (2026-12-19 JST)
+
+**Local test only.** Same assembly version `1.0.1.0`, new desktop revision `639332627218830110` and plugin MVID `070835c3-e5df-44cd-94b2-2c8b3262e69b`. The public release, update feed and original Windows archive remain unchanged. Use matching builds for simulated rooms. No compatibility claim is made for a mixed-version room or an older external relay.
+
+The original practice path could display a scenario preset and scheduled signs. Player edits from the native controls had no simulated owner for the response normally supplied by the game. [PracticeMarkerInput](../Native/Runtime/AnoMech/Core/Native/Implementations/PracticeMarkerInput.cs) observes field confirmation, the marker window and hotbar while the stay is isolated and ready. The existing isolation and ordinary action path stay intact. The field input uses zero as success. The SDK explicitly documents that convention for both clear operations. Placement and preset results still need native observation. Saved presets stay client-owned.
+
+[SimWaymarks](../Native/Runtime/AnoMech/Core/Map/SimWaymarks.cs) keeps confirmed edits, including an empty layout, through pull and retry within one stay. A manual repeat still requests a display refresh. [SimParty](../Native/Runtime/AnoMech/Core/SimObjects/SimParty.cs) owns signs for both manual toggles and automatic assignments. Replacing, retiring, resetting or leaving clears the relevant signs. [Room marker requests](../Native/Runtime/AnoMech/Multiplayer/MultiplayerManager.Markers.cs) are scoped to a seat and pull. The host merges a single-slot edit during preparation and sends its accepted layout in order. Sign presentation reuses target control `0x1F6` with local remapping of the target and placer. Encounter lock-ons remain independent.
+
+| Local file or inventory | SHA-256 |
+| --- | --- |
+| Source manifest, 2,245 inputs | `928F2445471098F6622136B7CC732FF2CE02DB5615365CAC1CBC2B0CC67B4445` |
+| Frozen inventory, 406 files | `C731485BB6F2CD7A836429CCE76031E86A2AF03CCB59C24714416CFC90716FEC` |
+| `tataruhelper.dll` | `6EF76D016480A29BF7AA3CB8B98B504E834D1F5BE20E5FA80C65FC1C46343492` |
+| `AnoMech.Relay.dll` | `505967C0EEFAE415C436E3D39B521075A4C1788A6AD58644573FBC0DAED67C8A` |
+| `tataruhelper.zip` | `C75A242F6728A97CAED42281B9699600BC0558EE6C168AA22710F75D15CD9923` |
+| `MoniqiConsole.exe` | `D91180EA1226E8D7FD8D40B0E116E39540834D4D03AE5D04BF5B2246AE966390` |
+
+**Checks.** The frozen runtime used the actual plugin and relay DLLs from the package. All 61 selected cases passed, including ten [local marker cases](../Native/Runtime/tests/AnoMech.Tests/Core/Game/PracticeMarkerTests.cs) and two [room cases](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/PracticeMarkerRoomTests.cs). All 127 bridge cases passed. Neither suite skipped a case. The earlier development build passed a separate, overlapping selection of 561 cases, including 500 deterministic in-memory stream cases. No live load test was run.
+
+**Adjacent regression, 2026-12-19 JST.** The post-install selection passed 193 of 193 cases with zero failures and zero skips. The TRX names matched all 168 distinct combinations of 21 jobs, levels 90 and 100, and `ManualInput`, `ManualGroup`, `ManualArea` and `ManualRole`. The other cases covered two native boss-mod inputs, six manual seat replays, one resurrection input and 16 zone-entry conditions. The selection used the same frozen local candidate. In `Builds/FieldReview-20261219/markers/local1/adjacent`, `filter.txt` SHA-256 is `4346C48E29C33C47F50381FF4CC5EEBCC17784072D8470D2731DDF613FA81055` and `checks.trx` SHA-256 is `D346C3C8A19572042D9651A325839C797C1AD0DCEED045D60DB3AA1DE201AF97`. Keep these results separate from the earlier development selection.
+
+**Deployment.** Backed up the previous 13 desktop files, nine plugin files and release receipt under `Builds/FieldReview-20261219/markers/local1/before-install`. Replaced the two DLLs, desktop bundle ZIP and executable, then saved the matching receipt. Repeated disk checks verified readiness, loader manifest, training progress, settings and the preserved public archive. No application was closed. At 08:06 UTC the live client still reported `4066ae10-7032-457d-8e46-77c2c5167c13` at the inn. A restart and visual confirmation remain pending.
+
+**Field check.** After the user restarts the practice client, match the MVID. Before pulling, place and move A, remove one slot, apply a saved layout and clear it. Check that other slots remain intact. Select a simulated member, apply Attack1 twice in the native window, then use Ignore1 on the hotbar. Check a retry and exit. `[PracticeMarkers]` records readiness, entry point, sign or slot, native refusal and acceptance without actor identifiers. A recorded request alone cannot verify a visible change. Physical multiplayer remains unobserved.
+
 ### Tataru Helper 1.0.1.0 (2026-12-19 JST)
+
+**Publication, 2026-12-19 06:50:51 UTC.** [Stable release v1.0.1.0](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.1.0) and `main` point to `78b3e5f1d8809ad3f24a7ba8ffebd6b7ac27c90f`. The `updates` commit is `ee04eba5711d8624df289274f4b22328e5ac1b42`. Both the pinned and branch URLs served the same CN manifest and plugin repository after the public cache refreshed. Anonymous release downloads and their raw mirrors matched the Windows SHA-256 `7C1C791F997B4411F2D225D60AD89092DEC9407621802215D379CB9BC60CE133` and plugin SHA-256 `FA84009AB7BD322B367B1F14FA88E330C757BF228D310583E85B71FFA15508F9`. The installed desktop read the stable tag and offered no upgrade for the matching CN client on 1.0.1.0. The observations below about an unpublished package or an older running plugin describe earlier stages.
 
 Installed local package `1.0.1.0` (desktop label `1.0.1`), desktop revision `639332519171196567`, plugin MVID `4066ae10-7032-457d-8e46-77c2c5167c13`. CN `2026.11.25.0000.0000`, Dalamud `15.0.4.2`, API 15. The desktop, update offer, plugin manifest and assembly agree on the version. The display name remains `塔塔露帮手`, the loader ID `tataruhelper` and the command `/tataruhelper`. Use the same build on each machine and restart the practice client before joining a room.
 

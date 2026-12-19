@@ -14,7 +14,7 @@ if (Test-Path -LiteralPath $trx) { throw "A result already exists in $out. Choos
 
 # Selections are checked against actual TRX results. A renamed fixture cannot silently drop coverage.
 $selection = @(
-    'TrainingUnificationSmokeTests', 'EncounterPresentationTests',
+    'TrainingUnificationSmokeTests', 'EncounterPresentationTests', 'PracticeMarkerTests', 'PracticeMarkerRoomTests',
     'EdenControlTransferPreservesTheSeatAndMedicineCooldown', 'DragonsongHandoverFinishesAnAcceptedCastOnItsOriginalOwner',
     'CombatAllJobsManualInputTests', 'CombatManualFollowupTests', 'ManualRecastTests',
     'IndependentArenaRunsTheSelectedBardThroughItsSongCycle', 'SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach',

@@ -243,8 +243,8 @@
   <!-- Compact Pill Button -->
   <Style x:Key="PillButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Background" Value="{DynamicResource CardAlt}"/>
-   <Setter Property="Padding" Value="9,3.5"/>
-   <Setter Property="Margin" Value="0,2,5,2"/>
+   <Setter Property="Padding" Value="6,3.5"/>
+   <Setter Property="Margin" Value="0,2,4,2"/>
    <Setter Property="FontSize" Value="11.5"/>
   </Style>
 
@@ -785,20 +785,31 @@
            </Border>
           </Border>
 
-          <!-- Duty & Entry Group -->
+          <!-- Both clients show one list of openings, with a separate resume group when available. -->
           <Grid Margin="0,0,0,10">
            <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1.08*"/>
+            <ColumnDefinition Width="0.95*"/>
             <ColumnDefinition Width="10"/>
-            <ColumnDefinition Width="1*"/>
+            <ColumnDefinition Width="1.35*"/>
            </Grid.ColumnDefinitions>
            <StackPanel>
             <TextBlock Text="副本" Style="{StaticResource FieldLabel}"/>
             <ComboBox x:Name="Duty" SelectionChanged="DutyChanged"/>
            </StackPanel>
            <StackPanel Grid.Column="2">
-            <TextBlock Text="入口分组" Style="{StaticResource FieldLabel}"/>
-            <ComboBox x:Name="PhaseGroup" SelectionChanged="DutyChanged" AutomationProperties.Name="入口类型"/>
+            <TextBlock Text="练习起点" Style="{StaticResource FieldLabel}"/>
+            <ComboBox x:Name="Phase" SelectionChanged="PhaseChanged" AutomationProperties.Name="练习起点"
+                      MaxDropDownHeight="430" ToolTipService.ShowOnDisabled="True">
+             <ComboBox.GroupStyle>
+              <GroupStyle>
+               <GroupStyle.HeaderTemplate>
+                <DataTemplate>
+                 <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Gold}" Margin="9,6,9,3" FontSize="11.5" FontWeight="SemiBold"/>
+                </DataTemplate>
+               </GroupStyle.HeaderTemplate>
+              </GroupStyle>
+             </ComboBox.GroupStyle>
+            </ComboBox>
            </StackPanel>
           </Grid>
 
@@ -806,23 +817,6 @@
           <Border x:Name="EdenFullRow" Style="{StaticResource SubtleCard}" Padding="10,7" Margin="0,0,0,10" Visibility="Collapsed">
            <CheckBox x:Name="EdenFullCheck" Content="连续练习" Click="PracticeOptionClicked" ToolTip="启用绝伊甸 P1–P5 连续与分阶段练习"/>
           </Border>
-
-          <!-- Phase & Strategy -->
-          <Grid Margin="0,0,0,12">
-           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1.28*"/>
-            <ColumnDefinition Width="10"/>
-            <ColumnDefinition Width="1*"/>
-           </Grid.ColumnDefinitions>
-           <StackPanel>
-            <TextBlock Text="起始阶段" Style="{StaticResource FieldLabel}"/>
-            <ComboBox x:Name="Phase" SelectionChanged="PhaseChanged"/>
-           </StackPanel>
-           <StackPanel Grid.Column="2">
-            <TextBlock Text="打法" Style="{StaticResource FieldLabel}"/>
-            <ComboBox x:Name="Strategy"/>
-           </StackPanel>
-          </Grid>
 
           <!-- Callout Status Banner -->
           <Border Background="{DynamicResource CardAlt}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="0" Margin="0,0,0,12" ClipToBounds="True">
@@ -832,7 +826,7 @@
              <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Border Background="{DynamicResource Accent}"/>
-            <TextBlock x:Name="RunState" Grid.Column="1" Foreground="{DynamicResource Ink}" FontSize="12.5" Margin="11,8"/>
+            <TextBlock x:Name="RunState" Grid.Column="1" Foreground="{DynamicResource Ink}" FontSize="12.5" Margin="10,6" TextWrapping="Wrap"/>
            </Grid>
           </Border>
 
@@ -843,20 +837,18 @@
             <ColumnDefinition Width="8"/>
             <ColumnDefinition Width="*"/>
            </Grid.ColumnDefinitions>
-           <Button x:Name="Enter" Content="进入场地" Height="36" Margin="0" Tag="enter" Click="Command"/>
-           <Button x:Name="Start" Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="▶ 开始练习" Height="36" Margin="0" Tag="start" Click="Command"/>
+           <Button x:Name="Enter" Content="进入场地" Height="34" Margin="0" Tag="enter" Click="Command" ToolTip="进入所选场地并显示默认标点。进场后可以调整标点。"/>
+           <Button x:Name="Start" Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="开始练习" Height="34" Margin="0" Tag="start" Click="Command" ToolTip="按所选起点安排队伍。副本就位后，在游戏内开始倒计时。"/>
           </Grid>
 
           <!-- Secondary Stage Controls & Exit -->
-          <DockPanel Margin="0,0,0,8">
-           <Button x:Name="Leave" DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Content="退出" Padding="11,5.5" Margin="6,0,0,0" Tag="leave" Click="Command" ToolTip="退出模拟场地并返回旅馆"/>
-           <WrapPanel>
-            <Button x:Name="Jump" Content="切阶段" Padding="10,5.5" Margin="0,0,6,0" Tag="jump" Click="Command" ToolTip="切换到上方所选阶段（使用当前种子模式）"/>
-            <Button x:Name="Restart" Content="重开" Padding="10,5.5" Margin="0,0,6,0" Tag="restart" Click="Command" ToolTip="重开当前阶段（固定种子开启时复现同一点名，关闭时随机点名）"/>
-            <Button x:Name="RerollRestart" Content="换点名" Padding="10,5.5" Margin="0,0,6,0" Click="RerollRestartClicked" ToolTip="局内一键更换新种子并立即重开当前所在阶段，练习不同点名情况"/>
-            <Button x:Name="ResetRun" Content="返回准备" Padding="10,5.5" Margin="0" Tag="reset" Click="Command" ToolTip="结束本轮并返回场地准备状态"/>
-           </WrapPanel>
-          </DockPanel>
+          <UniformGrid Columns="5" Margin="-2,0,-2,8">
+           <Button x:Name="Jump" Content="切阶段" Padding="3,5" Margin="2,0" Tag="jump" Click="Command" ToolTip="切换到上方所选阶段，保留当前种子模式。"/>
+           <Button x:Name="Restart" Content="重开" Padding="3,5" Margin="2,0" Tag="restart" Click="Command" ToolTip="重开练习。固定种子可复现同一点名。"/>
+           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="换一个随机种子，立即重开当前阶段。"/>
+           <Button x:Name="ResetRun" Content="重置" Padding="3,5" Margin="2,0" Tag="reset" Click="Command" ToolTip="结束本轮并返回场地准备状态。"/>
+           <Button x:Name="Leave" Style="{StaticResource DangerButton}" Content="退出" Padding="3,5" Margin="2,0" Tag="leave" Click="Command" ToolTip="退出模拟场地并返回旅馆。"/>
+          </UniformGrid>
 
           <!-- Always-Visible In-Run Seed & RNG Branch Control -->
           <Border Style="{StaticResource SubtleCard}" Padding="10,8" Margin="0,2,0,0">
@@ -887,20 +879,20 @@
          <StackPanel>
           <TextBlock Text="辅助开关" Style="{StaticResource Head}" Margin="0,0,0,10"/>
 
-          <UniformGrid Columns="2" Margin="0,0,0,4">
-           <Button x:Name="Autoplay" Tag="setPlayerAi" Click="Command" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="0,0,5,7" ToolTip="由 AI 接管主控角色走位与输出"/>
-           <Button x:Name="CasterMobileCast" Tag="setCasterMobileCast" Click="Command" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="5,0,0,7" ToolTip="允许法系 AI 移动期间继续读条施法"/>
-           <Button x:Name="God" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="0,0,5,7" ToolTip="致死伤害免死"/>
-           <Button x:Name="Teaching" Tag="setTeaching" Click="Command" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="5,0,0,7" ToolTip="场地内显示安全点与机制指引"/>
+          <UniformGrid Columns="2">
+           <Button x:Name="Autoplay" Tag="setPlayerAi" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,6" ToolTip="由 AI 接管主控角色走位与输出"/>
+           <Button x:Name="CasterMobileCast" Tag="setCasterMobileCast" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="允许法系 AI 移动期间继续读条施法"/>
+           <Button x:Name="God" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,6" ToolTip="致死伤害免死"/>
+           <Button x:Name="Teaching" Tag="setTeaching" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="场地内显示安全点与机制指引"/>
           </UniformGrid>
-          <Button x:Name="Briefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="0,0,0,12" ToolTip="仅已编写机制简述的场景会在聊天栏打印提示，不影响场地指引。"/>
+          <Button x:Name="Briefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="在聊天栏提示已编写简述的机制，不影响场地指引。"/>
 
           <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,11"/>
 
           <DockPanel Margin="0,0,0,6">
            <TextBlock x:Name="SpeedValueText" DockPanel.Dock="Right" Text="1.00x" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
            <WrapPanel VerticalAlignment="Center">
-            <TextBlock Text="练习倍速" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+            <TextBlock Text="倍速" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center"/>
             <Button x:Name="SpeedPreset05" Style="{StaticResource PillButton}" Content="0.5x" Tag="0.5" Click="SpeedPresetClicked"/>
             <Button x:Name="SpeedPreset075" Style="{StaticResource PillButton}" Content="0.75x" Tag="0.75" Click="SpeedPresetClicked"/>
             <Button x:Name="SpeedPreset10" Style="{StaticResource PillButton}" Content="1.0x" Tag="1.0" Click="SpeedPresetClicked"/>
@@ -915,11 +907,11 @@
           <DockPanel Margin="0,0,0,2">
            <TextBlock x:Name="LbValueText" DockPanel.Dock="Right" Text="0/3 格" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
            <WrapPanel VerticalAlignment="Center">
-            <TextBlock Text="极限技" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+            <TextBlock Text="LB" ToolTip="极限技" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center"/>
             <Button x:Name="LbSet0Btn" Style="{StaticResource PillButton}" Content="清空" Tag="0" Click="LimitBreakPresetClicked" ToolTip="清空极限技槽"/>
-            <Button x:Name="LbSet1Btn" Style="{StaticResource PillButton}" Content="1格" Tag="1" Click="LimitBreakPresetClicked" ToolTip="设为 1 格极限技"/>
-            <Button x:Name="LbSet2Btn" Style="{StaticResource PillButton}" Content="2格" Tag="2" Click="LimitBreakPresetClicked" ToolTip="设为 2 格极限技"/>
-            <Button x:Name="LbSet3Btn" Style="{StaticResource PillButton}" Content="3格" Tag="3" Click="LimitBreakPresetClicked" ToolTip="设为 3 格满极限技"/>
+            <Button x:Name="LbSet1Btn" Style="{StaticResource PillButton}" Content="1" MinWidth="25" Tag="1" Click="LimitBreakPresetClicked" ToolTip="设为 1 格极限技"/>
+            <Button x:Name="LbSet2Btn" Style="{StaticResource PillButton}" Content="2" MinWidth="25" Tag="2" Click="LimitBreakPresetClicked" ToolTip="设为 2 格极限技"/>
+            <Button x:Name="LbSet3Btn" Style="{StaticResource PillButton}" Content="3" MinWidth="25" Tag="3" Click="LimitBreakPresetClicked" ToolTip="设为 3 格满极限技"/>
             <Button x:Name="LbLockBtn" Style="{StaticResource PillButton}" Content="锁定" Click="LimitBreakLockClicked" ToolTip="锁定当前格数（释放后自动回满，方便反复练习 LB）"/>
             <Button x:Name="LbNoBotBtn" Style="{StaticResource PillButton}" Content="禁AI" Click="LimitBreakReserveClicked" ToolTip="禁止 AI 队友自动消耗极限技，留给玩家释放"/>
            </WrapPanel>
@@ -1104,7 +1096,7 @@
          <Expander x:Name="RoomMeter" Margin="0,0,0,10" Visibility="Collapsed">
           <TextBlock x:Name="RoomMeterRows" Margin="4,6,0,0" LineHeight="21" TextWrapping="Wrap"/>
          </Expander>
-         <Button x:Name="RoomBriefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="0,0,0,10"/>
+         <Button x:Name="RoomBriefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="仅对本人生效，在聊天栏提示已编写简述的机制。"/>
 
          <Border Style="{StaticResource SubtleCard}" Margin="0,0,0,10" Padding="12,10">
           <StackPanel>
@@ -1461,7 +1453,7 @@
    <Grid x:Name="NewsOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="20"
          Background="#8C06090F" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="NewsKeyDown"
          shell:WindowChrome.IsHitTestVisibleInChrome="True">
-    <Border Width="490" MaxHeight="486" VerticalAlignment="Center" HorizontalAlignment="Center"
+    <Border Width="490" MaxHeight="512" VerticalAlignment="Center" HorizontalAlignment="Center"
             Background="{DynamicResource Card}" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource LineStrong}" Padding="22,17,22,18">
      <Grid>
       <Grid.RowDefinitions>
@@ -1503,7 +1495,8 @@
       <ScrollViewer x:Name="NewsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
        <StackPanel>
         <TextBlock x:Name="NewsDetail" Margin="1,2,5,0" Foreground="{DynamicResource InkSecondary}" LineHeight="21" TextWrapping="Wrap"/>
-        <TextBlock x:Name="NewsNotes" Margin="1,10,6,0" Foreground="{DynamicResource Ink}" LineHeight="21" TextWrapping="Wrap" Visibility="Collapsed"/>
+        <TextBlock x:Name="NewsNotesTitle" Margin="1,12,6,0" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" Visibility="Collapsed"/>
+        <TextBlock x:Name="NewsNotes" Margin="1,5,6,0" Foreground="{DynamicResource Ink}" LineHeight="23" TextWrapping="Wrap" Visibility="Collapsed"/>
         <Button x:Name="NewsReleaseButton" HorizontalAlignment="Left" Content="查看 GitHub 发布说明 ↗" FontSize="12" Foreground="{DynamicResource Gold}"
                 Click="OpenReleaseNotes" Margin="0,8,0,0" Padding="1,3" BorderThickness="0" Background="Transparent" Visibility="Collapsed"/>
         <TextBlock x:Name="NewsActivity" Margin="1,9,5,0" FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>

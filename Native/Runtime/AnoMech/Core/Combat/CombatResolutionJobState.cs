@@ -60,7 +60,8 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
         if(!TryRead(source,out var owner,out _)||owner is not {Alive:true})return;
         var wanted=new HashSet<(CombatActorToken Source,CombatActorToken Target,string Key)>();
         var now=world.Events.Elapsed;
-        void Keep(string key,CombatActorToken target,decimal value,double remaining,bool untimed=false,ushort? selectedStatus=null,string? grant=null)
+        void Keep(string key,CombatActorToken target,decimal value,double remaining,bool untimed=false,ushort? selectedStatus=null,string? grant=null,
+            ushort? parameter=null)
         {
             if (value <= 0 || !double.IsFinite(remaining) || !untimed && remaining <= 0 ||
                 (selectedStatus ?? data.Status(job, key)) is not { } status || status is 297 or 1918 or 2607 or 2608 or 2609 ||
@@ -77,7 +78,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             // Fuka is present for forty seconds with a zero status parameter. Its resource value
             // is one while active, but that value is not a stack on the character.
             bool fuka = job == "SAM" && key == "FUKA" && status == 1299;
-            ushort stacks = fuka ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue);
+            ushort stacks = parameter ?? (fuka ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue));
             var expires=untimed?double.MaxValue:now+remaining;
             // A new application can replace a dispelled status even while its old source timer is running.
             if (grant != null && modelStatuses.TryGetValue(identity, out var old) && old.Grant != grant && !old.Status.IsActive)
@@ -103,9 +104,14 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             if(existing!=null&&prior==null)return;
             var caster = Get(source).Actor.GameObjectId;
             float duration = untimed ? 0 : (float)Math.Min(remaining, 86400);
-            var added = fuka ? Get(target).Actor.GrantFrom(status, duration, stacks, caster) :
+            var added = stacks == 0 ? Get(target).Actor.GrantFrom(status, duration, stacks, caster) :
                 Get(target).Actor.AddStatus(status, duration, stacks, true, caster, broadcastAddEvent: false);
-            if(added!=null)modelStatuses[identity]=new(source,target,key,status,added,expires,stacks,grant);
+            if (added != null)
+            {
+                if (key == "TINCTURE" && source == target && status == CombatMedicineProfile.StatusId &&
+                    data.MedicineParameter == stacks) added.IsPracticeMedicine = true;
+                modelStatuses[identity]=new(source,target,key,status,added,expires,stacks,grant);
+            }
         }
         var resources = state.GetProperty("resources");
         var resourceIndex = -1;
@@ -122,19 +128,25 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             {
                 var value = resource.GetProperty("value").GetDecimal();
                 var remaining = untimed ? 0 : timer.GetDouble();
-                if (job == "NIN" && key == "MUDRA" && data.Status(job, key) == 496)
+                if (job == "NIN" && data.Status(job, "MUDRA") == 496 &&
+                    (key == "MUDRA" || key == "TEN_CHI_JIN" && data.Status(job, key) == 1186))
                 {
-                    // The tracker is read indirectly and must obey the same visibility as the status.
+                    // 1186 is active before the first sign. Its parameter is the ordered signs,
+                    // never the model's boolean grant (1 would already mean Ten).
                     var index = -1;
+                    ushort? signs = 0;
                     foreach (var tracker in resources.EnumerateArray())
                     {
                         ++index;
                         if (!tracker.GetProperty("key").ValueEquals("MUDRA_TRACKER")) continue;
-                        if (hiddenResources?[index] != true)
-                            Keep(key, target, MudraStatusParameter(tracker.GetProperty("value").GetInt32()), remaining);
+                        signs = hiddenResources?[index] == true ? null : MudraStatusParameter(tracker.GetProperty("value").GetInt32());
                         break;
                     }
+                    if (signs.HasValue && (key == "TEN_CHI_JIN" || signs > 0))
+                        Keep(key, target, value, remaining, parameter: signs);
                 }
+                else if (key == "TINCTURE" && data.MedicineParameter is { } medicine)
+                    Keep(key, target, value, remaining, parameter: medicine);
                 else if (job == "PLD" && key == "INTERVENTION" && target != source)
                 {
                     Keep(key, target, value, remaining, selectedStatus: 1174);
@@ -165,10 +177,23 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
         }
         foreach(var (identity,status) in modelStatuses.Where(pair=>pair.Key.Source==source&&!wanted.Contains(pair.Key)).ToArray())
         {
-            if(status.Status.IsActive)status.Status.Despawn();modelStatuses.Remove(identity);removedModelStatuses.Remove(identity);
+            RetireModelStatus(status);
+            modelStatuses.Remove(identity);
+            removedModelStatuses.Remove(identity);
         }
         removedModelStatuses.RemoveWhere(identity=>identity.Source==source&&!wanted.Contains(identity));
     }
+
+    private void RetireModelStatus(ModelStatus entry)
+    {
+        if (!entry.Status.IsActive) return;
+        entry.Status.Despawn();
+        // The equipment guard can run again before the next character tick. Do not leave
+        // a native consumable visible after its model grant has been withdrawn.
+        if (entry.Status.IsPracticeMedicine && TryRead(entry.Target, out var actor, out _) && actor is { LocalPlayer: true })
+            Get(entry.Target).Actor.FlushPendingStatuses();
+    }
+
     public void ClearJobState(CombatActorToken source)
     {
         feintGrants.Remove(source);
@@ -176,7 +201,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
         ClearRoleResistance(source);
         ClearPartyEffects(source);
         foreach(var (identity,status) in modelStatuses.Where(pair=>pair.Key.Source==source).ToArray())
-        {if(status.Status.IsActive)status.Status.Despawn();modelStatuses.Remove(identity);}
+        {RetireModelStatus(status);modelStatuses.Remove(identity);}
         removedModelStatuses.RemoveWhere(identity=>identity.Source==source);
     }
 }

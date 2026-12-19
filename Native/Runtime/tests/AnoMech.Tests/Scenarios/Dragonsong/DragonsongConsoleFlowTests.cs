@@ -6,6 +6,7 @@ using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
 using AnoMech.Scenarios.Dragonsong.P2UltimateEnd;
 using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
+using Moniqi.Control.Protocol;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
@@ -57,6 +58,27 @@ public sealed class DragonsongConsoleFlowTests
         return (DragonsongRun)game.ActiveScenario!;
     }
     private SimEnemy Boss(uint type) => game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == type && e.IsActive);
+
+    [TestCase("P1.5"), TestCase("P2"), TestCase("P4.5")]
+    public void BothPickersResolveTheSameSavedOpeningAndSeed(string phase)
+    {
+        var stages = new[] { DragonsongZone.Knights, DragonsongZone.PureOfHeart, DragonsongZone.Thordan,
+            DragonsongZone.Nidhogg, DragonsongZone.Eyes, DragonsongZone.Rescue, DragonsongZone.ThordanReturns,
+            DragonsongZone.Dragons, DragonsongZone.DragonKing };
+        var saved = stages.Single(p => p.Name == phase);
+        new DragonsongPracticeSave(directory).Record(saved, 912);
+        duty = new(game, directory);
+        var catalog = duty.Describe();
+        var entries = PracticeEntry.Available(catalog);
+        Assert.That(entries.Select(e => e.Id), Is.EqualTo(stages.Select(p => PracticeEntry.ForStage("dragonsong", p.Name)!.Id)
+            .Append(DragonsongControlDuty.ResumeId)));
+        Assert.That(entries.Last().Group, Is.EqualTo(PracticeEntry.ResumeGroup));
+        var selected = PracticeEntry.ForStage("dragonsong", phase)!;
+        Assert.That(PracticeEntry.WithCustomSeed(catalog, DragonsongControlDuty.ResumeId), Is.EqualTo(selected.Id));
+        Assert.That(Start(DragonsongControlDuty.ResumeId, -10).Opening.Phase, Is.SameAs(saved));
+        Assert.That(duty.CurrentPhaseId, Is.EqualTo(selected.Id));
+        Assert.That(game.World.Rng.Seed, Is.EqualTo(912));
+    }
 
     [Test]
     public void OrdinaryDragonsongTeachingFollowsBothLiveSlashMarks()

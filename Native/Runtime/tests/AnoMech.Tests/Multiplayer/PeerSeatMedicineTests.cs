@@ -2,6 +2,7 @@ using System.Reflection;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
@@ -23,6 +24,7 @@ public sealed class PeerSeatMedicineTests
         bool noItemActed = false, hostBossUnchanged = false, hostSeatTinctureSynced = false;
         decimal resourceBefore = -1, resourceAfter = -1;
         int tinctureCount = 0;
+        int localReleases = 0;
         double cooldownNext = 0;
         uint item = 0;
         long hostHealthBefore = 0, hostHealthAfter = 0;
@@ -66,13 +68,16 @@ public sealed class PeerSeatMedicineTests
             runtime!.ObserveAccepted(new PlayerAction(PlayerActionStep.Resolved, ActionType.Item, item, 0, 0, 71));
             repeatedRejected = model.Snapshot.GetRawText() == beforeRepeated &&
                 player.ActiveStatuses.Count(status => status.StatusId == 49) == 1;
+            localReleases = c.Fake.BattleCharas.ActionEffects.Count(e => e.Source == player.EntityId &&
+                e.Effect.ActionId == 846 && e.Effect.AnimationTarget == player.GameObjectId);
         }));
         inputs.Add((26.0, 0, c =>
         {
             hostHealthAfter = hostBoss!.Health;
             hostBossUnchanged = hostHealthAfter == hostHealthBefore;
             hostSeatTinctureSynced = c.Game.World.Party.Get(PartyRole.MeleeDpsA) is { } seat &&
-                seat.ActiveStatuses.Any(status => status.StatusId == 49);
+                seat.ActiveStatuses.Any(status => status.StatusId == 49 && status.SourceObject == seat.GameObjectId &&
+                    CombatAttributeReader.DecodeConsumable(49, status.Stacks) == new CombatConsumableSelection(item, true));
         }));
         inputs.Add((28.1, 1, c => runtime!.Dispose()));
         inputs.Add((28.5, 0, c => c.Game.Reset()));
@@ -95,6 +100,7 @@ public sealed class PeerSeatMedicineTests
         Assert.That(resourceAfter, Is.EqualTo(1));
         Assert.That(applied, Is.True);
         Assert.That(tinctureCount, Is.EqualTo(1));
+        Assert.That(localReleases, Is.EqualTo(1));
         Assert.That(cooldownNext, Is.GreaterThan(0));
         Assert.That(repeatedRejected, Is.True);
         Assert.That(noItemActed, Is.True);

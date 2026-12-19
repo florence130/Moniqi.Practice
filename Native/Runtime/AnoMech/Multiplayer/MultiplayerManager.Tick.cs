@@ -86,6 +86,7 @@ public sealed partial class MultiplayerManager
     {
         if (gameEventsSubscribed) return;
         gameEventsSubscribed = true;
+        Plugin.Game.RoomMarkers = this;
         Plugin.Game.InstanceExited += OnInstanceExited;
         Plugin.Game.OwnerReset += OnOwnerReset;
         Plugin.Game.LastRunReady += PublishRunReport;

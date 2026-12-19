@@ -96,13 +96,6 @@ internal sealed class PacketRecorder
 
     private sealed class RecordingGround(PacketRecorder recorder) : IGroundVfx
     {
-        public void ShadowCharges(uint owner, int charges)
-        {
-            recorder.realGround.ShadowCharges(owner, charges);
-            if (recorder.Recording && recorder.ActorOf(owner) is var actor && PacketActor.IsSeat(actor, out _))
-                recorder.Add(new ShadowChargesPacket(actor, charges));
-        }
-
         public IDisposable? Place(uint vfxRow, Vector3 worldPosition)
         {
             var local = recorder.realGround.Place(vfxRow, worldPosition);
@@ -133,6 +126,23 @@ internal sealed class PacketRecorder
         pending.Clear();
         return packets;
     }
+
+    // The first preparation is local on each client. A manual command during
+    // that preparation must still produce the same ordered sign packets as a pull.
+    internal bool ToggleSign(SimParty party, Sign sign, SimCharacter target, uint? placedBy)
+    {
+        if (target.Proxy is not { Exists: true } proxy || ActorOf(proxy.EntityId) == PacketActor.None) return false;
+        var previous = Recording;
+        try
+        {
+            Recording = true;
+            return party.ToggleMark(sign, proxy, placedBy);
+        }
+        finally { Recording = previous; }
+    }
+
+    internal void RecordWaymarks(IReadOnlyList<Waymark> layout) =>
+        pending.Add(new WaymarksPacket(RoomWaymark.Encode(layout)));
 
     // After every seating: which seat each doppel and the local player stand in, and who plays it.
     public void TagSeats(SimParty party, IReadOnlyDictionary<PartyRole, Guid>? claimed = null)

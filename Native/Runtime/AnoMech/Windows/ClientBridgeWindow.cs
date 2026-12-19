@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Game;
@@ -35,7 +34,8 @@ public sealed class ClientBridgeWindow : Window, IDisposable
     private bool errorNotice, compact;
     private DutyInfo? duty;
     private long dutyRevision = -1;
-    private string selectedPhase = "";
+    private PracticeEntry[] entries = [];
+    private PracticeEntry? selectedEntry;
     private object? context;
     private float Width => ImGui.GetContentRegionAvail().X;
     private float Half => (Width - ImGui.GetStyle().ItemSpacing.X) / 2;
@@ -47,7 +47,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         this.plugin = plugin;
         unavailable = practiceUnavailable;
         Flags = ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize;
-        var width = 354 * ImGuiHelpers.GlobalScale;
+        var width = 312 * ImGuiHelpers.GlobalScale;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new(width, 0), MaximumSize = new(width, float.MaxValue) };
     }
 
@@ -93,7 +93,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         errorNotice = failure;
     }
 
-    private void Send(string action, bool enabled = false, float speed = 1, string phase = "", int seed = 0)
+    private void Send(string action, bool enabled = false, string phase = "", int seed = 0)
     {
         if (pending != null || plugin.Controls is not { } controls) return;
         var game = Plugin.Game;
@@ -103,7 +103,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         var run = game.LastRun;
         var pull = room.Session.PullId;
         var command = new ControlCommand { action = action, dutyId = duty?.id ?? "", phaseId = phase,
-            seed = seed, enabled = enabled, speed = speed };
+            seed = seed, enabled = enabled };
         if (action == "setLimitBreak") command.limitBreakControl = new() { reserveForPlayer = enabled };
         pending = () =>
         {
@@ -164,7 +164,9 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         if (controls.Revision != dutyRevision)
         {
             duty = inRoom ? null : controls.SelectedDuty();
-            selectedPhase = inRoom ? "" : controls.SelectedPhase;
+            entries = PracticeEntry.Available(duty);
+            var selectedPhase = inRoom ? "" : controls.SelectedPhase;
+            selectedEntry = PracticeEntry.Selected(entries, selectedPhase);
             dutyRevision = controls.Revision;
         }
 
@@ -187,43 +189,37 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         if (game.Zone == null)
         {
             ImGui.Separator();
-            ImGui.TextWrapped(inRoom ? "请在桌面控制台确认队伍和练习起点，等待房主安排入场。" :
-                "在桌面控制台选择副本和职业。进入场地后，可在这里选择起点、开倒计时和重来。");
-            ImGui.TextDisabled("输入 /tataruhelper 可随时开关控制台");
+            ImGui.TextWrapped(inRoom ? "等待房主安排入场" : "请在桌面控制台选择副本和职业");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("输入 /tataruhelper 可开关练习面板。");
             DrawNotice();
             return;
         }
 
         var title = game.Zone == DragonsongZone.Instance ? "龙诗绝境战" : game.Zone == FruZone.Instance ? "伊甸绝境战" : duty?.name ?? game.Zone.Name;
-        ImGui.Separator();
-        ImGui.TextColored(Gold, title);
-        if (Plugin.ObjectTable.LocalPlayer is { } local)
+        if (!compact || waiting)
         {
-            var job = local.ClassJob.ValueNullable?.Name.ExtractText();
-            if (!string.IsNullOrEmpty(job)) { ImGui.SameLine(); ImGui.TextColored(Quiet, $"  {job}  Lv.{local.Level}"); }
-        }
-
-        string? phase = null;
-        if (!inRoom && waiting && duty != null && !compact)
-            PhasePicker(duty, busy || !ready);
-        else
-        {
-            phase = inRoom ? ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex)?.Title :
-                duty?.phases.FirstOrDefault(x => x.id == selectedPhase)?.name;
-            if (!string.IsNullOrEmpty(phase)) ImGui.TextWrapped(phase);
-        }
-        if (!compact && active != null && !countingDown)
-        {
-            var now = active switch
+            var stage = active switch
             {
-                DragonsongRun dragon => dragon.Current.DisplayName(),
-                FruEncounterScenario eden => EdenPhaseName(eden.CombatPhase),
+                DragonsongRun dragon => PracticeEntry.ForStage("dragonsong", dragon.Current.Phase.Name),
+                FruEncounterScenario eden => PracticeEntry.ForStage("fru", eden.CombatPhase.ToString()),
                 _ => null
             };
-            if (!string.IsNullOrEmpty(now) && now != phase) ImGui.TextColored(Quiet, "当前  " + now);
+            var entry = inRoom ? ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex)?.Title : selectedEntry?.Label;
+            ImGui.Separator();
+            ImGui.TextColored(Gold, title);
+            if (ImGui.IsItemHovered() && Plugin.ObjectTable.LocalPlayer is { } local)
+                ImGui.SetTooltip($"{local.ClassJob.ValueNullable?.Name.ExtractText()}  Lv.{local.Level}");
+            if (!inRoom && waiting && duty != null)
+                PhasePicker(duty, busy || !ready, controls.EntryPreview(duty.id));
+            else if ((stage?.Label ?? entry) is { Length: > 0 } phase)
+            {
+                if (ImGui.CalcTextSize(phase).X + ImGui.GetStyle().ItemSpacing.X <=
+                    Width - ImGui.CalcTextSize(title).X) ImGui.SameLine();
+                ImGui.TextWrapped(phase);
+                if (!string.IsNullOrEmpty(entry) && ImGui.IsItemHovered()) ImGui.SetTooltip("练习起点  " + entry);
+            }
         }
 
-        ImGui.Spacing();
         ImGui.BeginDisabled(busy);
         if (confirm != null) ConfirmAction(inRoom, owner);
         else if (active is DragonsongRun { ShowingVictory: true } && owner)
@@ -232,15 +228,15 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         }
         else if (countingDown)
         {
-            var label = counting is > 0 ? $"距离开战还有 {PullCountdown.DisplaySeconds(counting.Value)} 秒" : "等待开战";
+            var label = counting is > 0 ? $"开战倒计时  {PullCountdown.DisplaySeconds(counting.Value)} 秒" : "等待开战";
             if (Button("cancel", PracticeIcon.Countdown, owner ? label + "   ·   取消" : label, Width,
                 owner ? "停止倒计时并返回本次选择的开场。" : "房主掌握倒计时，队员无需操作。", !owner, Enabled))
                 Send("returnToOpening");
         }
         else if (active != null)
         {
-            if (Button("retry", PracticeIcon.Reset, training ? "结束木人练习" : "返回所选开场", Width,
-                owner ? "结束这一轮并回到准备状态。" : "只有房主可以让全队重来。", !owner))
+            if (Button("retry", PracticeIcon.Reset, training ? "结束木人练习" : "返回开场", Width,
+                owner ? "结束本轮，返回所选开场。" : "只有房主可以让全队重来。", !owner))
                 confirm = training || !game.ManualPulls || game.LastRun?.Interactive != true ? "reset" : "returnToOpening";
         }
         else if (opening != null || inRoom)
@@ -251,23 +247,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
             if (Button("pull", PracticeIcon.Countdown, label, Width,
                 canPull ? "倒数结束时开战。倒数期间可取消。" : "全员进入场地并同步后，由房主发起。", !canPull, Primary, large: true)) Send("pull");
         }
-        else if (training || duty != null)
-        {
-            if (compact) PhasePicker(duty!, busy || !ready);
-            ImGui.TextDisabled(training ? "选择木人配置即可开始" : "选择练习起点后可发起倒计时");
-        }
-
-        if (ready)
-        {
-            ImGui.Spacing();
-            DrawTools(game, controls, mp, active != null, countingDown);
-        }
-        if (!compact && confirm == null)
-        {
-            ImGui.Separator();
-            var exit = inRoom ? owner ? "全队返回旅馆" : "离开房间并返回旅馆" : "返回旅馆";
-            if (Button("exit", PracticeIcon.Leave, exit, Width, "需要再次确认，不会误触立即退出。")) confirm = "leave";
-        }
+        if (ready && confirm == null) DrawTools(game, controls, mp, active != null);
         ImGui.EndDisabled();
         if (active != null && game.World.UnconfirmedHits > 0 && !compact)
             ImGui.TextColored(Amber, $"有 {game.World.UnconfirmedHits} 次效果未确认，练习继续");
@@ -291,83 +271,94 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         if (ImGui.SmallButton(label)) compact = !compact;
     }
 
-    private void PhasePicker(DutyInfo info, bool disabled)
+    private void PhasePicker(DutyInfo info, bool disabled, string previewId)
     {
-        var selected = info.phases.FirstOrDefault(p => p.id == selectedPhase);
-        ImGui.BeginDisabled(disabled);
+        var empty = entries.Length == 0;
+        ImGui.BeginDisabled(disabled || empty);
         ImGui.SetNextItemWidth(Width);
-        if (ImGui.BeginCombo("##entry", selected?.name ?? (info.id == "training" ? "选择木人配置…" : "选择练习起点…")))
+        var preview = PracticeEntry.Selected(entries, previewId);
+        var hint = empty ? "暂无可用起点" : info.id == "training" ? "选择木人配置…" :
+            preview == null ? "选择练习起点…" : "选择起点 · " + preview.Label;
+        if (ImGui.BeginCombo("##entry", selectedEntry?.Label ?? hint))
         {
-            foreach (var phase in info.phases)
+            string? group = null;
+            foreach (var entry in entries)
             {
-                ImGui.BeginDisabled(!phase.available);
-                if (ImGui.Selectable(phase.name + "###" + phase.id, phase == selected) && phase.available && !disabled)
-                    Send("start", phase: phase.id, seed: Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next());
-                if (phase == selected) ImGui.SetItemDefaultFocus();
-                ImGui.EndDisabled();
-                if (!phase.available && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(phase.validation);
+                if (entry.Group != group && info.id != "training")
+                {
+                    if (group != null) ImGui.Separator();
+                    group = entry.Group;
+                    ImGui.TextDisabled(group);
+                }
+                if (ImGui.Selectable(entry.Label + "###" + entry.Id, entry == selectedEntry) && !disabled && entry != selectedEntry)
+                    Send("start", phase: entry.Id, seed: Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next());
+                if (entry == selectedEntry) ImGui.SetItemDefaultFocus();
             }
             ImGui.EndCombo();
         }
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("切换起点会保留本轮种子。团灭后也会回到所选起点。");
+        if (empty && info.id == "fru") ImGui.TextWrapped("请在桌面控制台勾选「连续练习」。");
+        else if (ImGui.IsItemHovered() && info.id != "training")
+        {
+            var mode = info.id == "dragonsong" ? "从所选阶段连续练习至 P7。\n" :
+                info.id == "fru" ? "从 P1 可连续练习至 P5。\n" : "";
+            ImGui.SetTooltip(mode + "切换阶段保留本轮种子，继续上次进度使用存档种子。团灭后回到所选起点。");
+        }
     }
 
-    private void DrawTools(Game game, GameRuntimeControlAdapter controls, MultiplayerManager mp, bool active, bool counting)
+    internal static string CooldownLabel(double remaining)
+    {
+        if (!double.IsFinite(remaining) || remaining <= 0) return "";
+        var seconds = (int)Math.Ceiling(remaining);
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
+
+    private void DrawTools(Game game, GameRuntimeControlAdapter controls, MultiplayerManager mp, bool active)
     {
         var room = mp.InSession;
         var ai = room ? mp.DebugBotControlled : controls.LocalAi;
         var medicine = controls.MedicineItem;
-        var width = Half;
+        var cooldown = CooldownLabel(controls.MedicineCooldown);
+        var gap = 4 * ImGuiHelpers.GlobalScale;
+        int count = compact ? 1 : room ? 4 : 6;
+        var working = Width - count * gap;
+        var width = MathF.Floor((working - MathF.Min(working * .42f, 4.65f * Em)) / count);
+        var medicineWidth = working - width * count;
         var medicineTip = ai ? "托管时由 AI 管理爆发药。" : !active || medicine == 0 ? "等待职业战斗模型就绪。" :
-            "使用当前职业的练习爆发药，不消耗背包物品。";
-        if (Button("potion", PracticeIcon.Medicine, "爆发药", width, medicineTip, !active || ai || medicine == 0 || game.Paused, item: medicine))
+            game.Paused ? "暂停中" : "使用当前职业的练习爆发药，不消耗背包物品。";
+        if (cooldown.Length > 0) medicineTip = $"爆发药冷却  {cooldown}\n" + medicineTip;
+        if (Button("potion", PracticeIcon.Medicine, cooldown.Length > 0 ? cooldown : "药", medicineWidth, medicineTip,
+            !active || ai || medicine == 0 || game.Paused || cooldown.Length > 0, item: medicine, timer: cooldown.Length > 0))
             Send("medicine");
-        ImGui.SameLine();
+
+        bool Tool(string id, PracticeIcon icon, string fallback, string name, string tip, bool on = false, bool disabled = false)
+        {
+            ImGui.SameLine(0, gap);
+            var state = on ? "  ·  已开启" : "";
+            return Button(id, icon, compact ? name : "", width, name + state + "\n" + tip, disabled,
+                on ? Enabled : Base, fallback: fallback);
+        }
         var canToggle = room ? mp.CanChangeLiveSeatAi && mp.OwnAiConfirmed : ai || controls.CanEnableLocalAi;
-        if (Button("ai", PracticeIcon.Assist, ai ? "AI 托管中" : "AI 托管", width,
-            canToggle ? "切换自己座位的 AI 控制。" : room ? "请等待开战和座位同步。" : "本地托管需要在准备期间开启。",
-            !canToggle, ai ? Enabled : Base)) Send("setPlayerAi", !ai);
+        if (Tool("ai", PracticeIcon.Assist, "AI", "AI 托管", canToggle ? "切换自己座位的 AI 控制。" :
+            room ? "请等待开战和座位同步。" : "请在准备阶段开启。", ai, !canToggle)) Send("setPlayerAi", !ai);
         if (compact) return;
 
         var brief = game.World.Teaching.BriefEnabled;
-        if (Button("brief", PracticeIcon.Briefing, brief ? "简述已开" : "机制简述", width,
-            "显示与自己有关的机制提示。", color: brief ? Enabled : Base)) Send("setBriefing", !brief);
-        ImGui.SameLine();
+        if (Tool("brief", PracticeIcon.Briefing, "简", "机制简述", "提示与自己有关的机制。", brief)) Send("setBriefing", !brief);
         if (room)
-        {
-            var members = mp.Session.ClaimedBy.Count;
-            Button("room", PracticeIcon.Party, $"{members} 人联机", width, "显示实际占用座位的玩家数。队伍设置在桌面控制台。", true);
-        }
+            Tool("room", PracticeIcon.Party, "队", $"{mp.Session.ClaimedBy.Count} 人联机", "在桌面控制台调整队伍。", disabled: true);
         else
         {
-            if (Button("god", PracticeIcon.Invincible, game.GodMode ? "无敌已开" : "无敌练习", width,
-                "只在单人练习中防止死亡，仍然记录失误。", color: game.GodMode ? Enabled : Base)) Send("setInvincible", !game.GodMode);
+            if (Tool("god", PracticeIcon.Invincible, "盾", "无敌练习", "防止死亡，仍然记录失误。", game.GodMode))
+                Send("setInvincible", !game.GodMode);
             var teach = game.World.Teaching.Enabled;
-            if (Button("teach", PracticeIcon.Teaching, teach ? "教学已开" : "机制教学", width,
-                "切换本地机制教学标记与说明。", color: teach ? Enabled : Base)) Send("setTeaching", !teach);
-            ImGui.SameLine();
+            if (Tool("teach", PracticeIcon.Teaching, "教", "机制教学", "显示场地标记与教学说明。", teach)) Send("setTeaching", !teach);
             var reserve = game.World.Party.LimitBreak.BotUsageDisabled;
-            if (Button("lb", PracticeIcon.LimitBreak, reserve ? "已保留 LB" : "保留 LB", width,
-                "开启后 AI 不会主动使用极限技，留给你手动释放。", color: reserve ? Enabled : Base)) Send("setLimitBreak", !reserve);
-            if (!counting)
-            {
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextColored(Quiet, "机制速度");
-                ImGui.SameLine();
-                ImGui.SetNextItemWidth(Width);
-                if (ImGui.BeginCombo("##speed", $"{game.EventTimeScale:0.##} 倍"))
-                {
-                    foreach (var speed in Speeds)
-                        if (ImGui.Selectable($"{speed:0.##} 倍", game.EventTimeScale == speed)) Send("setSpeed", speed: speed);
-                    ImGui.EndCombo();
-                }
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("只调整单人机制时间轴。开场倒计时保持正常速度。");
-            }
+            if (Tool("lb", PracticeIcon.LimitBreak, "LB", "保留 LB", "禁止 AI 自动使用极限技。", reserve)) Send("setLimitBreak", !reserve);
         }
+        var exit = room ? mp.IsHost ? "全队返回旅馆" : "离开房间并返回旅馆" : "返回旅馆";
+        if (Tool("exit", PracticeIcon.Leave, "退", exit, "点击后需要再次确认。")) confirm = "leave";
     }
-
-    private static readonly float[] Speeds = [.5f, .75f, 1, 1.25f, 1.5f, 2];
 
     private void ConfirmAction(bool inRoom, bool owner)
     {
@@ -395,10 +386,10 @@ public sealed class ClientBridgeWindow : Window, IDisposable
     }
 
     private bool Button(string id, PracticeIcon icon, string label, float width, string tip,
-        bool disabled = false, Vector4? color = null, bool large = false, uint item = 0)
+        bool disabled = false, Vector4? color = null, bool large = false, uint item = 0, string fallback = "", bool timer = false)
     {
         var normal = color ?? Base;
-        var height = Em * (large ? 2.65f : 2.05f);
+        var height = Em * (large ? 2.15f : 1.85f);
         ImGui.PushStyleColor(ImGuiCol.Button, normal);
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Lerp(normal, Vector4.One, .13f));
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, Vector4.Lerp(normal, Vector4.UnitW, .17f));
@@ -406,28 +397,30 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         ImGui.BeginDisabled(disabled);
         var pressed = ImGui.Button("###practice-" + id, new(width, height));
         var min = ImGui.GetItemRectMin();
-        var size = Em * (large ? 1.85f : 1.48f);
+        var draw = ImGui.GetWindowDrawList();
         var text = ImGui.CalcTextSize(label);
-        var x = MathF.Max(.32f * Em, (width - text.X - size - .42f * Em) / 2);
+        var size = MathF.Min(Em * (large ? 1.6f : 1.38f), width - .3f * Em);
+        var space = label.Length == 0 ? 0 : .32f * Em;
+        var x = (width - text.X - size - space) / 2;
         var origin = min + new Vector2(x, (height - size) / 2);
-        icons.Paint(icon, origin, size, item: item);
-        ImGui.GetWindowDrawList().AddText(min + new Vector2(x + size + .42f * Em, (height - text.Y) / 2),
-            ImGui.GetColorU32(ImGuiCol.Text), label);
+        var painted = x >= 0 && icons.Paint(icon, origin, size, item);
+        if (!painted && label.Length == 0)
+        {
+            label = fallback;
+            text = ImGui.CalcTextSize(label);
+        }
+        var tint = ImGui.GetColorU32(ImGuiCol.Text);
         ImGui.EndDisabled();
+        if (label.Length > 0)
+            draw.AddText(min + new Vector2(painted ? x + size + space : (width - text.X) / 2, (height - text.Y) / 2),
+                timer ? ImGui.GetColorU32(Gold) : tint, label);
+        if (normal == Enabled)
+            draw.AddRectFilled(min + new Vector2(.35f * Em, height - .15f * Em),
+                min + new Vector2(width - .35f * Em, height), ImGui.GetColorU32(Good));
         ImGui.PopStyleVar();
         ImGui.PopStyleColor(3);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(tip);
         return pressed && !disabled;
     }
 
-    private static string? EdenPhaseName(EdenPhase phase) => phase switch
-    {
-        EdenPhase.Fatebreaker => "P1  命运破坏者",
-        EdenPhase.Usurper => "P2  希瓦·米特隆",
-        EdenPhase.Ice => "P2.5  永久冰晶",
-        EdenPhase.Oracle => "P3  暗之巫女",
-        EdenPhase.Both => "P4  双首领",
-        EdenPhase.Pandora => "P5  潘多拉",
-        _ => null
-    };
 }

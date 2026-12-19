@@ -279,6 +279,12 @@ public sealed partial class MultiplayerManager
             case SeatChoicesMessage choices when IsHost:
                 ReceiveChoices(choices);
                 break;
+            case SignRequestMessage sign when IsHost && !isFromHost:
+                ReceiveSign(sign);
+                break;
+            case WaymarkRequestMessage field when IsHost && !isFromHost:
+                ReceiveWaymarks(field);
+                break;
             case ActedMessage acted when IsHost:
                 OnPeerActed(acted);
                 break;

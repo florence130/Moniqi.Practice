@@ -203,12 +203,14 @@ public sealed partial class Game : IDisposable
         World.SeatParty(p.Party.Roster(player.ClassJob));
         if (!manual) return;
         instance!.PrepareOpening(p.Scenario.PreparationPhase);
+        World.Waymarks.Prepare(p.Scenario.PreparationPhase, p.SelectedWaymark);
         Opening = new(p) { Ready = Mode == SessionMode.Local };
         OpeningPrepared?.Invoke();
     }
 
     public void Reset() => Plugin.Framework.Run(() =>
     {
+        if (run == null) World.Party.ClearPreparedMarks();
         OwnerReset?.Invoke();
         ForgetOpening();
         ResetRequested?.Invoke();

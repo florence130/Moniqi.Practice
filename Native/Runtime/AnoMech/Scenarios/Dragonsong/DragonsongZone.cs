@@ -89,7 +89,21 @@ public sealed class DragonsongZone : IZone
     public uint TerritoryId => 968;
     public Vector3 Origin => new(100, 0, 100);
 
-    public IReadOnlyList<WaymarkLayout> WaymarkPresets { get; } = [new("None", [])];
+    // Mogu P1 04m37s, read west to east: 1 A B 2 north, D 4 C 3 south.
+    // The guide establishes the order. Use the simulator's two slash waves for the actual offsets.
+    public IReadOnlyList<WaymarkLayout> WaymarkPresets { get; } = [new("国服 · 莫古力", [
+        new(WaymarkSlot.One, SlashPosition(true, 0)), new(WaymarkSlot.A, SlashPosition(true, 1)),
+        new(WaymarkSlot.B, SlashPosition(true, 2)), new(WaymarkSlot.Two, SlashPosition(true, 3)),
+        new(WaymarkSlot.Three, SlashPosition(false, 0)), new(WaymarkSlot.C, SlashPosition(false, 1)),
+        new(WaymarkSlot.Four, SlashPosition(false, 2)), new(WaymarkSlot.D, SlashPosition(false, 3))
+    ])];
+
+    // Mogu P2 01m52s and P3 03m07s show the same clockwise ring. Its radius is approximate.
+    private static readonly IReadOnlyList<WaymarkLayout> LaterWaymarks =
+        [new("国服 · 莫古力", Core.Game.WaymarkPresets.Ring(12f))];
+
+    public IReadOnlyList<WaymarkLayout> WaymarkPresetsFor(IPhase phase)
+        => phase == Knights || phase == PureOfHeart ? WaymarkPresets : LaterWaymarks;
 
     // The entrance barrier the existing DSR checked against the client's PlanMap (ARENA-SOURCE-AUDIT.md).
     public DutyInitData DutyInitData { get; } = new(new EntranceBarrier(2007457, 8870882, 8870880, new(100, 2.384186E-07f, 118), 0), [4, 4, 4, 4, 4, 4, 4, 4, 4], [], []);

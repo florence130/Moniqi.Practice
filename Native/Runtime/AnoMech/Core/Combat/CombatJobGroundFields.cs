@@ -102,8 +102,6 @@ public sealed partial class CombatJobModelBridge
 
     private void ClearGroundFields()
     {
-        bunshinIndicator?.Dispose();
-        bunshinIndicator = null;
         foreach (var p in groundPlacements.Values) p.Presentation?.Dispose();
         lastBell = detonatingStar = null;
         detonationOrigin = null;

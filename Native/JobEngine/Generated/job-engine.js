@@ -37047,7 +37047,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
         }
       }
       const ninja = session.game;
-      const advancingTenChiJin = session.encounterTargetProfile && ninja.job === "NIN" && ninja.hasResourceAvailable("TEN_CHI_JIN");
+      const advancingTenChiJin = ninja.job === "NIN" && (session.encounterTargetProfile || ninja.nativePartyOwned && session.numericProfile && [90, 100].includes(ninja.config.level)) && ninja.hasResourceAvailable("TEN_CHI_JIN");
       const cancelFlame = request.cancelFlamethrower === true && session.game.job === "MCH";
       if (cancelFlame) session.game.cancelChanneledSkills();
       try {

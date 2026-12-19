@@ -3,7 +3,6 @@ using System;
 using System.Numerics;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
-using Dalamud.Bindings.ImGui;
 
 namespace AnoMech.Core.Combat;
 
@@ -40,16 +39,14 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
 {
     private SimEnemy? pawn;
     private IDisposable? field;
-    private bool drawing, disposed;
+    private bool disposed;
     internal bool Disposed => disposed;
-    private int shadowCharges;
-    private uint shadowOwner;
     private Guid roomId;
 
     internal RoomGroundView RoomView()
     {
         if (roomId == Guid.Empty) roomId = Guid.NewGuid();
-        return new(roomId, rule.PlacementAction, point.X, point.Y, point.Z, shadowCharges);
+        return new(roomId, rule.PlacementAction, point.X, point.Y, point.Z, 0);
     }
 
     // CN VFX sheet rows for sustained effects. The action timeline owns the cast and impact.
@@ -78,16 +75,6 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
     internal void Start(byte level)
     {
         owner.RegisterLifeCleanup(this, Dispose);
-        if (rule.Kind == "bunshin")
-        {
-            shadowOwner = owner.EntityId;
-            if (Plugin.PluginInterface?.UiBuilder != null && Plugin.GameGui != null)
-            {
-                Plugin.PluginInterface.UiBuilder.Draw += DrawShadowCharges;
-                drawing = true;
-            }
-            return;
-        }
         if (rule.Kind is not ("bell" or "star"))
         {
             var row = FieldRow(rule.PlacementAction);
@@ -116,45 +103,11 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
         report($"{rule.PlacementKey} model did not arrive.");
     }
 
-    internal void SetShadowCharges(int count)
-    {
-        count = Math.Clamp(count, 0, 5);
-        if (shadowCharges == count || shadowOwner == 0 || disposed) return;
-        shadowCharges = count;
-        Natives.GroundVfx.ShadowCharges(shadowOwner, count);
-    }
-
-    // Charges describe available shadow attacks, not successful impacts. Keep this cue
-    // attached to the owner without occupying a pet slot or introducing another actor.
-    private void DrawShadowCharges()
-    {
-        if (disposed || !world.Map.IsInInstance || owner.Proxy is not { Exists: true } actor) return;
-        var draw = ImGui.GetBackgroundDrawList();
-        for (var i = 0; i < shadowCharges; ++i)
-        {
-            var angle = actor.Rotation + MathF.PI + (i - (shadowCharges - 1) / 2f) * .4f;
-            var mark = actor.Position + new Vector3(MathF.Sin(angle), .12f, MathF.Cos(angle));
-            if (!Plugin.GameGui.WorldToScreen(mark, out var pixel)) continue;
-            draw.AddCircleFilled(pixel, 4.5f, 0xE3FF9DD5u);
-            draw.AddCircleFilled(pixel, 3f, 0xDB431E37u);
-        }
-    }
-
-    private void StopDrawing()
-    {
-        if (!drawing) return;
-        drawing = false;
-        Plugin.PluginInterface.UiBuilder.Draw -= DrawShadowCharges;
-    }
-
     public void Dispose()
     {
         if (disposed) return;
-        SetShadowCharges(0);
         disposed = true;
         owner.UnregisterLifeCleanup(this);
-        try { StopDrawing(); }
-        catch (Exception error) { report($"{rule.PlacementKey} draw cleanup failed: {error.Message}"); }
         try { field?.Dispose(); }
         catch (Exception error) { report($"{rule.PlacementKey} field cleanup failed: {error.Message}"); }
         field = null;

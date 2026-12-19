@@ -7,6 +7,9 @@ namespace AnoMech.Core.Combat;
 
 public sealed class CombatMedicineProfile
 {
+    // CN ItemAction for the reviewed tinctures and gemdraughts uses normal/item_end.
+    internal const ushort PresentationActionId = 846;
+    internal const ushort StatusId = 49;
     public CombatAttributeSnapshot? AttributeBaseline { get; }
     public CombatAttributeSnapshot Baseline => AttributeBaseline ?? throw new InvalidOperationException("NPC calibration is numerical, not an equipment capture.");
     public CombatAttributeSnapshot Boosted { get; } = null!;
@@ -29,6 +32,14 @@ public sealed class CombatMedicineProfile
 
     internal uint? MedicineItem100 { get; }
     internal uint ItemId => selection.ItemId;
+    internal ushort StatusParameter
+    {
+        get
+        {
+            var row = CombatAttributeRules.Embedded.Consumables.Single(c => c.ItemId == ItemId && c.StatusId == StatusId);
+            return checked((ushort)(row.ItemFoodId + (selection.HighQuality ? 10000u : 0u)));
+        }
+    }
 
     internal CombatMedicineProfile(CombatNumericProfile profile, CombatHitAttributes attributes, uint job, uint medicineItem100)
     {

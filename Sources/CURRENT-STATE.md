@@ -1,15 +1,21 @@
 # Current state
 
-2026-12-19 JST · The 1.0.1.0 release passed both frozen suites and a single-client smoke check. It includes the desktop message center, shared combat and room playback changes. Keep measurements and older builds in the [ledger](DEVELOPMENT-HANDOFF.md#manual-combat-development-checks). [DEPRECATED] [Previous snapshot](Archive/CURRENT-STATE-20261217-pre-routing.md).
+2026-12-19 JST · [1.0.2.0](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.2.0) adds offline release notes, practice markers and shared opening choices. It corrects Ninja, medicine and Thordan's sword movement. See the [release evidence](DEVELOPMENT-HANDOFF.md#tataru-helper-1020-2026-12-19-jst) for the exact build and field limits. Keep measurements and older builds in the [ledger](DEVELOPMENT-HANDOFF.md#manual-combat-development-checks). [DEPRECATED] [Previous snapshot](Archive/CURRENT-STATE-20261217-pre-routing.md).
 
 ## Work in scope
 
 1. Complete manual combat for all 21 standard jobs through one shared system. Training, Dragonsong and Eden select level contracts and encounter inputs. Trace missing gauges or effects through shared ownership and integration before adding code.
 2. Preserve existing player AI and recommended parties. Default eligible seats to `推荐` when no explicit formation exists. Keep AI tanks and healers fixed and DPS within console choices. No new job AI, roster expansion, clear retuning or repeated clear runs in the current pass.
 3. Keep multiplayer responsiveness, privacy and feature parity in scope. Each client should own personal combat, movement and optional AI. The host coordinates the encounter and validates shared results. Keep personal controls available on peers.
-4. **Interactive practice, 2026-12-18 JST.** Choose the duty in the desktop console. The in-game panel also selects local opening points, starts or cancels a 15-second countdown and returns to the original selection after a wipe. The room host starts the countdown once all seats have entered. Training starts immediately.
+4. **Interactive practice, 2026-12-19 JST.** The desktop and in-game selectors use the same available phase openings and a separate resume entry. Dragonsong and Eden show their waymarks on entry. An edited layout survives the countdown and retries within the same stay. The in-game panel starts or cancels a 15-second countdown and returns to the original selection after a wipe. The room host starts the countdown once all seats have entered. Training starts immediately. [REMOVED] The in-game speed controls. The desktop retains speed adjustment.
 
 ## Evidence and open work
+
+- **1.0.2.0, 2026-12-19 JST.** Desktop revision `639332733792603394` and plugin `ed63cce1-1a40-44ed-9759-cb7425301e61` carry these corrections. The message center shows the selected package's changes and keeps the installed console's own notes available offline. The later Dragonsong ring uses an estimated 12-yalm radius. Check native marker rendering, hotbar changes, medicine audio, Thordan's motion and multi-client rooms on this loaded build.
+
+- **[DEPRECATED] Local practice corrections, 2026-12-19 JST.** Desktop revision `639332715123046085` and plugin `cb2a3d64-49f3-48bf-9cb4-458ab26e84a7` superseded the first marker test. [447 runtime and 131 bridge checks](DEVELOPMENT-HANDOFF.md#practice-corrections-2026-12-19-jst) passed with no skips. The live client still reported the public 1.0.1 build at 10:10 UTC.
+
+- **[DEPRECATED] Local marker test, 2026-12-19 JST.** The earlier `1.0.1.0` candidate `070835c3-e5df-44cd-94b2-2c8b3262e69b` introduced manual waymark and sign input during isolated practice. It passed 61 focused checks, 127 bridge checks and an adjacent 193-case regression selection with zero failures or skips. Its [candidate and limits](DEVELOPMENT-HANDOFF.md#manual-practice-markers-2026-12-19-jst) are separate from the release below.
 
 - **1.0.1.0 qualification, 2026-12-19 JST.** Desktop revision `639332519171196567` passed 71 update checks. The message center checks at startup and every 15 minutes and defers popups during practice and room sessions. The frozen plugin `4066ae10-7032-457d-8e46-77c2c5167c13` passed 127 bridge and 871 encounter core checks with zero failures or skips. After restart the live practice client reported this same build. A Lv.100 Ninja entered training, restarted a close dummy, prepared Dragonsong P1 at Lv.90, switched AI off and on, and prepared Eden P2 at Lv.100. Each exit returned to the inn. Manual damage, live combat handover and physical multiplayer remain outside this sample. See the [1.0.1 receipt](DEVELOPMENT-HANDOFF.md#tataru-helper-1010-2026-12-19-jst).
 

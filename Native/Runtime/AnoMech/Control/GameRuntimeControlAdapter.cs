@@ -275,7 +275,11 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     void Enter()
                     {
                         if (!duty.OwnsCurrentSession) combat?.CaptureBeforeEntry();
-                        duty.Enter(done);
+                        duty.Enter(command.phaseId, result =>
+                        {
+                            if (result.Succeeded) entryPreview = (command.dutyId ?? "", command.phaseId);
+                            done(result);
+                        });
                     }
                     if (!duty.OwnsCurrentSession && game.Zone == null &&
                         Natives.Zone.IsInInn() && !Natives.Zone.IsActive && Plugin.ObjectTable.LocalPlayer is { } player &&
@@ -341,6 +345,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 {
                     if (outcome.Succeeded)
                     {
+                        entryPreview = null;
                         if (game.Opening == null) victoryReturn.Start(game.LastRun, game.Mode, command.action, command.dutyId, command.phaseId);
                         else selectedStart = (command.action, command.dutyId ?? "", command.phaseId);
                     }

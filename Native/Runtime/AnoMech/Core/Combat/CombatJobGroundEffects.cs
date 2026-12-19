@@ -161,7 +161,6 @@ public sealed partial class CombatJobModelBridge
     private void SynchronizeGroundRecipients()
     {
         SynchronizeLeyBoundary();
-        SynchronizeBunshinIndicator();
         foreach (var p in pendingGroundPlacements.Values.ToArray())
         {
             if (!cancelledInputs.Contains(p.Origin) && (!sequences.TryGetValue(p.Origin, out var input) || input.Accepted)) continue;

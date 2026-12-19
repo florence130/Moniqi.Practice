@@ -32,11 +32,12 @@ namespace Moniqi.Desktop
                 version = publication.Version;
             if (version == null) return null;
             var matching = publication?.Version == version;
+            var notes = GitHubReleaseNews.Preview(offer?.updateNotes);
             return new UpdateMessage
             {
                 Version = version, Revision = offer?.revision ?? 0,
                 Tag = matching ? publication.tag_name : GitHubReleaseNews.PackageTag(offer),
-                Notes = matching ? publication.body : null,
+                Notes = notes.Length > 0 ? notes : matching ? publication.body : null,
                 FirstSeen = DateTime.UtcNow.Ticks
             };
         }
