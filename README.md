@@ -30,7 +30,7 @@
 
 ### 2.1 End-User / Local Practice Launch
 
-**Updates (2026-12-20 JST).** Only the preceding release supports direct upgrades. From 1.0.2, open **消息中心 → 检查更新 → 立即更新** outside a practice or room. The console restarts itself. Restart the practice client separately. From 1.0.1 or earlier, extract the [latest Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip) into a new directory and run `MoniqiConsole.exe`. Keep your existing settings and Dragonsong progress. [REMOVED] Multi-version automatic upgrades.
+**Updates (2026-12-20 JST).** The 1.0.3 patch fixes unresponsive hotbar inputs and crashes during repeated use. Dragonsong P3 teammates now wait for circle and donut impacts before crossing. From the original 1.0.3 or from 1.0.2, open **消息中心 → 检查更新 → 立即更新** outside a practice or room. The console restarts itself. Restart the practice client separately. From 1.0.1 or earlier, extract the [latest Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip) into a new directory and run `MoniqiConsole.exe`. Keep your existing settings and Dragonsong progress. [REMOVED] Multi-version automatic upgrades.
 
 1. Launch `塔塔露帮手.cmd` (or `启动模拟器.cmd`) from the repository root, or extract `Builds/Moniqi-Practice-Windows.zip` and run `MoniqiConsole.exe` (**塔塔露帮手**).
 2. Open **环境设置**, confirm or select your CN `ffxiv_dx11.exe` installation (auto-detected on startup when installed in standard paths), and click **一键检查更新** to verify executable compatibility and automatically deploy the selected compatible `tataruhelper` and Dalamud versions, the portable x64 `.NET 10` runtime, and any newer console bundle.
