@@ -199,11 +199,13 @@ public sealed class DragonsongP3ObservedStrategyTests
         ai.Tick(hidden, world, 0);
         Step(7.7f);
         ReleaseWheel(boss, lashFirst);
+        Step(1.5f);
         mage.StopMoving();
         mage.SetPosition(Bearing(0, 9.6f));
         void CastDespair() => mage.Casting.NativeCast(16505, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0, 1.9f, false);
         CastDespair();
         ReleaseWheel(boss, !lashFirst);
+        world.Events.Advance(.91f);
         ai.Tick(hidden, world, 0);
         if (next == "unowned")
         {
@@ -230,6 +232,48 @@ public sealed class DragonsongP3ObservedStrategyTests
     {
         actor.Cast(lash ? DragonsongActions.LashingWheel : DragonsongActions.GnashingWheel, actor);
         fake.Frame(0, game.World.Tick);
+    }
+
+    [Test]
+    public void WheelChangeWaitsForTheImpactAndTheNativeCue([Values] bool lashFirst, [Values(.5f, 1f, 3f)] float rate)
+    {
+        var world = game.World;
+        var boss = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Nidhogg, Level: 90))!;
+        fake.Frame(0, world.Tick);
+        boss.Cast(lashFirst ? DragonsongActions.LashAndGnash : DragonsongActions.GnashAndLash);
+        ai.Tick(hidden, world, 0);
+        Step(8.5f);
+        game.EventTimeScale = rate;
+        var initial = lashFirst ? 6.5f : 9.6f;
+        Assert.That(Bot.Position.Length(), Is.EqualTo(initial).Within(.15f));
+        ReleaseWheel(boss, lashFirst);
+        ai.Tick(hidden, world, 0);
+        var pause = MathF.Max(.89f / rate, (lashFirst ? 21f : 19f) / 30f);
+        Step(pause - .035f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(initial).Within(.15f));
+        Assert.That(Bot.MoveDestination, Is.Null);
+        Step(.08f);
+        Assert.That(Bot.MoveDestination?.Length(), Is.EqualTo(lashFirst ? 9.6f : 6.5f).Within(.15f));
+        Step(.6f / rate);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(lashFirst ? 9.6f : 6.5f).Within(.15f));
+    }
+
+    [Test]
+    public void MidWheelSpeedChangeKeepsElapsedNativeTime()
+    {
+        var world = game.World;
+        var boss = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Nidhogg, Level: 90))!;
+        fake.Frame(0, world.Tick);
+        boss.Cast(DragonsongActions.LashAndGnash);
+        Step(8.5f);
+        ReleaseWheel(boss, true);
+        Step(.3f);
+        game.EventTimeScale = 3;
+        Step(.35f);
+        Assert.That(Bot.MoveDestination, Is.Null);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.15f));
+        Step(.09f);
+        Assert.That(Bot.MoveDestination?.Length(), Is.EqualTo(9.6f).Within(.15f));
     }
 
     [TestCase("cancel")]
@@ -268,10 +312,14 @@ public sealed class DragonsongP3ObservedStrategyTests
         Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.15f));
         ReleaseWheel(boss, true);
         ReleaseWheel(boss, true);
-        Step(1f);
+        Step(.85f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.15f));
+        Step(.7f);
         Assert.That(Bot.Position.Length(), Is.EqualTo(9.6f).Within(.15f));
         ReleaseWheel(boss, false);
-        Step(1f);
+        Step(.85f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(9.6f).Within(.15f));
+        Step(.7f);
         Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.15f));
     }
 

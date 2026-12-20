@@ -65,6 +65,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     private long wheelLife;
     private Guid? wheelBarExecution;
     private int wheelStep;
+    private (float ImpactAt, float LastSample, float CueRemaining)? wheelImpact;
     private (SimCast? Cast, long Revision) wheelReturnCast;
     private bool firstWheelIn;
     private bool comboReleased;
@@ -88,6 +89,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         wheelRevision = 0;
         wheelReturnCast = default;
         wheelStep = 2;
+        wheelImpact = null;
         comboReleased = false;
     }
 
@@ -104,6 +106,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         observedRays.Clear();
         openingNidhogg = null;
         wheelCaster = null;
+        wheelImpact = null;
     }
 
     internal void ObserveOpening(SimEnemy boss)
@@ -288,11 +291,13 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
 
     internal void RefreshJumpFacing(int order)
     {
-        if (!active || DragonsongFight.Of(world) is not { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true }) return;
+        if (!active || world.DamageContext != context) return;
+        var sourceParty = DragonsongFight.Of(world) is { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true };
         // Restore the observed group before any drake samples its target rotation.
         foreach (var (role, assignment) in assignments)
             if (assignment.Order == order && world.Party.Get(role) is { } member &&
-                member.IsAlive() && DragonsongHelpers.CanRefreshFacing(member) && HoldingJumpFacing(member))
+                (sourceParty || order == 2 && comboReleased && member.HasTravelToDestination) &&
+                member.IsAlive() && world.Party.IsBotDriven(member) && DragonsongHelpers.CanRefreshFacing(member) && HoldingJumpFacing(member))
                 member.TurnTo(MoguJumpPositions.Facing);
     }
 
@@ -340,6 +345,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
                 wheelBarExecution = caster.Casting.ActionExecutionId;
                 wheelReturnCast = default;
                 wheelStep = 0;
+                wheelImpact = null;
                 firstWheelIn = caster.Proxy!.CastActionId == ActionId.LashAndGnash;
                 comboReleased = false;
             }
@@ -349,6 +355,14 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         {
             wheelStep = 2;
             wheelCaster = null;
+            wheelImpact = null;
+        }
+        if (wheelImpact is { } pending)
+        {
+            var now = world.Events.Elapsed;
+            var rate = Plugin.Game is { } game && ReferenceEquals(game.World, world) ? game.ClockRate : 1f;
+            var left = pending.CueRemaining - (rate > 0 ? MathF.Max(0, now - pending.LastSample) / rate : 0);
+            wheelImpact = now >= pending.ImpactAt && left <= 0 ? null : (pending.ImpactAt, now, left);
         }
     }
 
@@ -375,6 +389,8 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         if (wheelStep == 0) lastStackWave = jumpWave;
         if (wheelStep == 1 && world.Party.GetByJobSeat(PartyRole.CasterDps) is SimPartyNpc { ClassJob: 25, Casting.IsCasting: true } mage)
             wheelReturnCast = (mage.Casting, mage.Casting.Revision);
+        var cue = (id == ActionId.GnashingWheel ? 19f : 21f) / 30f;
+        wheelImpact = (released.WorldTime + released.Action.Timing.DamageDelay, released.WorldTime, cue);
         wheelStep++;
     }
 
@@ -532,7 +548,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             if (untilJump < prepare)
             {
                 if (assignment.Kind != JumpKind.High) facing = MoguJumpPositions.Facing;
-                return assignment.Order == 2 ? Bearing(SecondLeft(role) ? 326 : 38.6f, 11.8f) : Bearing(Letter(role), assignment.Order == 3 ? 7.3f : 7.5f);
+                return assignment.Order == 2 ? WheelSafe(Bearing(SecondLeft(role) ? 326 : 38.6f, 11.8f)) : Bearing(Letter(role), assignment.Order == 3 ? 7.3f : 7.5f);
             }
             if (jumpWave == 0 && assignment.Order is 2 or 3 && !comboReleased &&
                 assignments.Values.Any(a => a.Order == 1 && a.Kind != null && a.JumpDue - world.Events.Elapsed > 4.5f))
@@ -575,8 +591,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
 
     private Vector3 WheelSafe(Vector3 desired)
     {
-        if (wheelStep >= 2 || !comboReleased) return desired;
-        var inside = wheelStep == 0 ? firstWheelIn : !firstWheelIn;
+        var step = wheelImpact.HasValue ? wheelStep - 1 : wheelStep;
+        if (step >= 2 || !comboReleased) return desired;
+        var inside = step == 0 ? firstWheelIn : !firstWheelIn;
         var radius = new Vector2(desired.X, desired.Z).Length();
         if (inside && radius > 7.5f) return Radial(desired, 7.5f);
         if (!inside && radius < 9.5f) return Radial(desired, 9.6f);

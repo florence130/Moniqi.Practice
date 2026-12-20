@@ -25,7 +25,7 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
     private readonly Hook<MarkingController.Delegates.ClearFieldMarker>? clear;
     private readonly Hook<MarkingController.Delegates.ClearFieldMarkers>? clearAll;
     private readonly Hook<MarkingController.Delegates.PlacePreset>? preset;
-    private readonly Hook<RaptureHotbarModule.Delegates.ExecuteSlot>? hotbar;
+    private readonly Hook<RaptureHotbarModule.Delegates.ExecuteSlotById>? hotbar;
     private bool listening, disposed, executingSign;
     private int fieldDepth;
 
@@ -35,7 +35,9 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
         Install(provider, ref clear, MarkingController.Addresses.ClearFieldMarker.Value, Clear);
         Install(provider, ref clearAll, MarkingController.Addresses.ClearFieldMarkers.Value, ClearAll);
         Install(provider, ref preset, MarkingController.Addresses.PlacePreset.Value, Preset);
-        Install(provider, ref hotbar, RaptureHotbarModule.Addresses.ExecuteSlot.Value, ExecuteSlot);
+        // Soil 26-12-18-02 resolves ExecuteSlot to the indexed entry too. Its
+        // second argument is a bar ID, so the pointer delegate is unsafe here.
+        Install(provider, ref hotbar, RaptureHotbarModule.Addresses.ExecuteSlotById.Value, ExecuteSlotById);
         try
         {
             Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent, OnMarkerClick);
@@ -179,21 +181,31 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
         }
     }
 
-    internal static Sign? HotbarSign(RaptureHotbarModule.HotbarSlot* slot) =>
-        slot != null && slot->CommandType == RaptureHotbarModule.HotbarSlotType.Marker
-            ? SignFor(slot->CommandId, slot->IconId) : null;
-
-    private byte ExecuteSlot(RaptureHotbarModule* self, RaptureHotbarModule.HotbarSlot* slot)
+    internal static Sign? HotbarSign(RaptureHotbarModule* self, uint hotbarId, uint slotId)
     {
-        if (executingSign || HotbarSign(slot) is not { } sign || Practice is not { } game)
-            return hotbar!.Original(self, slot);
+        if (self == null || hotbarId >= self->Hotbars.Length) return null;
+        var slots = self->Hotbars[(int)hotbarId].Slots;
+        if (slotId >= slots.Length) return null;
+        ref readonly var slot = ref slots[(int)slotId];
+        return slot.CommandType == RaptureHotbarModule.HotbarSlotType.Marker
+            ? SignFor(slot.CommandId, slot.IconId) : null;
+    }
+
+    private byte ExecuteSlotById(RaptureHotbarModule* self, uint hotbarId, uint slotId) =>
+        ForwardSlot(self, hotbarId, slotId, disposed ? null : Practice, ref executingSign, hotbar!.Original);
+
+    internal static byte ForwardSlot(RaptureHotbarModule* self, uint hotbarId, uint slotId, Game.Game? game,
+        ref bool executingSign, RaptureHotbarModule.Delegates.ExecuteSlotById original)
+    {
+        if (game == null || executingSign || HotbarSign(self, hotbarId, slotId) is not { } sign)
+            return original(self, hotbarId, slotId);
         // Capture the soft target before the native hotbar consumes it. Keep
         // native input feedback and its return value, including on rejection.
         executingSign = true;
         try
         {
             Toggle(game, sign, "Hotbar");
-            return hotbar!.Original(self, slot);
+            return original(self, hotbarId, slotId);
         }
         finally { executingSign = false; }
     }

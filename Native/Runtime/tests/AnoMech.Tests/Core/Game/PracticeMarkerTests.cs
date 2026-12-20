@@ -1,5 +1,8 @@
 using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using AnoMech.Control;
+using AnoMech.Core;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Native.Implementations;
@@ -9,6 +12,7 @@ using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Fru;
 using AnoMech.Scenarios.Fru.Encounter;
 using AnoMech.Scenarios.Training;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
@@ -218,19 +222,104 @@ public sealed class PracticeMarkerTests
     [Test]
     public unsafe void HotbarOnlyTakesTargetSignsAndLeavesTheFieldCursorAndOrdinaryActionsAlone()
     {
-        var slot = new RaptureHotbarModule.HotbarSlot { CommandId = 15, IconId = 61206 };
-        foreach (var type in new[] { RaptureHotbarModule.HotbarSlotType.Action, RaptureHotbarModule.HotbarSlotType.Macro,
-            RaptureHotbarModule.HotbarSlotType.FieldMarker })
+        var module = (RaptureHotbarModule*)NativeMemory.AllocZeroed((nuint)sizeof(RaptureHotbarModule));
+        try
         {
-            slot.CommandType = type;
-            Assert.That(PracticeMarkerInput.HotbarSign(&slot), Is.Null);
+            ref var slot = ref module->Hotbars[1].Slots[4];
+            slot.CommandId = 15;
+            slot.IconId = 61206;
+            foreach (var type in new[] { RaptureHotbarModule.HotbarSlotType.Action, RaptureHotbarModule.HotbarSlotType.Macro,
+                RaptureHotbarModule.HotbarSlotType.FieldMarker })
+            {
+                slot.CommandType = type;
+                Assert.That(PracticeMarkerInput.HotbarSign(module, 1, 4), Is.Null);
+            }
+            slot.CommandType = RaptureHotbarModule.HotbarSlotType.Marker;
+            Assert.That(PracticeMarkerInput.HotbarSign(module, 1, 4), Is.EqualTo(Sign.Attack6));
+            Assert.That(PracticeMarkerInput.HotbarSign(module, 4, 1), Is.Null);
+            slot.IconId = 0;
+            slot.CommandId = 9;
+            module->Hotbars[17].Slots[15] = module->ScratchSlot = slot;
+            Assert.That(PracticeMarkerInput.HotbarSign(module, 17, 15), Is.EqualTo(Sign.Ignore1));
+            Assert.That(PracticeMarkerInput.HotbarSign(module, 18, 0), Is.Null);
+            Assert.That(PracticeMarkerInput.HotbarSign(module, 0, 16), Is.Null);
+            Assert.That(PracticeMarkerInput.HotbarSign(module, uint.MaxValue, uint.MaxValue), Is.Null);
+            Assert.That(PracticeMarkerInput.HotbarSign(null, 1, 4), Is.Null);
         }
-        slot.CommandType = RaptureHotbarModule.HotbarSlotType.Marker;
-        Assert.That(PracticeMarkerInput.HotbarSign(&slot), Is.EqualTo(Sign.Attack6));
-        slot.IconId = 0;
-        slot.CommandId = 9;
-        Assert.That(PracticeMarkerInput.HotbarSign(&slot), Is.EqualTo(Sign.Ignore1));
-        Assert.That(PracticeMarkerInput.HotbarSign(null), Is.Null);
+        finally { NativeMemory.Free(module); }
+    }
+
+    [Test]
+    public unsafe void RepeatedIndexedHotbarInputForwardsBothIdsAndTheNativeResultExactlyOnce()
+    {
+        using var p = new Practice();
+        var module = (RaptureHotbarModule*)NativeMemory.AllocZeroed((nuint)sizeof(RaptureHotbarModule));
+        try
+        {
+            var executingSign = false;
+            var calls = new List<(nint Module, uint Bar, uint Slot)>();
+            byte Original(RaptureHotbarModule* self, uint bar, uint slot)
+            {
+                calls.Add(((nint)self, bar, slot));
+                return (byte)(calls.Count % 2);
+            }
+
+            foreach (var (bar, slot) in new (uint, uint)[] { (0, 0), (1, 4), (9, 11), (17, 15), (18, 0), (0, 16) })
+            {
+                if (bar < 18 && slot < 16)
+                    module->Hotbars[(int)bar].Slots[(int)slot] = new()
+                        { CommandType = RaptureHotbarModule.HotbarSlotType.Action, CommandId = 2240 };
+                for (var i = 0; i < 32; ++i)
+                {
+                    var expected = calls.Count + 1;
+                    var result = PracticeMarkerInput.ForwardSlot(module, bar, slot, p.Game, ref executingSign, Original);
+                    Assert.That(calls, Has.Count.EqualTo(expected));
+                    Assert.That(calls[^1], Is.EqualTo(((nint)module, bar, slot)));
+                    Assert.That(result, Is.EqualTo(expected % 2));
+                    Assert.That(executingSign, Is.False);
+                }
+            }
+        }
+        finally { NativeMemory.Free(module); }
+    }
+
+    [Test]
+    public unsafe void IndexedMarkerIsObservedOnlyInPracticeAndOnlyOnceDuringNestedExecution()
+    {
+        using var p = new Practice();
+        var previous = Plugin.TargetManager;
+        var module = (RaptureHotbarModule*)NativeMemory.AllocZeroed((nuint)sizeof(RaptureHotbarModule));
+        try
+        {
+            DalamudServices.Install(nameof(Plugin.TargetManager), DispatchProxy.Create<ITargetManager, DalamudServices.NullService>());
+            module->Hotbars[1].Slots[2] = new() { CommandType = RaptureHotbarModule.HotbarSlotType.Marker, CommandId = 1 };
+            var executingSign = false;
+            var calls = 0;
+            byte Original(RaptureHotbarModule* self, uint bar, uint slot)
+            {
+                ++calls;
+                if (calls == 2)
+                {
+                    Assert.That(executingSign, Is.True);
+                    return PracticeMarkerInput.ForwardSlot(self, bar, slot, p.Game, ref executingSign, Original);
+                }
+                return 0;
+            }
+
+            static int Signs() => DiagnosticLog.Snapshot().Count(line => line.Contains("Hotbar sign=Attack1"));
+            var before = Signs();
+            Assert.That(PracticeMarkerInput.ForwardSlot(module, 1, 2, null, ref executingSign, Original), Is.Zero);
+            Assert.That(Signs(), Is.EqualTo(before));
+            Assert.That(PracticeMarkerInput.ForwardSlot(module, 1, 2, p.Game, ref executingSign, Original), Is.Zero);
+            Assert.That(calls, Is.EqualTo(3));
+            Assert.That(executingSign, Is.False);
+            Assert.That(Signs(), Is.EqualTo(before + 1));
+        }
+        finally
+        {
+            DalamudServices.Install(nameof(Plugin.TargetManager), previous);
+            NativeMemory.Free(module);
+        }
     }
 
     [Test]

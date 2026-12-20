@@ -121,6 +121,9 @@ public sealed class DragonsongP3WheelTests
         {
             var rolls = new DragonsongP3DiveFromGraceState(new Rng(seed));
             if (!seen.Add((rolls.LashFirst, rolls.SecondLashFirst))) continue;
+            int observed = 0, checkedWheels = 0;
+            float holdUntil = 0;
+            bool stayInside = false;
             var run = ScenarioRun.Execute(typeof(DragonsongRunFrom), 0, seed, new()
             {
                 CreateScenario = () => new DragonsongRunFrom(new DragonsongP3DiveFromGraceScenario()),
@@ -130,15 +133,35 @@ public sealed class DragonsongP3WheelTests
                 BeforeScenario = clockRate > 1
                     ? world => world.ApplyParty(PartyPresets.Standard.Select(p => (PartySlot?)new BotSlot(p)).ToArray())
                     : null,
-                StopAt = 60,
+                StopAt = 61,
                 Probe = p =>
                 {
-                    if (!p.Crossed(.1f)) return;
-                    p.Game.GodMode = true;
-                    p.Game.EventTimeScale = clockRate;
+                    if (p.Crossed(.1f))
+                    {
+                        p.Game.GodMode = true;
+                        p.Game.EventTimeScale = clockRate;
+                    }
+                    var sent = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
+                    for (; observed < sent.Count; observed++)
+                    {
+                        var id = sent[observed].Effect.ActionId;
+                        if (id is not (ActionId.GnashingWheel or ActionId.LashingWheel)) continue;
+                        stayInside = id == ActionId.LashingWheel;
+                        holdUntil = p.Time + MathF.Max(.89f, clockRate * (stayInside ? 21 : 19) / 30f);
+                        checkedWheels++;
+                    }
+                    if (p.Time >= holdUntil - .001f) return;
+                    foreach (var (role, member) in p.World.Party.FilledSlots())
+                    {
+                        var position = member.Position;
+                        var radius = new Vector2(position.X, position.Z).Length();
+                        if ((radius <= 8) != stayInside)
+                            Assert.Fail($"Seed {seed} at {clockRate}x, wheel {checkedWheels}: {role} crossed 8y at {p.Time:F3} before {holdUntil:F3}, radius {radius:F3}.");
+                    }
                 },
             });
             Assert.That(run.Passed, Is.True, run.ToString);
+            Assert.That(checkedWheels, Is.EqualTo(4));
             var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
             var boss = effects.Single(e => e.Effect.ActionId == ActionId.FinalChorus).Source;
             var chain = effects.Where(e => e.Effect.ActionId is >= ActionId.GnashAndLash and <= ActionId.LashingWheel).ToArray();
@@ -192,6 +215,8 @@ public sealed class DragonsongP3WheelTests
         var rolls = new DragonsongP3DiveFromGraceState(new Rng(seed));
         Assert.That(chain.Select(e => e.Source), Is.All.EqualTo(bossId));
         Assert.That(chain.Select(e => e.Effect.ActionId), Is.EqualTo(Combo(rolls.LashFirst).Concat(Combo(rolls.SecondLashFirst))));
+        Assert.That(effects.Count(e => e.Effect.ActionId == ActionId.DarkdragonDive), Is.EqualTo(8));
+        Assert.That(effects.Any(e => e.Effect.ActionId == ActionId.DarkdragonDiveFail), Is.False, $"Seed {seed} missed a tower after a wheel.");
         foreach (var (_, effect) in chain.Where(e => e.Effect.ActionId == ActionId.EyeOfTheTyrant))
             Assert.That(effect.Targets, Has.Count.EqualTo(5));
         var wheels = chain.Where(e => e.Effect.ActionId is ActionId.LashingWheel or ActionId.GnashingWheel).ToArray();
