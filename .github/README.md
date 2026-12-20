@@ -2,6 +2,9 @@
 
 **[下载 Windows 完整包 · 1.0.3 同版补丁](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.0)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
 
+想要使用自己的橙色月亮的老大们可以加载下面这个库链，插件名塔塔露帮手，但控制台软件还是要打开。
+https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json
+
 **12 月 20 日同版补丁**　修复快捷栏点击、按键无响应和连续操作闪退。龙诗 P3 的 AI 会等圆形、环形攻击生效后再换位。
 
 **已经装了 1.0.3 也请更新。** 退出练习和房间，打开 **消息中心 → 检查更新 → 立即更新**，完成后重启练习客户端。组队前请全队更新。1.0.2 也可直接更新，1.0.1 及更早版本请下载上方完整包。
