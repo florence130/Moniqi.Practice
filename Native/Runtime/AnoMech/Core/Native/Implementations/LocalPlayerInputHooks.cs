@@ -144,6 +144,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     private readonly Hook<ActionManager.Delegates.Update> updateHook;
     private readonly Hook<ActionManager.Delegates.UseAction> useActionHook;
     private readonly Hook<ActionManager.Delegates.UseActionLocation> useActionLocationHook;
+    private readonly Hook<ActionManager.Delegates.GetAdjustedCastTime> adjustedCastHook;
     private readonly Hook<Hotbar.Delegates.CancelCast> cancelCastHook;
     private readonly PracticeMarkerInput markers;
 
@@ -157,6 +158,8 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             ActionManager.Addresses.UseAction.Value, UseActionDetour);
         useActionLocationHook = hook.HookFromAddress<ActionManager.Delegates.UseActionLocation>(
             ActionManager.Addresses.UseActionLocation.Value, UseActionLocationDetour);
+        adjustedCastHook = hook.HookFromAddress<ActionManager.Delegates.GetAdjustedCastTime>(
+            ActionManager.Addresses.GetAdjustedCastTime.Value, GetAdjustedCastTimeDetour);
         cancelCastHook = hook.HookFromAddress<Hotbar.Delegates.CancelCast>(
             Hotbar.Addresses.CancelCast.Value, CancelCastDetour);
 
@@ -164,6 +167,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         updateHook.Enable();
         useActionHook.Enable();
         useActionLocationHook.Enable();
+        adjustedCastHook.Enable();
         cancelCastHook.Enable();
         markers = new PracticeMarkerInput(hook);
     }
@@ -177,7 +181,19 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         updateHook?.Dispose();
         useActionHook?.Dispose();
         useActionLocationHook?.Dispose();
+        adjustedCastHook?.Dispose();
         cancelCastHook?.Dispose();
+    }
+
+    // The client decides whether to begin a cast before publishing the issued
+    // sequence. Preserve its proc output, queue, cancellation and completion path.
+    private int GetAdjustedCastTimeDetour(ActionType type, uint action, bool applyProcs, ActionManager.CastTimeProc* proc)
+    {
+        var native = adjustedCastHook.Original(type, action, applyProcs, proc);
+        if (!applyProcs || native <= 0 || type != ActionType.Action || ZoneControl.Current?.IsContained != true ||
+            !Plugin.Framework.IsInFrameworkUpdateThread || Natives.UserActions is not UserActions.UserActions actions)
+            return native;
+        return actions.AdjustCastMilliseconds(action, native);
     }
 
     // The player asked to cancel their cast; latch it and let the original run (its

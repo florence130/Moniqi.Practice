@@ -130,9 +130,20 @@ foreach ($fixture in $primary,$orange) {
         (Get-FixtureHash (Join-Path $bundle $file)) -eq $expected.pluginHash) "Local and remote package paths select $file"
     Assert-LoginCheck ($expected.pluginRepository.EndsWith('/' + $index) -and $repo.DownloadLinkInstall -eq $expected.pluginUrl -and
         $repo.DownloadLinkUpdate -eq $expected.pluginUrl -and $expected.pluginUrl.EndsWith('/' + $file)) "Dedicated repository selects $file for install and update"
+    $minVersion = if ($isOrange) { $contract.DalamudVersion } else { $release.frameworkVersion }
+    $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $bundle $file))
+    try {
+        $reader = [IO.StreamReader]::new($archive.GetEntry('tataruhelper.json').Open())
+        try { $inner = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    } finally { $archive.Dispose() }
+    Assert-LoginCheck ($repo.MinimumDalamudVersion -ceq $minVersion -and $inner.MinimumDalamudVersion -ceq $minVersion) "Index and $file declare the actual host minimum $minVersion"
 }
 Assert-LoginCheck ((Invoke-LoginMember 'ProfileFor' @([Enum]::Parse($channelType, 'Soil'))) -ne (Invoke-LoginMember 'ProfileFor' @([Enum]::Parse($channelType, 'Blue')))) 'Production profile roots differ'
 $diagnostic = $assembly.GetType('Moniqi.Desktop.PracticeLoadDiagnostic', $true).GetMethod('Describe', $static)
+$explain = $assembly.GetType('Moniqi.Desktop.PracticeLoadDiagnostic', $true).GetMethod('Explain', $static)
+$oldFailure = '当前卫月的 Dalamud.dll 与塔塔露帮手验证的文件不匹配。'
+Assert-LoginCheck ($explain.Invoke($null, @($oldFailure)) -like '*旧版*重新安装*' -and
+    $explain.Invoke($null, @('another failure')) -ceq 'another failure') 'Recognize the retired compatibility message without masking unrelated errors'
 foreach ($messages in @(
     @{load='Loading tataruhelper.dll'; fail='Error while loading tataruhelper'; done='Finished loading tataruhelper'; unload='Unloading tataruhelper'},
     @{load='正在加载 tataruhelper.dll'; fail='加载 tataruhelper 时出错'; done='加载插件 tataruhelper 完成'; unload='正在卸载 tataruhelper'}
@@ -150,16 +161,49 @@ Copy-VerifiedFixture $SoilFrameworkArchive $contract.ArchiveSha256
 Copy-VerifiedFixture $SoilLauncherFull $fullHash
 $soilConfig = Join-Path $soil 'launcherConfig.json'
 $blueConfig = Join-Path $blue 'launcherConfigV3.json'
+$fallback = Join-Path $root 'managed fallback'
+Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($soil,$fallback)) -eq $fallback -and
+    !(Test-Path -LiteralPath $fallback)) 'Discovering an empty profile does not create or adopt it'
+$blueOnly = Join-Path $root 'old V3'
+[IO.Directory]::CreateDirectory((Join-Path $blueOnly 'installedPlugins')) | Out-Null
+Write-FixtureText (Join-Path $blueOnly 'launcherConfigV3.json') '{}'
+Write-FixtureText (Join-Path $blueOnly 'dalamudConfig.json') '{}'
+Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($blueOnly,$fallback)) -eq $fallback) 'V3 and installed plugins alone do not identify Soil'
+$nativeRoot = $installer.GetProperty('NativeSoilProfile', $static).GetValue($null, $null)
+$supportRoot = $installer.GetProperty('ManagedSoilProfile', $static).GetValue($null, $null)
+Assert-LoginCheck ($nativeRoot -eq (Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'XIVLauncherCN') -and
+    (Invoke-LoginMember 'SoilSupportRoot' @($nativeRoot)) -eq $supportRoot -and $supportRoot -ne $nativeRoot) 'Native login keeps helper downloads and runtime outside the roaming profile'
 Write-FixtureText $soilConfig '{"SchemaVersion":4,"Game":{"PatchPath":"E:\\fixture-patches"},"Dalamud":{"Enabled":false,"InjectionDelayMS":15.25},"Account":{"Sample":"keep"},"Future":{"Large":9223372036854775807,"Null":null}}'
+$thirdParty = Join-Path $soil 'installedPlugins\Example\1.0.0.0\Example.dll'
+$thirdSettings = Join-Path $soil 'pluginConfigs\Example.json'
+$previous = Join-Path $soil 'installedPlugins\tataruhelper\1.0.2.0'
+foreach ($directory in (Split-Path $thirdParty),(Split-Path $thirdSettings),$previous) { [IO.Directory]::CreateDirectory($directory) | Out-Null }
+Write-FixtureText $thirdParty 'unrelated fixture'
+Write-FixtureText $thirdSettings '{"Enabled":false,"Large":9223372036854775807}'
+$thirdHashes = (Get-FixtureHash $thirdParty) + (Get-FixtureHash $thirdSettings)
+$oldId = [Guid]::NewGuid().ToString('D')
+Write-FixtureText (Join-Path $previous 'tataruhelper.json') ('{"InternalName":"tataruhelper","AssemblyVersion":"1.0.2.0","WorkingPluginId":"' + $oldId + '","Disabled":true}')
+Write-FixtureText (Join-Path $previous 'tataruhelper.dll') 'old manual fixture'
+$configBeforeDiscovery = Get-FixtureHash $soilConfig
+$chosen = Invoke-LoginMember 'SelectSoilProfile' @($soil,$fallback)
+Assert-LoginCheck ($chosen -ceq $soil -and (Get-FixtureHash $soilConfig) -eq $configBeforeDiscovery) 'Select the existing v4 profile without rewriting it'
+$orange = New-LoginFixture $chosen 'Soil'
 Write-FixtureText $feedPath '{not a usable feed'
 $start = Get-LoginDescription $orange
 Write-FixtureText $feedPath $feedText
 $launcher = Join-Path $soil "moniqi-launcher\soil\$launcherVersion\current\XIVLauncherCN.exe"
 $hooks = Join-Path $soil ('addon\Hooks\' + $contract.Release)
 Assert-LoginCheck ($start.FileName -eq $launcher -and $start.WorkingDirectory -eq (Split-Path $launcher) -and !$start.UseShellExecute) 'Soil launches its own verified portable executable'
-Assert-LoginCheck ($start.Arguments -ceq ('--roamingPath "' + $soil + '"')) 'Soil receives only its quoted practice profile'
+Assert-LoginCheck ($start.Arguments -ceq ('--roamingPath "' + $soil + '"') -and !(Test-Path -LiteralPath $fallback)) 'Soil receives only the selected existing profile'
 Assert-LoginCheck (!$start.EnvironmentVariables['DALAMUD_RUNTIME'] -and !$start.EnvironmentVariables['XL_NOAUTOUPDATE'] -and $start.EnvironmentVariables['DOTNET_ROOT_X64']) 'Soil receives no blue runner or runtime override'
 Assert-LoginCheck ((Invoke-LoginMember 'SoilFrameworkReady' @($hooks)) -and (Test-Path -LiteralPath (Join-Path $hooks 'Dalamud.Injector.exe'))) 'Full Soil hooks tree passes the upstream file list'
+$hooksOnly = Join-Path $root 'hooks only'
+$hooksOnlyDir = [IO.Directory]::CreateDirectory((Join-Path $hooksOnly ('addon\Hooks\' + $contract.Release))).FullName
+Write-FixtureText (Join-Path $hooksOnly 'dalamudConfig.json') '{}'
+Write-FixtureText (Join-Path $hooksOnlyDir 'Dalamud.dll') 'wrong host'
+Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($hooksOnly,$fallback)) -eq $fallback) 'A matching folder name alone is insufficient to adopt an unconfigured profile'
+Copy-Item -LiteralPath (Join-Path $hooks 'Dalamud.dll') -Destination $hooksOnlyDir -Force
+Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($hooksOnly,$fallback)) -eq $hooksOnly) 'Recognize the exact Soil binary and settings without a launcher configuration'
 Assert-LoginCheck (!(Test-Path -LiteralPath $blueConfig) -and !(Test-Path -LiteralPath (Join-Path $soil 'launcherConfigV3.json')) -and !(Test-Path -LiteralPath (Join-Path $soil 'moniqi-framework'))) 'Orange preparation never deploys a blue tree'
 $rawConfig = [IO.File]::ReadAllText($soilConfig)
 $config = $rawConfig | ConvertFrom-Json
@@ -172,6 +216,27 @@ Assert-LoginCheck ($config.Game.PatchPath -eq 'E:\fixture-patches' -and $config.
 $plugin = 'installedPlugins\tataruhelper\' + $release.version + '\tataruhelper.dll'
 $soilPlugin = Join-Path $soil $plugin
 Assert-LoginCheck ((Get-FixtureHash $soilPlugin) -eq $soilRelease.files.'tataruhelper.dll') 'Soil uses its own packaged plugin'
+$manual = [IO.File]::ReadAllText([IO.Path]::ChangeExtension($soilPlugin,'json')) | ConvertFrom-Json
+$oldCopies = @(Get-ChildItem -LiteralPath (Join-Path $soil 'moniqi-install') -Directory -Filter 'tataruhelper-1.0.2.0-*')
+Assert-LoginCheck ($manual.WorkingPluginId -eq $oldId -and $manual.Disabled -and !(Test-Path -LiteralPath $previous) -and
+    $oldCopies.Count -eq 1 -and [IO.File]::ReadAllText((Join-Path $oldCopies[0].FullName 'tataruhelper.dll')) -ceq 'old manual fixture') 'Preserve manual identity and disable state and archive the verified prior version outside discovery'
+$soilRepos = Join-Path $soil 'dalamudConfig.json'
+$mixed = [ordered]@{ RepoList=@(
+    @{Url=(' ' + $soilRelease.pluginRepository + ' ');IsEnabled=$false;Custom='preserve'},
+    @{Url=$soilRelease.pluginRepository;IsEnabled=$true},@{Url=$release.pluginRepository;IsEnabled=$true},
+    @{Url='https://example.org/third';IsEnabled=$false})
+    ThirdRepoList=@(@{Url=$soilRelease.pluginRepository;IsEnabled=$false},@{Url=$release.pluginRepository;IsEnabled=$true},
+        @{Url='https://example.org/legacy';IsEnabled=$false}) }
+Write-FixtureText $soilRepos ($mixed | ConvertTo-Json -Depth 8)
+$null = Get-LoginDescription $orange
+$clean = [IO.File]::ReadAllText($soilRepos) | ConvertFrom-Json
+Assert-LoginCheck ($clean.RepoList.Count -eq 2 -and $clean.RepoList[0].Url -ceq $soilRelease.pluginRepository -and
+    $clean.RepoList[0].IsEnabled -and $clean.RepoList[0].Custom -ceq 'preserve' -and !$clean.RepoList[1].IsEnabled -and
+    $clean.ThirdRepoList.Count -eq 1 -and $clean.ThirdRepoList[0].Url -ceq 'https://example.org/legacy') 'Ready login fixes duplicate, disabled and opposing helper sources and preserves unrelated repo settings'
+Copy-Item -LiteralPath $oldCopies[0].FullName -Destination $previous -Recurse
+$null = Get-LoginDescription $orange
+Assert-LoginCheck (!(Test-Path -LiteralPath $previous) -and
+    ((Get-FixtureHash $thirdParty) + (Get-FixtureHash $thirdSettings)) -eq $thirdHashes) 'Reintroduced stale helper is retired even on an otherwise ready login and unrelated files are unchanged'
 $state = @($soilConfig,$launcher,$soilPlugin,(Join-Path $hooks 'Dalamud.dll')) | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks }
 $startAgain = Get-LoginDescription $orange
 $after = @($soilConfig,$launcher,$soilPlugin,(Join-Path $hooks 'Dalamud.dll')) | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks }
@@ -203,6 +268,8 @@ $badProfile = (New-Item -ItemType Directory -Path (Join-Path $root 'future-v5'))
 $badConfig = Join-Path $badProfile 'launcherConfig.json'
 foreach ($value in '{"SchemaVersion":5,"Unrelated":true}', '{invalid') {
     Write-FixtureText $badConfig $value
+    Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($badProfile,$fallback)) -eq $fallback -and
+        [IO.File]::ReadAllText($badConfig) -ceq $value) 'Discovery leaves unrecognized and malformed profiles alone'
     $blocked = $false
     try { Invoke-LoginMember 'EnsureSoilConfig' @($badProfile,$gameFile) } catch { $blocked = $true }
     Assert-LoginCheck ($blocked -and [IO.File]::ReadAllText($badConfig) -ceq $value) 'Unknown or broken Soil configuration remains intact'
@@ -272,7 +339,7 @@ foreach ($fixture in $primary,$orange) {
     $configFile = Join-Path $dir 'dalamudConfig.json'
     $repo.$repoKey += @([pscustomobject]@{Url=$other.pluginRepository;IsEnabled=$true},[pscustomobject]@{Url='https://example.org/keep';IsEnabled=$false})
     if ($isOrange) {
-        $repo | Add-Member -NotePropertyName ThirdRepoList -NotePropertyValue @([pscustomobject]@{Url=$other.pluginRepository;IsEnabled=$true})
+        $repo | Add-Member -Force -NotePropertyName ThirdRepoList -NotePropertyValue @([pscustomobject]@{Url=$other.pluginRepository;IsEnabled=$true})
     }
     Write-FixtureText $configFile ($repo | ConvertTo-Json -Depth 8)
     $updated = Invoke-LoginMember 'CheckAndUpdate' @($gameFile,'','',$false,[Progress[string]]::new(),$null) $fixture

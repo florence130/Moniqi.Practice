@@ -35,6 +35,15 @@ Assert ($parsed.previousConsoleVersion -and $parsed.previousConsoleVersion -eq $
 if (Test-Path $officialEntry) {
     if ($embedded.version -eq '1.0.3.0') {
         Assert ($embedded.previousConsoleVersion -ceq '1.0.2.0' -and (Get-FileHash $officialEntry).Hash -eq (Get-FileHash $rootEntry).Hash) 'The last pre-policy reader gets the exact 1.0.3 manifest'
+    } elseif ($embedded.version -eq '1.0.3.1') {
+        Assert ($embedded.previousConsoleVersion -ceq '1.0.3.0' -and (Get-FileHash $officialEntry).Hash -eq (Get-FileHash $rootEntry).Hash) 'Both readers see the replacement asset hashes'
+        $prefix = 'https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/'
+        Assert ($published.consoleZipUrl -ceq ($prefix + 'Moniqi-Practice-Windows.zip') -and $published.pluginUrl -ceq ($prefix + 'tataruhelper.zip') -and $published.soilPlugin.pluginUrl -ceq ($prefix + 'tataruhelper-soil.zip')) 'The replacement keeps all three published URLs'
+        $tag = $assembly.GetType('Moniqi.Desktop.GitHubReleaseNews').GetMethod('PackageTag', $static).Invoke($null, @($parsed))
+        Assert ($tag -ceq 'v1.0.3.0') 'News opens the existing release page for the patch'
+        $shown = $assembly.GetType('Moniqi.Desktop.UpdateInspection').GetMethod('Display', $static).Invoke($null, @($assembly.GetName().Version.ToString()))
+        $product = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $desktop).Path)
+        Assert ($shown -ceq $embedded.version -and $product.ProductVersion -ceq $shown -and $product.FileVersion -ceq $shown) 'The desktop displays the same patch as its Windows product and file versions'
     } else {
         Assert (!(Test-Path $rootEntry)) 'Subsequent releases are outside the pre-policy reader path'
     }

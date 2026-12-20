@@ -274,6 +274,7 @@ public sealed class CombatJobNativeData
         switch (job)
         {
             case "PLD":
+                Map("CIRCLE_OF_SCORN_DOT", 248);
                 Map("ATONEMENT_READY", 1902);
                 Map("SUPPLICATION_READY", 3827);
                 Map("SEPULCHRE_READY", 3828);

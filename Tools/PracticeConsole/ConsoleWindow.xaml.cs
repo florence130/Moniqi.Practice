@@ -169,18 +169,11 @@ namespace Moniqi.Desktop
         {
             InitializeComponent();
             ReadInstalledBuild();
-            Title = "塔塔露帮手 · v" + typeof(ConsoleWindow).Assembly.GetName().Version.ToString(3);
+            var releaseVer = UpdateInspection.Display(typeof(ConsoleWindow).Assembly.GetName().Version.ToString());
+            Title = "塔塔露帮手 · v" + releaseVer;
             if (VersionBadgeText != null)
             {
-                string releaseVer = typeof(ConsoleWindow).Assembly.GetName().Version.ToString(3);
-                try
-                {
-                    var bundled = ReleaseInfo.Read();
-                    var rawVer = bundled.version;
-                    bundledNotes = GitHubReleaseNews.Preview(bundled.updateNotes);
-                    if (!string.IsNullOrWhiteSpace(rawVer) && Version.TryParse(rawVer, out var parsedVer))
-                        releaseVer = parsedVer.ToString(3);
-                }
+                try { bundledNotes = GitHubReleaseNews.Preview(ReleaseInfo.Read().updateNotes); }
                 catch { }
                 VersionBadgeText.Text = "v" + releaseVer + " · 绝境战练习台";
             }
@@ -1072,7 +1065,7 @@ namespace Moniqi.Desktop
                 else Notice.Text = receipt.status == "completed"
                     ? (string.IsNullOrWhiteSpace(receipt.message) ? "已完成。" : receipt.message) : "处理中…";
             }
-            else if (compatibilityOnly || state == "unavailable") Notice.Text = current.blockReason;
+            else if (compatibilityOnly || state == "unavailable") Notice.Text = PracticeLoadDiagnostic.Explain(current.blockReason);
             else if (starting) Notice.Text = "已连接塔塔露帮手 " + current.pluginVersion;
             else if (current == null && practiceLoadFailure != null) Notice.Text = practiceLoadFailure;
             else if (view.State == "error") Notice.Text = view.Message;
@@ -2056,13 +2049,12 @@ namespace Moniqi.Desktop
             var progress = new Progress<string>(text => InstallStatus.Text = name + " · " + text);
             try
             {
-                var start = await Task.Run(() =>
-                {
-                    var installer = EnvironmentInstaller.ForChannel(channel, ReleaseInfo.Read());
-                    return installer.PreparePracticeLogin(game, source, zipOverride, progress);
-                });
+                var installer = await Task.Run(() => EnvironmentInstaller.ForChannel(channel, ReleaseInfo.Read()));
+                var start = await Task.Run(() => installer.PreparePracticeLogin(game, source, zipOverride, progress));
                 using (Process.Start(start)) { }
-                InstallStatus.Text = name + "已启动，请登录角色并进入旅馆房间。";
+                var profileHint = channel == PracticeChannel.Soil
+                    ? (installer.UsesNativeSoilProfile ? "（本机橙月配置）" : "（独立练习配置）") : "";
+                InstallStatus.Text = name + "已启动" + profileHint + "，请登录角色并进入旅馆房间。";
                 SelectPage(0);
             }
             catch (FullDownloadRequiredException ex) { ShowFullDownload(ex); }

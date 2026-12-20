@@ -329,10 +329,10 @@ namespace Moniqi.Desktop
             if (selected == null || selected.IsLegacy || selected.IsSoilPackage != IsSoil || Directory.Exists(LegacyPluginRoot)) return false;
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
             var verifier = new EnvironmentInstaller(profile, cache, bundle, selected, channel);
-            return verifier.PracticeFilesReady(plugin, selected) &&
-                (IsSoil ? SupportsSoil(selected) && SoilLauncherReady(LauncherPath) && SoilFrameworkReady(SoilFramework(profile)) :
+            return verifier.PracticeFilesReady(plugin, selected) && !verifier.OlderSoilPlugins().Any() &&
+                (IsSoil ? SupportsSoil(selected) && FindSoilLauncher(profile, out _) && SoilFrameworkReady(SoilFramework(profile)) :
                     LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected)) &&
-                DotNetDesktopRuntimeReady(profile, selected);
+                DotNetDesktopRuntimeReady(RuntimeProfile, selected);
         }
 
         private bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
@@ -431,7 +431,8 @@ namespace Moniqi.Desktop
             var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected, channel);
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
             var installed = InstalledRelease();
-            bool needsPlugin = Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed);
+            bool needsPlugin = Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed) ||
+                verifier.OlderSoilPlugins().Any();
             bool needsConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
             if (needsPlugin)
                 updates.Add("塔塔露帮手插件 " + selected.version);
@@ -443,7 +444,7 @@ namespace Moniqi.Desktop
                 {
                     if (!SupportsSoil(selected)) updates.Add("与橙月配套的帮手完整包");
                     else if (!SoilFrameworkReady(SoilFramework(profile))) updates.Add("橙月卫月 " + Soil.Release);
-                    if (!SoilLauncherReady(LauncherPath)) updates.Add("橙月启动器");
+                    if (!FindSoilLauncher(profile, out _)) updates.Add("橙月启动器");
                     if (!ConfigureSoil(profile, game, false)) updates.Add("橙月登录配置");
                 }
                 else
@@ -451,7 +452,7 @@ namespace Moniqi.Desktop
                     if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
                     if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
                 }
-                if (IsLiveConsoleBundle && !DotNetDesktopRuntimeReady(profile, selected)) updates.Add("x64 .NET 10 运行时");
+                if (IsLiveConsoleBundle && !DotNetDesktopRuntimeReady(RuntimeProfile, selected)) updates.Add("x64 .NET 10 运行时");
             }
             if (needsConsole) updates.Add("塔塔露帮手控制台");
             // Publishing can also activate a framework that is already present on disk.

@@ -133,9 +133,9 @@ public sealed partial class CombatJobModelBridge
                     : CombatBunshinSettlement.RecordedDamage(BunshinProfileId!, numeric, hitSettlement.Weapon100,
                         input, rolls, MedicineAt(input), primaryPercent);
             }
-            var effects = hit == null ? CombatBlockedDamage.Effects(admission).ToArray() : new[] {
-                WithHitFlags(ActionEffectEntry.Damage(target.PracticeProtected ? 0 : hit.Amount, attackType), hit),
-                ActionEffectEntry.ActionMarker(plan.Rule.PetAction) };
+            // The owner emits the shadow hit. A second combo marker would replace the player's weaponskill.
+            var effects = hit == null ? CombatBlockedDamage.Effects(admission, marker: false).ToArray() : new[] {
+                WithHitFlags(ActionEffectEntry.Damage(target.PracticeProtected ? 0 : hit.Amount, attackType), hit) };
             impacts.Add(new(original, target, admission, hit, new(new GameObjectId { Id = original.Token.GameObjectId }, effects)));
         }
         return impacts;

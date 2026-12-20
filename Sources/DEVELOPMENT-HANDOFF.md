@@ -1,6 +1,6 @@
 # Engineering evidence, 21-job BiS tables and handoff
 
-2026-12-20 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+2026-12-21 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
 
 - For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
 - For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
@@ -9,6 +9,41 @@
 ---
 
 ## 1. Local CN field review and frozen builds (2026-12-17 JST)
+
+### Tataru Helper 1.0.3.1 (2026-12-21 JST)
+
+**Replacement release.** The existing `v1.0.3.0` page and all three download names stay in place. The desktop title and badge, Windows file and product versions, two plugin assemblies and both repository indexes use `1.0.3.1`. CN `2026.11.25.0000.0000`, API 15, revision `639333808554074749`. Blue pairs Dalamud `15.0.4.2` with build `3ef3eb46-474b-4e16-a2b1-8e2b2dd13d56`. Orange pairs Soil `26-12-18-02` and Dalamud `15.0.4.3` with build `571e7e6a-e2c8-45e2-b9f0-794159e162b5`. See the [player notes](../Tools/PracticeConsole/ReleaseNotes/1.0.3.1.txt) and [installation contract](DEVELOPMENT.md#desktop-release-notifications-2026-12-20-jst).
+
+**Freeze and coverage.** The isolated source tree `bef8eadf868d7f0ae20419feb72a5d7f61308970` preceded the documentation update. The build inventory covers 3087 source entries and 825 frozen entries including the extracted shipping plugins, test binaries, feed descriptors and all three archives. Each runtime suite used the matching shipping DLL and loader. The [encounter core script](../Tools/encounter-validation/test-encounter-core.ps1) checked 106 groups with no missing manual cases. A prior test host exited after 237 cases. Its incomplete run is excluded from the results below. The full retry used the same binaries and selection. Focused cases overlap with the core suite.
+
+| Suite | Executed | Passed | Failed | Skipped | Selection SHA-256 | TRX SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| ControlBridgeTests | 143 | 143 | 0 | 0 | `unfiltered` | `E0B53D5D7C5F349D814F594E9EAD90F8D1D81D014A63F70505289C4ECB220D32` |
+| Blue jobs and binding | 179 | 179 | 0 | 0 | `AEE599007D482E3069F68A566D25A2C8A0CB4E3D621C067E1529F63217276D9F` | `D48B2DBA787DB6849094628D73FF47F144FA8D78CBE3301BE0F76560E59EEF8D` |
+| Orange jobs and binding | 179 | 179 | 0 | 0 | `AEE599007D482E3069F68A566D25A2C8A0CB4E3D621C067E1529F63217276D9F` | `0B23AED973DBEC665178950FBBC5D02619D4C00489C889AEB6D777407C8A91D0` |
+| Blue encounter core | 899 | 899 | 0 | 0 | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` | `7500983EBE41FAA9428451767B5FB1E67936DDB2077292522BAF198A4541081C` |
+
+The focused selection covers Bunshin, Ley Lines, PLD, AST and NIN manual sequences, framework binding, manual recast, source recast recovery and manual routing. The bridge ran unfiltered. The full core selection is pinned by the script and filter hashes.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` | `D5E87A2928B62DD2AFA68EC319522FFCCFE7276256A1D48024FF6AED67C949D8` |
+| `frozen-binaries.json` | `42015B01BC6B82DB5CE4E5B7618878604ACBB41E19538BC9B5EFB8C72258BF9C` |
+| `src/Tools/encounter-validation/test-encounter-core.ps1` | `A7154768E6C2B7A127C6304FC4AC1B6F2CAF17F5A1945DA3850E55ED129D9542` |
+| `tests/bin/ControlBridgeTests/release/ControlBridgeTests.dll` | `ACF707F08175003C9B83FF748C7C37A6C87199A8FCA900B08A7110431506219E` |
+| `tests-blue/bin/AnoMech.Tests/release/AnoMech.Tests.dll` | `56636C12AECA414AABC0345212935437076E991B692EDC96364665A0493A8E4D` |
+| `tests-soil/bin/AnoMech.Tests/release/AnoMech.Tests.dll` | `CD8CD0CDAECBD4E000A7D5A1DFCA5645339EDED7D0CDF8F4FB0C2DDF954DBFF4` |
+| `tests-blue/bin/AnoMech.Tests/release/tataruhelper.dll` | `E4CE750A2A7D56892CEF63990662CC706DFEEA7701A745FD0BEF94356AE8FB12` |
+| `tests-soil/bin/AnoMech.Tests/release/tataruhelper.dll` | `5DAE8EB3D11FE2EE93F7C4DC480BF523B2A4F8623B48BE558BF0DCD92127D7FA` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `F552E0979DC1A80B90B2E0DE792B907AFB332AB986A4BE981373060EB735590E` |
+| `dist/Moniqi-Practice-Windows.zip` | `F1511622263200155B4AB325EE66DB93BD114726F3BC71F5D9D3B894E0D39917` |
+| `dist/PracticeConsole/tataruhelper.zip` | `5B952258F0B75B7C1C81663D460CB78E965B63D05614E7A57D309623554A3B17` |
+| `dist/PracticeConsole/tataruhelper-soil.zip` | `AFBD00A3E539D3D334C4979A64A83D552C147426CE60809FD6335E8F6E8CDE9F` |
+| `dist/practice-updates/desktop/2026.11.25.0000.0000.json` | `23262CBDB6DA1B9C89BC31CF90AEAE8C84D0CC2D953E9530D8DFF919F270B0B6` |
+| `dist/practice-updates/dalamud-repo.json` | `077D4A14A688360E96B34134F906F1E37720F908E79CC5456F0316662E94EC11` |
+| `dist/practice-updates/dalamud-repo-soil.json` | `F06F9AC27526B682AC4AB6BE8851D55D191C4A9C95D182FEFCB7E4482326C163` |
+
+**Update and loader checks.** In disposable directories, 101 update checks and 88 login and repair checks passed. The initial and patched 1.0.3.0 readers on both channels and the 1.0.2.0 reader installed the new bundle. Each run verified all 14 files, the selected plugin, previous working ID, disabled flag, settings and Dragonsong progress. A fresh process loaded the new executable without another update offer. The last public 1.0.3.0 desktop also completed `InspectUpdates` and `CheckAndUpdate` on each channel and requested restart. The Soil distribution preflight accepted the upstream release, framework list and launcher feed. The Soil settings reader and both framework loaders accepted the matching fixtures. No personal profile was installed or changed. Account login, user-specific third-party plugin startup and in-game effects remain unverified. The affected user's original loaded binaries are unknown.
 
 ### Tataru Helper 1.0.3.0 (2026-12-20 JST)
 

@@ -1349,7 +1349,7 @@
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
            <TextBlock Text="客户端与组件部署" Style="{StaticResource Head}" FontSize="15.5" Margin="0,0,0,3"/>
-           <TextBlock Text="选择登录入口后，首次使用会下载对应组件。蓝月和橙月分别保存登录与插件设置。" Style="{StaticResource Caption}" Margin="0"/>
+           <TextBlock Text="橙月优先使用本机已有的登录配置和插件。未检测到橙月时使用独立练习配置。" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0"/>
           </StackPanel>
          </Grid>
 
@@ -1383,7 +1383,7 @@
           </StackPanel>
           <StackPanel Grid.Column="2">
            <Button x:Name="OrangeLogin" Click="SoilLogin" Padding="9,8" Margin="0" BorderBrush="#E78C37"
-                   AutomationProperties.Name="橙月登录" ToolTip="使用 AtmoOmen 的 XIVLauncherCN 和 Soil 卫月框架，官方支持 64 位 Windows 11">
+                   AutomationProperties.Name="橙月登录" ToolTip="优先使用本机橙月默认配置，在该配置中安装或更新塔塔露帮手。未检测到时使用独立练习配置。">
             <StackPanel Orientation="Horizontal">
              <Path Data="{StaticResource LoginMoon}" Fill="#E78C37" Width="23" Height="23" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,11,0"/>
              <StackPanel>

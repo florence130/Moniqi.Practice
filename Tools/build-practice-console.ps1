@@ -81,6 +81,8 @@ foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')
 foreach ($field in @('IconUrl','WorkingPluginId','InstalledFromUrl','Disabled','Testing','ScheduledForDeletion')) {
     $manifest.PSObject.Properties.Remove($field)
 }
+# The 1.0.3.1 patch replaces the assets on the existing 1.0.3 release.
+$releaseTag = if ($manifest.AssemblyVersion -ceq '1.0.3.1') { 'v1.0.3.0' } else { "v$($manifest.AssemblyVersion)" }
 $repoIndex = $null
 $soilRepoIndex = 'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json'
 if ($GitHubRepository) {
@@ -89,8 +91,8 @@ if ($GitHubRepository) {
     $repoIndex = "https://raw.githubusercontent.com/$GitHubRepository/updates/dalamud-repo.json"
     $soilRepoIndex = "https://raw.githubusercontent.com/$GitHubRepository/updates/dalamud-repo-soil.json"
     if (!$UpdateBaseUrl) { $UpdateBaseUrl = "https://raw.githubusercontent.com/$GitHubRepository/updates" }
-    if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper.zip" }
-    if (!$SoilPluginUrl) { $SoilPluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper-soil.zip" }
+    if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/$releaseTag/tataruhelper.zip" }
+    if (!$SoilPluginUrl) { $SoilPluginUrl = "https://github.com/$GitHubRepository/releases/download/$releaseTag/tataruhelper-soil.zip" }
 }
 if ($PluginUrl -and $PluginUrl -eq $SoilPluginUrl) { throw 'Blue and Soil require distinct plugin URLs.' }
 $roomBuilds = [ordered]@{
@@ -99,6 +101,7 @@ $roomBuilds = [ordered]@{
     soil = (Get-FileHash -LiteralPath (Join-Path $SoilPluginDirectory 'tataruhelper.dll')).Hash
 }
 $manifest | Add-Member -Force -NotePropertyName roomBuilds -NotePropertyValue $roomBuilds
+$channelManifests = @{}
 function Write-PracticePlugin($channel, $source, $framework, $payload, $existing, $url, $repository) {
     $folder = (New-Item -ItemType Directory -Path (Join-Path $stage.FullName $channel)).FullName
     foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $source $name) -Destination $folder }
@@ -106,7 +109,12 @@ function Write-PracticePlugin($channel, $source, $framework, $payload, $existing
     foreach ($field in 'InternalName','Name','AssemblyVersion','ApplicableVersion','DalamudApiLevel') {
         if ($raw.$field -cne $manifest.$field) { throw "Unexpected $channel plugin manifest field $field." }
     }
-    $manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $folder 'tataruhelper.json')
+    # The repository and the ZIP must advertise the same minimum for this loader.
+    $channelManifest = $manifest.PSObject.Copy()
+    $minimum = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $framework 'Dalamud.dll')).Version.ToString()
+    $channelManifest | Add-Member -Force -NotePropertyName MinimumDalamudVersion -NotePropertyValue $minimum
+    if ($repository) { $channelManifests[$repository] = $channelManifest }
+    $channelManifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $folder 'tataruhelper.json')
     $pluginAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $folder 'tataruhelper.dll')))
     if ($pluginAssembly.GetName().Name -cne 'tataruhelper' -or $pluginAssembly.GetName().Version.ToString() -ne $manifest.AssemblyVersion) {
         throw "Unexpected $channel assembly identity."
@@ -184,7 +192,7 @@ Get-Item $zip | Select-Object FullName,Length
 
 $consoleHash=(Get-FileHash -LiteralPath (Join-Path $release 'MoniqiConsole.exe')).Hash
 $consoleZipHash=(Get-FileHash -LiteralPath $zip).Hash
-$consoleZipUrl=if ($GitHubRepository) { "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/Moniqi-Practice-Windows.zip" } else { '' }
+$consoleZipUrl=if ($GitHubRepository) { "https://github.com/$GitHubRepository/releases/download/$releaseTag/Moniqi-Practice-Windows.zip" } else { '' }
 
 # Transport the content first. The per-game manifest is the final publication step.
 $feed=Join-Path $BuildRoot 'practice-updates'
@@ -197,7 +205,7 @@ $consolePackage=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"
 Copy-Item -LiteralPath $zip -Destination (Join-Path $consolePackage.FullName 'Moniqi-Practice-Windows.zip') -Force
 foreach ($plugin in $blue,$soil) {
     if (!$repoIndex) { continue }
-    $repositoryEntry = $manifest.PSObject.Copy()
+    $repositoryEntry = $channelManifests[$plugin.pluginRepository].PSObject.Copy()
     foreach ($property in @('DownloadLinkInstall','DownloadLinkUpdate')) { $repositoryEntry | Add-Member -Force -NotePropertyName $property -NotePropertyValue $plugin.pluginUrl }
     ConvertTo-Json -InputObject @($repositoryEntry) -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ([IO.Path]::GetFileName($plugin.pluginRepository))) -Encoding utf8
 }
@@ -211,7 +219,8 @@ $modern | Add-Member -NotePropertyName consoleZipHash -NotePropertyValue $consol
 if ($consoleZipUrl) { $modern | Add-Member -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
 $modern | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
 if ([IO.File]::Exists($entry)) { [IO.File]::Replace($tempEntry,$entry,$tempEntry+'.previous'); [IO.File]::Delete($tempEntry+'.previous') } else { [IO.File]::Move($tempEntry,$entry) }
-# 1.0.2 is the last desktop without the predecessor check. Publish its path once.
-if ($official -and $previous -ceq '1.0.2.0' -and $modern.version -ceq '1.0.3.0') {
+# The last pre-policy reader must see the correct hashes when the same assets are replaced.
+if ($official -and (($previous -ceq '1.0.2.0' -and $modern.version -ceq '1.0.3.0') -or
+                   ($previous -ceq '1.0.3.0' -and $modern.version -ceq '1.0.3.1'))) {
     Copy-Item -LiteralPath $entry -Destination (Join-Path $feed ($clientBuild.GameVersion+'.json')) -Force
 }

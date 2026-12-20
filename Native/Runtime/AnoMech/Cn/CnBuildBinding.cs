@@ -10,7 +10,8 @@ internal static class CnBuildBinding
 {
     internal static string VerifiedFramework { get; private set; } = "";
 
-    internal static string Validate(string executableName, string executableHash, string ffcsHash, string dalamudHash)
+    internal static string Validate(string executableName, string executableHash, string ffcsHash, string dalamudHash,
+        Version? hostVersion = null, Version? structsVersion = null)
     {
         var build = CnClientRelease.Current;
         if (!string.Equals(executableName, "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase) ||
@@ -23,9 +24,14 @@ internal static class CnBuildBinding
             string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase);
         if (Matches(dalamudHash, build.DalamudSha256) && Matches(ffcsHash, build.FfcsSha256)) return "blue";
         if (build.Soil is { } soil && Matches(dalamudHash, soil.DalamudSha256) && Matches(ffcsHash, soil.FfcsSha256)) return "soil";
-        if (Matches(dalamudHash, build.DalamudSha256) || (build.Soil != null && Matches(dalamudHash, build.Soil.DalamudSha256)))
-            throw new InvalidOperationException("FFXIVClientStructs.dll 与当前卫月不配套。请从帮手重新打开对应的登录入口。");
-        throw new InvalidOperationException("当前卫月的 Dalamud.dll 尚未适配。请更新帮手，或使用「蓝月登录」。");
+        var knownFramework = Matches(dalamudHash, build.DalamudSha256) ||
+            build.Soil != null && Matches(dalamudHash, build.Soil.DalamudSha256);
+        var mismatch = knownFramework ? "FFXIVClientStructs.dll 与当前卫月不配套" : "当前卫月的 Dalamud.dll 未通过文件校验";
+        var target = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud").Version;
+        var expected = build.Soil is { } orange && target?.ToString() == orange.DalamudVersion
+            ? $"橙月 {orange.Release}（Dalamud {target}，FFXIVClientStructs {orange.FfcsVersion}）"
+            : $"蓝月（Dalamud {target}，FFXIVClientStructs {build.FfcsVersion}）";
+        throw new InvalidOperationException($"{mismatch}。已加载 Dalamud {hostVersion}，FFXIVClientStructs {structsVersion}。此插件适配{expected}。请在帮手选择对应登录入口更新，重启游戏。");
     }
 
     internal static string VerifyCurrentProcess()
@@ -39,7 +45,7 @@ internal static class CnBuildBinding
         using var ffcsStream = File.OpenRead(ffcs.Location);
         var executableHash = Convert.ToHexString(SHA256.HashData(executableStream));
         var channel = Validate(Path.GetFileName(executable), executableHash, Convert.ToHexString(SHA256.HashData(ffcsStream)),
-            Convert.ToHexString(SHA256.HashData(dalamud)));
+            Convert.ToHexString(SHA256.HashData(dalamud)), framework.GetName().Version, ffcs.GetName().Version);
         // The two supported frameworks reference different versions of Lumina. A correctly
         // paired installation still needs the plugin compiled for this particular host.
         ValidatePluginTarget(channel, framework.GetName().Version);

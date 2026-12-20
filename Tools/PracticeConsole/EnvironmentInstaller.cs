@@ -48,7 +48,7 @@ namespace Moniqi.Desktop
     {
         internal static string DefaultProfile => Path.Combine(DataPath, "PracticeClient");
         internal static string ProfileFor(PracticeChannel channel) => channel == PracticeChannel.Soil
-            ? Path.Combine(DataPath, "PracticeClient-Soil") : DefaultProfile;
+            ? SelectSoilProfile(NativeSoilProfile, ManagedSoilProfile) : DefaultProfile;
         internal static string DataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Moniqi", "Console");
         internal static string CachePath => ResolveDefaultCachePath();
         internal static string DownloadsPath => Path.Combine(CachePath, "downloads");
@@ -117,7 +117,16 @@ namespace Moniqi.Desktop
         internal const string LoginArgument = "--practice-login";
         internal const string SoilLoginArgument = "--soil-login";
         static string PinnedLauncher(string profile) => Path.Combine(profile,"moniqi-launcher","pinned","6.8.0-2","current","XIVLauncherCN.exe");
-        internal string LauncherPath => IsSoil ? SoilLauncher(profile) : PinnedLauncher(profile);
+        internal string LauncherPath
+        {
+            get
+            {
+                if (!IsSoil) return PinnedLauncher(profile);
+                FindSoilLauncher(profile, out var launcher);
+                return launcher;
+            }
+        }
+        private string RuntimeProfile => IsSoil ? SoilSupportRoot(profile) : profile;
         static bool LauncherReady(string path) => Matches(path,"E8987FB1E6F3E7C61066C0568AC3442D4439BC1846360FA4B37AE3D7B12EB417") && Matches(Path.ChangeExtension(path,"dll"),LauncherAssemblyHash);
         private const string LauncherPackageHash="34C61D431476E15C810B5C91180C08130737B20A27E0AB3D76B4810FFD588314";
         private async Task EnsureLauncher(IProgress<string> progress)
@@ -235,9 +244,16 @@ namespace Moniqi.Desktop
             if (IsSoil != release.IsSoilPackage || (IsSoil && !SupportsSoil(release)))
                 throw new InvalidDataException("插件与登录入口不匹配，请重新解压完整的塔塔露帮手安装包。");
             var destination = Path.Combine(profile,"installedPlugins","tataruhelper",release.version);
+            if (IsSoil)
+            {
+                RequireOrdinaryPath(Path.Combine(profile, "moniqi-install"));
+                RequireOrdinaryPath(Path.Combine(profile, "installedPlugins"));
+                RequireOrdinaryPath(Path.GetDirectoryName(destination));
+                RequireOrdinaryPath(destination);
+            }
             if (PracticeFilesReady(destination, InstalledRelease()))
             {
-                RetireLegacyPlugin();
+                RetirePreviousPlugins();
                 SyncOlderPracticeFolders(destination);
                 DalamudRepository.Configure(profile, release, true);
                 return;
@@ -269,13 +285,14 @@ namespace Moniqi.Desktop
                 if (assembly.Name != "tataruhelper" || assembly.Version.ToString() != release.version || !Equals(metadata["Name"],"塔塔露帮手") ||
                     !Equals(metadata["ApplicableVersion"],release.ManifestGameVersion) || !Equals(metadata["AssemblyVersion"],release.version)) throw new InvalidDataException("练习插件包版本与更新清单不匹配。");
                 WriteInstallIdentity(temp,"tataruhelper",release.Repository,Directory.Exists(destination) ? destination : PreviousPracticeFolder());
-            }, RetireLegacyPlugin);
+            }, RetirePreviousPlugins);
             SyncOlderPracticeFolders(destination);
             DalamudRepository.Configure(profile, release, true);
         }
 
         private void SyncOlderPracticeFolders(string sourceDirectory)
         {
+            if (IsSoil) return;
             var root = Path.Combine(profile, "installedPlugins", "tataruhelper");
             Version currentVersion;
             if (!Directory.Exists(root) || !Directory.Exists(sourceDirectory) || !Version.TryParse(release.version, out currentVersion)) return;

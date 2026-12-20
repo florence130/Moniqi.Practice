@@ -1,11 +1,13 @@
-# 塔塔露帮手 1.0.3
+# 塔塔露帮手 1.0.3.1
 
-**[下载 Windows 完整包 · 1.0.3 同版补丁](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.0)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
+**[下载 Windows 完整包 · 1.0.3.1](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.0)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
 
 想要使用自己的橙色月亮的老大们可以加载下面这个库链，插件名塔塔露帮手，但控制台软件还是要打开。
 https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json
 
-**12 月 20 日同版补丁**　修复快捷栏点击、按键无响应和连续操作闪退。龙诗 P3 的 AI 会等圆形、环形攻击生效后再换位。
+**12 月 21 日补丁**　橙月登录默认使用本机橙月配置和已安装的插件。识别不到默认配置时，继续使用独立练习目录。修正骑士厄运流转的持续伤害显示、忍者分身的连击标记、黑魔纹加速和占星光速读条。
+
+手动加库时，请只启用上面的橙月仓库，停用塔塔露帮手的蓝月仓库。启动器版本 3.1.1.0 与卫月框架版本分开编号。若提示 `Dalamud.dll` 不匹配，请先更新橙月框架，再从橙月仓库更新帮手，重启游戏。
 
 **已经装了 1.0.3 也请更新。** 退出练习和房间，打开 **消息中心 → 检查更新 → 立即更新**，完成后重启练习客户端。组队前请全队更新。1.0.2 也可直接更新，1.0.1 及更早版本请下载上方完整包。
 
@@ -49,7 +51,7 @@ https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-re
 <details>
 <summary><strong>已经装过旧版，怎么更新？</strong></summary>
 
-1.0.3 同版补丁和上一版 1.0.2 可在 **消息中心** 里点 **检查更新 → 立即更新**。控制台会自动重启，练习客户端需要另行重启。1.0.1 及更早版本请下载顶部完整包，解压到新文件夹。
+1.0.3 和 1.0.2 可在 **消息中心** 里点 **检查更新 → 立即更新**。控制台会自动重启，标题和版本标识应显示 **v1.0.3.1**。请另行重启练习客户端。1.0.1 及更早版本请下载顶部完整包，解压到新文件夹。
 
 无需删除原有设置和龙诗进度。遇到问题可在控制台 **错误报告** 或游戏内 **最近错误** 查看错误码和处理建议，点 **复制错误报告** 后自行反馈。
 

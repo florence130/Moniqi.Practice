@@ -98,18 +98,34 @@ public sealed unsafe class UserActions : IUserActions
     private bool PeerOwnsButton(ActionType type, uint id) => type == ActionType.Action && PeerOwnsJob &&
         Multiplayer.MultiplayerManager.IsJobButton(id);
 
+    internal int AdjustCastMilliseconds(uint action, int native)
+    {
+        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.LastRun is not { Ended: false } ||
+            Plugin.Game.Player is not { Proxy: { ClassJob: 33 } } player ||
+            Plugin.ObjectTable.LocalPlayer?.EntityId != player.EntityId) return native;
+        var runtime = Plugin.Game.Mode == Game.SessionMode.Peer
+            ? Plugin.Multiplayer?.PeerCombatRuntime : DirectResponseResolver as Control.ClientCombatRuntime;
+        var model = Plugin.Game.PartyCombat?.ExistingPlayerModel(player) ?? runtime?.RoomPlayerModel;
+        return model?.LightspeedCastMilliseconds(player, action, native) ?? native;
+    }
+
     private byte DesiredPersonalHaste(uint owner)
     {
         if (Plugin.Game.LastRun is not { Ended: false } || !ModelOwnsJob ||
             Plugin.Game.Player is not { Dead: false, Proxy: { Exists: true, Level: 90 or 100 } proxy } player ||
             player.EntityId != owner) return 100;
-        return proxy.ClassJob switch
+        return OwnedPersonalHaste(player, proxy.ClassJob);
+    }
+
+    internal static byte OwnedPersonalHaste(SimObjects.SimPlayer player, uint job)
+    {
+        return job switch
         {
             23 => DesiredBardHaste(player),
             24 when player.FindStatus(157, player.GameObjectId) is { RemainingTime: > 0 } => 80,
             34 when player.FindStatus(1299, player.GameObjectId) is { RemainingTime: > 0 } => 87,
             41 when player.FindStatus(3669, player.GameObjectId) is { RemainingTime: > 0 } => 85,
-            25 when player.FindStatus(738) is { RemainingTime: > 0 } => 85,
+            25 when player.FindStatus(Combat.CombatDsrLeyLinesRules.HasteStatus, player.GameObjectId) is { RemainingTime: > 0 } => 85,
             _ => 100,
         };
     }

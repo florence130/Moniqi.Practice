@@ -119,6 +119,24 @@ public sealed partial class CombatDsrLeyLinesTests
         Assert.That(model.CompleteInput("one"), Is.True); Assert.That(Releases, Is.EqualTo(1));
         Assert.That(data.Action(3573u)!.CanTargetSelf, Is.False);
     }
+    [TestCase(90)] [TestCase(100)]
+    public void LocalHasteFollowsOnlyThePlayersOwnCircleOfPower(int level)
+    {
+        var model = Model(level == 90 ? CombatDsrLeyLinesRules.Profile90 : CombatDsrLeyLinesRules.Profile100, level, local: true);
+        byte Haste() => AnoMech.Core.UserActions.UserActions.OwnedPersonalHaste(game.Player!, 25);
+        Press(model, native: 51);
+        Assert.That(Haste(), Is.EqualTo(100));
+        Step(model, 1);
+        Assert.That(Haste(), Is.EqualTo(85));
+        caster.SetPosition(new Vector3(3.01f, 0, 0)); _ = Fire(model);
+        Assert.That(Has(737), Is.True);
+        Assert.That(Haste(), Is.EqualTo(100));
+        caster.SetPosition(Vector3.Zero); _ = Fire(model);
+        Assert.That(Haste(), Is.EqualTo(85));
+        Step(model, 20, singleFrame: true);
+        Assert.That(Haste(), Is.EqualTo(100));
+    }
+
     [Test] public void SourceApplicationWithoutReceiptDoesNotGrantOrHasteAndLateReceiptDoesNotRestartTimer()
     {
         var model = Model(); var baseline = Fire(model); Press(model, complete: false); Step(model, 1);

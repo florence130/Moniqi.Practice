@@ -210,6 +210,9 @@ internal static class ManualJobSequence
                 Chain(chain);
                 break;
             case "PLD":
+                Use(23);
+                Assert.That(boss.FindStatus(248, player.GameObjectId)?.RemainingTime, Is.InRange(12f, 15f));
+                Assert.That(player.FindStatus(248, player.GameObjectId), Is.Null);
                 Use(level == 90 ? 7383u : 36921u);
                 foreach (var (action, step) in new (uint, int)[] { (16459, 1), (25748, 2), (25749, 3), (25750, 0) })
                 {
@@ -222,6 +225,8 @@ internal static class ManualJobSequence
                     Assert.That(player.FindStatus(3019, player.GameObjectId), Is.Null);
                     if (action != 16459) Assert.That(model.SelectManualAction(action), Is.Null, $"Stale blade {action}");
                 }
+                Assert.That(hits.Any(h => h.ActionId == 23 && h.SourceEntityId == player.EntityId &&
+                    h.FormulaRevision == CombatPeriodicSettlement.DamageRevision && h.AppliedDelta > 0), Is.True);
                 var finished = hits.Count;
                 foreach (var id in new uint[] { 16459, 25748, 25749, 25750 })
                 {
@@ -270,20 +275,37 @@ internal static class ManualJobSequence
                 Chain(3617, 3623, 3632);
                 break;
             case "AST":
+                int Cast(uint action, int native = 1500) => model.LightspeedCastMilliseconds(player, action, native);
+                Assert.That(Cast(25871), Is.EqualTo(1500));
+                var normalRaise = model.ActionByKey("ASCEND")!.CastSeconds;
                 Use(3606);
                 Assert.That(player.FindStatus(841, player.GameObjectId), Is.Not.Null);
+                Assert.That(Cast(3596), Is.Zero, "Base Malefic button");
+                Assert.That(Cast(3594), Is.Zero, "Benefic");
+                Assert.That(Cast(3606), Is.EqualTo(1500), "Ability");
+                Assert.That(Cast(999999), Is.EqualTo(1500), "Unowned action");
+                var raise = model.ActionByKey("ASCEND")!;
+                Assert.That(raise.CastSeconds, Is.InRange(.1f, normalRaise - 1));
+                Assert.That(Cast(raise.ActionId, 8000), Is.EqualTo(Math.Round(raise.CastSeconds * 1000)));
+                Assert.That(Cast(raise.ActionId, 0), Is.Zero, "Native instant");
+                Assert.That(Cast(raise.ActionId, 4000), Is.EqualTo(4000), "No second reduction");
                 for (var i = 0; i < 2; i++)
                 {
                     var malefic = model.ActionByKey("FALL_MALEFIC")!;
                     Assert.That(malefic.CastSeconds, Is.Zero);
+                    Assert.That(Cast(malefic.ActionId), Is.Zero);
                     Use(malefic.ActionId);
                 }
                 advance(8);
                 Assert.That(player.FindStatus(841, player.GameObjectId), Is.Null);
+                Assert.That(Cast(25871), Is.EqualTo(1500));
                 Assert.That(model.ActionByKey("FALL_MALEFIC")!.CastSeconds, Is.Positive);
                 Use(3606, self: true);
                 Assert.That(model.SelectManualAction(3606), Is.Null);
                 Assert.That(model.ActionByKey("FALL_MALEFIC")!.CastSeconds, Is.Zero);
+                Assert.That(Cast(25871), Is.Zero);
+                player.RemoveStatus(841, player.GameObjectId);
+                Assert.That(Cast(25871), Is.EqualTo(1500), "Lost status before next model tick");
                 break;
             case "SCH":
                 Use(17215, self: true);

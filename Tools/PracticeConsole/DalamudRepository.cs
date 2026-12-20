@@ -38,17 +38,35 @@ namespace Moniqi.Desktop
                     root.Add(list);
                 }
                 list = RepositoryArray(list);
-                // A copied practice profile can contain a repository for the other loader.
-                // Only remove our own opposing index. Preserve all unrelated repositories.
+                // Soil merges ThirdRepoList on migration. Keep one enabled helper entry
+                // in the active list, including when switching a same-version package.
                 var opposite = repository == PublisherIndex ? SoilPublisherIndex : repository == SoilPublisherIndex ? PublisherIndex : null;
                 var entries = list.Elements();
-                // Soil merges old ThirdRepoList entries when it first reads a migrated profile.
                 if (release.IsSoilPackage && root.Element("ThirdRepoList") is XElement legacy && (string)legacy.Attribute("type") != "null")
                     entries = entries.Concat(RepositoryArray(legacy).Elements());
-                var stale = entries.Where(entry => opposite != null &&
-                    string.Equals(((string)entry.Element("Url"))?.Trim(), opposite, StringComparison.OrdinalIgnoreCase)).ToArray();
-                foreach (var entry in stale) entry.Remove();
-                if (list.Elements().Any(entry => (string)entry.Element("Url") == repository)) return stale.Length > 0;
+                bool changed = false, found = false;
+                foreach (var entry in entries.ToArray())
+                {
+                    var url = entry.Element("Url");
+                    var value = ((string)url)?.Trim();
+                    bool ours = string.Equals(value, repository, StringComparison.OrdinalIgnoreCase);
+                    if (!ours && (opposite == null || !string.Equals(value, opposite, StringComparison.OrdinalIgnoreCase))) continue;
+                    if (!ours || found || entry.Parent != list)
+                    {
+                        entry.Remove();
+                        changed = true;
+                        continue;
+                    }
+                    found = true;
+                    if (url.Value != repository) { url.Value = repository; changed = true; }
+                    var enabled = entry.Element("IsEnabled");
+                    if ((string)enabled == "true" && (string)enabled.Attribute("type") == "boolean") continue;
+                    var flag = new XElement("IsEnabled", new XAttribute("type", "boolean"), "true");
+                    if (enabled == null) entry.Add(flag);
+                    else enabled.ReplaceWith(flag);
+                    changed = true;
+                }
+                if (found) return changed;
                 list.Add(new XElement("item", new XAttribute("type", "object"),
                     new XElement("Url", repository), new XElement("IsEnabled", new XAttribute("type", "boolean"), "true")));
                 return true;
@@ -68,7 +86,7 @@ namespace Moniqi.Desktop
 
         internal static bool Edit(string path, bool write, Func<XElement, bool> change)
         {
-            // Keep numeric values, JSON types and unknown settings intact when editing the dedicated profile.
+            // Keep numeric values, JSON types and unknown settings intact when editing a profile.
             using (var file = File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete) : null)
             {
                 var root = new XElement("root", new XAttribute("type", "object"));

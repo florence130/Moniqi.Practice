@@ -22,8 +22,51 @@ namespace Moniqi.Desktop
         private static CnClientRelease.SoilBuild Soil => CnClientRelease.Current.Soil
             ?? throw new InvalidDataException("此版本尚未适配橙月，请更新塔塔露帮手。");
 
-        private static string SoilLauncher(string root) =>
-            Path.Combine(root, "moniqi-launcher", "soil", SoilLauncherVersion, "current", "XIVLauncherCN.exe");
+        private static string NativeSoilProfile =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncherCN");
+        private static string ManagedSoilProfile => Path.Combine(DataPath, "PracticeClient-Soil");
+        internal bool UsesNativeSoilProfile => IsSoil && string.Equals(profile, NativeSoilProfile, StringComparison.OrdinalIgnoreCase);
+
+        // Both launchers can use XIVLauncherCN. A V3 config or installedPlugins alone
+        // is not evidence of Soil. Probe without creating a profile or copying plugins.
+        internal static string SelectSoilProfile(string local, string fallback)
+        {
+            try
+            {
+                var config = Path.Combine(local, "launcherConfig.json");
+                if (!File.Exists(config))
+                    return !File.Exists(Path.Combine(local, "launcherConfigV3.json")) &&
+                        File.Exists(Path.Combine(local, "dalamudConfig.json")) &&
+                        Matches(Path.Combine(SoilFramework(local), "Dalamud.dll"), Soil.DalamudSha256) ? local : fallback;
+                bool soil = false;
+                DalamudRepository.Edit(config, false, root => {
+                    soil = (string)root.Element("SchemaVersion") == "4" &&
+                        (string)root.Element("SchemaVersion")?.Attribute("type") == "number" &&
+                        (string)root.Element("Game")?.Attribute("type") == "object" &&
+                        (string)root.Element("Dalamud")?.Attribute("type") == "object";
+                    return false;
+                });
+                return soil ? local : fallback;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                ex is System.Xml.XmlException || ex is InvalidDataException) { return fallback; }
+        }
+
+        // Keep helper downloads and the portable runtime out of the user's normal launcher.
+        private static string SoilSupportRoot(string root) =>
+            string.Equals(root, NativeSoilProfile, StringComparison.OrdinalIgnoreCase) ? ManagedSoilProfile : root;
+
+        private static string InstalledSoilLauncher => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "XIVLauncherCN", "current", "XIVLauncherCN.exe");
+
+        private static bool FindSoilLauncher(string root, out string path)
+        {
+            var support = SoilSupportRoot(root);
+            path = InstalledSoilLauncher;
+            if (support != root && SoilLauncherReady(path)) return true;
+            path = Path.Combine(support, "moniqi-launcher", "soil", SoilLauncherVersion, "current", "XIVLauncherCN.exe");
+            return SoilLauncherReady(path);
+        }
         private static string SoilFramework(string root) => Path.Combine(root, "addon", "Hooks", Soil.Release);
         private static bool SupportsSoil(ReleaseInfo selected) => selected != null && !selected.IsLegacy && selected.IsSoilPackage &&
             selected.soilRelease == Soil.Release &&
@@ -32,7 +75,8 @@ namespace Moniqi.Desktop
         private static bool SoilLauncherReady(string path)
         {
             var current = Path.GetDirectoryName(path);
-            return File.Exists(Path.Combine(Path.GetDirectoryName(current), ".portable")) &&
+            return (string.Equals(path, InstalledSoilLauncher, StringComparison.OrdinalIgnoreCase) ||
+                File.Exists(Path.Combine(Path.GetDirectoryName(current), ".portable"))) &&
                 Matches(Path.Combine(Path.GetDirectoryName(current), "Update.exe"), "865A3BC1610659E0F2DA4C5EC47B9603F6FC0B3FFFD42165A5FA2C6FB35F442B") &&
                 Matches(Path.Combine(current, "sq.version"), "34B35916FAE40A23B038046341A2B61FD256E56B27B7F561DD177B3622832BA5") &&
                 Matches(Path.Combine(current, "XIVLauncherCN.deps.json"), "35B7748EE0EBCA83A2BB22A345A74AFAAD03C08CD3A8C392ABBFE1B53537458F") &&
@@ -92,11 +136,12 @@ namespace Moniqi.Desktop
                     if (!SoilFrameworkReady(temp)) throw new IOException("橙月卫月组件校验失败。");
                 });
             }
-            await EnsureDotNetRuntime(progress, requirePortable: false).ConfigureAwait(false);
-            if (SoilLauncherReady(LauncherPath)) return;
+            var support = RuntimeProfile == profile ? this : new EnvironmentInstaller(RuntimeProfile, cache, bundle, release, channel);
+            await support.EnsureDotNetRuntime(progress, requirePortable: false).ConfigureAwait(false);
+            if (FindSoilLauncher(profile, out var launcher)) return;
             var (package, full) = await ResolveSoilLauncher(progress).ConfigureAwait(false);
             progress.Report("正在解压并校验橙月启动器…");
-            Stage(Path.GetDirectoryName(Path.GetDirectoryName(LauncherPath)), temp => {
+            support.Stage(Path.GetDirectoryName(Path.GetDirectoryName(launcher)), temp => {
                 if (full) ExtractLauncherFullPackage(package, temp);
                 else ExtractZipSafely(package, temp, overwrite: false);
                 if (!SoilLauncherReady(Path.Combine(temp, "current", "XIVLauncherCN.exe")))
@@ -214,9 +259,9 @@ namespace Moniqi.Desktop
         private static ProcessStartInfo SoilStartInfo(string root, ReleaseInfo selected, string game)
         {
             if (!SupportsSoil(selected)) throw new InvalidDataException("此练习包尚未适配橙月。");
+            if (!FindSoilLauncher(root, out var launcher)) throw new IOException("橙月启动器已变化，请重新检查更新。");
             EnsureSoilConfig(root, game);
             DalamudRepository.Configure(root, selected, true);
-            var launcher = SoilLauncher(root);
             var start = new ProcessStartInfo(launcher) {
                 UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcher),
                 Arguments = "--roamingPath \"" + Path.GetFullPath(root) + "\""
@@ -224,7 +269,8 @@ namespace Moniqi.Desktop
             start.EnvironmentVariables.Remove("XL_NOAUTOUPDATE");
             start.EnvironmentVariables.Remove("DALAMUD_RUNTIME");
             var version = RequiredRuntimeVersion(selected);
-            var runtime = PortableRuntimeReady(root, version) ? Path.GetFullPath(Path.Combine(root, "runtime")) : SystemDesktopRuntime10Root(version);
+            var support = SoilSupportRoot(root);
+            var runtime = PortableRuntimeReady(support, version) ? Path.GetFullPath(Path.Combine(support, "runtime")) : SystemDesktopRuntime10Root(version);
             if (string.IsNullOrEmpty(runtime)) throw new IOException("橙月缺少 x64 .NET 10 桌面运行时。");
             start.EnvironmentVariables["DOTNET_ROOT"] = start.EnvironmentVariables["DOTNET_ROOT_X64"] = runtime;
             return start;

@@ -77,6 +77,7 @@ public sealed partial class CombatJobModelBridgeTests
             Assert.That(rolls,Is.EqualTo(count*2));
             var packet=observed.Emitted.Single(e=>e.ActionId==pet);
             Assert.That(packet.SourceSequence,Is.Zero);
+            Assert.That(packet.Targets!.SelectMany(t=>t.Effects!).Any(e=>e.Type==0x1B),Is.False);
             Assert.That(packet.Targets!.SelectMany(t=>t.Effects!).Where(e=>e.Type==3).Select(e=>e.Param0),Is.EqualTo(new byte[]{0,0x60}));
             var hits=BunshinHits().Where(r=>r.ActionId==pet).ToArray();
             Assert.That(hits.Select(r=>r.TargetEntityId),Is.EqualTo(new[]{target.EntityId,second.EntityId}));
@@ -122,7 +123,28 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(rolls,Is.EqualTo(!denyAll?1:0));
         Assert.That(BunshinHits(),Has.Length.EqualTo(rolls));
         Assert.That(model.DeniedDamageTargets,Is.EqualTo(denyAll?2:1));
+        Assert.That(observed.Emitted.Single(e=>e.ActionId==17419).Targets!.SelectMany(t=>t.Effects!).Any(e=>e.Type==0x1B),Is.False);
         if(!denyAll)Assert.That(BunshinHits().Single().TargetEntityId,Is.EqualTo(second.EntityId));
+    }
+
+    [TestCase(90)] [TestCase(100)]
+    public void BunshinShadowCannotReplaceThePlayersLastComboAction(int level)
+    {
+        var observed = new ObserveTransport(transport);
+        var model = BunshinBridge(observed, () => new(0,0,1), level);
+        ushort sequence = 180;
+        foreach (var (key, action) in new[] { ("SPINNING_EDGE", 2240u), ("GUST_SLASH", 2242u), ("AEOLIAN_EDGE", 2255u) })
+        {
+            observed.Emitted.Clear();
+            Assert.That(model.Press(key, key, [target], nativeSequence: ++sequence), Is.True);
+            model.Advance(3);
+            Assert.That(model.Faulted, Is.False, model.Failure);
+            Assert.That(observed.Emitted.Select(e => e.SourceSequence), Is.EqualTo(new ushort[] { sequence, 0 }));
+            var markers = observed.Emitted.SelectMany(e => e.Targets!).SelectMany(t => t.Effects!).Where(e => e.Type == 0x1B);
+            Assert.That(markers, Is.EqualTo(new[] { ActionEffectEntry.ActionMarker(action, action != 2240) }), key);
+        }
+        Assert.That(BunshinHits(), Has.Length.EqualTo(3));
+        Assert.That(model.Resource("BUNSHIN"), Is.EqualTo(2));
     }
 
     [TestCase(90)] [TestCase(100)]

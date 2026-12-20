@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Moniqi.Desktop
 {
@@ -15,6 +16,60 @@ namespace Moniqi.Desktop
         {
             if ((Directory.Exists(path) || File.Exists(path)) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException("旧插件或设置目录是链接，请检查练习配置后再更新。");
+        }
+
+        private IEnumerable<string> OlderSoilPlugins()
+        {
+            if (!IsSoil) yield break;
+            var root = Path.Combine(profile, "installedPlugins", "tataruhelper");
+            if (!Directory.Exists(root)) yield break;
+            RequireOrdinaryPath(Path.GetDirectoryName(root));
+            RequireOrdinaryPath(root);
+            var current = Version.Parse(release.version);
+            foreach (var dir in Directory.GetDirectories(root))
+            {
+                if (!Version.TryParse(Path.GetFileName(dir), out var version) || version >= current) continue;
+                RequireOrdinaryPath(dir);
+                var manifest = Path.Combine(dir, "tataruhelper.json");
+                if (!File.Exists(manifest) || !File.Exists(Path.Combine(dir, "tataruhelper.dll"))) continue;
+                RequireOrdinaryPath(manifest);
+                bool ours = false;
+                DalamudRepository.Edit(manifest, false, document => {
+                    ours = (string)document.Element("InternalName") == "tataruhelper" &&
+                        (string)document.Element("AssemblyVersion") == version.ToString();
+                    return false;
+                });
+                if (ours) yield return dir;
+            }
+        }
+
+        // An existing Soil profile can contain a manual installation. Keep old builds
+        // intact outside discovery instead of writing a new DLL under an old manifest.
+        private Action RetirePreviousPlugins()
+        {
+            var older = OlderSoilPlugins().ToArray();
+            var undo = new Stack<Action>();
+            void Restore() { while (undo.Count > 0) undo.Pop()(); }
+            try
+            {
+                var legacy = RetireLegacyPlugin();
+                if (legacy != null) undo.Push(legacy);
+                foreach (var dir in older)
+                {
+                    var work = Path.Combine(profile, "moniqi-install");
+                    RequireOrdinaryPath(work);
+                    Directory.CreateDirectory(work);
+                    var archived = Child(work, "tataruhelper-" + Path.GetFileName(dir) + "-" + Guid.NewGuid().ToString("N"));
+                    MoveDirectory(dir, archived);
+                    undo.Push(() => MoveDirectory(archived, dir));
+                }
+                return Restore;
+            }
+            catch
+            {
+                Restore();
+                throw;
+            }
         }
 
         // Stage invokes this only after verifying the entire replacement. Keep the old tree

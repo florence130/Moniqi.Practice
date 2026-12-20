@@ -56,7 +56,7 @@ namespace Moniqi.Desktop
         internal static string PackageTag(ReleaseInfo offer)
         {
             if (offer == null) return null;
-            var tag = "v" + offer.version;
+            var tag = offer.version == "1.0.3.1" ? "v1.0.3.0" : "v" + offer.version;
             var prefix = Releases + "download/" + tag + "/";
             return ValidTag(tag) && (offer.pluginUrl == prefix + offer.ArchiveName ||
                 offer.consoleZipUrl == prefix + "Moniqi-Practice-Windows.zip") ? tag : null;

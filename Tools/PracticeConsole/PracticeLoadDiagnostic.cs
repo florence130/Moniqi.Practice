@@ -7,6 +7,13 @@ namespace Moniqi.Desktop
 {
     internal static class PracticeLoadDiagnostic
     {
+        internal static string Explain(string reason)
+        {
+            const string legacy = "当前卫月的 Dalamud.dll 与塔塔露帮手验证的文件不匹配";
+            if (reason == null || !reason.Contains(legacy)) return reason;
+            return "检测到旧版塔塔露帮手的报错。请在控制台选择实际使用的蓝月或橙月，检查更新并重启游戏。手动安装时请仅启用对应的帮手仓库，重新安装插件。";
+        }
+
         // The profile's timestamped history is independent of the process and control handshakes.
         internal static string Read(string profile)
         {
@@ -61,7 +68,7 @@ namespace Moniqi.Desktop
                     if (end < 0) continue;
                     var reason = line.Substring(end + "Exception: ".Length).Trim();
                     if (reason.Length == 0) continue;
-                    reason = AnoMech.Cn.CnClientRelease.DescribeCompatibilityFailure(reason);
+                    reason = Explain(AnoMech.Cn.CnClientRelease.DescribeCompatibilityFailure(reason));
                     detail = reason.Length <= 160 ? reason : reason.Substring(0, 160) + "…";
                     detailTime = failure;
                 }

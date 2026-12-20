@@ -1428,6 +1428,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
                 owned.SynchronizeVisibleJobState(source, job, state, nativeData, enemies, friendlyEffects, hiddenResources, hiddenDebuffs);
             else
                 mirror.SynchronizeJobState(source, job, SanitizeJobState(state, hiddenResources, hiddenDebuffs), nativeData, enemies, friendlyEffects);
+            if (localPlayer && job == "AST" && ManualTargeting) SynchronizeLightspeed();
             if (CanPresentJobGauge && transport is OwnedWorldCombatTransport)
                 Natives.UserActions.PresentJobGauge(this);
             SynchronizeMnkFeintGrant();

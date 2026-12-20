@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType>
-    <Version>1.0.3</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
-    <PreviousConsoleVersion>1.0.2.0</PreviousConsoleVersion>
+    <Version>1.0.3.1</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
+    <PreviousConsoleVersion>1.0.3.0</PreviousConsoleVersion>
     <Product>塔塔露帮手</Product><AssemblyTitle>塔塔露帮手</AssemblyTitle>
     <Description>塔塔露帮手 · 最终幻想14国服绝境战本地模拟与实战练习控制台</Description>
     <ApplicationIcon>TataruHelper.ico</ApplicationIcon>
     <LangVersion>latest</LangVersion><DebugType>none</DebugType><GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <InformationalVersion>$([System.DateTimeOffset]::Now.ToString('yyyy-MM-dd HH:mm:ss zzz'))</InformationalVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

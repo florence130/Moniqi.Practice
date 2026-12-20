@@ -36,6 +36,18 @@ public sealed class CnBuildBindingTests
     }
 
     [Test]
+    public void SameAssemblyVersionDoesNotAuthorizeAnotherFrameworkFile()
+    {
+        var target = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud").Version!;
+        var isSoil = target.ToString() == Build.Soil!.DalamudVersion;
+        var structs = isSoil ? Build.Soil.FfcsSha256 : Build.FfcsSha256;
+        var failure = Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+            Build.ExecutableSha256, structs, new string('0', 64), target, new Version(7, 58, 1, 9792)));
+        Assert.That(failure!.Message, Does.Contain($"已加载 Dalamud {target}").And.Contain("文件校验")
+            .And.Contain(isSoil ? Build.Soil.Release : "蓝月"));
+    }
+
+    [Test]
     public void RejectsAPluginBuiltForTheOtherLoader()
     {
         var target = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud").Version!;
