@@ -40,7 +40,10 @@ public interface ITetherEnd
 
 // What dynamic ends need to look up: the party (proximity queries) and the
 // channeling id (to skip members already holding a parallel tether of the same id).
-public readonly record struct TetherContext(CharacterFind<SimCharacter> Party, ushort TetherId, Rng Rng);
+public readonly record struct TetherContext(CharacterFind<SimCharacter> Party, ushort TetherId, Rng Rng)
+{
+    internal Func<SimCharacter, ushort, bool>? ReceivesPassableTether { get; init; }
+}
 
 // Internal — scenarios express a fixed end by passing the SimCharacter directly
 // (see the SimWorld.Tether overloads); this is just the ITetherEnd wrapper.
@@ -111,7 +114,9 @@ public sealed class PassableEnd : DynamicEnd
         foreach (var c in ctx.Party.InsideRect(placement, halfWidth, len))
         {
             if (ReferenceEquals(c, holder)) continue;
-            if (c.HasTetherInSlot0(ctx.TetherId)) continue;
+            // An enemy-to-player beam only writes the enemy's visual slot.
+            // Its receiver already holds a line even when their own slot is empty.
+            if (c.HasTetherInSlot0(ctx.TetherId) || ctx.ReceivesPassableTether?.Invoke(c, ctx.TetherId) == true) continue;
             var ddx = c.Position.X - holderPos.X;
             var ddz = c.Position.Z - holderPos.Z;
             if (ddx * fwdX + ddz * fwdZ < MinInterceptForward) continue;  // stacked on holder → not intercepting

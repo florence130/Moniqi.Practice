@@ -16,6 +16,7 @@ using AnoMech.Core.UserActions;
 using AnoMech.Network;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using AnoMech.Scenarios;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Multiplayer;
 
@@ -85,7 +86,7 @@ public sealed partial class MultiplayerManager
             if (IsHost && SessionCode == null && Embedded.IsRunning)
             {
                 LeaveSessionInternal(notifyOthers: false);
-                ConnectionError = failure?.Message ?? "本机房间连接已中断。";
+                ConnectionError = PracticeFault.Host.WithDetail("本机房间连接已中断，请重新创建房间。");
                 LobbyChanged?.Invoke();
                 return;
             }
@@ -93,7 +94,7 @@ public sealed partial class MultiplayerManager
             if (failure != null)
             {
                 DiagnosticLog.Warn($"[Multiplayer] Disconnected: {failure.Message}");
-                ConnectionError = failure.Message;
+                ConnectionError = directRoomGuest || Embedded.IsRunning ? PracticeFault.Disconnect.Message : failure.Message;
             }
             else
             {

@@ -281,8 +281,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         if(condition=="cancelled")spear.CancelCast(CastCancelReason.Interrupted);
         if(condition=="raidwide")
         {
-            var charibert=game.World.Children.OfType<SimEnemy>().Single(e=>e.BNpcBaseId==DragonsongConstants.BNpcBaseId.SerCharibert);
-            charibert.CancelCast(CastCancelReason.Interrupted);
+            // The original caster leaves at 41.6s. Inject the independent
+            // raidwide on a live helper without cancelling the observed spear.
+            var charibert=game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerCharibert,
+                Level: 90, Targetable: false))!;
+            fake.Frame(.01f, game.Tick);
             charibert.Cast(new EnemyAction(25316){Cast=new(){CastSecondsOverride=5},Effects=[]});
             Assert.That(DragonsongFight.Of(game.World)!.ObservesRaidwide(game.World,8),Is.True);
         }

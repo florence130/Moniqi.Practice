@@ -20,7 +20,7 @@ public sealed class DragonsongP6WyrmsbreathScenario : DragonsongP6ScenarioBase
         At(26.5f, () => DragonsongZone.Talk(world, hraesvelgr, BattleTalkLine.ShivaVow, BNpcNameId.Hraesvelgr));
         Wyrmsbreath(Tethers1At, Wyrmsbreath1CastAt, Breaths1At, state.Tethers1, state.Glow1, second: false);
         At(VowApplyAt, ApplyVow);
-        AkhAfah(AkhAfah1CastAt, AkhAfah1At);
+        AkhAfah(AkhAfah1CastAt, AkhAfah1At, state.FirstDarkAfah);
         HallowedWings(Wings1CastAt, Wings1At, state.Wings1Left, state.Wings1Far, second: false);
         var lane = new Vector3(11f * state.CauterizeLane, 0, 34f * state.CauterizeFrom);
         // He flies up, shows again at the lane's end, dives, and shows again at home.
@@ -30,7 +30,6 @@ public sealed class DragonsongP6WyrmsbreathScenario : DragonsongP6ScenarioBase
         At(CauterizeNCastAt, () => nidhogg?.Cast(Actions.CauterizeNidhoggP6));
         Unseen(CauterizeNCastAt + CauterizeLands, () => nidhogg);
         ShownAt(CauterizeNCastAt + CauterizeLands + NidhoggHomeAfterDive, () => nidhogg, new Placement(Nidhogg, Facing(90f)));
-        At(PassAt[0], PassVow);
         At(PassAt[0] + 1.5f, () => { });
     }
 }

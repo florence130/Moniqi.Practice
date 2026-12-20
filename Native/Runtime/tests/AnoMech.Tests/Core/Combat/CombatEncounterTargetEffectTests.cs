@@ -37,6 +37,72 @@ public sealed partial class CombatJobModelBridgeTests
         return grant;
     }
 
+    private CombatEncounterTargetGrant DamageDownGrant(SimCharacter holder, SimCharacter caster)
+    {
+        var status = holder.AddStatus(3166, 180f, 1, true, caster.GameObjectId)!;
+        return new CombatEncounterTargetGrant(game.World, holder, status);
+    }
+
+    [TestCase(false, false, false)]
+    [TestCase(true, false, false)]
+    [TestCase(true, true, false)]
+    [TestCase(true, false, true)]
+    public void EncounterDamageDownIsFrozenOnceForItsSourceAndMatchesThePacket(bool selected, bool twoOrbs, bool otherMember)
+    {
+        SimCharacter holder = otherMember ? game.World.Party.AllMembers().OfType<SimPartyNpc>().First() : game.Player!;
+        var first = DamageDownGrant(holder, enemy);
+        var grants = new List<CombatEncounterTargetGrant> { first };
+        if (twoOrbs)
+            grants.Add(DamageDownGrant(holder, game.World.Children.OfType<SimEnemy>().First(e => e != enemy && e.IsAlive())));
+        transport.EncounterTargetEffectPolicy = actor => ReferenceEquals(actor, holder) ? grants : [];
+        var model = EncounterBridge(selected: selected);
+        var before = enemy.Health;
+        Assert.That(model.Press("TRUE_THRUST", "penalty", [target], deferNative: true, nativeSequence: 405), Is.True);
+        fake.Frame(.1f, game.Tick);
+        foreach (var grant in grants) grant.Status.Despawn();
+        model.Advance(2);
+        Assert.That(model.CompleteInput("penalty"), Is.True, model.Failure);
+        var receipt = results.Single(r => r.FormulaRevision == CombatHitSettlement.Revision);
+        var applies = selected && !otherMember;
+        var expected = (uint)decimal.Floor(receipt.CalculationSteps!["baseAmount"] * (applies ? .50m : 1));
+        var effect = fake.BattleCharas.ActionEffects.Single(e => e.Effect.SourceSequence == 405).Effect.Targets!.Single().Effects!.Single(e => e.Type == 3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Faulted, Is.False, model.Failure);
+            Assert.That(receipt.NominalAmount, Is.EqualTo(expected));
+            Assert.That(receipt.AppliedDelta, Is.EqualTo(expected));
+            Assert.That(before - enemy.Health, Is.EqualTo(expected));
+            Assert.That((uint)effect.Value | (uint)effect.Param3 << 16, Is.EqualTo(expected));
+            Assert.That(receipt.CalculationSteps.Count(p => p.Key.EndsWith(CombatEncounterTargetGrant.DamageDownFactor)), Is.EqualTo(applies ? 1 : 0));
+        });
+    }
+
+    [Test]
+    public void EncounterDamageDownNeverChangesAnAlreadySnapshottedAttack()
+    {
+        transport.EncounterTargetEffectPolicy = _ => [];
+        var model = EncounterBridge();
+        Assert.That(model.Press("TRUE_THRUST", "before-cross", [target], deferNative: true, nativeSequence: 406), Is.True);
+        fake.Frame(.1f, game.Tick);
+        var grant = DamageDownGrant(game.Player!, enemy);
+        transport.EncounterTargetEffectPolicy = actor => ReferenceEquals(actor, game.Player) ? [grant] : [];
+        model.Advance(2);
+        Assert.That(model.CompleteInput("before-cross"), Is.True, model.Failure);
+        var receipt = results.Single(r => r.FormulaRevision == CombatHitSettlement.Revision);
+        Assert.That(receipt.CalculationSteps!.Any(p => p.Key.EndsWith(CombatEncounterTargetGrant.DamageDownFactor)), Is.False);
+    }
+
+    [Test]
+    public void EncounterDamageDownNeedsAnActualTimedGrantOnThePartyMember()
+    {
+        Assert.Throws<InvalidOperationException>(() => new CombatEncounterTargetGrant(game.World, enemy,
+            enemy.AddStatus(3166, 180f, sourceObject: enemy.GameObjectId)!));
+        Assert.Throws<InvalidOperationException>(() => new CombatEncounterTargetGrant(game.World, game.Player!,
+            game.Player!.AddStatus(3166, sourceObject: enemy.GameObjectId)!));
+        Assert.Throws<InvalidOperationException>(() => new CombatEncounterTargetGrant(game.World, game.Player!,
+            game.Player!.AddStatus(2733)!));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void EncounterTargetDamageUsesOneFrozenFactorAndMatchesPacketReceiptAndHealth(bool selected)

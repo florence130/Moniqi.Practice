@@ -141,7 +141,7 @@ public class DragonsongJobMechanicFacingTests
         Assert.That(recorder, Is.Not.Null);
         float Facing(int kind) => recorder!.Events.Single(e => e.Action.ActionId == DragonsongActions.DarkJumps[kind].ActionId).Origin.Rotation;
         Assert.That(Facing(0), Is.EqualTo(.6f).Within(.001f));
-        Assert.That(Facing(1), Is.EqualTo(owned && !manual ? MathF.PI / 2 : 0).Within(.001f));
-        Assert.That(Facing(2), Is.EqualTo(owned && !disabled ? MathF.PI / 2 : 0).Within(.001f));
+        Assert.That(Facing(1), Is.EqualTo(owned && !manual ? -MathF.PI / 2 : 0).Within(.001f));
+        Assert.That(Facing(2), Is.EqualTo(owned && !disabled ? -MathF.PI / 2 : 0).Within(.001f));
     }
 }

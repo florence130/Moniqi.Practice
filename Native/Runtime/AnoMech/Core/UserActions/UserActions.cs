@@ -182,16 +182,16 @@ public sealed unsafe class UserActions : IUserActions
             !ReferenceEquals(Plugin.Game.PartyCombat?.ExistingPlayerModel(player), model)) return;
         var (returnPet, hasOwnedSummon) = SourceJobGaugeMirror.SummonerState(model, job.JobId, ownsSummons: true);
         PresentOwnedJob(model.SourceActor.EntityId, job.JobId, model.Snapshot, model.LocalGaugeProfile, returnPet, hasOwnedSummon,
-            () => model.Actions());
+            () => model.Actions(), scholarPet: model.LocalScholarPet);
     }
 
     // The owner supplies a local or replayed snapshot. The same mirror writes the gauge, haste and charge timers.
     private void PresentOwnedJob(uint owner, uint job, System.Text.Json.JsonElement snapshot, string? profile,
         byte? returnPet, bool hasOwnedSummon, Func<IReadOnlyList<Combat.CombatJobModelAction>>? buttons,
-        string? dragoon90Profile = null, bool samuraiFollowUps = false)
+        string? dragoon90Profile = null, bool samuraiFollowUps = false, Combat.CombatSummonView? scholarPet = null)
     {
         if (SourceJobGaugeMirror.TryApply(owner, job, snapshot, out var reason, dragoon90Profile, samuraiFollowUps,
-            returnPet, profile, hasOwnedSummon))
+            returnPet, profile, hasOwnedSummon, scholarPet))
         {
             gaugeIssue = null;
             SyncPersonalHaste(owner);

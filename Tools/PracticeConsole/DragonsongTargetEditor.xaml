@@ -1,0 +1,28 @@
+<UserControl x:Class="Moniqi.Desktop.DragonsongTargetEditor"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ FontSize="12" UseLayoutRounding="True">
+ <Expander x:Name="Panel" Header="龙诗点名 · 全部随机" Expanded="PanelExpanded">
+  <StackPanel>
+   <Grid>
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="0.84*"/>
+     <ColumnDefinition Width="8"/>
+     <ColumnDefinition Width="1.16*"/>
+    </Grid.ColumnDefinitions>
+    <ComboBox x:Name="Stage" AutomationProperties.Name="点名阶段" SelectionChanged="StageChanged"/>
+    <ComboBox x:Name="Mechanic" Grid.Column="2" AutomationProperties.Name="点名机制" SelectionChanged="MechanicChanged"/>
+   </Grid>
+   <TextBlock x:Name="Hint" Foreground="{DynamicResource InkSecondary}" TextWrapping="Wrap" Margin="1,8,1,5"/>
+   <UniformGrid x:Name="Cells" Columns="2" Margin="-4,0,-4,2"/>
+   <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="1,4,1,7"/>
+   <UniformGrid Columns="3" Margin="-2,0">
+    <Button x:Name="ClearRow" Click="ClearClicked" Margin="2,0" Padding="2,5" Content="重置机制"/>
+    <Button x:Name="ClearStage" Click="ClearClicked" Margin="2,0" Padding="2,5" Content="重置阶段"/>
+    <Button x:Name="ClearAll" Click="ClearClicked" Margin="2,0" Padding="2,5" Content="全部随机"/>
+   </UniformGrid>
+   <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="1,8,1,0" FontSize="11.5"
+    Text="下次开局或重开时生效。未指定的席位按种子补齐，换点名会保留已指定项。诱导和踩塔只调整分工，手动时仍需自行走位。"/>
+  </StackPanel>
+ </Expander>
+</UserControl>

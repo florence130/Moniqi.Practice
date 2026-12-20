@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Threading.Tasks;
 using AnoMech.Core;
 using AnoMech.Relay;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Multiplayer;
 
@@ -15,13 +16,18 @@ public sealed class EmbeddedRelay : IDisposable
     internal EmbeddedRelay(IRelayLog log) => this.log = log;
     public bool IsRunning => server?.IsRunning == true;
     public int Port => server?.LocalEndPoint?.Port ?? 0;
-    public string LocalUrl => $"ws://127.0.0.1:{Port}";
+    public string LocalUrl => server?.LocalEndPoint?.AddressFamily == AddressFamily.InterNetworkV6
+        ? $"ws://[::1]:{Port}" : $"ws://127.0.0.1:{Port}";
 
-    public string? Start(int port)
+    public string? Start(int port) => Start(port, null);
+
+    internal string? Start(int port, IPAddress? roomIPv6)
     {
         if (IsRunning) return null;
         if (port is < 1 or > 65535) return "端口范围为 1 至 65535。";
-        var next = new RelayServer(new RelayOptions { BindAddress = IPAddress.Any, Port = port,
+        if (roomIPv6 != null && !Socket.OSSupportsIPv6) return PracticeFault.Address6.WithDetail("此电脑没有启用 IPv6，请启用后重试或改用 IPv4。");
+        var next = new RelayServer(new RelayOptions { BindAddress = roomIPv6 == null ? IPAddress.Any : IPAddress.IPv6Any,
+            RoomIPv6Address = roomIPv6, Port = port,
             MaxTotalSessions = 1, LocalHostOnly = true }, log);
         try
         {
@@ -33,7 +39,7 @@ public sealed class EmbeddedRelay : IDisposable
         catch (SocketException e)
         {
             _ = next.DisposeAsync();
-            return $"无法在端口 {port} 创建房间（{e.SocketErrorCode}）。可更换端口后重试。";
+            return PracticeFault.Listen.WithDetail($"无法在端口 {port} 创建房间（{e.SocketErrorCode}）。可更换端口后重试。");
         }
     }
 

@@ -17,7 +17,9 @@ public sealed class DragonsongP3DiveFromGraceSettingsWindow
         if (!SettingsGrid.Begin("##dsrp3dive")) return;
         SettingsGrid.FightOnlyNote();
 
-        Tristate("Wheels:", "##dsrp3wheel", "Lashing first (in)", "Gnashing first (out)", Overrides.LashFirst, v => Overrides.LashFirst = v);
+        Tristate("First combo:", "##dsrp3wheel", "Lash (in/out)", "Gnash (out/in)", Overrides.LashFirst, v => Overrides.LashFirst = v);
+        Tristate("Second combo:", "##dsrp3wheel2", "Lash (in/out)", "Gnash (out/in)", Overrides.SecondLashFirst, v => Overrides.SecondLashFirst = v,
+            Overrides.LashFirst == null ? "Auto" : "Same as first");
         Tristate("Second in line:", "##dsrp3second", "Arrows", "High Jumps", Overrides.SecondArrows, v => { Overrides.SecondArrows = v; Overrides.ArrowGroups = null; });
 
         SettingsGrid.Row("Arrow groups:");
@@ -45,10 +47,10 @@ public sealed class DragonsongP3DiveFromGraceSettingsWindow
         SettingsGrid.End();
     }
 
-    private static void Tristate(string label, string id, string yes, string no, bool? value, System.Action<bool?> set)
+    private static void Tristate(string label, string id, string yes, string no, bool? value, System.Action<bool?> set, string auto = "Auto")
     {
         SettingsGrid.Row(label);
-        if (ImGui.RadioButton("Auto" + id, value == null)) set(null);
+        if (ImGui.RadioButton(auto + id, value == null)) set(null);
         ImGui.SameLine();
         if (ImGui.RadioButton(yes + id, value == true)) set(true);
         ImGui.SameLine();
@@ -61,6 +63,7 @@ public sealed class DragonsongP3DiveFromGraceSettingsWindow
         Overrides.ArrowGroups = null;
         Overrides.SecondArrows = null;
         Overrides.LashFirst = null;
+        Overrides.SecondLashFirst = null;
         Overrides.FourTowerCounts = null;
         Overrides.DrachenlanceCardinal = null;
         Overrides.TetheringDrake = null;

@@ -14,6 +14,7 @@ public sealed record EnemyAction(uint ActionId)
     // The original player source owns application timing; completing its displayed cast must not add the enemy release gap.
     internal bool CompleteSourceCastAtBarEnd { get; init; }
     internal Action<AnoMech.Core.Game.ActionReleased>? OnNativeRelease { get; init; }
+    internal Action<SimWorld, SimCharacter, SimCharacter, SimStatus>? OnImpactStatusConfirmed { get; init; }
     internal ushort PlayerSourceSequence { get; init; }
     internal Func<bool>? CanRelease { get; init; }
     internal bool AllowCasterWalk { get; init; }
@@ -50,6 +51,9 @@ public sealed record CastSpec
     public float AnimationLock { get; init; } = 0.6f;
     // How long after the bar starts the omen appears. Read it from an in-game replay.
     public float OmenDelay { get; init; }
+    // An invisible damage helper may share a boss's tell. Keep its snapshot and release
+    // clock without sending a second bar, ground omen or cast announcement.
+    internal bool SilentWindup { get; init; }
     public bool Interruptible { get; init; }
 
     // Only for the rare case where the in-game cast time differs from the sheet's: the bar retail
@@ -113,4 +117,6 @@ public sealed record TimingSpec
     // Also starts knockbacks that have no delay of their own.
     // The default is a placeholder; measure each action's from a replay.
     public float DamageDelay { get; init; } = 1f;
+    // Some periodic statuses appear in the original release, before the HP impact.
+    internal bool ConfirmStatusesOnRelease { get; init; }
 }

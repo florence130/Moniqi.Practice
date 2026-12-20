@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -14,23 +15,26 @@ namespace AnoMech.Scenarios.Dragonsong.P6Dragons;
 // Wroth Flames: four Spreading and two Entangled Flames, Akh Morn's four 6y party stacks (each leaving
 // a 6y pool), Hraesvelgr's Cauterize through the middle, three sets of Scarlet Price crosses, Hot Tail
 // or Hot Wing, the flames going off, the second vow pass and Akh Afah II.
-// UNVERIFIED: the pools burning 1.2s after each hit until 91s, Spreading Flames' 15y knockback taken as
-// lethal to anyone else within 5y, Entangled Flames needing exactly one unmarked partner.
+// Pool arming, despawn and the lethal environmental bleed tick are estimates.
 public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
 {
     public override string Name => "Wroth Flames";
     public override float Offset => 62f;
 
     private const float PoolRadius = 6f;
-    private readonly List<(Vector3 At, bool Burning)> pools = [];
+    private readonly List<(Vector3 At, float ArmsAt)> pools = [];
+    private readonly List<SimStatus> poolBleeds = [];
+    private (Guid Execution, Vector3 Center)? pendingPool;
+    private readonly Dictionary<Guid, Vector3> failedStacks = [];
     private readonly DragonsongGroundEffects poolEffects = new();
-    private bool poolsUp;
 
     protected override void Reset()
     {
         pools.Clear();
+        pendingPool = null;
+        failedStacks.Clear();
         poolEffects.Clear();
-        poolsUp = false;
+        poolBleeds.Clear();
     }
 
     protected override void Stage()
@@ -45,13 +49,18 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
             foreach (var r in state.Spreading) Member(r)?.AddStatus(StatusId.SpreadingFlames, FlamesResolveAt - FlamesAt);
             foreach (var r in state.Entangled) Member(r)?.AddStatus(StatusId.EntangledFlames, FlamesResolveAt - FlamesAt);
         });
-        At(AkhMornCastAt, () => { if (Member(state.AkhMornTarget) is { } t) nidhogg?.Cast(Actions.AkhMorn, t); });
+        // Only a released stack can leave fire. An interrupted opening cast also cancels its repeats.
         for (var hit = 0; hit < AkhMornAt.Length; hit++)
         {
             var h = hit;
-            At(AkhMornAt[h], () => AkhMornHit(h));
+            At(h == 0 ? AkhMornCastAt : AkhMornAt[h], () =>
+            {
+                if (pools.Count != h || Member(state.AkhMornTarget) is not { } target) return;
+                var action = h == 0 ? Actions.AkhMorn : Actions.AkhMornRest;
+                nidhogg?.Cast(Actions.DragonAttack(action with { DeathExplanation = $"第 {h + 1} 次死亡轮回分摊" }, state.Vows.DarkEnraged), target);
+            });
         }
-        At(AkhMornPoolsEndAt, () => { poolsUp = false; pools.Clear(); poolEffects.Clear(); });
+        At(AkhMornPoolsEndAt, () => { pools.Clear(); poolEffects.Clear(); });
         At(CauterizeHCastAt, () => hraesvelgr?.Cast(Actions.CauterizeHraesvelgrP6));
         Unseen(CauterizeHCastAt + CauterizeLands, () => hraesvelgr);
         ShownAt(CauterizeHCastAt + CauterizeLands + HraesvelgrHomeAfterDive, () => hraesvelgr, new Placement(Hraesvelgr, Facing(270f)));
@@ -63,9 +72,7 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
             At(OrbCastAt[s] + OrbCast + 0.8f, () => { foreach (var orb in OrbsOf(s)) orb.Despawn(); });
         }
         HotTailOrWing(Tail1CastAt, state.Tail1);
-        At(FlamesResolveAt, ResolveFlames);
-        At(PassAt[1], PassVow);
-        AkhAfah(AkhAfah2CastAt, AkhAfah2At);
+        AkhAfah(AkhAfah2CastAt, AkhAfah2At, state.SecondDarkAfah);
         At(AkhAfah2At + 1f, () => { });
     }
 
@@ -88,58 +95,84 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
         orbSets[set] = list;
     }
 
-    // Each hit lands on the target; the pool it leaves starts burning a moment later.
-    private void AkhMornHit(int hit)
+    public override void OnActionResolved(ActionResolved hit)
     {
-        if (Member(state.AkhMornTarget) is not { } target) return;
-        if (hit > 0) nidhogg?.Cast(Actions.AkhMornRest, target);
-        var at = Flat(target);
-        var index = pools.Count;
-        pools.Add((at, false));
-        Core.DiagnosticLog.Info($"[AkhMornPool] drop={index + 1} bait={state.AkhMornTarget} elapsed={world.Events.Elapsed:F3} center=({at.X:F2},{at.Z:F2})");
-        poolEffects.Add(world, DragonsongConstants.EObjId.AkhMorn, at, AkhMornPoolDelay);
-        poolsUp = true;
-        world.Events.Add(AkhMornPoolDelay, () => { if (index < pools.Count) pools[index] = (at, true); });
+        base.OnActionResolved(hit);
+        if (hit.Action == Actions.EntangledFlames && hit.Hits.Count != 2 && hit.ExecutionId is { } stack)
+            failedStacks[stack] = hit.Origin.Position;
+        if (!ReferenceEquals(hit.Caster, nidhogg) || hit.Action.ActionId is not (ActionId.AkhMornFirst or ActionId.AkhMornRest)
+            || hit.ExecutionId is not { } execution) return;
+        var center = DragonsongHelpers.Flat(hit.Origin.Position);
+        pendingPool = (execution, center);
+        var local = world.Party.Player;
+        var player = local == null ? "" : $" local={world.Party.PlayerRole} inStack={hit.Hits.Contains(local)} distance={Vector3.Distance(Flat(local), center):F2} hp={local.Health}/{local.MaxHealth}";
+        Core.DiagnosticLog.Info($"[AkhMornStack] hit={pools.Count + 1} elapsed={world.Events.Elapsed:F3} center=({center.X:F2},{center.Z:F2}) count={hit.Hits.Count}{player}");
     }
 
-    private void ResolveFlames()
+    // The first cast snapshots before its visual release. Never sample the running bait again.
+    public override void OnActionReleased(ActionReleased release)
     {
-        var alive = Alive().ToList();
-        foreach (var role in state.Spreading)
-        {
-            if (Member(role) is not { } holder) continue;
-            helpers.At(Flat(holder))?.Cast(Actions.Shown(ActionId.SpreadingFlames));
-            foreach (var other in alive.Where(m => m != holder && Vector3.Distance(Flat(m), Flat(holder)) <= 5f))
-                Kill(other, Actions.Fatal(ActionId.SpreadingFlames, "within 5y of Spreading Flames"));
-        }
-        foreach (var role in state.Entangled)
-        {
-            if (Member(role) is not { } holder) continue;
-            helpers.At(Flat(holder))?.Cast(Actions.Shown(ActionId.EntangledFlames));
-            var near = alive.Where(m => m != holder && Vector3.Distance(Flat(m), Flat(holder)) <= 4f).ToList();
-            if (near.Count == 0 || near.Any(m => RoleOf(m) is { } r && state.Entangled.Contains(r)))
-                Kill(holder, Actions.Fatal(ActionId.EntangledPyre, "Entangled Flames without one unmarked partner"));
-        }
-        foreach (var r in state.Spreading.Concat(state.Entangled))
-        {
-            Member(r)?.RemoveStatus(StatusId.SpreadingFlames);
-            Member(r)?.RemoveStatus(StatusId.EntangledFlames);
-        }
+        base.OnActionReleased(release);
+        if (release.Action == Actions.EntangledFlames && failedStacks.Remove(release.ExecutionId, out var stack) && release.Sequence != 0)
+            helpers.At(stack)?.Cast(Actions.EntangledPyre);
+        if (pendingPool is not { } pending || pending.Execution != release.ExecutionId ||
+            !ReferenceEquals(release.Caster, nidhogg) || release.Sequence == 0) return;
+        pendingPool = null;
+        var at = pending.Center;
+        var index = pools.Count;
+        var armsAt = release.WorldTime + (index == 0 ? FirstPoolArmingDelay : RepeatPoolArmingDelay);
+        pools.Add((at, armsAt));
+        Core.DiagnosticLog.Info($"[AkhMornPool] drop={index + 1} bait={state.AkhMornTarget} elapsed={release.WorldTime:F3} arms={armsAt:F3} center=({at.X:F2},{at.Z:F2})");
+        poolEffects.Add(world, DragonsongConstants.EObjId.AkhMorn, at, AkhMornPoolVisualDelay);
+    }
+
+    public override void OnStatusLost(StatusLost lost)
+    {
+        base.OnStatusLost(lost);
+        if (lost.Reason != StatusLossReason.Died &&
+            (lost.Reason != StatusLossReason.Expired || !lost.Holder.IsAlive())) return;
+        if (lost.StatusId == StatusId.SpreadingFlames)
+            helpers.At(Flat(lost.Holder))?.Cast(Actions.SpreadingFlames(lost.Holder));
+        else if (lost.StatusId == StatusId.EntangledFlames)
+            helpers.At(Flat(lost.Holder))?.Cast(lost.Reason == StatusLossReason.Died ? Actions.EntangledPyre : Actions.EntangledFlames);
     }
 
     public override void Tick(float delta, float elapsed)
     {
-        if (!poolsUp) return;
+        base.Tick(delta, elapsed);
+        if (pools.Count == 0) return;
+        var now = world.Events.Elapsed;
         foreach (var member in Alive().ToList())
         {
-            if (struck.Contains(member)) continue;
+            if (member.PracticeProtected || member.HasStatus(AkhMornBleeding)) continue;
             var position = Flat(member);
-            var index = pools.FindIndex(p => p.Burning && Vector3.DistanceSquared(p.At, position) < PoolRadius * PoolRadius);
+            var index = pools.FindIndex(p => now >= p.ArmsAt && Vector3.DistanceSquared(p.At, position) < PoolRadius * PoolRadius);
             if (index < 0) continue;
             var center = pools[index].At;
             Core.DiagnosticLog.Info($"[AkhMornPool] hit={index + 1} role={RoleOf(member)} elapsed={world.Events.Elapsed:F3} position=({position.X:F2},{position.Z:F2}) center=({center.X:F2},{center.Z:F2}) distance={Vector3.Distance(position, center):F2}");
-            Kill(member, Actions.Fatal(ActionId.AkhMornRest, "stood in an Akh Morn pool"));
+            ApplyPoolBleed(member, index, Vector3.Distance(position, center));
         }
+    }
+
+    private void ApplyPoolBleed(SimCharacter member, int index, float distance)
+    {
+        // The only 30s environmental Bleeding in this window has no action packet. Approximate
+        // its lethal result on the next 3s tick without releasing another party stack.
+        if (ActionActorSnapshot.Capture(member) is not { } target ||
+            member.AddStatus(AkhMornBleeding, 30f) is not { } bleed) return;
+        poolBleeds.Add(bleed);
+        var revision = bleed.Revision;
+        var owner = world;
+        var context = owner.DamageContext;
+        owner.Events.Add(3f - owner.Events.Elapsed % 3f, () =>
+        {
+            if (!target.IsCurrent || !bleed.IsActive || bleed.Revision != revision ||
+                owner.DamageContext != context || !owner.Map.IsInInstance || !owner.Party.AllMembers().Contains(member) ||
+                !ReferenceEquals(member.FindStatus(AkhMornBleeding), bleed)) return;
+            if (member.PracticeProtected) { bleed.Despawn(); return; }
+            member.DieOfStatus(AkhMornBleeding,
+                $"踩到第 {index + 1} 滩死亡轮回残火后流血，接触时距中心 {distance:F1} 米，需离开 6 米范围");
+        });
     }
 
     public override void OnRunEnd(SimWorld worldParam)
@@ -148,6 +181,10 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
         foreach (var list in orbSets.Values) foreach (var orb in list) orb.Despawn();
         orbSets.Clear();
         pools.Clear();
+        pendingPool = null;
+        failedStacks.Clear();
+        foreach (var bleed in poolBleeds) bleed.Despawn();
+        poolBleeds.Clear();
         poolEffects.Clear();
     }
 }

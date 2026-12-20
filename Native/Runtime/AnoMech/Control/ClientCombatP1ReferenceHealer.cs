@@ -66,6 +66,7 @@ public sealed partial class ClientCombatRuntime
         var scholar = source.Proxy?.ClassJob == 28;
         var (impact, action) = now switch
         {
+            >= 17.31f and < 28.01f when !scholar => (28.01f, DragonsongConstants.ActionId.Heavensblaze),
             >= 39f and < 44.87f => (44.87f, DragonsongConstants.ActionId.HyperdimensionalSlashLaser),
             >= 45.5f and < 51.95f => (51.95f, DragonsongConstants.ActionId.HyperdimensionalSlashLaser),
             >= 51.95f and < 54f when scholar => (60.64f, DragonsongConstants.ActionId.HoliestOfHoly),
@@ -84,14 +85,24 @@ public sealed partial class ClientCombatRuntime
             lateHoly = true;
         }
         if (action == 0 || DragonsongNumbers.P1Hit(action) is not { } hit) return null;
+        // The shield bash is single-target. Only a real party deficit before the
+        // seven-player stack justifies displacing an attack in the opening sequence.
+        var blaze = action == DragonsongConstants.ActionId.Heavensblaze;
+        if (blaze)
+        {
+            if (Fight.Of(game.World)?.P1ReferenceRecoveryRequired(game.World, source, model) != true) return null;
+            minimumRecipients = Math.Max(3, minimumRecipients);
+        }
         var beforeFlameSpread = action == DragonsongConstants.ActionId.HeavensflameAoe && now < 85.7f;
         var thirdHoly = impact == 101.89f && now >= 94f;
         if (scholar && impact != 60.64f && !thirdHoly && !beforeFlameSpread && !lateHoly) return null;
         var precedingPush = beforeFlameSpread ? DragonsongNumbers.P1Hit(DragonsongConstants.ActionId.FaithUnmoving) : null;
-        foreach (var id in scholar ? ScholarGroupHeals : new uint[] { 16534, 124 })
+        // Preserve the two planned Raptures when a stationary Medica can still land.
+        foreach (var id in scholar ? ScholarGroupHeals : blaze ? new uint[] { 124, 16534 } : new uint[] { 16534, 124 })
         {
             if (metadata(id) is not { EffectRange: > 0 } area || game.World.Party.AllMembers().Count(member =>
-                member.IsAlive() && (member.Health < member.MaxHealth || scholar && (beforeFlameSpread || thirdHoly)) &&
+                member.IsAlive() && (!blaze || !DamageCheck.IsTank(member)) &&
+                (member.Health < member.MaxHealth || scholar && (beforeFlameSpread || thirdHoly)) &&
                 (!scholar || member.FindStatus(297,source.GameObjectId) == null) &&
                 Vector3.Distance(member.Position, source.Position) <= area.EffectRange &&
                 member.Health + (double)member.ConfirmedShieldHp <= (hit.For(member) + (precedingPush?.For(member) ?? 0)) * (1 + IncomingDamage.Variance)) < minimumRecipients) continue;

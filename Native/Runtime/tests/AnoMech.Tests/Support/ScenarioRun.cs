@@ -14,6 +14,9 @@ internal sealed record MechanicFailure(string Reason, float Time);
 
 internal sealed record ScenarioRunOptions
 {
+    // Duty factories can own an opening outside the standalone scenario catalog.
+    public Func<IScenario>? CreateScenario { get; init; }
+
     // Ends the run at this scenario time, as a pass unless something already failed.
     public float? StopAt { get; init; }
 
@@ -70,6 +73,7 @@ internal sealed record ScenarioRun(
     {
         options ??= new ScenarioRunOptions();
         var fake = FakeGame.Install();
+        fake.BattleCharas.PreloadedActors.Add(AnoMech.Scenarios.Dragonsong.DragonsongConstants.BNpcBaseId.DragonKingThordan);
         fake.UserActions.Enabled = options.UserActionsEnabled;
         Game? game = null;
         var log = TraceLog.Create(() => game?.World.Events.Elapsed ?? 0f);
@@ -114,7 +118,8 @@ internal sealed record ScenarioRun(
         var probe = new ScenarioProbe(game, log, RecentAoeChecks);
         try
         {
-            scenario = game.Catalog.Scenarios.Single(s => s.GetType() == scenarioType);
+            scenario = options.CreateScenario?.Invoke() ?? game.Catalog.Scenarios.Single(s => s.GetType() == scenarioType);
+            if (scenario.GetType() != scenarioType) throw new ArgumentException("Unexpected scenario from duty factory.");
             game.PartyMemberKilled += (r, cause, actionId, statusId) =>
             {
                 var snapshot = WorldSnapshot.Describe(game.World, RecentAoeChecks(), game.World.Party.Get(r), includeHidden: true);

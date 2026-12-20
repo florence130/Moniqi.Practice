@@ -1,6 +1,6 @@
 # 塔塔露帮手 — FFXIV Client-Side Ultimate Raid Simulator & Practice Console
 
-2026-12-19 JST · **[Download 塔塔露帮手 1.0.2 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.2.0/Moniqi-Practice-Windows.zip?rev=890797f9)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.2.0) · [Player guide](Tools/PracticeConsole/首次使用.txt). This desktop refresh adds a domestic CN launcher download, progress reporting and automatic failover. The plugin display name is `塔塔露帮手`. The assembly and loader ID are `tataruhelper`, and the primary command is `/tataruhelper`. [DEPRECATED] The `Moniqi.Practice` plugin directory is retired during upgrade. The `/moniqi` alias, the repository URL, desktop executable and IPC protocols remain compatible.
+2026-12-20 JST · **[Download 塔塔露帮手 1.0.3 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/Moniqi-Practice-Windows.zip)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.0) · [Player guide](Tools/PracticeConsole/首次使用.txt). This release adds Blue and Orange login profiles, in-game opening confirmation, direct IPv6 rooms, IPv4 port mapping and copyable error reports. It corrects Dragonsong mechanics, including the timing of the P6 puddles, and several job and equipment issues. The assembly and loader ID are `tataruhelper`. The primary command is `/tataruhelper` and `/moniqi` remains an alias.
 
 塔塔露帮手 pairs a CN Final Fantasy XIV practice plugin (`tataruhelper.dll`, Dalamud API 15) with a Windows desktop console (`MoniqiConsole.exe`, WPF .NET Framework 4.8). It supports local practice in an inn, AI teammates and multiplayer rooms.
 
@@ -30,17 +30,18 @@
 
 ### 2.1 End-User / Local Practice Launch
 
-**Updates (2026-12-19 JST).** In **消息中心**, choose **检查更新** to see the available version and **立即更新** to install it outside a practice or room. The console restarts itself. Restart the practice client separately to load the new plugin. From 1.0.2 onward, **更新笔记** also shows the current desktop release offline. Earlier announcements are under **历史消息**.
+**Updates (2026-12-20 JST).** Only the preceding release supports direct upgrades. From 1.0.2, open **消息中心 → 检查更新 → 立即更新** outside a practice or room. The console restarts itself. Restart the practice client separately. From 1.0.1 or earlier, extract the [latest Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip) into a new directory and run `MoniqiConsole.exe`. Keep your existing settings and Dragonsong progress. [REMOVED] Multi-version automatic upgrades.
 
 1. Launch `塔塔露帮手.cmd` (or `启动模拟器.cmd`) from the repository root, or extract `Builds/Moniqi-Practice-Windows.zip` and run `MoniqiConsole.exe` (**塔塔露帮手**).
 2. Open **环境设置**, confirm or select your CN `ffxiv_dx11.exe` installation (auto-detected on startup when installed in standard paths), and click **一键检查更新** to verify executable compatibility and automatically deploy the selected compatible `tataruhelper` and Dalamud versions, the portable x64 `.NET 10` runtime, and any newer console bundle.
-3. Start the client via **练习登录** (pre-configured with `GamePath` and Dalamud `EntryPoint` enabled) or **免登录启动** (local offline practice world with automatic `Dalamud.Injector.exe` entrypoint injection), and enter any inn room (**旅馆房间**).
+3. Choose **蓝月登录** (OtterCorp) or **橙月登录** (AtmoOmen Soil, launcher 3.1.1 for Windows 11 x64). Keep both plugin ZIPs beside the desktop. The login profiles use separate settings and plugin directories. **免登录启动** uses Blue. Enter an inn room (**旅馆房间**).
 4. Once the console top bar reports **● 已连接**:
    - Select a duty (`龙诗绝境战`, `伊甸绝境战`, or `木人练习场`) and click **进入场地** (or open **联机房间** to host/join a FRU or DSR co-op room with AI bots filling any unclaimed seats).
    - Configure your practice job, mechanic seat (`MT/ST/H1/H2/D1–D4`), 7 AI teammates, Dancer partner, and core switches (`AI 托管`, `移动施法`, `无敌模式`, `场地指引`).
-   - Choose the opening in the game panel or use **开始练习** on the desktop. Open the panel with `/tataruhelper` and press **开始倒计时**. Duties wait for a 15-second pull. After a wipe they return to the chosen opening and wait for another click. In a room, only the host can pull after all clients enter. Training starts immediately.
+   - If the status reads **准备中**, open `/tataruhelper`, choose an opening and press **确认起点并就位**, or use **开始练习** on the desktop. Press **开始倒计时** in the game for a 15-second pull. After a wipe, the duty returns to the chosen opening. In a room, the host starts the countdown once all clients enter. Training starts immediately.
    - Use **返回所选开场** to repeat the entry, **返回准备** to change the setup, or **返回旅馆** to end the run. Confirm restoration of the original job, gauge and maximum HP.
-   - Upgrade from 0.x using **一键检查更新**. Run it again after the desktop restarts or extract a new Windows bundle. Restart the practice client for the new loader identity. Existing settings and Dragonsong progress are copied only when their new destinations are absent.
+5. For a room, use the same release on both machines. The host can select a LAN or virtual LAN address, a reachable IPv6 address, or a public IPv4 address with manual TCP forwarding or UPnP. Allow the host port through the firewall. A carrier-grade NAT address alone cannot accept public IPv4 connections. Send the complete invite privately to trusted teammates. It contains the host address and port, and room traffic is unencrypted.
+6. For troubleshooting, open **错误报告** on the desktop or **最近错误 → 查看** in `/tataruhelper`. Use **复制错误报告** to share a code and recovery steps. Reports stay in memory and are never sent automatically.
 
 > **Summoner (2026-12-17 JST)**: Distinguish an existing inn Carbuncle, a practice pet and the actor emitting a timed summon hit. Verify the selected job, level and session; the pet icon alone does not prove a successful attack. [DEPRECATED] Assuming automatic pre-summoning and identical pet behavior in every mode.
 
@@ -136,15 +137,16 @@ Always initialize the non-OS-drive cache first in every PowerShell session:
 
 ### 4.1 Build & Package Full Windows Release (`tataruhelper.dll` + `MoniqiConsole.exe`)
 
-2026-12-18 JST · From the repository root, point the builder at a local copy of the matching CN framework. Use PowerShell 7 with the .NET 10 SDK on PATH. Set `MONIQI_CACHE_ROOT` to a data drive when needed.
+2026-12-20 JST · From the repository root, point the builder at both matching CN framework trees. Use PowerShell 7 with the .NET 10 SDK on PATH. Set `MONIQI_CACHE_ROOT` to a data drive when needed.
 
 ```powershell
 . ./Tools/Use-ProjectCache.ps1
 $framework = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient/moniqi-framework/15.0.4.2'
-& ./Tools/build-practice-console.ps1 -FrameworkDirectory $framework
+$soil = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient-Soil/addon/Hooks/26-12-18-02'
+& ./Tools/build-practice-console.ps1 -FrameworkDirectory $framework -SoilFrameworkDirectory $soil
 ```
 
-Publish `Moniqi-Practice-Windows.zip` and `tataruhelper.zip` under the release tag. After both assets are available, publish the generated plugin index, immutable package directories and per-game feed together on the `updates` branch. Keep previous packages available. The official feed preserves the two 0.x plugin descriptions for old readers. The newer 0.x self-updater receives the 1.0 Windows bundle. Current clients select `tataruHelperRelease`. A standalone custom feed can provide the current descriptor directly. [DEPRECATED] Diagnostic builds cannot qualify for a playable release.
+Set `PreviousConsoleVersion` in `PracticeConsole.csproj` to the immediate predecessor. Publish `Moniqi-Practice-Windows.zip`, `tataruhelper.zip` and `tataruhelper-soil.zip` on the release tag. Verify the three assets before publishing both plugin indexes, immutable package directories and `desktop/<gameVersion>.json` together on `updates`. Keep prior packages available. Only 1.0.3 also publishes the same descriptor at the root for 1.0.2 readers. [REMOVED] The 0.x update chain. See the [release workflow](Sources/DEVELOPMENT.md#desktop-release-notifications-2026-12-20-jst) for version checks and loader verification.
 
 ### 4.2 Run Named Pipe & Control Protocol Suite (development build)
 ```powershell

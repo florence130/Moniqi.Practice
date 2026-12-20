@@ -250,6 +250,7 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         failure = null;
         changed = false;
         EncounterMaxHealth = null;
+        lastDsrMedicine = null;
         actualMnk100=null;actualMnk100Weapon=null;actualDsr=null;actualDsrCapture=null;actualDsrWeapon=null;actualDsrParty=null;
     }
 

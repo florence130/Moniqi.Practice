@@ -10,6 +10,27 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatJobActionPolicy
 {
+    // ActionCombo includes routes gated by a job tracker instead of a potency bonus.
+    // These are the accepted replacements, never the original hotbar button.
+    internal static bool IsManualCombo(string job, CombatJobModelAction skill) => job switch
+    {
+        "PLD" => skill.HasCombo || skill.ActionId is 9 or 7381 or 16459 or 25748 or 25749 or 25750 or 16460 or 36918 or 36919,
+        "DRK" => skill.HasCombo || skill.ActionId is 3617 or 3621 or 36928 or 36929 or 36930,
+        "WAR" => skill.HasCombo || skill.ActionId is 31 or 41,
+        "GNB" => skill.HasCombo || skill.ActionId is 16137 or 16141 or 16146 or 16147 or 16150 or 36937 or 36938 or 36939,
+        "DRG" => skill.HasCombo || skill.ActionId is 75 or 86 or 16479 or 25770 or 3554 or 3556 or 36952,
+        "MNK" => skill.ActionId is 53 or 54 or 56 or 61 or 62 or 66 or 70 or 74 or 16473 or 25767 or 36945 or 36946 or 36947,
+        "NIN" => skill.HasCombo || skill.ActionId is 2240 or 2254,
+        "SAM" => skill.HasCombo || skill.ActionId is 7477 or 7483 or 25780 or 36963,
+        "RPR" => skill.HasCombo || skill.ActionId is 24373 or 24376,
+        "VPR" => skill.ActionId is >= 34606 and <= 34625,
+        "MCH" => skill.HasCombo || skill.ActionId is 2866 or 7411,
+        "DNC" => skill.HasCombo || skill.ActionId is 15989 or 15993,
+        "RDM" => skill.ActionId is 7504 or 7512 or 7516 or 7527 or 7528 or 7529 or 7530 or 37002 or 37003
+            or 45960 or 45961 or 45962,
+        _ => false
+    };
+
     internal static string? Level100Rotation(string job) => job switch
     {
         "NIN" => CombatNinja90Rotation.Level100,

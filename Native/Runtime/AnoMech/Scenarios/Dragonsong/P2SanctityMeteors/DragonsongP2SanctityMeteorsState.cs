@@ -34,7 +34,7 @@ public sealed class DragonsongP2SanctityMeteorsState
     public bool PreyOnSupports { get; }
     public IReadOnlyList<PartyRole> Prey { get; }
 
-    public DragonsongP2SanctityMeteorsState(Rng rng)
+    public DragonsongP2SanctityMeteorsState(Rng rng, Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         var doubledCount = rng.NextBool() ? 1 : 2;
         var doubled = Enumerable.Range(0, 4).OrderBy(_ => rng.Next(int.MaxValue)).Take(doubledCount).ToHashSet();
@@ -48,6 +48,11 @@ public sealed class DragonsongP2SanctityMeteorsState
             ? new[] { PartyRole.MainTank, PartyRole.OffTank, PartyRole.RegenHealer, PartyRole.ShieldHealer }
             : new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps };
         Prey = pool.OrderBy(_ => rng.Next(int.MaxValue)).Take(2).ToArray();
+        if (targets?.Has("p2.meteor") == true)
+        {
+            Prey = targets.Roles("p2.meteor");
+            PreyOnSupports = IsSupport(Prey[0]);
+        }
     }
 
     public bool IsPrey(PartyRole role) => Prey.Contains(role);

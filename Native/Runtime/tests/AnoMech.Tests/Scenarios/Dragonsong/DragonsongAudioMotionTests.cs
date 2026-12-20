@@ -44,17 +44,18 @@ public class DragonsongAudioMotionTests
                 if (!p.Crossed(25.2f)) return;
                 var actors = p.World.Children.OfType<SimEnemy>().Where(e => e.IsActive).ToArray();
                 var boss = actors.Single(e => e.BNpcBaseId == 0x3148);
-                Assert.That(boss.Rotation, Is.EqualTo(north ? MathF.PI : 0f).Within(0.001f));
+                var forward = boss.Placement().MoveForward(7).Position;
+                Assert.That(Vector3.Distance(forward, new(0, 0, north ? -7 : 7)), Is.LessThan(.05f));
                 Assert.That(boss.Position, Is.EqualTo(Vector3.Zero), "Native cast hops must not be doubled by server-side teleports.");
                 var towers = actors.Where(e => e.IsCasting && e.Casting.ActionId is 29452 or 29453 or 29454)
                     .OrderBy(e => e.Casting.OmenDelay).ToArray();
                 Assert.That(towers, Has.Length.EqualTo(3));
-                var expected = north
-                    ? new[] { new Vector3(6.93f, 0, -4), new Vector3(-6.93f, 0, -4), new Vector3(0, 0, 8) }
-                    : new[] { new Vector3(-6.93f, 0, 4), new Vector3(6.93f, 0, 4), new Vector3(0, 0, -8) };
+                var front = boss.Placement().MoveForward(4);
+                Vector3[] expected = [front.MoveRight(6.93f).Position, front.MoveRight(-6.93f).Position,
+                    boss.Placement().MoveForward(-8).Position];
                 for (var i = 0; i < towers.Length; i++)
                 {
-                    Assert.That(towers[i].Position, Is.EqualTo(expected[i]));
+                    Assert.That(Vector3.Distance(towers[i].Position, expected[i]), Is.LessThan(.001f));
                     Assert.That(towers[i].Casting.OmenDelay, Is.EqualTo(0.9f + i).Within(0.001f));
                     Assert.That(towers[i].Casting.Total, Is.EqualTo(6.4f).Within(0.001f), "All three still resolve on the original shared hit clock.");
                 }

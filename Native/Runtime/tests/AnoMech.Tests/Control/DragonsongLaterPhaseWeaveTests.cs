@@ -282,9 +282,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(P6Fight.PartyPlanHolds(game.World, game.Player!, 22, geir, bridge), Is.False);
     }
 
-    private void StartLaterPhaseSource(string job, string phase, PartyRole sourceRole = PartyRole.MainTank, bool numerical = false)
+    private void StartLaterPhaseSource(string job, string phase, PartyRole sourceRole = PartyRole.MainTank, bool numerical = false,
+        byte? playerJob = null)
     {
-        Start(job, sourceRole: sourceRole, numericalBarriers: numerical);
+        Start(job, sourceRole: sourceRole, numericalBarriers: numerical, playerJob: playerJob);
         P6Fight.SourceOwnsActions = true;
         P6Fight.EnterPhase(phase, [], []);
         if (numerical) typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
@@ -744,18 +745,28 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(source.FindStatus(1191, source.GameObjectId)?.RemainingTime, Is.GreaterThan(1f));
     }
 
-    [TestCase("WAR", PartyRole.MainTank, false, 2678u)]
-    [TestCase("PLD", PartyRole.OffTank, false, 77u)]
-    [TestCase("WAR", PartyRole.MainTank, true, 1191u)]
-    [TestCase("PLD", PartyRole.OffTank, true, 1191u)]
-    public void HallowedPlumePersonalDefenseReachesTheTankAtSnapshot(string job, PartyRole role, bool second, uint status)
+    [TestCase("WAR", PartyRole.MainTank, false, 2678u, false)]
+    [TestCase("PLD", PartyRole.OffTank, false, 77u, false)]
+    [TestCase("WAR", PartyRole.MainTank, true, 1191u, false)]
+    [TestCase("PLD", PartyRole.OffTank, true, 1191u, false)]
+    [TestCase("WAR", PartyRole.MainTank, false, 2678u, true)]
+    [TestCase("PLD", PartyRole.OffTank, false, 77u, true)]
+    [TestCase("WAR", PartyRole.MainTank, true, 1191u, true)]
+    [TestCase("PLD", PartyRole.OffTank, true, 1191u, true)]
+    public void HallowedPlumePersonalDefenseReachesTheTankAtSnapshot(string job, PartyRole role, bool second, uint status, bool manualPartner)
     {
-        StartLaterPhaseSource(job, "P6", role, numerical: true);
+        var partner = role == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
+        StartLaterPhaseSource(job, "P6", role, numerical: true,
+            playerJob: manualPartner ? (byte)(role == PartyRole.MainTank ? 19 : 21) : null);
+        var other = game.World.Party.Get(partner)!;
+        Assert.That(other is SimPlayer, Is.EqualTo(manualPartner));
         P6Fight.SourceOwnsP6Healing = true;
         SetP6Clock(second ? 111.16f : 43.13f);
         DragonsongP6ScenarioBase.PlanHallowedPlumeDefense(game.World, second, () => boss);
         Step(8.1);
         Assert.That(source.FindStatus((ushort)status, source.GameObjectId)?.IsActive, Is.True);
+        Assert.That(fake.BattleCharas.ActionEffects.Any(e => e.Source == other.EntityId &&
+            e.Effect.ActionId is 7531 or 22 or 7388 or 25751 or 25746 or 7535), Is.False);
     }
 
     [TestCase("BRD", PartyRole.PhysRangedDps, true, 7405u, 1934u)]
@@ -833,12 +844,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(P6Fight.PendingHits(recipient, game.World.Events.Elapsed), Is.Empty);
     }
 
-    [Test]
-    public void GigaflareKeepsAetherflowForSoilWhileAllowingAnotherRecovery()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void GigaflareKeepsAetherflowForSoilWhileAllowingAnotherRecovery(bool refillAfterLastTower)
     {
         StartLaterPhaseSource("SCH", "P7", PartyRole.ShieldHealer, numerical: true);
         P6Fight.SetFinalOutputDeadline(220f);
-        SetP6Clock(125f);
+        SetP6Clock(refillAfterLastTower ? 125f : 119f);
         P6Fight.InitializeFinalRaidPlan(game.World, Enumerable.Repeat(bridge, 7));
         P6Fight.SecondGigaflareAt = 138.8f;
         owned.TryBind(boss, out var enemy);
@@ -852,14 +864,22 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Press("RUIN_II", enemy!, false);
         Press("AETHERFLOW", actor, true);
         Press("EXCOGITATION", actor, true);
+        Assert.That(bridge.Resource("AETHERFLOW"), Is.EqualTo(2));
         Assert.That(Reserve(true), Is.True);
-        Assert.That(Reserve(false), Is.False);
+        Assert.That(Reserve(false), Is.True, "Budget Soil and a paid Indomitability before spending on another patient.");
+        Press("RECITATION", actor, true);
+        // Recitation covers Indomitability. Only a late refill still needs
+        // the second stack for the final tower's Soil.
+        Assert.That(Reserve(true), Is.True);
+        Assert.That(Reserve(false), Is.EqualTo(refillAfterLastTower));
         Press("INDOMITABILITY", actor, true);
+        Assert.That(bridge.Resource("AETHERFLOW"), Is.EqualTo(2));
         Assert.That(Reserve(false), Is.True);
+        SetP6Clock(134.3f);
         DragonsongP7Scenario.PlanGigaflareMitigation(game.World, () => boss, false);
         Step(2f);
         Assert.That(source.FindStatus(299, source.GameObjectId), Is.Not.Null);
-        Assert.That(bridge.Resource("AETHERFLOW"), Is.Zero);
+        Assert.That(bridge.Resource("AETHERFLOW"), Is.EqualTo(1));
     }
 
     [Test]
@@ -1080,10 +1100,21 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void TrinityRecoveryUsesTheEndangeredTankAndCurrentImpact(string job, uint hp, float remaining, bool rescue)
     {
         StartLaterPhaseSource(job, "P7", job == "WHM" ? PartyRole.RegenHealer : PartyRole.ShieldHealer);
+        game.World.Numbers = DragonsongNumbers.For("P7");
+        var king = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.DragonKingThordan, Level: 90, Targetable: true))!;
+        fake.Frame(.05f, game.Tick);
+        king.SetPosition(Vector3.Zero);
+        foreach (var member in game.World.Party.ActiveMembers())
+            member.SetPosition(new Vector3(0, 0, 6));
+        game.World.Party.Get(PartyRole.MeleeDpsA)!.SetPosition(Vector3.Zero);
+        game.World.Party.Get(PartyRole.MainTank)!.SetPosition(new Vector3(0, 0, -7));
+        recipient.SetPosition(new Vector3(6, 0, 0));
         SetP6Clock(100f);
         P6Fight.SetFinalOutputDeadline(220f);
         P6Fight.InitializeFinalRaidPlan(game.World, Enumerable.Repeat(bridge, 7));
-        recipient.SetPosition(source.Position);
+        var (ranks, catcher) = DragonsongP7Scenario.TrinityTargets(game.World, king, P6Fight.Holder(king));
+        Assert.That(ranks, Does.Contain(recipient));
+        Assert.That(catcher, Is.SameAs(game.World.Party.Get(PartyRole.MeleeDpsA)));
         var tank = fake.BattleCharas.ActorAt(recipient.Proxy!.Slot)!;
         tank.MaxHealth = 89281;
         tank.Health = hp;

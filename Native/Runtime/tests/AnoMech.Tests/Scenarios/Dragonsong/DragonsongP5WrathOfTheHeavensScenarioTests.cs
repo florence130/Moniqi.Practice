@@ -1,5 +1,10 @@
+using System;
+using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Tests.NegativeRun;
@@ -26,6 +31,109 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
         o.GreenTarget = PartyRole.MainTank;
         o.LiquidTarget = PartyRole.ShieldHealer;
         o.AltarTarget = PartyRole.RegenHealer;
+    }
+
+    [Test]
+    public void BothFlameBaitsExcludeLightningButGreenCanTakeEitherLightningOrAltar()
+    {
+        var greenAltar = false;
+        var greenLightning = false;
+        for (var i = 0; i < 512; i++)
+        {
+            var state = new DragonsongP5WrathOfTheHeavensState(new Rng(i));
+            Assert.That(state.Thunderstruck, Has.Count.EqualTo(2));
+            Assert.That(state.Thunderstruck, Does.Not.Contain(state.AltarTarget));
+            Assert.That(state.Thunderstruck, Does.Not.Contain(state.LiquidTarget));
+            Assert.That(state.Vulnerable(state.LiquidTarget) || state.LiquidTarget == state.GreenTarget, Is.False);
+            Assert.That(state.Vulnerable(state.AltarTarget) || state.AltarTarget == state.GreenTarget, Is.True);
+            greenAltar |= state.AltarTarget == state.GreenTarget;
+            greenLightning |= state.Thunderstruck.Contains(state.GreenTarget);
+        }
+        Assert.That(greenAltar && greenLightning, Is.True);
+    }
+
+    [Test]
+    public void GreenAltarBaitLocksBothDivesBeforeTakingTheWestRoute([Range(0, 3)] int cardinal, [Values] bool sameSide)
+    {
+        var south = Bearing(cardinal * 90f + (sameSide ? 180f : 0f), 18f);
+        var checkedLock = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
+        {
+            PlayerRole = PartyRole.MainTank, StopAt = Lead + 57f,
+            Overrides = settings =>
+            {
+                var o = (DragonsongP5WrathOfTheHeavensStateOverrides)settings;
+                Fixed(o);
+                o.DiveCardinal = cardinal;
+                o.GrinnauxOnDiveSide = sameSide;
+                o.AltarTarget = o.GreenTarget;
+            },
+            Probe = p =>
+            {
+                if (!p.Crossed(Lead + DragonsongP5WrathOfTheHeavensState.CauterizeCastAt)) return;
+                Assert.That(Vector3.Distance(p.Member(PartyRole.MainTank)!.Position, south), Is.LessThan(.6f));
+                checkedLock = true;
+            },
+        });
+        Assert.That(run.Passed && checkedLock, Is.True, run.ToString);
+    }
+
+    [TestCase(false, false, 2)]
+    [TestCase(false, true, 1)]
+    [TestCase(true, false, 0)]
+    public void OnlyConfirmedExpiringThunderstruckMarksExplode(bool reject, bool remove, int explosions)
+    {
+        var checkedMarks = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
+        {
+            PlayerRole = PartyRole.OffTank, StopAt = Lead + 55.4f,
+            Overrides = o => Fixed((DragonsongP5WrathOfTheHeavensStateOverrides)o),
+            Probe = p =>
+            {
+                if (reject && p.Crossed(Lead + 37.9f))
+                    foreach (var dragon in p.World.Children.OfType<SimEnemy>().Where(e => e.BNpcBaseId == BNpcBaseId.Darkscale))
+                        ((FakeBattleChara)dragon.Proxy!).ActionEffectReceiptOverride = e => e.ActionId == ActionId.ChainLightning ? 0u : null;
+                if (p.Crossed(Lead + 38.9f))
+                    Assert.That(p.World.Party.ActiveMembers().Any(m => m.ActiveStatuses.Any(s => s.StatusId == StatusId.Thunderstruck)), Is.False);
+                if (!p.Crossed(Lead + 39.6f)) return;
+                var marked = Enum.GetValues<PartyRole>()
+                    .Where(r => p.Member(r)!.ActiveStatuses.Any(s => s.StatusId == StatusId.Thunderstruck)).ToArray();
+                Assert.That(marked, Is.EquivalentTo(reject ? Array.Empty<PartyRole>() : new[] { PartyRole.OffTank, PartyRole.PhysRangedDps }));
+                if (remove)
+                {
+                    var status = p.Member(PartyRole.OffTank)!.ActiveStatuses.Single(s => s.StatusId == StatusId.Thunderstruck);
+                    p.Member(PartyRole.OffTank)!.RemoveStatus(StatusId.Thunderstruck, status.SourceObject);
+                }
+                checkedMarks = true;
+            },
+        });
+        Assert.That(run.Passed && checkedMarks, Is.True, run.ToString);
+        var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
+        Assert.That(effects.Count(e => e.Effect.ActionId == ActionId.ChainLightningAoe), Is.EqualTo(explosions));
+    }
+
+    [TestCase(PartyRole.ShieldHealer)]
+    [TestCase(PartyRole.RegenHealer)]
+    public void KillingAFireBaitDoesNotCancelRemainingDrops(PartyRole bait)
+    {
+        var checkedDrops = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
+        {
+            PlayerRole = PartyRole.MainTank, StopAt = Lead + 51.9f, WriteArtifactsOnFailure = false,
+            Overrides = o => Fixed((DragonsongP5WrathOfTheHeavensStateOverrides)o),
+            Probe = p =>
+            {
+                if (p.Crossed(Lead + 47.6f)) p.Member(bait)!.ApplyDamage(uint.MaxValue, 7);
+                if (!p.Crossed(Lead + 51.85f)) return;
+                Assert.That(p.Member(bait)!.Dead, Is.True);
+                Assert.That(p.World.Children.OfType<SimEnemy>().Count(e => e.IsCasting && e.Casting.ActionId == ActionId.AltarFlareAoe), Is.EqualTo(3));
+                checkedDrops = true;
+            },
+        });
+        Assert.That(run.Failure, Is.Null, run.ToString);
+        Assert.That(checkedDrops, Is.True, run.ToString);
+        var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
+        Assert.That(effects.Count(e => e.Effect.ActionId == ActionId.LiquidHeaven), Is.EqualTo(5));
     }
 
     // The blue marker joins the east group: the 24y leap takes all five and H1 at 5:15 (19y off).

@@ -480,7 +480,7 @@ public unsafe class MainWindow : Window, IDisposable
         }
     }
 
-    internal static void StartDesktopScenario(string id)
+    internal static void StartDesktopScenario(string id, Moniqi.Control.Protocol.DragonsongTarget[]? targets)
     {
         var duty = ProjectRoomDuty.ListedDuties.FirstOrDefault(entry => entry.Id == id)
             ?? throw new InvalidOperationException("请选择房间中的项目副本。");
@@ -492,7 +492,7 @@ public unsafe class MainWindow : Window, IDisposable
         var selection = new ScenarioSelection(scenario, strat, 0, null, null);
         if (MultiplayerUi.StartBlockedReason(Plugin.Multiplayer, selection) is { } reason) throw new InvalidOperationException(reason);
         Plugin.Multiplayer.PublishSelectedScenario(scenario);
-        Plugin.Multiplayer.StartScenario(selection);
+        Plugin.Multiplayer.StartScenario(selection, targets);
     }
 
     private const string MpDisabledReason = "Disabled in a multiplayer session.";

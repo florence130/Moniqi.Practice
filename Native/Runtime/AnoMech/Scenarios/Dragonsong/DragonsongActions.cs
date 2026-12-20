@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.SimObjects;
@@ -12,11 +13,11 @@ namespace AnoMech.Scenarios.Dragonsong;
 
 // Shapes and cast times come from the Action sheet; only what it lacks is set here. Damage is
 // coarse (upstream Severity): a hit on someone already carrying the action's vulnerability kills.
-// UNVERIFIED throughout: animation locks and damage delays are the framework defaults until a DSR
-// replay is recorded.
+// Unmeasured animation locks and damage delays retain the framework defaults.
 public static class DragonsongActions
 {
     private static readonly VulnSpec VulnToMagic = VulnerableTo(StatusId.MagicVulnerabilityUp);
+    private static readonly VulnSpec VulnToPhysical = VulnerableTo(StatusId.PhysicalVulnerabilityUp);
     private static readonly IEnemyActionEffect MagicVuln = ApplyStatus(StatusId.MagicVulnerabilityUp, 1.5f);
 
     // -- P1 Ser Adelphel, Ser Grinnaux and Ser Charibert --
@@ -106,6 +107,7 @@ public static class DragonsongActions
     public static readonly EnemyAction FaithUnmoving = new(ActionId.FaithUnmoving)
     {
         Cast = new() { AnimationLock = 2.1f },
+        KeepPracticeKnockback = true,
         Effects = [Damage(), Push(16f, 20f, resistance: KnockbackResistance.Resistible)],
     };
 
@@ -475,6 +477,7 @@ public static class DragonsongActions
 
     public static readonly EnemyAction FinalChorusAoe = new(ActionId.FinalChorusAoe)
     {
+        Timing = new() { DamageDelay = .334f },
         Effects = [Damage()],
     };
 
@@ -483,21 +486,29 @@ public static class DragonsongActions
         Cast = new() { AnimationLock = 2.1f },
     };
 
-    // A drake lands on the player, 5y; the landing leaves Fire Resistance Down for 12s.
+    // The 5y jump is physical. Only its marked player can survive it. No measured
+    // knockback row is available for bystanders. Both debuffs start at release.
     public static readonly EnemyAction[] DarkJumps =
     [
         .. new[] { ActionId.DarkHighJump, ActionId.DarkSpineshatterDive, ActionId.DarkElusiveJump }.Select(id => new EnemyAction(id)
         {
-            Effects = [Damage(VulnToFire), FireVuln],
-            DeathExplanation = "caught in a drake's landing while still burnt",
+            Timing = new() { DamageDelay = .58f, ConfirmStatusesOnRelease = true },
+            Effects = [
+                OnTarget(Damage(VulnToPhysical with { MatchAnySource = true }), ApplyImpactStatus(StatusId.FireResistanceDown, 12f),
+                    ApplyImpactStatus(StatusId.PhysicalVulnerabilityUp, 3f)),
+                OnOthers(Damage(Lethal)),
+            ],
+            DeathExplanation = "caught in another player's jump or jumped on with Physical Vulnerability Up",
         }),
     ];
 
-    // 5y tower for one; the soaker is burnt for 12s, an empty one wipes.
+    // Each 5y tower deals fire damage. Both debuffs start with the released tower.
     public static readonly EnemyAction DarkdragonDive = new(ActionId.DarkdragonDive)
     {
         Cast = new() { AnimationLock = 1.1f },
-        Effects = [Damage(VulnToFire), FireVuln],
+        Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + .49f, ConfirmStatusesOnRelease = true },
+        Effects = [Damage(VulnToFire with { MatchAnySource = true }), ApplyImpactStatus(StatusId.FireResistanceDown, 12f),
+            ApplyImpactStatus(StatusId.PhysicalVulnerabilityUp, 7f)],
         DeathExplanation = "soaked a Darkdragon Dive while still burnt",
     };
 
@@ -507,36 +518,46 @@ public static class DragonsongActions
         DeathExplanation = "a Darkdragon Dive tower was left without the right number of soakers",
     };
 
-    // The four last towers, for 1..4 soakers.
+    // The four last towers. Use one mean release-to-HP delay per count for the staggered impacts.
     public static readonly EnemyAction[] DarkdragonDiveFor =
     [
-        .. Enumerable.Range(0, 4).Select(i => new EnemyAction(ActionId.DarkdragonDiveForOne + (uint)i)
-        {
-            Cast = new() { AnimationLock = 1.1f },
-            Effects = [Damage(VulnToFire), FireVuln],
-        }),
+        CountedTower(ActionId.DarkdragonDiveForOne, .49f),
+        CountedTower(ActionId.DarkdragonDiveForTwo, .512f),
+        CountedTower(ActionId.DarkdragonDiveForThree, .534f),
+        CountedTower(ActionId.DarkdragonDiveForFour, .557f),
     ];
+
+    private static EnemyAction CountedTower(uint actionId, float impactDelay) => DarkdragonDive with
+    {
+        ActionId = actionId,
+        Timing = DarkdragonDive.Timing with { DamageDelay = CastSpec.ActionEffectOffset + impactDelay },
+    };
 
     public static readonly EnemyAction GnashAndLash = new(ActionId.GnashAndLash) { Cast = new() { AnimationLock = 0.6f } };
     public static readonly EnemyAction LashAndGnash = new(ActionId.LashAndGnash) { Cast = new() { AnimationLock = 0.6f } };
 
-    // 6y, shared by the five not jumped on.
+    // 6y around the selected player. The recorded share represents five recipients.
     public static readonly EnemyAction EyeOfTheTyrant = new(ActionId.EyeOfTheTyrant)
     {
-        Effects = [Damage(split: Stack(5))],
+        Timing = new() { DamageDelay = .892f },
+        Effects = [new SharedDamage(5)],
     };
 
     public static readonly EnemyAction GnashingWheel = new(ActionId.GnashingWheel)
     {
-        Effects = [Damage(Lethal)],
+        Cast = new() { ListSelf = true },
+        Timing = new() { DamageDelay = .89f },
+        CaptureActorState = true,
+        Effects = [new AvoidableHit(), ApplyImpactStatus(StatusId.DamageDown, 180f)],
+        OnImpactStatusConfirmed = DragonsongFight.ConfirmWheel,
         DeathExplanation = "stood within 8y of Nidhogg for Gnashing Wheel",
     };
 
-    public static readonly EnemyAction LashingWheel = new(ActionId.LashingWheel)
+    public static readonly EnemyAction LashingWheel = GnashingWheel with
     {
+        ActionId = ActionId.LashingWheel,
         Area = new() { Size = 8f },
-        Effects = [Damage(Lethal)],
-        DeathExplanation = "stood 8y+ from Nidhogg for Lashing Wheel",
+        DeathExplanation = "stood more than 8y from Nidhogg for Lashing Wheel",
     };
 
     // 62y long, 8y wide, from a drake at whoever was nearest it when the cast began.
@@ -560,6 +581,7 @@ public static class DragonsongActions
     // 5y tank buster on each tether.
     public static readonly EnemyAction SoulTether = new(ActionId.SoulTether)
     {
+        Timing = new() { DamageDelay = 1.16f },
         Effects = [Damage(TankBuster)],
         DeathExplanation = "held a Soul Tether without being a tank, or stood beside the tank",
     };
@@ -578,16 +600,19 @@ public static class DragonsongActions
     public static readonly EnemyAction Hatebound = new(ActionId.Hatebound) { Cast = new() { AnimationLock = 0.6f } };
 
     // The P6-P7 interlude's raidwides: King Thordan's Shockwave and the Dragon-king's Alternative End
-    // (FFLogs: everyone hit, Alternative End about 110k unmitigated).
+    // Each has an instant release and a mean .334s delay to the HP update
+    // in the public DSR captures (486 matched recipients per action).
     public static readonly EnemyAction ShockwaveP7 = new(ActionId.ShockwaveP7)
     {
         Effects = [Damage(), ApplyImpactStatus(2951, 9f)],
+        Timing = new() { DamageDelay = .334f },
         CaptureActorState = true,
     };
 
     public static readonly EnemyAction AlternativeEnd = new(ActionId.AlternativeEnd)
     {
         Effects = [Damage()],
+        Timing = new() { DamageDelay = .334f },
     };
 
     // A yellow orb's 6y burst, shared by the two red players who pop it; burnt for 12s.
@@ -647,7 +672,6 @@ public static class DragonsongActions
 
     // -- P5 Wrath of the Heavens (FFLogs P5, BossMod P5WrathOfTheHeavens) --
 
-    private static readonly VulnSpec VulnToPhysical = VulnerableTo(StatusId.PhysicalVulnerabilityUp);
     private static readonly IEnemyActionEffect MagicVulnLong = ApplyStatus(StatusId.MagicVulnerabilityUp, 12f);
     private static readonly IEnemyActionEffect PhysicalVulnShort = ApplyStatus(StatusId.PhysicalVulnerabilityUp, 3f);
 
@@ -686,13 +710,20 @@ public static class DragonsongActions
         DeathExplanation = "touched a twister",
     };
 
-    public static readonly EnemyAction ChainLightning = new(ActionId.ChainLightning) { Effects = [] };
+    // The six recorded 27535 hits do zero damage. They grant Thunderstruck
+    // about a second after the same Darkscale release. It lasts 15 seconds.
+    public static EnemyAction ChainLightning(IReadOnlyList<SimCharacter> marked) => new(ActionId.ChainLightning)
+    {
+        Area = new() { CastTypeOverride = CastType.Circle, AdjustTargets = (_, hits) => hits.Where(marked.Contains).ToArray() },
+        Timing = new() { DamageDelay = .98f },
+        Effects = [ApplyImpactStatus(StatusId.Thunderstruck, 15f)],
+    };
 
     // 5y around each Thunderstruck player; anyone else in it dies.
     public static readonly EnemyAction ChainLightningAoe = new(ActionId.ChainLightningAoe)
     {
-        Area = new() { CastTypeOverride = CastType.Circle, Size = 5f },
-        Effects = [Damage(Lethal, split: WildCharge(1, frontHit: Normal))],
+        Area = new() { CastTypeOverride = CastType.Circle, AdjustTargets = (ctx, hits) => hits.Where(m => m != ctx.Target).ToArray() },
+        Effects = [Damage(Lethal)],
         DeathExplanation = "within 5y of another player's Chain Lightning",
     };
 
@@ -800,6 +831,56 @@ public static class DragonsongActions
         DeathExplanation = "20y or more from the centre for Swirling Blizzard",
     };
 
+    // In the three clears the final short tether at 21.1y took 55,222 before
+    // shields. Stretched tethers at 23.3y and beyond took about 31k. The exact
+    // transition and the curve inside it are unknown. Use one short-line estimate.
+    internal const float BreathStretch = 23f;
+    internal const float WyrmsbreathDamageDelay = .625f;
+    internal static bool ShortBreath(SimCharacter dragon, SimCharacter player) =>
+        DragonsongHelpers.Flat(dragon.Position - player.Position).LengthSquared() < BreathStretch * BreathStretch;
+
+    private sealed class WyrmsbreathHit(bool fire) : IEnemyActionEffect
+    {
+        private readonly VulnSpec sameElement = VulnerableTo(fire ? StatusId.FireResistanceDown : StatusId.IceResistanceDown);
+
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
+        {
+            var logged = ctx.Numbers?.Hit(ctx.Action, ctx.Caster);
+            var effect = logged is { } hit
+                ? new DamageEffect(sameElement, Normal, Each, null, (_, m) =>
+                    ShortBreath(ctx.Caster, m) ? ShortLine(hit) : hit)
+                : Damage(sameElement);
+            effect.Apply(ctx, hits);
+            foreach (var m in hits)
+            {
+                if (ctx.IsKilled(m) || !m.IsAlive()) continue;
+                var opposite = fire ? StatusId.Freezing : StatusId.Boiling;
+                if (m.HasStatus(opposite)) m.RemoveStatus(opposite);
+                else ctx.AddStatus(m, fire ? StatusId.Boiling : StatusId.Freezing, P6Dragons.DragonsongP6State.BurnSeconds);
+            }
+        }
+
+        // Keep the same ratio of recorded HP loss to raw damage. Normal hits
+        // use LostFor(), so replacing the raw amount alone has no effect.
+        private static IncomingHit ShortLine(IncomingHit hit)
+        {
+            var multiplier = 55_222d / hit.Other;
+            uint Scale(uint n) => (uint)Math.Round(n * multiplier);
+            return hit with { Other = 55_222, Tank = Scale(hit.Tank), OtherLost = Scale(hit.OtherLost), TankLost = Scale(hit.TankLost) };
+        }
+    }
+
+    // Each of the six cones has its own real hit list. The first pairs overlap
+    // opposite elements, whereas the second set must carry one into the dives.
+    internal static EnemyAction Wyrmsbreath(bool fire) => new(fire ? ActionId.FlameBreath : ActionId.IceBreath)
+    {
+        Area = new() { Size = 8f * MathF.PI / 180f },
+        Timing = new() { DamageDelay = WyrmsbreathDamageDelay },
+        Effects = [new WyrmsbreathHit(fire), ApplyStatus(fire ? StatusId.FireResistanceDown : StatusId.IceResistanceDown, 3f),
+            ApplyStatus(StatusId.PhysicalVulnerabilityUp, 10f, delayToEffectResult: true)],
+        DeathExplanation = fire ? "被火焰吐息击中" : "被寒冰吐息击中",
+    };
+
     // Both glowing: a 6y orb on each tank, shared by the two.
     public static readonly EnemyAction DarkOrb = new(ActionId.DarkOrb)
     {
@@ -822,14 +903,43 @@ public static class DragonsongActions
     };
     public static readonly EnemyAction HolyBreath = DarkBreath with { ActionId = ActionId.HolyBreath };
 
+    // In a numerical run the party shares the recorded total. Preserve the
+    // existing pass/fail drills' tolerance when there is no HP quote.
+    private sealed class SharedDamage(int practiceMinimum, VulnSpec? vulnerability = null) : IEnemyActionEffect
+    {
+        private readonly IEnemyActionEffect practice = Damage(vulnerability ?? VulnSpec.None, split: Stack(practiceMinimum));
+        private readonly IEnemyActionEffect numerical = Damage(vulnerability ?? VulnSpec.None);
+
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits) =>
+            (ctx.Numbers?.Hit(ctx.Action, ctx.Caster) is { ReferenceRecipients: > 0 } ? numerical : practice).Apply(ctx, hits);
+    }
+
+    private static readonly CastSpec FixedDragonHeading = new() { FaceTarget = false, KeepCastHeading = true };
+    public static readonly EnemyAction MortalVowP6 = new(ActionId.MortalVowApply)
+    {
+        Cast = FixedDragonHeading,
+        CaptureActorState = true,
+        Timing = new() { DamageDelay = .89f, ConfirmStatusesOnRelease = true },
+        Effects = [Damage(), new P6Dragons.DragonsongP6Vows.VowEffect()],
+        DeathExplanation = "灭杀的誓言初次点名",
+    };
+    internal const float MortalVowPassDelay = .31f;
+    public static EnemyAction PassMortalVow(SimCharacter giver) => MortalVowP6 with
+    {
+        ActionId = ActionId.MortalVowPass,
+        Effects = [Damage(), new P6Dragons.DragonsongP6Vows.VowEffect()],
+        Timing = new() { DamageDelay = MortalVowPassDelay, ConfirmStatusesOnRelease = true },
+        Area = new() { AdjustTargets = (_, hits) => hits.Where(m => m != giver).ToArray() },
+        DeathExplanation = "灭杀的誓言交接",
+    };
+
     // Each healer's 4y stack: the two groups share the dragons' damage.
     // Both actors keep the scripted heading while their targeted circles follow the designated player.
-    private static readonly CastSpec FixedDragonHeading = new() { FaceTarget = false, KeepCastHeading = true };
-    public static readonly EnemyAction MortalVowP6 = new(ActionId.MortalVowApply) { Cast = FixedDragonHeading };
     public static readonly EnemyAction AkhAfahNidhoggAoe = new(ActionId.AkhAfahNidhoggAoe)
     {
         Cast = FixedDragonHeading,
-        Effects = [Damage(split: Stack(4))],
+        Timing = new() { DamageDelay = 1.27f },
+        Effects = [new SharedDamage(4, VulnToMagic), ApplyStatus(StatusId.MagicVulnerabilityUp, 3f)],
         DeathExplanation = "an Akh Afah stack short of players",
     };
     public static readonly EnemyAction AkhAfahHraesvelgrAoe = AkhAfahNidhoggAoe with { ActionId = ActionId.AkhAfahHraesvelgrAoe };
@@ -837,6 +947,11 @@ public static class DragonsongActions
     public static EnemyAction AkhAfahStack(EnemyAction stack, bool unbalanced) => unbalanced
         ? stack with { Effects = [Damage(Lethal)], DeathExplanation = "the dragons were over three percentage points apart at Akh Afah" }
         : stack;
+
+    // Mogu P6 at 00:30. No failed-pull multiplier is in the clear logs.
+    internal static EnemyAction DragonAttack(EnemyAction action, bool enraged) => enraged
+        ? action with { Effects = [Damage(Lethal)], DeathExplanation = "誓言失效后的龙族狂暴攻击" }
+        : action;
 
     // Half the arena (50y x 22y) from Hraesvelgr's side.
     public static readonly EnemyAction HallowedWingsLeft = new(ActionId.HallowedWingsAoeLeft)
@@ -868,11 +983,30 @@ public static class DragonsongActions
     };
     public static readonly EnemyAction CauterizeHraesvelgrP6 = CauterizeNidhoggP6 with { ActionId = ActionId.CauterizeHraesvelgr };
 
-    // The last double dive: the front one (a tank) takes the brunt, the rest share the rest.
+    // The opposite element cancels on impact. Anyone without it, including
+    // each front tank, gets the corresponding 27s DoT (2945/2946).
+    private sealed class DiveTemperature : IEnemyActionEffect
+    {
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
+        {
+            var fire = ctx.Action.ActionId == ActionId.CauterizeNidhogg;
+            var opposite = fire ? StatusId.DeepFreeze : StatusId.Pyretic;
+            foreach (var m in hits)
+            {
+                if (ctx.IsKilled(m)) continue;
+                if (m.HasStatus(opposite)) ctx.RemoveStatusAtImpact(m, opposite);
+                else ctx.AddImpactStatus(m, fire ? StatusId.Burns : StatusId.Frostbite,
+                    P6Dragons.DragonsongP6State.DiveTickCount * P6Dragons.DragonsongP6State.DiveTickSeconds);
+            }
+        }
+    }
+
     public static readonly EnemyAction CauterizeLaneNidhogg = new(ActionId.CauterizeNidhogg)
     {
         Cast = new() { AnimationLock = 1.1f },
-        Effects = [Damage(split: WildCharge(1, frontHit: TankBuster))],
+        CaptureActorState = true,
+        Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + .88f },
+        Effects = [Damage(split: WildCharge(1, frontHit: TankBuster)), new DiveTemperature()],
         DeathExplanation = "led a dragon's dive without being a tank",
     };
     public static readonly EnemyAction CauterizeLaneHraesvelgr = CauterizeLaneNidhogg with { ActionId = ActionId.CauterizeHraesvelgr };
@@ -881,27 +1015,70 @@ public static class DragonsongActions
     public static readonly EnemyAction AkhMorn = new(ActionId.AkhMornFirst)
     {
         Cast = FixedDragonHeading,
-        Effects = [Damage(split: Stack(5))],
+        Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + 1.045f },
+        Effects = [new SharedDamage(5)],
         DeathExplanation = "an Akh Morn hit",
     };
-    public static readonly EnemyAction AkhMornRest = AkhMorn with { ActionId = ActionId.AkhMornRest };
+    public static readonly EnemyAction AkhMornRest = AkhMorn with
+    {
+        ActionId = ActionId.AkhMornRest,
+        Timing = new() { DamageDelay = 1.045f },
+    };
 
-    // A Scarlet Price orb's cross, 44y each way, 6y wide.
+    // The marked player is the origin, never their own knockback victim.
+    // DSW2 records a 15y push. The speed and fire-vulnerability duration on a clip are estimates.
+    internal static EnemyAction SpreadingFlames(SimCharacter holder) => new(ActionId.SpreadingFlames)
+    {
+        Area = new() { AdjustTargets = (_, hits) => hits.Where(m => m != holder).ToArray() },
+        Effects = [Push(15f, 20f), Damage(VulnToFire), ApplyStatus(StatusId.FireResistanceDown, 3f)],
+        KeepPracticeKnockback = true,
+        DeathExplanation = "受到他人的复仇之炎波及",
+    };
+
+    // All six logged releases hit two players and applied 2902 for three seconds.
+    internal static readonly EnemyAction EntangledFlames = new(ActionId.EntangledFlames)
+    {
+        Timing = new() { DamageDelay = .625f },
+        Effects = [Damage(VulnToFire), ApplyStatus(StatusId.FireResistanceDown, 3f)],
+        DeathExplanation = "同归于尽之炎分摊",
+    };
+
+    internal static readonly EnemyAction EntangledPyre = new(ActionId.EntangledPyre)
+    {
+        Effects = [Damage(Lethal)],
+        DeathExplanation = "同归于尽之炎范围内不是恰好两人，引发全屏爆炎",
+    };
+
+    // Contact fails a pass/fail drill. With a damage quote, HP and mitigation decide survival.
+    private sealed class AvoidableHit : IEnemyActionEffect
+    {
+        private static readonly IEnemyActionEffect Practice = Damage(Lethal);
+        private static readonly IEnemyActionEffect Numerical = Damage();
+
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits) =>
+            (ctx.Numbers?.Hit(ctx.Action, ctx.Caster) == null ? Practice : Numerical).Apply(ctx, hits);
+    }
+
     public static readonly EnemyAction FlameBlast = new(ActionId.FlameBlast)
     {
         Cast = new() { AnimationLock = 1.1f },
-        Effects = [Damage(Lethal)],
-        DeathExplanation = "in a Flame Blast cross",
+        Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + .177f },
+        CaptureActorState = true,
+        Effects = [new AvoidableHit(), ApplyImpactStatus(StatusId.DamageDown, 180f)],
+        OnImpactStatusConfirmed = DragonsongFight.ConfirmFlameBlast,
+        DeathExplanation = "烈焰十字爆",
     };
 
     // Nidhogg's tail (16y wide through the middle) or wings (21y wide either side, 14.5y off).
     public static readonly EnemyAction HotTailAoe = new(ActionId.HotTailAoe)
     {
+        Cast = new() { SilentWindup = true },
         Effects = [Damage(Lethal)],
         DeathExplanation = "in Hot Tail's line",
     };
     public static readonly EnemyAction HotWingAoe = new(ActionId.HotWingAoe)
     {
+        Cast = new() { SilentWindup = true },
         Effects = [Damage(Lethal)],
         DeathExplanation = "under a Hot Wing",
     };
@@ -915,14 +1092,19 @@ public static class DragonsongActions
 
     // -- P7 Dragon-king Thordan (FFLogs P7, BossMod P7*) --
 
-    // Out (8y circle) or in (8-50y donut) around the Dragon-king.
+    // Both timelines bind the ground effect to the target (bindOrigin 1).
+    // Keep the helper itself on the release even when every player dodges.
     public static readonly EnemyAction FlamesOfAscalon = new(ActionId.FlamesOfAscalon)
     {
+        Cast = new() { ListSelf = true },
+        Timing = new() { DamageDelay = .625f },
         Effects = [Damage(Lethal)],
         DeathExplanation = "within 8y of the Dragon-king for Flames of Ascalon",
     };
     public static readonly EnemyAction IceOfAscalon = new(ActionId.IceOfAscalon)
     {
+        Cast = new() { ListSelf = true },
+        Timing = new() { DamageDelay = .625f },
         Area = new() { Size = 8f },
         Effects = [Damage(Lethal)],
         DeathExplanation = "8y or more from the Dragon-king for Ice of Ascalon",
@@ -931,28 +1113,70 @@ public static class DragonsongActions
     // 6y exaflare explosions.
     public static readonly EnemyAction ExaflaresEdgeFirst = new(ActionId.ExaflaresEdgeFirst)
     {
+        Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + .267f },
         Effects = [Damage(Lethal)],
         DeathExplanation = "in an Exaflare's Edge explosion",
     };
-    public static readonly EnemyAction ExaflaresEdgeRest = ExaflaresEdgeFirst with { ActionId = ActionId.ExaflaresEdgeRest };
+    public static readonly EnemyAction ExaflaresEdgeRest = ExaflaresEdgeFirst with
+    {
+        ActionId = ActionId.ExaflaresEdgeRest,
+        Timing = new() { DamageDelay = .267f },
+    };
 
-    // 3y on the main tank (dark), the off tank (light) and the nearest other player (both); the
-    // nearest is left Physical Vulnerability Up, so the same one twice dies.
+    // FFLogs incoming.tsv, three clears. The first and second tank hits in each
+    // pair have distinct unmitigated medians. Higher stacks are a linear estimate.
+    internal static uint TrinityTankHit(ushort resistance, int stacks)
+    {
+        var (first, second) = resistance == StatusId.DarkResistanceDown ? (39151, 50017) : (38541, 49448);
+        return (uint)(first + (second - first) * stacks);
+    }
+
+    private sealed class TrinityHit(ushort resistance) : IEnemyActionEffect
+    {
+        private static readonly IEnemyActionEffect Practice = Damage(TankBuster);
+
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
+        {
+            if (ctx.Numbers?.Hit(ctx.Action, ctx.Caster) is not { } logged)
+            {
+                Practice.Apply(ctx, hits);
+                return;
+            }
+            new DamageEffect(VulnSpec.None, TankBuster, Each, DamageKind.Magic,
+                (_, target) => logged with { Tank = TrinityTankHit(resistance, target.FindStatus(resistance)?.Stacks ?? 0) })
+                .Apply(ctx, hits);
+        }
+    }
+
+    // The closest player receives both resistance downs and the one-minute
+    // physical vulnerability, even if they also hold one of the two enmity hits.
+    private const float TrinityResistanceSeconds = 37f;
     public static readonly EnemyAction TrinityDark = new(ActionId.TrinityDark)
     {
-        Effects = [Damage(TankBuster)],
+        Timing = new() { DamageDelay = .31f },
+        Effects = [new TrinityHit(StatusId.DarkResistanceDown), ApplyStatus(StatusId.DarkResistanceDown, TrinityResistanceSeconds)],
         DeathExplanation = "in a tank's Trinity without being a tank",
     };
-    public static readonly EnemyAction TrinityLight = TrinityDark with { ActionId = ActionId.TrinityLight };
+    public static readonly EnemyAction TrinityLight = TrinityDark with
+    {
+        ActionId = ActionId.TrinityLight,
+        Effects = [new TrinityHit(StatusId.LightResistanceDown), ApplyStatus(StatusId.LightResistanceDown, TrinityResistanceSeconds)],
+    };
     public static readonly EnemyAction TrinityBoth = new(ActionId.TrinityBoth)
     {
-        Effects = [Damage(VulnToPhysical), ApplyStatus(StatusId.PhysicalVulnerabilityUp, 5f)],
+        Timing = new() { DamageDelay = .31f },
+        Effects = [Damage(VulnToPhysical, kindOverride: DamageKind.Physical),
+            ApplyStatus(StatusId.DarkResistanceDown, TrinityResistanceSeconds),
+            ApplyStatus(StatusId.LightResistanceDown, TrinityResistanceSeconds),
+            ApplyStatus(StatusId.PhysicalVulnerabilityUp, 60f)],
         DeathExplanation = "caught Trinity twice in a row, or beside the one catching it",
     };
 
-    // Proximity from each of the three spots.
+    // The three bars start together. The public DSR exports average .557s
+    // from each individual release to the party's HP change.
     public static readonly EnemyAction GigaflaresEdgeAoe = new(ActionId.GigaflaresEdgeAoe[0])
     {
+        Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + .557f },
         Effects = [Damage(split: Falloff(10f))],
         DeathExplanation = "too close to a Gigaflare's Edge",
     };

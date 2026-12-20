@@ -17,8 +17,8 @@ namespace AnoMech.Scenarios.Dragonsong.P6Dragons;
 // seconds into the phase (the first `Lead` seconds before it, for the dragons' descent) and stages its
 // part with the shared mechanics here. Mortal Vow is a status,
 // so in a chained run it carries over; a block run alone hands it to whoever Mogu's order says holds
-// it by then. UNVERIFIED: breath cones' half-angle (8°: under the 9.2° the logs allow), Mortal Vow passed to two at
-// once being fatal and the exact duration of persistent ground damage.
+// it by then. UNVERIFIED: breath cones' half-angle (8°: under the 9.2° the logs allow)
+// and the exact duration of persistent ground damage.
 public abstract class DragonsongP6ScenarioBase : IScenario
 {
     public abstract string Name { get; }
@@ -40,9 +40,7 @@ public abstract class DragonsongP6ScenarioBase : IScenario
     public float BgmSecondsAtStart => Clock;
     protected abstract void Stage();
 
-    // BossMod guesses 10° ("TODO verify"); in the logs players 9.2° off another's breath survived.
-    private const float BreathHalfAngle = 8f * MathF.PI / 180f;
-    private const float VowRadius = 5f;
+    private const float OpeningStatusDelay = .1f;
 
     protected SimWorld world = null!;
     protected DragonsongP6State state = null!;
@@ -52,19 +50,22 @@ public abstract class DragonsongP6ScenarioBase : IScenario
     protected SimEnemy? nidhogg, hraesvelgr;
     protected readonly DragonsongChoreography.Stage stage = new();
     private readonly List<SimTether> tethers = [];
+    private readonly Dictionary<SimCharacter, (long Life, Vector3 At)> pyretic = [];
     private IScenarioAi<DragonsongP6State>? selectedStrategy;
     private long presentationGeneration;
-    private SimCharacter? expiredVowHolder;
+    private SimEnemy? vowHelper;
     protected readonly HashSet<SimCharacter> struck = [];
 
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         presentationGeneration++;
         world = worldParam;
-        state = ContinuedState ?? new DragonsongP6State(world.Rng, overrides);
+        var enteringMidPhase = ContinuedState == null && Offset > VowApplyAt;
+        state = ContinuedState ?? new DragonsongP6State(world.Rng, overrides, DragonsongTargets.For(world));
+        state.Vows.EnterBlock(world, Clock);
         ContinuedState = null;
-        tethers.Clear(); struck.Clear();
-        expiredVowHolder = null;
+        tethers.Clear(); struck.Clear(); pyretic.Clear();
+        vowHelper = null;
         Reset();
         selectedStrategy = null;
         if (selectedAi is { } idx && idx < AiStrats.Count)
@@ -83,9 +84,9 @@ public abstract class DragonsongP6ScenarioBase : IScenario
         OwnActors(stage);
         stage.Play(world, DragonsongChoreography.P6, offset: Clock, from: Offset, to: ChoreographyEnd, layouts: DragonsongChoreography.P6Layouts);
         DragonsongFight.Clock(world, Clock);
-        DragonsongAutoAttack.Swings(world, () => nidhogg, DragonsongAutoAttack.Id.NidhoggP6, PartyRole.MainTank, DragonsongAutoAttack.Times.P6Nidhogg, offset: Clock, from: Offset, to: BlockEnd);
-        DragonsongAutoAttack.Swings(world, () => hraesvelgr, DragonsongAutoAttack.Id.HraesvelgrP6, PartyRole.OffTank, DragonsongAutoAttack.Times.P6Hraesvelgr, offset: Clock, from: Offset, to: BlockEnd);
-        world.Events.Add(Lead + 0.1f, EnsureVow);
+        DragonsongAutoAttack.Swings(world, () => nidhogg, DragonsongAutoAttack.Id.NidhoggP6, PartyRole.MainTank, DragonsongAutoAttack.Times.P6Nidhogg, offset: Clock, from: Offset, to: BlockEnd, enraged: () => state.Vows.DarkEnraged);
+        DragonsongAutoAttack.Swings(world, () => hraesvelgr, DragonsongAutoAttack.Id.HraesvelgrP6, PartyRole.OffTank, DragonsongAutoAttack.Times.P6Hraesvelgr, offset: Clock, from: Offset, to: BlockEnd, enraged: () => state.Vows.LightEnraged);
+        if (enteringMidPhase) world.Events.Add(Lead + OpeningStatusDelay, RestoreOpeningVow);
         Stage();
     }
 
@@ -163,6 +164,13 @@ public abstract class DragonsongP6ScenarioBase : IScenario
             Placement: new Placement(Nidhogg, Facing(90f))), placeExisting: false);
         hraesvelgr = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.HraesvelgrP6, NameId: BNpcNameId.Hraesvelgr, Level: Level, Targetable: true,
             Placement: new Placement(Hraesvelgr, Facing(270f))), placeExisting: false);
+        vowHelper = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.Helper, Level: Level,
+            EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper), placeExisting: false);
+        At(Offset > 0 ? Offset + OpeningStatusDelay : -.30f, () =>
+        {
+            if (!state.Vows.LightEnraged && hraesvelgr is { } light && !light.HasStatus(StatusId.SolemnVow))
+                light.AddStatus(StatusId.SolemnVow);
+        });
         helpers.Spawn(world, 20);
         // The first block opens on both coming down (video 2, P6 -2.8 to -0.3).
         if (Lead <= 0f) return;
@@ -183,80 +191,84 @@ public abstract class DragonsongP6ScenarioBase : IScenario
 
     // -- Mortal Vow --
 
-    private void EnsureVow()
+    private void RestoreOpeningVow()
     {
-        var held = Alive().Any(m => m.HasStatus(StatusId.MortalVow));
+        if (Alive().Any(m => DragonsongP6Vows.VowOn(m) != null)) return;
         var step = PassAt.Count(t => t <= Offset);
-        if (held || Offset < VowApplyAt) return;
         var nextPass = PassAt.FirstOrDefault(t => t > Offset, Offset + VowSeconds);
-        Member(state.VowChain[step])?.AddStatus(StatusId.MortalVow, nextPass - Offset);
+        var now = Offset + OpeningStatusDelay;
+        state.Vows.Restore(Member(state.VowChain[step]), nextPass - now, nextPass);
         for (var i = 0; i < step; i++)
-            Member(state.VowChain[i])?.AddStatus(StatusId.MortalAtonement, AtonementSeconds - (Offset - PassAt[i]));
+        {
+            var remaining = AtonementSeconds - (now - PassAt[i]);
+            if (remaining > 0) Member(state.VowChain[i])?.AddStatus(StatusId.MortalAtonement, remaining);
+        }
     }
 
     protected void ApplyVow()
     {
-        if (Member(state.VowFirst) is not { } target) return;
+        var target = Member(state.VowFirst);
+        if (target == null)
+        {
+            var candidates = Alive().Where(m => RoleOf(m) is >= PartyRole.MeleeDpsA).ToArray();
+            if (candidates.Length == 0) return;
+            target = candidates[world.Rng.Next(candidates.Length)];
+        }
         nidhogg?.Cast(Actions.MortalVowP6, target);
-        foreach (var other in Alive().Where(m => m != target && Vector3.Distance(Flat(m), Flat(target)) <= VowRadius))
-            Kill(other, Actions.Fatal(ActionId.MortalVowApply, "beside the Mortal Vow target as it was applied"));
-        target.AddStatus(StatusId.MortalVow, VowSeconds);
     }
 
-    public void OnActionResolved(ActionResolved hit)
+    public virtual void OnActionResolved(ActionResolved hit)
     {
+        state.Vows.Resolved(hit);
         if (hit.Action.ActionId == ActionId.AkhMornRest && ReferenceEquals(hit.Caster, nidhogg))
             DragonsongFight.Of(world)?.ObservePendingHit(hit, world.Events.Elapsed);
     }
 
+    public virtual void OnActionReleased(ActionReleased release) => state.Vows.Released(world, release);
+
     public void OnDamageApplied(DamageApplied hit)
     {
         if (hit.ActionId == ActionId.AkhMornRest) DragonsongFight.Of(world)?.RetirePendingHit(hit);
-    }
-
-    // The 34s icon can expire one or more frames before the logged handoff. Keep the
-    // actual holder for that snapshot, including when a player used a different pass order.
-    public void OnStatusLost(StatusLost lost)
-    {
-        if (lost.StatusId == StatusId.MortalVow && lost.Reason == StatusLossReason.Expired &&
-            DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP6Healing: true })
-            expiredVowHolder = lost.Holder;
-    }
-
-    // The holder's vow goes off: the one other player in its 5y takes it on.
-    protected void PassVow()
-    {
-        var holder = Alive().FirstOrDefault(m => m.HasStatus(StatusId.MortalVow)) ?? expiredVowHolder;
-        expiredVowHolder = null;
-        if (holder == null || !holder.IsAlive() || !world.Party.AllMembers().Contains(holder)) return;
-        helpers.At(Flat(holder))?.Cast(Actions.Shown(ActionId.MortalVowPass));
-        var receivers = Alive().Where(m => m != holder && Vector3.Distance(Flat(m), Flat(holder)) <= VowRadius).ToList();
-        holder.RemoveStatus(StatusId.MortalVow);
-        holder.AddStatus(StatusId.MortalAtonement, AtonementSeconds);
-        if (receivers.Count == 0)
-        {
-            foreach (var m in Alive().ToList()) Kill(m, Actions.Fatal(ActionId.MortalVowPass, "Mortal Vow went off with nobody to pass it to"));
-            return;
-        }
-        if (receivers.Count > 1 || receivers[0].HasStatus(StatusId.MortalAtonement))
-        {
-            foreach (var m in receivers) Kill(m, Actions.Fatal(ActionId.MortalVowPass, "took Mortal Vow with Mortal Atonement, or two at once"));
-            return;
-        }
-        receivers[0].AddStatus(StatusId.MortalVow, VowSeconds);
+        if (hit is { HealthBefore: > 0, HealthAfter: 0, ActualDelta: > 0, Target.Actor: ISimPartyMember } &&
+            hit.ActionId is DragonsongAutoAttack.Id.HraesvelgrP6 or ActionId.IceBreath or ActionId.HolyOrb or ActionId.HolyBreath or
+                ActionId.AkhAfahHraesvelgrAoe or ActionId.HallowedPlume or ActionId.HallowedWingsAoeLeft or
+                ActionId.HallowedWingsAoeRight or ActionId.CauterizeHraesvelgr)
+            state.Vows.BreakSolemnVow(world, hraesvelgr);
     }
 
     // -- Wyrmsbreath --
 
-    // Tethered players draw their dragon's 10° cone through themselves; whoever else it crosses dies,
-    // except, the first time, one opposite-element breath (the fire/ice pair cancel).
+    // Tethers are from the selected players to their actual dragons. ID 196
+    // replaces either colour while the line is short, including on the first frame.
+    private static ushort BreathLine(SimCharacter member, SimCharacter dragon) =>
+        Actions.ShortBreath(dragon, member) ? TetherId.ShortWyrmsbreath :
+        dragon is SimEnemy { BNpcBaseId: BNpcBaseId.NidhoggP6 } ? TetherId.FlameBreath : TetherId.IceBreath;
+
+    private void UpdateBreathLines()
+    {
+        for (var i = tethers.Count - 1; i >= 0; --i)
+        {
+            var line = tethers[i];
+            if (!line.IsActive || line.A is not { } member || line.B is not { } dragon || !member.IsAlive() || !dragon.IsAlive())
+            {
+                line.Despawn();
+                tethers.RemoveAt(i);
+                continue;
+            }
+            var id = BreathLine(member, dragon);
+            if (id == line.TetherId) continue;
+            line.Despawn();
+            tethers[i] = world.Tether(member, dragon, id);
+        }
+    }
+
     protected void Wyrmsbreath(float tethersAt, float castAt, float breathsAt, IReadOnlyDictionary<PartyRole, bool> pairs, DragonGlow glow, bool second)
     {
         At(tethersAt, () =>
         {
             foreach (var (role, fire) in pairs)
                 if (Member(role) is { } m && (fire ? nidhogg : hraesvelgr) is { } dragon)
-                    tethers.Add(world.Tether(m, dragon, fire ? TetherId.FlameBreath : TetherId.IceBreath));
+                    tethers.Add(world.Tether(m, dragon, BreathLine(m, dragon)));
         });
         At(castAt, () =>
         {
@@ -267,39 +279,51 @@ public abstract class DragonsongP6ScenarioBase : IScenario
         At(breathsAt - 8f, () => PlanTankBreathDefense(world, second, glow, () => nidhogg, () => hraesvelgr));
         At(breathsAt, () =>
         {
-            Breaths(pairs, second);
+            foreach (var line in tethers)
+            {
+                if (!line.IsActive || line.A is not { } owner || !owner.IsAlive() ||
+                    line.B is not SimEnemy dragon || !dragon.IsAlive()) continue;
+                var fire = dragon == nidhogg;
+                var origin = Flat(dragon);
+                var action = Actions.Wyrmsbreath(fire).FromDamageOwner(dragon);
+                helpers.At(origin, FacingTo(origin, Flat(owner)))?.Cast(Actions.DragonAttack(action,
+                    fire ? state.Vows.DarkEnraged : state.Vows.LightEnraged));
+            }
             TankBreaths(glow);
             foreach (var t in tethers) t.Despawn();
             tethers.Clear();
         });
     }
 
-    private void Breaths(IReadOnlyDictionary<PartyRole, bool> pairs, bool second)
+    // Use the original status loss. The 11s timer and the scheduled timeline can
+    // otherwise straddle a frame, especially when entering the third block.
+    public virtual void OnStatusLost(StatusLost lost)
     {
-        var alive = Alive().ToList();
-        var hits = alive.ToDictionary(m => m, _ => new List<(bool Fire, SimCharacter Owner)>());
-        foreach (var (role, fire) in pairs)
+        if (lost.Reason != StatusLossReason.Expired || lost.StatusId is not (StatusId.Boiling or StatusId.Freezing) ||
+            !lost.Holder.IsAlive()) return;
+        var member = lost.Holder;
+        var hot = lost.StatusId == StatusId.Boiling;
+        var status = member.AddStatus(hot ? StatusId.Pyretic : StatusId.DeepFreeze, 30f);
+        if (status == null) return;
+        if ((hot ? nidhogg : hraesvelgr) is { } dragon) status.ShownAsFrom(dragon);
+        if (hot) pyretic[member] = (member.LifeRevision, Flat(member));
+    }
+
+    public virtual void OnStatusAdded(StatusAdded added) { }
+
+    private void CheckPyretic()
+    {
+        if (pyretic.Count == 0) return;
+        foreach (var (member, start) in pyretic.ToArray())
         {
-            if (Member(role) is not { } owner) continue;
-            var origin = fire ? Nidhogg : Hraesvelgr;
-            var dir = Vector3.Normalize(Flat(owner) - origin);
-            helpers.At(origin, FacingTo(origin, Flat(owner)))?.Cast(Actions.Shown(fire ? ActionId.FlameBreath : ActionId.IceBreath));
-            foreach (var m in alive)
+            if (!member.IsAlive() || member.LifeRevision != start.Life || !member.HasStatus(StatusId.Pyretic))
             {
-                var to = Flat(m) - origin;
-                if (to.Length() < 0.01f) continue;
-                var cos = Vector3.Dot(dir, Vector3.Normalize(to));
-                if (MathF.Acos(Math.Clamp(cos, -1f, 1f)) <= BreathHalfAngle) hits[m].Add((fire, owner));
+                pyretic.Remove(member);
+                continue;
             }
-            if (second) owner.AddStatus(fire ? StatusId.Boiling : StatusId.Freezing, BurnSeconds);
-        }
-        foreach (var (m, list) in hits)
-        {
-            var others = list.Where(h => h.Owner != m).ToList();
-            var tethered = RoleOf(m) is { } r && pairs.ContainsKey(r);
-            var ok = others.Count == 0
-                || !second && tethered && others.Count == 1 && others[0].Fire != pairs[RoleOf(m)!.Value];
-            if (!ok) Kill(m, Actions.Fatal(others[0].Fire ? ActionId.FlameBreath : ActionId.IceBreath, "caught in another player's Wyrmsbreath"));
+            if (Vector3.DistanceSquared(Flat(member), start.At) <= .7f * .7f) continue;
+            pyretic.Remove(member);
+            Kill(member, Actions.Fatal(ActionId.CauterizeNidhogg, "过热期间移动"));
         }
     }
 
@@ -362,8 +386,12 @@ public abstract class DragonsongP6ScenarioBase : IScenario
     // buster on its tank and the glowing one's cone at its own.
     private void TankBreaths(DragonGlow glow)
     {
-        var mt = Member(PartyRole.MainTank);
-        var st = Member(PartyRole.OffTank);
+        // MT and ST are the opening assignments. A real Provoke changes the
+        // corresponding dragon's target without rewriting the AI formation.
+        var mt = DragonsongFight.Tank(world, nidhogg, PartyRole.MainTank);
+        var st = DragonsongFight.Tank(world, hraesvelgr, PartyRole.OffTank);
+        if (!mt.IsAlive()) mt = null;
+        if (!st.IsAlive()) st = null;
         switch (glow)
         {
             case DragonGlow.Both:
@@ -381,9 +409,9 @@ public abstract class DragonsongP6ScenarioBase : IScenario
         }
     }
 
-    // -- Akh Afah: a 4y stack on each healer (Nidhogg's on H1, Hraesvelgr's on H2) --
+    // -- Akh Afah: a 4y stack on each healer. Either dragon can mark either healer. --
 
-    protected void AkhAfah(float castAt, float hitAt)
+    protected void AkhAfah(float castAt, float hitAt, PartyRole darkHealer)
     {
         At(castAt, () =>
         {
@@ -399,8 +427,9 @@ public abstract class DragonsongP6ScenarioBase : IScenario
         });
         At(hitAt, () =>
         {
-            if (Member(PartyRole.RegenHealer) is { } h1) nidhogg?.Cast(Actions.AkhAfahStack(Actions.AkhAfahNidhoggAoe, empowered > 0), h1);
-            if (Member(PartyRole.ShieldHealer) is { } h2) hraesvelgr?.Cast(Actions.AkhAfahStack(Actions.AkhAfahHraesvelgrAoe, empowered < 0), h2);
+            var lightHealer = darkHealer == PartyRole.RegenHealer ? PartyRole.ShieldHealer : PartyRole.RegenHealer;
+            if (Member(darkHealer) is { } dark) nidhogg?.Cast(Actions.DragonAttack(Actions.AkhAfahStack(Actions.AkhAfahNidhoggAoe, empowered > 0), state.Vows.DarkEnraged), dark);
+            if (Member(lightHealer) is { } light) hraesvelgr?.Cast(Actions.DragonAttack(Actions.AkhAfahStack(Actions.AkhAfahHraesvelgrAoe, empowered < 0), state.Vows.LightEnraged), light);
         });
     }
 
@@ -418,29 +447,37 @@ public abstract class DragonsongP6ScenarioBase : IScenario
     {
         if (DragonsongFight.Of(world) is not { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true }) return;
         const PartyRole war = PartyRole.MainTank, pld = PartyRole.OffTank;
-        if (DragonsongFight.AutomaticPartyMember(world, war) is not { Proxy.ClassJob: 21 } ||
-            DragonsongFight.AutomaticPartyMember(world, pld) is not { Proxy.ClassJob: 19 }) return;
+        // A manual tank can receive healing while the other tank uses its
+        // own cooldowns. Check the job pairing separately from action ownership.
+        if (world.Party.Get(war) is not { Proxy.ClassJob: 21 } ||
+            world.Party.Get(pld) is not { Proxy.ClassJob: 19 }) return;
+
+        void Plan(float at, PartyRole role, DragonsongFight.Move move, float patience, PartyRole? target = null)
+        {
+            if (DragonsongFight.AutomaticPartyMember(world, role) != null)
+                DragonsongFight.Plan(world, at, role, move, light, target, patience);
+        }
 
         // Both bait independently. The first breath is 32s before Plume I, but the
         // second breath is only 19.5s after Plume II. Press the second short cooldowns
         // early enough for their eight-second effect and the following recast.
         if (second)
         {
-            DragonsongFight.Plan(world, 0, war, DragonsongFight.Move.Rampart, light, patience: 3f);
-            DragonsongFight.Plan(world, 0, pld, DragonsongFight.Move.Rampart, light, patience: 3f);
+            Plan(0, war, DragonsongFight.Move.Rampart, 3f);
+            Plan(0, pld, DragonsongFight.Move.Rampart, 3f);
         }
         else
         {
-            DragonsongFight.Plan(world, 0, war, DragonsongFight.Move.TankParty, light, patience: 3f);
-            DragonsongFight.Plan(world, 0, pld, DragonsongFight.Move.Bulwark, light, patience: 3f);
+            Plan(0, war, DragonsongFight.Move.TankParty, 3f);
+            Plan(0, pld, DragonsongFight.Move.Bulwark, 3f);
         }
-        DragonsongFight.Plan(world, 1f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, light, war, patience: 3.5f);
-        DragonsongFight.Plan(world, 2.1f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, light, war, patience: 3.8f);
-        DragonsongFight.Plan(world, 1f, PartyRole.ShieldHealer, DragonsongFight.Move.TankCooldown, light, pld, patience: 4f);
-        DragonsongFight.Plan(world, 3.5f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, light, pld, patience: 3.5f);
-        DragonsongFight.Plan(world, 2.6f, pld, DragonsongFight.Move.Reprisal, light, patience: 3f);
+        Plan(1f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, 3.5f, war);
+        Plan(2.1f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, 3.8f, war);
+        Plan(1f, PartyRole.ShieldHealer, DragonsongFight.Move.TankCooldown, 4f, pld);
+        Plan(3.5f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, 3.5f, pld);
+        Plan(2.6f, pld, DragonsongFight.Move.Reprisal, 3f);
         foreach (var role in new[] { war, pld })
-            DragonsongFight.Plan(world, second ? 1.7f : 5.1f, role, DragonsongFight.Move.Short, light, patience: 1.8f);
+            Plan(second ? 1.7f : 5.1f, role, DragonsongFight.Move.Short, 1.8f);
     }
 
     protected void HallowedWings(float castAt, float hitAt, bool left, bool far, bool second)
@@ -475,7 +512,13 @@ public abstract class DragonsongP6ScenarioBase : IScenario
         });
     }
 
-    public virtual void Tick(float delta, float elapsed) => selectedStrategy?.Tick(state, world, delta);
+    public virtual void Tick(float delta, float elapsed)
+    {
+        UpdateBreathLines();
+        CheckPyretic();
+        state.Vows.Tick(world, vowHelper);
+        selectedStrategy?.Tick(state, world, delta);
+    }
 
     public virtual void OnRunEnd(SimWorld worldParam)
     {
@@ -484,6 +527,7 @@ public abstract class DragonsongP6ScenarioBase : IScenario
         stage.Clear();
         foreach (var t in tethers) t.Despawn();
         tethers.Clear();
+        pyretic.Clear();
         struck.Clear();
     }
 }

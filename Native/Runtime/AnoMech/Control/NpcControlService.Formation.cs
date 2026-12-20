@@ -18,7 +18,8 @@ public sealed partial class NpcControlService
     internal bool SupportsPartySetup => Eden || game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance;
     internal int ConfiguredDancePartner => SupportsPartySetup && formations.TryGetValue(Eden, out var plan) ? plan.Partner : -1;
 
-    internal IPartyProvider CreateEncounterParty() => ConfigureRun(FruRecordedParty.Create(EdenRangedPartner), eden: true);
+    private FruRecordedParty EdenRoster() => FruRecordedParty.Create(EdenRangedPartner, SelectedSeat);
+    internal IPartyProvider CreateEncounterParty() => ConfigureRun(EdenRoster(), eden: true);
 
     private IPartyProvider ConfigureRun(IPartyProvider source, bool eden, bool previewDsr = false)
     {
@@ -28,7 +29,7 @@ public sealed partial class NpcControlService
         return new ChosenParty(source, null, eden);
     }
 
-    // Store replacements in the original job seats. A Dragonsong mechanic-seat swap moves both jobs.
+    // Store replacements in the original job seats so they follow mechanic-seat swaps.
     private static int JobSeat(int position, IReadOnlyList<PartySlot?> slots)
     {
         for (var i = 0; i < slots.Count; i++)
@@ -63,7 +64,7 @@ public sealed partial class NpcControlService
         }
     }
 
-    private IPartyProvider BaseParty() => Eden ? FruRecordedParty.Create(EdenRangedPartner) : Wrap(LocalRoster(selectedDsr90: true));
+    private IPartyProvider BaseParty() => Eden ? EdenRoster() : Wrap(LocalRoster(selectedDsr90: true));
 
     private static int[] Choices(bool eden, int home, byte baseline)
     {

@@ -61,7 +61,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         others.Clear();
         zephirin = null;
         knights[0] = knights[1] = null;
-        state = new DragonsongP2SanctityOfTheWardState(world.Rng);
+        state = new DragonsongP2SanctityOfTheWardState(world.Rng, DragonsongTargets.For(world));
         var strategy = selectedAi is { } idx && idx < AiStrats.Count
             ? (DragonsongP2SanctityOfTheWardMoguAi)AiStrats[idx] : null;
         strategy?.Run(state, world);

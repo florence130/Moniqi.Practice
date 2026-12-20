@@ -142,19 +142,19 @@ public sealed class EnemyActionContext
     // Taken off at TimingSpec.DamageDelay, unless the character died meanwhile.
     public void RemoveStatusAtImpact(SimCharacter who, ushort statusId) => impactRemovals.Add((who, statusId));
 
-    internal void AddImpactStatus(SimCharacter who, ushort statusId, float duration)
+    internal void AddImpactStatus(SimCharacter who, ushort statusId, float duration, ushort param = 1)
     {
-        if (statusId == 0 || !float.IsFinite(duration) || duration <= 0 || duration > 3600)
+        if (statusId == 0 || param == 0 || !float.IsFinite(duration) || duration <= 0 || duration > 3600)
             throw new ArgumentOutOfRangeException(nameof(duration));
         if (IsKilled(who) || ActionActorSnapshot.Capture(who) is not { } recipient) return;
         var outcome = Outcome(who);
         if (outcome.StatusGains.Exists(gain => gain.StatusId == statusId))
             throw new InvalidOperationException("One release cannot attach the same impact status twice to one recipient.");
         outcome.StatusGains.Add((statusId, 0));
-        impactStatuses.Add(new(recipient, statusId, duration));
+        impactStatuses.Add(new(recipient, statusId, duration, param));
     }
 
-    internal sealed record ImpactStatusApplication(ActionActorSnapshot Recipient, ushort StatusId, float Duration);
+    internal sealed record ImpactStatusApplication(ActionActorSnapshot Recipient, ushort StatusId, float Duration, ushort Param);
     internal IReadOnlyList<ImpactStatusApplication> ImpactStatuses => impactStatuses;
     internal IReadOnlyCollection<TargetOutcome> Outcomes => outcomes.Values;
 

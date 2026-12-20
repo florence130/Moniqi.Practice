@@ -10,8 +10,7 @@ internal static class RoomAlias
         : PracticePresentation.NormalizeAlias(value);
 
     // A legacy Hello can contain the game name even when it is a valid room alias.
-    internal static bool Verified(PeerBuildInfo? build) =>
-        build is { Version: not "unknown", Checksum: { Length: 16 } } && build == PluginBuildInfo.Local;
+    internal static bool Verified(PeerBuildInfo? build) => PluginBuildInfo.Matches(build);
 
     internal static PeerBuildInfo ReadBuild(string? version, string? checksum)
     {

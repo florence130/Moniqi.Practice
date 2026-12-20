@@ -16,7 +16,7 @@ namespace AnoMech.Scenarios.Dragonsong.P6Dragons;
 // II (no crossing; fire burns Boiling, ice Freezing, logged), Pyretic on the Boiling, both dragons'
 // Cauterize down the two halves (each led by a tank; Boiling must not stand in Nidhogg's, Freezing not
 // in Hraesvelgr's: BossMod P6TouchdownCauterize), Touchdown, the last pass, and the interlude to P7
-// (see the state). UNVERIFIED: Pyretic's length (2.5s) and moving under it being fatal, Touchdown's
+// (see the state). UNVERIFIED: the exact Pyretic movement penalty and Touchdown's
 // falloff (fatal inside 10y of the centre or of 25y south).
 public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
 {
@@ -30,7 +30,6 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
     // UNVERIFIED native dialogue offset from Hraesvelgr's lethal hit.
     private const float ThanksAfterKill = .44f;
 
-    private readonly Dictionary<SimCharacter, Vector3> pyretic = [];
     private EnemyDamageSourceAuthority? resentment;
     private SimEnemy? kingThordan, dragonKing, estinien, alphinaud, leftEye, rightEye;
     private SimEnemy? firstAbsorption, secondAbsorption, shockwaveCaster, alternativeEndCaster;
@@ -74,7 +73,6 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
     {
         resentment?.Retire();
         resentment = new(world, () => estinien, ActionId.Resentment);
-        pyretic.Clear();
         kingThordan = dragonKing = estinien = alphinaud = leftEye = rightEye = null;
         firstAbsorption = secondAbsorption = shockwaveCaster = alternativeEndCaster = null;
         eyeTethers.Clear();
@@ -239,9 +237,9 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         at(FloorChangesAt, () => world.Map.SetWeather(DragonKingWeather, 1f));
         at(TransformAt - 2f, PrepareTransformation);
         at(TransformAt, ShowTransformation);
-        at(ShockwaveAt - 0.4f, () => (shockwaveCaster ?? helpers.At(ThordanSpot))?.Cast(Actions.ShockwaveP7));
+        at(ShockwaveAt, () => (shockwaveCaster ?? helpers.At(ThordanSpot))?.Cast(Actions.ShockwaveP7));
         at(ShockwaveAt, () => world.Map.SetWeather(PhaseEnvironment.EvilSkyWeather, 1.2f));
-        at(AlternativeEndAt - 0.4f, () => (alternativeEndCaster ?? helpers.At(ThordanSpot))?.Cast(Actions.AlternativeEnd));
+        at(AlternativeEndAt, () => (alternativeEndCaster ?? helpers.At(ThordanSpot))?.Cast(Actions.AlternativeEnd));
         at(AlternativeEndAt, () =>
         {
             kingThordan?.SetVisibleInEnemyList(false);
@@ -264,23 +262,7 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
     {
         HallowedWings(Wings2CastAt, Wings2At, state.Wings2Left, state.Wings2Far, second: true);
         HotTailOrWing(Tail2CastAt, state.Tail2);
-        At(PassAt[2], PassVow);
         Wyrmsbreath(Tethers2At, Wyrmsbreath2CastAt, Breaths2At, state.Tethers2, state.Glow2, second: true);
-        At(PyreticAt, () =>
-        {
-            foreach (var m in Alive().Where(m => m.HasStatus(StatusId.Boiling)).ToList())
-            {
-                m.AddStatus(StatusId.Pyretic, PyreticEndAt - PyreticAt);
-                pyretic[m] = Flat(m);
-            }
-        });
-        At(PyreticEndAt, () =>
-        {
-            foreach (var (m, at) in pyretic)
-                if (m.IsAlive() && Vector3.Distance(Flat(m), at) > 0.7f)
-                    Kill(m, Actions.Fatal(ActionId.CauterizeNidhogg, "moved under Pyretic"));
-            pyretic.Clear();
-        });
         At(BothTakeOffAt, () => { TakeOffOnceDrawn(hraesvelgr); TakeOffOnceDrawn(nidhogg); });
         Unseen(BothTakeOffAt + TakeOffHides, () => hraesvelgr);
         Unseen(BothTakeOffAt + TakeOffHides, () => nidhogg);
@@ -294,7 +276,6 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             hraesvelgr?.Cast(Actions.CauterizeLaneHraesvelgr);
             nidhogg?.Cast(Actions.CauterizeLaneNidhogg);
         });
-        At(CauterizeBothCastAt + 5f, CheckLanes);
         // The front tank of each lane takes about 230k: an invulnerability in all three kills, 0.6-4.6s
         // before the dives land (Living Dead 147.3-148.6, Holmgang 150.0, Superbolide 150.1-151.2).
         DragonsongFight.Plan(world, CauterizeBothCastAt + 1.8f - Clock, PartyRole.MainTank, DragonsongFight.Move.Invulnerability, () => nidhogg);
@@ -328,13 +309,18 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             nidhogg?.Cast(Actions.Shown(ActionId.RevengeOfTheHordeP6));
             hraesvelgr?.Cast(Actions.Shown(ActionId.RevengeOfTheHordeP6));
         });
-        At(PassAt[3], PassVow);
         if (UsesKillGate) return;
         // Hraesvelgr is beaten first (his cast stops, his thanks follow), Nidhogg leaves with his own
         // roar, then Hraesvelgr dies.
-        At(HraesvelgrDownAt, () => hraesvelgr?.CancelCast(CastCancelReason.Interrupted));
+        At(HraesvelgrDownAt, () =>
+        {
+            ClearDiveStatus(hraesvelgr, StatusId.Frostbite);
+            hraesvelgr?.CancelCast(CastCancelReason.Interrupted);
+        });
         At(NidhoggFallsAt, () =>
         {
+            state.Vows.End(world);
+            ClearDiveStatus(nidhogg, StatusId.Burns);
             nidhogg?.CancelCast(CastCancelReason.Interrupted);
             nidhogg?.SetTargetable(false);
             nidhogg?.PlayActionTimeline(NidhoggLeaves);
@@ -348,6 +334,52 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
 
     private void AfterKill(float time, Action action) => world.Events.Add(MathF.Max(0, time - world.Events.Elapsed), action);
 
+    private void ClearDiveStatus(SimEnemy? dragon, ushort id)
+    {
+        if (dragon == null) return;
+        foreach (var member in world.Party.AllMembers())
+            member.FindStatus(id, dragon.GameObjectId)?.Despawn();
+    }
+
+    public override void OnStatusAdded(StatusAdded added)
+    {
+        if (added is not { Caster: SimEnemy dragon, Action: { } action, Holder: { } member } ||
+            !((added.StatusId == StatusId.Burns && action.ActionId == ActionId.CauterizeNidhogg && dragon == nidhogg) ||
+              (added.StatusId == StatusId.Frostbite && action.ActionId == ActionId.CauterizeHraesvelgr && dragon == hraesvelgr)) ||
+            world.Numbers is not { ConfirmsIncomingDamage: true } numbers ||
+            member.FindStatus(added.StatusId, dragon.GameObjectId) is not { DamageOrigin: { } origin } status) return;
+
+        // Moeshen P6F and the clear logs put a tank tick near 20k. Exact base
+        // damage and individual server tick offsets are estimates. Re-evaluate
+        // mitigation each tick, only while the original grant is still present.
+        var hit = new IncomingHit(DiveTickDamage, DiveTickDamage, DiveTickDamage, DiveTickDamage);
+        var owner = world;
+        var context = owner.DamageContext;
+        // Holmgang can leave a front tank at 1 HP. Use the tank's available
+        // short cooldown after the dive, covering ticks and both landings.
+        if (member is ISimPartyMember seat && seat.Role.IsTank() &&
+            DragonsongFight.Of(owner) is { SourceOwnsP6Healing: true } fight &&
+            DragonsongFight.AutomaticPartyMember(owner, owner.Party.SwapJobSeat(seat.Role)) == member &&
+            !fight.RechargingAt(member, DragonsongFight.Move.Short, owner.Events.Elapsed + DiveTickSeconds))
+            DragonsongFight.Plan(owner, .35f, owner.Party.SwapJobSeat(seat.Role), DragonsongFight.Move.Short,
+                () => dragon, patience: DiveTickSeconds);
+        var first = DiveTickSeconds - owner.Events.Elapsed % DiveTickSeconds;
+        var rng = owner.Stream("dsr-p6-dive-damage");
+        for (int i = 0; i < DiveTickCount; i++)
+        {
+            int ordinal = i;
+            owner.Events.Add(first + DiveTickSeconds * i, () =>
+            {
+                if (owner.DamageContext != context || !dragon.IsAlive() || !member.IsAlive() ||
+                    !status.IsActive || status.DamageOrigin != origin || member.PracticeProtected) return;
+                var damage = IncomingDamage.Taken(member, hit, DamageKind.Magic, rng, out _,
+                    numbers.EnemyDebuffs(dragon), numbers.HpScale(member), includeShields: false, numbers: numbers, deferHpFloor: true);
+                origin.ApplyTick(owner, status, ordinal, damage, DamageKind.Magic,
+                    added.StatusId == StatusId.Burns ? "邪炎俯冲的火伤" : "圣力俯冲的冻伤");
+            });
+        }
+    }
+
     public override void Tick(float delta, float elapsed)
     {
         if (UsesKillGate && DragonsongFight.Of(world)?.Progression is { Failed: false } progress)
@@ -355,12 +387,15 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             if (!nidhoggDeparted && progress.TryDefeat(BNpcBaseId.NidhoggP6, out var nid, out var nidAt))
             {
                 nidhoggDeparted = true;
+                state.Vows.End(world);
+                ClearDiveStatus(nid, StatusId.Burns);
                 nid?.SetTargetable(false);
                 AfterKill(nidAt + NidhoggLeavesSeconds, () => nid?.Despawn());
             }
             if (!hraesvelgrDeparted && progress.TryDefeat(BNpcBaseId.HraesvelgrP6, out var hrae, out var hraeAt))
             {
                 hraesvelgrDeparted = true;
+                ClearDiveStatus(hrae, StatusId.Frostbite);
                 AfterKill(hraeAt + ThanksAfterKill, () => DragonsongZone.Talk(world, hrae, BattleTalkLine.ThankYou, BNpcNameId.Hraesvelgr));
                 AfterKill(hraeAt + 5.05f, () => hrae?.Despawn());
             }
@@ -377,22 +412,6 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         base.Tick(delta, elapsed);
     }
 
-    // Fire on the burning, ice on the frozen.
-    private void CheckLanes()
-    {
-        foreach (var m in Alive().ToList())
-        {
-            var inNidhoggLane = Flat(m).X * state.FinalNidhoggSide >= 0f;
-            if (inNidhoggLane && WasBoiling(m))
-                Kill(m, Actions.Fatal(ActionId.CauterizeNidhogg, "took Nidhogg's dive while burning"));
-            else if (!inNidhoggLane && WasFreezing(m))
-                Kill(m, Actions.Fatal(ActionId.CauterizeHraesvelgr, "took Hraesvelgr's dive while frozen"));
-        }
-    }
-
-    private bool WasBoiling(SimCharacter m) => RoleOf(m) is { } r && state.Tethers2.TryGetValue(r, out var fire) && fire;
-    private bool WasFreezing(SimCharacter m) => RoleOf(m) is { } r && state.Tethers2.TryGetValue(r, out var fire) && !fire;
-
     public override void OnRunEnd(SimWorld worldParam)
     {
         base.OnRunEnd(worldParam);
@@ -402,6 +421,5 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
         shockwaveCaster?.Despawn();
         alternativeEndCaster?.Despawn();
         firstAbsorption = secondAbsorption = shockwaveCaster = alternativeEndCaster = null;
-        pyretic.Clear();
     }
 }

@@ -24,10 +24,15 @@ public sealed class FruRecordedParty : IPartyProvider
         return job == 0 ? seat : home;
     }
 
-    private readonly byte rangedJob;
-    private FruRecordedParty(byte rangedJob) => this.rangedJob = rangedJob is 23 or 31 or 38 ? rangedJob :
-        throw new ArgumentOutOfRangeException(nameof(rangedJob));
-    public static FruRecordedParty Create(byte rangedJob = 38) => new(rangedJob);
+    private readonly PartyMemberPreset[] members;
+    private readonly PartyRole? requestedSeat;
+    private FruRecordedParty(byte rangedJob, PartyRole? requestedSeat)
+    {
+        if (rangedJob is not (23 or 31 or 38)) throw new ArgumentOutOfRangeException(nameof(rangedJob));
+        members = Jobs.Select((job, i) => RecordedMember(i == (int)PartyRole.PhysRangedDps ? rangedJob : job)).ToArray();
+        this.requestedSeat = requestedSeat;
+    }
+    public static FruRecordedParty Create(byte rangedJob = 38, PartyRole? requestedSeat = null) => new(rangedJob, requestedSeat);
 
     internal static PartyMemberPreset RecordedMember(byte job)
     {
@@ -36,10 +41,5 @@ public sealed class FruRecordedParty : IPartyProvider
     }
 
     public IReadOnlyList<PartySlot?> Roster(uint playerJob)
-    {
-        var selected = Array.FindIndex(Jobs, job => job == playerJob);
-        var home = selected >= 0 ? (PartyRole)selected : PartyPresets.SkipRoleForJob(playerJob);
-        return Jobs.Select((job, index) => index == (int)home ? (PartySlot?)new PlayerSlot(home) :
-            new BotSlot(RecordedMember(index == (int)PartyRole.PhysRangedDps ? rangedJob : job))).ToArray();
-    }
+        => LocalPartyProvider.FixedRoster(members, playerJob, requestedSeat);
 }

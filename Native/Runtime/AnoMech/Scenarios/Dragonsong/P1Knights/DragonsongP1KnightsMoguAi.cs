@@ -392,7 +392,11 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
     private static Vector3 SlashSpot(PartyRole role, IReadOnlyList<PartyRole> marked, bool first)
     {
         var index = marked.ToList().IndexOf(role);
-        return index >= 0 ? SlashPosition(first, index) : Bearing(first ? 180f : 0f, SlashStackRadius);
+        if (index >= 0) return SlashPosition(first, index);
+        // Keep the four cone soakers in their lane order, ready to fan out on the swap.
+        var rank = Enum.GetValues<PartyRole>().Count(r => r < role && !marked.Contains(r));
+        var side = (first ? 1 : -1) * (1.5f - rank);
+        return new Vector3(side, 0, first ? SlashStackRadius : -SlashStackRadius);
     }
 
     private static readonly string[] KnockbackDirections = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];

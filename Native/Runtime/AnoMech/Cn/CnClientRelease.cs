@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.IO;
 using System.Runtime.Serialization;
@@ -15,6 +16,20 @@ internal sealed class CnClientRelease
     [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
+
+    [DataContract]
+    internal sealed class SoilBuild
+    {
+        [DataMember(IsRequired = true)] public string Release { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string DalamudVersion { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string ArchiveSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string HashListSha256 { get; private set; } = string.Empty;
+    }
+
+    [DataMember] public SoilBuild? Soil { get; private set; }
 
     [DataContract]
     internal sealed class KeepaliveProfile

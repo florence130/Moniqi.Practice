@@ -180,6 +180,7 @@ public sealed partial class MultiplayerManager
         StampEventClock();
         SubscribeGameEventsOnce();
         DrainPendingMessages();
+        TickRoomMapping();
         TickResurrectionOffers();
         if (Plugin.Game.Mode == Core.Game.SessionMode.Local) TickBriefings(false);
         TickReconnect();
@@ -211,7 +212,7 @@ public sealed partial class MultiplayerManager
         {
             if (Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
             LeaveSessionInternal(notifyOthers: false);
-            SessionEndReason = "已与房主断开连接。请确认房间仍然开放，再粘贴邀请码重连。";
+            SessionEndReason = Moniqi.Control.Protocol.PracticeFault.Disconnect.WithDetail("已与房主断开连接。请确认房间仍然开放，再粘贴邀请码重连。");
             LobbyChanged?.Invoke();
             return;
         }

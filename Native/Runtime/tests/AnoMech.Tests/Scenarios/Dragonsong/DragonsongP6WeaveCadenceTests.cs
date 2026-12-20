@@ -13,17 +13,6 @@ namespace AnoMech.Tests;
 
 public sealed class DragonsongP6WeaveCadenceTests
 {
-    public class WeaveActionSheet : DispatchProxy
-    {
-        public IGameData Inner = null!;
-        public Func<ActionRow, ActionRow> Change = row => row;
-        protected override object? Invoke(MethodInfo? method, object?[]? args)
-        {
-            var value = method!.Invoke(Inner, args);
-            return method.Name == "Action" && value is ActionRow { Id: 16536 } row ? Change(row) : value;
-        }
-    }
-
     private sealed class ReleaseResolver : IDsrNpcCombatResolver
     {
         public Action? OnBegin;
@@ -92,7 +81,7 @@ public sealed class DragonsongP6WeaveCadenceTests
 
     private bool Begin()
         => (bool)typeof(DragonsongPartyCombat).GetMethod("Begin", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(combat, [game.World, source, target, preset, plan, true, null, null])!;
+            .Invoke(combat, [game.World, source, target, preset, plan, true, null, null, null])!;
 
     [TestCase(false, false)] [TestCase(false, true)]
     [TestCase(true, false)] [TestCase(true, true)]
@@ -180,15 +169,14 @@ public sealed class DragonsongP6WeaveCadenceTests
         }
         if (mode.StartsWith("native-", StringComparison.Ordinal))
         {
-            var data = DispatchProxy.Create<IGameData, WeaveActionSheet>();
-            ((WeaveActionSheet)data).Inner = Natives.Data;
-            ((WeaveActionSheet)data).Change = row => mode switch
+            var data = (DataminingGameData)Natives.Data;
+            var row = data.Action(plan.ActionId) ?? throw new AssertionException("Missing test action row.");
+            data.ActionOverrides[plan.ActionId] = mode switch
             {
                 "native-cast" => row with { CastSeconds = 1 },
                 "native-category" => row with { ActionCategory = 2 },
                 _ => row with { IsPlayerAction = false }
             };
-            Natives.Data = data;
         }
         Assert.That(Begin(), Is.True);
         Assert.That(resolver.Released, Is.Zero);

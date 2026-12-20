@@ -117,6 +117,41 @@ public sealed class DragonsongP6ProgressionTests
         Assert.That(f.Game.Paused,Is.True);
     }
 
+    [TestCase(BNpcBaseId.NidhoggP6, 55f)]
+    [TestCase(BNpcBaseId.HraesvelgrP6, 74f)]
+    public void HealersFollowTheLastTwinDeathThroughBothEyesAndTheRoyalShockwave(uint first, float lastAt)
+    {
+        using var f = new Fixture();
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP6Healing = true;
+        f.Until(53);
+        f.Kill(first);
+        f.Until(lastAt);
+        Assert.That(fight.P6InterludeRecovery(world), Is.Null);
+        f.Kill(first == BNpcBaseId.NidhoggP6 ? BNpcBaseId.HraesvelgrP6 : BNpcBaseId.NidhoggP6);
+        f.Frame();
+        var killedAt = fight.Progression!.DefeatedAt;
+        var burst = fight.P6InterludeRecovery(world)!.Value;
+        Assert.That(burst.At - killedAt, Is.EqualTo(11.58f).Within(.01f));
+        Assert.That(burst.Hit, Is.EqualTo(DragonsongNumbers.Unmitigated("P6", ActionId.Resentment)));
+        fight.SourceOwnsP6Healing = false;
+        Assert.That(fight.P6InterludeRecovery(world), Is.Null);
+        fight.SourceOwnsP6Healing = true;
+        f.Until(killedAt + 12f);
+        var shock = fight.P6InterludeRecovery(world)!.Value;
+        Assert.That(shock.At - killedAt, Is.EqualTo(27.644f).Within(.01f));
+        Assert.That(shock.Hit, Is.EqualTo(DragonsongNumbers.Unmitigated("P6", ActionId.ShockwaveP7)));
+        f.Until(killedAt + 27.5f);
+        Assert.That(fight.AlternativeEndRecovery, Is.Not.Null);
+        Assert.That(fight.P6InterludeRecovery(world), Is.EqualTo(shock), "Shockwave has released but HP has not settled.");
+        f.Until(killedAt + 28f);
+        Assert.That(fight.P6InterludeRecovery(world), Is.EqualTo(fight.AlternativeEndRecovery));
+        Assert.That(fight.AlternativeEndRecovery?.At - killedAt, Is.EqualTo(43.334f).Within(.1f));
+        f.Until(killedAt + 53f);
+        Assert.That(fight.P6InterludeRecovery(world), Is.Null);
+    }
+
     [TestCase(BNpcBaseId.NidhoggP6)] [TestCase(BNpcBaseId.HraesvelgrP6)]
     public void TwinBurnKeepsTheRealDeadlineThroughOneDragonDeathAndRestoresHealingInTheInterlude(uint first)
     {
@@ -163,17 +198,28 @@ public sealed class DragonsongP6ProgressionTests
         Assert.That(original.HealthFloor,Is.EqualTo(1));
     }
 
-    [Test]
-    public void NidhoggsActualDeathRevealsEyesWhileTheOtherDragonIsStillAlive()
+    [TestCase(BNpcBaseId.NidhoggP6)]
+    [TestCase(BNpcBaseId.HraesvelgrP6)]
+    public void BothEyeActorsArriveOnceAfterTheLastDragonDies(uint first)
     {
-        using var f=new Fixture();f.Until(53);f.Kill(BNpcBaseId.NidhoggP6);f.Frame();
-        f.Until(56.6f);
-        Assert.That(f.Game.World.Children.OfType<SimEnemy>().Any(e=>e.IsActive&&e.BNpcBaseId==BNpcBaseId.LeftEye),Is.False);
-        f.Until(57.1f);
-        Assert.That(f.Dragon(BNpcBaseId.LeftEye).IsActive,Is.True);
-        Assert.That(f.Dragon(BNpcBaseId.RightEye).IsActive,Is.True);
-        Assert.That(f.Dragon(BNpcBaseId.HraesvelgrP6).IsAlive(),Is.True);
-        Assert.That(f.Fake.BattleCharas.ActionEffects.Any(e=>e.Effect.ActionId==ActionId.Resentment),Is.False);
+        using var f = new Fixture();
+        var last = first == BNpcBaseId.NidhoggP6 ? BNpcBaseId.HraesvelgrP6 : BNpcBaseId.NidhoggP6;
+        uint[] Eyes() => f.Game.World.Children.OfType<SimEnemy>()
+            .Where(e => e.IsActive && e.BNpcBaseId is BNpcBaseId.LeftEye or BNpcBaseId.RightEye)
+            .Select(e => e.BNpcBaseId).ToArray();
+        f.Until(53);
+        f.Kill(first);
+        f.Until(59);
+        Assert.That(f.Dragon(last).IsAlive(), Is.True);
+        Assert.That(Eyes(), Is.Empty);
+        f.Kill(last);
+        f.Frame();
+        var killedAt = DragonsongFight.Of(f.Game.World)!.Progression!.DefeatedAt;
+        f.Until(killedAt + 3.7f);
+        Assert.That(Eyes(), Is.Empty);
+        f.Until(killedAt + 4.1f);
+        Assert.That(Eyes(), Is.EquivalentTo(new[] { BNpcBaseId.LeftEye, BNpcBaseId.RightEye }));
+        Assert.That(f.Fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == ActionId.Resentment), Is.False);
     }
 
     [Test]

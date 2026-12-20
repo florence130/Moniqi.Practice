@@ -1,6 +1,6 @@
 namespace AnoMech.Scenarios.Dragonsong.P7DragonKing;
 
-// User-forced rolls for DragonsongP7State's first cycle; null leaves a field randomized.
+// The drill opens facing north by default. The holder can turn the boss before the first cast.
 public sealed class DragonsongP7StateOverrides
 {
     public bool? FirstUp { get; set; }

@@ -24,7 +24,7 @@ namespace Moniqi.Desktop
         internal static UpdateMessage From(UpdateInspection inspection, GitHubReleaseNews.Publication publication,
             string bundledVersion, string installedVersion)
         {
-            var offer = inspection?.Offer;
+            var offer = inspection?.Offer ?? inspection?.ManualDownload;
             var version = offer == null ? null : UpdateInspection.Number(offer.version).ToString();
             if (publication != null && version == null &&
                 UpdateInspection.Number(publication.Version) > UpdateInspection.Number(bundledVersion) &&

@@ -282,7 +282,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/encounter-target-effects.ts",
-      "sha256": "7440fd056a333bb9e2afcb07750f36bd71c5a9724f5a99e12fb70971789448f1"
+      "sha256": "27a252fd62079e46112f9f2e83152e481ca6ba35ed919d863bc83ac7f0ed757e"
     },
     {
       "path": "Tools/JobEngineBuild/headless/numeric-inputs.ts",
@@ -785,5 +785,5 @@
       "sha256": "4fd1b318752acae2596df4d024c1ee9020a5d157f57b45fdb5d3bc7644b24862"
     }
   ],
-  "bundleSha256": "82e383cf1665a859fc177305587ac5405dee6d65c11c7a2f32d44e0622f88c57"
+  "bundleSha256": "fcb15837bb2ffd8357b82b875b0bfb9b3f1c8d0d70ae11ecebcd64decb411c53"
 }

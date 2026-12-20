@@ -35,19 +35,21 @@ public sealed record LocalPartyProvider : IPartyProvider
 
     internal static bool IsPracticeDps(uint job) => CombatJobCatalog.Find(job)?.Role is "melee" or "ranged" or "caster";
 
+    internal static IReadOnlyList<PartySlot?> FixedRoster(PartyMemberPreset[] members, uint playerJob, PartyRole? requestedSeat)
+    {
+        var index = Array.FindIndex(members, preset => preset.ClassJob == playerJob);
+        var home = index >= 0 ? (PartyRole)index : PartyPresets.SkipRoleForJob(playerJob);
+        var seat = home.IsDps() && requestedSeat is { } requested && requested.IsDps() ? requested : home;
+        var slots = members.Select(preset => (PartySlot?)new BotSlot(preset)).ToArray();
+        slots[(int)home] = slots[(int)seat];
+        slots[(int)seat] = new PlayerSlot(home);
+        return slots;
+    }
+
     public IReadOnlyList<PartySlot?> Roster(uint playerJob)
     {
         if (!Solo && FixedDpsParty && IsPracticeDps(playerJob))
-        {
-            var standard = PartyPresets.Standard;
-            var index = Array.FindIndex(standard, preset => preset.ClassJob == playerJob);
-            var home = index >= 0 ? (PartyRole)index : PartyPresets.SkipRoleForJob(playerJob);
-            var seat = RoleOverride is { } requested && requested.IsDps() ? requested : home;
-            var slots = standard.Select(preset => (PartySlot?)new BotSlot(preset)).ToArray();
-            slots[(int)home] = slots[(int)seat];
-            slots[(int)seat] = new PlayerSlot(home);
-            return slots;
-        }
+            return FixedRoster(PartyPresets.Standard, playerJob, RoleOverride);
         var playerRole = RoleOverride ?? PartyPresets.SkipRoleForJob(playerJob);
         return Enum.GetValues<PartyRole>()
             .Select(role => role == playerRole ? new PlayerSlot()

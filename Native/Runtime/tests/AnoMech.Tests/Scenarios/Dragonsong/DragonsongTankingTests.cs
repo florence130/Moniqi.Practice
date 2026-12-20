@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
@@ -10,6 +11,8 @@ using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
+using AnoMech.Scenarios.Dragonsong.P6Dragons;
+using AnoMech.Scenarios.Dragonsong.P7DragonKing;
 using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
@@ -35,6 +38,7 @@ public class DragonsongTankingTests
     internal static (FakeGame Fake, Game Game, DragonsongPartyCombat Combat) Start(IScenario scenario, PartyRole player = PartyRole.MeleeDpsA)
     {
         var fake = FakeGame.Install();
+        fake.BattleCharas.PreloadedActors.Add(DragonsongConstants.BNpcBaseId.DragonKingThordan);
         var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
@@ -52,6 +56,121 @@ public class DragonsongTankingTests
 
     internal static SimEnemy Thordan(Game game)
         => game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.KingThordan);
+
+    [TestCase(19, false)] [TestCase(21, false)] [TestCase(22, false)]
+    [TestCase(19, true)] [TestCase(21, true)] [TestCase(22, true)]
+    public void DefaultWarriorPaladinPartyBaitsWithThePaladinOutside(int playerJob, bool second)
+    {
+        var previous = DebugBotControl.Enabled;
+        try
+        {
+            var fake = FakeGame.Install();
+            fake.BattleCharas.Player.ClassJob = (byte)playerJob;
+            fake.BattleCharas.Player.Level = 90;
+            using var game = new Game();
+            DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+            DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = false });
+            DalamudServices.Install(nameof(Plugin.Game), game);
+            DebugBotControl.Enabled = true;
+            DragonsongP6ScenarioBase block = second ? new DragonsongP6TouchdownScenario() : new DragonsongP6WyrmsbreathScenario();
+            var settings = (DragonsongP6StateOverrides)block.SettingsOverrides;
+            settings.Wings1Left = settings.Wings2Left = playerJob != 19;
+            settings.Wings1Far = settings.Wings2Far = playerJob == 21;
+            game.ZoneIn(block.Phase.Zone, SessionMode.Local);
+            var party = AnoMech.Control.NpcControlService.For(game).CreateLocalParty(selectedDsr90: true);
+            game.StartScenario(new(block, party, 0, 0, 2026));
+            var at = (second ? DragonsongP6State.Wings2At : DragonsongP6State.Wings1At) - block.BgmSecondsAtStart;
+            for (var frame = 0; frame < 4000 && game.Events.Elapsed < at - .1f && !game.Paused; frame++)
+                fake.Frame(1f / 60f, game.Tick);
+            Assert.That(game.Events.Elapsed, Is.GreaterThanOrEqualTo(at - .1f));
+            var mt = game.World.Party.Get(PartyRole.MainTank)!;
+            var st = game.World.Party.Get(PartyRole.OffTank)!;
+            Assert.That(mt.Proxy!.ClassJob, Is.EqualTo(21));
+            Assert.That(st.Proxy!.ClassJob, Is.EqualTo(19));
+            Assert.That(st.Position.Length(), Is.GreaterThan(mt.Position.Length()));
+            Assert.That(MathF.Abs(second ? st.Position.X : st.Position.Z), Is.GreaterThan(19));
+            Assert.That(MathF.Abs(second ? mt.Position.X : mt.Position.Z), Is.LessThan(8.5f));
+        }
+        finally { DebugBotControl.Enabled = previous; }
+    }
+
+    [TestCase(PartyRole.MainTank)]
+    [TestCase(PartyRole.OffTank)]
+    public void DragonKingBotProvokesAfterTheCastAndManualTankOwnsItsOwnSwap(PartyRole player)
+    {
+        var (fake, game, combat) = Start(new DragonsongP7Scenario(), player);
+        using var _ = game;
+        RunTo(fake, game, combat, 24.9f);
+        var fight = DragonsongFight.Of(game.World)!;
+        var king = game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == BNpcBaseId.DragonKingThordan);
+        var mt = game.World.Party.Get(PartyRole.MainTank);
+        var st = game.World.Party.Get(PartyRole.OffTank);
+        Assert.That(fight.Holder(king), Is.SameAs(mt));
+        void Provoke() => fight.OnPlayerAction(new(PlayerActionStep.Resolved, ActionType.Action, 7533, king.GameObjectId.Id), game.World);
+        RunTo(fake, game, combat, 27f);
+        if (player == PartyRole.OffTank)
+        {
+            Assert.That(fight.Holder(king), Is.SameAs(mt));
+            Provoke();
+        }
+        Assert.That(fight.Holder(king), Is.SameAs(st));
+        RunTo(fake, game, combat, 52f);
+        if (player == PartyRole.MainTank)
+        {
+            Assert.That(fight.Holder(king), Is.SameAs(st));
+            Provoke();
+        }
+        Assert.That(fight.Holder(king), Is.SameAs(mt));
+    }
+
+    [Test]
+    public void DragonKingKeepsEachOfEightHeadingsAndTurnsToTheNewHolderAfterSevenProvokes()
+    {
+        var (fake, game, combat) = Start(new DragonsongP7Scenario());
+        using var _ = game;
+        void Until(float time)
+        {
+            for (var i = 0; i < 2400 && game.Events.Elapsed < time && !game.Paused; ++i)
+                fake.Frame(1f / 60f, dt => { game.Tick(dt); combat.Update(game.World); });
+            Assert.That(game.Events.Elapsed, Is.GreaterThanOrEqualTo(time));
+        }
+        Until(1f);
+        var fight = DragonsongFight.Of(game.World)!;
+        var king = game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == BNpcBaseId.DragonKingThordan);
+        var mt = game.World.Party.Get(PartyRole.MainTank)!;
+        var st = game.World.Party.Get(PartyRole.OffTank)!;
+        Vector3 Forward() => king.Placement().MoveForward(1).Position - king.Position;
+        var previous = mt;
+        // Independently sample all three cycles, including the longer 6- and 7-hit tower windows.
+        (float Cast, float Turn, SimCharacter Next)[] windows =
+        [
+            (3.80f, 14.00f, mt), (25.01f, 38.51f, st), (49.47f, 61.77f, mt),
+            (82.68f, 92.88f, st), (103.89f, 118.46f, mt), (129.42f, 141.72f, st),
+            (162.63f, 172.83f, mt), (183.84f, 199.48f, st),
+        ];
+        foreach (var (cast, turn, next) in windows)
+        {
+            Until(cast - .18f);
+            Assert.That(fight.Holder(king), Is.SameAs(previous), $"before {cast}");
+            previous.StopMoving();
+            previous.SetPosition(new Vector3(4, 0, -6));
+            Until(cast + .22f);
+            Assert.That(fight.Holder(king), Is.SameAs(previous), $"early swap at {cast}");
+            var locked = Vector3.Normalize(new Vector3(4, 0, -6));
+            Assert.That(Vector3.Dot(Forward(), locked), Is.GreaterThan(.995f), $"snapshot at {cast}");
+            Until(turn - .18f);
+            Assert.That(fight.Holder(king), Is.SameAs(next), $"handoff at {cast}");
+            Assert.That(Vector3.Dot(Forward(), locked), Is.GreaterThan(.995f), $"lock at {turn}");
+            next.StopMoving();
+            next.SetPosition(new Vector3(-6, 0, -4));
+            Until(turn + .20f);
+            Assert.That(Vector3.Dot(Forward(), Vector3.Normalize(next.Position - king.Position)),
+                Is.GreaterThan(.99f), $"restore at {turn}");
+            previous = next;
+        }
+        var actions = fake.BattleCharas.ActionEffects.Where(p => p.Effect.ActionId == 7533).ToArray();
+        Assert.That(actions.Select(p => p.Source), Is.EqualTo(windows.Skip(1).Select(w => w.Next.EntityId)));
+    }
 
     // P2 Strength: Main starts at IntroLead and casts Heavenly Heel 67.2s in.
     internal const float HeelAt = DragonsongP2StrengthOfTheWardScenario.IntroLead + 67.2f;

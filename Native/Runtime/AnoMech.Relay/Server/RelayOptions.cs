@@ -33,6 +33,8 @@ public sealed record RelayOptions
     // grows the session table unbounded.
     public int MaxTotalSessions { get; set; } = 500;
     public bool LocalHostOnly { get; init; }
+    // An IPv6 invitation uses ::1 for /host and only the chosen address for guests.
+    public IPAddress? RoomIPv6Address { get; init; }
 
     // One logical message can't exceed this once reassembled from fragments -- otherwise a
     // client that never sends EndOfMessage (or sends gigabytes of it) can OOM the process.

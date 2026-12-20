@@ -9586,7 +9586,8 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     if (session.encounterTargetProfile !== encounterProfile90 || !Array.isArray(windows) || windows.length > 16384)
       throw Error("Encounter target effect contract or capacity differs");
     const retained = windows.map((w) => {
-      if (w.statusId !== 2733 || !Number.isInteger(w.target) || w.target < 1 || w.target > 16 || !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.end <= w.start)
+      const admitted = w.statusId === 3166 ? w.target === 0 : w.statusId === 2733 && Number.isInteger(w.target) && w.target >= 1 && w.target <= 16;
+      if (!admitted || !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.end <= w.start)
         throw Error("Invalid encounter target effect identity or clock");
       return { statusId: w.statusId, target: w.target, start: w.start, end: w.end };
     });
@@ -9602,8 +9603,11 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   function encounterFactors(session, p, target) {
     if (!session.encounterTargetProfile) return [];
     if (!p.nativeEncounterTargetWindows) throw Error("Encounter target effects lost their original numerical snapshot");
-    const active2 = p.nativeEncounterTargetWindows.some((w) => w.target === target && w.start <= p.snapshotTime && p.snapshotTime < w.end);
-    return active2 ? [{ source: "dsr-discomposed2733", factor: 1.3 }] : [];
+    const active2 = (id, slot) => p.nativeEncounterTargetWindows.some((w) => w.statusId === id && w.target === slot && w.start <= p.snapshotTime && p.snapshotTime < w.end);
+    const factors = [];
+    if (active2(2733, target)) factors.push({ source: "dsr-discomposed2733", factor: 1.3 });
+    if (active2(3166, 0)) factors.push({ source: "dsr-damage-down3166", factor: 0.5 });
+    return factors;
   }
 
   // Tools/JobEngineBuild/headless/numeric-inputs.ts

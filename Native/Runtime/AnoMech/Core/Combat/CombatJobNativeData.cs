@@ -279,6 +279,8 @@ public sealed class CombatJobNativeData
                 Map("SEPULCHRE_READY", 3828);
                 Map("REQUIESCAT", 1368);
                 Map("CONFITEOR_READY", 3019);
+                // The source grants the flag after Valor even below Honor's unlock level.
+                if (level == 90) copy.statuses.Remove((job, "BLADE_OF_HONOR_READY"));
                 break;
             case "WAR":
                 Map("SURGING_TEMPEST", 2677);

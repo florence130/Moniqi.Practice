@@ -14,8 +14,8 @@ namespace AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 
 // P2 opening and Strength of the Ward on cactbot's phase 2 timeline (0 = 550.0), mechanics per
 // BossMod DSW2 (P2AscalonsMercyConcealed, P2StrengthOfTheWard1/2, HeavyImpact). UNVERIFIED: Ser
-// Guerrique's rings are centred on the arena; the Mercy cones come from the centre; the tethers start
-// on the tanks (retail passes them); tower spots are read off the Mogu diagram (P2 05m07s) at 12y
+// Guerrique's rings are centred on the arena; the Mercy cones come from the centre;
+// tower spots are read off the Mogu diagram (P2 05m07s) at 12y
 // around Thordan's side.
 // The opening (video 2 and the logs): Thordan's speech box "反抗神明的光之战士啊……" (InstanceContentTextData
 // 32601, P2 5.75s, before the first Mercy); Knights of the Round summons the eight knights of this
@@ -67,7 +67,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         world = worldParam;
-        state = new DragonsongP2StrengthOfTheWardState(world.Rng);
+        state = new DragonsongP2StrengthOfTheWardState(world.Rng, DragonsongTargets.For(world));
         spiralKnights.Clear();
         bashTethers.Clear();
         leftKnight = rightKnight = guerrique = hermenost = grinnaux = null;
@@ -186,8 +186,8 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         // The logged actors around the mechanics (P2 log time = this block + 8.6s, up to Sanctity).
         stage.Own(BNpcBaseId.KingThordan, () => thordan, 25544, 25541, 25581, 25555, 25548, 25550, 25542, 25543, DragonsongThordanMotion.LeapAction)
             .Own([BNpcBaseId.SerIgnasse, BNpcBaseId.SerPaulecrain, BNpcBaseId.SerVellguine], () => spiralKnights, 25556, ActionId.SkywardLeap)
-            .Own(BNpcBaseId.SerAdelphel, () => leftKnight?.BNpcBaseId == BNpcBaseId.SerAdelphel ? leftKnight : rightKnight, 25297, 25298)
-            .Own(BNpcBaseId.SerJanlenoux, () => leftKnight?.BNpcBaseId == BNpcBaseId.SerJanlenoux ? leftKnight : rightKnight, 25297, 25298)
+            .Own(BNpcBaseId.SerAdelphel, () => rightKnight, 25297, 25298)
+            .Own(BNpcBaseId.SerJanlenoux, () => leftKnight, 25297, 25298)
             .Own(BNpcBaseId.SerGuerrique, () => guerrique)
             .Own(BNpcBaseId.SerHermenost, () => hermenost, 25566)
             .Own(BNpcBaseId.SerGrinnaux, () => grinnaux)
@@ -288,7 +288,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         world.Events.Add(MercyConesAt, MercyCones);
 
         // Leaps, Dragon's Rage, the two Holy Shield Bash charges and the Conviction towers.
-        world.Events.Add(40.36f, () =>
+        world.Events.Add(ThordanEdgeAt, () =>
         {
             var edge = Bearing(state.ThordanBearing, DragonsongZone.RoundRadius);
             DragonsongThordanMotion.Leap(world, thordan, new Placement(edge, MathF.Atan2(-edge.X, -edge.Z)));
@@ -297,7 +297,8 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         world.Events.Add(DimensionalCollapseAt, VoidZones);
         world.Events.Add(41.8f, () => hermenost?.Cast(Actions.Conviction));
         world.Events.Add(41.8f, Towers);
-        world.Events.Add(42.0f, MarkLeapsAndTether);
+        world.Events.Add(LeapMarkerAt, MarkLeaps);
+        world.Events.Add(BashTethersAt, BashTethers);
         world.Events.Add(43.56f, () => thordan?.Cast(Actions.DragonsRage));
         world.Events.Add(DragonsRageAt, () => { if (world.Party.Get(state.RageTarget) is { } target && target.IsAlive()) helpers.At(target.Position)?.Cast(Actions.DragonsRageAoe, target); });
         world.Events.Add(LeapAt, Leaps);
@@ -369,8 +370,8 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             if (knight is null) continue;
             if (baseId == BNpcBaseId.SerGuerrique) guerrique = knight;
             else if (baseId == BNpcBaseId.SerHermenost) hermenost = knight;
-            else if (baseId == BNpcBaseId.SerAdelphel) leftKnight = knight;
-            else if (baseId == BNpcBaseId.SerJanlenoux) rightKnight = knight;
+            else if (baseId == BNpcBaseId.SerAdelphel) rightKnight = knight;
+            else if (baseId == BNpcBaseId.SerJanlenoux) leftKnight = knight;
             else if (baseId == BNpcBaseId.SerGrinnaux) grinnaux = knight;
             else spiralKnights.Add(knight);
         }
@@ -419,21 +420,21 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         stage.Reveal(hermenost);
         foreach (var knight in spiralKnights) knight.PlayActionTimeline(ActionTimelineId.WarpStart);
         DragonsongChoreography.Stage.Hide(guerrique);
-        Land(leftKnight, Bearing(state.ThordanBearing - 135f, DragonsongZone.RoundRadius));
-        Land(rightKnight, Bearing(state.ThordanBearing + 135f, DragonsongZone.RoundRadius));
+        Land(leftKnight, state.KnightSpot(left: true));
+        Land(rightKnight, state.KnightSpot(left: false));
     }
 
-    private void MarkLeapsAndTether()
+    private void MarkLeaps()
     {
         foreach (var role in state.Leapers)
             if (world.Party.Get(role) is { } member && member.IsAlive()) member.AttachLockonVfx(LockonId.SkywardLeap, "苍穹跳跃");
-        // Each knight charges the tank on its own side of Thordan (BossMod: left knight -> stack -18°).
-        // UNVERIFIED: fixed on the tanks; retail's tethers pass, and a leaper crossing the beam would
-        // otherwise take it.
-        if (leftKnight is not null && world.Party.Get(PartyRole.MainTank) is { } mt)
-            bashTethers.Add(world.Tether(leftKnight, mt, TetherId.HolyShieldBash));
-        if (rightKnight is not null && world.Party.Get(PartyRole.OffTank) is { } st)
-            bashTethers.Add(world.Tether(rightKnight, st, TetherId.HolyShieldBash));
+    }
+
+    private void BashTethers()
+    {
+        foreach (var (knight, role) in new[] { (leftKnight, state.LeftBashTarget), (rightKnight, state.RightBashTarget) })
+            if (knight.IsAlive() && world.Party.Get(role) is { } holder && holder.IsAlive())
+                bashTethers.Add(world.Tether(knight!, End.Passable(holder), TetherId.HolyShieldBash));
     }
 
     private void Leaps()
@@ -449,13 +450,13 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
 
     private void Bash()
     {
-        foreach (var (knight, tether) in new[] { leftKnight, rightKnight }.Zip(bashTethers))
+        foreach (var tether in bashTethers)
         {
-            if (knight is null || tether.B is not { } target || !target.IsAlive()) continue;
+            if (!tether.IsActive || tether.A is not SimEnemy knight || tether.B is not { } target || !target.IsAlive()) continue;
             tether.Despawn();
             knight.Cast(Actions.HolyShieldBash, target);
             var heading = target.Position - knight.Position;
-            var landing = target.Position - Vector3.Normalize(heading) * 2f;
+            var landing = heading.LengthSquared() > 25f ? target.Position - Vector3.Normalize(heading) * 5f : knight.Position;
             var k = knight;
             world.Events.Add(0.3f, () => k.SetPosition(new Placement(landing, MathF.Atan2(heading.X, heading.Z))));
             world.Events.Add(BladedanceVisualAfter, () => k.Cast(ActionId.HolyBladedance, animationLock: 2.6f));
@@ -523,6 +524,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         helpers.Clear();
         stage.Clear();
         spiralKnights.Clear();
+        foreach (var tether in bashTethers) tether.Despawn();
         bashTethers.Clear();
     }
 }

@@ -16,13 +16,15 @@ namespace AnoMech.Tests;
 
 public sealed class DragonsongP3ObservedStrategyTests
 {
-    private sealed class EmptyP3 : IScenario
+    private sealed class EmptyP3(DragonsongP3DiveFromGraceMoguAi strategy) : IScenario
     {
         public string Name => "Observed P3 strategy fixture";
         public IPhase Phase => DragonsongZone.Nidhogg;
         public bool SupportsSolo => true;
         public IReadOnlyList<IScenarioAi> AiStrats => [];
         public void Run(SimWorld world, int? selectedAi) { }
+        public void OnActionResolved(ActionResolved resolved) => strategy.Observe(resolved);
+        public void OnActionReleased(ActionReleased released) => strategy.ObserveCombo(released);
     }
 
     private FakeGame fake = null!;
@@ -40,7 +42,8 @@ public sealed class DragonsongP3ObservedStrategyTests
         DalamudServices.Install(nameof(Plugin.Config), new Configuration());
         DalamudServices.Install(nameof(Plugin.Game), game);
         game.GodMode = true;
-        var scenario = new EmptyP3();
+        ai = new();
+        var scenario = new EmptyP3(ai);
         game.ZoneIn(scenario.Phase.Zone, SessionMode.Local);
         game.StartScenario(new(scenario, new LocalPartyProvider { RoleOverride = PartyRole.MainTank }, null, 0, 2026));
         fake.Frame(.01f, game.Tick);
@@ -48,7 +51,6 @@ public sealed class DragonsongP3ObservedStrategyTests
         game.Events.Add(200, () => { });
         foreach (var role in Enum.GetValues<PartyRole>()) game.World.Party.Get(role)!.SetPosition(Bearing(0, 6.5f));
         hidden = new(new Rng(17));
-        ai = new();
         ai.Run(hidden, game.World);
     }
 
@@ -91,8 +93,32 @@ public sealed class DragonsongP3ObservedStrategyTests
         Assert.That(Vector3.Distance(Bot.Position, Bearing(0, 6.5f)), Is.LessThan(.01f));
         Bot.AddStatus(StatusId.SpineshatterDiveTarget, 4.8f);
         Step(3);
-        Assert.That(Vector3.Distance(Bot.Position, Bearing(270, 7.5f)), Is.LessThan(.1f));
-        Assert.That(Bot.Rotation, Is.EqualTo(MathF.PI / 2).Within(.02f));
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(90, 7.5f)), Is.LessThan(.1f));
+        Assert.That(Bot.Rotation, Is.EqualTo(-MathF.PI / 2).Within(.02f));
+    }
+
+    [TestCase(0f)][TestCase(50f)]
+    public void OnlyVisibleDirectionsSplitTheNorthGroupBeforeTheFirstShare(float startAt)
+    {
+        Step(startAt);
+        var party = Enum.GetValues<PartyRole>().Select(role => game.World.Party.Get(role)!).ToArray();
+        for (var i = 0; i < party.Length; i++)
+            party[i].AddStatus((ushort)(StatusId.FirstInLine + (i < 3 ? 0 : i < 5 ? 1 : 2)), 60);
+        Step(2);
+        var north = Bearing(0, 6.5f);
+        Assert.That(party.Skip(3).All(m => Vector3.Distance(m.Position, north) < .1f), Is.True);
+        party[1].AddStatus(StatusId.HighJumpTarget, 9);
+        party[3].AddStatus(StatusId.SpineshatterDiveTarget, 19);
+        party[4].AddStatus(StatusId.ElusiveJumpTarget, 19);
+        foreach (var member in party.Skip(5)) member.AddStatus(StatusId.HighJumpTarget, 30);
+        Step(2);
+        Assert.That(party[4].Position.X, Is.LessThan(-5));
+        Assert.That(party[3].Position.X, Is.GreaterThan(5));
+        Assert.That(party[7].Position.X, Is.LessThan(-1));
+        Assert.That(party[6].Position.X, Is.EqualTo(0).Within(.1f));
+        Assert.That(party[5].Position.X, Is.GreaterThan(1));
+        Step(6);
+        Assert.That(party.Skip(3).All(m => Vector3.Distance(m.Position, north) < .15f), Is.True);
     }
 
     [TestCase(false, false, false)]
@@ -150,9 +176,9 @@ public sealed class DragonsongP3ObservedStrategyTests
         Assert.That(ai.HoldingJumpFacing(caster), Is.False);
         Assert.That(ai.HoldingJumpFacing(caster, 2.8f), Is.True);
         Step(2f);
-        Assert.That(Vector3.Distance(caster.Position, Bearing(270, 7.5f)), Is.LessThan(.15f));
+        Assert.That(Vector3.Distance(caster.Position, Bearing(90, 7.5f)), Is.LessThan(.15f));
         Assert.That(ai.HoldingJumpFacing(caster), Is.True);
-        Assert.That(caster.Rotation, Is.EqualTo(MathF.PI / 2).Within(.02f));
+        Assert.That(caster.Rotation, Is.EqualTo(-MathF.PI / 2).Within(.02f));
     }
 
     [TestCase(true, "slide")]
@@ -171,13 +197,13 @@ public sealed class DragonsongP3ObservedStrategyTests
         fake.Frame(0, world.Tick);
         boss.Cast(lashFirst ? DragonsongActions.LashAndGnash : DragonsongActions.GnashAndLash);
         ai.Tick(hidden, world, 0);
-        ai.Observe(new(lashFirst ? DragonsongActions.LashingWheel : DragonsongActions.GnashingWheel,
-            helper, new Placement(Vector3.Zero, 0), [], [], [], 0));
+        Step(7.7f);
+        ReleaseWheel(boss, lashFirst);
+        mage.StopMoving();
         mage.SetPosition(Bearing(0, 9.6f));
         void CastDespair() => mage.Casting.NativeCast(16505, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0, 1.9f, false);
         CastDespair();
-        ai.Observe(new(lashFirst ? DragonsongActions.GnashingWheel : DragonsongActions.LashingWheel,
-            helper, new Placement(Vector3.Zero, 0), [], [], [], 0));
+        ReleaseWheel(boss, !lashFirst);
         ai.Tick(hidden, world, 0);
         if (next == "unowned")
         {
@@ -198,6 +224,55 @@ public sealed class DragonsongP3ObservedStrategyTests
         }
         ai.Tick(hidden, world, 0);
         Assert.That(mage.MoveDestination, Is.Not.Null);
+    }
+
+    private void ReleaseWheel(SimEnemy actor, bool lash)
+    {
+        actor.Cast(lash ? DragonsongActions.LashingWheel : DragonsongActions.GnashingWheel, actor);
+        fake.Frame(0, game.World.Tick);
+    }
+
+    [TestCase("cancel")]
+    [TestCase("no receipt")]
+    [TestCase("complete")]
+    public void WheelDodgeWaitsForTheMatchingBarRelease(string outcome)
+    {
+        var world = game.World;
+        var boss = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Nidhogg, Level: 90))!;
+        fake.Frame(0, world.Tick);
+        if (outcome == "no receipt") ((FakeBattleChara)boss.Proxy!).ActionEffectReceiptOverride = _ => 0;
+        boss.Cast(DragonsongActions.GnashAndLash);
+        Step(7.4f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.1f));
+        if (outcome == "cancel") boss.CancelCast(CastCancelReason.Interrupted);
+        Step(1f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(outcome == "complete" ? 9.6f : 6.5f).Within(.15f));
+    }
+
+    [Test]
+    public void WheelDodgeIgnoresEarlyOutOfOrderDuplicateAndOtherActorsActions()
+    {
+        var world = game.World;
+        var boss = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Nidhogg, Level: 90))!;
+        var other = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Nidhogg, Level: 90))!;
+        var helper = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper, Level: 90))!;
+        fake.Frame(0, world.Tick);
+        boss.Cast(DragonsongActions.LashAndGnash);
+        ai.Tick(hidden, world, 0);
+        ai.ObserveCombo(new(DragonsongActions.LashingWheel, boss, boss.Casting.ActionExecutionId!.Value, 1, world.Events.Elapsed));
+        Step(8.5f);
+        ReleaseWheel(helper, true);
+        ReleaseWheel(other, true);
+        ReleaseWheel(boss, false);
+        Step(1f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.15f));
+        ReleaseWheel(boss, true);
+        ReleaseWheel(boss, true);
+        Step(1f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(9.6f).Within(.15f));
+        ReleaseWheel(boss, false);
+        Step(1f);
+        Assert.That(Bot.Position.Length(), Is.EqualTo(6.5f).Within(.15f));
     }
 
     [Test]
@@ -223,6 +298,39 @@ public sealed class DragonsongP3ObservedStrategyTests
         var relative = Bot.Position - drake.Position;
         var across = MathF.Abs(relative.X * ray.Z - relative.Z * ray.X);
         Assert.That(across > 4.5f || Vector3.Dot(relative, ray) < -.4f, Is.True);
+    }
+
+    [Test]
+    public void SlowClockKeepsAnObservedRayUntilItsSnapshotEvenAfterTheDisplayedBarEnds()
+    {
+        game.EventTimeScale = .5f;
+        var drake = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.NidhoggDrake, Level: 90))!;
+        fake.Frame(0, game.World.Tick);
+        drake.SetPosition(new Placement(Vector3.Zero, MathF.PI));
+        drake.Cast(DragonsongActions.Geirskogul);
+        Step(6);
+        Assert.That(drake.IsCasting, Is.False);
+        Assert.That(MathF.Abs(Bot.Position.X), Is.GreaterThan(4f));
+        Step(6);
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(0, 6.5f)), Is.LessThan(.1f));
+    }
+
+    [Test]
+    public void AcceleratedRayStopsAtItsSnapshotAndTheLingeringBarCannotStartAnotherDodge()
+    {
+        game.EventTimeScale = 3f;
+        var drake = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.NidhoggDrake, Level: 90))!;
+        fake.Frame(0, game.World.Tick);
+        drake.SetPosition(new Placement(Vector3.Zero, MathF.PI));
+        drake.Cast(DragonsongActions.Geirskogul);
+        Step(1);
+        Assert.That(MathF.Abs(Bot.Position.X), Is.GreaterThan(4f));
+        Step(1.2f);
+        Assert.That(drake.IsCasting, Is.True);
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(0, 6.5f)), Is.LessThan(.1f));
+        drake.Cast(DragonsongActions.Geirskogul);
+        Step(1);
+        Assert.That(MathF.Abs(Bot.Position.X), Is.GreaterThan(4f));
     }
 
     [Test]
@@ -372,9 +480,42 @@ public sealed class DragonsongP3ReactiveFlowTests
     [TestCaseSource(nameof(TowerPatterns))]
     public void CompleteP3HandlesEachCountedTowerLayout(int[] counts)
     {
+        var checkedPositions = false;
         var result = ScenarioRun.Execute(typeof(DragonsongP3DiveFromGraceScenario), 0, 20261108, new ScenarioRunOptions
         {
             Overrides = value => ((DragonsongP3DiveFromGraceStateOverrides)value).FourTowerCounts = counts,
+            Probe = p =>
+            {
+                if (!p.Crossed(DragonsongP3DiveFromGraceState.FourTowersAt - .15f)) return;
+                PartyRole[] ranged = [PartyRole.CasterDps, PartyRole.ShieldHealer, PartyRole.RegenHealer, PartyRole.PhysRangedDps];
+                PartyRole[] melee = [PartyRole.OffTank, PartyRole.MeleeDpsB, PartyRole.MeleeDpsA, PartyRole.MainTank];
+                for (var i = 0; i < 4; i++)
+                {
+                    var center = Bearing(45 + 90 * i, 11.31f);
+                    bool Inside(PartyRole role) => Vector3.Distance(p.Member(role)!.Position, center) < 4;
+                    Assert.That(Inside(ranged[i]), Is.True, ranged[i].ToString());
+                    Assert.That(Inside(melee[i]), Is.EqualTo(counts[i] > 1), melee[i].ToString());
+                    Assert.That(melee.Count(Inside), Is.EqualTo(counts[i] - 1));
+                }
+                checkedPositions = true;
+            },
+        });
+        Assert.That(result.Passed, result.ToString());
+        Assert.That(checkedPositions, Is.True);
+    }
+
+    [Test]
+    public void CompleteP3CanReverseTheSecondComboForEveryArrowGroup([Range(1, 6)] int mask, [Values] bool first)
+    {
+        var result = ScenarioRun.Execute(typeof(DragonsongP3DiveFromGraceScenario), 0, 2026, new()
+        {
+            Overrides = value =>
+            {
+                var settings = (DragonsongP3DiveFromGraceStateOverrides)value;
+                settings.ArrowGroups = mask;
+                settings.LashFirst = first;
+                settings.SecondLashFirst = !first;
+            },
         });
         Assert.That(result.Passed, result.ToString());
     }

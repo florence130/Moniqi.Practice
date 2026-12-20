@@ -12,23 +12,14 @@ using static AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens.DragonsongP5DeathO
 
 namespace AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 
-// CN party finder 鸡排法, 子言姐姐 BV1ML4y1w7S6 (frames P5 13m22s-19m50s), oriented to Ser Guerrique:
-// - Lightning Storm: the Dooms take the inner north/south spots and the two intercardinals away from
-//   Ser Guerrique, the others the outer north/south spots and the two intercardinals by him;
-// - the rings: whoever stands 12-18y from Ser Guerrique steps in behind ring 2 (as the twisters
-//   drop), the outer north/south pair steps in behind ring 3, the far pair behind ring 4;
-// - playstation around the centre, read with the cleanses as south: Doom circles at 9 and 3, Doom
-//   triangle 4:30 and Doom square 7:30 (each over a cleanse), the others' triangle 10:30 and square
-//   1:30, crosses 12 and 6, so every chain spans the arena and every Doom's knockback runs through a
-//   cleanse; all face away from the eye and King Thordan before the knockback.
-// UNVERIFIED: the guide's spread is drawn rotated and by example roles; this assignment is the same
-// rule on the logged spots.
+// 子言横排法, BV1ML4y1w7S6, 22:17–23:50. Queue order and destinations are relative to Guerrique.
 public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5DeathOfTheHeavensState>
 {
-    public string Name => "国服 · 子言 鸡排";
+    public string Name => "国服 · 子言横排法";
     public string Group => "CN";
 
     private const float Spoke = 2.5f;
+    private const float SpreadAt = DoomAt + 2.1f;
     internal const float SteeredTwisterDeparture = LightningStormAt + .02f;
 
     internal static Vector3 MovingTwisterExit(Vector3 spread, int guerriqueSide) =>
@@ -38,59 +29,61 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
 
     private DragonsongP5DeathOfTheHeavensState state = null!;
     private Vector3[] salvation = [];
+    private PartyRole? leftCircle;
     private float meteorDecision;
 
     public void Run(DragonsongP5DeathOfTheHeavensState stateParam, SimWorld world)
     {
         state = stateParam;
         salvation = [];
+        leftCircle = null;
         meteorDecision = 0;
         shot = null;
         released = false;
         var ai = new AiManager(world);
-        // Spots drawn with Ser Guerrique west; mirrored when he is east.
-        Vector3 M(float x, float z) => state.Orient(new(-state.GuerriqueSide * x, 0, z));
-
-        var dooms = Enum.GetValues<PartyRole>().Where(state.Dooms.Contains).ToList();
-        var others = Enum.GetValues<PartyRole>().Where(r => !state.Dooms.Contains(r)).ToList();
-        var spread = new Dictionary<PartyRole, Vector3>();
-        Vector3[] doomSpots = [M(0, -12.6f), M(0, 13.5f), M(15.8f, -12.5f), M(15.5f, 12.5f)];
-        Vector3[] otherSpots = [M(0, -20f), M(0, 20f), M(-15.8f, -12.5f), M(-15.5f, 12.5f)];
-        for (var i = 0; i < 4; i++)
-        {
-            spread[dooms[i]] = doomSpots[i];
-            spread[others[i]] = otherSpots[i];
-        }
-        // Where each steps in, and after which ring.
-        var stepIn = new Dictionary<PartyRole, (Vector3 At, float After)>
-        {
-            [dooms[0]] = (M(-3, -9), TwisterSnapshotAt), [dooms[1]] = (M(-3, 9.5f), TwisterSnapshotAt),
-            [others[2]] = (M(-12, -7), TwisterSnapshotAt), [others[3]] = (M(-12, 7), TwisterSnapshotAt),
-            [others[0]] = (M(-4, -14.5f), HeavyImpactRingAt[1]), [others[1]] = (M(-4, 14.5f), HeavyImpactRingAt[1]),
-            [dooms[2]] = (M(8, -8), HeavyImpactRingAt[2]), [dooms[3]] = (M(8, 8), HeavyImpactRingAt[2]),
-        };
-
-        // Those still waiting for a ring step 3y off their twister toward Ser Guerrique's side, so their
-        // later step in leads away from it (still outside the band of the ring they wait for).
-        var sidestep = new Dictionary<PartyRole, Vector3>
-        {
-            [others[0]] = M(-3, -19.5f), [others[1]] = M(-3, 19.5f), [dooms[2]] = M(12.8f, -12.5f), [dooms[3]] = M(12.5f, 12.5f),
-        };
-
+        Vector3 Relative(float right, float forward) => state.Orient(new(state.GuerriqueSide * forward, 0, state.GuerriqueSide * right));
+        Vector3 Line(PartyRole role, float forward) => Relative(((int)role - 3.5f) * 2.1f, forward);
+        var roles = Enum.GetValues<PartyRole>();
+        var order = roles.GroupBy(state.Dooms.Contains).SelectMany(row => row.Select((role, index) => (role, index)))
+            .ToDictionary(item => item.role, item => item.index);
+        bool Doom(PartyRole role) => state.Dooms.Contains(role);
+        bool End(PartyRole role) => order[role] is 0 or 3;
+        int Side(PartyRole role) => order[role] < 2 ? -1 : 1;
+        Vector3 Spread(PartyRole role) => End(role)
+            ? Relative(Side(role) * (Doom(role) ? 13f : 20f), 0)
+            : Relative(Side(role) * 12.5f, Doom(role) ? 15.6f : -15.6f);
+        Vector3 Regroup(PartyRole role) => Doom(role)
+            ? End(role) ? Relative(Side(role) * 9.2f, 0) : Relative(Side(role) * 2.3f, -4.6f)
+            : Relative(Side(role) * (End(role) ? 6.5f : 2f), End(role) ? 4.5f : 6f);
+        string Rank(PartyRole role) => $"{(Doom(role) ? "死宣" : "无死宣")}左起第 {order[role] + 1} 位";
+        world.Teaching.Explain(GuerriqueRevealAt, DoomAt - GuerriqueRevealAt, "二运 · 横排",
+            "面对锤骑士，从左到右排成一行。", _ => "按 MT、ST、H1、H2、D1、D2、D3、D4 排队。", role => Line(role, 0));
+        world.Teaching.Explain(DoomAt, SpreadAt - DoomAt, "二运 · 分两排", "死宣向前，无死宣向后。",
+            role => $"你是{Rank(role)}。{(Doom(role) ? "向前" : "后退")}一步，记住本排次序。");
+        world.Teaching.Explain(SpreadAt, LightningStormAt - SpreadAt, "二运 · 横排散开",
+            "面向锤骑士，两排分别从左向右数。", role => $"{Rank(role)}，去{(Side(role) < 0 ? "左" : "右")}" +
+                (End(role) ? Doom(role) ? "侧内点。" : "侧外点放白圈。" : Doom(role) ? "前方场边。" : "后方场边放白圈。"), role => Spread(role));
+        world.Teaching.Explain(LightningStormAt, IconsAt - LightningStormAt, "二运 · 月环与旋风",
+            "避开脚下旋风，跟在月环后面回场。", role => Doom(role) ? "穿进锤骑士脚下的安全区，再回场等图形。" : "先横移躲旋风，等月环过去，从后方空隙回场。");
+        world.Teaching.Explain(IconsAt, GazeAt - IconsAt, "二运 · 圣锁与双凝视",
+            "按图形拉断锁链，背对眼睛和托尔丹。", role => Doom(role) ? "对准白圈，背对双凝视，等击退净化死宣。" : "让出白圈，背对双凝视，等击退拉断锁链。",
+            role => KnockbackSpot(role));
         ai.Move(0f, () => ByRole(role => Bearing((int)role * 45f, 3f) + new Vector3(0, 0, 3)));
-        ai.Move(DoomAt + 0.2f, () => ByRole(role => spread[role]), arrivalTime: HeavyImpactFirstAt - 0.6f);
-        bool SteeredSidestep(PartyRole role) => sidestep.ContainsKey(role) &&
+        ai.Move(GuerriqueRevealAt, () => ByRole(role => Line(role, 0)), jitter: 0, precise: true);
+        ai.Move(DoomAt + .1f, () => ByRole(role => Line(role, Doom(role) ? 3.5f : -3.5f)), jitter: 0, precise: true);
+        ai.Move(SpreadAt, () => ByRole(role => Spread(role)), jitter: 0, precise: true);
+        bool SteeredSidestep(PartyRole role) => !Doom(role) &&
             world.Party.Get(role) is SimPlayer player && world.Party.IsBotDriven(player);
         ai.Move(SteeredTwisterDeparture, () => ByRole(role =>
-            SteeredSidestep(role) ? state.Orient(MovingTwisterExit(state.Unorient(spread[role]), state.GuerriqueSide)) : null), jitter: 0, sprint: true, precise: true);
-        ai.Move(TwisterSnapshotAt + 0.05f, () => ByRole(role =>
-            sidestep.TryGetValue(role, out var at) && !SteeredSidestep(role) ? at : null), sprint: true);
-        foreach (var after in stepIn.Values.Select(s => s.After).Distinct())
-        {
-            var t = after;
-            ai.Move(t + 0.05f, () => ByRole(role => stepIn[role].After == t ? stepIn[role].At : null), sprint: true);
-        }
-        ai.Move(TwistersEndAt + 0.1f, () => ByRole(role => Bearing((int)role * 45f, 1.5f)));
+            SteeredSidestep(role) ? state.Orient(MovingTwisterExit(state.Unorient(Spread(role)), state.GuerriqueSide)) : null), jitter: 0, sprint: true, precise: true);
+        ai.Move(TwisterSnapshotAt + .05f, () => ByRole(role => Doom(role)
+            ? End(role) ? Relative(Side(role) * 9f, 3.5f) : Relative(Side(role) * 5f, 8f)
+            : SteeredSidestep(role) ? null : End(role) ? Relative(Side(role) * 19.5f, 3f) : Relative(Side(role) * 12.5f, -12.6f)), jitter: 0, sprint: true);
+        ai.Move(HeavyImpactRingAt[1] + .05f, () => ByRole(role =>
+            !Doom(role) && End(role) ? Relative(Side(role) * 14.5f, 4f) : null), sprint: true);
+        ai.Move(HeavyImpactRingAt[2] + .05f, () => ByRole(role =>
+            !Doom(role) ? Relative(Side(role) * 8f, End(role) ? 4f : -8f) : null), jitter: 0, sprint: true, precise: true);
+        ai.Move(HeavyImpactRingAt[3] + .05f, () => ByRole(role => Regroup(role)), jitter: 0, sprint: true, precise: true);
         ai.Move(IconsAt + 0.2f, () => ByRole(role => KnockbackSpot(role)), jitter: 0, precise: true);
         world.Events.Add(GazeAt - 0.4f, () => FaceAwayFromGazes(world));
         ai.Move(HeavensflameAt + 1.7f, () => ByRole(role =>
@@ -143,7 +136,16 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
     private bool AcquiringLane(SimWorld world) =>
         shot == null && !released && world.Events.Elapsed < acquireLaneUntil &&
         DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } rangedSeat } &&
-        LimitBreakHandler.RangedDamage(LimitBreakHandler.ActionId(rangedSeat.ClassJob, world.Party.LimitBreak.FilledBars)).Damage > 0;
+        CanLandLimitBreak(world, LimitBreakHandler.ActionId(rangedSeat.ClassJob, world.Party.LimitBreak.FilledBars));
+
+    // A newly selected line must land before the meteors detonate. A cast already
+    // in progress or a released projectile has its own completion time.
+    private bool CanLandLimitBreak(SimWorld world, uint action)
+    {
+        var spec = LimitBreakHandler.RangedDamage(action);
+        return spec.Damage > 0 && Core.Native.Interfaces.Natives.Data.Action(action) is { } row &&
+            row.CastSeconds + spec.Delay < TimeToDetonation(world);
+    }
 
     private bool LinePending(SimWorld world) => released ? world.Events.Elapsed < impactAt :
         DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } ranged } bard &&
@@ -165,7 +167,7 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         var live = candidates.ToArray();
         if (live.Length == 0) return null;
         float Distance(SimEnemy e) => Vector3.Distance(source.Position, e.Position);
-        bool InLine(SimEnemy e) => inLine(e);
+        bool InLine(SimEnemy e) => linePending && inLine(e);
         bool NeedsDamage(SimEnemy e) => !InLine(e) || e.Health > shotDamage;
         var available = live.Where(NeedsDamage).ToArray();
         if (available.Length == 0) return linePending ? null : live.MinBy(Distance);
@@ -231,7 +233,7 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         if (!ReferenceEquals(member, DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps))) return false;
         if (released) return world.Events.Elapsed < unlockAt;
         if (world.Party.IsUsingLimitBreak(member)) return true;
-        if (shot is not { } lane || !lane.Aim.IsAlive() || !CoversLane(member, lane) ||
+        if (shot is not { } lane || !CanLandLimitBreak(world, lane.ActionId) || !lane.Aim.IsAlive() || !CoversLane(member, lane) ||
             lane.Targets.Count(e => e.IsAlive()) < 3 || world.Events.Elapsed < lastStart && lane.Targets.Any(e => e.Health > shotDamage)) return false;
         aim = lane.Aim;
         return true;
@@ -258,7 +260,9 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         {
             var action = LimitBreakHandler.ActionId(rangedProxy.ClassJob, world.Party.LimitBreak.FilledBars);
             var spec = LimitBreakHandler.RangedDamage(action);
-            if (!released && !world.Party.IsUsingLimitBreak(bot) && (shot == null || shot.ActionId != action || shot.Targets.Any(e => !e.IsAlive())))
+            if (!released && !world.Party.IsUsingLimitBreak(bot) && !CanLandLimitBreak(world, action))
+                shot = null;
+            else if (!released && !world.Party.IsUsingLimitBreak(bot) && (shot == null || shot.ActionId != action || shot.Targets.Any(e => !e.IsAlive())))
             {
                 var live = world.Children.OfType<SimEnemy>().Where(e => e.BNpcBaseId == BNpcBaseId.MeteorCircle && e.IsAlive() && e.Targetable).ToArray();
                 shot = spec.Damage == 0 || live.Length < 3 ? null : FindShot(bot, live, action);
@@ -300,8 +304,15 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
 
     internal void ObserveSalvation(Vector3[] positions)
     {
-        var axis = state.GuerriqueBearing;
-        salvation = positions.OrderBy(p => (BearingOf(p) - axis + 540f) % 360f - 180f).ToArray();
+        salvation = positions.OrderByDescending(p => (BearingOf(p) - state.GuerriqueBearing + 720f) % 360f).ToArray();
+    }
+
+    internal void ObserveCircles(SimWorld world)
+    {
+        leftCircle = state.Shapes.Where(pair => pair.Value == PlaystationShape.Circle)
+            .Select(pair => pair.Key)
+            .OrderBy(role => world.Party.Get(role) is { } m ? state.Unorient(m.Position).Z * state.GuerriqueSide : 0)
+            .ThenBy(role => role).FirstOrDefault();
     }
 
     private static float BearingOf(Vector3 p) => MathF.Atan2(p.X, -p.Z) * 180f / MathF.PI;
@@ -315,9 +326,9 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
             return Bearing(axis + (state.Shapes.Where(p => p.Value == shape).Min(p => p.Key) == role ? 0 : 180), Spoke);
         var index = shape switch
         {
-            PlaystationShape.Circle => state.Shapes.Where(p => p.Value == shape).Min(p => p.Key) == role ? 0 : 3,
-            PlaystationShape.Triangle => 1,
-            _ => 2,
+            PlaystationShape.Circle => leftCircle == role ? 0 : 3,
+            PlaystationShape.Triangle => 2,
+            _ => 1,
         };
         var pool = salvation[index];
         return state.Dooms.Contains(role) ? Bearing(BearingOf(pool), Math.Clamp(pool.Length() - 16f, .5f, 4.5f))

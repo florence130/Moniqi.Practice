@@ -13,6 +13,41 @@ namespace Moniqi.Desktop
 {
     internal sealed partial class ReleaseInfo
     {
+        public sealed class SoilPackage
+        {
+            public string pluginBuildId { get; set; }
+            public string pluginHash { get; set; }
+            public string pluginUrl { get; set; }
+            public string pluginRepository { get; set; }
+            public Dictionary<string, string> files { get; set; }
+        }
+
+        public SoilPackage soilPlugin { get; set; }
+        public sealed class RoomBuildPair
+        {
+            public string version { get; set; }
+            public string blue { get; set; }
+            public string soil { get; set; }
+        }
+        public RoomBuildPair roomBuilds { get; set; }
+        internal bool IsSoilPackage => soilPlugin != null &&
+            string.Equals(pluginHash, soilPlugin.pluginHash, StringComparison.OrdinalIgnoreCase);
+        internal string ArchiveName => IsSoilPackage ? "tataruhelper-soil.zip" : "tataruhelper.zip";
+
+        // Keep the original fields as the blue payload for older desktops. Only a channel-specific
+        // copy is used to compare, install and persist the Soil payload.
+        internal ReleaseInfo ForChannel(PracticeChannel channel)
+        {
+            if (channel != PracticeChannel.Soil || soilPlugin == null || IsSoilPackage) return this;
+            var result = (ReleaseInfo)MemberwiseClone();
+            result.pluginBuildId = soilPlugin.pluginBuildId;
+            result.pluginHash = soilPlugin.pluginHash;
+            result.pluginUrl = soilPlugin.pluginUrl;
+            result.pluginRepository = soilPlugin.pluginRepository;
+            result.files = soilPlugin.files;
+            return result;
+        }
+
         public long revision { get; set; }
         public string pluginBuildId { get; set; }
         public string gameVersion { get; set; }
@@ -33,6 +68,7 @@ namespace Moniqi.Desktop
         public string structsDll { get; set; }
         public string frameworkMetadata { get; set; }
         public string updateBaseUrl { get; set; }
+        public string previousConsoleVersion { get; set; }
         public string updateNotes { get; set; }
         public string pluginRepository { get; set; }
         public string consoleHash { get; set; }
@@ -40,7 +76,7 @@ namespace Moniqi.Desktop
         public string consoleZipUrl { get; set; }
         internal string Repository => string.IsNullOrWhiteSpace(pluginRepository) ? DalamudRepository.PublisherIndex : pluginRepository;
         internal string FeedPackageUrl => string.IsNullOrWhiteSpace(updateBaseUrl) || string.IsNullOrWhiteSpace(pluginHash)
-            ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + pluginHash.ToLowerInvariant() + "/tataruhelper.zip").AbsoluteUri;
+            ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + pluginHash.ToLowerInvariant() + "/" + ArchiveName).AbsoluteUri;
         internal string FeedConsoleZipUrl => string.IsNullOrWhiteSpace(updateBaseUrl) || string.IsNullOrWhiteSpace(consoleZipHash)
             ? null : new Uri(Https(updateBaseUrl.TrimEnd('/') + "/"), "packages/" + consoleZipHash.ToLowerInvariant() + "/Moniqi-Practice-Windows.zip").AbsoluteUri;
         static readonly string[] PackageFiles = { "tataruhelper.dll", "tataruhelper.json", "tataruhelper.deps.json", "AnoMech.Relay.dll", "NAudio.Core.dll", "NAudio.WinMM.dll", "NVorbis.dll", "LICENSE.AnoMech.md", "NOTICE.txt" };
@@ -71,8 +107,33 @@ namespace Moniqi.Desktop
                 !files.Values.Concat(new[]{pluginHash,gameHash,frameworkArchive,frameworkHashList,frameworkDll,structsDll}).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
                 string.IsNullOrWhiteSpace(frameworkMetadata) || !FrameworkMatches(frameworkMetadata))
                 throw new InvalidDataException("发布清单不完整，或其中的组件版本不一致。");
+            if (previousConsoleVersion != null && (!Version.TryParse(previousConsoleVersion, out var previous) ||
+                previous.Revision < 0 || previous.ToString() != previousConsoleVersion || previous >= numeric))
+                throw new InvalidDataException("发布清单中的上一版控制台版本无效。");
             if (keepaliveReferenceHash != null && !Regex.IsMatch(keepaliveReferenceHash, @"\A[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("心跳配置的游戏校验值无效。");
+            if ((soilRelease == null) != (soilPlugin == null) ||
+                (soilRelease != null && !Regex.IsMatch(soilRelease, @"\A[0-9]{2}(-[0-9]{2}){3}\z")))
+                throw new InvalidDataException("橙月卫月发行编号无效。");
+            if (soilPlugin != null)
+            {
+                if (soilRelease == null || IsLegacy || !Guid.TryParse(soilPlugin.pluginBuildId, out var id) || id == Guid.Empty ||
+                    soilPlugin.files == null || soilPlugin.files.Count != PackageFiles.Length || !PackageFiles.All(soilPlugin.files.ContainsKey) ||
+                    !soilPlugin.files.Values.Concat(new[] { soilPlugin.pluginHash }).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
+                    (IsSoilPackage ? pluginBuildId != soilPlugin.pluginBuildId || !PackageFiles.All(name => files[name] == soilPlugin.files[name]) ||
+                        pluginRepository != soilPlugin.pluginRepository || pluginUrl != soilPlugin.pluginUrl :
+                        string.Equals(pluginBuildId, soilPlugin.pluginBuildId, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(Repository, soilPlugin.pluginRepository, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrWhiteSpace(pluginUrl) && string.Equals(pluginUrl, soilPlugin.pluginUrl, StringComparison.OrdinalIgnoreCase)) ||
+                        string.Equals(files["tataruhelper.dll"], soilPlugin.files["tataruhelper.dll"], StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidDataException("橙月插件清单不完整，或与蓝月插件混用。");
+                Https(soilPlugin.pluginRepository);
+                if (!string.IsNullOrWhiteSpace(soilPlugin.pluginUrl)) Https(soilPlugin.pluginUrl);
+            }
+            if (roomBuilds != null && (soilPlugin == null || roomBuilds.version != version ||
+                !Regex.IsMatch(roomBuilds.blue ?? "", @"\A[0-9A-F]{64}\z") || roomBuilds.blue == roomBuilds.soil ||
+                roomBuilds.soil != soilPlugin.files["tataruhelper.dll"] || !IsSoilPackage && roomBuilds.blue != files["tataruhelper.dll"]))
+                throw new InvalidDataException("双登录联机版本与插件文件不匹配，请重新检查更新。");
             if (consoleHash != null && !Regex.IsMatch(consoleHash, @"\A[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("控制台校验值无效。");
             if (consoleZipHash != null && !Regex.IsMatch(consoleZipHash, @"\A[0-9a-fA-F]{64}\z"))
@@ -82,16 +143,10 @@ namespace Moniqi.Desktop
             if (!string.IsNullOrWhiteSpace(consoleZipUrl)) Https(consoleZipUrl);
             if (!string.IsNullOrWhiteSpace(updateBaseUrl)) Https(updateBaseUrl);
         }
-        private sealed class FeedEntry
-        {
-            public ReleaseInfo tataruHelperRelease { get; set; }
-            public ReleaseInfo currentConsoleRelease { get; set; }
-        }
         internal static ReleaseInfo ParseOffer(string text)
         {
-            var entry = new JavaScriptSerializer { MaxJsonLength = 65536 }.Deserialize<FeedEntry>(text);
-            var current = entry?.tataruHelperRelease ?? entry?.currentConsoleRelease ?? Parse(text);
-            current.Validate();
+            var current = Parse(text);
+            if (current.IsSoilPackage) throw new InvalidDataException("更新源返回了单独的橙月安装记录，请检查更新源。");
             return current.IsLegacy ? null : current;
         }
         internal static ReleaseInfo Parse(string text)
@@ -118,6 +173,12 @@ namespace Moniqi.Desktop
             var path = Path.Combine(root, "moniqi-release.json");
             return File.Exists(path) ? ReleaseInfo.Parse(File.ReadAllText(path)) : null;
         }
+        internal static ReleaseInfo ReadChannelRelease(string root, PracticeChannel channel)
+        {
+            var installed = ReadInstalledRelease(root);
+            return installed != null && installed.IsSoilPackage == (channel == PracticeChannel.Soil) ? installed : null;
+        }
+        private ReleaseInfo InstalledRelease() => ReadChannelRelease(profile, channel);
         static void SaveInstalledRelease(string root, ReleaseInfo selected)
         {
             Directory.CreateDirectory(root);
@@ -166,11 +227,11 @@ namespace Moniqi.Desktop
         private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
             string updateSource, bool forPracticeLogin = false, CancellationToken cancellation = default)
         {
-            bool MatchesClient(ReleaseInfo candidate) => candidate != null && !candidate.IsLegacy &&
+            bool MatchesClient(ReleaseInfo candidate) => candidate != null && !candidate.IsLegacy && candidate.IsSoilPackage == IsSoil &&
                 (forPracticeLogin ? AcceptsPracticeLogin(candidate, version, imageHash) : candidate.AcceptsGame(version, imageHash));
 
-            var installed = ReadInstalledRelease(profile);
-            var selected = release.gameVersion == version ? release : null;
+            var installed = InstalledRelease();
+            var selected = release.gameVersion == version && release.IsSoilPackage == IsSoil ? release : null;
             if (installed?.gameVersion == version && !installed.IsLegacy && (selected == null || installed.revision > selected.revision)) selected = installed;
             string packageDir = bundle;
             string packageUrl = null;
@@ -180,20 +241,25 @@ namespace Moniqi.Desktop
             Uri feed = null;
             if (string.IsNullOrWhiteSpace(source))
             {
-                var path = Path.Combine(local, version + ".json");
+                var path = Path.Combine(local, "desktop", version + ".json");
+                if (!File.Exists(path)) path = Path.Combine(local, version + ".json");
                 offered = File.Exists(path) ? ReleaseInfo.ParseOffer(File.ReadAllText(path)) : null;
             }
             else
             {
                 feed = ReleaseInfo.Https(source.TrimEnd('/') + "/");
                 if (feed.Query.Length != 0) throw new InvalidDataException("更新源应填写发布目录地址。");
-                offered = await RemoteRelease(new Uri(feed, version + ".json"), cancellation).ConfigureAwait(false);
+                // Pre-1.0.3 readers cannot enforce a predecessor. Keep future official
+                // descriptors out of their unversioned path. Custom sources retain their layout.
+                var relativeFeed = GitHubReleaseNews.IsOfficial(source, release) ? "desktop/" : "";
+                offered = await RemoteRelease(new Uri(feed, relativeFeed + version + ".json"), cancellation).ConfigureAwait(false);
             }
             if (offered != null)
             {
+                offered = offered.ForChannel(channel);
                 if (offered.gameVersion != version) throw new InvalidDataException("发布清单的游戏版本不匹配。");
-                if ((selected == null && !forPracticeLogin) || (MatchesClient(offered) &&
-                    (!MatchesClient(selected) || offered.revision >= selected.revision)))
+                if (offered.IsSoilPackage == IsSoil && ((selected == null && !forPracticeLogin) || (MatchesClient(offered) &&
+                    (!MatchesClient(selected) || offered.revision >= selected.revision))))
                 {
                     if (selected?.revision == offered.revision && !string.Equals(selected.pluginHash, offered.pluginHash,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("同一发布编号对应了不同的插件包。");
                     selected = offered;
@@ -203,7 +269,7 @@ namespace Moniqi.Desktop
                     {
                         if (string.IsNullOrWhiteSpace(offered.updateBaseUrl)) offered.updateBaseUrl = feed.AbsoluteUri.TrimEnd('/');
                         packageUrl = string.IsNullOrWhiteSpace(offered.pluginUrl)
-                            ? new Uri(feed, relative + "tataruhelper.zip").AbsoluteUri : offered.pluginUrl;
+                            ? new Uri(feed, relative + offered.ArchiveName).AbsoluteUri : offered.pluginUrl;
                     }
                 }
             }
@@ -220,6 +286,9 @@ namespace Moniqi.Desktop
 
         internal string PracticeGamePath(string configuredGame)
         {
+            // Soil stores separate SDO and WeGame roots. Only the console's explicit choice
+            // can distinguish them. Do not import or rewrite a V3 profile on this path.
+            if (IsSoil) return configuredGame;
             var hasConfigured = !string.IsNullOrWhiteSpace(configuredGame) && File.Exists(configuredGame) &&
                 string.Equals(Path.GetFileName(configuredGame), "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase);
             var launcherConfig = Path.Combine(profile, "launcherConfigV3.json");
@@ -257,16 +326,18 @@ namespace Moniqi.Desktop
 
         private bool PracticeLoginFilesReady(ReleaseInfo selected)
         {
-            if (selected == null || selected.IsLegacy || Directory.Exists(LegacyPluginRoot)) return false;
+            if (selected == null || selected.IsLegacy || selected.IsSoilPackage != IsSoil || Directory.Exists(LegacyPluginRoot)) return false;
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
-            var verifier = new EnvironmentInstaller(profile, cache, bundle, selected);
+            var verifier = new EnvironmentInstaller(profile, cache, bundle, selected, channel);
             return verifier.PracticeFilesReady(plugin, selected) &&
-                LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected) &&
+                (IsSoil ? SupportsSoil(selected) && SoilLauncherReady(LauncherPath) && SoilFrameworkReady(SoilFramework(profile)) :
+                    LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected)) &&
                 DotNetDesktopRuntimeReady(profile, selected);
         }
 
-        private static bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
-            selected != null && !selected.IsLegacy && selected.AcceptsGame(version, imageHash) &&
+        private bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
+            selected != null && !selected.IsLegacy && selected.IsSoilPackage == IsSoil && (!IsSoil || SupportsSoil(selected)) &&
+            selected.AcceptsGame(version, imageHash) &&
             string.Equals(selected.keepaliveReferenceHash, imageHash, StringComparison.OrdinalIgnoreCase);
 
         internal async Task<System.Diagnostics.ProcessStartInfo> PreparePracticeLogin(string configuredGame, string updateSource,
@@ -275,27 +346,37 @@ namespace Moniqi.Desktop
             var game = PracticeGamePath(configuredGame);
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
-            var installed = ReadInstalledRelease(profile);
+            var installed = InstalledRelease();
+            if (IsSoil)
+            {
+                if (!AcceptsPracticeLogin(release, version, imageHash))
+                    throw new InvalidDataException("此帮手尚未适配当前游戏与橙月组合。请检查更新或下载新版完整包。");
+                await CheckSoilDistribution(progress).ConfigureAwait(false);
+            }
             // A compatible installation can still predate the console's bundled plugin.
-            bool compareBundle = installed != null && string.IsNullOrWhiteSpace(updateSource) &&
+            bool compareBundle = string.IsNullOrWhiteSpace(updateSource) &&
                 string.IsNullOrWhiteSpace(zipOverride) && release.gameVersion == version &&
                 AcceptsPracticeLogin(release, version, imageHash);
-            if (compareBundle && !installed.IsLegacy && release.revision == installed.revision &&
+            if (compareBundle && installed != null && !installed.IsLegacy && release.revision == installed.revision &&
                 !string.Equals(release.pluginHash, installed.pluginHash, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("同一发布编号对应了不同的插件包。");
 
+            // A ready profile takes precedence unless this desktop shipped a newer build.
+            // First use and repair can both use the adjacent verified archive without a feed request.
+            if (AcceptsPracticeLogin(installed, version, imageHash) && (!compareBundle || installed.revision >= release.revision ||
+                !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash)) &&
+                PracticeLoginFilesReady(installed))
+                return IsSoil ? SoilStartInfo(profile, installed, game) : LoginStartInfo(profile, installed, game);
+
             (ReleaseInfo selected, string packageDir, string packageUrl) offer;
-            if (compareBundle && (installed.IsLegacy || release.revision > installed.revision) &&
-                Matches(Path.Combine(bundle, "tataruhelper.zip"), release.pluginHash))
+            if (compareBundle && (installed == null || installed.IsLegacy || release.revision >= installed.revision) &&
+                Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash))
             {
                 progress.Report("正在更新随帮手提供的练习组件…");
                 offer = (release, bundle, null);
             }
             else
             {
-                if (AcceptsPracticeLogin(installed, version, imageHash) && PracticeLoginFilesReady(installed))
-                    return LoginStartInfo(profile, installed, game);
-
                 progress.Report("正在查找游戏 " + version + " 的练习适配包…");
                 try
                 {
@@ -303,7 +384,7 @@ namespace Moniqi.Desktop
                 }
                 catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
                 {
-                    if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, "tataruhelper.zip"), release.pluginHash))
+                    if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash))
                         throw new IOException("暂时无法连接练习更新服务。请稍后重试，或用常用启动器登录正式游戏。", ex);
                     offer = (release, bundle, null);
                 }
@@ -312,19 +393,20 @@ namespace Moniqi.Desktop
             if (!AcceptsPracticeLogin(selected, version, imageHash))
                 throw new IOException("游戏 " + version + " 的客户端文件尚无匹配的练习适配包。请用常用启动器登录正式游戏，或稍后重试练习入口。");
 
-            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, "tataruhelper.zip"), selected.pluginHash))
+            UpdateInspection.RequireSupportedUpdate(selected);
+            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, selected.ArchiveName), selected.pluginHash))
                 packageDir = bundle;
-            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
+            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
             await installer.Install(game, packageUrl ?? zipOverride, false, progress).ConfigureAwait(false);
 
             game = PracticeGamePath(configuredGame);
             if (!AcceptsPracticeLogin(selected, ReadGameVersion(game), Hash(game)))
                 throw new IOException("检查期间游戏文件发生变化。请在游戏更新完成后重新打开练习入口。");
-            var prepared = ReadInstalledRelease(profile);
+            var prepared = InstalledRelease();
             if (prepared == null || prepared.revision != selected.revision || !string.Equals(prepared.pluginHash, selected.pluginHash, StringComparison.OrdinalIgnoreCase) ||
                 !PracticeLoginFilesReady(prepared))
                 throw new IOException("练习组件尚未就绪。请在控制台中重新检查并更新。");
-            return LoginStartInfo(profile, prepared, game);
+            return IsSoil ? SoilStartInfo(profile, prepared, game) : LoginStartInfo(profile, prepared, game);
         }
 
 
@@ -343,26 +425,39 @@ namespace Moniqi.Desktop
             var selected = offer.selected;
             if (selected == null) return new UpdateInspection("当前更新源没有适配游戏 " + version + " 的练习包。");
             if (!selected.AcceptsGame(version, imageHash)) return new UpdateInspection("游戏文件与版本 " + version + " 的发布清单不匹配。");
+            if (selected.PracticeAvailability.Length == 0 && UpdateInspection.RequiresFullDownload(release.version, selected))
+                return UpdateInspection.Download(selected);
             var updates = new List<string>();
-            var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected);
+            var verifier = new EnvironmentInstaller(profile, cache, offer.packageDir, selected, channel);
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
-            var installed = ReadInstalledRelease(profile);
+            var installed = InstalledRelease();
             bool needsPlugin = Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed);
             bool needsConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
             if (needsPlugin)
                 updates.Add("塔塔露帮手插件 " + selected.version);
-            else if (inspectEnvironment && !DalamudRepository.Configure(profile, selected.version, selected.Repository, false))
+            else if (inspectEnvironment && !DalamudRepository.Configure(profile, selected, false))
                 updates.Add("卫月的塔塔露帮手插件仓库");
             if (inspectEnvironment)
             {
-                if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
-                if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
+                if (IsSoil)
+                {
+                    if (!SupportsSoil(selected)) updates.Add("与橙月配套的帮手完整包");
+                    else if (!SoilFrameworkReady(SoilFramework(profile))) updates.Add("橙月卫月 " + Soil.Release);
+                    if (!SoilLauncherReady(LauncherPath)) updates.Add("橙月启动器");
+                    if (!ConfigureSoil(profile, game, false)) updates.Add("橙月登录配置");
+                }
+                else
+                {
+                    if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
+                    if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
+                }
                 if (IsLiveConsoleBundle && !DotNetDesktopRuntimeReady(profile, selected)) updates.Add("x64 .NET 10 运行时");
             }
             if (needsConsole) updates.Add("塔塔露帮手控制台");
             // Publishing can also activate a framework that is already present on disk.
             if (updates.Count == 0 && installed != null && (installed.gameVersion != selected.gameVersion ||
-                installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase)))
+                (IsSoil ? installed.soilRelease != selected.soilRelease :
+                    installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase))))
                 updates.Add("练习启动配置");
             var status = (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
                 : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查更新」安装。") + selected.PracticeAvailability;
@@ -375,16 +470,21 @@ namespace Moniqi.Desktop
             var version = ReadGameVersion(game);
             progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
             var (selected, packageDir, packageUrl) = await ResolveRelease(version, Hash(game), updateSource).ConfigureAwait(false);
+            UpdateInspection.RequireSupportedUpdate(selected);
             if (expected != null && !UpdateInspection.SameOffer(expected, selected))
                 throw new InvalidDataException("可用版本已变化，请在消息中心重新检查后再更新。");
             if (selected == null)
             {
                 return false;
             }
-            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,"tataruhelper.zip"), selected.pluginHash)) packageDir = bundle;
-            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected);
-            await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
-            if (IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected))
+            if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,selected.ArchiveName), selected.pluginHash)) packageDir = bundle;
+            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
+            var updateConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
+            // A newer console may own a different Soil release. Let it verify and install that
+            // pair after restart, without deploying the old launcher into the new profile.
+            if (!IsSoil || SupportsSoil(selected) || !updateConsole)
+                await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
+            if (updateConsole)
             {
                 var feedRoot = string.IsNullOrWhiteSpace(updateSource)
                     ? Path.GetFullPath(Path.Combine(bundle, "..", "practice-updates"))

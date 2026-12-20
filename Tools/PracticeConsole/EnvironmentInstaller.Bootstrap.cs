@@ -77,7 +77,36 @@ namespace Moniqi.Desktop
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-            return ResolveCachePath(configured, systemRoot, appBaseRoot, fixedDrives, DataPath);
+            var preferred = ResolveCachePath(configured, systemRoot, appBaseRoot, fixedDrives, DataPath);
+            return SelectWritableCache(preferred, string.IsNullOrWhiteSpace(configured) ? Path.Combine(DataPath, "Cache") : null);
+        }
+
+        internal static string SelectWritableCache(string preferred, string fallback)
+        {
+            // Existing directories can be readable while denying creation of the download lock.
+            foreach (var root in new[] { preferred, fallback }.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    foreach (var child in new[] { "temp", "downloads" })
+                    {
+                        var dir = Directory.CreateDirectory(Path.Combine(root, child));
+                        var probe = Path.Combine(dir.FullName, ".write-" + Guid.NewGuid().ToString("N"));
+                        using (var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.ReadWrite,
+                            FileShare.None, 1, FileOptions.DeleteOnClose))
+                            stream.WriteByte(0);
+                    }
+                    return root;
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is System.Security.SecurityException)
+                {
+                    if (fallback == null)
+                        throw new IOException("无法写入 MONIQI_CACHE_ROOT 指定的缓存目录，请更改路径或清除此设置后重试。", error);
+                    if (string.Equals(root, fallback, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("无法写入练习缓存，请检查用户本地应用数据目录的可用空间和写入权限。", error);
+                }
+            }
+            throw new IOException("未找到可用的练习缓存目录。");
         }
 
         internal static IReadOnlyList<string> CandidateDownloadUrls(params string[] baseUrls)
@@ -426,13 +455,14 @@ namespace Moniqi.Desktop
 
         internal async Task<DalamudLaunchSpec> PrepareLocalWorldDalamud(string game, string updateSource, string zipOverride, IProgress<string> progress)
         {
+            if (IsSoil) throw new InvalidOperationException("免登录启动需要蓝月组件。");
             await PreparePracticeLogin(game, updateSource, zipOverride, progress).ConfigureAwait(false);
-            var prepared = ReadInstalledRelease(profile) ?? release;
+            var prepared = InstalledRelease() ?? release;
             var installer = new EnvironmentInstaller(profile, cache, bundle, prepared);
             await installer.EnsureDotNetRuntime(progress, requirePortable: true).ConfigureAwait(false);
             var assetDir = await installer.EnsureDalamudAssets(progress).ConfigureAwait(false);
             var frameworkDir = Path.GetFullPath(FrameworkFolder(profile, prepared));
-            DalamudRepository.Configure(profile, prepared.version, prepared.Repository, true);
+            DalamudRepository.Configure(profile, prepared, true);
             return new DalamudLaunchSpec
             {
                 InjectorPath = Path.Combine(frameworkDir, "Dalamud.Injector.exe"),
@@ -468,6 +498,8 @@ namespace Moniqi.Desktop
 
         internal static bool ConsoleUpdateAvailable(string executablePath, ReleaseInfo selected)
         {
+            if (UpdateInspection.RequiresFullDownload(typeof(EnvironmentInstaller).Assembly.GetName().Version.ToString(), selected))
+                return false;
             if (selected == null || string.IsNullOrWhiteSpace(selected.consoleHash) || string.IsNullOrWhiteSpace(selected.consoleZipHash))
                 return false;
             if (string.IsNullOrWhiteSpace(selected.consoleZipUrl) && string.IsNullOrWhiteSpace(selected.FeedConsoleZipUrl))
@@ -495,6 +527,7 @@ namespace Moniqi.Desktop
 
         internal async Task ApplyConsoleUpdateToDirectory(string targetDirectory, ReleaseInfo selected, string localFeedRoot, IProgress<string> progress)
         {
+            UpdateInspection.RequireSupportedUpdate(selected);
             if (selected == null || string.IsNullOrWhiteSpace(selected.consoleHash) || string.IsNullOrWhiteSpace(selected.consoleZipHash))
                 return;
             progress?.Report("正在下载新版塔塔露帮手控制台…");
@@ -567,6 +600,26 @@ namespace Moniqi.Desktop
             }
         }
 
+        private static string GameFromLauncherConfig(string cfgPath)
+        {
+            if (!File.Exists(cfgPath)) return null;
+            var cfg = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(cfgPath));
+            if (cfg == null) return null;
+            if (cfg.TryGetValue("SchemaVersion", out var schema))
+            {
+                if (!Equals(schema, 4) || !cfg.TryGetValue("Game", out var game) || !(game is Dictionary<string, object> settings))
+                    return null;
+                cfg = settings;
+            }
+            foreach (var key in new[] { "GamePath", "WeGamePath" })
+            {
+                if (!cfg.TryGetValue(key, out var value) || !(value is string root) || string.IsNullOrWhiteSpace(root)) continue;
+                var exe = Path.Combine(root, "game", "ffxiv_dx11.exe");
+                if (File.Exists(exe)) return Path.GetFullPath(exe);
+            }
+            return null;
+        }
+
         internal static string DetectGameExecutable()
         {
             try
@@ -580,23 +633,20 @@ namespace Moniqi.Desktop
             catch (System.ComponentModel.Win32Exception) { }
             catch (InvalidOperationException) { }
 
+            var roaming = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncherCN");
             var launcherConfigs = new[]
             {
                 Path.Combine(DefaultProfile, "launcherConfigV3.json"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncherCN", "launcherConfigV3.json")
+                Path.Combine(ProfileFor(PracticeChannel.Soil), "launcherConfig.json"),
+                Path.Combine(roaming, "launcherConfig.json"),
+                Path.Combine(roaming, "launcherConfigV3.json")
             };
-            var serializer = new JavaScriptSerializer();
             foreach (var cfgPath in launcherConfigs)
             {
-                if (!File.Exists(cfgPath)) continue;
                 try
                 {
-                    var cfg = serializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(cfgPath));
-                    if (cfg != null && cfg.TryGetValue("GamePath", out var gp) && gp is string root && !string.IsNullOrWhiteSpace(root))
-                    {
-                        var exe = Path.Combine(root, "game", "ffxiv_dx11.exe");
-                        if (File.Exists(exe)) return Path.GetFullPath(exe);
-                    }
+                    var exe = GameFromLauncherConfig(cfgPath);
+                    if (exe != null) return exe;
                 }
                 catch (Exception) { }
             }

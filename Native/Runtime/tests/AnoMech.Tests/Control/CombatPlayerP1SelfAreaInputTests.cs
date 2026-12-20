@@ -10,7 +10,8 @@ namespace AnoMech.Tests;
 
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
-    private CombatJobModelBridge PrepareP1AreaPlayer(string job, int level = 90, bool selectedDsr90 = false)
+    private CombatJobModelBridge PrepareP1AreaPlayer(string job, int level = 90, bool selectedDsr90 = false,
+        Action<CombatResolutionResult>? synced90Settlement = null)
     {
         StartP1Source(job);
         var player = game.Player!;
@@ -22,15 +23,27 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(NpcCombatPresets.TryGet(id, out var preset), Is.True);
         var data = CombatJobNativeData.LoadEmbedded();
         var metadata = typeof(ClientCombatRuntime).GetMethod("ModelActionMetadata", Private)!;
-        var model = new CombatJobModelBridge(engine.Dispatch, owned,
+        var level100 = level == 100 ? CombatSyncedJob.Preset100(CombatJobCatalog.Find(id)!, player: true) : null;
+        var numeric = level100?.Numeric ?? preset!.Profile with { Level = level };
+        var attributes = level100?.Attributes ?? new CombatHitAttributes(preset!.CriticalHit, preset.DirectHit, numeric.Determination, preset.SkillSpeed, preset.SpellSpeed);
+        var hits = selectedDsr90 ? new CombatHitSettlementContext(CombatHitSettlement.Level90, attributes, () => new(.999m, .999m, 1)) : null;
+        var model = synced90Settlement != null
+            ? CombatSyncedJob.Preset90(preset!, [id], player: true).Create(engine.Dispatch, owned,
+                action => (CombatJobActionMetadata?)metadata.Invoke(runtime, [action]), synced90Settlement,
+                "p1-local-self-area", token!, data, true, new AnoMech.Scenarios.Rng(1079).Fork,
+                () => engine.SessionRevision("p1-local-self-area"))
+            : new CombatJobModelBridge(engine.Dispatch, owned,
             action => (CombatJobActionMetadata?)metadata.Invoke(runtime, [action]), _ => { },
-            "p1-local-self-area", job, token!, preset!.Profile with { Level = level }, preset.Action.Formula,
-            new { procMode = "Never" }, data, localPlayer: true, selectedDsrCaster: selectedDsr90);
+            "p1-local-self-area", job, token!, numeric, preset!.Action.Formula,
+            new { procMode = "Never", skillSpeed = attributes.SkillSpeed, spellSpeed = attributes.SpellSpeed,
+                determination = numeric.Determination, criticalHit = attributes.CriticalHit, directHit = attributes.DirectHit },
+            data, localPlayer: true, selectedDsrCaster: selectedDsr90, hitSettlement: hits);
         model.SetFriendlyParty(game.World.Party.AllMembers().Select(member => { owned.TryBind(member, out var bound); return bound!; }).ToArray());
         typeof(ClientCombatRuntime).GetField("owner", Private)!.SetValue(runtime, game.LastRun);
         typeof(ClientCombatRuntime).GetField("playerModel", Private)!.SetValue(runtime, model);
         typeof(ClientCombatRuntime).GetField("playerModelActor", Private)!.SetValue(runtime, player);
         typeof(ClientCombatRuntime).GetField("playerModelJob", Private)!.SetValue(runtime, id);
+        typeof(ClientCombatRuntime).GetField("previousModelTime", Private)!.SetValue(runtime, (double)game.World.Events.Elapsed);
         runtime.RegisterPlayerActions(model.Actions(), selectedDsr90);
         Assert.That(runtime.OwnsJobState, Is.True);
         return model;
@@ -154,7 +167,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 34650, boss.GameObjectId.Id, 1.5f, SourceSequence: 400);
             var health = boss.Health;
             Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True);
-            Assert.That(runtime.CompletePlayerModelInput(input, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+            Assert.That(runtime.CompletePlayerModelInput(input with { Step = PlayerActionStep.Resolved }, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
             boss.SetPosition(Vector3.Zero);
             Assert.That(runtime.BeginPlayerModelInput(input, true, () => { }), Is.True);
             Assert.That(P1AreaPlayerInputs(), Is.Empty);
@@ -163,7 +176,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             Assert.That(runtime.BeginPlayerModelInput(retry, true, () => { }), Is.True);
             Assert.That(P1AreaPlayerInputs().ContainsKey(401), Is.True);
             model.Advance(2);
-            Assert.That(runtime.CompletePlayerModelInput(retry, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            Assert.That(runtime.CompletePlayerModelInput(retry with { Step = PlayerActionStep.Resolved }, () => { }), Is.EqualTo(PlayerActionResponseDisposition.Owned));
             model.Advance(2);
             Assert.That(boss.Health, Is.LessThan(health));
             Assert.That(model.Faulted, Is.False, model.Failure);
@@ -276,24 +289,46 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase("PLD", 23u, "level70")] [TestCase("WHM", 3571u, "level70")]
     [TestCase("PLD", 23u, "level80")] [TestCase("WHM", 3571u, "level80")]
     [TestCase("PLD", 23u, "level100")] [TestCase("WHM", 3571u, "level100")]
-    public void P1NativeSelfAreaInputCannotWidenAnotherPhaseLevelOrRecipient(string job, uint actionId, string reason)
+    [TestCase("PLD", 23u, "selected")] [TestCase("WHM", 3571u, "selected")]
+    public void P1NativeSelfAreaCannotReachEnemiesNearAnotherRecipientOrFaultThePlayer(string job, uint actionId, string reason)
     {
         var level = reason.StartsWith("level", StringComparison.Ordinal) ? int.Parse(reason[5..]) : 90;
-        var model = PrepareP1AreaPlayer(job, level);
+        var model = PrepareP1AreaPlayer(job, level, selectedDsr90: reason == "selected");
         try
         {
             if (reason == "other-phase") P6Fight.EnterPhase("P2", [], []);
             if (reason == "unowned") P6Fight.SourceOwnsActions = false;
+            // The shared manual seat always centres this action on the caster.
+            // A selected ally near a distant knight cannot move the damage circle there.
+            boss.SetPosition(new Vector3(50, 0, 0));
+            recipient.SetPosition(boss.Position);
+            fake.BattleCharas.Player.Health = game.Player!.MaxHealth / 2;
+            var playerHp = game.Player.Health;
             var target = reason == "wrong-self" ? recipient : game.Player!;
             var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, target.GameObjectId.Id, SourceSequence: 401);
             var before = model.Snapshot.GetRawText();
+            var enemyHp = boss.Health;
             var syncs = 0;
             Assert.That(runtime.BeginPlayerModelInput(input, reason != "unselected", () => syncs++), Is.True, "Owned request remains owned even when its settlement is rejected.");
-            Assert.That(typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime), Is.EqualTo("The native request has no owned recipient."));
+            Assert.That(typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime), Is.Null);
+            if (job == "WHM" && level is 90 or 100)
+            {
+                // Assize retains its independent healing effect even when no enemy is nearby.
+                Assert.That(P1AreaPlayerInputs().Single().Value.Recipient, Is.SameAs(game.Player));
+                Assert.That(syncs, Is.EqualTo(1));
+                Assert.That(runtime.CompletePlayerModelInput(input, () => syncs++), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+                model.Advance(2, false);
+                Assert.That(boss.Health, Is.EqualTo(enemyHp));
+                Assert.That(model.Faulted, Is.False, model.Failure);
+                Assert.That(game.Player.Health, Is.GreaterThan(playerHp), "The independent in-range heal must really settle.");
+                return;
+            }
             Assert.That(P1AreaPlayerInputs(), Is.Empty);
             Assert.That(syncs, Is.Zero);
             Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
             Assert.That(model.Faulted, Is.False);
+            Assert.That(runtime.CompletePlayerModelInput(input, () => syncs++), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+            Assert.That(syncs, Is.Zero);
             Assert.That(fake.BattleCharas.ActionEffects.Any(effect => effect.Source == game.Player!.EntityId && effect.Effect.ActionId == actionId), Is.False);
         }
         finally { DisposeP1AreaPlayer(model); }

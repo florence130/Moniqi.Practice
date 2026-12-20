@@ -83,12 +83,15 @@ public sealed class PracticeProtectionTests
         Assert.That(Player.AddStatus(2, 10), Is.Null);
         Assert.That(Player.AddStatusParam(2, 0, 10), Is.Null);
         Player.Push(0, 10, 1);
+        Frame();
+        Assert.That(Player.Position, Is.EqualTo(start), "Practice protection must block a normal forced push.");
         Player.TeleportTo(new Placement(new Vector3(10, 0, 10), 0));
         Player.ActorControl.SetConfused(true);
         Frame();
         Assert.Multiple(() =>
         {
-            Assert.That(Player.Position, Is.EqualTo(start));
+            Assert.That(Player.Position, Is.EqualTo(new Vector3(10, 0, 10)),
+                "Mechanic teleports are allowed to place a protected player into the required formation.");
             Assert.That(Player.MovementLocked, Is.False);
             Assert.That(Player.ActionsLocked, Is.False);
             Assert.That(Player.ActorControl.Confused, Is.False);

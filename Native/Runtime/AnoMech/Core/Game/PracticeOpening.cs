@@ -24,6 +24,7 @@ public sealed partial class Game
     internal event Action? OpeningPrepared;
     internal event Action? OwnerReset;
     private Func<RunScenarioParams>? localEntry;
+    internal bool RerollOnRetry { get; private set; }
     internal bool ReturnDue => run is { ReturnToOpening: true } && !GodMode;
     internal bool CountingDown => Opening?.Requested == true ||
         run is { Ended: false, OpeningCountdownDue: float due } && due > Events.Elapsed;
@@ -41,7 +42,7 @@ public sealed partial class Game
             resolved(error);
         });
 
-    internal void SelectPractice(Func<RunScenarioParams> create, Action<string?> resolved)
+    internal void SelectPractice(Func<RunScenarioParams> create, Action<string?> resolved, bool rerollOnRetry = false)
     {
         var p = create();
         if (!ManualPulls) { StartScenario(p, resolved); return; }
@@ -53,6 +54,7 @@ public sealed partial class Game
             ResetForPreparation();
             PrepareRunNow(p, manual: true);
             localEntry = create;
+            RerollOnRetry = rerollOnRetry;
             return null;
         }, resolved);
     }
@@ -74,6 +76,12 @@ public sealed partial class Game
     {
         if (Mode != SessionMode.Local || !ZoneReady || localEntry is not { } create) return false;
         var next = create();
+        if (RerollOnRetry)
+        {
+            int seed;
+            do seed = Random.Shared.Next(1, int.MaxValue); while (seed == World.Rng.Seed);
+            next = next with { Seed = seed };
+        }
         ResetForPreparation();
         PrepareRunNow(next, manual: true);
         return true;
@@ -83,6 +91,7 @@ public sealed partial class Game
     {
         if (Mode != SessionMode.Local || Opening is not { Requested: false } || localEntry == null) return;
         var updated = localEntry();
+        if (RerollOnRetry) updated = updated with { Seed = Opening.Parameters.Seed };
         World.Reseed(updated.Seed!.Value);
         World.SeatParty(updated.Party.Roster(Natives.BattleCharas.LocalPlayer.ClassJob));
         Opening = new(updated) { Ready = true };
@@ -93,6 +102,7 @@ public sealed partial class Game
     private void ForgetOpening()
     {
         localEntry = null;
+        RerollOnRetry = false;
         ClearOpening();
     }
 

@@ -21,8 +21,12 @@ namespace Moniqi.Control.Protocol
         public const string PracticeOptionsFeature = "desktopPracticeOptions.v1";
         public const string RoomAliasFeature = "desktopRoomAlias.v1";
         public const string RoomSelectionFeature = "desktopRoomSelection.v1";
+        public const string RoomPortMappingFeature = "desktopRoomPortMapping.v1";
+        public const string RoomIPv6Feature = "desktopRoomIPv6.v1";
         public const string DesktopRoomsFeature = "desktopRooms.v1";
+        public const string DiagnosticsFeature = "desktopDiagnostics.v1";
         public const string LimitBreakControlFeature = "desktopLimitBreak.v1";
+        public const string DragonsongTargetsFeature = "desktopDragonsongTargets.v1";
         public const int MaxFrameBytes = 262144;
 
         // An optional status token acknowledges an immutable report, including across pipe reconnects.
@@ -61,6 +65,14 @@ namespace Moniqi.Control.Protocol
 #endif
         public string strategy;
         public int seed;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+#endif
+        public bool rerollOnRetry;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public DragonsongTarget[] dragonsongTargets;
         public int playerJob;
 #if NET5_0_OR_GREATER
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -85,6 +97,14 @@ namespace Moniqi.Control.Protocol
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 #endif
         public LimitBreakControlOptions limitBreakControl;
+    }
+
+    [Serializable] public sealed class DragonsongTarget
+    {
+        public string mechanic = "";
+        public int seat = -1;
+        public string choice = "";
+        public DragonsongTarget Copy() => (DragonsongTarget)MemberwiseClone();
     }
 
     [Serializable] public sealed class LimitBreakControlOptions
@@ -132,12 +152,25 @@ namespace Moniqi.Control.Protocol
         public long generation;
     }
 
+    [Serializable] public sealed class DiagnosticSnapshot
+    {
+        public string code = "";
+        public long utcTicks;
+        public int hresult;
+        public DiagnosticSnapshot Copy() => (DiagnosticSnapshot)MemberwiseClone();
+    }
+
     [Serializable] public sealed class RuntimeSnapshot
     {
         public string runtimeId = "";
         public long generation;
         public string pluginVersion = "";
         public string pluginBuildId = "";
+        public string practiceFramework = "";
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public DiagnosticSnapshot diagnostic;
         public bool loggedIn;
         public bool busy;
         public string state = "";
@@ -232,7 +265,24 @@ namespace Moniqi.Control.Protocol
     {
         public string address, invite, scenario;
         public int port;
-        public RoomOptions Copy() => (RoomOptions)MemberwiseClone();
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public RoomPortMapping portMapping;
+        public RoomOptions Copy()
+        {
+            var copy = (RoomOptions)MemberwiseClone();
+            copy.portMapping = portMapping?.Copy();
+            return copy;
+        }
+    }
+
+    [Serializable] public sealed class RoomPortMapping
+    {
+        public const string Upnp = "upnp", Manual = "manual";
+        public string mode, publicAddress;
+        public int publicPort;
+        public RoomPortMapping Copy() => (RoomPortMapping)MemberwiseClone();
     }
 
     [Serializable] public sealed class RoomMemberSnapshot
@@ -246,6 +296,10 @@ namespace Moniqi.Control.Protocol
     [Serializable] public sealed class RoomSnapshot
     {
         public string state, detail, address, invite;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public string mappingDetail;
         public string startFailure;
         public int port;
         public bool host;

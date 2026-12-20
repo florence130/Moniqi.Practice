@@ -80,6 +80,33 @@ public sealed class NpcControlServiceTests
         Assert.That(home.DancePartnerSeat, Is.EqualTo(-2));
     }
 
+    [TestCase(PartyRole.MeleeDpsA)]
+    [TestCase(PartyRole.MeleeDpsB)]
+    public void EdenSavedMeleeFollowsTheBlackMageSeatSwap(PartyRole seat)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        fake.BattleCharas.Player.ClassJob = 25;
+        game.ZoneIn(AnoMech.Scenarios.Fru.FruZone.Instance, SessionMode.Local);
+        fake.Frame(.04f, game.Tick);
+        var service = NpcControlService.For(game);
+        service.ConfigurePlayerRole((int)seat);
+        var preview = service.PartySetup();
+        Assert.That(preview[(int)seat].player, Is.True);
+        Assert.That(preview[(int)seat].choices, Is.EqualTo(new[] { 25 }));
+        Assert.That(preview[7].choices, Does.Contain(34));
+        Assert.That(preview[7].choices, Does.Not.Contain(25));
+        var jobs = preview.Select(s => s.job).ToArray();
+        jobs[7] = 34;
+        service.SetPartySetup(new() { dutyId = "fru", playerJob = 25, role = (int)seat, partyJobs = jobs });
+        Assert.That(((BotSlot)service.CreateEncounterParty().Roster(25)[7]!).Preset.ClassJob, Is.EqualTo(34));
+        service.ConfigurePlayerRole(-1);
+        var restored = service.CreateEncounterParty().Roster(25);
+        Assert.That(restored[7], Is.TypeOf<PlayerSlot>());
+        Assert.That(((BotSlot)restored[(int)seat]!).Preset.ClassJob, Is.EqualTo(34));
+        Assert.That(service.PartySetup()[(int)seat].job, Is.EqualTo(34));
+    }
+
     private static IEnumerable<TestCaseData> DpsSeats =>
         from job in new byte[] { 20, 22, 30, 34, 39, 41, 23, 31, 38, 25, 27, 35, 42 }
         from seat in new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps }

@@ -3,6 +3,7 @@ using AnoMech.Core.Game.Party;
 using System.Globalization;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Tests.NegativeRun;
@@ -11,6 +12,102 @@ namespace AnoMech.Tests;
 
 public class DragonsongP2StrengthOfTheWardScenarioTests
 {
+    [TestCase(0)][TestCase(1)][TestCase(2)][TestCase(3)][TestCase(4)][TestCase(5)]
+    [TestCase(7)][TestCase(8)][TestCase(13)][TestCase(31)][TestCase(42)][TestCase(2026)]
+    public void TwoUnmarkedPlayersPassTheirLinesToOppositeTanksWhoStillShareRage(int seed)
+    {
+        const float lead = DragonsongP2StrengthOfTheWardScenario.IntroLead;
+        var duty = new DragonsongRun([new DragonsongP2StrengthOfTheWardScenario()]);
+        duty.ConfigureTargets([
+            new() { mechanic = "p2.bash", seat = (int)PartyRole.RegenHealer, choice = "left" },
+            new() { mechanic = "p2.bash", seat = (int)PartyRole.MeleeDpsA, choice = "right" },
+            new() { mechanic = "p2.strength", seat = (int)PartyRole.CasterDps, choice = "stack" },
+        ]);
+        var ids = new Dictionary<PartyRole, ulong>();
+        var checkedLines = 0;
+        Vector3 north = default, right = default;
+        PartyRole[] unmarked = [PartyRole.RegenHealer, PartyRole.MeleeDpsA, PartyRole.CasterDps];
+        var towersChecked = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongRun), 0, seed, new()
+        {
+            CreateScenario = () => duty, StopAt = lead + 56f,
+            Probe = p =>
+            {
+                if (p.Crossed(lead + 49.35f))
+                {
+                    north = Vector3.Normalize(p.Member(unmarked[1])!.Position);
+                    right = new Vector3(-north.Z, 0, north.X);
+                    for (var i = 0; i < 3; i++)
+                        Assert.That(Vector3.Dot(p.Member(unmarked[i])!.Position, right), Is.EqualTo((i - 1) * 1.1f).Within(.1f));
+                }
+                if (p.Crossed(lead + 51.95f))
+                {
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var tower = Vector3.Normalize(north + (i - 1) * right) * DragonsongP2StrengthOfTheWardScenario.TowerRadius;
+                        Assert.That(Vector3.Distance(p.Member(unmarked[i])!.Position, tower), Is.LessThan(2f));
+                    }
+                    towersChecked = true;
+                }
+                if (!p.Crossed(lead + 44.7f) && !p.Crossed(lead + 49.35f)) return;
+                foreach (var role in Enum.GetValues<PartyRole>()) ids[role] = p.Member(role)!.GameObjectId.Id;
+                var beams = p.World.Children.OfType<SimTether>().Where(t => t.IsActive && t.TetherId == TetherId.HolyShieldBash).ToArray();
+                Assert.That(beams, Has.Length.EqualTo(2));
+                foreach (var (knight, original, tank) in new[]
+                {
+                    (BNpcBaseId.SerJanlenoux, PartyRole.RegenHealer, PartyRole.MainTank),
+                    (BNpcBaseId.SerAdelphel, PartyRole.MeleeDpsA, PartyRole.OffTank),
+                })
+                {
+                    var beam = beams.Single(t => (t.A as SimEnemy)?.BNpcBaseId == knight);
+                    Assert.That(beam.A!.Position.Length(), Is.EqualTo(10f).Within(.01f));
+                    var events = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows
+                        .Where(row => row["actor"] == beam.A.EntityId.ToString("X8") && row["id"] == "0x23").ToArray();
+                    Assert.That(events.First()["p"], Is.EqualTo(SimTimeline.Params(0, TetherId.HolyShieldBash,
+                        p.Member(original)!.GameObjectId.ObjectId, 15)));
+                    if (p.Time > lead + 49)
+                        Assert.That(beam.B, Is.SameAs(p.Member(tank)), $"Knight {knight} at {p.Time:F2}");
+                }
+                checkedLines++;
+            },
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checkedLines, Is.EqualTo(2));
+        Assert.That(towersChecked, Is.True);
+        var hits = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects.Select(e => e.Effect).ToArray();
+        var tanks = new[] { ids[PartyRole.MainTank], ids[PartyRole.OffTank] };
+        Assert.That(hits.Where(h => h.ActionId == ActionId.HolyShieldBash).SelectMany(h => h.Targets!).Select(t => t.Id.Id),
+            Is.EquivalentTo(tanks));
+        Assert.That(hits.Single(h => h.ActionId == ActionId.DragonsRageAoe).Targets!.Select(t => t.Id.Id),
+            Is.EquivalentTo(tanks.Concat([ids[PartyRole.RegenHealer], ids[PartyRole.MeleeDpsA], ids[PartyRole.CasterDps]])));
+    }
+
+    [Test]
+    public void WithoutAnInterceptTheKnightChargesTheActualNonTank()
+    {
+        const float lead = DragonsongP2StrengthOfTheWardScenario.IntroLead;
+        PartyRole? holder = null;
+        ulong victim = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP2StrengthOfTheWardScenario), 0, 2026, new()
+        {
+            PlayerRole = PartyRole.MainTank, StopAt = lead + 51.1f, WriteArtifactsOnFailure = false,
+            Takeovers = [new(lead + 43.5f, Vector2.Zero)],
+            Probe = p =>
+            {
+                if (!p.Crossed(lead + 49.5f)) return;
+                var beam = p.World.Children.OfType<SimTether>().Single(t => t.IsActive && t.TetherId == TetherId.HolyShieldBash &&
+                    (t.A as SimEnemy)?.BNpcBaseId == BNpcBaseId.SerJanlenoux);
+                holder = Enum.GetValues<PartyRole>().Single(role => p.Member(role) == beam.B);
+                victim = beam.B!.GameObjectId.Id;
+            },
+        });
+        Assert.That(run.Failure, Is.Null, run.ToString);
+        Assert.That(holder, Is.Not.Null.And.Not.EqualTo(PartyRole.MainTank).And.Not.EqualTo(PartyRole.OffTank));
+        Assert.That(((FakeBattleCharas)Natives.BattleCharas).ActionEffects.Where(e => e.Effect.ActionId == ActionId.HolyShieldBash)
+            .Select(e => e.Effect.AnimationTarget?.Id), Does.Contain(victim));
+        Assert.That(run.Deaths.Any(d => d.ActionId == ActionId.HolyShieldBash && d.Role == holder), Is.True, run.ToString);
+    }
+
     [TestCase(2026)][TestCase(7)][TestCase(31)]
     public void EachHalfStacksMercyBaitAndDodgesBeforeConesResolve(int seed)
     {

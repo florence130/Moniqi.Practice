@@ -11,6 +11,47 @@ namespace AnoMech.Tests;
 public class ControlBridgeTests
 {
     [Test]
+    public void RoomMappingIsOptInAndKeepsTheListenerAndAdvertisedPortSeparate()
+    {
+        var legacy = new RoomOptions { address = "192.168.5.70", port = 38646 };
+        Assert.That(JsonSerializer.Serialize(legacy, ControlJson.Options), Does.Not.Contain("portMapping"));
+        Assert.That(JsonSerializer.Serialize(new RoomSnapshot(), ControlJson.Options), Does.Not.Contain("mappingDetail"));
+        var options = legacy.Copy();
+        options.portMapping = new() { mode = RoomPortMapping.Manual, publicAddress = "8.8.4.4", publicPort = 41012 };
+        var command = new ControlCommand { action = "createRoom", roomOptions = options.Copy() };
+        options.portMapping.publicPort = 1234;
+        var decoded = ControlJson.Copy(command).roomOptions;
+        Assert.That(decoded.port, Is.EqualTo(38646));
+        Assert.That(decoded.portMapping.mode, Is.EqualTo(RoomPortMapping.Manual));
+        Assert.That(decoded.portMapping.publicAddress, Is.EqualTo("8.8.4.4"));
+        Assert.That(decoded.portMapping.publicPort, Is.EqualTo(41012));
+        Assert.That(legacy.portMapping, Is.Null);
+    }
+
+    [Test]
+    public void OnlyDesktopRoomSnapshotsExposeMappingDetails()
+    {
+        adapter.Room = new RoomSnapshot { mappingDetail = "Mapped TCP port", state = "lobby" };
+        adapter.Capabilities = [ControlContract.RoomPortMappingFeature, "command.createRoom"];
+        runtime.Tick();
+        var status = connection.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "status", session = hello.session });
+        Assert.That(status.snapshot.room, Is.Null);
+        var desktop = runtime.OpenConnection();
+        var greeting = desktop.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "hello",
+            queryCommandId = ControlContract.DesktopRoomsFeature });
+        Assert.That(greeting.snapshot.room.Copy().mappingDetail, Is.EqualTo("Mapped TCP port"));
+        var request = Command("createRoom");
+        request.session = greeting.session;
+        request.command.roomOptions = new() { address = "192.168.5.70", port = 38646,
+            portMapping = new() { mode = RoomPortMapping.Upnp, publicPort = 41012 } };
+        Assert.That(desktop.Process(request).ok, Is.True);
+        request.command.roomOptions.portMapping.publicPort = 7000;
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.roomOptions.portMapping.publicPort, Is.EqualTo(41012));
+        Assert.That(adapter.LastCommand.roomOptions.portMapping.mode, Is.EqualTo(RoomPortMapping.Upnp));
+    }
+
+    [Test]
     public void RoomSelectionAndPersonalAutomationRoundTrip()
     {
         var room = new RoomSnapshot { selectedScenario = "fru.p4", selectedDuty = "伊甸 P4", host = false };
@@ -81,7 +122,9 @@ public class ControlBridgeTests
     }
     private sealed class FakeAdapter : IRuntimeControlAdapter
     {
-        public long Revision { get; set; }
+        public RoomSnapshot? Room;
+        public bool FailRevision;
+        public long Revision { get => FailRevision ? throw new IOException("lost revision") : field; set; }
         public PracticeJobSnapshot PracticeJob = new();
         public string State = "ready";
         public TeachingFrame? Lesson;
@@ -90,7 +133,7 @@ public class ControlBridgeTests
         public int Begins;
         public int Captures, Ticks;
         public bool CompleteImmediately;
-        public bool FailCapture;
+        public bool FailCapture, FailAfterBegin;
         public string CompletionMessage = "observed";
         public ControlCommand? LastCommand;
         public string[] Capabilities = ["command.enter", "command.start", "command.leave", "command.setSpeed"];
@@ -102,8 +145,8 @@ public class ControlBridgeTests
         {
             RequireOwner();
             Captures++;
-            if (FailCapture) throw new InvalidOperationException("lost observation");
-            return new() { state = State, practiceJob=PracticeJob, loggedIn = true, capabilities = Capabilities,
+            if (FailCapture || FailAfterBegin && Begins != 0) throw new InvalidOperationException("lost observation");
+            return new() { state = State, practiceJob=PracticeJob, loggedIn = true, capabilities = Capabilities, room = Room,
                 briefingEnabled = true, lastRun = new LastRunSnapshot { rows = [new LastRunRow { damage = 5000000000L }] },
                 casterMobileCast = CasterMobileCast, limitBreak = LimitBreak.Copy(),
                 practiceOptions = PracticeOptions.Copy(),
@@ -416,6 +459,95 @@ public class ControlBridgeTests
         var response = connection.Process(new() { requestId = Guid.NewGuid().ToString(), session = hello.session, operation = "status" });
         Assert.That(response.snapshot.state, Is.EqualTo("unavailable"));
         Assert.That(response.snapshot.capabilities, Is.Empty);
+    }
+
+    [Test]
+    public void CaptureLossAfterSubmissionEndsReceiptsAndNeverReplaysThem()
+    {
+        adapter.FailAfterBegin = true;
+        var first = Command();
+        var next = Command();
+        connection.Process(first);
+        connection.Process(next);
+        Assert.DoesNotThrow(runtime.Tick);
+        var failed = Query(first.requestId);
+        Assert.That(failed.status, Is.EqualTo("failed"));
+        Assert.That(PracticeFault.Prefix(failed.message), Is.SameAs(PracticeFault.Observation));
+        Assert.That(Query(next.requestId).status, Is.EqualTo("rejected"));
+        ControlResponse Status() => connection.Process(new() { requestId = Guid.NewGuid().ToString(),
+            session = hello.session, operation = "status", queryCommandId = ControlContract.DiagnosticsFeature });
+        var blocked = Status().snapshot;
+        Assert.That(blocked.pluginVersion, Is.Not.Empty);
+        Assert.That(blocked.state, Is.EqualTo("unavailable"));
+        Assert.That(blocked.capabilities, Is.Empty);
+        Assert.That(blocked.diagnostic.code, Is.EqualTo(PracticeFault.Observation.Code));
+        Assert.That(blocked.blockReason, Does.Not.Contain("lost observation"));
+        runtime.Tick();
+        Assert.That(Status().snapshot.generation, Is.EqualTo(blocked.generation));
+        adapter.FailAfterBegin = false;
+        adapter.Complete!(new(true, "late"));
+        runtime.Tick();
+        Assert.That(Status().snapshot.state, Is.EqualTo("ready"));
+        Assert.That(Query(first.requestId).status, Is.EqualTo("failed"));
+        Assert.That(adapter.Begins, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void RevisionLossAndAsyncRoomErrorsReachTheGamePanelWithoutPrivateDetails()
+    {
+        adapter.FailRevision = true;
+        Assert.DoesNotThrow(runtime.Tick);
+        Assert.That(runtime.LastFault?.code, Is.EqualTo(PracticeFault.Observation.Code));
+        adapter.FailRevision = false;
+        adapter.Room = new RoomSnapshot { mappingDetail = PracticeFault.Renewal.WithDetail("private router address") };
+        runtime.Tick();
+        var incident = runtime.LastFault!;
+        Assert.That(incident.code, Is.EqualTo(PracticeFault.Renewal.Code));
+        Assert.That(JsonSerializer.Serialize(incident, ControlJson.Options), Does.Not.Contain("private"));
+        runtime.RecordFault(PracticeFault.Camera);
+        runtime.Tick();
+        Assert.That(runtime.LastFault?.code, Is.EqualTo(PracticeFault.Camera.Code));
+    }
+
+    [Test]
+    public void DiagnosticSnapshotIsOptInImmutableAndBoundedAcrossRepeatedFrames()
+    {
+        Assert.That(runtime.RecordFault(PracticeFault.Simulation, new Exception("private")), Is.True);
+        Assert.That(runtime.RecordFault(PracticeFault.Simulation), Is.False);
+        Assert.That(runtime.RecordFault(PracticeFault.Camera), Is.True);
+        Assert.That(runtime.RecordFault(PracticeFault.Simulation), Is.False);
+        ControlResponse Status(string tokens) => connection.Process(new() { requestId = Guid.NewGuid().ToString(),
+            session = hello.session, operation = "status", queryCommandId = tokens });
+        var old = JsonSerializer.Serialize(Status(ControlContract.BriefingFeature), ControlJson.Options);
+        Assert.That(old, Does.Not.Contain("\"diagnostic\":"));
+        var current = Status(ControlContract.BriefingFeature + "+" + ControlContract.DiagnosticsFeature);
+        Assert.That(current.snapshot.diagnostic.code, Is.EqualTo(PracticeFault.Camera.Code));
+        Assert.That(current.snapshot.briefingEnabled, Is.True);
+        current.snapshot.diagnostic.code = "changed";
+        Assert.That(Status("").snapshot.diagnostic.code, Is.EqualTo(PracticeFault.Camera.Code));
+        var legacy = runtime.OpenConnection().Process(new() { operation = "hello", requestId = Guid.NewGuid().ToString() });
+        Assert.That(legacy.snapshot.diagnostic, Is.Null);
+    }
+
+    [Test]
+    public void ReportsOnlyRenderKnownFieldsAndNeverCopyFreeText()
+    {
+        const string secret = @"C:\Users\sample\private.log MQ6-SECRET 192.0.2.2 user=secret";
+        var incident = PracticeFault.Observation.Stamp(new InvalidOperationException(secret));
+        var report = PracticeFault.Observation.Report(incident, "1.0.3.0", secret, secret, secret);
+        Assert.That(report, Does.Contain(PracticeFault.Observation.Code).And.Contain("1.0.3.0").And.Contain("HRESULT").And.Contain("处理建议"));
+        Assert.That(report, Does.Not.Contain("sample").And.Not.Contain("SECRET").And.Not.Contain("192.0.2.2").And.Not.Contain("user="));
+        Assert.That(PracticeFault.Prefix("[MQ-Z999] " + secret), Is.Null);
+        Assert.That(PracticeFault.Prefix(secret + PracticeFault.Observation.Message), Is.Null);
+        var fields = typeof(PracticeFault).GetFields().Where(f => f.FieldType == typeof(PracticeFault)).ToArray();
+        Assert.That(fields.Length, Is.GreaterThan(40));
+        foreach (var field in fields)
+        {
+            var fault = (PracticeFault)field.GetValue(null)!;
+            Assert.That(PracticeFault.Prefix(fault.Message), Is.SameAs(fault));
+            Assert.That(fault.Code, Does.Match("^MQ-[PCDUR][0-9]{3}$"));
+            Assert.That(fault.Advice, Is.Not.Empty);
+        }
     }
 
     [Test]

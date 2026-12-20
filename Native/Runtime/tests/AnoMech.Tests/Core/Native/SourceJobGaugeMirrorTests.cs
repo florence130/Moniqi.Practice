@@ -2,12 +2,51 @@ using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Implementations;
+using AnoMech.Core.Native.Interfaces;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
 
 public sealed unsafe class SourceJobGaugeMirrorTests
 {
+    [Test]
+    public void ScholarBuddyRequiresTheReadyOwnedPawnAndRestoresAfterReplacement()
+    {
+        const uint owner = 101;
+        var member = new FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy.BuddyMember { EntityId = 0xE0000000, Synced = 1 };
+        byte order = 0, stance = 0;
+        var eos = new CombatPetIdentity(200, owner, 407, 2);
+        var seraph = new CombatPetIdentity(201, owner, 2619, 2);
+        CombatSummonView View(CombatPetIdentity pet, uint row, string key) => new(Guid.NewGuid(), "cast", 1, key, row,
+            pet.ModelCharaId, new(Guid.NewGuid(), 1, Guid.NewGuid(), pet.EntityId, pet.EntityId), "ready", "");
+        var fairy = View(eos, 6, "MONIQI_PERSISTENT_EOS");
+        var angel = View(seraph, 15, "SERAPH_SUMMON_TIMER");
+        try
+        {
+            foreach (var invalid in new[] { fairy with { State = "pending" }, fairy with { PetRow = 15 }, angel, null })
+                SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, invalid);
+            foreach (var other in new[] { eos with { OwnerEntityId = 99 }, eos with { EntityId = 199 }, eos with { ModelCharaId = 411 } })
+                SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, other, 70, 100, fairy);
+            Assert.That(member.EntityId, Is.EqualTo(0xE0000000));
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth), Is.EqualTo((200u, (byte)6, 70u, 100u)));
+            Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.True);
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, seraph, 90, 100, angel);
+            Assert.That((member.EntityId, member.DataId), Is.EqualTo((201u, (byte)15)));
+            Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.False);
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, null, 0, 0, null);
+            Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth, member.Synced, order, stance),
+                Is.EqualTo((0xE0000000u, (byte)0, 0u, 0u, (byte)1, (byte)0, (byte)0)));
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            member.EntityId = 333;
+            member.DataId = 23;
+            SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null);
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            Assert.That((member.EntityId, member.DataId), Is.EqualTo((333u, (byte)23)));
+        }
+        finally { SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null); }
+    }
+
     [TestCase(90)] [TestCase(100)]
     public void BardProjectsEarnedSongResourcesWithTheSameMappingAtBothLevels(int level)
     {

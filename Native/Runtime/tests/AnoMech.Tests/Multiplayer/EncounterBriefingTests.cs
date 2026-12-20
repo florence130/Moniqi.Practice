@@ -67,6 +67,7 @@ public sealed class EncounterBriefingTests
     public void FirstWaveHumanMissReachesTheSettledP7Report()
     {
         var fake = FakeGame.Install();
+        fake.BattleCharas.PreloadedActors.Add(DragonsongConstants.BNpcBaseId.DragonKingThordan);
         using var game = new Game { GodMode = true };
         fake.BattleCharas.Player.Mana = fake.BattleCharas.Player.MaxMana = 10000;
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
@@ -105,6 +106,8 @@ public sealed class EncounterBriefingTests
         Assert.That(DragonsongP7MoguAi.SwordInstruction(0, spots), Does.Contain("第一轮进西北塔"));
         Assert.That(DragonsongP7MoguAi.SwordInstruction(4, spots), Does.Contain("第二轮东北塔"));
         Assert.That(DragonsongP7MoguAi.SwordInstruction(5, Array.ConvertAll(spots, p => -p)), Does.Contain("第二轮北塔"));
+        Assert.That(DragonsongP7MoguAi.SwordInstruction(2, DragonsongP7Cycle.Triangle(.01f)), Does.Contain("第一轮进北塔"));
+        Assert.That(DragonsongP7MoguAi.SwordInstruction(2, DragonsongP7Cycle.Triangle(-MathF.PI / 2)), Does.Contain("第一轮进东塔"));
         Assert.That(DragonsongP7MoguAi.SwordInstruction(7, spots), Does.Contain("不进塔"));
         Assert.That(DragonsongP7MoguAi.SwordInstruction(-1, spots), Is.Empty);
     }

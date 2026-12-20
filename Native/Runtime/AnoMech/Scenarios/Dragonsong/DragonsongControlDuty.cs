@@ -75,7 +75,9 @@ public sealed class DragonsongControlDuty : IControlDuty
             error => completed(new(error == null, error ?? "Entered Dragonsong")));
     }
 
-    public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
+    public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, null, completed);
+
+    internal void Start(string phaseId, int seed, DragonsongTarget[]? targets, Action<ControlOutcome> completed, bool rerollOnRetry = false)
     {
         var scenarios = Scenarios;
         if (phaseId == ResumeId)
@@ -86,16 +88,18 @@ public sealed class DragonsongControlDuty : IControlDuty
         }
         if (scenarios.FirstOrDefault(s => Id(s) == phaseId) is not { } scenario) { completed(new(false, "Unknown Dragonsong phase")); return; }
         if (!OwnsCurrentSession) { completed(new(false, "Enter Dragonsong before starting")); return; }
-        // Each retry owns a new script, while the chosen phase, seed and party stay fixed.
+        var selectedTargets = targets?.Select(pin => pin.Copy()).ToArray();
+        // A retry keeps the chosen entry and pins. The opening owns the seed for this pull.
         RunScenarioParams Create()
         {
             var entry = Scenarios.First(s => Id(s) == phaseId);
             var run = entry as DragonsongRun ?? new DragonsongRunFrom(entry);
+            run.ConfigureTargets(selectedTargets);
             run.EnableOpeningCountdown();
             run.PhaseReached += phase =>
             {
                 if (game.ActiveScenario == run && !game.GodMode && game.Status == SessionStatus.Running &&
-                    DragonsongFight.Of(game.World) != null) progress.Record(phase, seed);
+                    DragonsongFight.Of(game.World) != null) progress.Record(phase, game.World.Rng.Seed);
             };
             return new(run, NpcControlService.For(game).CreateLocalParty(selectedDsr90: true), 0, 0, seed);
         }
@@ -103,9 +107,11 @@ public sealed class DragonsongControlDuty : IControlDuty
         {
             if (error == null) lastPhaseId = phaseId;
             completed(new(error == null, error ?? (game.Opening != null ? "已就位，请在游戏内点击倒计时。" : "Started " + scenario.DisplayName())));
-        });
+        }, rerollOnRetry);
     }
 
     public void Restart(int seed, Action<ControlOutcome> completed) => Start(lastPhaseId, seed, completed);
+    internal void Restart(int seed, DragonsongTarget[]? targets, Action<ControlOutcome> completed, bool rerollOnRetry = false) =>
+        Start(lastPhaseId, seed, targets, completed, rerollOnRetry);
     public void Jump(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed);
 }

@@ -102,8 +102,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
             else if (!stormsDone)
             {
                 var bearing = quadrant[role] * 90;
-                var selectedLocal = member is SimPlayer && DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true };
-                desired = StormShare(bearing, selectedLocal && prey.Any(marked => IsSupport(marked) == IsSupport(role)),
+                desired = StormShare(bearing, prey.Any(marked => IsSupport(marked) == IsSupport(role)),
                     firstTowers.GetValueOrDefault(role));
             }
             else if (!firstTowersDone && firstTowers.TryGetValue(role, out var tower))

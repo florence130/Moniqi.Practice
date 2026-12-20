@@ -17,6 +17,8 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
 
     private static readonly PartyRole[] MtGroup = [PartyRole.MainTank, PartyRole.RegenHealer, PartyRole.MeleeDpsA, PartyRole.PhysRangedDps];
     private static readonly PartyRole[] StGroup = [PartyRole.OffTank, PartyRole.ShieldHealer, PartyRole.MeleeDpsB, PartyRole.CasterDps];
+    private static readonly string[] LeapHints = ["蓝点去左侧，跳跃后进左塔。", "蓝点去后方，跳跃后进正下塔。", "蓝点去右侧，跳跃后进右塔。"];
+    private static readonly string[] StackHints = ["在托尔丹脚下靠左分摊，随后进左上塔。", "在托尔丹脚下居中分摊，随后进正上塔。", "在托尔丹脚下靠右分摊，随后进右上塔。"];
 
     private DragonsongP2StrengthOfTheWardState state = null!;
 
@@ -26,11 +28,15 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         var ai = new AiManager(world);
         var mercyLockedAt = world.Events.Elapsed + MercyConesAt;
         var secondHalfTowerAt = world.Events.Elapsed + DragonsRageAt + .07f;
+        var takeLinesUntil = world.Events.Elapsed + BashTethersAt + .75f;
         world.Teaching.Explain(35f, 4.4f, "大地震 · 阿斯卡隆之仁·隐秘", "穿进内圈集合诱导扇形，读条结束立刻横向穿出。",
             _ => world.Events.Elapsed < mercyLockedAt ? "随大地震穿进安全点内圈集合，集中诱导隐秘扇形。" : "隐秘扇形方向已锁定，立刻横向走出扇形。",
             role => world.Events.Elapsed < mercyLockedAt ? MercyBaitSpot(role) : MercyDodgeSpot(role));
-        world.Teaching.Explain(42f, 10.8f, "苍穹骑士团 · 跳跃与冲锋", world.Party.PlayerRole.IsTank() ? "双坦各接一条冲锋线。" : "跳跃点名、分摊目标或协助分摊。", role => role.IsTank() ? "接骑士连线，把冲锋带离人群。" :
-            state.Leapers.Contains(role) ? "跳跃点名，分散后进塔。" : role == state.RageTarget ? "带分摊，和无跳跃队友集合。" : "无跳跃，找分摊目标。", role => world.Events.Elapsed < secondHalfTowerAt ? SecondHalfSpot(role) : TowerSpot(role));
+        world.Teaching.Explain(ThordanEdgeAt, TowersAt - ThordanEdgeAt, "苍穹骑士团 · 跳跃与冲锋", "以托尔丹为正北，双坦各接一条冲锋线。",
+            role => role.IsTank() ? role == PartyRole.MainTank ? "截左骑士的线，带到人群右侧贴边分摊。" : "截右骑士的线，带到人群左侧贴边分摊。" :
+                LeaperIndex(role) is var leap and >= 0 ? LeapHints[leap] : StackHints[StackIndex(role)],
+            role => world.Events.Elapsed >= secondHalfTowerAt ? TowerSpot(role)
+                : world.Events.Elapsed < takeLinesUntil ? InterceptSpot(role) : SecondHalfSpot(role));
 
         ai.Move(0f, () => ByRole(OpeningMercyBaitSpot), arrivalTime: 2.8f);
         ai.Move(3.1f, () => ByRole(OpeningMercyDodgeSpot), jitter: 0.2f, arrivalTime: 4.4f);
@@ -42,10 +48,22 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         ai.Move(36.85f, () => ByRole(MercyBaitSpot), jitter: 0, precise: true);
         ai.Move(MercyConesAt + .05f, () => ByRole(MercyDodgeSpot), jitter: 0, precise: true);
 
-        ai.Move(39.8f, () => ByRole(SecondHalfSpot), arrivalTime: 47.5f);
-        ai.Move(DragonsRageAt + 0.07f, () => ByRole(TowerSpot), arrivalTime: 52.5f,
-            useArrivalTime: member => member is not SimPlayer ||
-                DragonsongFight.Of(world) is not { SourceOwnsActions: true, SourceOwnsP1Support: true });
+        ai.Move(ThordanEdgeAt + .05f, () => ByRole(InterceptSpot), jitter: 0, sprint: true, precise: true);
+        world.Events.Add(BashTethersAt + .05f, () =>
+        {
+            foreach (var beam in world.Children.OfType<SimTether>().Where(t =>
+                t.IsActive && t.TetherId == TetherId.HolyShieldBash && t.A is SimEnemy))
+            {
+                var knight = ((SimEnemy)beam.A!).BNpcBaseId;
+                if (knight is not (BNpcBaseId.SerJanlenoux or BNpcBaseId.SerAdelphel)) continue;
+                var role = knight == BNpcBaseId.SerJanlenoux ? PartyRole.MainTank : PartyRole.OffTank;
+                if (world.Party.Get(role) is { } tank && tank.IsAlive() && world.Party.IsBotDriven(tank) && beam.B != tank)
+                    tank.Intercept(beam);
+            }
+        });
+        ai.Move(BashTethersAt + .75f, () => ByRole(role => role.IsTank() ? SecondHalfSpot(role) : null),
+            jitter: 0, sprint: true, precise: true);
+        ai.Move(DragonsRageAt + .07f, () => ByRole(TowerSpot), jitter: 0, precise: true);
 
         static Vector3 TankSpot(PartyRole role) => role == PartyRole.MainTank ? new(0, 0, -3) : new(-4, 0, -1);
         if (DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true })
@@ -94,27 +112,22 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         => Bearing(GapBearing(role), 10.5f);
 
     private Vector3? MercyDodgeSpot(PartyRole role)
-        => Bearing(GapBearing(role) + MercyDodgeOffset(role), 9.5f);
+        => Bearing(GapBearing(role) + (GroupOf(role).Index % 2 == 0 ? -26f : 26f), 9.5f);
 
-    private float MercyDodgeOffset(PartyRole role)
-    {
-        if (SecondHalfSpot(role) is { } next)
-        {
-            var nextBearing = MathF.Atan2(next.X, -next.Z) * (180f / MathF.PI);
-            var delta = MathF.IEEERemainder(nextBearing - GapBearing(role), 360f);
-            if (MathF.Abs(delta) > 1f && MathF.Abs(delta) < 179f)
-                return MathF.CopySign(26f, delta);
-        }
-        return GroupOf(role).Index % 2 == 0 ? -26f : 26f;
-    }
+    private Vector3? InterceptSpot(PartyRole role)
+        => role.IsTank() ? Vector3.Lerp(state.KnightSpot(role == PartyRole.MainTank), Bearing(state.ThordanBearing, 19f), .25f)
+            : SecondHalfSpot(role);
 
     private Vector3? SecondHalfSpot(PartyRole role)
     {
         var t = state.ThordanBearing;
-        if (role == PartyRole.MainTank) return Bearing(t - 16f, 20.5f);
-        if (role == PartyRole.OffTank) return Bearing(t + 16f, 20.5f);
+        if (role == PartyRole.MainTank) return Bearing(t + 18f, 20.5f);
+        if (role == PartyRole.OffTank) return Bearing(t - 18f, 20.5f);
         var leap = LeaperIndex(role);
-        return leap >= 0 ? Bearing(t + new[] { -100f, 180f, 100f }[leap], 19.5f) : Bearing(t, 19f);
+        // Fan toward the three northern towers while still inside every possible
+        // Rage circle and outside the two 8y-wide crossing charges.
+        return leap >= 0 ? Bearing(t + new[] { -100f, 180f, 100f }[leap], 19.5f)
+            : Bearing(t, 19.25f) + Bearing(t + 90f, (StackIndex(role) - 1) * 1.1f);
     }
 
     private Vector3? TowerSpot(PartyRole role)
@@ -123,11 +136,11 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         var t = state.ThordanBearing;
         var leap = LeaperIndex(role);
         if (leap >= 0) return Bearing(t + new[] { 270f, 180f, 90f }[leap], DragonsongP2StrengthOfTheWardScenario.TowerRadius);
-        var stack = Enum.GetValues<PartyRole>().Where(r => r is not (PartyRole.MainTank or PartyRole.OffTank) && LeaperIndex(r) < 0).ToList().IndexOf(role);
-        return Bearing(t + new[] { 315f, 0f, 45f }[stack], DragonsongP2StrengthOfTheWardScenario.TowerRadius);
+        return Bearing(t + new[] { 315f, 0f, 45f }[StackIndex(role)], DragonsongP2StrengthOfTheWardScenario.TowerRadius);
     }
 
     private int LeaperIndex(PartyRole role) => state.Leapers.OrderBy(r => r).ToList().IndexOf(role);
+    private int StackIndex(PartyRole role) => Enum.GetValues<PartyRole>().Count(r => r < role && !r.IsTank() && !state.Leapers.Contains(r));
 
     private static Vector3 Behind(PartyRole role) => new((int)role % 2 == 0 ? -2 : 2, 0, 4);
 

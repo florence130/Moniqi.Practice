@@ -34,11 +34,19 @@ namespace Moniqi.Desktop
             }
             catch (Exception error)
             {
-                MessageBox.Show(error.Message, "塔塔露帮手");
+                ShowFatal(PracticeFault.Startup, error);
                 return;
             }
-            var launchPractice = args.Length == 1 && args[0] == EnvironmentInstaller.LoginArgument;
-            new Application().Run(new ConsoleWindow(launchPractice));
+            var login = args.Length == 1 ? args[0] : null;
+            try { new Application().Run(new ConsoleWindow(login == EnvironmentInstaller.LoginArgument, login == EnvironmentInstaller.SoilLoginArgument)); }
+            catch (Exception error) { ShowFatal(PracticeFault.Desktop, error); }
+        }
+
+        private static void ShowFatal(PracticeFault fault, Exception error)
+        {
+            var report = fault.Report(fault.Stamp(error), typeof(Program).Assembly.GetName().Version.ToString(), null, null, null);
+            MessageBox.Show(report + "\n\n按 Ctrl+C 可复制此报告。", "塔塔露帮手", MessageBoxButton.OK, MessageBoxImage.Error);
+            Environment.ExitCode = 1;
         }
     }
 
@@ -53,9 +61,12 @@ namespace Moniqi.Desktop
         public string game { get; set; } = "";
         public string updateSource { get; set; } = "";
         public string url { get; set; } = "";
+        public string soilUrl { get; set; } = "";
         public string launcher { get; set; } = "";
+        public bool soilLogin { get; set; }
         public int seedMode { get; set; }
         public int fixedSeed { get; set; } = 2026;
+        public DragonsongTarget[] dragonsongTargets { get; set; }
         public string actPageId { get; set; }
         public string actStyle { get; set; } = "";
         public bool edenAutoEnabled { get; set; }
@@ -96,17 +107,45 @@ namespace Moniqi.Desktop
         private string gameConnectionError, practiceLoadFailure, lastBannerKey;
         private int connectedGamePid;
         private bool checkingGame;
-        private string installedPluginBuild, installedPluginVersion;
+        private ReleaseInfo installedBlue, installedSoil;
+        private PracticeChannel SelectedChannel => UpdateChannel.SelectedIndex == 1 ? PracticeChannel.Soil : PracticeChannel.Blue;
+        private static string ChannelName(PracticeChannel channel) => channel == PracticeChannel.Soil ? "橙月" : "蓝月";
+        private ReleaseInfo InstalledFor(PracticeChannel channel) => channel == PracticeChannel.Soil ? installedSoil : installedBlue;
+        private string installedPluginVersion => InstalledFor(SelectedChannel)?.version;
+        private PracticeChannel ConnectedChannel => current?.practiceFramework == "soil" ? PracticeChannel.Soil :
+            current?.practiceFramework == "blue" ? PracticeChannel.Blue : SelectedChannel;
 
         private void ReadInstalledBuild()
         {
-            try
+            ReleaseInfo Read(PracticeChannel channel)
             {
-                var installed = EnvironmentInstaller.ReadInstalledRelease(EnvironmentInstaller.DefaultProfile);
-                installedPluginBuild = installed?.pluginBuildId;
-                installedPluginVersion = installed?.version;
+                try { return EnvironmentInstaller.ReadChannelRelease(EnvironmentInstaller.ProfileFor(channel), channel); }
+                catch (Exception) { return null; }
             }
-            catch (Exception) { installedPluginBuild = installedPluginVersion = null; }
+            installedBlue = Read(PracticeChannel.Blue);
+            installedSoil = Read(PracticeChannel.Soil);
+        }
+
+        private void UpdateChannelChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!initialized || !IsLoaded) return;
+            CancelNewsCheck();
+            ClearNewsOffer();
+            inbox = null;
+            // An override points at one specific plugin archive. Keep the old blue preference intact.
+            if (settings.soilLogin) settings.soilUrl = PluginUrl.Text;
+            else settings.url = PluginUrl.Text;
+            PluginUrl.Text = SelectedChannel == PracticeChannel.Soil ? settings.soilUrl : settings.url;
+            practiceLoadFailure = null;
+            ReadInstalledBuild();
+            Save();
+            if (!installing) InstallStatus.Text = "已选择" + ChannelName(SelectedChannel) + "环境，可检查更新或直接登录。";
+        }
+
+        private void SetInstalling(bool busy)
+        {
+            installing = busy;
+            LoginChoices.IsEnabled = UpdateChannel.IsEnabled = Install.IsEnabled = LocalLogin.IsEnabled = !busy;
         }
 
         private RuntimeSnapshot current;
@@ -126,7 +165,7 @@ namespace Moniqi.Desktop
             "pack://application:,,,/MoniqiConsole;component/UiIcons/nav_rooms.png",
         };
 
-        public ConsoleWindow(bool launchPractice = false)
+        public ConsoleWindow(bool launchPractice = false, bool launchSoil = false)
         {
             InitializeComponent();
             ReadInstalledBuild();
@@ -147,6 +186,7 @@ namespace Moniqi.Desktop
             }
             try { settings = json.Deserialize<Preferences>(File.ReadAllText(settingsPath)) ?? new Preferences(); }
             catch { settings = new Preferences(); }
+            InitializeDragonsongTargets();
 
             PracticeOverlayFiles.Install();
             overlays.Status += message => OverlayStatus.Text = message;
@@ -166,8 +206,9 @@ namespace Moniqi.Desktop
             try
             {
                 Alias.Text = settings.alias;
+                UpdateChannel.SelectedIndex = settings.soilLogin ? 1 : 0;
                 GamePath.Text = settings.game;
-                PluginUrl.Text = settings.url;
+                PluginUrl.Text = settings.soilLogin ? settings.soilUrl : settings.url;
                 UpdateSource.Text = settings.updateSource;
                 FixedSeedCheck.IsChecked = settings.seedMode == 1;
                 SeedInput.Text = (settings.fixedSeed > 0 ? settings.fixedSeed : 2026).ToString(CultureInfo.InvariantCulture);
@@ -191,8 +232,8 @@ namespace Moniqi.Desktop
             {
                 timer.Start();
                 Refresh();
-                if (launchPractice) await OpenPracticeLogin();
-                if (IsLoaded) await StartNews(!launchPractice);
+                if (launchPractice || launchSoil) await OpenPracticeLogin(launchSoil ? PracticeChannel.Soil : PracticeChannel.Blue);
+                if (IsLoaded) await StartNews(!launchPractice && !launchSoil);
             };
             Closing += (s, e) =>
             {
@@ -242,6 +283,7 @@ namespace Moniqi.Desktop
                     request.queryCommandId += "+" + ControlContract.LastRunFeature;
                     request.queryCommandId += ControlContract.KnownRunToken(current?.lastRun);
                 }
+                request.queryCommandId += "+" + ControlContract.DiagnosticsFeature;
             }
             var writer = new JavaScriptSerializer();
             var text = writer.Serialize(request);
@@ -254,7 +296,10 @@ namespace Moniqi.Desktop
             if (request.command.action != "setPracticeOptions") fields.Remove("practiceOptions");
             if (request.command.action != "setLimitBreak") fields.Remove("limitBreakControl");
             if (request.command.strategy == null) fields.Remove("strategy");
+            if (request.command.dragonsongTargets == null) fields.Remove("dragonsongTargets");
             if (request.command.roomOptions == null) fields.Remove("roomOptions");
+            else if (request.command.roomOptions.portMapping == null)
+                ((Dictionary<string, object>)fields["roomOptions"]).Remove("portMapping");
             return writer.Serialize(body);
         }
 
@@ -267,8 +312,10 @@ namespace Moniqi.Desktop
             settings.theme = Theme.SelectedIndex;
             settings.alias = Alias.Text.Trim();
             settings.game = GamePath.Text;
-            settings.url = PluginUrl.Text;
+            if (SelectedChannel == PracticeChannel.Soil) settings.soilUrl = PluginUrl.Text;
+            else settings.url = PluginUrl.Text;
             settings.updateSource = UpdateSource.Text.Trim();
+            settings.soilLogin = SelectedChannel == PracticeChannel.Soil;
             settings.seedMode = FixedSeedCheck.IsChecked == true ? 1 : 0;
             if (int.TryParse(SeedInput.Text.Trim(), out var parsedSeed) && parsedSeed > 0)
                 settings.fixedSeed = parsedSeed;
@@ -547,6 +594,7 @@ namespace Moniqi.Desktop
 
         private void UpdateStrategy()
         {
+            UpdateLocalTargetEditor();
             var selected = current?.duties?.FirstOrDefault(d => d.id == Id(Duty))?.phases?.FirstOrDefault(p => p.id == Id(Phase));
             var help = selected == null ? Id(Duty) == "fru" ? "勾选「连续练习」后可选择起点。" : null
                 : string.Join("\n", new[] { Phase.SelectedItem?.ToString(),
@@ -718,6 +766,7 @@ namespace Moniqi.Desktop
                 Notice.Text = "当前场地状态暂不支持重开阶段。";
                 return;
             }
+            if (!PrepareDragonsongTargets(cmd)) return;
             if (client.Submit(cmd) == null)
                 Notice.Text = "状态变化中，请稍后重试。";
             else
@@ -788,6 +837,7 @@ namespace Moniqi.Desktop
             boundGame = game;
             connectedGamePid = 0;
             gameConnectionError = practiceLoadFailure = null;
+            seenRoomFault = seenRuntimeProblem = seenLoadProblem = null;
             scopedPipe = game != null && GameConnection.HasScopedPipe(game.Id);
             ResetClient();
             return true;
@@ -834,13 +884,19 @@ namespace Moniqi.Desktop
             try
             {
                 var pid = await Task.Run(() => GameConnection.Check(game));
-                var failure = await Task.Run(() => PracticeLoadDiagnostic.Read(EnvironmentInstaller.DefaultProfile));
-                if (SameGame(game, boundGame)) { connectedGamePid = pid; practiceLoadFailure = failure; gameConnectionError = null; }
+                var channel = ConnectedChannel;
+                var failure = await Task.Run(() => PracticeLoadDiagnostic.Read(EnvironmentInstaller.ProfileFor(channel)));
+                if (SameGame(game, boundGame))
+                {
+                    connectedGamePid = pid;
+                    practiceLoadFailure = channel == ConnectedChannel && failure != null ? PracticeFault.Load.WithDetail(ChannelName(channel) + " · " + failure) : null;
+                    gameConnectionError = null;
+                }
             }
             catch (Exception ex)
             {
                 connectedGamePid = 0;
-                if (SameGame(game, boundGame)) gameConnectionError = ex.GetBaseException().Message;
+                if (SameGame(game, boundGame)) gameConnectionError = ShowFailure(PracticeFault.Inspect, ex);
             }
             finally { checkingGame = false; }
             if (IsLoaded) Render(client.View);
@@ -849,6 +905,7 @@ namespace Moniqi.Desktop
         internal void Render(ControlClientView view)
         {
             current = view.Snapshot;
+            ObserveErrors(view);
             var connectedSnapshot = view.State == "connected" ? current : null;
             ObserveAct(connectedSnapshot);
             if (connectedSnapshot != null)
@@ -870,7 +927,7 @@ namespace Moniqi.Desktop
             bool compatibilityOnly = view.State == "connected" && current?.state == "compatibility";
             bool starting = view.State == "connected" && current?.state == "starting";
             bool loggedOut = view.State == "connected" && current?.state == "offline" && !current.loggedIn;
-            Connection.Content = starting ? "● 初始化中"
+            Connection.Content = current?.state == "unavailable" ? "● 状态异常" : starting ? "● 初始化中"
                 : compatibilityOnly ? "● 待适配"
                 : loggedOut ? "● 角色未登录"
                 : view.State == "connected" ? "● 已连接"
@@ -879,17 +936,19 @@ namespace Moniqi.Desktop
                 : "○ 未连接";
 
             TataruOnlineDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(
-                view.State == "connected" && !compatibilityOnly && !loggedOut ? "#52D88A"
+                view.State == "connected" && current?.state != "unavailable" && !compatibilityOnly && !loggedOut ? "#52D88A"
                 : view.State == "connecting" || connectedGamePid != 0 ? "#E8BE66"
                 : "#7D8696"));
 
+            var installedPluginBuild = InstalledFor(ConnectedChannel)?.pluginBuildId;
             if (current != null && view.State == "connected" && !string.IsNullOrEmpty(installedPluginBuild))
             {
                 bool matches = string.Equals(current.pluginBuildId, installedPluginBuild, StringComparison.OrdinalIgnoreCase);
                 if (!matches && !string.IsNullOrEmpty(current.pluginBuildId)) Connection.Content += " · 待重载";
-                Connection.ToolTip = matches ? "已加载最新练习插件。" : "可在卫月中重载「塔塔露帮手」插件。";
+                var framework = current.practiceFramework == "soil" || current.practiceFramework == "blue" ? ChannelName(ConnectedChannel) + " · " : "";
+                Connection.ToolTip = framework + (matches ? "已加载当前安装的练习插件。" : "可在卫月中重载「塔塔露帮手」插件。");
             }
-            else Connection.ToolTip = null;
+            else Connection.ToolTip = view.State == "error" ? view.Message : null;
 
             if (view.State == "connected" && !settings.edenAutoEnabled && view.Can("setPracticeOptions") && current?.practiceOptions != null)
             {
@@ -1002,14 +1061,21 @@ namespace Moniqi.Desktop
             if (receipt != null && noticeId != receipt.commandId + receipt.status)
             {
                 noticeId = receipt.commandId + receipt.status;
-                Notice.Text = receipt.status == "completed"
-                    ? (string.IsNullOrWhiteSpace(receipt.message) ? "已完成。" : receipt.message)
-                    : receipt.status == "failed" || receipt.status == "rejected" || receipt.status == "unknown"
-                        ? receipt.message
-                        : "处理中…";
+                if (receipt.status == "failed" || receipt.status == "rejected" || receipt.status == "unknown")
+                {
+                    var tag = PracticeFault.Prefix(receipt.message);
+                    var fault = receipt.status == "unknown" ? PracticeFault.Unconfirmed :
+                        tag ?? (receipt.status == "rejected" ? PracticeFault.Rejected : PracticeFault.ForCommand(receipt.action));
+                    if (current?.diagnostic?.code != fault.Code) RememberError(fault);
+                    Notice.Text = receipt.status == "unknown" ? fault.Message : tag != null ? receipt.message : fault.WithDetail(receipt.message);
+                }
+                else Notice.Text = receipt.status == "completed"
+                    ? (string.IsNullOrWhiteSpace(receipt.message) ? "已完成。" : receipt.message) : "处理中…";
             }
-            else if (compatibilityOnly || starting) Notice.Text = "已连接塔塔露帮手 " + current.pluginVersion;
+            else if (compatibilityOnly || state == "unavailable") Notice.Text = current.blockReason;
+            else if (starting) Notice.Text = "已连接塔塔露帮手 " + current.pluginVersion;
             else if (current == null && practiceLoadFailure != null) Notice.Text = practiceLoadFailure;
+            else if (view.State == "error") Notice.Text = view.Message;
             else if (receipt == null)
                 Notice.Text = current == null
                     ? (connectedGamePid != 0 ? "已识别游戏进程，等待插件响应。" : "等待游戏与练习插件连接。")
@@ -1355,6 +1421,7 @@ namespace Moniqi.Desktop
                 return;
             }
             if (action == "setCasterMobileCast") command.enabled = current?.casterMobileCast == false;
+            if (!PrepareDragonsongTargets(command)) return;
             if (client.Submit(command) == null) Notice.Text = "状态变化中，请稍后重试。";
             Refresh();
         }
@@ -1548,10 +1615,15 @@ namespace Moniqi.Desktop
                 roomRuntime = runtime;
                 RoomAddress.Text = room?.address ?? "";
                 RoomPort.Text = room?.port.ToString(CultureInfo.InvariantCulture) ?? "";
+                RoomNetwork.SelectedIndex = 0;
+                RoomIPv6Address.ItemsSource = null;
+                RoomWanAddress.Clear();
+                RoomWanPort.Clear();
                 PeerInvite.Clear();
             }
             var idle = room?.state == "idle";
             RoomSetup.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
+            RenderRoomNetwork(room, idle);
             var stage = current?.capabilities?.Contains(ControlContract.CountingDown) == true ? "倒计时中" :
                 current?.capabilities?.Contains(ControlContract.WaitingForPull) == true ? "等待开场" : "练习中";
             RoomStatus.Text = room == null ? "等待游戏连接" : idle ? "联机房间" :
@@ -1572,7 +1644,7 @@ namespace Moniqi.Desktop
             if (wasInRoom && (!inRoom || runtimeChanged)) RoomAliasBox.Clear();
             wasInRoom = inRoom;
             bool supported = SupportsRoomAlias;
-            CreateRoom.IsEnabled = supported && view.Can("createRoom");
+            CreateRoom.IsEnabled = supported && view.Can("createRoom") && (MappingMode != "ipv6" || RoomIPv6Address.SelectedItem != null);
             JoinRoom.IsEnabled = supported && view.Can("joinRoom");
             ApplyRoomAlias.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             ApplyRoomAlias.IsEnabled = supported && OpenLobby(room) && view.Can("roomAlias");
@@ -1601,6 +1673,7 @@ namespace Moniqi.Desktop
             }
             finally { updatingRoomScenario = false; }
             RoomScenario.IsEnabled = OpenLobby(room) && view.Can(sync ? "roomSelect" : "roomStart");
+            UpdateRoomTargetEditor(room);
             RoomSelectionHint.Text = !sync || idle ? "" : room?.host == true ? "选择副本或阶段后自动同步给全队" : "副本和阶段跟随房主";
             RenderRoomCombat(view, sync);
             bool isFruRoom = sync ? room?.selectedScenario?.StartsWith("fru.", StringComparison.Ordinal) == true :
@@ -1635,8 +1708,7 @@ namespace Moniqi.Desktop
             }
             if (action == "createRoom")
             {
-                if (!int.TryParse(RoomPort.Text, out var port) || port < 1 || port > 65535) { Notice.Text = "端口范围为 1–65535。"; return false; }
-                command.roomOptions = new RoomOptions { address = RoomAddress.Text.Trim(), port = port };
+                if (!TryReadHostOptions(out command.roomOptions)) return false;
             }
             if (action == "setPlayerAi") return TrySubmitPlayerAi(true);
             if (action == "roomJob" && int.TryParse(Id(RoomJob), out var job)) command.playerJob = job;
@@ -1653,7 +1725,17 @@ namespace Moniqi.Desktop
                 command.role = role;
             }
             if (action == "roomStart") command.roomOptions = new RoomOptions { scenario = Id(RoomScenario) };
-            if (action == "joinRoom") command.roomOptions = new RoomOptions { invite = PeerInvite.Text.Trim() };
+            if (action == "joinRoom")
+            {
+                var invite = PeerInvite.Text.Trim();
+                if (invite.StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase) && !SupportsRoomIPv6)
+                {
+                    Notice.Text = "这是 IPv6 邀请码，请先更新并重载支持 IPv6 直连的练习插件。";
+                    return false;
+                }
+                command.roomOptions = new RoomOptions { invite = invite };
+            }
+            if (!PrepareDragonsongTargets(command)) return false;
             if (client.Submit(command) != null) return true;
             Notice.Text = "房间状态变化中，请稍后重试。";
             return false;
@@ -1792,9 +1874,10 @@ namespace Moniqi.Desktop
                 var result = await overlays.ReloadRaidbossAsync(endpoint);
                 ReloadCactbotStatus.Text = string.IsNullOrWhiteSpace(result) ? "未收到重载结果，请检查 ACT 中的 raidboss。" : result;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                ReloadCactbotStatus.Text = "重载失败，请检查 ACT、WebSocket 地址和 raidboss 悬浮窗后重试。";
+                RememberError(PracticeFault.Overlay, PracticeFault.Overlay.Stamp(ex));
+                ReloadCactbotStatus.Text = PracticeFault.Overlay.Message;
             }
             finally { ReloadCactbotButton.IsEnabled = true; }
         }
@@ -1917,32 +2000,31 @@ namespace Moniqi.Desktop
         {
             try
             {
-                var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile, EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
-                var launcher = installer.LauncherPath;
+                var channel = (sender as Button)?.Tag as string == "Soil" ? PracticeChannel.Soil : PracticeChannel.Blue;
+                var name = ChannelName(channel) + "登录";
                 var save = new SaveFileDialog
                 {
-                    Title = "保存桌面快捷方式",
-                    FileName = "塔塔露帮手 · 副本练习.lnk",
+                    Title = "保存" + name + "快捷方式",
+                    FileName = "塔塔露帮手 · " + name + ".lnk",
                     Filter = "Windows 快捷方式|*.lnk",
                     InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
                 };
                 if (save.ShowDialog(this) != true) return;
-                EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.DefaultProfile, save.FileName);
-                settings.launcher = launcher;
+                EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.ProfileFor(channel), save.FileName, channel: channel);
                 Save();
-                InstallStatus.Text = "已生成桌面快捷方式。";
+                InstallStatus.Text = "已生成「" + name + "」快捷方式。";
             }
-            catch (Exception ex) { InstallStatus.Text = ex.GetBaseException().Message; }
+            catch (Exception ex) { InstallStatus.Text = ShowFailure(PracticeFault.Shortcut, ex); }
         }
 
         private async void LocalLoginClicked(object sender, RoutedEventArgs e)
         {
             if (installing) return;
             CancelNewsCheck();
-            installing = true;
-            LocalLogin.IsEnabled = false;
+            SetInstalling(true);
             try
             {
+                UpdateChannel.SelectedIndex = 0;
                 Save();
                 var progress = new Progress<string>(text => InstallStatus.Text = text);
                 var pid = await LocalPracticeWorld.Launch(GamePath.Text.Trim(), UpdateSource.Text.Trim(), PluginUrl.Text.Trim(), progress);
@@ -1950,52 +2032,58 @@ namespace Moniqi.Desktop
                 nextConnect = DateTime.MinValue;
                 InstallStatus.Text = "免登录客户端与卫月练习环境已启动（PID " + pid + "）。";
             }
-            catch (Exception ex) { InstallStatus.Text = ex.GetBaseException().Message; }
-            finally { installing = false; LocalLogin.IsEnabled = true; await RecheckAfterLogin(); }
+            catch (FullDownloadRequiredException ex) { ShowFullDownload(ex); }
+            catch (Exception ex) { InstallStatus.Text = ShowFailure(PracticeFault.LocalLogin, ex, PracticeChannel.Blue); }
+            finally { SetInstalling(false); await RecheckAfterLogin(); }
         }
 
-        private async void PracticeLogin(object sender, RoutedEventArgs e) => await OpenPracticeLogin();
+        private async void PracticeLogin(object sender, RoutedEventArgs e) => await OpenPracticeLogin(PracticeChannel.Blue);
+        private async void SoilLogin(object sender, RoutedEventArgs e) => await OpenPracticeLogin(PracticeChannel.Soil);
 
-        private async Task OpenPracticeLogin()
+        private async Task OpenPracticeLogin(PracticeChannel channel)
         {
             if (installing) return;
             CancelNewsCheck();
-            installing = true;
-            Install.IsEnabled = false;
+            SetInstalling(true);
+            UpdateChannel.SelectedIndex = channel == PracticeChannel.Soil ? 1 : 0;
+            Save();
             var game = GamePath.Text.Trim();
             var source = UpdateSource.Text.Trim();
             var zipOverride = PluginUrl.Text.Trim();
+            var name = ChannelName(channel) + "登录";
             SelectPage(2);
-            InstallStatus.Text = "正在核对游戏客户端与练习组件…";
-            var progress = new Progress<string>(text => InstallStatus.Text = text);
+            InstallStatus.Text = name + " · 正在核对游戏客户端与练习组件…";
+            var progress = new Progress<string>(text => InstallStatus.Text = name + " · " + text);
             try
             {
                 var start = await Task.Run(() =>
                 {
-                    var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile,
-                        EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
+                    var installer = EnvironmentInstaller.ForChannel(channel, ReleaseInfo.Read());
                     return installer.PreparePracticeLogin(game, source, zipOverride, progress);
                 });
                 using (Process.Start(start)) { }
-                InstallStatus.Text = "组件已就绪，请登录角色并进入旅馆房间。";
+                InstallStatus.Text = name + "已启动，请登录角色并进入旅馆房间。";
                 SelectPage(0);
             }
+            catch (FullDownloadRequiredException ex) { ShowFullDownload(ex); }
             catch (Exception ex)
             {
-                InstallStatus.Text = "练习登录未启动 · " + ex.Message;
+                InstallStatus.Text = name + "未启动 · " + ShowFailure(PracticeFault.Login, ex, channel);
             }
             finally
             {
-                installing = false;
-                Install.IsEnabled = true;
+                SetInstalling(false);
                 await RecheckAfterLogin();
             }
         }
 
         private void OpenLauncher(object sender, RoutedEventArgs e)
         {
-            try { Clipboard.SetText("https://ottercorp.github.io/"); InstallStatus.Text = "已复制启动器官网地址。"; }
-            catch (System.Runtime.InteropServices.ExternalException) { InstallStatus.Text = "启动器官网 https://ottercorp.github.io/"; }
+            var soil = (sender as Button)?.Tag as string == "Soil";
+            var url = soil ? "https://github.com/AtmoOmen/FFXIVQuickLauncher" : "https://ottercorp.github.io/";
+            var label = soil ? "橙月" : "蓝月";
+            try { Clipboard.SetText(url); InstallStatus.Text = "已复制" + label + "启动器官网地址。"; }
+            catch (System.Runtime.InteropServices.ExternalException) { InstallStatus.Text = label + "启动器官网 " + url; }
         }
 
         private async void InstallClicked(object sender, RoutedEventArgs e) => await RunInstallation(null);
@@ -2004,37 +2092,43 @@ namespace Moniqi.Desktop
         {
             if (installing) return;
             CancelNewsCheck();
-            installing = true;
-            Install.IsEnabled = false;
+            SetInstalling(true);
             Save();
             var path = GamePath.Text.Trim();
             var url = PluginUrl.Text.Trim();
 
             var source = UpdateSource.Text;
-            var progress = new Progress<string>(text => InstallStatus.Text = text);
+            var channel = SelectedChannel;
+            var label = ChannelName(channel);
+            var profile = EnvironmentInstaller.ProfileFor(channel);
+            var progress = new Progress<string>(text => InstallStatus.Text = label + " · " + text);
             try
             {
-                var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile, EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
+                var installer = EnvironmentInstaller.ForChannel(channel, ReleaseInfo.Read());
                 var ready = await Task.Run(() => installer.CheckAndUpdate(path, source, url, false, progress, expected));
                 nextConnect = DateTime.MinValue;
                 if (!ready)
                 {
                     var version = File.ReadAllText(Path.Combine(Path.GetDirectoryName(path), "ffxivgame.ver")).Trim();
-                    InstallStatus.Text = "当前更新源暂无适配游戏 " + version + " 的练习包。";
+                    RememberError(PracticeFault.Unsupported, null, channel);
+                    InstallStatus.Text = PracticeFault.Unsupported.WithDetail("当前更新源暂无适配游戏 " + version + " 的练习包。");
                     return;
                 }
                 ReadInstalledBuild();
                 ClearNewsOffer();
-                var availability = EnvironmentInstaller.ReadInstalledRelease(EnvironmentInstaller.DefaultProfile)?.PracticeAvailability;
+                var availability = InstalledFor(channel)?.PracticeAvailability;
                 var launcher = installer.LauncherPath;
                 settings.launcher = launcher;
                 Save();
                 var desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                var desktop = Path.Combine(desktopDir, "塔塔露帮手 · 副本练习.lnk");
-                var legacyDesktop = Path.Combine(desktopDir, "国服副本练习.lnk");
-                if (File.Exists(legacyDesktop))
-                    EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.DefaultProfile, legacyDesktop, true);
-                var madeShortcut = EnvironmentInstaller.MakeShortcut(EnvironmentInstaller.DefaultProfile, desktop, true);
+                var desktop = Path.Combine(desktopDir, "塔塔露帮手 · " + label + "登录.lnk");
+                if (channel == PracticeChannel.Blue)
+                    foreach (var oldName in new[] { "国服副本练习.lnk", "塔塔露帮手 · 副本练习.lnk" })
+                    {
+                        var legacy = Path.Combine(desktopDir, oldName);
+                        if (File.Exists(legacy)) EnvironmentInstaller.MakeShortcut(profile, legacy, true);
+                    }
+                EnvironmentInstaller.MakeShortcut(profile, desktop, true, channel);
                 if (installer.ConsoleUpdatedPendingRestart)
                 {
                     InstallStatus.Text = "塔塔露帮手与练习组件已升级至最新版，正在自动重启…";
@@ -2047,18 +2141,13 @@ namespace Moniqi.Desktop
                         return;
                     }
                 }
-                if (!madeShortcut)
-                {
-                    InstallStatus.Text = "组件已就绪，可点击「练习登录」或「免登录启动」。" + availability;
-                    return;
-                }
-                InstallStatus.Text = "练习组件安装完毕！" + (string.IsNullOrEmpty(availability) ? "可点击「练习登录」或「免登录启动」进入旅馆。" : availability.TrimStart());
+                InstallStatus.Text = label + "组件已就绪。" + (string.IsNullOrEmpty(availability) ? "可点击「" + label + "登录」进入旅馆。" : availability.TrimStart());
             }
-            catch (Exception ex) { InstallStatus.Text = "更新未完成 · " + ex.GetBaseException().Message; }
+            catch (FullDownloadRequiredException ex) { ShowFullDownload(ex); }
+            catch (Exception ex) { InstallStatus.Text = "更新未完成 · " + ShowFailure(PracticeFault.Update, ex, channel); }
             finally
             {
-                installing = false;
-                Install.IsEnabled = true;
+                SetInstalling(false);
                 if (IsLoaded) await CheckForNews(false);
             }
         }

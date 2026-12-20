@@ -16,8 +16,7 @@ namespace AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 // Nidhogg on the FFLogs P3 timeline (BossMod P3DiveFromGrace for the rules: a High Jump leaves its
 // tower where the player stood, Spineshatter 14y ahead of their facing, Elusive 14y behind; first
 // towers are for third in line, second for first in line, third for whoever the strategy sends).
-// UNVERIFIED: which player Eye of the Tyrant targets (any of the five, it is shared), Drachenlance's
-// first facing (a random cardinal), the tethers' first holders (random non-tanks).
+// UNVERIFIED: exact frontal targeting angle for Eye and the tethers' first holders (random non-tanks).
 public sealed class DragonsongP3DiveFromGraceScenario : IScenario
 {
     public string Name => "Dive from Grace";
@@ -32,6 +31,9 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
 
     internal const ushort NidhoggLeaves = 4575;
     private const float NidhoggLeavesSeconds = 6.7f;
+    // All 64 openings face south. The median last stationary and first turning samples
+    // bracket 5.30s after Final Chorus, before the first swing.
+    private const float OpeningTurnDelay = 5.3f;
     // 4573 (m0711/hide/mon_sp001) is action 26820 MirageDiveAOE (blinks invisible, drops from sky, slams ground).
     // Standing copies leave via m0711's own warp_start (cbbm_warp_1 + m0711_warp_1_c0x.avfx + C124 hide).
     private const ushort DrakeLeaps = ActionTimelineId.WarpStart;
@@ -46,7 +48,6 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     private SimWorld world = null!;
     private DragonsongP3DiveFromGraceState state = null!;
     private SimEnemy? nidhogg;
-    private readonly DragonsongChoreography.Stage stage = new();
     private readonly DragonsongHelpers helpers = new();
     private readonly List<SimEnemy> drakes = [];
     private readonly List<(SimEnemy Drake, Vector3 Tower, float Rotation)>[] waves = [[], [], []];
@@ -58,7 +59,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         world = worldParam;
-        state = new DragonsongP3DiveFromGraceState(world.Rng, settingsWindow.Overrides);
+        state = new DragonsongP3DiveFromGraceState(world.Rng, settingsWindow.Overrides, DragonsongTargets.For(world));
         foreach (var w in waves) w.Clear();
         drakes.Clear();
         tethers.Clear();
@@ -68,15 +69,13 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         selectedStrategy?.Run(state, world);
 
         world.Events.Add(0f, Spawn);
-        // Nidhogg's other logged casts (P3 log time = this block's).
-        stage.Own(BNpcBaseId.Nidhogg, () => nidhogg, ActionId.FinalChorus, ActionId.DiveFromGrace, ActionId.GnashAndLash, ActionId.LashAndGnash, ActionId.EyeOfTheTyrant, ActionId.Drachenlance, ActionId.SoulTether)
-            .Play(world, DragonsongChoreography.P3, offset: 0f, to: 109f);
+        // This block owns every Nidhogg and drake action, including both variable wheel pairs.
         DragonsongFight.Clock(world, 0f);
         DragonsongAutoAttack.Swings(world, () => nidhogg, DragonsongAutoAttack.Id.Nidhogg, PartyRole.MainTank, DragonsongAutoAttack.Times.P3Nidhogg);
         // His pink fog starts with the cast at P3 0 (video 2); a cast sent before his model loads shows nothing.
         // The deadline is on the world clock: in a full run P3 starts about 190s in.
         var chorus = Actions.Shown(ActionId.FinalChorus);
-        chorus = chorus with { Cast = chorus.Cast with { ListSelf = true } };
+        chorus = chorus with { Cast = chorus.Cast with { ListSelf = true }, OnNativeRelease = FinalChorusReleased };
         world.Events.Add(0.05f, () => CastOnceDrawn(nidhogg, chorus, deadline: world.Events.Elapsed + 1f));
         world.Events.Add(FinalChorusAt, () => helpers.At(Vector3.Zero)?.Cast(Actions.FinalChorusAoe));
         world.Events.Add(NidhoggTargetableAt, () => nidhogg?.SetTargetable(true));
@@ -85,14 +84,8 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         world.Events.Add(OrdersAt, MarkOrders);
         world.Events.Add(OrdersAt, () => nidhogg?.Cast(Actions.DiveFromGrace));
         world.Events.Add(DirectionsAt, MarkDirections);
-        for (var pair = 0; pair < 2; pair++)
-        {
-            var p = pair;
-            world.Events.Add(WheelAt[p][0] - 11.2f, () => nidhogg?.Cast(state.LashFirst ? Actions.LashAndGnash : Actions.GnashAndLash));
-            world.Events.Add(WheelAt[p][0], () => helpers.At(Vector3.Zero)?.Cast(state.LashFirst ? Actions.LashingWheel : Actions.GnashingWheel));
-            world.Events.Add(WheelAt[p][1], () => helpers.At(Vector3.Zero)?.Cast(state.LashFirst ? Actions.GnashingWheel : Actions.LashingWheel));
-            world.Events.Add(EyeAt[p], () => Eye(p == 0 ? 1 : 3));
-        }
+        world.Events.Add(ComboAt[0], () => StartCombo(0, state.LashFirst));
+        world.Events.Add(ComboAt[1], () => StartCombo(1, state.SecondLashFirst));
         for (var wave = 0; wave < 3; wave++)
         {
             var w = wave;
@@ -170,7 +163,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     private void Spawn()
     {
         nidhogg = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.Nidhogg, NameId: BNpcNameId.Nidhogg, Level: Level,
-            Targetable: false, Placement: new Placement(Vector3.Zero, MathF.PI)));
+            Targetable: false, Placement: new Placement(Vector3.Zero, 0f)));
         if (nidhogg != null) nidhogg.CustomDefeatTimeline = NidhoggLeaves;
         // Five copies, as in all three kills: three for wave 1, two for wave 2 (wave 1 is still casting
         // Geirskogul when it jumps), wave 1's three again for wave 3, and four of them for the last towers.
@@ -194,6 +187,21 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
             actor.Cast(action, actor);
         else
             world.Events.Add(0.05f, () => CastOnceDrawn(actor, action, deadline));
+    }
+
+    private void FinalChorusReleased(ActionReleased released)
+    {
+        if (nidhogg is not { } boss || !ReferenceEquals(released.Caster, boss) ||
+            ActionActorSnapshot.Capture(boss) is not { } opening) return;
+        selectedStrategy?.ObserveOpening(boss);
+        var context = world.DamageContext;
+        world.Events.Add(OpeningTurnDelay, () =>
+        {
+            if (ReferenceEquals(nidhogg, boss) && opening.IsCurrent && boss.Targetable &&
+                world.DamageContext == context && boss.Casting.ActionExecutionId == released.ExecutionId &&
+                DragonsongFight.Tank(world, boss, PartyRole.MainTank) is { } tank && tank.IsAlive())
+                boss.Face(tank);
+        });
     }
 
     private SimCharacter? Member(PartyRole role) => world.Party.Get(role) is { } m && m.IsAlive() ? m : null;
@@ -255,11 +263,53 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         }
     }
 
-    // Shared by the five not jumped on this wave; aimed at the first of them.
-    private void Eye(int jumpedOrder)
+    private void StartCombo(int pair, bool lashFirst)
     {
-        var target = Enum.GetValues<PartyRole>().Where(r => state.Order[r] != jumpedOrder).Select(Member).FirstOrDefault(m => m != null);
-        if (target != null) nidhogg?.Cast(Actions.EyeOfTheTyrant, target);
+        if (nidhogg is not { } boss || ActionActorSnapshot.Capture(boss) is not { } source) return;
+        var context = world.DamageContext;
+        var bar = lashFirst ? Actions.LashAndGnash : Actions.GnashAndLash;
+        long revision = 0;
+        Guid? execution = null;
+        bool Current() => ReferenceEquals(nidhogg, boss) && source.IsCurrent && world.DamageContext == context &&
+            boss.Casting.Revision == revision && execution != null && boss.Casting.ActionExecutionId == execution;
+        boss.Cast(bar with
+        {
+            CanRelease = Current,
+            OnNativeRelease = released =>
+            {
+                if (released.ExecutionId != execution || !Current()) return;
+                // The bar's actual release selects both native animations and their hit shapes.
+                // Each wheel is one self-targeted action, including on a clean dodge.
+                var tailFirst = released.Action.ActionId == ActionId.LashAndGnash;
+                void AfterEye(float delay, Action action) => world.Events.Add(.267f + delay, () =>
+                {
+                    if (!Current()) return;
+                    action();
+                    // Instant follow-ups replace the execution without starting another bar.
+                    execution = boss.Casting.ActionExecutionId;
+                });
+                AfterEye(0, () => Eye(boss));
+                AfterEye(WheelAt[pair][0] - EyeAt[pair], () => boss.Cast(tailFirst ? Actions.LashingWheel : Actions.GnashingWheel, boss));
+                AfterEye(WheelAt[pair][1] - EyeAt[pair], () => boss.Cast(tailFirst ? Actions.GnashingWheel : Actions.LashingWheel, boss));
+            },
+        }, boss);
+        revision = boss.Casting.Revision;
+        execution = boss.Casting.ActionExecutionId;
+    }
+
+    private void Eye(SimEnemy boss)
+    {
+        // The guide specifies a random player in front. The 90-degree sector is an approximation.
+        var front = world.Party.Find.InsideCone(boss.Placement(), MathF.PI / 4, float.PositiveInfinity);
+        if (front.Count == 0) return;
+        var target = front[world.Stream("p3-eye").Next(front.Count)];
+        // All 128 Eye releases keep the bar's heading. The turn toward the stack appears
+        // after release and both wheels share the new heading.
+        boss.Cast(Actions.EyeOfTheTyrant with
+        {
+            Cast = Actions.EyeOfTheTyrant.Cast with { FaceTarget = false },
+            OnNativeRelease = _ => boss.Face(target),
+        }, target);
     }
 
     // Each drake turns to whoever is nearest it as the cast begins and fires that way.
@@ -278,12 +328,24 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         }
     }
 
-    private void Drachenlance(float bearing)
+    private void Drachenlance(float? bearing)
     {
-        var facing = Bearing(bearing, 1f);
-        nidhogg?.SetRotation(MathF.Atan2(facing.X, facing.Z));
-        nidhogg?.Cast(Actions.Drachenlance);
-        helpers.At(Vector3.Zero, MathF.Atan2(facing.X, facing.Z))?.Cast(Actions.DrachenlanceAoe);
+        if (nidhogg is not { } boss) return;
+        var rotation = boss.Rotation;
+        if (bearing is { } fixedBearing)
+        {
+            var facing = Bearing(fixedBearing, 1f);
+            rotation = MathF.Atan2(facing.X, facing.Z);
+        }
+        else
+        {
+            var alive = world.Party.ActiveMembers().ToArray();
+            if (alive.Length > 0)
+                rotation = boss.Placement().Face(alive[(int)(state.FirstDrachenlanceTargetRoll * alive.Length)].Position).Rotation;
+        }
+        boss.SetRotation(rotation);
+        boss.Cast(Actions.Drachenlance);
+        helpers.At(boss.Position, rotation)?.Cast(Actions.DrachenlanceAoe);
     }
 
     private void FourTowers()
@@ -315,8 +377,16 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
     private void Tethers()
     {
         var holders = world.Party.ActiveMembers().Where(m => m.IsAlive() && m is ISimPartyMember { Role: not (PartyRole.MainTank or PartyRole.OffTank) })
-            .OrderBy(_ => world.Rng.Next(int.MaxValue)).Take(2).ToList();
+            .OrderBy(_ => world.Rng.Next(int.MaxValue)).ToList();
         if (holders.Count < 2 || nidhogg is null || drakes.Count <= state.TetheringDrake) return;
+        if (DragonsongTargets.For(world) is { } targets && targets.Has("p3.tether"))
+        {
+            var boss = holders.FirstOrDefault(m => m is ISimPartyMember s && s.Role == targets.One("p3.tether", "boss"));
+            var drake = holders.FirstOrDefault(m => m is ISimPartyMember s && s.Role == targets.One("p3.tether", "drake"));
+            boss ??= holders.First(m => m != drake);
+            drake ??= holders.First(m => m != boss);
+            holders = [boss, drake];
+        }
         tethers.Add(world.Tether(nidhogg, End.Passable(holders[0]), TetherId.HolyShieldBash));
         tethers.Add(world.Tether(drakes[state.TetheringDrake], End.Passable(holders[1]), TetherId.HolyShieldBash));
     }
@@ -390,7 +460,7 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         selectedStrategy?.End();
         selectedStrategy = null;
         helpers.Clear();
-        stage.Clear();
+        nidhogg = null;
         drakes.Clear();
         tethers.Clear();
     }
@@ -403,12 +473,15 @@ public sealed class DragonsongP3DiveFromGraceScenario : IScenario
         if (resolved.Caster is not SimEnemy { BNpcBaseId: BNpcBaseId.NidhoggDrake or BNpcBaseId.Helper }) return;
         var id = resolved.Action.ActionId;
         var expected = id == ActionId.DarkdragonDive ? 1
-            : id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForOne + 3 ? (int)(id - ActionId.DarkdragonDiveForOne + 1) : 0;
+            : id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForFour ? (int)(id - ActionId.DarkdragonDiveForOne + 1) : 0;
         if (expected > 0 && resolved.Hits.Count != expected) helpers.At(resolved.Origin.Position)?.Cast(Actions.DarkdragonDiveFail);
     }
 
     public void OnActionReleased(ActionReleased released)
     {
+        if (released.Action.ActionId is >= ActionId.GnashAndLash and <= ActionId.LashingWheel &&
+            ReferenceEquals(released.Caster, nidhogg))
+            selectedStrategy?.ObserveCombo(released);
         if (released.Action.ActionId != ActionId.Geirskogul || released.Sequence == 0
             || released.Caster is not SimEnemy { BNpcBaseId: BNpcBaseId.NidhoggDrake } drake
             || !departures.TryGetValue(drake, out var departure)

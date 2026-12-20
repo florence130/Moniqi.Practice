@@ -21,8 +21,15 @@ public sealed partial class CombatJobModelBridge
         if (transportWindows.Count > 16384) throw new InvalidOperationException("Encounter target effect capacity reached.");
         var projected = transportWindows.Select(w =>
         {
-            if (!enemyNumbers.TryGetValue(w.Target, out var number) || w.Target.WorldId != source.WorldId || w.Target.Generation != source.Generation
-                || w.StatusId != 2733 || !double.IsFinite(w.Start) || !double.IsFinite(w.End) || w.Start < 0 || w.End <= w.Start)
+            // Zero denotes this particular model's source. Enemies are numbered from one.
+            var number = w.StatusId switch
+            {
+                3166 when w.Target == source => 0,
+                2733 when enemyNumbers.TryGetValue(w.Target, out var enemy) => enemy,
+                _ => -1,
+            };
+            if (number < 0 || w.Target.WorldId != source.WorldId || w.Target.Generation != source.Generation
+                || !double.IsFinite(w.Start) || !double.IsFinite(w.End) || w.Start < 0 || w.End <= w.Start)
                 throw new InvalidOperationException("Encounter target window lost its admitted target identity or world clock.");
             return new ProjectedEncounterWindow(number, w.StatusId, w.Start - encounterWorldOrigin, w.End - encounterWorldOrigin);
         }).OrderBy(w => w.Target).ThenBy(w => w.Start).ThenBy(w => w.End).ToArray();
@@ -37,7 +44,7 @@ public sealed partial class CombatJobModelBridge
 
     private void ValidateEncounterTargetSnapshot(CombatHitInput input, bool healing)
     {
-        var factors = input.Factors.Where(f => f.Source == CombatEncounterTargetGrant.FactorSource).ToArray();
+        var factors = input.Factors.Where(f => f.Source is CombatEncounterTargetGrant.FactorSource or CombatEncounterTargetGrant.DamageDownFactor).ToArray();
         if (EncounterTargetProfile == null)
         {
             if (input.EncounterTargetSnapshot != null || factors.Length != 0) throw new InvalidOperationException("Unselected source received an encounter damage factor.");
@@ -46,8 +53,15 @@ public sealed partial class CombatJobModelBridge
         var snapshot = input.EncounterTargetSnapshot;
         if (snapshot?.Profile != EncounterTargetProfile || !encounterProjections.TryGetValue(snapshot.Revision, out var windows))
             throw new InvalidOperationException("Encounter damage lost its original confirmed window revision.");
-        var active = !healing && input.Component != "limit-break" && windows.Any(w => w.Target == input.Target && w.Start <= input.SnapshotTime && input.SnapshotTime < w.End);
-        if (factors.Length != (active ? 1 : 0) || factors.Any(f => f.Factor != 1.30m))
-            throw new InvalidOperationException("Encounter damage factor differs from its confirmed target snapshot.");
+        Check(2733, input.Target, CombatEncounterTargetGrant.FactorSource, 1.30m);
+        Check(3166, 0, CombatEncounterTargetGrant.DamageDownFactor, .50m);
+
+        void Check(ushort status, int target, string name, decimal expected)
+        {
+            var active = !healing && input.Component != "limit-break" && windows.Any(w => w.StatusId == status && w.Target == target
+                && w.Start <= input.SnapshotTime && input.SnapshotTime < w.End);
+            if (factors.Count(f => f.Source == name) != (active ? 1 : 0) || factors.Any(f => f.Source == name && f.Factor != expected))
+                throw new InvalidOperationException("Encounter damage factor differs from its confirmed snapshot.");
+        }
     }
 }

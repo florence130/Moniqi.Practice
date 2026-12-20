@@ -35,7 +35,8 @@ public sealed class DragonsongP1KnightsState
     internal bool ExecutionReleased { get; set; }
     public bool FullDimension { get; }
 
-    public DragonsongP1KnightsState(Rng rng, DragonsongP1KnightsStateOverrides overrides)
+    public DragonsongP1KnightsState(Rng rng, DragonsongP1KnightsStateOverrides overrides,
+        Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         var roles = Enum.GetValues<PartyRole>();
         var nonTanks = roles.Where(r => r is not (PartyRole.MainTank or PartyRole.OffTank)).ToArray();
@@ -72,6 +73,17 @@ public sealed class DragonsongP1KnightsState
         FullDimension = overrides.FullDimension ?? full;
         FirstConeTarget = SecondSlashMarked[rng.Next(SecondSlashMarked.Count)];
         SecondConeTarget = FirstSlashMarked[rng.Next(FirstSlashMarked.Count)];
+        if (targets == null) return;
+        if (targets.Has("p1.shield")) ShieldBashFirstHolder = targets.One("p1.shield");
+        if (targets.Has("p1.blaze")) HeavensblazeTarget = targets.One("p1.blaze");
+        if (targets.Has("p1.slash"))
+        {
+            FirstSlashMarked = targets.Roles("p1.slash", "1");
+            SecondSlashMarked = targets.Roles("p1.slash", "2");
+            FirstConeTarget = targets.One("p1.cone", "1");
+            SecondConeTarget = targets.One("p1.cone", "2");
+        }
+        if (targets.Has("p1.shape")) Playstation = targets.Shapes<PlaystationShape>("p1.shape");
     }
 
     // Where the first charge ends: a quarter turn around the wall from Ser Adelphel.

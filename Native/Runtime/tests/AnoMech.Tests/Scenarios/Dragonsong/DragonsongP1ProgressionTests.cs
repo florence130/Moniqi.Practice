@@ -1,8 +1,10 @@
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
@@ -85,14 +87,24 @@ public sealed class DragonsongP1ProgressionTests
         Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Knights));
     }
 
-    [Test]
-    public void AdelphelFollowsItsTankBackAfterExecution()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AdelphelFollowsItsTankBackAfterExecution(bool interrupt)
     {
         using var f = new Fixture(ai: true);
-        f.Advance(77f);
         var knight = f.Knight(BNpcBaseId.SerAdelphel);
-        var tank = f.Game.World.Party.Get(PartyRole.OffTank)!;
-        Assert.That(System.Numerics.Vector3.Distance(knight.Position, tank.Position), Is.LessThan(5.5f));
+        var role = DragonsongFight.P1ExecutionTank(f.Game.World);
+        var tank = f.Game.World.Party.Get(role)!;
+        f.Advance(72f);
+        Assert.That(knight.Casting.ActionId, Is.EqualTo(ActionId.HoliestHallowing));
+        // This fixture does not run the NPC combat driver. A missed interrupt
+        // holds the sword at its casting position until the full heal finishes.
+        if (interrupt)
+            f.Run.OnPlayerAction(new(PlayerActionStep.Resolved, ActionType.Action, 7538, knight.GameObjectId.Id));
+        Assert.That(knight.IsCasting, Is.EqualTo(!interrupt));
+        f.Advance(interrupt ? 5f : 7f);
+        Assert.That(System.Numerics.Vector3.Distance(knight.Position, tank.Position), Is.LessThan(5.5f),
+            $"Adelphel {knight.Position} must have returned with {role} {tank.Position} by {f.Game.World.Events.Elapsed:F2}s.");
         Assert.That(new System.Numerics.Vector2(knight.Position.X, knight.Position.Z).Length(), Is.LessThan(8));
     }
 

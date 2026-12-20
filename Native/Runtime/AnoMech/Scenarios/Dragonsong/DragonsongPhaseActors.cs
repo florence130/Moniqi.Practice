@@ -25,7 +25,9 @@ internal sealed class DragonsongPhaseActors(SimWorld world, DragonsongFight figh
         "P3" => npc == BNpcBaseId.Nidhogg,
         "P4" => npc is BNpcBaseId.LeftEye or BNpcBaseId.RightEye,
         "P5" => npc == BNpcBaseId.KingThordanP5,
-        "P6" => npc is BNpcBaseId.NidhoggP6 or BNpcBaseId.HraesvelgrP6,
+        // Only the Mortal Vow caster is registered here. The other helpers use
+        // the block-local pool and retire when their own mechanics finish.
+        "P6" => npc is BNpcBaseId.NidhoggP6 or BNpcBaseId.HraesvelgrP6 or BNpcBaseId.Helper,
         "P7" => npc == BNpcBaseId.DragonKingThordan,
         _ => false,
     };

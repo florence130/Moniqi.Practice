@@ -56,9 +56,9 @@ internal sealed class MultiplayerUi
             return;
         }
         advertisedAddress ??= mp.SuggestedAddress;
-        ImGui.InputText("房主 IPv4", ref advertisedAddress, 32);
+        ImGui.InputText("房主 IPv4 / IPv6", ref advertisedAddress, 64);
         ImGui.InputInt("房主端口", ref hostPort);
-        ImGui.TextWrapped("使用队友能连到的局域网或虚拟局域网地址。跨网直连时，填写已映射到此端口的公网地址。");
+        ImGui.TextWrapped("可填局域网或虚拟局域网地址。异地可填已映射同一端口的公网 IPv4，或双方都有 IPv6 时填本机公网 IPv6。请在路由器和电脑放行该 TCP 端口。自动映射请使用桌面帮手。");
         if (ImGui.Button("创建房间"))
         {
             mp.SetRoomAlias(null);

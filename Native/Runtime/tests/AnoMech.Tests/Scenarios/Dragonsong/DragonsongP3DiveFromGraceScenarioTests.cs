@@ -4,7 +4,9 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Scenarios;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Tests.NegativeRun;
@@ -13,7 +15,7 @@ namespace AnoMech.Tests;
 
 public class DragonsongP3DiveFromGraceScenarioTests
 {
-    // Tank High Jump at C, off tank Spineshatter at D, regen healer Elusive at B; shield healer and
+    // Tank High Jump at C, off tank Spineshatter at B, regen healer Elusive at D; shield healer and
     // melee A second; melee B (B), ranged (C) and caster (D) third. Lashing first: in, then out.
     private static void Fixed(DragonsongP3DiveFromGraceStateOverrides o)
     {
@@ -24,6 +26,27 @@ public class DragonsongP3DiveFromGraceScenarioTests
         o.FourTowerCounts = [2, 2, 2, 2];
         o.DrachenlanceCardinal = 0;
         o.TetheringDrake = 3;
+    }
+
+    [TestCase(1)]
+    [TestCase(1079)]
+    [TestCase(2026)]
+    [TestCase(20261220)]
+    [TestCase(17709675)]
+    public void OnlyTheTankIsInFrontForAllThreeSetsOfSwings(int seed)
+    {
+        uint tank = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP3DiveFromGraceScenario), 0, seed, new()
+        {
+            StopAt = 103f, PlayerRole = PartyRole.CasterDps,
+            Probe = p => tank = p.Member(PartyRole.MainTank)!.EntityId,
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        var swings = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects
+            .Where(e => e.Effect.ActionId == DragonsongAutoAttack.Id.Nidhogg).ToArray();
+        Assert.That(swings, Has.Length.EqualTo(DragonsongAutoAttack.Times.P3Nidhogg.Length));
+        for (var i = 0; i < swings.Length; i++)
+            Assert.That(swings[i].Effect.Targets!.Select(t => t.Id.ObjectId), Is.EqualTo(new[] { tank }), $"swing {i + 1}");
     }
 
     [TestCase(0)] [TestCase(1)]
@@ -122,12 +145,12 @@ public class DragonsongP3DiveFromGraceScenarioTests
             .TeleportAt(34.5f, to: new Vector2(0, -9.6f))
             .ShouldKill(ActionId.DarkdragonDiveFail, AllBut());
 
-    // Spineshatter at D facing out sends its tower off the arena instead of across to B.
+    // Spineshatter at B facing out sends its tower off the arena instead of across to D.
     [Test]
     public void SpineshatterFacingOutSendsTheTowerAwayAndWipes()
         => Negative<DragonsongP3DiveFromGraceScenario>(PartyRole.OffTank)
             .Overrides<DragonsongP3DiveFromGraceStateOverrides>(Fixed)
-            .TeleportAt(30f, to: new Vector2(-7.5f, 0), facing: -MathF.PI / 2)
+            .TeleportAt(30f, to: new Vector2(7.5f, 0), facing: MathF.PI / 2)
             .TeleportAt(31f, to: new Vector2(0, -6.5f))
             .TeleportAt(34.5f, to: new Vector2(0, -9.6f))
             .ShouldKill(ActionId.DarkdragonDiveFail, AllBut());
@@ -136,8 +159,8 @@ public class DragonsongP3DiveFromGraceScenarioTests
     // stepping off it. (A tank missing the tethers is covered by the other, who may hold both.)
     [Test]
     public void LastGeirskogulBaitStayingOnTheRayDies()
-        => Negative<DragonsongP3DiveFromGraceScenario>(PartyRole.PhysRangedDps)
+        => Negative<DragonsongP3DiveFromGraceScenario>(PartyRole.RegenHealer)
             .Overrides<DragonsongP3DiveFromGraceStateOverrides>(Fixed)
             .FreezeAt(79.7f)
-            .ShouldKill(ActionId.Geirskogul, PartyRole.PhysRangedDps);
+            .ShouldKill(ActionId.Geirskogul, PartyRole.RegenHealer);
 }

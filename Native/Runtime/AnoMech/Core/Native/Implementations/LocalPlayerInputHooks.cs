@@ -323,8 +323,25 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             if (actionType != ActionType.Action || self->LastUsedActionSequence != before)
                 PublishAction(self, actionType, actionId, adjusted, targetId);
         }
+        if (actionType == ActionType.Action && ZoneControl.Current?.IsContained == true &&
+            Plugin.Game?.LastRun is { Ended: false } && (TrackedButton(actionId) || TrackedButton(adjusted)))
+        {
+            // Distinguish a client refusal, a queued button and an issued request in playtest logs.
+            var state = !result ? "declined" : self->LastUsedActionSequence == before ? "queued" : "issued";
+            var gauge = JobGaugeManager.Instance();
+            var route = gauge == null ? 0 : gauge->ClassJobId switch
+            {
+                19 => gauge->Paladin.ConfiteorComboStep,
+                32 => gauge->DarkKnight.DeliriumStep,
+                _ => 0
+            };
+            Core.DiagnosticLog.Info($"[PracticeButton] button={actionId} adjusted={adjusted} state={state} sequence={self->LastUsedActionSequence} route={route}");
+        }
         return result;
     }
+
+    private static bool TrackedButton(uint action) => action is 16459 or 25748 or 25749 or 25750 or 36921 or 36922
+        or 7390 or 7392 or 36928 or 36929 or 36930 or 3606 or 25871 or 17215 or 16537 or 16538 or 16545 or 16546;
 
     private bool UseActionLocationDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {

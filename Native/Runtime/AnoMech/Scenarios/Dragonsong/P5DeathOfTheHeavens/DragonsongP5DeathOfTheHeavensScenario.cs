@@ -77,9 +77,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         cleansedDooms.Clear();
         meteorLives.Clear(); defeatedMeteors.Clear();
         selectedStrategy = null;
-        state = new DragonsongP5DeathOfTheHeavensState(world.Rng, overrides);
-        world.Teaching.Explain(DoomAt, DoomExpiresAt - DoomAt, "死刻 · 死亡宣告", "四人有宣告，四人无宣告。", role => state.Dooms.Contains(role)
-            ? "有宣告，躲地震和直线，击退落白圈。" : "无宣告，让出白圈。");
+        state = new DragonsongP5DeathOfTheHeavensState(world.Rng, overrides, DragonsongTargets.For(world));
         twisters.Clear(); chains.Clear(); struck.Clear(); edges.Clear();
         twistersUp = salvationWindow = false;
         activeCleanses.Clear();
@@ -89,6 +87,8 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
             selectedStrategy = (DragonsongP5DeathOfTheHeavensAi)AiStrats[idx];
             selectedStrategy.Run(state, world);
         }
+        else world.Teaching.Explain(DoomAt, DoomExpiresAt - DoomAt, "死刻 · 死亡宣告", "四人有宣告，四人无宣告。", role => state.Dooms.Contains(role)
+            ? "有宣告，躲地震和直线，击退落白圈。" : "无宣告，让出白圈。");
 
         world.Events.Add(0f, Spawn);
         // The rest of what the logged actors cast (P5 log time = this block + 80s), Ser Grinnaux among them.
@@ -130,7 +130,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         world.Events.Add(UntargetableAt, () => { foreach (var a in Summoned) DragonsongChoreography.Stage.Hide(a);
             foreach (var dragon in new[] { vedrfolnir, darkscale, vidofnir }) DragonsongChoreography.Stage.Hide(dragon); });
         world.Events.Add(UntargetableAt + 1.2f, () => { foreach (var (a, at) in edges) a.SetPosition(at); });
-        world.Events.Add(14.1f, () => stage.Reveal(guerrique));
+        world.Events.Add(GuerriqueRevealAt, () => stage.Reveal(guerrique));
         world.Events.Add(DeathstormAt - .5f, () => { foreach (var a in new[] { zephirin, vedrfolnir, darkscale, vidofnir }) stage.Reveal(a); });
         world.Events.Add(32.5f, () => { stage.Reveal(charibert); stage.Reveal(noudenet); stage.Reveal(grinnaux); });
         world.Events.Add(32.7f, () => { foreach (var a in new[] { guerrique, zephirin, vedrfolnir, darkscale }) a?.FadeOut(); });
@@ -147,7 +147,7 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         });
 
         world.Events.Add(HeavyImpactCastAt, () => guerrique?.Cast(Actions.HeavyImpact));
-        world.Events.Add(HeavyImpactFirstAt, () => helpers.At(Guerrique(state))?.Cast(Actions.HeavyImpactFirst));
+        world.Events.Add(HeavyImpactCastAt, () => helpers.At(Guerrique(state))?.Cast(Actions.HeavyImpactFirst));
         for (var ring = 0; ring < HeavyImpactRingAt.Length; ring++)
         {
             var action = Actions.HeavyImpactRings[ring];
@@ -411,6 +411,8 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
 
     private void Icons()
     {
+        state.SnapshotCircles(role => Member(role) is { } member ? DragonsongHelpers.Flat(member.Position) : null);
+        selectedStrategy?.ObserveCircles(world);
         foreach (var (role, shape) in state.Shapes)
             Member(role)?.AttachLockonVfx(shape switch
             {

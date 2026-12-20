@@ -40,19 +40,20 @@ namespace Moniqi.Desktop
                 if (line.Length > 31 && DateTimeOffset.TryParseExact(line.Substring(0, 30),
                     "yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
                 {
-                    inException = false;
+                    bool loadFailed = line.EndsWith("[LocalPlugin] Error while loading tataruhelper", StringComparison.Ordinal) ||
+                        line.EndsWith("[LocalPlugin] 加载 tataruhelper 时出错", StringComparison.Ordinal);
+                    inException = loadFailed;
                     if (line.EndsWith("[INF] Initializing a session..", StringComparison.Ordinal) ||
                         line.EndsWith("[LocalPlugin] Finished loading tataruhelper", StringComparison.Ordinal) ||
+                        line.EndsWith("[LocalPlugin] 加载插件 tataruhelper 完成", StringComparison.Ordinal) ||
+                        line.EndsWith("[LocalPlugin] 正在卸载 tataruhelper", StringComparison.Ordinal) ||
                         line.EndsWith("[LocalPlugin] Unloading tataruhelper", StringComparison.Ordinal))
                         failure = detail = detailTime = null;
-                    else if (line.EndsWith("[LocalPlugin] Loading tataruhelper.dll", StringComparison.Ordinal))
+                    else if (line.EndsWith("[LocalPlugin] Loading tataruhelper.dll", StringComparison.Ordinal) ||
+                        line.EndsWith("[LocalPlugin] 正在加载 tataruhelper.dll", StringComparison.Ordinal))
                         failure = null;
-                    else if (line.EndsWith("[LocalPlugin] Error while loading tataruhelper", StringComparison.Ordinal) ||
-                        line.Contains("[tataruhelper] [Plugin] Load failed during construction"))
-                    {
+                    else if (loadFailed || line.Contains("[tataruhelper] [Plugin] Load failed during construction"))
                         failure = at.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-                        inException = line.EndsWith("[LocalPlugin] Error while loading tataruhelper", StringComparison.Ordinal);
-                    }
                 }
                 else if (inException && (line.StartsWith(" ---> ", StringComparison.Ordinal) || line.StartsWith("System.", StringComparison.Ordinal)))
                 {

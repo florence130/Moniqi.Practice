@@ -32,7 +32,7 @@ public sealed class LiveSeatAiTests
         try
         {
             DalamudServices.Install(nameof(Plugin.ClientState), DispatchProxy.Create<IClientState, LoggedIn>());
-            var adapter = new GameRuntimeControlAdapter(c.Game, new DutyRegistry(), startRoom: _ => Assert.Fail("Unexpected room start"));
+            var adapter = new GameRuntimeControlAdapter(c.Game, new DutyRegistry(), startRoom: (_, _) => Assert.Fail("Unexpected room start"));
             ControlOutcome? result = null;
             adapter.Begin(new ControlCommand { action = "setPlayerAi", enabled = enabled }, outcome => result = outcome);
             Assert.That(result?.Succeeded, Is.True);

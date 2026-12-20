@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
@@ -14,7 +15,9 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     private void StartPlumeSource(string job, bool continuous)
     {
         var block = new DragonsongP6TouchdownScenario();
-        Start(job, scenarioOverride: continuous ? new DragonsongRun([block]) : block);
+        var seat = job switch { "WHM" => PartyRole.RegenHealer, "PLD" => PartyRole.OffTank, _ => PartyRole.MainTank };
+        Start(job, scenarioOverride: continuous ? new DragonsongRun([block]) : block,
+            sourceRole: seat, playerJob: job == "WHM" ? (byte)21 : null);
         owned.EncounterTargetEffectPolicy = target => game.ActiveScenario is DragonsongRun
             ? P6Fight.EncounterTargetEffects(target) : [];
         P6Fight.SourceOwnsActions = true; P6Fight.SourceOwnsP6Healing = true;
@@ -126,7 +129,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void FirstPlumeAquaveilTargetsTheWarriorDuringTheSplit()
     {
         StartPlumeSource("WHM", true);
-        fake.BattleCharas.Player.ClassJob = 21;
+        Assert.That(game.World.Party.PlayerRole, Is.EqualTo(PartyRole.MainTank));
         PrimeP6Weave(); SetP6Clock(46f);
         var plan = PrepareP6Support();
         Assert.That(plan?.Cast.ActionId, Is.EqualTo(25861));
@@ -141,9 +144,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void TwoPlannedBenisonsRemainOnTheirOwnTanksWhenAquaveilTargetsWar()
     {
         StartPlumeSource("WHM", false);
-        // This common fixture seats the source in MainTank. Supply an actual WAR recipient
-        // through the fake local actor; recipient eligibility does not require player AI.
-        fake.BattleCharas.Player.ClassJob = 21;
+        Assert.That(game.World.Party.PlayerRole, Is.EqualTo(PartyRole.MainTank));
         var war = game.World.Party.Player!;
         PrimeP6Weave(); SetP6Clock(109);
         var pldShield = PrepareP6Support()!;

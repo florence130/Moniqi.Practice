@@ -92,12 +92,12 @@ public sealed class SimCast : ISimObject
         return sequence;
     }
 
-    public void Cancel(CastCancelReason reason)
+    public void Cancel(CastCancelReason reason, bool presented = true)
     {
         Revision++;
         ActionExecutionId = null;
         pendingCast = null;
-        parent.ActorControl.CancelCast(ActionId, reason);
+        if (presented) parent.ActorControl.CancelCast(ActionId, reason);
     }
 
     // A cast waiting for its caster's client object: when it was asked for on the fight clock (when there is

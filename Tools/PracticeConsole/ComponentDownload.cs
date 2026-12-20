@@ -28,9 +28,11 @@ namespace Moniqi.Desktop
             this.interval = interval ?? TimeSpan.FromSeconds(1);
         }
 
+        internal enum RouteProblem { Network, Timeout, Integrity }
         internal sealed class RouteFailure : IOException
         {
-            internal RouteFailure(string reason) : base(reason) { }
+            internal RouteProblem Problem { get; }
+            internal RouteFailure(string reason, RouteProblem problem = RouteProblem.Network) : base(reason) => Problem = problem;
         }
 
         internal async Task Save(string component, IReadOnlyList<string> urls, string destination,
@@ -38,6 +40,7 @@ namespace Moniqi.Desktop
         {
             if (urls.Count == 0) throw new ArgumentException("缺少下载地址。");
             var failures = new List<string>();
+            RouteProblem? problem = null;
             for (var index = 0; index < urls.Count; ++index)
             {
                 var uri = new Uri(urls[index]);
@@ -50,15 +53,20 @@ namespace Moniqi.Desktop
                     var previous = index == 0 ? "" : "（上一条" + failures[index - 1] + "）";
                     progress?.Report(route + " · 正在连接" + previous);
                     await Transfer(uri, route, part, limit, binary).ConfigureAwait(false);
-                    if (verify != null && !verify(part)) throw new RouteFailure("文件校验失败");
+                    if (verify != null && !verify(part)) throw new RouteFailure("文件校验失败", RouteProblem.Integrity);
                     if (File.Exists(destination)) File.Replace(part, destination, null);
                     else File.Move(part, destination);
                     return;
                 }
-                catch (RouteFailure ex) { failures.Add(ex.Message); }
+                catch (RouteFailure ex)
+                {
+                    failures.Add(ex.Message);
+                    problem = problem == null || problem == ex.Problem ? ex.Problem : RouteProblem.Network;
+                }
                 finally { if (File.Exists(part)) File.Delete(part); }
             }
-            throw new RouteFailure(component + "下载失败。各线路依次为 " + string.Join("、", failures) + "。请稍后重试或切换网络。");
+            throw new RouteFailure(component + "下载失败。各线路依次为 " + string.Join("、", failures) + "。请稍后重试或切换网络。",
+                problem ?? RouteProblem.Network);
         }
 
         private async Task Transfer(Uri uri, string route, string part, long limit, bool binary)
@@ -79,9 +87,9 @@ namespace Moniqi.Desktop
                 {
                     var now = clock.Elapsed;
                     var waiting = now - lastData;
-                    if (now >= lifetime) throw new RouteFailure("下载超时");
+                    if (now >= lifetime) throw new RouteFailure("下载超时", RouteProblem.Timeout);
                     if (waiting >= (connecting ? connect : idle))
-                        throw new RouteFailure(connecting ? "连接超时" : "连续 " + (int)idle.TotalSeconds + " 秒未收到数据");
+                        throw new RouteFailure(connecting ? "连接超时" : "连续 " + (int)idle.TotalSeconds + " 秒未收到数据", RouteProblem.Timeout);
                     if (now < nextReport) return;
                     nextReport = now + interval;
                     var status = connecting ? "连接中" : received == 0 ? "等待数据" : FormatSize(received) +
@@ -112,7 +120,7 @@ namespace Moniqi.Desktop
                         stop.Cancel();
                         throw;
                     }
-                    catch (OperationCanceledException) { throw new RouteFailure("请求超时"); }
+                    catch (OperationCanceledException) { throw new RouteFailure("请求超时", RouteProblem.Timeout); }
                     catch (HttpRequestException) { throw new RouteFailure(connecting ? "连接失败" : "传输中断"); }
                     catch (IOException) { throw new RouteFailure("传输中断"); }
                 }

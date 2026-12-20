@@ -2,10 +2,19 @@ using System;
 
 namespace Moniqi.Desktop
 {
+    internal sealed class FullDownloadRequiredException : InvalidOperationException
+    {
+        internal ReleaseInfo Release { get; }
+
+        internal FullDownloadRequiredException(ReleaseInfo release)
+            : base(UpdateInspection.DownloadMessage(release)) { Release = release; }
+    }
+
     internal sealed class UpdateInspection
     {
         internal string Status { get; }
         internal ReleaseInfo Offer { get; private set; }
+        internal ReleaseInfo ManualDownload { get; private set; }
         internal bool Plugin { get; private set; }
         internal bool Console { get; private set; }
         internal bool NeedsSetup { get; private set; } = true;
@@ -24,6 +33,27 @@ namespace Moniqi.Desktop
             return version.ToString(version.Revision == 0 ? 3 : 4);
         }
 
+        // Only the running desktop determines the update path. A newly extracted desktop
+        // can still install its own plugin into an older or empty profile.
+        internal static bool RequiresFullDownload(string running, ReleaseInfo selected) =>
+            selected != null && Number(selected.version) > Number(running) &&
+            (string.IsNullOrEmpty(selected.previousConsoleVersion) || Number(selected.previousConsoleVersion) != Number(running));
+
+        internal static string DownloadMessage(ReleaseInfo selected) =>
+            (string.IsNullOrEmpty(selected.previousConsoleVersion)
+                ? "此版本没有可用的自动升级路径。"
+                : "仅 v" + Display(selected.previousConsoleVersion) + " 可直接更新到 v" + Display(selected.version) + "。") +
+            "请下载最新版 Windows 完整包，解压到新目录后运行 MoniqiConsole.exe。";
+
+        internal static UpdateInspection Download(ReleaseInfo selected) =>
+            new UpdateInspection(DownloadMessage(selected)) { ManualDownload = selected, NeedsSetup = false };
+
+        internal static void RequireSupportedUpdate(ReleaseInfo selected)
+        {
+            if (RequiresFullDownload(typeof(UpdateInspection).Assembly.GetName().Version.ToString(), selected))
+                throw new FullDownloadRequiredException(selected);
+        }
+
         internal static UpdateInspection Compare(string status, ReleaseInfo bundled, ReleaseInfo installed,
             ReleaseInfo selected, bool needsPlugin, bool needsConsole, bool needsSetup)
         {
@@ -32,6 +62,7 @@ namespace Moniqi.Desktop
 
             var target = Number(selected.version);
             if (target < Number(bundled.version) || target < Number(installed?.version)) return result;
+            if (RequiresFullDownload(bundled.version, selected)) return Download(selected);
             // Repairing the current build or installing the bundled plugin for the first time is not a release alert.
             bool NewerThan(ReleaseInfo local) => target > Number(local.version) ||
                 (target == Number(local.version) && selected.revision > local.revision);
@@ -44,7 +75,9 @@ namespace Moniqi.Desktop
 
         internal static bool SameOffer(ReleaseInfo expected, ReleaseInfo selected) =>
             expected != null && selected != null && expected.version == selected.version && expected.revision == selected.revision &&
+            expected.previousConsoleVersion == selected.previousConsoleVersion &&
             expected.gameHash == selected.gameHash && expected.gameVersion == selected.gameVersion &&
+            expected.soilRelease == selected.soilRelease &&
             expected.frameworkArchive == selected.frameworkArchive && expected.frameworkHashList == selected.frameworkHashList &&
             expected.pluginHash == selected.pluginHash && expected.consoleZipHash == selected.consoleZipHash &&
             expected.consoleHash == selected.consoleHash && selected.PracticeAvailability.Length == 0;

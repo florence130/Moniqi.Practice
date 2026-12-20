@@ -4,6 +4,7 @@ namespace AnoMech.Core.EnemyActions;
 // resolve and release.
 internal sealed class EnemyActionCast
 {
+    internal bool Presented { get; init; }
     public bool IsCancelled { get; private set; }
 
     internal void Cancelled() => IsCancelled = true;

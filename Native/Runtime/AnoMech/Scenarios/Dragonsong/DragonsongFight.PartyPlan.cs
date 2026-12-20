@@ -203,7 +203,7 @@ public sealed partial class DragonsongFight
 
     private static float[] BuildNidhoggMovementChanges()
     {
-        var times = new List<float>();
+        var times = new List<float> { DiveTiming.OrdersAt };
         times.AddRange(DiveTiming.JumpAt);
         times.AddRange(DiveTiming.TowersAt);
         foreach (var pair in DiveTiming.WheelAt) times.AddRange(pair);
@@ -251,6 +251,19 @@ public sealed partial class DragonsongFight
             .Concat(cycle.TrinityB).Concat(i < 2 ? cycle.GigaflareAt.Concat(cycle.TrinityC) : []))
             .OrderBy(at => at).ToArray();
     }
+
+    // Do not spend the tower's Equilibrium during the healing gap after the second
+    // Trinity. The ordinary recovery policy is still free to rescue a critical tank.
+    internal bool HoldSelfRecovery(SimWorld world, SimCharacter source, uint actionId)
+    {
+        if (actionId != 3552 || !SourceOwnsActions || source.Health <= .30m * source.MaxHealth ||
+            LogTime(world) is not { } now) return false;
+        if (phase == "P3") return SourceOwnsP1Support && now is >= 60f and < 84.1f;
+        // Equilibrium comes back between trains, before the two tank hits.
+        // Save it through those hits so the planned self-heal can cover the train.
+        return HasFinalRaidPlan90 && finalTowerCasts != null &&
+            finalTowerCasts.Any(cast => now >= cast - 12f && now < cast + 7f);
+    }
     internal float? FinalRecoveryLead(SimWorld world)
     {
         if (!HasFinalRaidPlan90 || !SourceOwnsActions || finalImpacts == null || LogTime(world) is not { } now) return null;
@@ -270,7 +283,18 @@ public sealed partial class DragonsongFight
 
     private float? finalOutputDeadline;
     private float[]? finalRaidWindows;
+    private CombatJobModelBridge? finalPaladin;
     internal bool HasFinalRaidPlan90 => phase == "P7" && finalRaidWindows != null;
+
+    internal bool CanFundFirstTowerIntervention(SimCharacter member)
+    {
+        if (!HasFinalRaidPlan90 || !member.IsAlive() || finalPaladin is not { Faulted: false } model ||
+            model.SourceActor.EntityId != member.EntityId || model.SourceActor.GameObjectId != member.GameObjectId.Id)
+            return false;
+        // The first 50 Oath belongs to Holy Sheltron until its own buff is confirmed.
+        var sheltron = member.FindStatus(2674, member.GameObjectId) is { IsActive: true };
+        return model.Resource("OATH_GAUGE") >= (sheltron ? 50 : 100);
+    }
 
     internal static bool FinalRaidBuff(string? key, bool managed) =>
         key is "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "DOKUMORI" ||
@@ -282,6 +306,8 @@ public sealed partial class DragonsongFight
         var party = models.ToArray();
         if (remoteSeats is < 0 or > 7 || party.Length + remoteSeats is < 7 or > 8 ||
             party.Any(m => m.Faulted || m.Snapshot.GetProperty("level").GetInt32() != 90)) return;
+        if (world.Party.GetByJobSeat(Core.Game.Party.PartyRole.OffTank) is { } off && P1Job(off) == 19)
+            finalPaladin = party.FirstOrDefault(m => m.SourceActor.EntityId == off.EntityId && m.SourceActor.GameObjectId == off.GameObjectId.Id);
         var readiness = party.SelectMany(m => m.Snapshot.GetProperty("cooldowns").EnumerateArray())
             .Where(c => c.GetProperty("key").GetString() is { } key && key.StartsWith("cd_", System.StringComparison.Ordinal) &&
                 FinalRaidBuff(key[3..], SourceOwnsActions))

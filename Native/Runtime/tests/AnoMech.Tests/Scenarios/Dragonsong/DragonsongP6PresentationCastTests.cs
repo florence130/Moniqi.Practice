@@ -88,7 +88,11 @@ public sealed class DragonsongP6PresentationCastTests
             // Model the reported client hazard: any old response can close a newer native bar.
             // Packet recording still runs, so suppression is checked independently of this model.
             Native.ActionEffectReceipt = (_, sequence) => { Native.IsCasting = false; return sequence; };
-            foreach (var member in Game.World.Party.ActiveMembers()) member.SetPosition(Vector3.Zero);
+            // Cauterize reaches the middle between the stack snapshot and its
+            // HP impact. Stand on the same safe first stack as the production AI.
+            var stack = scenario is DragonsongP6WrothFlamesScenario wroth
+                ? DragonsongP6MoguAi.PlanAkhMorn(wroth.CurrentState, null, false).Path[0] : Vector3.Zero;
+            foreach (var member in Game.World.Party.ActiveMembers()) member.SetPosition(stack);
             Step(.01f);
             Events = new(() => Now);
             Game.World.SimEvents.Listener = Events;

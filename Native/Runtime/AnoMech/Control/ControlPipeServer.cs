@@ -60,7 +60,12 @@ public sealed class ControlPipeServer : IDisposable
                 finally { lock (gate) if (pipe == current) pipe = null; }
             }
         }
-        catch (Exception error) { ready.TrySetException(error); throw; }
+        catch (Exception error)
+        {
+            if (!stop.IsCancellationRequested) runtime.RecordFault(PracticeFault.Control, error);
+            ready.TrySetException(error);
+            throw;
+        }
         finally { ready.TrySetCanceled(); }
     }
     private static async Task<ControlRequest> Read(Stream stream, CancellationToken cancellation)

@@ -12,6 +12,7 @@ namespace Moniqi.Control.Transport
     public sealed class ControlClientView
     {
         public string State, Message;
+        public DiagnosticSnapshot Diagnostic;
         public RuntimeSnapshot Snapshot;
         public CommandReceipt[] Receipts;
         public bool CommandPending;
@@ -27,6 +28,7 @@ namespace Moniqi.Control.Transport
 
     public sealed partial class ControlClient : IDisposable
     {
+        sealed class PipeOwnerException : IOException { }
         sealed class Connection
         {
             public readonly CancellationTokenSource Stop = new CancellationTokenSource();
@@ -48,6 +50,7 @@ namespace Moniqi.Control.Transport
         readonly Dictionary<string, string> commandRuntimes = new Dictionary<string, string>();
         Connection current;
         RuntimeSnapshot snapshot;
+        DiagnosticSnapshot diagnostic;
         string state = "disconnected", message = "尚未连接客户端";
         string queryId;
         bool disposed;
@@ -62,7 +65,7 @@ namespace Moniqi.Control.Transport
         }
         public ControlClientView View
         {
-            get { lock (gate) return new ControlClientView { State = state, Message = message, StatusResponses = statusResponses, Snapshot = CopySnapshot(snapshot),
+            get { lock (gate) return new ControlClientView { State = state, Message = message, Diagnostic = diagnostic?.Copy(), StatusResponses = statusResponses, Snapshot = CopySnapshot(snapshot),
                 Receipts = receipts.Select(Copy).ToArray(), CommandPending = current != null && (current.Pending != null || current.InFlight != null || receipts.Any(r => r.status == "queued" || r.status == "executing")) }; }
         }
         static CommandReceipt Copy(CommandReceipt r) => new CommandReceipt { commandId = r.commandId, action = r.action, status = r.status, message = r.message, generation = r.generation };
@@ -70,6 +73,7 @@ namespace Moniqi.Control.Transport
         {
             if (s == null) return null;
             return new RuntimeSnapshot { runtimeId = s.runtimeId, generation = s.generation, pluginVersion = s.pluginVersion, pluginBuildId = s.pluginBuildId,
+                practiceFramework = s.practiceFramework, diagnostic = s.diagnostic?.Copy(),
                 loggedIn = s.loggedIn, busy = s.busy, state = s.state, blockReason = s.blockReason, dutyComplete = s.dutyComplete,
                 calibration = s.calibration == null ? null : new CalibrationSnapshot { state = s.calibration.state, armId = s.calibration.armId,
                     samples = s.calibration.samples, skipped = s.calibration.skipped, reason = s.calibration.reason, evidenceDirectory = s.calibration.evidenceDirectory },
@@ -129,7 +133,7 @@ namespace Moniqi.Control.Transport
             {
                 if (disposed || current != null) return;
                 var connection = current = new Connection();
-                state = "connecting"; message = "正在连接 FF14 客户端…"; snapshot = null; statusResponses = 0;
+                state = "connecting"; message = "正在连接 FF14 客户端…"; snapshot = null; diagnostic = null; statusResponses = 0;
                 Task.Run(() => Run(connection));
             }
         }
@@ -139,10 +143,19 @@ namespace Moniqi.Control.Transport
             {
                 var view = View;
                 if (command == null || !view.Can(command.action) || (command.action == "setPracticeJob" && !view.CanPracticeJob(command.playerJob,command.playerLevel)) || (command.action == "setNpc" && (command.npc == null || !view.CanNpc(command.npc.operation)))) return null;
+                if (command.roomOptions?.portMapping != null && (command.action != "createRoom" ||
+                    !view.Snapshot.capabilities.Contains(ControlContract.RoomPortMappingFeature))) return null;
+                var ipv6Host = command.action == "createRoom" && command.roomOptions?.address?.Contains(":") == true;
+                var ipv6Guest = command.action == "joinRoom" &&
+                    command.roomOptions?.invite?.TrimStart().StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase) == true;
+                if ((ipv6Host || ipv6Guest) && (command.roomOptions.portMapping != null ||
+                    !view.Snapshot.capabilities.Contains(ControlContract.RoomIPv6Feature))) return null;
                 var id = Guid.NewGuid().ToString("D");
                 var npc = command.npc;
                 var copy = new ControlCommand { runtimeId = snapshot.runtimeId, expectedGeneration = snapshot.generation,
                     action = command.action, dutyId = command.dutyId, phaseId = command.phaseId, seed = command.seed, strategy = command.strategy,
+                    rerollOnRetry = command.rerollOnRetry,
+                    dragonsongTargets = command.dragonsongTargets?.Select(target => target?.Copy()).ToArray(),
                     partyJobs = command.partyJobs?.ToArray(), dancePartnerSeat = command.dancePartnerSeat,
                     roomOptions = command.roomOptions?.Copy(), practiceOptions = command.practiceOptions?.Copy(), limitBreakControl = command.limitBreakControl?.Copy(), enabled = command.enabled, speed = command.speed, role = command.role, playerAlias = command.playerAlias, playerJob=command.playerJob, playerLevel=command.playerLevel,
                     npc = npc == null ? null : new NpcSettings { id = npc.id, operation = npc.operation, enabled = npc.enabled, role = npc.role, presetId = npc.presetId,
@@ -208,7 +221,7 @@ namespace Moniqi.Control.Transport
                 connection.Pipe = pipe;
             }
             await pipe.ConnectAsync(timeoutMs, connection.Stop.Token).ConfigureAwait(false);
-            if (verifyServer != null && !verifyServer(pipe)) throw new IOException("控制连接属于其他游戏进程。");
+            if (verifyServer != null && !verifyServer(pipe)) throw new PipeOwnerException();
             var hello = await Exchange(connection, new ControlRequest { requestId = Guid.NewGuid().ToString("D"), operation = "hello" }).ConfigureAwait(false);
             if (hello.snapshot?.limitBreak != null && !hello.snapshot.limitBreak.IsValid()) throw new InvalidDataException("Invalid limit break snapshot.");
             if (!hello.ok || string.IsNullOrEmpty(hello.session) || string.IsNullOrEmpty(hello.snapshot?.runtimeId)) throw new InvalidDataException("客户端握手未返回有效运行时");
@@ -300,17 +313,21 @@ namespace Moniqi.Control.Transport
                     await Task.Delay(250, connection.Stop.Token).ConfigureAwait(false);
                 }
             }
-            catch (Exception)
+            catch (Exception error)
             {
                 lock (gate)
                 {
                     if (current == connection)
                     {
                         var uncertain = connection.InFlight != null || receipts.Any(r => r.status == "queued" || r.status == "executing");
-                        var reason = !connection.HandshakeCompleted
-                            ? "未能连接游戏内模拟器。请检查游戏、卫月和塔塔露帮手插件是否已加载。"
-                            : "与游戏内模拟器的连接已中断，请检查连接后重连。";
-                        if (uncertain) reason += " 已发送命令的结果尚未确认，重连后只查询回执，不会重复执行。";
+                        var fault = error is PipeOwnerException ? PracticeFault.PipeOwner
+                            : error is UnauthorizedAccessException ? PracticeFault.PipeAccess
+                            : error is InvalidDataException ? PracticeFault.Protocol
+                            : error is TimeoutException || error is OperationCanceledException ? PracticeFault.PipeTimeout
+                            : connection.HandshakeCompleted ? PracticeFault.PipeLost : PracticeFault.PipeOpen;
+                        diagnostic = fault.Stamp(error);
+                        var reason = fault.Message;
+                        if (uncertain) reason += " " + PracticeFault.Unconfirmed.Message;
                         CloseCurrent(reason); state = "error";
                     }
                 }
@@ -324,10 +341,18 @@ namespace Moniqi.Control.Transport
                 deadline.CancelAfter(timeoutMs);
                 using (deadline.Token.Register(() => { try { connection.Pipe.Dispose(); } catch (IOException) { } }))
                 {
-                    await ControlFraming.WriteAsync(connection.Pipe, serialize(request), deadline.Token).ConfigureAwait(false);
-                    var response = deserialize(await ControlFraming.ReadAsync(connection.Pipe, deadline.Token).ConfigureAwait(false));
-                    if (response == null || response.protocol != ControlContract.Version || response.requestId != request.requestId || (request.operation != "hello" && response.session != connection.Session)) throw new InvalidDataException("客户端回执会话或请求标识不匹配");
-                    return response;
+                    try
+                    {
+                        await ControlFraming.WriteAsync(connection.Pipe, serialize(request), deadline.Token).ConfigureAwait(false);
+                        var text = await ControlFraming.ReadAsync(connection.Pipe, deadline.Token).ConfigureAwait(false);
+                        ControlResponse response;
+                        try { response = deserialize(text); }
+                        catch (Exception e) { throw new InvalidDataException("客户端控制数据格式错误。", e); }
+                        if (response == null || response.protocol != ControlContract.Version || response.requestId != request.requestId || (request.operation != "hello" && response.session != connection.Session)) throw new InvalidDataException("客户端回执会话或请求标识不匹配");
+                        return response;
+                    }
+                    catch (Exception e) when (deadline.IsCancellationRequested && !connection.Stop.IsCancellationRequested)
+                    { throw new TimeoutException("等待控制连接响应超时。", e); }
                 }
             }
         }

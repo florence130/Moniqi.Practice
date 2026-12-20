@@ -18,6 +18,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using AnoMech.Scenarios;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Multiplayer;
 
@@ -33,7 +34,9 @@ public sealed partial class MultiplayerManager : IDisposable
     private bool running;
 
     // The relay link, the clock and the seed source: the game's own, or a test's.
-    internal Func<string, IRelayConnection> RelayFactory { get; init; } = secret => new RelayClient(secret);
+    internal Func<string, IRelayConnection>? RelayFactory { get; init; }
+    private IRelayConnection CreateRelay() => RelayFactory?.Invoke(peerSecret) ??
+        (directRoomGuest || Embedded.IsRunning ? RelayClient.ForRoom(peerSecret) : new RelayClient(peerSecret));
     internal TimeProvider Time { get; init; } = TimeProvider.System;
     internal Func<int> NextSeed { get; init; } = () => Random.Shared.Next();
     private long NowMs => Time.GetTimestamp() * 1000 / Time.TimestampFrequency;
@@ -48,6 +51,7 @@ public sealed partial class MultiplayerManager : IDisposable
     // enter, and how long its stage has stood.
     private RunScenarioParams? hostRunParams;
     private int? hostSeed;
+    private Moniqi.Control.Protocol.DragonsongTarget[]? hostDragonsongTargets;
     private HashSet<Guid>? pendingEntered;
     private float enterTimer;
     private float? hostStageSetFor;
@@ -321,26 +325,16 @@ public sealed partial class MultiplayerManager : IDisposable
         HostSessionCore(relayUrls[0]);
     }
 
-    // Null on success, otherwise why the server couldn't start.
     private string? suggestedAddress;
     internal string SuggestedAddress => suggestedAddress ??= RoomInvite.DefaultAddress();
-    private System.Net.IPAddress? roomAddress;
-    internal string? FullInvite => IsHost && Embedded.IsRunning && SessionCode is { } code && roomAddress != null
-        ? new RoomInvite(roomAddress, (ushort)Embedded.Port, code).ToString() : null;
 
-    internal string? CreateRoom(string? address, int port)
-    {
-        if (InSession) return "请先离开当前房间。";
-        if (!System.Net.IPAddress.TryParse(address, out var ip) || !RoomInvite.Usable(ip)) return "请输入队友可访问的 IPv4 地址。";
-        var error = HostEmbeddedSession(port);
-        if (error == null) roomAddress = ip;
-        return error;
-    }
+    // Null on success, otherwise why the server couldn't start.
+    public string? HostEmbeddedSession(int port) => HostEmbeddedSession(port, null);
 
-    public string? HostEmbeddedSession(int port)
+    private string? HostEmbeddedSession(int port, System.Net.IPAddress? roomIPv6)
     {
         LeaveSession();
-        if (Embedded.Start(port) is { } error) return error;
+        if (Embedded.Start(port, roomIPv6) is { } error) return error;
         try { HostSessionCore(Embedded.LocalUrl); }
         catch { LeaveSessionInternal(notifyOthers: false); throw; }
         return null;
@@ -364,7 +358,7 @@ public sealed partial class MultiplayerManager : IDisposable
         SetDebugBot(MyPeerId, debugBotControlled);
 
         DiagnosticLog.Info($"[Multiplayer] Hosting a new session at {relayUrl} as {MyPeerId} ({DisplayName}), build {PluginBuildInfo.ShortChecksum}.");
-        var client = RelayFactory(peerSecret);
+        var client = CreateRelay();
         WireRelay(client);
         relay = client;
         _ = FinishHostConnectAsync(client);
@@ -414,7 +408,7 @@ public sealed partial class MultiplayerManager : IDisposable
         joinReachedRelay = false;
 
         DiagnosticLog.Info($"[Multiplayer] Joining session {SessionCode} at {relayUrl} as {MyPeerId} ({DisplayName}), build {PluginBuildInfo.ShortChecksum}.");
-        relay = RelayFactory(peerSecret);
+        relay = CreateRelay();
         WireRelay(relay);
         helloAcknowledged = false;
         helloRetryTimer = 0f;
@@ -444,9 +438,17 @@ public sealed partial class MultiplayerManager : IDisposable
     private string JoinTimedOutReason()
     {
         var seconds = JoinDeadlineMs / 1000;
+        if (directRoomGuest && joinReachedRelay)
+            return PracticeFault.HostSilent.WithDetail($"已经连到房间服务器，但房主在 {seconds} 秒内没有应答。请确认房主仍在线，并重新粘贴最新邀请码。");
         if (joinReachedRelay)
             return $"Reached the server, but the host of session {SessionCode} didn't answer within {seconds} seconds. "
                    + "Check the code, or ask the host whether their session is still up.";
+        if (directRoomGuest && Uri.TryCreate(RelayUrl, UriKind.Absolute, out var endpoint) && endpoint.HostNameType == UriHostNameType.IPv6)
+            return PracticeFault.Join6.WithDetail($"未能在 {seconds} 秒内连接 IPv6 房主。请确认双方网络均支持 IPv6，房主的路由器和电脑允许该 TCP 端口入站。" +
+                   "若房主地址已变化，请重新建房并发送新邀请码。仅有 IPv4 的队友请改用 IPv4 房间或虚拟局域网。");
+        if (directRoomGuest)
+            return PracticeFault.Join4.WithDetail($"未能在 {seconds} 秒内连接房主。请确认房间仍开放，房主防火墙允许本机 TCP 端口入站。" +
+                   "异地联机可用公网 IPv4 映射、IPv6 直连或双方已连通的虚拟局域网。重新建房后请复制新邀请码。");
         var detail = ConnectionError is { } error ? $" ({error})" : "";
         return $"Couldn't reach the server at {RelayUrl} within {seconds} seconds{detail}. "
                + "Check the address, and that the server is running and reachable.";
@@ -493,8 +495,8 @@ public sealed partial class MultiplayerManager : IDisposable
             relay?.Dispose();
         relay = null;
         stream = null;
+        StopRoomMapping();
         Embedded.Stop();
-        roomAddress = null;
 
         running = false;
         peerEntryQueued = false;
@@ -526,6 +528,7 @@ public sealed partial class MultiplayerManager : IDisposable
         recorder?.Uninstall();
         recorder = null;
         hostRunParams = null;
+        hostDragonsongTargets = null;
         pendingEntered = null;
         hostStageSetFor = null;
         peerRunParams = null;
@@ -598,7 +601,7 @@ public sealed partial class MultiplayerManager : IDisposable
 
     private async Task AttemptReconnectAsync(string relayUrl, string sessionCode, CancellationToken token)
     {
-        var client = RelayFactory(peerSecret);
+        var client = CreateRelay();
         WireRelay(client);
         // OnDisconnectedOffThread ignores a client not yet installed as `relay`, so the
         // failure is captured here.
@@ -616,6 +619,7 @@ public sealed partial class MultiplayerManager : IDisposable
             DiagnosticLog.Warn($"[Multiplayer] Giving up on session {sessionCode} -- relay says: {rejected.Message}.");
             var wasHost = IsHost;
             var wasJoining = !IsHost && !everHeardFromHost;
+            var room = directRoomGuest || Embedded.IsRunning;
             _ = Plugin.Framework.Run(() =>
             {
                 if (token.IsCancellationRequested) return;
@@ -623,7 +627,13 @@ public sealed partial class MultiplayerManager : IDisposable
                 // fake instance; every other way a session ends leaves it too.
                 if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
                 LeaveSessionInternal(notifyOthers: false);
-                SessionEndReason = rejected.Message == "banned from room"
+                SessionEndReason = room ? PracticeFault.Refused.WithDetail(rejected.Message switch
+                {
+                    "banned from room" => "房主已禁止本次加入，请联系房主确认。",
+                    "session not found" => "房间不存在或已关闭，请向房主索取新邀请码。",
+                    "session full" => "房间已满，请等待空位。",
+                    _ => "房间已拒绝连接，请确认房主与房间状态。"
+                }) : rejected.Message == "banned from room"
                     ? "You were banned from the session by the host."
                     : wasJoining
                         ? rejected.Message switch
@@ -1068,7 +1078,7 @@ public sealed partial class MultiplayerManager : IDisposable
     // Doesn't start immediately: every claimed peer first confirms readiness
     // (StartCheckMessage), so a peer who isn't in an inn fails loudly here rather than
     // silently seconds later.
-    public void StartScenario(ScenarioSelection? selection)
+    public void StartScenario(ScenarioSelection? selection, Moniqi.Control.Protocol.DragonsongTarget[]? dragonsongTargets = null)
     {
         if (!IsHost || relay == null || LobbyLocked) return;
         if (!IsConnected)
@@ -1106,6 +1116,7 @@ public sealed partial class MultiplayerManager : IDisposable
         Session.SelectedAi = strat;
         Session.SelectedWaymark = selection.Waymark;
         hostSeed = selection.Seed;
+        hostDragonsongTargets = selectedScenario is RoomDragonsongRun ? dragonsongTargets?.Select(t => t.Copy()).ToArray() : null;
         // ApplyClaim already rejects these; this closes the race.
         if (Session.ClaimedBy.Values.Any(IsVersionMismatched))
         {
@@ -1121,7 +1132,8 @@ public sealed partial class MultiplayerManager : IDisposable
             if (settling != null)
             {
                 if (StartWaitingOn == null) DiagnosticLog.Info($"[Multiplayer] Start waiting for {settling} to settle.");
-                startWait.Hold(settling, () => StartScenario(selection));
+                var targets = hostDragonsongTargets;
+                startWait.Hold(settling, () => StartScenario(selection, targets));
                 StartCheckFailureReason = null;
                 LobbyChanged?.Invoke();
                 return;
@@ -1231,6 +1243,7 @@ public sealed partial class MultiplayerManager : IDisposable
             ownerCombatPeers.Count > 0 && ownerCombatPeers.Count == networkRoles.Count);
         if (scenario is RoomDragonsongRun dragonsong)
         {
+            dragonsong.ConfigureTargets(hostDragonsongTargets);
             Session.RoomPhase = dragonsong.Phase.Name;
             dragonsong.PhaseReached += phase =>
             {

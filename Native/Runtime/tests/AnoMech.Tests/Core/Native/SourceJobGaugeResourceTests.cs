@@ -54,6 +54,30 @@ public sealed unsafe class SourceJobGaugeResourceTests
     private static JsonObject Resource(JsonNode state, string key) =>
         state["resources"]!.AsArray().Single(r => r!["key"]!.GetValue<string>() == key)!.AsObject();
 
+    [TestCase(90, true)] [TestCase(90, false)] [TestCase(100, true)] [TestCase(100, false)]
+    public void ManualPaladinLosesBothRouteFieldsOnBreakOrTimeout(int level, bool broken)
+    {
+        Create("PLD", level);
+        Press(level == 90 ? "REQUIESCAT" : "IMPERATOR");
+        Press("CONFITEOR");
+        Assert.That(gauge.Paladin.ConfiteorComboStep, Is.EqualTo(1));
+        Assert.That(gauge.Paladin.ConfiteorComboTimer, Is.Positive);
+        if (broken) Press("FAST_BLADE"); else Advance(27.1);
+        Assert.That(gauge.Paladin.ConfiteorComboStep, Is.Zero);
+        Assert.That(gauge.Paladin.ConfiteorComboTimer, Is.Zero);
+    }
+
+    [Test]
+    public void ManualDeliriumCannotShowAContinuationAfterTheBuffExpires()
+    {
+        Create("DRK", 100);
+        Press("DELIRIUM");
+        Press("SCARLET_DELIRIUM");
+        Assert.That(gauge.DarkKnight.DeliriumStep, Is.EqualTo(1));
+        Advance(9.1);
+        Assert.That(gauge.DarkKnight.DeliriumStep, Is.Zero);
+    }
+
     [TestCase(90)] [TestCase(100)]
     public void ManualMonkTracksFurySeparatelyFromBlitzSlots(int level)
     {

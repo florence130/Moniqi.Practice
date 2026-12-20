@@ -1,4 +1,5 @@
 using System.Numerics;
+using AnoMech.Control;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
@@ -15,6 +16,54 @@ namespace AnoMech.Tests;
 
 public sealed class PracticeOpeningTests
 {
+    [TestCase(nameof(FruEncounterScenario), PartyRole.MeleeDpsA)]
+    [TestCase(nameof(FruEncounterScenario) + ".P2", PartyRole.MeleeDpsB)]
+    [TestCase(nameof(DragonsongRun), PartyRole.MeleeDpsA)]
+    [TestCase(nameof(DragonsongRun), PartyRole.MeleeDpsB)]
+    public void BlackMageKeepsSelectedDpsSeatThroughPullAndRetry(string phase, PartyRole seat)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game { ManualPulls = true };
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        fake.BattleCharas.Player.ClassJob = 25;
+        bool eden = phase.StartsWith(nameof(FruEncounterScenario), StringComparison.Ordinal);
+        fake.BattleCharas.Player.Level = eden ? (byte)100 : (byte)90;
+        IControlDuty duty = eden ? new FruControlDuty(game, developmentEntry: true) : new DragonsongControlDuty(game, null);
+        void Frames(int count) { for (var i = 0; i < count; ++i) fake.Frame(.05f, game.Tick); }
+        duty.Enter(phase, result => Assert.That(result.Succeeded, Is.True, result.Message));
+        Frames(3);
+        var controls = NpcControlService.For(game);
+        var original = controls.PartySetup().Select(s => s.job).ToArray();
+        controls.ConfigurePlayerRole((int)seat);
+        duty.Start(phase, 1079, result => Assert.That(result.Succeeded, Is.True, result.Message));
+        Frames(3);
+
+        void CheckParty()
+        {
+            var party = game.World.Party;
+            Assert.That(party.PlayerRole, Is.EqualTo(seat));
+            Assert.That(party.Player!.Proxy!.ClassJob, Is.EqualTo(25));
+            Assert.That(party.GetByJobSeat(PartyRole.CasterDps), Is.SameAs(party.Player));
+            Assert.That(party.Get(PartyRole.CasterDps)!.Proxy!.ClassJob, Is.EqualTo(original[(int)seat]));
+            Assert.That(party.AllMembers().Select(m => (int)m.Proxy!.ClassJob), Is.EquivalentTo(original));
+        }
+        CheckParty();
+        Assert.That(controls.PartySetup()[(int)seat].player, Is.True);
+        Assert.That(game.BeginCountdown(error => Assert.That(error, Is.Null)), Is.True);
+        Frames(305);
+        Assert.That(game.ActiveScenario, Is.Not.Null);
+        CheckParty();
+        Assert.That(game.ReturnToLocalOpening(), Is.True);
+        Frames(3);
+        CheckParty();
+        controls.ConfigurePlayerRole(-1);
+        game.RefreshPreparedParty();
+        Frames(3);
+        Assert.That(game.World.Party.PlayerRole, Is.EqualTo(PartyRole.CasterDps));
+    }
+
     [Test]
     public void LocalWipeRecreatesTheChosenPhaseAndWaitsForAnotherClick()
     {

@@ -35,8 +35,8 @@ public sealed class DragonsongP2SanctityOfTheWardMoguAi : IScenarioAi<Dragonsong
         var moveOn = state.ChargesEarly ? SphereAt(2) + 0.1f : SphereAt(4) + 0.1f;
 
         // Before the markers: the default halves beside the middle (08m22s).
-        ai.Move(0f, () => ByRole(role => new Vector3(Default(role) ? 3 : -3, 0, 2)));
-        ai.Move(9.5f, () => ByRole(role => Bearing(state.SafeBearing(east[role], firstOffset), RimSpot)), arrivalTime: 16.8f);
+        ai.Move(0f, () => ByRole(role => new Vector3(Default(role) ? 3 : -3, 0, .5f + (int)role / 2)), jitter: 0);
+        ai.Move(9.5f, () => ByRole(role => Bearing(state.SafeBearing(east[role], firstOffset), RimSpot)), casterArrivalTime: SeverAt(0) - 1.5f);
         world.Events.Add(17.1f, () => FaceAwayFromGazes(world));
         ai.Move(moveOn, () => ByRole(role => Bearing(state.SafeBearing(east[role], 33.3f), RimSpot)), jitter: 0.2f);
     }

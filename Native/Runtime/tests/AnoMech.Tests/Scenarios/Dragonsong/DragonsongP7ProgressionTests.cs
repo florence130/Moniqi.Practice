@@ -1,3 +1,4 @@
+using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -18,8 +19,9 @@ public sealed class DragonsongP7ProgressionTests
         internal readonly DragonsongRun Run = new([new DragonsongP7Scenario()]);
         internal readonly List<bool> Finished = [];
 
-        internal Fixture(bool numbers = true)
+        internal Fixture(bool numbers = true, bool ready = true, bool? customSwords = null)
         {
+            if (ready) Fake.BattleCharas.PreloadedActors.Add(BNpcBaseId.DragonKingThordan);
             Fake.BattleCharas.Player.Mana = Fake.BattleCharas.Player.MaxMana = 10000;
             DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
             DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = numbers });
@@ -27,7 +29,10 @@ public sealed class DragonsongP7ProgressionTests
             Fake.Timeline.Clock = () => Game.Events.Elapsed;
             Game.RunFinished += Finished.Add;
             Game.ZoneIn(Run.Phase.Zone, SessionMode.Local);
-            Game.StartScenario(new(Run, new LocalPartyProvider(), null, 0, 2026));
+            if (customSwords == true)
+                Run.ConfigureTargets([new() { mechanic = "p7.swords", seat = (int)PartyRole.MainTank, choice = "3" },
+                    new() { mechanic = "p7.swords", seat = (int)PartyRole.OffTank, choice = "6" }]);
+            Game.StartScenario(new(Run, new LocalPartyProvider(), customSwords.HasValue ? 0 : null, 0, 2026));
             Frame();
         }
 
@@ -39,6 +44,48 @@ public sealed class DragonsongP7ProgressionTests
         internal SimEnemy Boss => Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.DragonKingThordan);
         internal uint Kill(SimCharacter? source) => Boss.ApplyDamage(Boss.Health, 7, source: source);
         public void Dispose() => Game.Dispose();
+    }
+
+    [Test]
+    public void DelayedModelStillGrantsTheFullPullAndCastAndNeverRetargetsTheFirstTriangle()
+    {
+        using var f = new Fixture(ready: false);
+        f.Until(4.5f);
+        Assert.That(f.Boss.Targetable || f.Boss.IsCasting, Is.False);
+        f.Fake.BattleCharas.ActorAt(f.Boss.Proxy!.Slot)!.IsModelReady = true;
+        f.Frame();
+        f.Frame();
+        Assert.That(f.Boss.Targetable, Is.True);
+        var ready = f.Game.Events.Elapsed;
+        var mt = f.Game.World.Party.Get(PartyRole.MainTank)!;
+        mt.SetPosition(new Vector3(7f, 0, 0));
+        f.Until(ready + 3.55f);
+        Assert.That(f.Boss.IsCasting, Is.False);
+        Assert.That(f.Boss.Rotation, Is.EqualTo(MathF.PI / 2).Within(.01f));
+        f.Until(ready + 4f);
+        Assert.That(f.Boss.Casting.ActionId, Is.EqualTo(ActionId.ExaflaresEdge));
+        Assert.That(f.Boss.Casting.Total, Is.EqualTo(5.7f).Within(.01f));
+        mt.SetPosition(new Vector3(0, 0, 7f));
+        f.Until(ready + 5f);
+        Assert.That(f.Boss.Rotation, Is.EqualTo(MathF.PI / 2).Within(.01f));
+        Vector3[] Helpers(uint id) => f.Game.World.Children.OfType<SimEnemy>()
+            .Where(e => e.IsActive && e.Casting.ActionId == id).Select(e => e.Position).ToArray();
+        Assert.That(Helpers(ActionId.ExaflaresEdgeFirst), Is.EquivalentTo(new Vector3[]
+            { new(4, 0, 6.93f), new(4, 0, -6.93f), new(-8, 0, 0) }));
+        f.Until(ready + 25.4f);
+        Assert.That(Helpers(ActionId.AkhMornsEdgeTankTower), Is.EqualTo(new Vector3[] { new(0, 0, -8) }));
+    }
+
+    [Test]
+    public void MissingModelPausesWithALoadFailureInsteadOfStartingAnInvisibleCast()
+    {
+        using var f = new Fixture(ready: false);
+        var failures = new List<string>();
+        f.Game.World.Failed += (reason, freeze) => { if (freeze) failures.Add(reason); };
+        f.Until(12f);
+        Assert.That(failures.Single(), Does.Contain("龙王模型"));
+        Assert.That(f.Boss.Targetable || f.Boss.IsCasting, Is.False);
+        Assert.That(f.Run.CanComplete, Is.False);
     }
 
     [TestCase(5f)]
@@ -154,6 +201,46 @@ public sealed class DragonsongP7ProgressionTests
             Assert.That(DragonsongFight.Of(f.Game.World)!.Progression!.Failed, Is.True);
             Assert.That(f.Run.CanComplete, Is.False);
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FinalSwordsUseTheMoguOrderOrThePinnedPositionsOnBothWaves(bool custom)
+    {
+        var previous = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            using var f = new Fixture(customSwords: custom);
+            f.Until(220);
+            var towers = f.Game.World.Children.OfType<SimEnemy>()
+                .Where(e => e.Casting.ActionId is >= 29455 and <= 29457).OrderBy(e => e.Casting.ActionId).ToArray();
+            Assert.That(towers, Has.Length.EqualTo(3));
+            PartyRole[] expected = custom
+                ? Enum.GetValues<PartyRole>().OrderBy(role => f.Run.Targets!.Choice("p7.swords", (int)role)).ToArray()
+                : [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.OffTank, PartyRole.PhysRangedDps,
+                    PartyRole.CasterDps, PartyRole.MainTank, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB];
+            Assert.That(expected[2], Is.EqualTo(custom ? PartyRole.MainTank : PartyRole.OffTank));
+            Assert.That(expected[5], Is.EqualTo(custom ? PartyRole.OffTank : PartyRole.MainTank));
+            f.Game.GodMode = false;
+            for (var wave = 0; wave < 2; wave++)
+            {
+                f.Until(220 + 3.6f * wave);
+                for (var i = 0; i < 3; ++i)
+                {
+                    if (wave == 0)
+                        Assert.That(Vector3.Distance(f.Game.World.Party.Get(expected[3 + i])!.Position, towers[i].Position * .25f),
+                            Is.LessThan(.2f), $"second-wave standby {i}");
+                    var occupants = f.Game.World.Party.ActiveMembers().Where(m => m.IsAlive() &&
+                        Vector3.Distance(m.Position, towers[i].Position) <= 4f).ToArray();
+                    Assert.That(occupants, Is.EqualTo(new[] { f.Game.World.Party.Get(expected[wave * 3 + i]) }), $"wave={wave}, tower={i}");
+                }
+                f.Until(222 + 3.2f * wave);
+                Assert.That(f.Game.World.Party.ActiveMembers().Where(m => m.IsAlive()),
+                    Is.EquivalentTo(expected.Skip((wave + 1) * 3).Select(r => f.Game.World.Party.Get(r))));
+            }
+        }
+        finally { DebugBotControl.Enabled = previous; }
     }
 
     [TestCase("script")]

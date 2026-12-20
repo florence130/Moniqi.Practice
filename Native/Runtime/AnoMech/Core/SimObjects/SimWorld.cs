@@ -102,9 +102,17 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     private SimTether CreateTether(ITetherEnd from, ITetherEnd to, ushort tetherId, float duration, ushort debuffStatusId)
     {
-        var tether = new SimTether(from, to, new TetherContext(Party.Find, tetherId, Rng), debuffStatusId, duration, SimEvents);
+        var context = new TetherContext(Party.Find, tetherId, Rng) { ReceivesPassableTether = ReceivesPassableTether };
+        var tether = new SimTether(from, to, context, debuffStatusId, duration, SimEvents);
         children.Add(tether);
         return tether;
+    }
+
+    private bool ReceivesPassableTether(SimCharacter member, ushort id)
+    {
+        foreach (var child in children)
+            if (child is SimTether beam && beam.IsPassableReceiver(member, id)) return true;
+        return false;
     }
 
     

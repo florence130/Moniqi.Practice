@@ -273,8 +273,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public void Push(float heading, float distance, float durationSeconds)
         => Force(new ForcedMove.Push(heading, distance, durationSeconds));
 
-    public void Push(Vector3 source, float distance, float durationSeconds)
-        => Force(new ForcedMove.PushAway(source, distance, durationSeconds));
+    public void Push(Vector3 source, float distance, float durationSeconds, bool keepInPractice = false)
+        => Force(new ForcedMove.PushAway(source, distance, durationSeconds), keepInPractice);
 
     // Replay: ActorControl 0xF1 on the carried character, p1/p2 the quantized destination (UMAD P1
     // arrows); chained carries ~1s apart, each after the first following 0xE5 WarpEnd.

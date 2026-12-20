@@ -7,7 +7,7 @@ namespace AnoMech.Core.Combat;
 public sealed record EquipmentSyncItem(string Slot, uint ItemId, int ItemLevel,
     IReadOnlyDictionary<uint, int> BaseStats, IReadOnlyDictionary<uint, int> EffectiveMateria,
     IReadOnlyDictionary<uint, int> TargetCaps, bool ResolvedQualityAndRelicStats, string Source,
-    EquipmentDefenseItem? Defense = null);
+    EquipmentDefenseItem? Defense = null, int? TargetItemLevel = null);
 public sealed record EquipmentDefenseItem(int? PhysicalDefense, int? MagicalDefense, int? TargetPhysicalCap,
     int? TargetMagicalCap, string Source, int? SheetPhysicalDefense = null, int? SheetMagicalDefense = null,
     int? QualityPhysicalBonus = null, int? QualityMagicalBonus = null);
@@ -56,6 +56,8 @@ public static class EquipmentSyncCalculator
                 errors.Add("Unresolved quality/relic stats or provenance: " + item.Slot);
             if (item.ItemId == 0 && (item.BaseStats.Count > 0 || item.EffectiveMateria.Count > 0)) errors.Add("Empty slot carries attributes: " + item.Slot);
             if (item.ItemId != 0 && item.ItemLevel <= 0) errors.Add("Missing source item level: " + item.Slot);
+            if (item.ItemLevel > targetItemLevel && item.TargetItemLevel is { } capLevel && capLevel != targetItemLevel)
+                errors.Add("Slot caps belong to a different item level: " + item.Slot);
             var result = new Dictionary<uint, int>();
             foreach (var stat in item.BaseStats.Keys.Concat(item.EffectiveMateria.Keys).Distinct())
             {
@@ -106,6 +108,8 @@ public static class EquipmentSyncCalculator
             var nextPhysical = physical; var nextMagical = magical;
             if (item.ItemLevel > targetItemLevel)
             {
+                if (item.TargetItemLevel is { } capLevel && capLevel != targetItemLevel)
+                { errors.Add("Defense caps belong to a different item level: " + item.Slot); continue; }
                 if (defense.TargetPhysicalCap is not (>= 0 and <= 100000) || defense.TargetMagicalCap is not (>= 0 and <= 100000))
                 { errors.Add("Missing source-backed target defense cap: " + item.Slot); continue; }
                 nextPhysical = Math.Min(physical, defense.TargetPhysicalCap.Value);

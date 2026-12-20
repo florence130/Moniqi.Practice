@@ -33,7 +33,10 @@ internal static class DamageCheck
     {
         foreach (var vuln in spec.Vulnerabilities)
         {
-            if (target.FindStatus(vuln.StatusId) is not { } status || status.Stacks < vuln.MinStacks) continue;
+            var present = spec.MatchAnySource
+                ? target.ActiveStatuses.Any(s => s.StatusId == vuln.StatusId && s.Stacks >= vuln.MinStacks)
+                : target.FindStatus(vuln.StatusId) is { } status && status.Stacks >= vuln.MinStacks;
+            if (!present) continue;
             DiagnosticLog.Info($"[EnemyAction] {(target as ISimPartyMember)?.Role} is hit carrying vuln up {vuln.StatusId}: needs {(vuln.RequiredMitigation is { } required ? $"{required:P0} mitigation" : "nothing, always lethal")}.");
             return vuln;
         }

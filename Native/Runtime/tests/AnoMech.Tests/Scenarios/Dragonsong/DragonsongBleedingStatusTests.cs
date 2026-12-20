@@ -71,10 +71,12 @@ public sealed class DragonsongBleedingStatusTests
     {
         using var f = new Fixture(sixth);
         var action = shockwave ? ActionId.ShockwaveP7 : ActionId.Resentment;
-        var castAt = shockwave ? DragonsongP6State.ShockwaveAt - .4f - 107f
+        var castAt = shockwave ? DragonsongP6State.ShockwaveAt - 107f
             : sixth ? DragonsongP6State.EyesMoveAt - 107f : DragonsongP4EyesState.ResentmentAt;
-        var delay = shockwave ? 1f : 1.3f;
+        var delay = shockwave ? .334f : 1.3f;
         var duration = shockwave ? 9f : 6f;
+        f.Until(castAt - .05f);
+        Assert.That(f.Fake.BattleCharas.ActionEffects.Any(packet => packet.Effect.ActionId == action), Is.False);
         f.Until(castAt + .2f);
         var packets = f.Fake.BattleCharas.ActionEffects.Where(packet => packet.Effect.ActionId == action).ToArray();
         Assert.That(packets, Has.Length.EqualTo(1));

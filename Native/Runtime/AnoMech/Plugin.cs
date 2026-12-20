@@ -20,6 +20,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
+using Moniqi.Control.Protocol;
 using CSFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
 
 namespace AnoMech;
@@ -78,6 +79,12 @@ public sealed class Plugin : IDalamudPlugin
 
     private ExternalControl? localControl;
     private ControlRuntime? runtimeControl;
+    internal DiagnosticSnapshot? LastFault => runtimeControl?.LastFault;
+    internal void ReportFault(PracticeFault fault, Exception? error = null)
+    {
+        if (runtimeControl?.RecordFault(fault, error) == true)
+            DiagnosticLog.Warn(error == null ? fault.Summary : $"{fault.Summary} {error}");
+    }
     private ControlPipeServer? controlPipe;
     private ControlPipeServer? legacyControlPipe;
     private ClientCombatRuntime? combatRuntime;
@@ -106,8 +113,9 @@ public sealed class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
             Framework.Update += InitializePractice;
         }
-        catch
+        catch (Exception error)
         {
+            Log.Error($"[Plugin] Load failed during construction {PracticeFault.Load.Summary} {error}");
             Dispose();
             throw;
         }
@@ -131,11 +139,17 @@ public sealed class Plugin : IDalamudPlugin
                 practiceStarted = true;
                 StartPracticeRuntime();
                 practiceUnavailable = (Natives.Zone as UnavailablePracticeZone)?.Reason;
+                if (practiceUnavailable != null)
+                {
+                    ReportFault(PracticeFault.Compatibility);
+                    practiceUnavailable = PracticeFault.Compatibility.WithDetail(practiceUnavailable);
+                }
             }
             catch (Exception error)
             {
-                practiceUnavailable = CnClientRelease.DescribeCompatibilityFailure(error.Message);
-                Log.Warning($"[Moniqi] Practice initialization failed: {error}");
+                runtimeControl!.RecordFault(PracticeFault.Initialize, error);
+                practiceUnavailable = PracticeFault.Initialize.WithDetail(CnClientRelease.DescribeCompatibilityFailure(error.Message));
+                Log.Warning($"[Moniqi] {PracticeFault.Initialize.Summary} {error}");
                 try { StopPracticeRuntime(); }
                 finally { runtimeControl!.ReportCompatibilityFailure(practiceUnavailable); }
             }
@@ -270,12 +284,18 @@ public sealed class Plugin : IDalamudPlugin
         if (fw == null) return;
         var timingStart = System.Diagnostics.Stopwatch.GetTimestamp();
         // First: the zone guard must run when Game.Tick is paused or throwing.
-        Natives.Tick(fw->FrameDeltaTime);
+        try { Natives.Tick(fw->FrameDeltaTime); }
+        catch (Exception e)
+        {
+            ReportFault(PracticeFault.Native, e);
+            runtimeControl?.ObservationLost(e, PracticeFault.Native);
+            return;
+        }
         PollLocalControl();
         // Both ticks reach code driven by whatever a relay sent; neither may take the frame
         // pump down.
         try { Runs.Tick(); }
-        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Runs.Tick threw: {e}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Run, e); }
         var timingGame = System.Diagnostics.Stopwatch.GetTimestamp();
         // A stalled frame (a block's start loads 1.5-3s) would fire every overdue event at once and start the
         // follow-ups late, skewing mechanics against each other: P2 Sanctity II's storms resolved before the stake
@@ -287,17 +307,17 @@ public sealed class Plugin : IDalamudPlugin
             if (step < simDelta)
             {
                 try { Game.World.HoldBgm(simDelta - step); }
-                catch (Exception e) { DiagnosticLog.Warn($"[Plugin] HoldBgm threw: {e}"); }
+                catch (Exception e) { ReportFault(PracticeFault.Music, e); }
                 DiagnosticLog.Info($"[PracticeFrame] Held a {simDelta:F2}s frame to {step:F2}s of fight time.");
                 simDelta = step;
             }
         }
         try { Presentation?.Tick(); }
-        catch (Exception e) { DiagnosticLog.Warn($"[Presentation] {e.Message}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Presentation, e); }
         try { Game.Tick(simDelta); }
-        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Game.Tick threw: {e}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Simulation, e); }
         try { SpectatorCamera.Tick(); }
-        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] SpectatorCamera.Tick threw: {e}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Camera, e); }
 #if DEBUG
         try { DamageDebugWindow.Instance?.Tick(fw->FrameDeltaTime); }
         catch (Exception e) { DiagnosticLog.Warn($"[Plugin] DamageDebugWindow.Tick threw: {e}"); }
@@ -306,9 +326,9 @@ public sealed class Plugin : IDalamudPlugin
         {
             Multiplayer.Tick(fw->FrameDeltaTime);
         }
-        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Multiplayer.Tick threw: {e}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Multiplayer, e); }
         try { Core.Game.PullCountdown.Tick(); }
-        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Countdown cue failed: {e.Message}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Countdown, e); }
         var timingControl = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
@@ -325,7 +345,7 @@ public sealed class Plugin : IDalamudPlugin
                 }
             }
         }
-        catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Client control tick threw: {e}"); }
+        catch (Exception e) { ReportFault(PracticeFault.Control, e); }
         if (Game.ActiveScenario != null)
         {
             timingFrames++;

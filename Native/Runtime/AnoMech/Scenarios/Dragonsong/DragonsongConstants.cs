@@ -200,8 +200,11 @@ public static class DragonsongConstants
         public const uint Geirskogul = 26378;
         public const uint Drachenlance = 26379;
         public const uint DrachenlanceAoe = 26380;
-        // Four towers for 1, 2, 3 or 4 soakers: 26391..26394.
+        // Declare each counted tower so peers can play every variant in the action array.
         public const uint DarkdragonDiveForOne = 26391;
+        public const uint DarkdragonDiveForTwo = 26392;
+        public const uint DarkdragonDiveForThree = 26393;
+        public const uint DarkdragonDiveForFour = 26394;
         public const uint SoulTether = 26396;
         public const uint TeleportEye = 29050;
         public const uint Resentment = 26810;
@@ -315,8 +318,11 @@ public static class DragonsongConstants
 
     public static class StatusId
     {
+        public const ushort GenericMechanic = 2056;
         public const ushort MagicVulnerabilityUp = 2941;
         public const ushort PhysicalVulnerabilityUp = 2940;
+        public const ushort LightResistanceDown = 3135;
+        public const ushort DarkResistanceDown = 3136;
         public const ushort Skyblind = 2661;
         public const ushort Prey = 562;
         public const ushort IceResistanceDown = 2903;
@@ -333,13 +339,19 @@ public static class DragonsongConstants
         public const ushort PiercingResistanceDown = 3131;
         public const ushort Thunderstruck = 2833;
         public const ushort Doom = 2976;
+        public const ushort SolemnVow = 2895;
         public const ushort MortalVow = 2896;
         public const ushort MortalAtonement = 2897;
+        public const ushort Suppuration = 3133;
         public const ushort SpreadingFlames = 2758;
         public const ushort EntangledFlames = 2759;
+        public const ushort DamageDown = 3166;
         public const ushort Boiling = 2898;
         public const ushort Freezing = 2899;
         public const ushort Pyretic = 960;
+        public const ushort DeepFreeze = 3480;
+        public const ushort Burns = 2945;
+        public const ushort Frostbite = 2946;
         public const ushort BurningChains = 769;
     }
 
@@ -350,6 +362,7 @@ public static class DragonsongConstants
         public const ushort SpiralPierce = 5;
         public const ushort FlameBreath = 194;
         public const ushort IceBreath = 195;
+        public const ushort ShortWyrmsbreath = 196;
         // P4 colour tethers (BossMod TetherID).
         public const ushort Fangbound = 51;
         public const ushort Clawbound = 52;

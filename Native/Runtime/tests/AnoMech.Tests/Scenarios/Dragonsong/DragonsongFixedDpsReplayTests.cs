@@ -22,6 +22,7 @@ public class DragonsongFixedDpsReplayTests
     public void ContinuousMechanics(byte job, PartyRole seat, int seed, int fps)
     {
         var fake = FakeGame.Install();
+        fake.BattleCharas.PreloadedActors.Add(DragonsongConstants.BNpcBaseId.DragonKingThordan);
         fake.BattleCharas.Player.ClassJob = job;
         DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = false });
         using var game = new Game();

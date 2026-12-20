@@ -63,7 +63,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
     public void Start(EnemyAction action, CastTarget at, byte animationVariation)
     {
         if (caster.Dead||caster.ActionsLocked||!AdmitCadence(action,out var timeFactor)) return;
-        var handle = new EnemyActionCast();
+        var handle = new EnemyActionCast { Presented = !action.Cast.SilentWindup };
         var id = action.ActionId;
         var target = at.Character;
         var location = at.Location;
@@ -84,17 +84,18 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
 
         if (castTime > 0f)
         {
-            if (caster is SimEnemy && sheetRow?.Name is { Length: > 0 } castName)
+            if (handle.Presented && caster is SimEnemy && sheetRow?.Name is { Length: > 0 } castName)
                 world.Teaching.CastStarted(castName, castTime, target != null && target == world.Party.Player);
-            if (caster is SimEnemy enemy && world.Raidboss.Enabled)
+            if (handle.Presented && caster is SimEnemy enemy && world.Raidboss.Enabled)
                 world.Raidboss.Cast(enemy, id, sheetRow?.Name ?? "", target, location, castTime, CastRotation(action, target, location));
             casting = handle;
             ownedCastEndsAt = action.CompleteSourceCastAtBarEnd ? world.Events.Elapsed + castTime : world.Events.Elapsed;
             movementCheckedCast = action.CompleteSourceCastAtBarEnd ? action : null;
             castOrigin = movementCheckedCast == null ? null : caster.ClientPosition;
             releasing = handle;
-            cast.NativeCast(id, ActionType.Action, action.Cast.OmenDelay, castTime, interruptible: action.Cast.Interruptible,
-                rotation: CastRotation(action, target, location), position: location, targetId: castTarget);
+            if (handle.Presented)
+                cast.NativeCast(id, ActionType.Action, action.Cast.OmenDelay, castTime, interruptible: action.Cast.Interruptible,
+                    rotation: CastRotation(action, target, location), position: location, targetId: castTarget);
         }
 
         // Resolve goes first: an instant action runs both inline, and the ActionEffect carries the hits.
@@ -145,7 +146,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         casting = null;
         if (releasing == handle) releasing = null;
         handle.Cancelled();
-        cast.Cancel(reason);
+        cast.Cancel(reason, handle.Presented);
     }
 
     // The server aims a cast on another character at it, whichever way the caster faces.
@@ -347,7 +348,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             });
         }
         if (ctx.ImpactStatuses.Count > 0)
-            Schedule(action.Timing.DamageDelay, () =>
+            Schedule(action.Timing.ConfirmStatusesOnRelease ? 0 : action.Timing.DamageDelay, () =>
             {
                 delivery.StatusImpactDue = true;
                 ApplyImpactStatuses(delivery);
@@ -387,7 +388,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                     else if (push.Speed > 0f)
                     {
                         var distance = who is ISimPartyMember ? push.Distance : world.NpcPushDistance(who.Position, push.From, push.Distance);
-                        who.Push(push.From, distance, distance / push.Speed);
+                        who.Push(push.From, distance, distance / push.Speed, action.KeepPracticeKnockback);
                     }
                 });
             }
@@ -412,12 +413,12 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 && world.Children.Contains(recipient.Actor) && world.Party.AllMembers().Contains(source.Actor);
             if (!recipient.IsCurrent || !(world.Party.AllMembers().Contains(recipient.Actor) || alliedRecipient)
                 || !delivery.ReleasedStatuses.Contains((recipient.Actor, application.StatusId))) continue;
-            var status = recipient.Actor.AddStatus(application.StatusId, application.Duration, 1, true,
+            var status = recipient.Actor.AddStatus(application.StatusId, application.Duration, application.Param, true,
                 source.Actor.GameObjectId, false, false, (action, source.Actor));
             recipient.Actor.FlushPendingStatuses();
             var valid = recipient.IsCurrent && source.IsCurrent && status is { IsActive: true, Slot: >= 0 }
                 && recipient.Proxy is ICombatStatusReadback readback && readback.ReadCombatStatuses() is { } native
-                && native.Any(entry => entry.StatusId == application.StatusId && entry.Param == 1
+                && native.Any(entry => entry.StatusId == application.StatusId && entry.Param == application.Param
                     && entry.SourceEntityId == source.EntityId && entry.RemainingTime > 0
                     && entry.RemainingTime <= application.Duration + .01f);
             if (valid && delivery.Context is { } context && source.Actor is SimEnemy { SpawnConfig.IsHostile: true })
@@ -430,7 +431,9 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                         break;
                     }
             }
-            if (!valid)
+            if (valid)
+                action.OnImpactStatusConfirmed?.Invoke(world, source.Actor, recipient.Actor, status!);
+            else
             {
                 status?.Despawn();
                 recipient.Actor.FlushPendingStatuses();

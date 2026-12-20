@@ -61,7 +61,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void ScholarSoilTimingTowerAndGigaflareCoverBothEndsOfTheTrain(int index)
     {
         StartLaterPhaseSource("SCH", "P7", PartyRole.ShieldHealer, numerical: true);
-        var cycle = new DragonsongP7State(game.World.Rng, _ => true).Cycles[index];
+        var cycle = new DragonsongP7State(game.World.Rng).Cycles[index];
         RefillScholarForSoil();
         SetP6Clock(cycle.AkhMornCastAt);
         Assert.That(DragonsongP7Scenario.TryPlanTowerSoil(game.World, () => boss), Is.False);

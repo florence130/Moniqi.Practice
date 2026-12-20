@@ -140,7 +140,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         {
             var actor = world.Party.Get(seat);
             byte job = actor is SimPartyNpc bot ? bot.ClassJob : actor?.Proxy?.ClassJob ?? 0;
-            rotations[(int)seat] = FruRecordedParty.RotationSeat(seat, job);
+            rotations[(int)seat] = FruRecordedParty.RotationSeat(world.Party.SwapJobSeat(seat), job);
             movedRotations |= Rotation(seat) != seat;
         }
         // When a recorded job takes its partner's seat, the substitute inherits the

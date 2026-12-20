@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.SimObjects;
 
@@ -10,6 +11,20 @@ internal sealed class ConfirmedStatusDamage(DamageEventContext context, uint act
     uint sequence, byte targetIndex, ActionActorSnapshot source, ActionActorSnapshot recipient, long revision)
 {
     private int lastTick = -1;
+
+    // Only an explicit handoff between consecutive blocks may keep an existing
+    // application. Its original release, source, recipient and ordinal survive.
+    internal bool ContinueInto(SimWorld world, SimStatus status)
+    {
+        var next = world.DamageContext;
+        if (next.RunEpoch != context.RunEpoch || next.Generation != context.Generation + 1 ||
+            status.DamageOrigin != this || !status.IsActive || status.Revision != revision ||
+            !source.IsCurrent || !recipient.IsCurrent || !world.Map.IsInInstance ||
+            !world.Children.Contains(source.Actor) || !world.Party.AllMembers().Contains(recipient.Actor) ||
+            !ReferenceEquals(recipient.Actor.FindStatus(status.StatusId, source.Actor.GameObjectId), status)) return false;
+        context = next;
+        return true;
+    }
 
     internal void ApplyTick(SimWorld world, SimStatus status, int ordinal, uint amount, DamageKind kind, string cause)
     {

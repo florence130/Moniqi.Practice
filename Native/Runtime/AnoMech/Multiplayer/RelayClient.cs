@@ -45,6 +45,12 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
     // ClientWebSocket's own handler follows redirects and resends every request header, the
     // peer secret and relay password included, to wherever a relay points it.
     private static readonly HttpMessageInvoker WebSocketHttp = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+    // An invitation names the host's own listener. An HTTP proxy may not be on that LAN
+    // and must not receive the room credential. Keep configured relays on their normal route.
+    private static readonly HttpMessageInvoker RoomHttp = new(new SocketsHttpHandler
+        { AllowAutoRedirect = false, UseCookies = false, UseProxy = false });
+    private HttpMessageInvoker Transport { get; init; } = WebSocketHttp;
+    internal static RelayClient ForRoom(string secret) => new(secret) { Transport = RoomHttp };
 
     // Replaced per fallback attempt: a ClientWebSocket can only ConnectAsync once.
     private ClientWebSocket socket = new();
@@ -216,7 +222,7 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
             {
                 using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
                 if (fallbackLeft) attempt.CancelAfter(FallbackAfter);
-                await socket.ConnectAsync(uri, WebSocketHttp, attempt.Token).ConfigureAwait(false);
+                await socket.ConnectAsync(uri, Transport, attempt.Token).ConfigureAwait(false);
                 DiagnosticLog.Info($"[RelayClient] Connected to {uri}.");
                 if (i > 0)
                 {

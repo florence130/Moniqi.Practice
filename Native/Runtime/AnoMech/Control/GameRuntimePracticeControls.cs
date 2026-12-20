@@ -19,6 +19,8 @@ public sealed partial class GameRuntimeControlAdapter
     internal DutyInfo? SelectedDuty() => duties.Active?.Describe();
     internal string SelectedPhase => duties.Active?.CurrentPhaseId ?? "";
     internal string EntryPreview(string duty) => entryPreview is { } entry && entry.Duty == duty ? entry.Phase : "";
+    internal bool NeedsDragonsongPracticeJob => game.Zone == DragonsongZone.Instance && !practiceJob.Active &&
+        combat is { HasActualDsrCapture: false };
 
     // Called on a framework tick. The panel shares the desktop adapter's admission
     // checks for job/phase changes, player control, briefings and limit break.

@@ -24,6 +24,13 @@ public sealed class DragonsongP7AndStageJumpTests
 
     private static GameData? sharedInstalledData;
 
+    private static FakeGame InstallWithDragonKing()
+    {
+        var fake = FakeGame.Install();
+        fake.BattleCharas.PreloadedActors.Add(BNpcBaseId.DragonKingThordan);
+        return fake;
+    }
+
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
@@ -39,20 +46,22 @@ public sealed class DragonsongP7AndStageJumpTests
         sharedInstalledData = null;
     }
 
-    private static void InstallSharedSheetIfAvailable()
+    private static void InstallRequiredActionSheet()
     {
-        if (sharedInstalledData != null)
-            DalamudServices.Install(nameof(Plugin.DataManager), new DragonsongSourcePlannedActionsTests.InstalledActionSheet(sharedInstalledData));
+        if (sharedInstalledData == null)
+            Assert.Ignore("Set MONIQI_INSTALLED_CN_SQPACK for the installed-CN action ranges and combat model integration tests.");
+        DalamudServices.Install(nameof(Plugin.DataManager), new DragonsongSourcePlannedActionsTests.InstalledActionSheet(sharedInstalledData));
     }
 
-        [TestCase(2026, 22u, false)]
-        [TestCase(2026, 27u, true)]
-        [TestCase(1079, 27u, true)]
-        [TestCase(17709675, 27u, true)]
-        public void P7AllThreeCyclesSurviveAkhMornsEdgeWithoutTankOrPartyDeaths(int seed, uint playerJob, bool realisticP6CarryOver)
+    [Category("InstalledClientIntegration")]
+    [TestCase(2026, 22u, false)]
+    [TestCase(2026, 27u, true)]
+    [TestCase(1079, 27u, true)]
+    [TestCase(17709675, 27u, true)]
+    public void P7AllThreeCyclesSurviveAkhMornsEdgeWithoutTankOrPartyDeaths(int seed, uint playerJob, bool realisticP6CarryOver)
     {
-        var fake = FakeGame.Install();
-        InstallSharedSheetIfAvailable();
+        var fake = InstallWithDragonKing();
+        InstallRequiredActionSheet();
         fake.BattleCharas.Player.ClassJob = (byte)playerJob;
         fake.BattleCharas.Player.Level = 90;
         fake.BattleCharas.Player.MaxHealth = fake.BattleCharas.Player.Health = playerJob == 27 ? 61688u : 68550u;
@@ -63,7 +72,8 @@ public sealed class DragonsongP7AndStageJumpTests
         try
         {
         using var game = new Game { GodMode = false };
-        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var trace = TraceLog.Create(() => game.Events.Elapsed);
+        DalamudServices.Install(nameof(Plugin.Log), trace);
         DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
         DalamudServices.Install(nameof(Plugin.Game), game);
 
@@ -197,6 +207,22 @@ public sealed class DragonsongP7AndStageJumpTests
         var deaths = new List<string>();
         var fails = new List<string>();
         var seenDead = new HashSet<SimCharacter>();
+        var swaps = new List<(float At, PartyRole Role)>();
+        var tankHits = new List<string>();
+        var previousHp = new[] { mainTank.Health, offTank.Health };
+        var tanks = new[] { mainTank, offTank };
+        var healerModels = (Dictionary<SimPartyNpc, CombatJobModelBridge>)typeof(ClientCombatRuntime)
+            .GetField("liveJobModels", Private)!.GetValue(runtime)!;
+        var regenHealer = (SimPartyNpc)game.World.Party.Get(PartyRole.RegenHealer)!;
+        var meteorResources = new List<string>();
+        string TankTrace()
+        {
+            var actions = runtime.RotationTrace.Where(e => e.Job is 19 or 21 && (e.ActionId == 7533 ||
+                e.At is >= 16 and <= 38 or >= 103 and <= 119 or >= 184 and <= 200)).Select(e => $"{e.At:F2} {e.Job} {e.Key}");
+            return $"Swaps {string.Join(", ", swaps)}. Tank plan {string.Join(", ", actions)}. " +
+                $"Tanks {string.Join(", ", tankHits)}. Meteors {string.Join(", ", meteorResources)}. " +
+                string.Join(" ", trace.Warnings.Where(s => s.Contains("Missed")));
+        }
         game.World.Failed += (reason, freeze) => fails.Add($"{game.World.Events.Elapsed:F2}s freeze={freeze}: {reason}");
 
         // Run past all three Exaflare / Trinity / Akh Morn's Edge (5, 6, 7 hits) / Gigaflare cycles up to 201s (before Morn Afah sacrifices at ~210.7s).
@@ -208,10 +234,23 @@ public sealed class DragonsongP7AndStageJumpTests
                 foreach (var member in game.World.Party.AllMembers())
                     if (member.Dead && seenDead.Add(member))
                         deaths.Add($"{(member as ISimPartyMember)?.Role} job={member.Proxy?.ClassJob} at={game.World.Events.Elapsed:F2}s");
+                if (game.Paused) return;
                 var now = (double)game.World.Events.Elapsed;
                 tickModels.Invoke(runtime, [now]);
                 periodic.Tick(now);
                 partyCombat.Update(game.World, ordinaryDecisions: true);
+                if (fight.Holder(thordan) is ISimPartyMember holder && (swaps.Count == 0 || swaps[^1].Role != holder.Role))
+                    swaps.Add(((float)now, holder.Role));
+                for (var i = 0; i < tanks.Length; i++)
+                {
+                    var tank = tanks[i];
+                    if (previousHp[i] != tank.Health && now is >= 30 and <= 38 or >= 106 and <= 119 or >= 189 and <= 201)
+                        tankHits.Add($"{now:F2} {tank.Role} {previousHp[i]}->{tank.Health} [{string.Join('/', tank.ActiveStatusSnapshot.Select(s => s.StatusId))}]");
+                    previousHp[i] = tank.Health;
+                }
+                if (now is >= 134 and <= 148 && meteorResources.Count <= (int)now - 134)
+                    meteorResources.Add($"{now:F2} SCH mp={healerModels[shieldHealer].Resource("MANA")} flow={healerModels[shieldHealer].Resource("AETHERFLOW")} " +
+                        $"WHM mp={healerModels[regenHealer].Resource("MANA")} lilies={healerModels[regenHealer].Resource("LILLIES")}");
             });
         }
 
@@ -222,9 +261,17 @@ public sealed class DragonsongP7AndStageJumpTests
                 .Select(i => $"{i.GetType().GetProperty("Time")?.GetValue(i):F2}s:{i.GetType().GetProperty("Description")?.GetValue(i)}");
             var heals = runtime.RotationTrace.Where(e => e.Job is 24 or 28).Select(e => $"{e.At:F1}s:{e.Job}:{e.Key}({e.ActionId})");
             var vitals = game.World.Party.AllMembers().Select(m => $"{(m as ISimPartyMember)?.Role}:{m.Health}/{m.MaxHealth}(dead={m.Dead})");
-            return $"P7 wiped early at {game.Events.Elapsed:F2}s; deaths=[{string.Join("; ", deaths)}]; issues=[{string.Join("; ", issues)}]; vitals=[{string.Join(", ", vitals)}]; heals=[{string.Join(", ", heals)}]";
+            return $"P7 wiped early at {game.Events.Elapsed:F2}s; deaths=[{string.Join("; ", deaths)}]; issues=[{string.Join("; ", issues)}]; vitals=[{string.Join(", ", vitals)}]; {TankTrace()} heals=[{string.Join(", ", heals)}]";
         });
-        Assert.That(deaths, Is.Empty, () => $"Deaths before 201s: [{string.Join("; ", deaths)}]");
+        Assert.That(deaths, Is.Empty, () => $"Deaths before 201s: [{string.Join("; ", deaths)}] {TankTrace()}");
+        Assert.That(models.Where(m => m.Faulted).Select(m => m.Failure), Is.Empty);
+        Assert.That(swaps.Select(x => x.Role), Is.EqualTo(Enumerable.Range(0, 8)
+            .Select(i => i % 2 == 0 ? PartyRole.MainTank : PartyRole.OffTank)), TankTrace);
+        Assert.That(runtime.RotationTrace.Count(e => e.Phase == "P7" && e.ActionId == 7533),
+            Is.EqualTo(7), TankTrace);
+        Assert.That(runtime.RotationTrace.Where(e => e.Actor == offTank.EntityId && e.Key == "SENTINEL")
+            .Select(e => e.At).FirstOrDefault(), Is.InRange(104d, 111d),
+            () => $"An active first-cycle Rampart must leave Sentinel for the second train. {TankTrace()}");
         Assert.That(fight.Progression?.Failed, Is.Not.True);
         Assert.That(game.World.Party.AllMembers().All(m => m.IsAlive()), Is.True, "All 8 party members must survive all three P7 cycles.");
         Assert.That(mainTank.LifeRevision, Is.EqualTo(mtLife), "Main tank must never die in Akh Morn's Edge.");
@@ -234,7 +281,9 @@ public sealed class DragonsongP7AndStageJumpTests
 
         var soilCount = runtime.RotationTrace.Count(e => e.Phase == "P7" && e.Actor == shieldHealer.EntityId && e.ActionId == 188);
         Assert.That(soilCount, Is.GreaterThanOrEqualTo(5),
-            "Scholar must preserve Aetherflow and place all 5 Sacred Soils across P7 Akh Morn's Edge (x3) and Gigaflare's Edge (x2).");
+            () => "Scholar must place five Sacred Soils for towers and Gigaflares. " +
+                string.Join(", ", runtime.RotationTrace.Where(e => e.Actor == shieldHealer.EntityId && e.ActionId is 188 or 166 or 167 or 189 or 3583 or 7434 or 3587)
+                    .Select(e => $"{e.At:F2} {e.Key}")) + " " + string.Join(" ", trace.Warnings.Where(s => s.Contains("HealerField"))));
         }
         finally
         {
@@ -242,11 +291,31 @@ public sealed class DragonsongP7AndStageJumpTests
         }
     }
 
-    [Test]
+    [Test, Category("InstalledClientIntegration")]
     public void P6ContinuousIntoP7SurvivesAllThreeAkhMornsEdgeCyclesWithoutDeaths()
+        => ExerciseContinuousDragons(startAtDescent: false, continueToKing: true);
+
+    [TestCase(17709675, null)]
+    [TestCase(2026, PartyRole.MeleeDpsB)]
+    [TestCase(1079, PartyRole.PhysRangedDps)]
+    [TestCase(20261220, PartyRole.CasterDps)]
+    [Category("InstalledClientIntegration")]
+    public void P6DescentThroughScriptedTwinKillKeepsVowsCooldownsAndAllEightPlayersIntoTheLastP7Tower(int seed, PartyRole? first)
+        => ExerciseContinuousDragons(startAtDescent: true, seed, first, continueToKing: true);
+
+    [TestCase(17709675, null)]
+    [TestCase(2026, PartyRole.MeleeDpsB)]
+    [TestCase(1079, PartyRole.PhysRangedDps)]
+    [TestCase(20261220, PartyRole.CasterDps)]
+    [Category("InstalledClientIntegration")]
+    public void P6FromDescentKeepsAllEightThroughBothBreathsWrothAndTheFourthVowPass(int seed, PartyRole? first)
+        => ExerciseContinuousDragons(startAtDescent: true, seed, first);
+
+    private static void ExerciseContinuousDragons(bool startAtDescent, int seed = 17709675, PartyRole? first = null,
+        bool continueToKing = false)
     {
-        var fake = FakeGame.Install();
-        InstallSharedSheetIfAvailable();
+        var fake = InstallWithDragonKing();
+        InstallRequiredActionSheet();
         fake.BattleCharas.Player.ClassJob = 27;
         fake.BattleCharas.Player.Level = 90;
         fake.BattleCharas.Player.MaxHealth = fake.BattleCharas.Player.Health = 61688;
@@ -267,8 +336,12 @@ public sealed class DragonsongP7AndStageJumpTests
             game.ZoneIn(DragonsongZone.Instance, SessionMode.Local);
             fake.Frame(.05f, game.Tick);
 
-            var run = new DragonsongRun([new DragonsongP6TouchdownScenario(), new DragonsongP7Scenario()]);
-            game.StartScenario(new(run, new LocalPartyProvider(), 0, 0, 17709675));
+            var opening = new DragonsongP6WyrmsbreathScenario();
+            if (first != null) ((DragonsongP6StateOverrides)opening.SettingsOverrides).VowFirst = first;
+            var run = startAtDescent
+                ? new DragonsongRun([opening, new DragonsongP6WrothFlamesScenario(), new DragonsongP6TouchdownScenario(), new DragonsongP7Scenario()])
+                : new DragonsongRun([new DragonsongP6TouchdownScenario(), new DragonsongP7Scenario()]);
+            game.StartScenario(new(run, new LocalPartyProvider(), 0, 0, seed));
             fake.Frame(.05f, game.Tick);
 
             var fight = DragonsongFight.Of(game.World)!;
@@ -336,18 +409,109 @@ public sealed class DragonsongP7AndStageJumpTests
             var seenDead = new HashSet<SimCharacter>();
             float? p7EnteredAt = null;
             var twinKillApplied = false;
+            var recipients = new List<PartyRole>();
+            var incoming = new List<string>();
+            var tankHits = new Queue<string>();
+            var firstTowerIntervention = false;
+            var firstTowerAquaveil = false;
+            var firstTowerWarriorVeil = false;
+            var firstTowerOath = new List<string>();
+            var thirdCycleRampart = new Dictionary<uint, (SimStatus Status, long Revision)>();
+            var trinityBaits = new List<PartyRole>();
+            float? beforeFirstImpact = null, afterFirstImpact = null;
+            var snapshots = new Queue<string>();
+            var balance = new List<string>();
+            var nextSnapshot = 0f;
+            float? firstDeath = null;
+            game.World.EnemyDamageConfirmed += hits =>
+            {
+                foreach (var hit in hits)
+                {
+                    if (startAtDescent || fight.Phase == "P7" && ActionId.GigaflaresEdgeAoe.Contains(hit.ActionId))
+                        incoming.Add($"{fight.LogTime(game.World):F2} {hit.ActionId} {(hit.Target.Actor as ISimPartyMember)?.Role} {hit.HealthBefore}->{hit.HealthAfter}");
+                    if (fight.Phase == "P7" && hit.ActionId == ActionId.TrinityBoth && hit.Target.Actor is ISimPartyMember bait)
+                        trinityBaits.Add(bait.Role);
+                    if (fight.Phase != "P7" || hit.Target.Actor is not ISimPartyMember { Role: PartyRole.MainTank or PartyRole.OffTank } seat) continue;
+                    if (seat.Role == PartyRole.MainTank && hit.ActionId == ActionId.AkhMornsEdgeTankTowerRest &&
+                        fight.LogTime(game.World) < 38f && game.World.Party.Get(PartyRole.OffTank) is { } offTank &&
+                        hit.Target.Actor.FindStatus(1174, offTank.GameObjectId) is { IsActive: true })
+                        firstTowerIntervention = true;
+                    if (hit.ActionId == ActionId.AkhMornsEdgeTankTowerRest &&
+                        fight.LogTime(game.World) is > 37f and < 38f && game.World.Party.Get(PartyRole.RegenHealer) is { } healer &&
+                        hit.Target.Actor.FindStatus(2708, healer.GameObjectId) is { IsActive: true })
+                    {
+                        if (seat.Role == PartyRole.OffTank) firstTowerAquaveil = true;
+                        if (seat.Role == PartyRole.MainTank) firstTowerWarriorVeil = true;
+                    }
+                    if (seat.Role == PartyRole.OffTank && fight.LogTime(game.World) is { } at &&
+                        (hit.ActionId == ActionId.TrinityLight && at is > 181 and < 183 ||
+                         hit.ActionId == ActionId.AkhMornsEdgeTankTowerRest && at is > 198 and < 199) &&
+                        hit.Target.Actor.FindStatus(1191, hit.Target.Actor.GameObjectId) is { IsActive: true } rampart)
+                        thirdCycleRampart[hit.ActionId] = (rampart, rampart.Revision);
+                    var active = string.Join(",", hit.Target.Actor.ActiveStatusSnapshot.Select(s => $"{s.StatusId}:{s.RemainingTime:F1}"));
+                    tankHits.Enqueue($"{fight.LogTime(game.World):F2} {hit.ActionId} {seat.Role} {hit.HealthBefore}->{hit.HealthAfter} [{active}]");
+                    if (tankHits.Count > 20) tankHits.Dequeue();
+                }
+            };
 
-            while (!game.Paused && (p7EnteredAt == null || game.Events.Elapsed - p7EnteredAt.Value < 201f))
+            while (!game.Paused && (p7EnteredAt == null || game.Events.Elapsed - p7EnteredAt.Value < 210f))
             {
                 if (game.Events.Elapsed > 520f) break;
+                if (!continueToKing && (fight.Phase != "P6" || fight.LogTime(game.World) >= 164f)) break;
                 fake.Frame(.05f, dt =>
                 {
                     game.Tick(dt);
+                    if (startAtDescent && fight.Phase == "P6")
+                    {
+                        if (firstDeath == null && fight.LogTime(game.World) is { } clock && clock >= nextSnapshot)
+                        {
+                            nextSnapshot = clock + .24f;
+                            var members = game.World.Party.AllMembers().ToArray();
+                            if (clock is >= 33f and <= 107f &&
+                                (balance.Count == 0 || clock % 2 < .25f || clock is >= 105f and < 106.1f))
+                            {
+                                var dragons = game.World.Children.OfType<SimEnemy>().Where(e => e.IsActive &&
+                                    e.BNpcBaseId is BNpcBaseId.NidhoggP6 or BNpcBaseId.HraesvelgrP6).ToArray();
+                                if (dragons.Length == 2)
+                                {
+                                    double Pct(uint id) => dragons.Single(e => e.BNpcBaseId == id).Health * 100.0 /
+                                        dragons.Single(e => e.BNpcBaseId == id).MaxHealth;
+                                    balance.Add($"{clock:F2}:{Pct(BNpcBaseId.NidhoggP6) - Pct(BNpcBaseId.HraesvelgrP6):F2}");
+                                }
+                            }
+                            var holder = members.FirstOrDefault(m => DragonsongP6Vows.VowOn(m) != null);
+                            var nearby = holder == null ? "-" : string.Join("/", members.Where(m => m != holder &&
+                                Vector3.Distance(holder.Position, m.Position) <= 5f).Select(m => (m as ISimPartyMember)?.Role));
+                            var seats = members.Where(m => m == holder || m is ISimPartyMember { Role: PartyRole.MainTank or PartyRole.OffTank }
+                                || clock is >= 121f and <= 128f && m is ISimPartyMember { Role: PartyRole.MeleeDpsA or PartyRole.MeleeDpsB });
+                            snapshots.Enqueue($"{clock:F2} vow={DragonsongP6Vows.VowOn(holder ?? game.Player!)?.RemainingTime:F2} in={nearby} dark={opening.CurrentState.Vows.DarkEnraged} " +
+                                string.Join(" ", seats.Select(m => $"{(m as ISimPartyMember)?.Role}@{m.Position.X:F1},{m.Position.Z:F1}={m.Health}+{m.ConfirmedShieldHp}")));
+                            if (snapshots.Count > 38) snapshots.Dequeue();
+                        }
+                        foreach (var member in game.World.Party.AllMembers())
+                            if (member is ISimPartyMember seat && DragonsongP6Vows.VowOn(member) != null &&
+                                (recipients.Count == 0 || recipients[^1] != seat.Role))
+                                recipients.Add(seat.Role);
+                    }
                     if (fight.Phase == "P7" && p7EnteredAt == null)
                         p7EnteredAt = game.Events.Elapsed;
-                    // Once P6 reaches Revenge of the Horde (post-Cauterize & Touchdown, ~157s), finish the twins if player SMN wasn't auto-pressing DPS
-                    // so the real P6->P7 interlude (Shockwave + Alternative End) and P7 carry-over execute identically to a live kill.
-                    if (!twinKillApplied && fight.Phase == "P6" && fight.LogTime(game.World) >= 161f)
+                    if (fight.Phase == "P7" && fight.LogTime(game.World) is { } kingClock)
+                    {
+                        if (kingClock is >= 29.9f and < 33.5f && game.World.Party.Get(PartyRole.OffTank) is { } paladin &&
+                            models.FirstOrDefault(m => m.SourceActor.GameObjectId == paladin.GameObjectId.Id) is { } paladinModel)
+                        {
+                            var sheltron = paladin.FindStatus(2674, paladin.GameObjectId) != null;
+                            var gauge = $"{paladinModel.Resource("OATH_GAUGE")}/{sheltron}";
+                            if (firstTowerOath.Count == 0 || !firstTowerOath[^1].EndsWith(":" + gauge))
+                                firstTowerOath.Add($"{kingClock:F2}:{gauge}");
+                        }
+                        var forecast = fight.TrinityTankImpactAt - game.World.Events.Elapsed + kingClock;
+                        if (kingClock is >= 18.80f and < 18.90f) beforeFirstImpact = forecast;
+                        if (kingClock is >= 19.80f and < 19.90f) afterFirstImpact = forecast;
+                    }
+                    // The fake host has no manual player rotation. Finish both dragons after
+                    // Touchdown and keep the same world, statuses and job recasts for P7.
+                    if (continueToKing && !twinKillApplied && fight.Phase == "P6" && fight.LogTime(game.World) >= 161f)
                     {
                         var dragons = game.World.Children.OfType<SimEnemy>()
                             .Where(e => e.IsActive && e.IsAlive() && e.BNpcBaseId is BNpcBaseId.NidhoggP6 or BNpcBaseId.HraesvelgrP6)
@@ -361,7 +525,11 @@ public sealed class DragonsongP7AndStageJumpTests
                     }
                     foreach (var member in game.World.Party.AllMembers())
                         if (member.Dead && seenDead.Add(member))
+                        {
+                            firstDeath ??= game.World.Events.Elapsed;
                             deaths.Add($"{fight.Phase} {(member as ISimPartyMember)?.Role} job={member.Proxy?.ClassJob} at={game.World.Events.Elapsed:F2}s(log={fight.LogTime(game.World):F1}s)");
+                        }
+                    if (game.Paused) return;
                     var now = (double)game.World.Events.Elapsed;
                     tickModels.Invoke(runtime, [now]);
                     periodic.Tick(now);
@@ -369,17 +537,68 @@ public sealed class DragonsongP7AndStageJumpTests
                 });
             }
 
-            Assert.That(p7EnteredAt, Is.Not.Null, "Continuous run must transition from P6 through the interlude into P7.");
+            if (startAtDescent)
+            {
+                string Diagnostic() =>
+                    $"phase={fight.Phase}, time={fight.LogTime(game.World):F2}, paused={game.Paused}, deaths=[{string.Join(", ", deaths)}], oath=[{string.Join(", ", firstTowerOath)}], " +
+                    $"vows=[{string.Join(", ", recipients)}], recent damage=[{string.Join(" | ", incoming.TakeLast(24))}], " +
+                    $"support=[{string.Join(", ", runtime.RotationTrace.Where(e => e.Job is 19 or 21 or 24 or 28 && e.At > (firstDeath ?? game.World.Events.Elapsed) - 32f).Select(e => $"{e.At - (p7EnteredAt ?? 0f):F1}:{e.Job}:{e.Key}"))}]\n" +
+                    string.Join("\n", tankHits) + "\n" +
+                    $"Nidhogg minus Hraesvelgr (pp)=[{string.Join(", ", balance)}]\n" + string.Join("\n", snapshots);
+                Assert.That(deaths, Is.Empty, Diagnostic);
+                Assert.That(game.Paused, Is.False, Diagnostic);
+                if (!continueToKing) Assert.That(fight.LogTime(game.World), Is.GreaterThanOrEqualTo(164f), Diagnostic);
+                Assert.That(recipients.First(), Is.EqualTo(first ?? PartyRole.MeleeDpsA), Diagnostic);
+                Assert.That(recipients, Is.EqualTo(opening.CurrentState.VowChain), Diagnostic);
+                Assert.That(opening.CurrentState.Vows.DarkEnraged || opening.CurrentState.Vows.LightEnraged, Is.False);
+                Assert.That(models.Where(m => m.Faulted).Select(m => m.Failure), Is.Empty);
+                if (!continueToKing) return;
+                if (seed == 2026)
+                {
+                    Assert.That(firstTowerWarriorVeil, Is.True, Diagnostic);
+                    Assert.That(firstTowerIntervention, Is.False, "The Paladin has only 75 Oath before Holy Sheltron on this run.");
+                    Assert.That(thirdCycleRampart.Keys, Is.EquivalentTo(new[] { ActionId.TrinityLight, ActionId.AkhMornsEdgeTankTowerRest }), Diagnostic);
+                    Assert.That(thirdCycleRampart.Values.Distinct().Count(), Is.EqualTo(1),
+                        "The same Rampart must protect the second light sword and the seventh rear tower on the recorded low-HP run.");
+                }
+                if (seed == 17709675)
+                {
+                    Assert.That(firstTowerIntervention, Is.True, "Paladin must cover the Warrior during the repeated first-tower hits.");
+                    Assert.That(firstTowerAquaveil, Is.True, "Aquaveil must protect the Paladin through the fifth hit.");
+                    Assert.That(runtime.RotationTrace.Any(e => e.Phase == "P7" && e.Job == 19 && e.ActionId == 7382), Is.True);
+                }
+            }
+
+            Assert.That(p7EnteredAt, Is.Not.Null, () =>
+            {
+                var issuesField = typeof(ScenarioSession).GetField("issues", Private)!;
+                var issues = ((IEnumerable)issuesField.GetValue(game.LastRun)!).Cast<object>()
+                    .Select(i => $"{i.GetType().GetProperty("Time")?.GetValue(i):F2}s:{i.GetType().GetProperty("Description")?.GetValue(i)}");
+                var modelFailures = models.Where(m => m.Faulted).Select(m => m.Failure ?? "<no failure>");
+                return $"Continuous run must transition from P6 through the interlude into P7. paused={game.Paused}; phase={fight.Phase}; elapsed={game.Events.Elapsed:F2}; issues=[{string.Join("; ", issues)}]; deaths=[{string.Join("; ", deaths)}]; faulted={models.Count(m => m.Faulted)}; modelFailures=[{string.Join(" | ", modelFailures)}]";
+            });
             Assert.That(game.Paused, Is.False, () =>
             {
                 var issuesField = typeof(ScenarioSession).GetField("issues", Private)!;
                 var issues = ((IEnumerable)issuesField.GetValue(game.LastRun)!).Cast<object>()
                     .Select(i => $"{i.GetType().GetProperty("Time")?.GetValue(i):F2}s:{i.GetType().GetProperty("Description")?.GetValue(i)}");
                 var p7Heals = runtime.RotationTrace.Where(e => e.Phase == "P7" && e.Job is 24 or 28).Select(e => $"{e.At - p7EnteredAt!.Value:F1}s:{e.Job}:{e.Key}({e.ActionId})");
-                return $"Continuous P6->P7 run wiped at {game.Events.Elapsed:F2}s (hasPlan90={fight.HasFinalRaidPlan90}, faulted={models.Count(m => m.Faulted)}); deaths=[{string.Join("; ", deaths)}]; issues=[{string.Join("; ", issues)}]; p7Heals=[{string.Join(", ", p7Heals)}]";
+                var p7TankActions = runtime.RotationTrace.Where(e => e.Phase == "P7" && e.Job is 19 or 21)
+                    .Select(e => $"{e.At - p7EnteredAt!.Value:F1}s:{e.Job}:{e.Key}({e.ActionId})");
+                var p7Vitals = game.World.Party.AllMembers().Select(m =>
+                    $"{(m as ISimPartyMember)?.Role}:{m.Proxy?.ClassJob}:{m.Health}/{m.MaxHealth}:shield={m.ConfirmedShieldHp}:dead={m.Dead}:statuses={string.Join(",", m.ActiveStatusSnapshot.Select(s => $"{s.StatusId}:{s.RemainingTime:F1}"))}");
+                return $"Continuous P6->P7 run wiped at {game.Events.Elapsed:F2}s (hasPlan90={fight.HasFinalRaidPlan90}, faulted={models.Count(m => m.Faulted)}); deaths=[{string.Join("; ", deaths)}]; issues=[{string.Join("; ", issues)}]; recent flares=[{string.Join(" | ", incoming.TakeLast(24))}]; p7Heals=[{string.Join(", ", p7Heals)}]; p7TankActions=[{string.Join(", ", p7TankActions)}]; p7Vitals=[{string.Join(" | ", p7Vitals)}]";
             });
             Assert.That(deaths, Is.Empty, () => $"Continuous P6->P7 deaths: [{string.Join("; ", deaths)}]");
-            Assert.That(game.Events.Elapsed - p7EnteredAt!.Value, Is.GreaterThanOrEqualTo(201f));
+            Assert.That(models.Where(m => m.Faulted).Select(m => m.Failure), Is.Empty);
+            Assert.That(runtime.RotationTrace.Count(e => e.Phase == "P7" && e.ActionId == 7533), Is.EqualTo(7));
+            Assert.That(game.Events.Elapsed - p7EnteredAt!.Value, Is.GreaterThanOrEqualTo(210f));
+            Assert.That(beforeFirstImpact, Is.EqualTo(19.34f).Within(.1f), "The second sword must not overwrite the first forecast.");
+            Assert.That(afterFirstImpact, Is.EqualTo(23.36f).Within(.1f), "Refresh the tank forecast once the first sword has landed.");
+            PartyRole[] order = [PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps,
+                PartyRole.CasterDps, PartyRole.RegenHealer, PartyRole.ShieldHealer];
+            Assert.That(trinityBaits, Is.EqualTo(Enumerable.Range(0, 16).Select(i => order[i % order.Length])),
+                "Each of the eight pairs must land on the planned proximity bait, including the last pair before enrage.");
             Assert.That(game.World.Party.AllMembers().All(m => m.IsAlive()), Is.True);
         }
         finally
@@ -388,11 +607,11 @@ public sealed class DragonsongP7AndStageJumpTests
         }
     }
 
-    [Test]
+    [Test, Category("InstalledClientIntegration")]
     public void AkhMornTankRecoveryUsesBenedictionAndPreservesReservedScholarSoilStack()
     {
-        var fake = FakeGame.Install();
-        InstallSharedSheetIfAvailable();
+        var fake = InstallWithDragonKing();
+        InstallRequiredActionSheet();
         fake.BattleCharas.Player.ClassJob = 22;
         fake.BattleCharas.Player.Level = 90;
 
@@ -510,6 +729,60 @@ public sealed class DragonsongP7AndStageJumpTests
             whm.Casting.Cancel(CastCancelReason.Interrupted);
         }
 
+        // A late Holmgang still covers the last repeat. The raw 1 HP must not
+        // turn a single exposed tank into a group-heal request or steal Benediction.
+        fight.AkhMornTankWindow = (0f, game.World.Events.Elapsed + 2f);
+        mtNative.Health = 1;
+        otNative.Health = ot.MaxHealth / 4;
+        mt.AddStatus(409, 2.5f);
+        try
+        {
+            foreach (var (healer, preset) in new[] { (whm, whmPreset), (sch, schPreset) })
+            {
+                object?[] args = [healer, preset!, null];
+                Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!, Is.True);
+                var plan = (DsrNpcSupportPlan)args[2]!;
+                Assert.That(plan.Target, Is.SameAs(ot));
+                if (healer == whm) Assert.That(plan.Cast.ActionId, Is.EqualTo(140u));
+            }
+        }
+        finally
+        {
+            mt.RemoveStatus(409);
+            fight.AkhMornTankWindow = (0f, 40f);
+        }
+
+        // After Flames the healers are moving, the off-tank is exposed and
+        // the last Aetherflow must still be available for the next field.
+        mtNative.Health = mt.MaxHealth;
+        otNative.Health = ot.MaxHealth * 3 / 5;
+        sch.MoveTo(sch.Position + Vector3.UnitX * 4);
+        fight.AkhMornTankWindow = (0, game.World.Events.Elapsed + 6.3f);
+        var nextFlare = fight.SecondGigaflareAt;
+        fight.SecondGigaflareAt = 138.42f;
+        try
+        {
+            foreach (var expected in new[] { 16542u, 7434u })
+            {
+                object?[] args = [sch, schPreset!, null];
+                Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!, Is.True);
+                var plan = (DsrNpcSupportPlan)args[2]!;
+                Assert.That(plan.Cast.ActionId, Is.EqualTo(expected));
+                Assert.That(plan.Target, Is.SameAs(expected == 16542u ? sch : ot));
+                Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("BeginModel", Private)!.Invoke(runtime, [sch, plan.Cast])!, Is.True);
+                Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel", Private)!.Invoke(runtime, [sch, plan.Target, plan.Cast])!, Is.True);
+                schModel.Advance(1.1);
+                sch.StopMoving();
+                Assert.That(schModel.Resource("AETHERFLOW"), Is.EqualTo(1));
+            }
+            Assert.That(ot.FindStatus(1220, sch.GameObjectId), Is.Not.Null);
+        }
+        finally
+        {
+            fight.SecondGigaflareAt = nextFlare;
+            sch.StopMoving();
+        }
+
         // 4. Temporary MaxHP buffs (Warrior Thrill of Battle +20%, Scholar Protraction +10%) must NOT inflate IDutyNumbers.HpScale incoming enemy damage.
         mtNative.Health = mtNative.MaxHealth;
         var baseHp = mt.MaxHealth;
@@ -530,8 +803,7 @@ public sealed class DragonsongP7AndStageJumpTests
     [TestCase(true)]
     public void StageJumpResetsPlayerAiDecisionClockQueuesAndRestoresPlayerVitals(bool wipeBeforeJump)
     {
-        var fake = FakeGame.Install();
-        InstallSharedSheetIfAvailable();
+        var fake = InstallWithDragonKing();
         fake.BattleCharas.Player.ClassJob = 27;
         fake.BattleCharas.Player.Level = 90;
         const uint originalMaxHp = 53183;
@@ -626,11 +898,11 @@ public sealed class DragonsongP7AndStageJumpTests
         }
     }
 
-    [Test]
+    [Test, Category("InstalledClientIntegration")]
     public void UnreadyOutOfOrderSummonerPressIsDeclinedWithoutLatchingPlayerModelFailure()
     {
-        var fake = FakeGame.Install();
-        InstallSharedSheetIfAvailable();
+        var fake = InstallWithDragonKing();
+        InstallRequiredActionSheet();
         fake.BattleCharas.Player.ClassJob = 27;
         fake.BattleCharas.Player.Level = 90;
         fake.BattleCharas.Player.MaxMana = fake.BattleCharas.Player.Mana = 10000;

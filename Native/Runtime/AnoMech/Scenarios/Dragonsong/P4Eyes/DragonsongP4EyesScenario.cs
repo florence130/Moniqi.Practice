@@ -76,7 +76,7 @@ public sealed class DragonsongP4EyesScenario : IScenario
         resentment = new(world, () => estinien, ActionId.Resentment);
         souls = new(world);
         resources = new(world, () => leftEye, () => rightEye);
-        state = new DragonsongP4EyesState(world.Rng, settingsWindow.Overrides);
+        state = new DragonsongP4EyesState(world.Rng, settingsWindow.Overrides, DragonsongTargets.For(world));
         orbs.Clear(); red.Clear(); drakes.Clear(); eyeTethers.Clear();
         estinien = null;
         colorsUp = yellowReady = blueReady = false;
@@ -306,7 +306,13 @@ public sealed class DragonsongP4EyesScenario : IScenario
         if (reds.Count == 0) return;
         var (a, b) = state.DivePicks[wave];
         var d = 0;
-        foreach (var target in new[] { reds[a % reds.Count], reds[b % reds.Count] }.Distinct())
+        var picks = new[] { reds[a % reds.Count], reds[b % reds.Count] }.Distinct();
+        if (DragonsongTargets.For(world) is { } targets && targets.Has("p4.dive1"))
+        {
+            var wanted = targets.Roles($"p4.dive{wave + 1}");
+            picks = reds.Where(m => RoleOf(m) is { } role && wanted.Contains(role)).Concat(picks).Concat(reds).Distinct().Take(2);
+        }
+        foreach (var target in picks)
         {
             if (RoleOf(target) is { } role) state.Dived[wave].Add(role);
             var caster = d < drakes.Count ? drakes[d++] : helpers.At(DragonsongHelpers.Flat(target.Position));

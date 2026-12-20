@@ -87,6 +87,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     private FakeGame fake = null!;
     private Game game = null!;
     private GameData? installed;
+    private bool sheetInstalled;
     private object? originalManager;
     private ClientCombatRuntime runtime = null!;
     private EmbeddedJobEngine engine = null!;
@@ -121,13 +122,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Resource("LITURGY_OF_THE_BELL"), Is.EqualTo(5));
     }
 
-    private void Start(string job, uint mana = 10000, bool enemyArea = false, bool resistance = false, IScenario? scenarioOverride = null, PartyRole sourceRole = PartyRole.MainTank, bool numericalBarriers = false)
+    private void Start(string job, uint mana = 10000, bool enemyArea = false, bool resistance = false, IScenario? scenarioOverride = null,
+        PartyRole sourceRole = PartyRole.MainTank, bool numericalBarriers = false, byte? playerJob = null)
     {
         var sqpack = Environment.GetEnvironmentVariable("MONIQI_INSTALLED_CN_SQPACK");
         if (string.IsNullOrWhiteSpace(sqpack) || !Directory.Exists(sqpack))
             Assert.Ignore("Set MONIQI_INSTALLED_CN_SQPACK for the installed-CN Action-sheet/model integration tests.");
         fake = FakeGame.Install();
-        fake.BattleCharas.Player.ClassJob = 22;
+        fake.BattleCharas.Player.ClassJob = playerJob ?? 22;
         game = new Game { GodMode = true };
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
@@ -135,11 +137,15 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var probe = new DragonsongPlannedActionsTests.Probe(DragonsongZone.Thordan);
         game.ZoneIn(probe.Phase.Zone, SessionMode.Local);
         fake.Frame(.05f, game.Tick);
-        var localParty = new LocalPartyProvider { RoleOverride = sourceRole == PartyRole.MeleeDpsA ? PartyRole.MeleeDpsB : PartyRole.MeleeDpsA };
+        var localParty = new LocalPartyProvider
+        {
+            RoleOverride = playerJob.HasValue ? PartyPresets.SkipRoleForJob(playerJob.Value) :
+                sourceRole == PartyRole.MeleeDpsA ? PartyRole.MeleeDpsB : PartyRole.MeleeDpsA,
+        };
         game.StartScenario(new(scenarioOverride ?? probe, localParty, null, 0, 7));
         fake.Frame(.05f, game.Tick);
         var id = CombatJobCatalog.Jobs.Single(j => j.Key == job).JobId;
-        var roster = localParty.Roster(22).ToArray();
+        var roster = localParty.Roster(fake.BattleCharas.Player.ClassJob).ToArray();
         roster[(int)sourceRole] = new BotSlot(AllJobPartyPresets.All.First(p => p.Member.ClassJob == id).Member);
         game.World.SeatParty(roster);
         fake.Frame(.05f, game.Tick);
@@ -160,9 +166,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         actor = token!;
         runtime = new(game);
         typeof(ClientCombatRuntime).GetField("transport", Private)!.SetValue(runtime, owned);
-        installed = new(sqpack!, new LuminaOptions { DefaultExcelLanguage = Language.ChineseSimplified });
-        originalManager = typeof(Plugin).GetProperty(nameof(Plugin.DataManager), BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
-        DalamudServices.Install(nameof(Plugin.DataManager), new InstalledActionSheet(installed));
+        InstallActionSheet(sqpack!);
         engine = new();
         var data = CombatJobNativeData.LoadEmbedded();
         NpcCombatPresets.TryGet(id, out var preset);
@@ -354,6 +358,24 @@ public sealed partial class DragonsongSourcePlannedActionsTests
 
     private Dictionary<SimPartyNpc, CombatJobModelBridge> Models()
         => (Dictionary<SimPartyNpc, CombatJobModelBridge>)typeof(ClientCombatRuntime).GetField("liveJobModels", Private)!.GetValue(runtime)!;
+
+    // Share only the read-only CN sheets. Each case still registers and restores
+    // its own data manager and owns its world, party, engine and combat models.
+    private void InstallActionSheet(string sqpack)
+    {
+        installed ??= new(sqpack, new LuminaOptions { DefaultExcelLanguage = Language.ChineseSimplified });
+        originalManager = typeof(Plugin).GetProperty(nameof(Plugin.DataManager), BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
+        DalamudServices.Install(nameof(Plugin.DataManager), new InstalledActionSheet(installed));
+        sheetInstalled = true;
+    }
+
+    [OneTimeTearDown]
+    public void DisposeActionSheet()
+    {
+        installed?.Dispose();
+        installed = null;
+    }
+
     [TearDown]
     public void Stop()
     {
@@ -361,10 +383,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         if (runtime != null) { Models().Clear(); runtime.Dispose(); }
         engine?.Dispose();
         game?.Dispose();
-        if (installed != null)
+        if (sheetInstalled)
         {
             typeof(Plugin).GetProperty(nameof(Plugin.DataManager), BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, originalManager);
-            installed.Dispose();
+            sheetInstalled = false;
         }
     }
     private void Step(double seconds)
@@ -811,8 +833,17 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [Test]
     public void AnObservedRaidwideTriggersRecoveryBeforeTheOrdinaryLowHpThreshold()
     {
-        Start("WHM");
+        Start("WHM", sourceRole: PartyRole.RegenHealer);
         game.World.Numbers = DragonsongNumbers.For("P4.5");
+        // Isolate injury-driven recovery from discretionary Rapture for Blood Lily.
+        for (var spent = 0; bridge.Resource("LILLIES") > 0 && spent < 4; spent++)
+        {
+            var input = $"earlier-solace-{spent}";
+            Assert.That(bridge.Press("AFFLATUS_SOLACE", input, [actor], true, true), Is.True);
+            Assert.That(bridge.CompleteInput(input), Is.True);
+            Step(2.6);
+        }
+        Assert.That(bridge.Resource("LILLIES"), Is.Zero);
         Assert.That(bridge.Press("PRESENCE_OF_MIND", "haste", [actor], true, true), Is.True);
         Assert.That(bridge.CompleteInput("haste"), Is.True);
         Step(1);
@@ -825,8 +856,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             plan = (DsrNpcSupportPlan?)args[2];
             return accepted;
         }
-        Assert.That(Prepare(out _), Is.False);
+        Assert.That(Prepare(out var early), Is.False, () => $"Unexpected action {early?.Cast.ActionId} on {early?.Target.EntityId}");
         boss.Casting.NativeCast(25316, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0, 6f, false);
+        boss.Casting.BeginActionExecution(Guid.NewGuid());
+        Assert.That(P6Fight.ObservesRaidwide(game.World, 8), Is.True);
         Assert.That(Prepare(out var recovery), Is.True);
         Assert.That(recovery!.Target, Is.SameAs(recipient));
         var before = recipient.Health;
@@ -871,13 +904,25 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(resolver.TryPrepareRequiredAction(game.World, source, preset!, new(7432, stale, "stale"), out _), Is.False);
     }
 
+    private void CancelBeforeRelease(DragonsongFight.Move move)
+    {
+        // Queue runs the combat update and releases an instant inline. Stop
+        // between admission and confirmation to exercise an actual reservation.
+        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
+        var intent = DragonsongFight.Intent(source, move, boss, null)!;
+        Assert.That(resolver.TryPrepareRequiredAction(game.World, source, preset!, intent, out var cast), Is.True);
+        Assert.That(resolver.BeginPrepared(game.World, source, preset!, cast!), Is.True);
+        source.AiEnabled = false;
+        resolver.CancelPrepared(source, cast!);
+        Assert.That(resolver.ResolveSupportPrepared(game.World, source, intent.Target, preset!, Guid.NewGuid(), cast!), Is.False);
+        Step(1.5);
+    }
+
     [Test]
     public void CancelledReservationDoesNotSpendTheSourceCooldownOrGenerateAStatus()
     {
         Start("WAR");
-        Queue(DragonsongFight.Move.Rampart);
-        source.AiEnabled = false;
-        Step(1.5);
+        CancelBeforeRelease(DragonsongFight.Move.Rampart);
         Assert.That(resolver.Released, Is.Zero);
         Assert.That(bridge.Actions().Single(a => a.ActionId == 7531).Ready, Is.True);
         Assert.That(source.ActiveStatusSnapshot.Any(s => s.StatusId == 1191), Is.False);
@@ -974,13 +1019,26 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void CancelledReprisalReservationDoesNotSpendItsActualCooldown()
     {
         Start("WAR", enemyArea: true);
-        Queue(DragonsongFight.Move.Reprisal);
-        source.AiEnabled = false;
-        Step(1.5);
+        CancelBeforeRelease(DragonsongFight.Move.Reprisal);
         Assert.That(resolver.Released, Is.Zero);
         Assert.That(bridge.Actions().Single(a => a.ActionId == 7535).Ready, Is.True);
         Assert.That(bridge.EnemyAreaMitigationReleases, Is.Empty);
         Assert.That(boss.FindStatus(1193, source.GameObjectId), Is.Null);
+    }
+
+    [TestCase(DragonsongFight.Move.Rampart, 7531u, (ushort)1191)]
+    [TestCase(DragonsongFight.Move.Reprisal, 7535u, (ushort)1193)]
+    public void StoppingAiAfterAnInstantReleaseCannotRefundIt(DragonsongFight.Move move, uint action, ushort status)
+    {
+        Start("WAR", enemyArea: true);
+        Queue(move);
+        Assert.That(resolver.Released, Is.EqualTo(1));
+        source.AiEnabled = false;
+        Step(1.5);
+        Assert.That(bridge.Actions(action).Single(a => a.ActionId == action).Ready, Is.False);
+        SimCharacter recipientOfMove = move == DragonsongFight.Move.Rampart ? source : boss;
+        Assert.That(recipientOfMove.FindStatus(status, source.GameObjectId), Is.Not.Null);
+        Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == action), Is.EqualTo(1));
     }
 
     [Test]

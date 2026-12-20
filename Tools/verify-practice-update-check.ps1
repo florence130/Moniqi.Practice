@@ -23,17 +23,29 @@ $probe = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobj
 $game = Join-Path $work 'ffxiv_dx11.exe'; [IO.File]::WriteAllText($game, 'Version check fixture. This file is never executed.')
 $ver = Join-Path $work 'ffxivgame.ver'; [IO.File]::WriteAllText($ver, $embedded.gameVersion)
 $fileName = $embedded.gameVersion + '.json'
-$published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($published.tataruHelperRelease) {
-    $feedText = [IO.File]::ReadAllText((Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName))
-    $parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
-    Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -gt $published.revision) 'The 1.0 console selects the bundled cross-date package'
-    $old = $published.currentConsoleRelease
-    Assert ($published.pluginGameVersion -eq $embedded.gameVersion -and $old.files.'Moniqi.Practice.dll' -eq $published.files.'Moniqi.Practice.dll' -and $old.pluginGameVersion -eq 'any' -and $old.consoleHash -eq $parsed.consoleHash -and $old.consoleZipHash -eq $parsed.consoleZipHash -and $old.consoleZipUrl -eq $parsed.consoleZipUrl) 'Both 0.x readers retain their original plugin identities and the newer updater offers the 1.0 console'
-    $legacyJson = [string]($old | ConvertTo-Json -Depth 8)
-    Assert ($null -eq $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($legacyJson.psobject.BaseObject))) 'A 0.x release cannot be selected for a new install'
-    $published = $published.tataruHelperRelease
+$rootEntry = Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName
+$officialEntry = Join-Path (Join-Path $BuildRoot 'practice-updates/desktop') $fileName
+$sourceEntry = if (Test-Path $officialEntry) { $officialEntry } else { $rootEntry }
+$feedText = [IO.File]::ReadAllText($sourceEntry)
+$published = $feedText | ConvertFrom-Json
+$parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
+Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -eq $embedded.revision) 'The desktop selects the frozen cross-date package'
+Assert ($parsed.previousConsoleVersion -and $parsed.previousConsoleVersion -eq $embedded.previousConsoleVersion -and
+    !$published.currentConsoleRelease -and !$published.tataruHelperRelease) 'The feed declares exactly one preceding desktop and no legacy updater'
+if (Test-Path $officialEntry) {
+    if ($embedded.version -eq '1.0.3.0') {
+        Assert ($embedded.previousConsoleVersion -ceq '1.0.2.0' -and (Get-FileHash $officialEntry).Hash -eq (Get-FileHash $rootEntry).Hash) 'The last pre-policy reader gets the exact 1.0.3 manifest'
+    } else {
+        Assert (!(Test-Path $rootEntry)) 'Subsequent releases are outside the pre-policy reader path'
+    }
 }
+# This local receipt exercises settings preservation after extracting a full bundle.
+# No old desktop, network offer or historical distribution is required.
+$old = $feedText | ConvertFrom-Json
+foreach ($key in 'soilRelease','soilPlugin','roomBuilds','previousConsoleVersion','consoleHash','consoleZipHash','consoleZipUrl') { $old.PSObject.Properties.Remove($key) }
+$old.version='0.8.7.0'
+$legacyJson = [string](($old | ConvertTo-Json -Depth 8).Replace('"tataruhelper.', '"Moniqi.Practice.'))
+Assert ($null -eq $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($legacyJson.psobject.BaseObject))) 'An archived profile receipt cannot be selected for a new install'
 $entry = Join-Path $feed $fileName
 function Offer { $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $entry -Encoding UTF8 }
 function Inspect([bool]$looks) { $method.Invoke($probe, @($game.psobject.BaseObject, '', $looks)).GetAwaiter().GetResult() }
@@ -63,8 +75,7 @@ Assert ((Inspect $false).Contains('文件与版本')) 'Wrong game image is ident
 Assert ((Inspect $false).Contains('没有适配游戏')) 'Unknown game build is reported'
 # Seed the isolated profile from the actual plugin archive. All later checks use the same
 # updater and the customized manifest that the launcher will see after installation.
-$published = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($published.tataruHelperRelease) { $published = $published.tataruHelperRelease }
+$published = $feedText | ConvertFrom-Json
 [IO.File]::WriteAllText($ver, $embedded.gameVersion)
 $published.gameHash = (Get-FileHash -LiteralPath $game).Hash
 $published.revision++
@@ -153,6 +164,18 @@ $multiDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'C:\', [
 Assert ($multiDriveCache.StartsWith('D:\MoniqiCache\', [StringComparison]::OrdinalIgnoreCase)) 'Multi-drive PC automatically places cache on a non-OS data drive'
 $fDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'D:\', [string[]]@('C:\', 'D:\', 'F:\'), $localDataFixture.psobject.BaseObject)))
 Assert ($fDriveCache.StartsWith('F:\MoniqiCache\', [StringComparison]::OrdinalIgnoreCase)) 'F: drive remains preferred when available'
+$writableCache = $installerType.GetMethod('SelectWritableCache', $static)
+$primaryCache = [IO.Directory]::CreateDirectory((Join-Path $work 'primary-cache')).FullName
+$backupCache = [string](Join-Path $localDataFixture 'Cache')
+[IO.File]::WriteAllText((Join-Path $primaryCache 'downloads'), 'Preserve this file')
+Assert ($writableCache.Invoke($null, @($primaryCache, $backupCache.psobject.BaseObject)) -eq $backupCache) 'Unusable downloads directory selects the per-user cache even when temp works'
+Assert ((Test-Path (Join-Path $backupCache 'downloads') -PathType Container) -and (Test-Path (Join-Path $backupCache 'temp') -PathType Container) -and
+    @(Get-ChildItem -LiteralPath $backupCache -Recurse -File -Force).Count -eq 0) 'Cache probes verify temp and downloads and leave no files'
+$denied = $false
+try { $null = $writableCache.Invoke($null, @($primaryCache, $null)) }
+catch { $denied = $_.Exception.GetBaseException() -is [IO.IOException] }
+Assert ($denied -and [IO.File]::ReadAllText((Join-Path $primaryCache 'downloads')) -eq 'Preserve this file') 'An explicit unavailable cache cannot silently redirect downloads or overwrite a file'
+Assert ($writableCache.Invoke($null, @($backupCache.psobject.BaseObject, $primaryCache)) -eq $backupCache) 'A usable preferred cache is retained'
 
 $ensureLauncherCfg = $installerType.GetMethod('EnsureLauncherConfig', $static)
 $cfgProfile = [string](Join-Path $work 'launcher-cfg-profile')
@@ -175,8 +198,7 @@ Assert ($ghCandidates.Count -ge 5 -and $ghCandidates[0].StartsWith('https://gith
 $cnDirectCandidates = @($candidateUrlsMethod.Invoke($null, @(,[string[]]@('https://aonyx.ffxiv.wang/File/Get/latest.7z'))))
 Assert ($cnDirectCandidates.Count -eq 1 -and $cnDirectCandidates[0] -eq 'https://aonyx.ffxiv.wang/File/Get/latest.7z') 'Non-GitHub CN CDN URLs are not rewritten through GitHub mirrors'
 
-$liveOffer = Get-Content (Join-Path (Join-Path $BuildRoot 'practice-updates') $fileName) -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($liveOffer.tataruHelperRelease) { $liveOffer = $liveOffer.tataruHelperRelease }
+$liveOffer = $feedText | ConvertFrom-Json
 $liveOfferJson = [string]($liveOffer | ConvertTo-Json -Depth 8)
 $parsedLiveOffer = $releaseType.GetMethod('Parse', $static).Invoke($null, @($liveOfferJson.psobject.BaseObject))
 $consoleUpdateAvailable = $installerType.GetMethod('ConsoleUpdateAvailable', $static)
@@ -253,6 +275,8 @@ if (Test-Path -LiteralPath $notesFile) {
 }
 $future = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
 $future.version = '9.0.2.0'
+$future.previousConsoleVersion = $local.version
+if ($future.roomBuilds) { $future.roomBuilds.version = $future.version }
 $future.updateNotes = $null
 $future.revision++
 $future.pluginHash = 'D' * 64
@@ -329,6 +353,8 @@ $published = $liveOffer
 $published.gameHash = (Get-FileHash -LiteralPath $game).Hash
 $published.keepaliveReferenceHash = $published.gameHash
 $published.version = $future.version
+$published.previousConsoleVersion = $local.version
+if ($published.roomBuilds) { $published.roomBuilds.version = $published.version }
 $published.revision = (Get-Content -Raw -Encoding UTF8 -LiteralPath $record | ConvertFrom-Json).revision
 $published.pluginHash = $future.pluginHash
 Offer
@@ -350,6 +376,41 @@ try {
     $installerType.GetMethod('CheckAndUpdate', $instance).Invoke($probe, @($game.psobject.BaseObject, '', '', $false, [Progress[string]]::new(), $expected.psobject.BaseObject)).GetAwaiter().GetResult() | Out-Null
 } catch { $blocked = $_.Exception.GetBaseException().Message.Contains('可用版本已变化') }
 Assert ($blocked -and (FileState $record) -eq $beforeReceipt -and !(Test-Path (Join-Path $profileDir ('installedPlugins/tataruhelper/' + $future.version)))) 'A changed Windows package stops the confirmed action before installation'
+$published.consoleZipHash = $expected.consoleZipHash
+$checkAndUpdate = $installerType.GetMethod('CheckAndUpdate', $instance)
+$latestLink = $githubType.GetField('LatestWindows', $static).GetRawConstantValue()
+Assert ($latestLink -ceq 'https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip') 'The manual action always uses the official latest Windows link'
+foreach ($predecessor in '9.0.1.0',$null) {
+    $published.previousConsoleVersion = $predecessor
+    Offer
+    $scan = $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+    $manual = Get-InspectionField $scan 'ManualDownload'
+    Assert ($manual.version -eq $future.version -and !(Get-InspectionField $scan 'Offer') -and
+        !(Get-InspectionField $scan 'NeedsSetup') -and (Get-InspectionField $scan 'Status').Contains('下载最新版')) 'A skipped or unspecified predecessor offers a full download only'
+    Assert ($from.Invoke($null, @($scan, $null, $local.version, $local.version)).Version -eq $future.version -and
+        !$sameOffer.Invoke($null, @($expected, $manual))) 'The manual notice survives a news outage and invalidates earlier confirmation'
+    foreach ($confirmation in $null,$expected) {
+        $blocked = $false
+        try { $checkAndUpdate.Invoke($probe, @($game.psobject.BaseObject, '', '', $false, [Progress[string]]::new(), $confirmation)).GetAwaiter().GetResult() | Out-Null }
+        catch { $blocked = $_.Exception.GetBaseException().GetType().Name -eq 'FullDownloadRequiredException' }
+        Assert ($blocked -and (FileState $record) -eq $beforeReceipt -and !(Test-Path (Join-Path $profileDir ('installedPlugins/tataruhelper/' + $future.version)))) 'Both setup and a previously confirmed action stop before writing a cross-version update'
+    }
+    $beforeDesktop = FileState $oldConsoleExe
+    $blocked = $false
+    try { $applyConsoleUpdate.Invoke($selfUpdater, @($selfUpdateTarget.psobject.BaseObject, $manual, $localFeedPath.psobject.BaseObject, [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null }
+    catch { $blocked = $_.Exception.GetBaseException().GetType().Name -eq 'FullDownloadRequiredException' }
+    Assert ($blocked -and (FileState $oldConsoleExe) -eq $beforeDesktop -and !$consoleUpdateAvailable.Invoke($null, @($oldConsoleExe.psobject.BaseObject, $manual))) 'The self-updater rejects a cross-version archive before extraction'
+}
+foreach ($invalidVersion in 'invalid','9.0.2.0','9.0.3.0','9.0.1') {
+    $published.previousConsoleVersion = $invalidVersion
+    Offer
+    $blocked = $false
+    try { $null = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @([IO.File]::ReadAllText($entry))) }
+    catch { $blocked = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+    Assert $blocked 'Reject an invalid, equal, newer or noncanonical predecessor'
+}
+$published.previousConsoleVersion = $local.version
+Offer
 $cancel = [Threading.CancellationTokenSource]::new()
 $cancel.Cancel()
 $cancelled = $false

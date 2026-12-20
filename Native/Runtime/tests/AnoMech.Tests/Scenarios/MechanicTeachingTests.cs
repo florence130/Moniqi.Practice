@@ -73,9 +73,22 @@ public sealed class MechanicTeachingTests
                 Assert.That(frame.title, Does.Contain(first ? "第一轮" : "第二轮"));
                 Assert.That(frame.instruction, Does.Contain(index >= 0 ? "你有点名" : "四人分摊"));
                 Assert.That(frame.hasPoint, Is.True);
-                float[] fan = first ? [290, 340, 20, 70] : [110, 160, 200, 250];
-                float angle = (index >= 0 ? fan[index] : first ? 180 : 0) * MathF.PI / 180;
-                var expected = new Vector2(MathF.Sin(angle), -MathF.Cos(angle)) * (index >= 0 ? 8 : 6);
+                Vector2 expected;
+                if (index >= 0)
+                {
+                    float[] fan = first ? [290, 340, 20, 70] : [110, 160, 200, 250];
+                    float angle = fan[index] * MathF.PI / 180;
+                    expected = new Vector2(MathF.Sin(angle), -MathF.Cos(angle)) * 8;
+                }
+                else
+                {
+                    // The cone group keeps the left-to-right order of its own laser wave.
+                    var otherWave = first ? state.SecondSlashMarked : state.FirstSlashMarked;
+                    int lane = otherWave.ToList().IndexOf(role);
+                    Assert.That(lane, Is.InRange(0, 3));
+                    float[] offsets = first ? [1.5f, .5f, -.5f, -1.5f] : [-1.5f, -.5f, .5f, 1.5f];
+                    expected = new Vector2(offsets[lane], first ? 6 : -6);
+                }
                 Assert.That(Vector2.Distance(new(frame.x, frame.z), expected), Is.LessThan(.001f));
             }
             combinations++;

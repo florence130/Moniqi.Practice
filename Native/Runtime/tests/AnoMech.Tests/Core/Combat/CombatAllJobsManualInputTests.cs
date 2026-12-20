@@ -161,7 +161,25 @@ public sealed class CombatAllJobsManualInputTests
             var release = input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
             var response = sync ? runtime.CompletePlayerModelInput(release, () => { }) : runtime.Prepare(release)?.Commit();
             Assert.That(response, Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{label} {model.Failure}");
-            var nativeHit = !heal && hits > 0 && !(sync && key == "DRG");
+            // Keep this expectation independent of the production combo classifier.
+            // These starters, form actions and continuations acknowledge the request
+            // at release. Their damage and hit flags arrive later on the actual victim.
+            var earlyCombo = hits > 0 && (combo || action is
+                9 or 7381 or 31 or 41 or 3617 or 3621 or 16137 or 16141 or
+                53 or 54 or 56 or 36945 or 36946 or 36947 or 25767 or 16473 or 70 or
+                75 or 86 or 2240 or 2254 or 7477 or 36963 or 25780 or 24373 or 24376 or
+                34606 or 34614 or 7411 or 15989 or 15993);
+            var nativeHit = !heal && hits > 0 && !earlyCombo;
+            if (earlyCombo)
+            {
+                var released = Packets();
+                Assert.That(released, Has.Length.EqualTo(1), $"{label} immediate combo response");
+                Assert.That(released[0].Targets!.Single().Effects, Is.EqualTo(new[] { ActionEffectEntry.ActionMarker(action, combo) }),
+                    $"{label} marker only at release");
+                Assert.That(Receipts(), Is.Empty, $"{label} no premature damage");
+                Assert.That(fake.BattleCharas.DirectDamageText.Skip(firstText).Any(t => t.Source == player.EntityId && t.Action == action),
+                    Is.False, $"{label} no premature damage text");
+            }
             if (sequence == 1 && !nativeHit) Assert.That(Packets(), Has.Length.EqualTo(1), $"{label} at release");
             if (player.IsForcedMoving)
             {

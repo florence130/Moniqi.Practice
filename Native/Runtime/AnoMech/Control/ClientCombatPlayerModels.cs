@@ -352,7 +352,8 @@ public sealed partial class ClientCombatRuntime
         try
         {
             playerGaugeFailure=SourceJobGaugeMirror.TryApply(playerModelActor.EntityId,playerModelJob,playerModel.Snapshot,out gaugeReason,dragoon90Profile:playerModel.DsrDragoonNativeStatusProfile,
-                samuraiFollowUps:playerModelJob == 34 && selected90, returnPet:returnPet, localGaugeProfile:profile, hasOwnedArenaSummon:hasOwnedSummon)?null:gaugeReason;
+                samuraiFollowUps:playerModelJob == 34 && selected90, returnPet:returnPet, localGaugeProfile:profile, hasOwnedArenaSummon:hasOwnedSummon,
+                scholarPet: playerModel.LocalScholarPet)?null:gaugeReason;
         }
         catch (Exception error) when (RoomCombatPeer) { playerGaugeFailure = error.Message; gaugeReason = error.Message; }
         try

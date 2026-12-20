@@ -315,6 +315,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(Uses(plan with { SourceOwnedAbility = true }), Is.False);
         Assert.That(Uses(plan with { CastSeconds = 0 }), Is.False, "Swiftcast must never restore the original positive sheet cast.");
         DragonsongFight.Of(game.World)!.SourceOwnsP6Healing = false;
+        Assert.That(Uses(plan), Is.EqualTo(level == 90), "Selected WHM casts also use the shared source action path.");
+        DragonsongFight.Of(game.World)!.SourceOwnsActions = false;
         Assert.That(Uses(plan), Is.False);
     }
 

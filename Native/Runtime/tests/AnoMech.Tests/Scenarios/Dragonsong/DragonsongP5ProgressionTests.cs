@@ -149,6 +149,21 @@ public sealed class DragonsongP5ProgressionTests
         Assert.That(f.Failures, Is.Empty);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TheLateCleaveAfterThreeMightsRequiresThordanToStillBeFighting(bool surrender)
+    {
+        using var f = new Fixture();
+        f.KillMeteors();
+        f.Until(81f);
+        Assert.That(f.Releases(DragonsongAutoAttack.Id.KingThordan), Is.EqualTo(1));
+        if (surrender)
+            f.LowerTo(f.Boss, 1, f.Game.Player);
+        f.Until(84f);
+        Assert.That(f.Gate.Surrendered, Is.EqualTo(surrender));
+        Assert.That(f.Releases(DragonsongAutoAttack.Id.KingThordan), Is.EqualTo(surrender ? 1 : 2));
+    }
+
     [Test]
     public void FullHealthDoesNotSurrenderAtTheOldTimeAndActualEnrageLatchesFailure()
     {
@@ -289,12 +304,15 @@ public sealed class DragonsongP5ProgressionTests
         var target = DragonsongPartyCombat.Target(f.Game.World, npc)!;
         Assert.That(target.BNpcBaseId, Is.EqualTo(BNpcBaseId.MeteorCircle));
         Assert.That(Vector3.Distance(npc.Position, target.Position), Is.LessThan(5));
+        var start = npc.Position;
         f.LowerTo(target, 0, f.Game.Player);
-        f.Until(48);
+        f.Until(49.5f);
         var next = DragonsongPartyCombat.Target(f.Game.World, npc)!;
         Assert.That(next, Is.Not.SameAs(target));
+        Assert.That(next.BNpcBaseId, Is.EqualTo(BNpcBaseId.MeteorCircle));
         Assert.That(next.IsAlive(), Is.True);
-        Assert.That(npc.MoveDestination, Is.Not.Null);
+        Assert.That(Vector3.Distance(start, next.Position), Is.GreaterThan(4f));
+        Assert.That(Vector3.Distance(npc.Position, next.Position), Is.LessThanOrEqualTo(4f));
     }
 
     [Test]
@@ -344,8 +362,14 @@ public sealed class DragonsongP5ProgressionTests
         bard.SetPosition(near.Position);
         healer.SetPosition(Vector3.Zero);
         f.LowerTo(near, near.Health / 3, f.Game.Player);
+        Assert.That(strategy.RoomLane(world).Acquiring, Is.False);
+        Assert.That(strategy.WantsLimitBreak(world, bard, out _), Is.False);
         Assert.That(strategy.Target(world, bard, [near, far], false), Is.SameAs(near));
         Assert.That(strategy.Target(world, healer, [near, far], false), Is.SameAs(far));
+        // A stale room observation of a line that never released must not
+        // reserve the near target beyond the last possible cast start.
+        Assert.That(DragonsongP5DeathOfTheHeavensAi.SelectMeteor(world, bard, [near, far], false,
+            e => e == near, near.MaxHealth, linePending: false, remaining: 2.5f), Is.SameAs(near));
     }
 
     [TestCase(4.9f)]

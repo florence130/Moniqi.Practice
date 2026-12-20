@@ -14,8 +14,9 @@ string commandId = "";
 ControlCommand received = null;
 var operations = new List<string>();
 var serverReady = new TaskCompletionSource();
-RuntimeSnapshot Snapshot(long generation) => new RuntimeSnapshot { briefingEnabled = true, lastRun = new LastRunSnapshot { rows = new[] { new LastRunRow { damage = 5000000000L } } }, teachingEnabled = true, teaching = new TeachingFrame { x = 6 },
-    duties = new[] { new DutyInfo { phases = new[] { new PhaseInfo { strategy = "sample" } } } }, runtimeId = "runtime-A", generation = generation, capabilities = new[] { "command.enter", "command.leave" }, state = "ready" };
+RuntimeSnapshot Snapshot(long generation) => new RuntimeSnapshot { practiceFramework = "soil", diagnostic = PracticeFault.Music.Stamp(),
+    briefingEnabled = true, lastRun = new LastRunSnapshot { rows = new[] { new LastRunRow { damage = 5000000000L } } }, teachingEnabled = true, teaching = new TeachingFrame { x = 6 },
+    duties = new[] { new DutyInfo { phases = new[] { new PhaseInfo { strategy = "sample" } } } }, runtimeId = "runtime-A", generation = generation, capabilities = new[] { "command.enter", "command.leave", "command.createRoom", "command.joinRoom" }, state = "ready" };
 async Task Serve()
 {
     for (var connection = 0; connection < 2; connection++)
@@ -57,8 +58,17 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     client.Connect(); await Until(() => client.View.State == "connected");
     Check(client.View.Can("enter") && !client.View.Can("start"), "capabilities determine enabled commands");
     var exposed = client.View.Snapshot; exposed.generation = -999; exposed.capabilities[0] = "command.start";
+    exposed.diagnostic.code = "changed";
+    Check(client.View.Snapshot.practiceFramework == "soil" && client.View.Snapshot.diagnostic.code == PracticeFault.Music.Code,
+        "framework identity and independent diagnostic copy survive desktop polling");
     Check(client.View.Snapshot.generation == 10 && client.View.Can("enter") && !client.View.Can("start"), "view mutation cannot alter authoritative generation or capabilities");
     Check(client.Submit(new ControlCommand { action = "start" }) == null, "unsupported command never submitted");
+    Check(client.View.Can("createRoom") && client.Submit(new ControlCommand { action = "createRoom",
+        roomOptions = new RoomOptions { portMapping = new RoomPortMapping { mode = RoomPortMapping.Upnp, publicPort = 7890 } } }) == null,
+        "Legacy hosting capability cannot authorize automatic port mapping");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "fd42::5", port = 38646 } }) == null &&
+        client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = "  mq6-example" } }) == null,
+        "IPv6 hosting and joining require the advertised IPv6 capability");
     var display = client.View.Snapshot;
     display.lastRun.rows[0].damage = 0;
     Check(client.View.Snapshot.briefingEnabled && client.View.Snapshot.lastRun.rows.Single().damage == 5000000000L, "last-run rows are independent across desktop reads");
@@ -68,6 +78,8 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var id = client.Submit(caller); caller.dutyId = "mutated";
     await Until(() => client.View.State == "error");
     Check(client.View.Receipts.Single().status == "unknown", "lost acknowledgement becomes unknown instead of failed or completed");
+    Check(client.View.Message.Contains(PracticeFault.Unconfirmed.Code) && client.View.Message.Contains("不会重复执行"),
+        "uncertain delivery has its own code and preserves the no-retry warning");
     Check(commandCount == 1, "timeout does not retransmit command");
     Check(received.runtimeId == "runtime-A" && received.expectedGeneration == 10, "command uses latest authoritative runtime and generation");
     Check(received.strategy == "sample", "selected strategy survives command copy and framing");
@@ -89,7 +101,9 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var wire=new List<ControlCommand>();
     var rich=new RuntimeSnapshot { runtimeId="copy-test", generation=1, state="ready",dutyId="fru",playerRoleOverride=6,dutyComplete=true,
         playerAiEnabled=true,playerAiStatus="automatic input active",
-        capabilities=new[]{"command.setPlayerRole","command.setPracticeJob","command.setNpc","npc.preset","command.setPlayerAi"},
+        capabilities=new[]{"command.setPlayerRole","command.setPracticeJob","command.setNpc","npc.preset","command.setPlayerAi","command.start",ControlContract.DragonsongTargetsFeature,
+            "command.createRoom", "command.joinRoom", ControlContract.RoomPortMappingFeature, ControlContract.RoomIPv6Feature},
+        room=new RoomSnapshot{state="idle",mappingDetail="Gateway status"},
         practiceJob=new PracticeJobSnapshot{selectedJob=28,effectiveJob=28,effectiveLevel=90,originalJob=24,originalLevel=100,state="active",reason="reference",restorationPending=true,supportedJobs=new[]{new PracticeJobOption{jobId=28,name="SCH",level=90,available=true},new PracticeJobOption{jobId=20,name="MNK100",level=100,available=true},new PracticeJobOption{jobId=22,name="Unreviewed100",level=100,available=true},new PracticeJobOption{jobId=24,name="WHM Eden",level=100,available=true}}},
         npcPresets=new[]{new NpcPresetInfo{id="pld-af1",name="Paladin",classJob=19,roleFamily="tank",appearance="AF1",selectedRoles=new[]{0,1}}},
         actors=new[]{new ActorSnapshot{id="player",role=6}},
@@ -118,6 +132,38 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     using var client=new ControlClient(Encode,s=>JsonSerializer.Deserialize<ControlResponse>(s,json),copyPipe,1000);
     client.Connect();await Until(()=>client.View.State=="connected");
     var view=client.View.Snapshot;
+    view.room.mappingDetail = "mutated";
+    Check(client.View.Snapshot.room.mappingDetail == "Gateway status", "Gateway status survives framing and independent UI reads");
+    var create = new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "192.168.5.70", port = 38646,
+        portMapping = new RoomPortMapping { mode = RoomPortMapping.Upnp, publicPort = 41012 } } };
+    Check(client.Submit(new ControlCommand { action = "joinRoom", roomOptions = create.roomOptions }) == null,
+        "Only the host creation command can request a port mapping");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "fd42::5",
+        port = 38646, portMapping = create.roomOptions.portMapping } }) == null, "IPv6 never forwards an IPv4 mapping request");
+    var createId = client.Submit(create);
+    create.roomOptions.portMapping.mode = RoomPortMapping.Manual;
+    create.roomOptions.portMapping.publicPort = 9;
+    await Until(() => client.View.Receipts.Any(r => r.commandId == createId && r.status == "completed"));
+    lock (wire)
+    {
+        Check(wire.Single().roomOptions is { port: 38646, portMapping: { mode: RoomPortMapping.Upnp, publicPort: 41012 } },
+            "Queued port mapping and local TCP port survive caller mutation and framing");
+        wire.Clear();
+    }
+    const string ipv6Invite = "MQ6-FD420000000000000000000000000005-96F6-ABCD23";
+    foreach (var options in new[] { new RoomOptions { address = "fd42::5", port = 38646 }, new RoomOptions { invite = ipv6Invite } })
+    {
+        var action = options.invite == null ? "createRoom" : "joinRoom";
+        var ipv6Id = client.Submit(new ControlCommand { action = action, roomOptions = options });
+        await Until(() => client.View.Receipts.Any(r => r.commandId == ipv6Id && r.status == "completed"));
+        lock (wire)
+        {
+            var actual = wire.Single().roomOptions;
+            Check(actual.portMapping == null && actual.address == options.address && actual.port == options.port &&
+                actual.invite == options.invite, $"IPv6 {action} survives the framed wire without a mapping");
+            wire.Clear();
+        }
+    }
     Check(view.playerAiEnabled&&view.playerAiStatus=="automatic input active"&&client.View.Can("setPlayerAi"),"player AI state and capability survive the framed wire and UI copy");
     view.playerAiEnabled=false;view.playerAiStatus="mutated";
     Check(client.View.Snapshot.playerAiEnabled&&client.View.Snapshot.playerAiStatus=="automatic input active","UI mutation cannot change authoritative player AI state");
@@ -125,6 +171,20 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var aiId=client.Submit(aiCommand);aiCommand.enabled=true;
     await Until(()=>client.View.Receipts.Any(r=>r.commandId==aiId&&r.status=="completed"));
     lock(wire){Check(wire.Single().action=="setPlayerAi"&&!wire.Single().enabled,"player AI disable preserves its exact enabled value over the framed wire");wire.Clear();}
+    var start = new ControlCommand { action = "start", dutyId = "dragonsong", seed = 123, rerollOnRetry = true,
+        dragonsongTargets = [new DragonsongTarget { mechanic = "p6.vow", seat = 6, choice = "yes" }] };
+    var startId = client.Submit(start);
+    start.rerollOnRetry = false;
+    start.dragonsongTargets[0].seat = 4;
+    start.dragonsongTargets[0] = null;
+    await Until(() => client.View.Receipts.Any(r => r.commandId == startId && r.status == "completed"));
+    lock (wire)
+    {
+        Check(wire.Single().rerollOnRetry, "Random retries survive framing and caller mutation");
+        Check(wire.Single().dragonsongTargets.Single() is { mechanic: "p6.vow", seat: 6, choice: "yes" },
+            "Dragonsong assignments survive framing and caller mutation");
+        wire.Clear();
+    }
     Check(view.practiceJob.effectiveJob==28&&view.practiceJob.originalLevel==100&&view.practiceJob.restorationPending,"practice job snapshot survives actual wire");
     view.practiceJob.supportedJobs[0].available=false;
     Check(client.View.CanPracticeJob(28)&&!client.View.CanPracticeJob(24),"practice options deep copy and availability gate");
@@ -189,6 +249,7 @@ foreach (var badField in new[] { "session", "requestId", "protocol", "limitBreak
     using var testClient = new ControlClient(Encode, s => JsonSerializer.Deserialize<ControlResponse>(s, json), badPipe, 500);
     testClient.Connect(); await Until(() => testClient.View.State == "error"); await host;
     Check(testClient.View.Snapshot == null, "mismatched " + badField + " invalidates connection without accepting state");
+    Check(testClient.View.Diagnostic?.code == PracticeFault.Protocol.Code, "invalid " + badField + " is a protocol fault");
 }
 using (var stream = new MemoryStream())
 {
@@ -218,6 +279,7 @@ Check(!GameConnectionDiagnostics.Evaluate(1,42,true,true).CanLoadFramework, "loa
 using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<ControlResponse>(s, json), "Moniqi.Absent."+Guid.NewGuid().ToString("N"), 100))
 {
     absent.Connect(); await Until(() => absent.View.State == "error");
+    Check(absent.View.Diagnostic?.code == PracticeFault.PipeTimeout.Code, "unanswered control pipe has a timeout diagnosis");
     Check(!absent.View.Message.Contains("结果尚未确认") && absent.View.Receipts.Length == 0, "initial connection timeout does not invent an uncertain command");
 }
 {

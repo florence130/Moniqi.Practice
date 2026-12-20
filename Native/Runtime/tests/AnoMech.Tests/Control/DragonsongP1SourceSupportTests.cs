@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
@@ -547,7 +548,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var entry = P6Fight.PlannedP1Support(game.World, source, out _).Single(e => e.Step.Key == "p1-after-flame-rampart");
         Assert.That(entry.Action, Is.EqualTo(7531u));
         Assert.That(entry.Owner?.Actor, Is.SameAs(source));
-        Assert.That(entry.Step.Until, Is.EqualTo(role == PartyRole.MainTank ? 102f : 95f));
+        Assert.That((entry.Step.From, entry.Step.Until), Is.EqualTo(role == PartyRole.MainTank ? (95f, 102f) : (90.75f, 93.5f)));
     }
 
     [TestCase("GNB", 16152u)]
@@ -583,8 +584,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(source.Health,Is.GreaterThan(before),"Actual direct healing must reach the native actor");
         Assert.That(source.FindStatus(1457,source.GameObjectId),Is.Not.Null);
         Assert.That(bridge.Resource("VENGEANCE"),Is.Zero,"The original consumed buff cannot remain active");
-        var shieldMethod=typeof(OwnedWorldCombatTransport).GetMethod("ExactShieldHp",Private)!;
-        Assert.That((uint)shieldMethod.Invoke(owned,[actor!])!,Is.EqualTo(source.MaxHealth*(consumeBuff?17u:15u)/100));
+        Assert.That(owned.ExactShieldHp(actor!),Is.EqualTo(source.MaxHealth*(consumeBuff?17u:15u)/100));
         Assert.That(source.FindStatus(2108,source.GameObjectId),Is.Not.Null);
         Assert.That(bridge.AppliedBarriers,Is.EqualTo(1));
         var directHealth=source.Health;AdvanceP6Pet(6);
@@ -1228,14 +1228,54 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [Test]
     public void P1IncomingHitOverridesReferenceDamageGcdForLivingInjuredParty()
     {
-        StartP1Source("WHM");SetP6Clock(18);
+        StartP1Source("WHM", PartyRole.RegenHealer);SetP6Clock(18);
         foreach(var member in game.World.Party.AllMembers())
-            fake.BattleCharas.ActorAt(member.Proxy!.Slot)!.Health=member.MaxHealth*70/100;
+        {
+            var proxy = fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
+            Assert.That(NpcCombatPresets.TryGet(proxy.ClassJob, out var preset), Is.True);
+            proxy.MaxHealth = preset!.MaxHealth;
+            proxy.Health = proxy.MaxHealth * 70 / 100;
+        }
         Assert.That(P6Fight.P1ReferenceRecoveryRequired(game.World,source,bridge),Is.True);
         var support=PrepareP6Support();
         Assert.That(support,Is.Not.Null);
+        Assert.That(support!.Cast.ActionId, Is.EqualTo(124), "Keep both scheduled Raptures for the stack.");
         var action=bridge.Actions(support!.Cast.ActionId).Single(a=>a.ActionId==support.Cast.ActionId);
         Assert.That(action.HealingPotency>0||action.AbsoluteHealing||action.OverTime.EnumerateArray().Any(e=>e.GetProperty("healing").GetBoolean()),Is.True,action.Key);
+        var patients = game.World.Party.AllMembers().Where(member => !DamageCheck.IsTank(member))
+            .Select(member => (Member: member, Before: member.Health)).ToArray();
+        Assert.That(BeginP6Support(support), Is.True);
+        AdvanceP6Pet(support.Cast.CastSeconds);
+        Assert.That(ReleaseP6Support(support), Is.True);
+        AdvanceP6Pet(1);
+        foreach (var patient in patients)
+            Assert.That(patient.Member.Health, Is.GreaterThan(patient.Before), $"Medica missed {patient.Member.EntityId}");
+    }
+
+    [TestCase(0, false, false)]
+    [TestCase(2, false, false)]
+    [TestCase(3, true, false)]
+    [TestCase(3, false, true)]
+    public void P1IncomingHitPreservesAttackWithoutThreeReachableUncoveredPatients(int injured, bool distant, bool shielded)
+    {
+        StartP1Source("WHM", PartyRole.RegenHealer);
+        SetP6Clock(18);
+        var nonTanks = game.World.Party.AllMembers().Where(member => !DamageCheck.IsTank(member))
+            .OrderByDescending(member => ReferenceEquals(member, source)).Take(injured).ToArray();
+        foreach (var member in game.World.Party.AllMembers())
+        {
+            var proxy = fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
+            Assert.That(NpcCombatPresets.TryGet(proxy.ClassJob, out var preset), Is.True);
+            proxy.MaxHealth = preset!.MaxHealth;
+            proxy.Health = nonTanks.Contains(member) ? proxy.MaxHealth * 70 / 100 : proxy.MaxHealth;
+        }
+        if (distant) nonTanks[^1].SetPosition(source.Position + Vector3.UnitX * 40f);
+        if (shielded) nonTanks[^1].SetExactShieldDisplay(this, () => nonTanks[^1].MaxHealth / 2);
+        var metadata = typeof(ClientCombatRuntime).GetMethod("NpcModelActionMetadata", Private)!;
+        CombatJobActionMetadata? Metadata(uint id) => (CombatJobActionMetadata?)metadata.Invoke(runtime, [source, id]);
+        var recovery = typeof(ClientCombatRuntime).GetMethod("P1RecoveryBeforeImpact", Private)!
+            .Invoke(runtime, [source, bridge, (Func<uint, CombatJobActionMetadata?>)Metadata, 18f, false]);
+        Assert.That(recovery, Is.Null);
     }
 
     [TestCase("WHM")] [TestCase("SCH")]
@@ -1251,11 +1291,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(P6Fight.P1ReferenceRecoveryRequired(game.World,source,bridge),Is.False);
     }
 
-    [TestCase("WAR", "HEAVY_SWING", 21f, 43u, 409)]
-    [TestCase("PLD", "FAST_BLADE", 65f, 30u, 82)]
+    [TestCase("WAR", "HEAVY_SWING", 65f, 43u, 409)]
+    [TestCase("PLD", "FAST_BLADE", 21f, 30u, 82)]
     public void P1PlannedTankInvulnerabilityUsesOriginalGcdCooldownAndActualIncomingHp(string job, string gcd, float time, uint action, int status)
     {
-        StartP1Source(job);
+        var role = job == "WAR" ? PartyRole.MainTank : PartyRole.OffTank;
+        StartP1Source(job, role);
+        Assert.That(DragonsongFight.P1ReferenceTankPair(game.World), Is.True);
+        Assert.That(role, Is.EqualTo(time < 30f ? DragonsongFight.P1BashTank(game.World) : DragonsongFight.P1ExecutionTank(game.World)));
         owned.TryBind(boss, out var enemy);
         Assert.That(bridge.Press(gcd, "p1-tank-gcd", [enemy!], false, true), Is.True);
         Assert.That(bridge.CompleteInput("p1-tank-gcd"), Is.True);
@@ -1269,8 +1312,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(source.FindStatus((ushort)status, source.GameObjectId), Is.Not.Null);
         Assert.That(bridge.Actions(action).Any(a => a.Ready), Is.False, "The original long recast must be consumed");
         game.GodMode = false;
+        source.SetPosition(new Vector3(11, 0, -5.5f));
         var before = source.Health;
-        Assert.That(boss.TryResolveAndReleaseNow(DragonsongP1Actions.HolyShieldBash, source), Is.True);
+        Assert.That(time < 30f ? boss.TryResolveAndReleaseNow(DragonsongP1Actions.HolyShieldBash, source)
+            : boss.TryResolveAndReleaseNow(DragonsongP1Actions.Execution, source.Position), Is.True);
         AdvanceP6Pet(1.5);
         Assert.That(source.IsAlive(), Is.True);
         Assert.That(source.Health, job == "WAR" ? Is.EqualTo(1u) : Is.EqualTo(before));
@@ -1280,10 +1325,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [Test]
     public void P1PlannedBellNeedsOriginalWeaveAndConfirmedInputBeforeHealing()
     {
-        StartP1Source("WHM");
-        SetP6Clock(43.8f);
+        StartP1Source("WHM", PartyRole.RegenHealer);
+        SetP6Clock(42.45f);
         Assert.That(PrepareP6Support()?.Cast.ActionId, Is.Not.EqualTo(25862), "The planned Bell must leave a ready offensive GCD available");
         PrimeP6Weave();
+        SetP6Clock(43.8f);
         var support = PrepareP6Support();
         Assert.That(support?.Cast.ActionId, Is.EqualTo(25862));
         Assert.That(BeginP6Support(support!), Is.True);
@@ -1345,7 +1391,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var skill = bridge.Actions(3571).Single(a => a.Key == "ASSIZE");
         Assert.That(runtime.BuildModelPlan(source, boss, bridge, skill, false, out var cast), Is.True);
         var plan = cast!;
-        var support = new AnoMech.Scenarios.Dsr.DsrNpcSupportPlan(boss, plan);
+        // DragonsongPartyCombat releases self-centred dual effects on the
+        // caster. The enemies below remain the damage recipients.
+        Assert.That(plan.PreparedTarget, Is.SameAs(source));
+        var support = new AnoMech.Scenarios.Dsr.DsrNpcSupportPlan(plan.PreparedTarget!, plan);
         Assert.That(BeginP6Support(support), Is.True);
         Assert.That(ReleaseP6Support(support), Is.True);
         AdvanceP6Pet(2);

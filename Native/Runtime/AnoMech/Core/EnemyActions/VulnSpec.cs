@@ -9,6 +9,8 @@ public readonly record struct Vulnerability(ushort StatusId, float? RequiredMiti
 public sealed record VulnSpec
 {
     internal bool TankInvulnerabilityCoversVulnerability { get; init; }
+    // A confirmed vulnerability can come from a different actor than the next attack.
+    internal bool MatchAnySource { get; init; }
     public static readonly VulnSpec None = new();
 
     public IReadOnlyList<Vulnerability> Vulnerabilities { get; init; } = [];

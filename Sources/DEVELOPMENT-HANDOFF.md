@@ -1,6 +1,6 @@
 # Engineering evidence, 21-job BiS tables and handoff
 
-2026-12-19 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+2026-12-20 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
 
 - For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
 - For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
@@ -10,7 +10,64 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-17 JST)
 
+### Tataru Helper 1.0.3.0 (2026-12-20 JST)
+
+**Release identity.** CN `2026.11.25.0000.0000`, API 15, desktop revision `639333652469181542`. The Blue plugin uses Dalamud `15.0.4.2` and MVID `c229afcc-1aed-4e14-8f63-5ec40859f8e0`. The Orange plugin uses Soil `26-12-18-02`, Dalamud `15.0.4.3` and MVID `12daaeeb-ac24-4f3c-ab49-04b789e946bc`. The Windows ZIP contains both archives. The desktop selects the matching one for each isolated profile. Restart the practice client to load the new plugin.
+
+**Scope.** The [release summary](../Tools/PracticeConsole/ReleaseNotes/1.0.3.0.txt) covers login profiles, shared job actions and equipment, Dragonsong practice, room connectivity and diagnostics. [Phase notes](DSR-REBUILD.md#latest-incident-corrections-2026-12-20-jst) document the evidence and timing estimates. Each P6 puddle appears about 1.2 seconds after its own share. Harmful contact starts at 3.8 seconds for the first and 2.75 seconds for the others. The guest preserves an in-place turn when the P7 actor loads late. The in-game panel can confirm the opening before the 15-second countdown.
+
+**Verification.** Local receipts are under `Builds/TataruHelper-1.0.3.0/r4`. The freeze covers `2875` source inputs and `825` inventory entries. The release tree differs from the tested source tree `bdadfbb4d9761b9177cb318d0549fcbeee75df3d` only in four Markdown files and the corrected `MechanicTeachingTests.cs` fixture. No product source, archive or shipped DLL changed between checks. The primary encounter suite used the Blue DLL from the published archive, its matching framework and the installed CN game data. The [core selection](../Tools/encounter-validation/test-encounter-core.ps1) checked all 106 groups and every required manual case. The bridge suite ran without a filter.
+
+| Suite and selection | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Control bridge, all cases | 143 | 143 | 0 | 0 |
+| Encounter core, Blue, initial run | 895 | 887 | 8 | 0 |
+| Complete teaching fixture after correcting the test, Blue | 42 | 42 | 0 | 0 |
+| Complete teaching fixture after correcting the test, Orange | 42 | 42 | 0 | 0 |
+
+**P1 teaching check.** The initial run expected every cone soaker at the same point. All eight role cases failed on the old horizontal coordinate. The documented practice route preserves four lanes. The revised test checks explicit offsets of 0.5 and 1.5 yards to either side, in opposite order on the two waves. It retains the 0.001-yard tolerance and checks every role against 70 assignments. After freezing the test-only change we reran `FullyQualifiedName~MechanicTeachingTests` on both plugin archives. The 853 unaffected Blue cases and the 42 corrected fixture results cover all 895 original case names with zero unresolved failures and zero skips. The original run and both reruns are listed separately to show the overlap. The initial Orange run with the obsolete assertion was stopped and is excluded from the counts.
+
+**Room and framework checks.** In four two-process sessions each loader hosted once with plugin manifests and once with profile receipts. Both endpoints verified peer names, distinct release DLL checksums, both tank seats and scenario selection. The separate six-case P7 motion check overlaps the core. Orange was checked for loading, configuration and room interoperability. Full repeated encounter runs and supplementary room, relay and focused checks are outside these counts.
+
+**Desktop checks.** The desktop passed 98 update checks, 74 profile and login preparation checks, 85 control client checks and 14 component transfer checks. The separate WPF preview passed 45 checks. The two framework loaders each resolved 4,935 plugin types. The Soil configuration and hooks checks passed. The public 1.0.2.0 desktop passed nine upgrade checks in an isolated directory, including unchanged settings, practice progress and loader identity. All 14 desktop files and all nine entries in each plugin archive matched. The three GitHub package mirrors in `e4f4cc1d` were downloaded and matched before the update feed changed.
+
+**Additional checks.** The frozen job engine passed 33 conditional healing checks and nine Ninja mudra cases. With the staged offer, the 1.0.2 desktop detected the upgrade. Both 1.0.3 profiles selected their matching plugin without repeating the desktop update. None of the three isolated readers created a profile.
+
+**Upgrade policy.** Direct upgrade support covers only 1.0.2 → 1.0.3. Earlier releases use the full Windows download. [REMOVED] Multiple generations of updater descriptors. The 1.0.0–1.0.2 readers share a static URL and cannot enforce the new rule individually. The root offer is a one-time copy for 1.0.2. Future official offers use the desktop subdirectory and declare their predecessor.
+
+**Limits.** No live account login, native rendering or audio check, full live pull, physical multi-machine session, real router change or public IPv4 or IPv6 connection was attempted for this freeze. These checks do not establish that intermittent game exits have stopped. The staged files do not establish the version running in any installed profile.
+
+| Artifact or filter | SHA-256 |
+| --- | --- |
+| Source manifest | `88B0CF8708942FA7F146F25831CA8FF197AACCCC93234A7D07C57A82A83117C7` |
+| Frozen inventory | `879E12B3F26E008BA7CF9345746B32BB10FA72CF98BB4A961002F4038BA2FC20` |
+| Windows ZIP | `28AE87749FD5A971E38ADCBE4BB6A78EAE666C0BBB2A7B78BC2371883E6963F6` |
+| Desktop EXE | `288998EB4DE88045E350D09F4532CAAFEEF9B39E7F43C69920324DC256CB5523` |
+| Blue plugin ZIP | `E13149E28D2A71809264A3F99AEA889BBAEC8AD3A4CF4384BC2CA1E6266F8EDC` |
+| Orange plugin ZIP | `B229273F7A29B17BAF9899155D8C90A0AF1D4EBEAF20DF24B2F6702286DC8386` |
+| Blue plugin DLL | `46E3812C0DADD88A7324169001DF082242CD99E3FC669A26148DF3CA7576C206` |
+| Orange plugin DLL | `A352C8143FEEF2E0C5819239A691CB695551EF5B069E1024E21607173BCD9637` |
+| Blue runtime test DLL | `3D1241B5BC16ABDC004228D4639D9DEC7F36EE584C7453715B8C20ECC246262E` |
+| Orange runtime test DLL | `68008427556E8C04AAB2643A90D99FD70B6211B9A2D4585E1206B24673532F2E` |
+| Bridge test DLL | `F75AEA612C7557E680E8AC22B0CFB3BD78653DB826C74D75BA136768861683A1` |
+| Relay test DLL | `9C57575592E7C69F7E23DC68E530EE183451C72B4F8957FF51F3DA7ECEFC086B` |
+| Control client test DLL | `6F6512A9E9AC27B3C7862C25969F29BFA9006A36FC0984E206EC53EF6AE07059` |
+| Download test EXE | `64A63E11C22BBC85FF173F7C2CB327905A3A838369D49EEEA6C8EECA16D034F0` |
+| Framework loader check DLL | `D68F55CC146BBD340797A64BC688D3BA0BE36D24BD4D8391951BD1D5D2874E9E` |
+| Core selection script | `A7154768E6C2B7A127C6304FC4AC1B6F2CAF17F5A1945DA3850E55ED129D9542` |
+| Core filter, Blue | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` |
+| Teaching source after correction | `0D3F1FB6EEAACE0C012F4218D0F6E0882ECAD071768C124DEEEA745862786A64` |
+| Teaching filter, both loaders | `E88ABB93EC44FC46CB644B39CFEA2024AB7775829745E0757F2B2C7B3F6AFCF7` |
+| Blue corrected test DLL | `255A9A76F006D201C25DC5B024A293606BDC0F91852CB59FABAE3F7E1B422713` |
+| Orange corrected test DLL | `05217A9E6FB852273D4CC1EF197580E5848E43E261045F2CD6FBAFAF87116386` |
+| Blue teaching rerun | `F499B13ED61DAD82042D49ABA2B362E8A8BA0D64F95D5CAE51F2FA3FB58E5592` |
+| Orange teaching rerun | `FD66BC545C70DC53B09EDCAA0D3CCCFD63C838B5916965A105789762D57ED2EF` |
+| Bridge results (unfiltered) | `F242456F87A63E0A8EF1C209B0C3B3CFFFE4AAA840073AB6BAF8A9CAE1EC86D5` |
+| Initial encounter results, Blue | `4EAB36FDBDA2EA19F4EF1EE3A81C9BA301CB46B74F799B745FC13896B7EB096F` |
+
 ### Tataru Helper 1.0.2.0 (2026-12-19 JST)
+
+**Desktop refresh, 2026-12-19 JST.** `r3` supersedes the original Windows ZIP on `v1.0.2.0`. Source and tag `ec9ce36f`, updates `49b366b5`, desktop revision `639332849527043053`. Windows ZIP SHA-256 `890797F993E4002FFB6739964DA85317381F47DE696497EDAAB527A896030483`. The original plugin archive and MVID below are unchanged. The latest public ZIP matched all 13 files. The commit-addressed offer and both mirrors matched. The branch URL initially returned the cached prior revision. Isolated first setup downloaded the framework and CN launcher, reused the system runtime and installed the bundled plugin. The previous 1.0.2 desktop applied only the desktop update in an isolated feed test. No local uninstall or live game test was performed. The refreshed desktop passed 78 updater, 27 package, 12 transfer and 131 bridge checks. The two launcher layouts matched in all 173 files. The original 893-case result below belongs to the unchanged plugin. A separate rerun was still pending at publication.
 
 **Release identity.** CN `2026.11.25.0000.0000`, Dalamud `15.0.4.2`, API 15. The final desktop revision is `639332733792603394`. The `tataruhelper` plugin, test payload and desktop descriptor use MVID `ed63cce1-1a40-44ed-9759-cb7425301e61`. Players restart the practice client separately from the desktop. Match the plugin build ID before attributing a live observation to this version.
 
@@ -27,6 +84,8 @@
 No named manual case was missing. Together the two runtime selections cover every case in the earlier 447-case development check. The supplemental selection excludes overlapping core cases. Source checks passed for nine Ninja mudra routes, 36 Bunshin scenarios and the 84 job and level action graphs. These checks have separate scopes.
 
 **Desktop and upgrade checks.** The packaged desktop passed 78 update checks and 27 isolated package and profile checks. Separate readers passed nine checks each from 1.0.1 and 1.0.0, and four from 0.8.7. Both 1.0.1 readers, public and local, recognized the new desktop and plugin and displayed the five matching lines in the release fixture. The 1.0.2 reader showed no repeat offer. The isolated WPF preview passed 23 checks, including the 840 × 580 window, the offline state, history deduplication and busy-session deferral. These are overlapping checks. The preview has its own data directory.
+
+**Publication and local update, 2026-12-19 JST.** [GitHub release](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.2.0) and `main` matched `c1d895ff`. The `updates` branch matched `fc5c8504`. Both public archives, both content-addressed mirrors and both update indexes matched the frozen files. The local 1.0.1 desktop assembly selected both packages from the official feed. A local harness called its `EnvironmentInstaller.CheckAndUpdate` with that offer. Both downloads were new. After the desktop restart, the window reported 1.0.2. All 13 desktop files, the nine plugin payload entries, loader identity, login prerequisites and five unchanged settings or progress files were checked. The anonymous GitHub API returned a rate limit, so 1.0.1 received only the tag from the public redirect. The 1.0.2 reader retained all five bundled lines with no pending offer. Window interaction was unavailable. At 11:20 UTC the open practice client still reported 1.0.1 `4066ae10-7032-457d-8e46-77c2c5167c13`. Local receipt `Builds/TataruHelper-1.0.2.0/r2/release-and-install.json`.
 
 **Limits.** The session checked before publication still ran 1.0.1. The release tests do not establish native rendering of the signs, waymarks or hotbar, medicine audio, Thordan's visible animation overlap or physical multiplayer. The P2–P7 Dragonsong ring radius remains an estimate. The checks did not include a stress run.
 

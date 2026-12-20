@@ -82,7 +82,7 @@ public sealed class DragonsongP4EyesMoguAi : IScenarioAi<DragonsongP4EyesState>
         ai.Move(ColorsAt + 3.2f, () => ByRole(role => Support.Contains(role) ? Wait[role] : null));
 
         // Yellow orbs, then red back to the tanks and healers.
-        ai.Move(ColorsAt + 4.1f, () => ByRole(role => YellowPop.TryGetValue(role, out var at) ? at : null), jitter: 0.2f, arrivalTime: YellowReadyAt - 0.2f);
+        ai.Move(ColorsAt + 4.1f, () => ByRole(role => YellowPop.TryGetValue(role, out var at) ? at : null), jitter: 0.2f, arrivalTime: YellowReadyAt - .8f);
         ai.Move(YellowReadyAt + 0.3f, () => ByRole(role => Partner.TryGetValue(role, out var p) ? Wait[p] : null), jitter: 0f, precise: true);
 
         // A pair may still be approaching or locked when the nominal swap time arrives.

@@ -71,6 +71,13 @@ public sealed partial class ClientCombatRuntime
     private bool CanStartP1Support(Fight fight, SimCharacter source, CombatJobModelBridge model,
         Fight.P1SupportEntry entry, double gcd, float remaining)
     {
+        // At full health the next Glare still leaves a weave for Bell or Assize.
+        // Reserve the late slot for an actual deficit, movement or a shorter deadline.
+        if (entry.Step.Key is "p1-ref-bell" or "p1-ref-assize2" && gcd is >= 0 and < .71 &&
+            remaining > gcd + 2.0 && source.MoveDestination == null &&
+            fight.NextP1ReferenceGcd(game.World, source) is { State: Fight.P1SupportState.Planned, Action: 25859 } next &&
+            game.World.Children.OfType<SimEnemy>().Any(e => e.BNpcBaseId == next.Step.BossBase && e.Targetable && e.IsAlive()) &&
+            game.World.Party.AllMembers().All(m => m.IsAlive() && m.Health == m.MaxHealth)) return false;
         if (entry.Step.ReferenceGcd >= 0 || entry.Step.PreparationGcd ||
             CanWeaveP1Support(gcd, entry.Step.Axis == Fight.P1AxisKind.Support && P1SupportDowntime()) ||
             P1SupportBeforeNextCast(entry, gcd, remaining) || CanFinishP1PreventiveWeave(entry.Action, gcd, remaining) ||

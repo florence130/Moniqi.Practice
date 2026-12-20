@@ -62,7 +62,7 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         world = worldParam;
-        state = new DragonsongP1PureOfHeartState();
+        state = new DragonsongP1PureOfHeartState(DragonsongTargets.For(world).BaitPairs(Phase == DragonsongZone.Rescue ? "p45.wing" : "p15.wing"));
         prisonUp = false;
         escaped.Clear();
         if (selectedAi is { } idx && idx < AiStrats.Count)

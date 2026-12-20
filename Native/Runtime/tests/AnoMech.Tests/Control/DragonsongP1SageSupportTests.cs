@@ -57,6 +57,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void P1SageUsesNecessaryOriginalHealingWhileInstantActionsAreReserved(float at, int patients, uint percent, uint action)
     {
         StartP1Source("SGE", PartyRole.ShieldHealer);
+        // Establish Kardia through its normal input before measuring discretionary healing.
+        SetP6Clock(at - 1.5f);
+        ReleaseP1SageSupport(24285);
+        AdvanceP6Pet(1.5);
+        Assert.That(bridge.FriendlyLinks, Has.Count.EqualTo(1));
         SetP6Clock(at);
         var members = game.World.Party.AllMembers().Where(m => m != source).Take(patients).ToArray();
         foreach (var member in members)

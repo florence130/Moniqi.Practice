@@ -78,9 +78,12 @@ public sealed class DragonsongP6PlannedRuntimeFlowTests
         Assert.That(fight.CurrentP6SupportPath(game.World), Is.EqualTo(originalPath));
         var snapshots = DragonsongFight.P6AkhMornSnapshots();
         var impacts = DragonsongFight.P6AkhMornImpacts();
-        Assert.That(impacts.Zip(snapshots, (impact, snapshot) => impact - snapshot), Is.All.EqualTo(1).Within(.001));
+        // All four impacts follow release by 1.043–1.046s in the three clears.
+        // Only the first one snapshots at bar end, 300ms before release.
+        Assert.That(impacts.Zip(snapshots, (impact, snapshot) => impact - snapshot),
+            Is.EqualTo(new[] { 1.345f, 1.045f, 1.045f, 1.045f }).Within(.001));
         Assert.That(snapshots.Skip(1), Is.EqualTo(new[] { 77.5f, 79.06f, 80.62f }).Within(.001));
-        Assert.That(impacts.Skip(1), Is.EqualTo(new[] { 78.5f, 80.06f, 81.62f }).Within(.001));
+        Assert.That(impacts.Skip(1), Is.EqualTo(new[] { 78.545f, 80.105f, 81.665f }).Within(.001));
     }
 
     [TestCase(false)] [TestCase(true)]

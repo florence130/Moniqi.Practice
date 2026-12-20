@@ -40,7 +40,7 @@ internal sealed class ManualActionQueue
         if (reasons.GetArrayLength() == 0) return false;
         foreach (var reason in reasons.EnumerateArray())
             if (reason.GetString() is not ("blocked by CD, animation lock or caster tax" or "blocked by secondary CD")) return false;
-        delay = wait + .001f;
+        delay = wait;
         return true;
     }
 
@@ -54,7 +54,11 @@ internal sealed class ManualActionQueue
         if (!pending.TryAdd(action.SourceSequence, entry)) return Matches(action);
         var next = new Retry(skill.Key, skill.ActionId, target, (previous?.Attempts ?? 0) + 1, action.GroundPosition);
 
-        world.Events.AddUnowned(delay, () =>
+        // A fixed margin can miss the first frame that is already off cooldown.
+        // Even a sub-ULP residual must wake on a later clock tick, never spin through
+        // all retries inside one scheduler callback. Admission rechecks readiness.
+        var now = world.Events.Elapsed;
+        world.Events.AddUnowned(MathF.Max(delay, MathF.BitIncrement(now) - now), () =>
         {
             if (pending.GetValueOrDefault(action.SourceSequence) != entry) return;
             pending.Remove(action.SourceSequence);

@@ -12,7 +12,7 @@ using AnoMech.Scenarios.Fru.P2LightRampant;
 
 namespace AnoMech.Tests;
 
-public sealed class FruPartyCombatTests
+public sealed partial class FruPartyCombatTests
 {
     [TestCase(56.2f, 1f, true)]
     [TestCase(57.1f, 1f, false)]

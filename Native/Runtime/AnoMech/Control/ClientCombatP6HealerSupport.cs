@@ -79,6 +79,50 @@ public sealed partial class ClientCombatRuntime
         return false;
     }
 
+    private static double VowDamageBefore(SimCharacter member, float remaining) =>
+        DragonsongP6Vows.VowOn(member) is { } vow
+            ? Math.Ceiling(Math.Min(vow.RemainingTime, remaining) / DragonsongP6Vows.TickSeconds)
+                * member.MaxHealth * DragonsongP6Vows.TickFraction * (1 + DragonsongP6Vows.TickVariance)
+            : 0;
+
+    // The party can still be hurt from Akh Afah and the third handoff when
+    // it splits for the six cones. Do not wait for the Vow holder to drop
+    // below the ordinary emergency threshold, by then they can be out of range.
+    private bool TryPrepareBreathAndDiveRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    {
+        support = null;
+        var world = game.World;
+        if (Fight.Of(world)?.LogTime(world) is not { } now || now < DragonsongP6State.Wings2At ||
+            now >= DragonsongP6State.PyreticAt || world.Numbers is not { } numbers || transport == null) return false;
+        var dive = now >= DragonsongP6State.Breaths2At + DragonsongActions.WyrmsbreathDamageDelay;
+        var remaining = (dive ? DragonsongP6State.CauterizeBothCastAt + DragonsongP6State.CauterizeLands
+                + DragonsongActions.CauterizeLaneNidhogg.Timing.DamageDelay
+            : DragonsongP6State.Breaths2At + DragonsongActions.WyrmsbreathDamageDelay) - now;
+        var impact = world.Events.Elapsed + remaining;
+        var flame = DragonsongNumbers.Unmitigated("P6", dive ? DragonsongConstants.ActionId.CauterizeNidhogg : DragonsongConstants.ActionId.FlameBreath)!.Value;
+        var ice = DragonsongNumbers.Unmitigated("P6", dive ? DragonsongConstants.ActionId.CauterizeHraesvelgr : DragonsongConstants.ActionId.IceBreath)!.Value;
+        var landing = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.TouchdownAoe)!.Value;
+
+        double Margin(SimCharacter member)
+        {
+            var shield = transport.TryBind(member, out var token) ? transport.ExactShieldHp(token!, impact) : 0;
+            // There is little casting time between losing Deep Freeze and
+            // Touchdown. Prepare for the two landings while still mobile.
+            var incoming = (Math.Max(flame.LostFor(member), ice.LostFor(member)) +
+                (dive ? 2 * landing.LostFor(member) / .9 : 0)) * numbers.HpScale(member) *
+                (1 + Core.EnemyActions.IncomingDamage.Variance);
+            return member.Health + (long)shield - incoming - VowDamageBefore(member, remaining);
+        }
+
+        var patients = world.Party.ActiveMembers().Where(m => m.IsAlive() && m.Health < m.MaxHealth &&
+                !Core.EnemyActions.DamageCheck.IsTank(m))
+            .Select(m => (Member: m, Margin: Margin(m))).Where(p => p.Margin <= 0)
+            .OrderBy(p => p.Margin).Select(p => p.Member).ToArray();
+        // Land the heal before Pyretic or Deep Freeze prevents further casts.
+        var deadline = dive ? DragonsongP6State.PyreticAt - now : remaining;
+        return TryPrepareRaidwideRecovery(source, model, patients, out support, splitParty: true, timeToImpact: deadline, coverFirst: true);
+    }
+
     private bool TryPrepareSharedOrbRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
     {
         support = null;
@@ -145,11 +189,12 @@ public sealed partial class ClientCombatRuntime
         return false;
     }
 
-    private bool TryPrepareAlternativeEndRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareP6InterludeRecovery(SimPartyNpc source, CombatJobModelBridge model,
+        (float At, Core.EnemyActions.IncomingHit Hit) window, out DsrNpcSupportPlan? support)
     {
         support = null;
         var world = game.World;
-        if (Fight.Of(world)?.AlternativeEndRecovery is not { } window || transport == null || world.Numbers == null) return false;
+        if (transport == null || world.Numbers == null) return false;
         var remaining = window.At - world.Events.Elapsed;
         if (remaining <= 0) return false;
 
@@ -177,29 +222,106 @@ public sealed partial class ClientCombatRuntime
         return TryPrepareRaidwideRecovery(source, model, wounded, out support, splitParty: true, timeToImpact: remaining, coverFirst: true);
     }
 
-    private bool TryPrepareSecondAfahRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    // The two-person share can leave the next Vow holder below the cost of
+    // the remaining claws and the handoff, before the second Akh Afah cast.
+    private bool TryPrepareWrothTankRecovery(SimPartyNpc source, CombatJobModelBridge model, float now, out DsrNpcSupportPlan? support)
     {
         support = null;
         var world = game.World;
-        if (Fight.Of(world)?.LogTime(world) is not { } now || now < DragonsongP6State.AkhAfah2CastAt ||
-            now >= DragonsongP6State.AkhAfah2At || transport == null) return false;
-        var remaining = DragonsongP6State.AkhAfah2At - now + DragonsongActions.AkhAfahHraesvelgrAoe.Timing.DamageDelay;
+        if (transport == null || world.Numbers is not { } numbers) return false;
+        foreach (var tank in world.Party.ActiveMembers().Where(m => m.IsAlive() && Core.EnemyActions.DamageCheck.IsTank(m)))
+        {
+            var offTank = tank is ISimPartyMember { Role: Core.Game.Party.PartyRole.OffTank };
+            var swings = offTank ? DragonsongAutoAttack.Times.P6Hraesvelgr : DragonsongAutoAttack.Times.P6Nidhogg;
+            var claw = offTank ? DragonsongAutoAttack.Id.HraesvelgrP6 : DragonsongAutoAttack.Id.NidhoggP6;
+            var delay = DragonsongAutoAttack.Swing(claw).Timing.DamageDelay;
+            var last = swings.Last(t => t < DragonsongP6State.AkhAfah2CastAt) + delay;
+            if (now >= last || tank.Health >= tank.MaxHealth || !transport.TryBind(tank, out var token)) continue;
+            var count = swings.Count(t => t + delay > now && t + delay <= last);
+            var raw = count * DragonsongNumbers.Unmitigated("P6", claw)!.Value.For(tank);
+            var untilClaw = last - now;
+            var vow = VowDamageBefore(tank, untilClaw);
+            if (offTank && now < DragonsongP6State.PassAt[1] + DragonsongActions.MortalVowPassDelay)
+            {
+                raw += DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.MortalVowPass)!.Value.LostFor(tank);
+                vow = tank.MaxHealth * DragonsongP6Vows.TickFraction * (1 + DragonsongP6Vows.TickVariance);
+            }
+            var budget = raw * numbers.HpScale(tank) * (1 + Core.EnemyActions.IncomingDamage.Variance) + vow;
+            if (tank.Health + (long)transport.ExactShieldHp(token!, world.Events.Elapsed + untilClaw) > budget) continue;
+            if (TryPrepareDirectHealerRecovery(source, model, tank, out support, untilClaw) ||
+                TryPrepareEmergencyBenediction(source, model, tank, untilClaw, out support)) return true;
+        }
+        return false;
+    }
+
+    private bool TryPrepareAfahRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    {
+        support = null;
+        var world = game.World;
+        if (Fight.Of(world)?.LogTime(world) is not { } now || transport == null || world.Numbers is not { } numbers) return false;
+        var first = now is >= DragonsongP6State.VowApplyAt and < DragonsongP6State.AkhAfah1At;
+        if (!first && (now < DragonsongP6State.FlamesResolveAt + DragonsongActions.EntangledFlames.Timing.DamageDelay ||
+            now >= DragonsongP6State.AkhAfah2At)) return false;
+        var remaining = (first ? DragonsongP6State.AkhAfah1At : DragonsongP6State.AkhAfah2At)
+            - now + DragonsongActions.AkhAfahHraesvelgrAoe.Timing.DamageDelay;
         var impact = world.Events.Elapsed + remaining;
         var nidhogg = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.AkhAfahNidhoggAoe)!.Value;
         var hraesvelgr = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.AkhAfahHraesvelgrAoe)!.Value;
-        var patients = world.Party.ActiveMembers().Where(m => m.IsAlive() && m.MaxHealth > 0 && m.Health < m.MaxHealth &&
-            transport.TryBind(m, out var token) && m.Health + (long)transport.ExactShieldHp(token!, impact) <=
-                Math.Max(nidhogg.LostFor(m), hraesvelgr.LostFor(m)) * (1 + Core.EnemyActions.IncomingDamage.Variance))
-            .OrderBy(m => m.Health / (decimal)m.MaxHealth).ToArray();
-        return TryPrepareRaidwideRecovery(source, model, patients, out support, splitParty: true, timeToImpact: remaining);
+        if (!first && now < DragonsongP6State.AkhAfah2CastAt)
+        {
+            if (TryPrepareWrothTankRecovery(source, model, now, out support)) return true;
+            if (now < DragonsongP6State.PassAt[1] + .4f) return false;
+        }
+        // Include the current holder and all ticks that can arrive before the stack.
+        double Margin(SimCharacter m) => m.Health +
+            (long)(transport.TryBind(m, out var token) ? transport.ExactShieldHp(token!, impact) : 0)
+            - Math.Max(nidhogg.LostFor(m), hraesvelgr.LostFor(m)) * numbers.HpScale(m) *
+                (1 + Core.EnemyActions.IncomingDamage.Variance) - VowDamageBefore(m, remaining);
+        var patients = world.Party.ActiveMembers().Where(m => m.IsAlive() && m.Health < m.MaxHealth)
+            .Select(m => (Member: m, Margin: Margin(m))).Where(p => p.Margin <= 0)
+            .OrderBy(p => p.Margin).Select(p => p.Member).ToArray();
+        return TryPrepareRaidwideRecovery(source, model, patients, out support, splitParty: true, timeToImpact: remaining, coverFirst: true);
     }
 
     private bool TryPrepareTouchdownRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
     {
         support = null;
         var world = game.World;
-        if (Fight.Of(world)?.LogTime(world) is not { } now || now < 143.8f || transport == null) return false;
+        if (Fight.Of(world)?.LogTime(world) is not { } now || now < 143.8f || transport == null || world.Numbers is not { } numbers) return false;
         var remaining = DragonsongP6State.TouchdownAoeAt + DragonsongActions.TouchdownAoe.Timing.DamageDelay - now;
+        if (now >= DragonsongP6State.PyreticEndAt)
+        {
+            // Holmgang can leave a front tank at 1 HP. Burns/Frostbite keep
+            // ticking while the group moves to Touchdown and the last pass.
+            var tick = DragonsongP6State.DiveTickSeconds;
+            var untilNext = tick - world.Events.Elapsed % tick;
+            var landing = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.TouchdownAoe)!.Value;
+            double Margin(SimCharacter member)
+            {
+                var status = member.ActiveStatuses.FirstOrDefault(s =>
+                    s.StatusId is DragonsongConstants.StatusId.Burns or DragonsongConstants.StatusId.Frostbite &&
+                    s.DamageOrigin != null && s.RemainingTime >= untilNext);
+                var ticks = status == null ? 0 : status.RemainingTime >= untilNext + tick ? 2 : 1;
+                var horizon = MathF.Max(remaining, ticks == 0 ? 0f : untilNext + (ticks - 1) * tick);
+                var effective = member.Health + (long)(transport.TryBind(member, out var token)
+                    ? transport.ExactShieldHp(token!, world.Events.Elapsed + horizon) : 0);
+                var hits = remaining > 0 ? 2 * landing.LostFor(member) / .9 : 0;
+                var scale = numbers.HpScale(member) * (1 + Core.EnemyActions.IncomingDamage.Variance);
+                return effective - (hits + ticks * DragonsongP6State.DiveTickDamage) * scale
+                    - VowDamageBefore(member, horizon);
+            }
+            var injured = world.Party.ActiveMembers().Where(m => m.IsAlive() && m.Health < m.MaxHealth)
+                .Select(m => (Member: m, Margin: Margin(m))).Where(p => p.Margin <= 0)
+                .OrderBy(p => p.Margin).Select(p => p.Member).ToArray();
+            if (injured.Length == 0) return false;
+            var first = injured[0];
+            // The Scholar's first group heal must cover the other lane as
+            // well. A still-active Holmgang gives the White Mage time to weave.
+            if (Core.EnemyActions.DamageCheck.IsTank(first) &&
+                TryPrepareEmergencyBenediction(source, model, first, untilNext + tick, out support)) return true;
+            return TryPrepareRaidwideRecovery(source, model, injured, out support, splitParty: true,
+                timeToImpact: remaining > 0 ? remaining : untilNext + tick, coverFirst: true);
+        }
         if (remaining <= 0) return false;
         // TH9/10 and tVrc/10 place Soil at 144.4 / 144.8, then Indom at 154.0 / 153.1.
         if (source.ClassJob == 28)
@@ -216,14 +338,7 @@ public sealed partial class ClientCombatRuntime
                 { support = ModelSupport(field!); return true; }
             }
         }
-        if (now < DragonsongP6State.CauterizeBothCastAt + 5f) return false;
-        var hit = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.TouchdownAoe)!.Value;
-        var impact = world.Events.Elapsed + remaining;
-        double Margin(SimCharacter seat) => seat.Health + (long)(transport.TryBind(seat, out var target) ? transport.ExactShieldHp(target!, impact) : 0) -
-            2 * hit.LostFor(seat) * (1 + Core.EnemyActions.IncomingDamage.Variance) / .9;
-        var patients = world.Party.ActiveMembers().Where(m => m.IsAlive() && m.MaxHealth > 0 && Margin(m) <= 0)
-            .OrderBy(m => Margin(m)).ToArray();
-        return TryPrepareRaidwideRecovery(source, model, patients, out support, splitParty: true, timeToImpact: remaining, coverFirst: true);
+        return false;
     }
 
     private double P6GcdRemaining(CombatJobModelBridge model)

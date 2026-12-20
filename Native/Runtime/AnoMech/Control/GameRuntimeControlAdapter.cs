@@ -23,7 +23,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     private readonly DutyRegistry duties;
     private readonly CombatCalibrationControl? calibration;
     private readonly ClientCombatRuntime? combat;
-    private readonly Action<string>? startRoom;
+    private readonly Action<string, DragonsongTarget[]?>? startRoom;
     private readonly Action? stopRoom;
     private static readonly string[] RoomIds = ProjectRoomDuty.ListedDuties.Select(duty => duty.Id).ToArray();
     private static readonly string[] RoomTitles = ProjectRoomDuty.ListedDuties.Select(duty => duty.Title).ToArray();
@@ -50,7 +50,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     private int practiceCureIIRequests;
     public long Revision { get; private set; }
 
-    public GameRuntimeControlAdapter(RuntimeGame game, DutyRegistry duties, CombatCalibrationControl? calibration = null, ClientCombatRuntime? combat = null, Action<string>? startRoom = null, Action? stopRoom = null)
+    public GameRuntimeControlAdapter(RuntimeGame game, DutyRegistry duties, CombatCalibrationControl? calibration = null, ClientCombatRuntime? combat = null, Action<string, DragonsongTarget[]?>? startRoom = null, Action? stopRoom = null)
     {
         this.startRoom = startRoom;
         this.stopRoom = stopRoom;
@@ -113,11 +113,12 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         if (practiceJobCommand != null) result = practiceJobCommand.Tick();
         if (result is { Succeeded: false }) Finish(result);
         else if (result != null && (readiness?.Invoke() ?? true)) Finish(result);
-        else if (DateTime.UtcNow >= deadline) Finish(new(false, "Completion was not observed before the deadline. Native session ownership is retained; inspect state before continuing."));
+        else if (DateTime.UtcNow >= deadline) Finish(new(false, PracticeFault.CommandTimeout.Message));
     }
 
     private void ObserveIdentity()
     {
+        if (game.Zone == null) entryPreview = null;
         var phase = duties.Active?.CurrentPhaseId ?? "";
         var ended = game.LastRun?.Ended ?? false;
         if (!ReferenceEquals(zoneIdentity, game.Zone) || !ReferenceEquals(runIdentity, game.LastRun)
@@ -153,6 +154,14 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
 
     public void Begin(ControlCommand command, Action<ControlOutcome> callback)
     {
+        if (command.dragonsongTargets is { Length: > 0 } pins)
+        {
+            var local = command.action is "start" or "jump" or "restart" && command.dutyId == "dragonsong" &&
+                duties.Find("dragonsong") is Scenarios.Dragonsong.DragonsongControlDuty;
+            var host = command.action == "roomStart" && command.roomOptions?.scenario?.StartsWith("dragonsong.", StringComparison.Ordinal) == true;
+            if (!local && !host) throw new InvalidOperationException("龙诗点名只能用于开始龙诗练习。");
+            if (!DragonsongTargeting.TryCreate(pins, out _, out var error)) throw new InvalidOperationException(error);
+        }
         if (command.action is "roomAlias" or "roomJob" or "roomSeat" or "roomSelect" or "roomStart" or "roomStop" ||
             command.action == "setPlayerAi" && Plugin.Multiplayer?.InSession == true)
         {
@@ -178,7 +187,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 case "roomStart" when mp.IsHost && startRoom != null:
                     if (ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex) is not { Listed: true } published || published.Id != command.roomOptions?.scenario)
                         throw new InvalidOperationException("副本已变化，请确认房间当前副本后再开始。");
-                    startRoom(published.Id);
+                    startRoom(published.Id, command.dragonsongTargets);
                     if (mp.StartCheckFailureReason is { } failure) throw new InvalidOperationException(failure);
                     callback(new(true, mp.IsRunning ? "正在进入副本…" : "正在检查全队入场条件…"));
                     return;
@@ -204,10 +213,10 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             var options = command.roomOptions;
             if (command.action == "createRoom")
             {
-                if (mp.CreateRoom(options?.address, options?.port ?? 0) is { } error) throw new InvalidOperationException(error);
+                if (mp.CreateRoom(options?.address, options?.port ?? 0, options?.portMapping) is { } error) throw new InvalidOperationException(error);
             }
             else if (RoomInvite.TryParse(options?.invite ?? "", out var invite)) mp.JoinRoom(invite!);
-            else throw new InvalidOperationException("邀请码格式不正确，请粘贴房主复制的完整邀请码。");
+            else throw new InvalidOperationException(PracticeFault.Invite.Message);
             callback(new(true, "房间连接请求已提交。"));
             return;
         }
@@ -352,7 +361,12 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     callback(outcome);
                 }, () => duty.OwnsCurrentSession && (game.Opening != null || game.ActiveScenario != null &&
                         (!requiresPlayerCombat || combat!.DragonsongPlayerReady) && (!training || combat!.TrainingPlayerReady)),
-                    done => { if (command.action == "start") duty.Start(command.phaseId, command.seed, done);
+                    done => { if (duty is Scenarios.Dragonsong.DragonsongControlDuty dsr)
+                        {
+                            if (command.action == "restart") dsr.Restart(command.seed, command.dragonsongTargets, done, command.rerollOnRetry);
+                            else dsr.Start(command.phaseId, command.seed, command.dragonsongTargets, done, command.rerollOnRetry);
+                        }
+                        else if (command.action == "start") duty.Start(command.phaseId, command.seed, done);
                         else if (command.action == "jump") duty.Jump(command.phaseId, command.seed, done);
                         else duty.Restart(command.seed, done); });
                 break;
@@ -674,7 +688,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         _ => false,
     };
 
-    private bool RoomLobbyReady(MultiplayerManager mp) => CanManageRooms && mp.SessionCode != null && mp.IsConnected &&
+    private bool RoomLobbyReady(MultiplayerManager mp) => CanManageRooms && !mp.PreparingRoomMapping && mp.SessionCode != null && mp.IsConnected &&
         (mp.IsHost || mp.EverHeardFromHost) && !mp.LobbyLocked;
 
     public void RequestRaidbossEvents() => game.World.Raidboss.Request();
@@ -750,7 +764,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         if (Plugin.Multiplayer?.InSession == true) capabilities.Clear();
         if (game.CountingDown) capabilities.Add(ControlContract.CountingDown);
         else if (game.Opening != null) capabilities.Add(ControlContract.WaitingForPull);
-        capabilities.AddRange([ControlContract.BriefingFeature, ControlContract.LastRunFeature, ControlContract.LimitBreakControlFeature, "command.setBriefing"]);
+        capabilities.AddRange([ControlContract.BriefingFeature, ControlContract.LastRunFeature, ControlContract.LimitBreakControlFeature,
+            ControlContract.DragonsongTargetsFeature, "command.setBriefing"]);
         var canAdjustLb = WorldReady() && game.Mode != SessionMode.Peer && (Plugin.Multiplayer?.InSession != true || Plugin.Multiplayer.IsHost);
         if (canAdjustLb) capabilities.Add("command.setLimitBreak");
         if (game.Mode != SessionMode.Peer || game.ActiveScenario is AnoMech.Multiplayer.IRoomCombatScenario)
@@ -761,6 +776,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         {
             capabilities.Add(ControlContract.RoomSelectionFeature);
             capabilities.Add(ControlContract.RoomAliasFeature);
+            capabilities.Add(ControlContract.RoomPortMappingFeature);
+            capabilities.Add(ControlContract.RoomIPv6Feature);
             if (mp.InSession)
             {
                 capabilities.Add("command.leaveRoom");
@@ -793,10 +810,11 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         }
         return new RuntimeSnapshot
         {
+            practiceFramework = AnoMech.Cn.CnBuildBinding.VerifiedFramework,
             pluginVersion = typeof(Plugin).Assembly.GetName().Version!.ToString(), loggedIn = Plugin.ClientState.IsLoggedIn, busy = completed != null,
             state = zone is UnavailablePracticeZone ? "compatibility" : game.Zone == null ? (ZoneControl.Current?.IsContained == true || !retirements.Clear ? "stopping" : "offline") : !readyForSnapshot ? "entering" : game.ActiveScenario != null ? game.Paused ? "paused" : "running" : "ready",
             room = startRoom == null || mp == null ? null : new RoomSnapshot {
-                state = !mp.InSession ? "idle" : mp.IsHostConnecting ? "creating" : mp.IsReconnecting ? "reconnecting" :
+                state = !mp.InSession ? "idle" : mp.IsHostConnecting || mp.PreparingRoomMapping ? "creating" : mp.IsReconnecting ? "reconnecting" :
                     !mp.IsHost && !mp.EverHeardFromHost ? "joining" : !mp.IsConnected ? "disconnected" : mp.IsRunning ? "running" : "lobby",
                 selectedJob = mp.RoomJob, mySeat = (int?)mp.MyClaimedRole ?? -1,
                 availableSeats = mp.InSession ? Enumerable.Range(0, 8).Where(i => !mp.Session.ClaimedBy.ContainsKey((PartyRole)i)).ToArray() : [],
@@ -807,6 +825,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 startFailure = mp.StartCheckFailureReason,
                 detail = mp.ConnectionError ?? mp.SessionEndReason ?? mp.StartCheckFailureReason ?? mp.StartWaitingOn ?? mp.RunEndReason ?? "", host = mp.InSession && mp.IsHost,
                 invite = mp.FullInvite ?? "", address = mp.SuggestedAddress, port = Plugin.Config.EmbeddedRelayPort,
+                mappingDetail = mp.RoomMappingDetail,
                 lobbyLocked = mp.InSession && mp.LobbyLocked, roster = roster,
                 members = roster.Select(member => member.ai ? member.alias + " · 托管" : member.alias).ToArray() },
             blockReason = entryBlock,

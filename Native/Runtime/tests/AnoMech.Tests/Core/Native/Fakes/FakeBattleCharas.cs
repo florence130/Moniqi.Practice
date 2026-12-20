@@ -37,6 +37,8 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     // How many frames a spawn packet's actor takes to arrive, as the engine's handler takes; none
     // by default.
     public (int Min, int Max) PacketSpawnFrames { get; set; }
+    // A preloaded actor can be drawn on its first frame. Other models stay under test control.
+    internal HashSet<uint> PreloadedActors { get; } = [];
 
     public FakeCharacter Player { get; } = new(0x10000001u, "Player") { MaxHealth = 100_000, Health = 100_000, HitboxRadius = 0.5f, HasDrawObject = true, IsDrawObjectVisible = true };
 
@@ -102,7 +104,7 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
             PetOwnerEntityId=config.PetOwnership?.OwnerEntityId??0xE0000000,
             PetModelCharaId=config.ModelCharaId!=0?config.ModelCharaId:bnpc.ModelChara,
             PetSubKind=(byte)(config.PetOwnership==null?5:2),
-            IsModelReady=config.PetOwnership!=null,
+            IsModelReady=config.PetOwnership!=null || PreloadedActors.Contains(config.BNpcBaseId),
             MaxHealth = config.MaxHealth ?? EnemyMaxHealth,
             Health = config.InitialHealth ?? config.MaxHealth ?? EnemyMaxHealth,
             HasDrawObject = true,

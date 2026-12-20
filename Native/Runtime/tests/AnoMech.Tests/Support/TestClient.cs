@@ -60,7 +60,10 @@ internal sealed class TestClient
     public MultiplayerManager Multiplayer { get; }
     public TraceLog Log { get; }
 
-    public TestClient(string name, PartyRole seat, int seed, TestRelay relay, bool isHost, int slotOffset, (int Min, int Max) spawnFrames, bool manualPulls = false)
+    public TestClient(string name, PartyRole seat, int seed, TestRelay relay, bool isHost, int slotOffset, (int Min, int Max) spawnFrames,
+        bool manualPulls = false, bool useRoomSockets = false,
+        Func<System.Net.IPAddress, CancellationToken, Task<IRoomGateway>>? discoverRoomGateway = null,
+        Func<System.Net.IPAddress[]>? localRoomIPv6Addresses = null)
     {
         Name = name;
         Seat = seat;
@@ -77,7 +80,10 @@ internal sealed class TestClient
         Fake.Activate();
         InstallServices();
         Game = game = new Game { ManualPulls = manualPulls };
-        Multiplayer = new MultiplayerManager { RelayFactory = relay.Connect, DisplayName = name, Time = relay.Time, NextSeed = () => seed };
+        Multiplayer = new MultiplayerManager { RelayFactory = useRoomSockets ? null : relay.Connect, DisplayName = name,
+            DiscoverRoomGateway = discoverRoomGateway ?? ((_, _) => throw new InvalidOperationException("A test must provide its own gateway.")),
+            LocalRoomIPv6Addresses = localRoomIPv6Addresses ?? (() => []),
+            Time = relay.Time, NextSeed = () => seed };
         Multiplayer.ActorReplayed += (local, host) => Remember(local, $"actor 0x{host:X}", relay.Now);
         Multiplayer.StreamSent += message => StreamSent.Add((relay.Now, message, JsonSerializer.Serialize(message)));
         Multiplayer.StreamTaken += (from, message) => StreamTaken.Add((relay.Now, from, message));

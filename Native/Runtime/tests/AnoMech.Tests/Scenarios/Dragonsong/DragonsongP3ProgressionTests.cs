@@ -40,7 +40,30 @@ public sealed class DragonsongP3ProgressionTests
         public void Dispose() => Game.Dispose();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FinalChorusFacesSouthThenTurnsToTheCurrentHolderBeforeTheFirstSwing(bool replaced)
+    {
+        using var f = new Fixture();
+        f.Until(5f);
+        var boss = f.Boss;
+        var chorus = f.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == ActionId.FinalChorus);
+        Assert.That(chorus.Source, Is.EqualTo(boss.EntityId));
+        Assert.That(MathF.Cos(chorus.Effect.Rotation), Is.GreaterThan(.999f));
+        Assert.That(MathF.Cos(boss.Rotation), Is.GreaterThan(.999f));
+        var holder = f.Game.World.Party.Get(PartyRole.OffTank)!;
+        DragonsongFight.Of(f.Game.World)!.Provoke(boss, holder);
+        holder.StopMoving();
+        holder.SetPosition(Bearing(90, 7));
+        if (replaced) boss.Cast(DragonsongActions.Shown(ActionId.FinalChorus), boss);
+        f.Until(6.9f);
+        Assert.That(MathF.Cos(boss.Rotation - (replaced ? 0 : MathF.PI / 2)), Is.GreaterThan(.999f));
+        Assert.That(f.Fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == DragonsongAutoAttack.Id.Nidhogg), Is.False);
+    }
+
     [TestCase(5f)]
+    [TestCase(30.35f)]
+    [TestCase(34.5f)]
     [TestCase(114f)]
     [TestCase(119f)]
     public void ActualPartyKillStartsTheRetailEyeJoinAndCancelsUnfinishedMechanics(float at)
@@ -65,6 +88,48 @@ public sealed class DragonsongP3ProgressionTests
         f.Until(killAt + 12.48f);
         Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Eyes));
         Assert.That(f.Fake.BattleCharas.ActionEffects.Any(effect => effect.Effect.ActionId == ActionId.RevengeOfTheHordeP3), Is.False);
+    }
+
+    [Test]
+    public void ActualWheelClipKeepsTheOriginalPenaltyIntoEyesAndResetClearsIt()
+    {
+        using var f = new Fixture();
+        f.Until(33.6f);
+        var boss = f.Boss;
+        var player = f.Game.Player!;
+        var fight = DragonsongFight.Of(f.Game.World)!;
+        var bar = f.Fake.BattleCharas.ActionEffects.Single(e => e.Source == boss.EntityId &&
+            e.Effect.ActionId is ActionId.GnashAndLash or ActionId.LashAndGnash).Effect.ActionId;
+        var inside = bar == ActionId.GnashAndLash;
+        var wheel = inside ? ActionId.GnashingWheel : ActionId.LashingWheel;
+        f.Fake.BattleCharas.Player.Health = f.Fake.BattleCharas.Player.MaxHealth = 150_000;
+        fight.SourceOwnsActions = true;
+        f.Game.GodMode = false;
+        player.StopMoving();
+        player.SetPosition(Bearing(0, inside ? 6 : 10));
+        f.Until(34.25f);
+        var effect = f.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == wheel);
+        Assert.That(effect.Source, Is.EqualTo(boss.EntityId));
+        Assert.That(effect.Effect.Targets!.Any(t => t.Id == player.GameObjectId), Is.True);
+        Assert.That(player.FindStatus(StatusId.DamageDown, boss.GameObjectId), Is.Null);
+        player.SetPosition(Bearing(0, inside ? 10 : 6));
+        f.Until(35.2f);
+        Assert.That(player.Health, Is.InRange(1u, 149_999u));
+        var grant = fight.EncounterTargetEffects(player).Single();
+        Assert.That(grant.Status, Is.SameAs(player.FindStatus(StatusId.DamageDown, boss.GameObjectId)));
+        grant.ConfirmCurrent();
+        f.Game.GodMode = true;
+        Assert.That(f.Kill(player), Is.GreaterThan(0));
+        f.Until(48f);
+        Assert.That(f.Run.Phase, Is.SameAs(DragonsongZone.Eyes));
+        Assert.That(DragonsongFight.Of(f.Game.World)!.EncounterTargetEffects(player).Single(), Is.SameAs(grant));
+        Assert.That(grant.Status.RemainingTime, Is.InRange(166f, 168f));
+        grant.ConfirmCurrent();
+        f.Game.Reset();
+        f.Frame(); // The framework dispatches Reset at the start of the next frame.
+        Assert.That(f.Game.ActiveScenario, Is.Null);
+        Assert.That(grant.Status.IsActive, Is.False);
+        Assert.That(player.ActiveStatuses.Any(s => s.StatusId == StatusId.DamageDown), Is.False);
     }
 
     [Test]

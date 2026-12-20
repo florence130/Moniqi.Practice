@@ -16,6 +16,7 @@ namespace Moniqi.Desktop
         private const string Repository = "florence130/Moniqi.Practice";
         internal const string Feed = "https://raw.githubusercontent.com/" + Repository + "/updates";
         private const string Releases = "https://github.com/" + Repository + "/releases/";
+        internal const string LatestWindows = Releases + "latest/download/Moniqi-Practice-Windows.zip";
         private const string Latest = "https://api.github.com/repos/" + Repository + "/releases/latest";
         private readonly HttpClient http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         {
@@ -57,7 +58,7 @@ namespace Moniqi.Desktop
             if (offer == null) return null;
             var tag = "v" + offer.version;
             var prefix = Releases + "download/" + tag + "/";
-            return ValidTag(tag) && (offer.pluginUrl == prefix + "tataruhelper.zip" ||
+            return ValidTag(tag) && (offer.pluginUrl == prefix + offer.ArchiveName ||
                 offer.consoleZipUrl == prefix + "Moniqi-Practice-Windows.zip") ? tag : null;
         }
 

@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using AnoMech.Scenarios.Dragonsong;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Tests.NegativeRun;
@@ -13,28 +15,72 @@ namespace AnoMech.Tests;
 
 public class DragonsongP6ScenarioTests
 {
+    [TestCase(false, false)][TestCase(false, true)]
+    [TestCase(true, false)][TestCase(true, true)]
+    public void OnlyNidhoggTelegraphsHotWingOrTailAndHelpersStillRelease(bool second, bool tail)
+    {
+        var phase = second ? typeof(DragonsongP6TouchdownScenario) : typeof(DragonsongP6WrothFlamesScenario);
+        var at = second ? DragonsongP6State.Tail2CastAt - 107f : DragonsongP6State.Tail1CastAt - 62f;
+        var tell = tail ? ActionId.HotTail : ActionId.HotWing;
+        var helper = tail ? ActionId.HotTailAoe : ActionId.HotWingAoe;
+        var observed = false;
+        var staged = false;
+        var run = ScenarioRun.Execute(phase, 0, 2026, new()
+        {
+            StopAt = at + 7.2f,
+            Overrides = raw =>
+            {
+                var forced = (DragonsongP6StateOverrides)raw;
+                forced.Tail1 = forced.Tail2 = tail;
+            },
+            Probe = p =>
+            {
+                if (second && p.Crossed(at - .15f))
+                {
+                    foreach (var member in p.World.Party.ActiveMembers())
+                        Assert.That(MathF.Abs((member.MoveDestination ?? member.Position).Z), Is.EqualTo(8.875f).Within(.1f));
+                    staged = true;
+                }
+                if (!p.Crossed(at + .5f)) return;
+                var boss = p.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.NidhoggP6);
+                Assert.That(boss.Proxy!.CastActionId, Is.EqualTo(tell));
+                Assert.That(boss.Casting.Total, Is.EqualTo(5.2f).Within(.01f));
+                if (second)
+                    foreach (var member in p.World.Party.ActiveMembers())
+                        Assert.That(MathF.Abs((member.MoveDestination ?? member.Position).Z), Is.EqualTo(tail ? 15.75f : 2f).Within(.1f));
+                observed = true;
+            },
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(observed, Is.True);
+        Assert.That(staged, Is.EqualTo(second));
+        var rows = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows.Where(r => r["id"] == helper.ToString()).ToArray();
+        Assert.That(rows.Where(r => r["kind"] == "cast"), Is.Empty);
+        var releases = rows.Where(r => r["kind"] == "ability").ToArray();
+        Assert.That(releases, Has.Length.EqualTo(tail ? 1 : 2));
+        foreach (var row in releases)
+            Assert.That(float.Parse(row["t"], CultureInfo.InvariantCulture), Is.EqualTo(at + DragonsongP6State.TailAoeCast).Within(.1f));
+    }
+
     [Test]
-    public void FirstBreathMeleePairsKeepEveryColourPartnerAndManualBait()
+    public void FirstBreathKeepsEachOppositePairAndExchangesOnlyTheTwoMatchingColours()
     {
         var roles = Enum.GetValues<PartyRole>().Where(r => !r.IsTank()).ToArray();
         foreach (var mask in Enumerable.Range(0, 64).Where(m => BitOperations.PopCount((uint)m) == 3))
-        foreach (var manual in roles.Select(r => (PartyRole?)r).Prepend(null))
         {
             var colours = roles.Select((r, i) => (r, fire: (mask & 1 << i) != 0)).ToDictionary(p => p.r, p => p.fire);
-            Vector3 Spot(PartyRole r, bool selected) => DragonsongP6MoguAi.FirstBreathTetherSpot(r, colours, selected, manual);
-            var groups = roles.GroupBy(r => Spot(r, false)).ToArray();
-            Assert.That(roles.Select(r => Spot(r, true)), Is.EquivalentTo(roles.Select(r => Spot(r, false))));
-            foreach (var pair in groups) Assert.That(pair.Select(r => Spot(r, true)).Distinct().Count(), Is.EqualTo(1));
-            if (manual is { } fixedRole) Assert.That(Spot(fixedRole, true), Is.EqualTo(Spot(fixedRole, false)));
-            bool Reach(Vector3 p) => Math.Min(Vector3.Distance(p, DragonsongP6State.Nidhogg), Vector3.Distance(p, DragonsongP6State.Hraesvelgr)) + .3f <= 22f;
-            int Score(Func<PartyRole, Vector3> position) => roles.Count(r => r != manual && r is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB && Reach(position(r)));
-            var possible = from a in groups from c in groups where a != c
-                let d = groups.Single(g => g != a && g != c)
-                let locations = new[] { a.Key, c.Key, d.Key }
-                let layout = groups.SelectMany((g, i) => g.Select(r => (r, point: locations[i]))).ToDictionary(x => x.r, x => x.point)
-                where manual == null || layout[manual.Value] == Spot(manual.Value, false)
-                select Score(r => layout[r]);
-            Assert.That(Score(r => Spot(r, true)), Is.EqualTo(possible.Max()));
+            Vector3 Spot(PartyRole r) => DragonsongP6MoguAi.FirstBreathTetherSpot(r, colours);
+            var groups = roles.GroupBy(Spot).ToArray();
+            Assert.That(groups, Has.Length.EqualTo(3));
+            foreach (var pair in groups)
+                Assert.That(pair.Select(r => colours[r]), Is.EquivalentTo(new[] { true, false }));
+            Assert.That(Spot(PartyRole.MeleeDpsA).X, Is.Zero);
+            Assert.That(Spot(PartyRole.MeleeDpsA).Z, Is.InRange(8f, 11f));
+            Assert.That(Spot(PartyRole.RegenHealer).X, Is.Negative);
+            Assert.That(Spot(PartyRole.ShieldHealer).X, Is.Positive);
+            foreach (var (anchor, flex) in new[] { (PartyRole.MeleeDpsA, PartyRole.MeleeDpsB),
+                (PartyRole.RegenHealer, PartyRole.PhysRangedDps), (PartyRole.ShieldHealer, PartyRole.CasterDps) })
+                Assert.That(Spot(anchor) == Spot(flex), Is.EqualTo(colours[anchor] != colours[flex]), $"tethers {mask}");
         }
     }
 
@@ -63,81 +109,120 @@ public class DragonsongP6ScenarioTests
         Assert.That(observed, Is.True);
     }
 
-    [Test]
-    public void SecondBreathKeepsEachColourAndManualBaitWhileGivingFreeMeleeSpotsToMelee()
+    [TestCase(false, DragonGlow.Both)] [TestCase(false, DragonGlow.Nidhogg)] [TestCase(false, DragonGlow.Hraesvelgr)]
+    [TestCase(true, DragonGlow.Both)] [TestCase(true, DragonGlow.Nidhogg)] [TestCase(true, DragonGlow.Hraesvelgr)]
+    public void AllTwentyTetherPatternsResolveAtTheMoguSpots(bool second, DragonGlow glow)
     {
         var roles = Enum.GetValues<PartyRole>().Where(role => !role.IsTank()).ToArray();
+        var phase = second ? typeof(DragonsongP6TouchdownScenario) : typeof(DragonsongP6WyrmsbreathScenario);
+        var hit = second ? DragonsongP6State.Breaths2At - 107f : DragonsongP6State.Breaths1At + DragonsongP6State.DescentLead;
         foreach (var mask in Enumerable.Range(0, 1 << roles.Length).Where(bits => BitOperations.PopCount((uint)bits) == 3))
-        foreach (var manual in roles.Cast<PartyRole?>().Prepend(null))
         {
             var tethers = roles.Select((role, index) => (role, fire: (mask & (1 << index)) != 0)).ToDictionary(pair => pair.role, pair => pair.fire);
-            Vector3 Spot(PartyRole role, bool selected) => DragonsongP6MoguAi.SecondBreathTetherSpot(role, tethers, selected, manual);
-            bool Reaches(PartyRole role) => Math.Min(Vector3.Distance(Spot(role, true), DragonsongP6State.Hraesvelgr),
-                Vector3.Distance(Spot(role, true), DragonsongP6State.Nidhogg)) + .3f <= 22f;
-            if (manual is { } fixedRole) Assert.That(Spot(fixedRole, true), Is.EqualTo(Spot(fixedRole, false)));
-            foreach (var colour in roles.GroupBy(role => tethers[role]))
+            var observed = false;
+            var stretched = false;
+            var temperatures = false;
+            var run = ScenarioRun.Execute(phase, 0, 2026 + mask, new()
             {
-                Assert.That(colour.Select(role => Spot(role, true)), Is.EquivalentTo(colour.Select(role => Spot(role, false))));
-                var bots = colour.Where(role => role != manual).ToArray();
-                var melee = bots.Where(role => role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB).ToArray();
-                Assert.That(melee.Count(Reaches), Is.EqualTo(Math.Min(melee.Length, bots.Count(Reaches))));
-            }
+                Overrides = raw =>
+                {
+                    var forced = (DragonsongP6StateOverrides)raw;
+                    forced.Tethers1 = forced.Tethers2 = tethers;
+                    forced.Glow1 = forced.Glow2 = glow;
+                },
+                StopAt = hit + 11.45f,
+                Probe = p =>
+                {
+                    if (p.Crossed(hit - .12f))
+                    {
+                        var lines = p.World.Children.OfType<SimTether>().Where(t => t.IsActive).ToArray();
+                        Assert.That(lines, Has.Length.EqualTo(6));
+                        foreach (var role in roles)
+                        {
+                            var line = lines.Single(l => l.A == p.Member(role));
+                            Assert.That(line.TetherId, Is.EqualTo(tethers[role] ? TetherId.FlameBreath : TetherId.IceBreath), role.ToString());
+                        }
+                        stretched = true;
+                    }
+                    if (p.Crossed(hit + .8f))
+                        foreach (var role in roles)
+                            Assert.That(p.Member(role)!.HasStatus(StatusId.PhysicalVulnerabilityUp), Is.True, role.ToString());
+                    if (p.Crossed(hit + 11.25f))
+                    {
+                        foreach (var role in roles)
+                        {
+                            var member = p.Member(role)!;
+                            Assert.That(member.HasStatus(StatusId.Pyretic), Is.EqualTo(second && tethers[role]));
+                            Assert.That(member.HasStatus(StatusId.DeepFreeze), Is.EqualTo(second && !tethers[role]));
+                            Assert.That(member.HasStatus(StatusId.Boiling) || member.HasStatus(StatusId.Freezing), Is.False);
+                        }
+                        temperatures = true;
+                    }
+                    if (!p.Crossed(hit + .12f)) return;
+                    foreach (var role in roles)
+                    {
+                        var member = p.Member(role)!;
+                        var point = DragonsongHelpers.Flat(member.Position);
+                        Assert.That(point.Length(), Is.LessThan(20f));
+                        Assert.That(member.HasStatus(StatusId.FireResistanceDown), Is.EqualTo(!second || tethers[role]));
+                        Assert.That(member.HasStatus(StatusId.IceResistanceDown), Is.EqualTo(!second || !tethers[role]));
+                        if (!second)
+                        {
+                            Assert.That(member.HasStatus(StatusId.Boiling) || member.HasStatus(StatusId.Freezing), Is.False);
+                            Assert.That(Vector3.Distance(point, DragonsongP6MoguAi.FirstBreathTetherSpot(role, tethers)), Is.LessThan(.15f));
+                            continue;
+                        }
+                        var north = role is PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps;
+                        Assert.That(point.Z < 0, Is.EqualTo(north), role.ToString());
+                        if (role is PartyRole.RegenHealer or PartyRole.ShieldHealer)
+                        {
+                            Assert.That(MathF.Abs(point.X), Is.LessThan(.1f));
+                            Assert.That(MathF.Abs(point.Z), Is.GreaterThan(19f));
+                        }
+                        else Assert.That(point.X > 0, Is.EqualTo(north), role.ToString());
+                        Assert.That(member.HasStatus(tethers[role] ? StatusId.Boiling : StatusId.Freezing), Is.True);
+                    }
+                    observed = true;
+                }
+            });
+            Assert.That(run.Passed, Is.True, () => $"mask={mask}, {glow}: {run}");
+            Assert.That(stretched && observed && temperatures, Is.True);
+            var cones = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects
+                .Where(e => e.Effect.ActionId is ActionId.FlameBreath or ActionId.IceBreath).ToArray();
+            Assert.That(cones, Has.Length.EqualTo(6));
+            Assert.That(cones.Select(c => c.Effect.Targets!.Count), Is.All.EqualTo(second ? 1 : 2));
         }
     }
 
     [TestCase(3.4f, .05f)] [TestCase(3.4f, .2f)]
     [TestCase(4.3f, .05f)] [TestCase(4.3f, .2f)]
-    public void FirstWrothPoolClearsBothIgnitionsWithTheObservedSteering(float speed, float delay)
+    public void OpeningStacksOverlapAndTheRecordedSteeringClearsBothPoolsInTime(float speed, float delay)
     {
-        Vector3 first = new(-19, 0, 16), second = new(-12.07f, 0, 18.87f), third = new(-10.07f, 0, 11.37f);
-        var path = DragonsongP6MoguAi.SecondPoolApproach(first, second, third)!.Value;
-        var stage = DragonsongP6MoguAi.FirstStackExitSide(first, path.Approach);
-        var position = new Vector3(-8, 0, -.8f);
+        Vector3 first = new(-19.8f, 0, -10.2f), second = new(-17.25f, 0, -14.25f), third = new(-12.25f, 0, -19.1f);
+        var position = DragonsongP6MoguAi.FirstStackExitSide(first, second);
         Vector3 At(float seconds, Vector3 destination, float rate)
         {
             var delta = destination - position;
             return position = delta.Length() <= seconds * rate ? destination : position + Vector3.Normalize(delta) * seconds * rate;
         }
         var times = DragonsongP6State.AkhMornAt;
-        At(times[0] - DragonsongP6MoguAi.FirstStackDepartureLead - 70f, stage, 3.4f);
-        At(DragonsongP6MoguAi.FirstStackDepartureLead - delay, path.Approach, speed);
         Assert.That(Vector3.Distance(position, first), Is.LessThan(5.6f));
         Assert.That(MathF.Abs(position.X), Is.GreaterThan(11.5f));
-        var turn = times[1] - .7f + delay;
-        At(turn - times[0], path.Approach, speed);
-        const float burnDelay = DragonsongP6State.AkhMornPoolDelay;
-        At(times[0] + burnDelay - turn, path.BeforeSnapshot, speed);
-        Assert.That(Vector3.Distance(position, new Vector3(-18.9f, 0, 16)), Is.GreaterThan(6.5f));
-        At(times[1] - times[0] - burnDelay, path.BeforeSnapshot, speed);
+        var turn = times[1] - .35f + delay;
+        At(turn - times[0] - DragonsongP6MoguAi.FirstStackDepartureDelay - delay, second, speed);
+        At(times[1] - turn, third, speed);
+        Assert.That(Vector3.Distance(position, first), Is.LessThan(6f));
         Assert.That(Vector3.Distance(position, second), Is.LessThan(5f));
-        At(.03f + delay, path.BeforeSnapshot, speed);
-        At(burnDelay - .03f - delay, third, speed);
-        Assert.That(Vector3.Distance(position, new Vector3(-12.1f, 0, 18.9f)), Is.GreaterThan(6.5f));
+        var firstArms = times[0] + DragonsongP6State.FirstPoolArmingDelay;
+        At(firstArms - times[1], third, speed);
+        Assert.That(Vector3.Distance(position, first), Is.GreaterThan(6.5f));
+        At(times[1] + DragonsongP6State.RepeatPoolArmingDelay - firstArms, third, speed);
+        Assert.That(Vector3.Distance(position, second), Is.GreaterThan(6.5f));
     }
 
     [TestCase(22.8f, 8.46f, true)] [TestCase(28f, 8.46f, false)] [TestCase(22.8f, 7f, false)]
     public void FirstWrothPoolReservesSprintOnlyWhenTheEarlierWingCanBeWalked(float distance, float untilHit, bool canWalk)
         => Assert.That(DragonsongP6MoguAi.CanWalkToFirstWings(Vector3.Zero, new(distance, 0, 0), untilHit), Is.EqualTo(canWalk));
-
-    [Test]
-    public void SecondPoolApproachClearsTheCapturedLateSteeringPathWhileSharingHitTwo()
-    {
-        var first = new Vector3(-19,0,16);
-        var second = new Vector3(-12.07f,0,18.87f);
-        var third = new Vector3(-10.07f,0,11.37f);
-        var previousAtIgnition = new Vector3(-10.7f,0,14.3f);
-        Assert.That(Vector3.Distance(previousAtIgnition, second), Is.LessThan(6));
-        var positions = DragonsongP6MoguAi.SecondPoolApproach(first, second, third);
-        Assert.That(positions, Is.Not.Null);
-        var (approach, before) = positions!.Value;
-        Assert.That(Vector3.Distance(approach, first), Is.GreaterThan(6.8));
-        Assert.That(Vector3.Distance(before, second), Is.LessThan(5));
-        // Allow two 0.2s frame delays and the captured 3.4y/s local travel rate.
-        var advance = MathF.Min(Vector3.Distance(approach, before), 3.4f * (.7f - .2f));
-        var byIgnition = Vector3.Distance(second, approach) + advance + 3.4f * (1.2f - .03f - .2f);
-        Assert.That(byIgnition, Is.GreaterThan(6.6));
-        Assert.That(DragonsongP6MoguAi.SecondPoolApproach(first, second, first), Is.Null);
-    }
 
     [TestCase(7506u, 78.6f, true)]
     [TestCase(16480u, 78.6f, true)]
@@ -176,22 +261,37 @@ public class DragonsongP6ScenarioTests
 
     [TestCase(2026)]
     [TestCase(1)]
+    [TestCase(17709675)]
+    [TestCase(1079)]
+    [TestCase(20261220)]
     public void SecondAfahDepartureStartsAfterVowWithTimeForTheSteeredSeat(int seed)
     {
         const float offset = 62f;
         const PartyRole local = PartyRole.MeleeDpsB;
+        var sawHandoff = false;
         var sawDeparture = false;
+        var sawGather = false;
         var spot = DragonsongP6MoguAi.AkhAfahSpot(local, true, second: true);
         var run = ScenarioRun.Execute(typeof(DragonsongP6WrothFlamesScenario), 0, seed, new ScenarioRunOptions
         {
             PlayerRole = local,
+            BeforeScenario = world => world.Numbers = new DragonsongFight("P6", [], [])
+                { SourceOwnsActions = true, SourceOwnsP6Healing = true },
             StopAt = DragonsongP6State.AkhAfah2At + .25f - offset,
             Probe = probe =>
             {
-                probe.World.Numbers ??= new AnoMech.Scenarios.Dragonsong.DragonsongFight("P6", [], []);
-                var fight = AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(probe.World)!;
-                fight.SourceOwnsActions = fight.SourceOwnsP6Healing = true;
                 var member = probe.Member(local)!;
+                if (probe.Crossed(DragonsongP6State.PassAt[1] - .05f - offset))
+                {
+                    var mt = probe.Member(PartyRole.MainTank)!;
+                    Assert.That(Vector3.Distance(mt.Position, probe.Member(PartyRole.OffTank)!.Position), Is.LessThan(5f));
+                    foreach (var role in Enum.GetValues<PartyRole>().Where(r => !r.IsTank()))
+                    {
+                        var distance = Vector3.Distance(mt.Position, probe.Member(role)!.Position);
+                        Assert.That(distance, Is.InRange(5.01f, 15f), $"{role} must clear the pass but stay within healing range");
+                    }
+                    sawHandoff = true;
+                }
                 if (probe.Crossed(DragonsongP6State.PassAt[1] + .55f - offset))
                 {
                     Assert.That(Vector3.Distance(member.MoveDestination ?? member.Position, spot), Is.LessThan(.5f));
@@ -205,6 +305,13 @@ public class DragonsongP6ScenarioTests
                             Is.LessThan(.5f), $"{role} should start returning immediately after the second Vow transfer");
                     }
                     sawDeparture = true;
+                }
+                if (probe.Crossed(97f - offset))
+                {
+                    foreach (var role in Enum.GetValues<PartyRole>())
+                        Assert.That(Vector3.Distance(probe.Member(role)!.Position,
+                            DragonsongP6MoguAi.AkhAfahSpot(role, true, second: true)), Is.LessThan(.5f), role.ToString());
+                    sawGather = true;
                 }
                 if (!probe.Crossed(DragonsongP6State.AkhAfah2At - .25f - offset)) return;
                 foreach (var healer in new[] { PartyRole.RegenHealer, PartyRole.ShieldHealer })
@@ -221,7 +328,7 @@ public class DragonsongP6ScenarioTests
             }
         });
         Assert.That(run.Passed, Is.True, run.ToString());
-        Assert.That(sawDeparture, Is.True);
+        Assert.That(sawHandoff && sawDeparture && sawGather, Is.True);
     }
 
     [TestCase(2026)]
@@ -299,6 +406,30 @@ public class DragonsongP6ScenarioTests
     }
 
     [Test]
+    public void BothPlumesKeepMtInsideAndStOutsideForEverySafeStrip()
+    {
+        foreach (var left in new[] { false, true })
+        foreach (var far in new[] { false, true })
+        {
+            void Check(Func<PartyRole, Vector3> at)
+            {
+                var mt = at(PartyRole.MainTank);
+                var st = at(PartyRole.OffTank);
+                Assert.That(st.Length(), Is.GreaterThan(mt.Length()));
+                Assert.That(Vector3.Distance(mt, st), Is.GreaterThan(10f));
+                var ordered = Enum.GetValues<PartyRole>().OrderBy(r => Vector3.Distance(at(r), DragonsongP6State.Hraesvelgr));
+                Assert.That((far ? ordered.Reverse() : ordered).Take(2),
+                    Is.EquivalentTo(new[] { PartyRole.MainTank, PartyRole.OffTank }));
+            }
+            foreach (var lane in new[] { -1, 1 })
+                Check(r => DragonsongP6MoguAi.Wings1Spot(r, lane, left, far));
+            foreach (var tail in new[] { false, true })
+            foreach (var selected in new[] { false, true })
+                Check(r => DragonsongP6MoguAi.Wings2Spot(r, tail, left, far, selected));
+        }
+    }
+
+    [Test]
     public void HallowedPlumeMeleeReachRetainsBothTankBaitsAndTenYalmClearance()
     {
         foreach (var tail in new[] { false, true })
@@ -353,9 +484,9 @@ public class DragonsongP6ScenarioTests
         Assert.That(approach, Is.Not.Null);
         var atSnapshot = approach!.Value;
         Assert.That(Vector3.Distance(atSnapshot, third), Is.LessThan(6));
-        var travelled = 4.3f * (DragonsongP6State.AkhMornPoolDelay - .1f);
-        var atIgnition = atSnapshot + Vector3.Normalize(fourth - atSnapshot) * travelled;
-        Assert.That(Vector3.Distance(atIgnition, third), Is.GreaterThan(6.6f));
+        var travelled = 4.3f * (1.2f - .1f);
+        var earlyExit = atSnapshot + Vector3.Normalize(fourth - atSnapshot) * travelled;
+        Assert.That(Vector3.Distance(earlyExit, third), Is.GreaterThan(6.6f));
     }
 
     [TestCase(0, false)] [TestCase(0, true)]
@@ -416,6 +547,21 @@ public class DragonsongP6ScenarioTests
                     var plan = DragonsongP6MoguAi.PlanAkhMorn(state, local, bait != local);
                     Assert.That(plan, Is.Not.Null);
                     Assert.That(plan!.Path.Distinct().Count(), Is.EqualTo(5));
+                    var towardEdge = -Math.Sign(state.Orbs[1].Average(o => o.Z));
+                    var safeHalf = lane == -1 ? 1 : -1;
+                    var along = plan.Path.Select(p => p.X * safeHalf).ToArray();
+                    var outward = plan.Path.Select(p => p.Z * towardEdge).ToArray();
+                    Assert.That(along[0], Is.GreaterThan(18));
+                    Assert.That(along, Is.Ordered.Descending);
+                    Assert.That(outward[0], Is.InRange(6f, 11f));
+                    Assert.That(outward.Take(3), Is.Ordered.Ascending);
+                    Assert.That(outward[2], Is.GreaterThan(18));
+                    Assert.That(outward[3], Is.LessThan(outward[2]));
+                    Assert.That(plan.Departures[2], Is.GreaterThan(plan.FirstCrossAt));
+                    Assert.That(plan.Path[4], Is.EqualTo(Vector3.Zero));
+                    Assert.That(state.Spreading.Select(r => plan.Flames[r].X * towardEdge), Is.All.LessThan(0));
+                    Assert.That(state.Entangled.Select(r => plan.Flames[r].X * towardEdge), Is.All.GreaterThan(0));
+                    if (tail) Assert.That(plan.Flames.Values.Select(p => p.Z * towardEdge), Is.All.LessThan(-8f));
                     checkedRoutes++;
                     var from = plan.Path[4];
                     var goal = plan.Flames[local];
@@ -487,7 +633,7 @@ public class DragonsongP6ScenarioTests
     }
 
     [TestCase(1)] [TestCase(2026)] [TestCase(1447249357)]
-    public void SelectedWrothPlayerStartsLeavingBeforeTheFirstStackClears(int seed)
+    public void SelectedWrothPlayerWaitsForTheFirstHitThenMovesWithTheParty(int seed)
     {
         var checkedDeparture = false;
         var checkedFinalSprint = false;
@@ -509,10 +655,12 @@ public class DragonsongP6ScenarioTests
                     checkedFinalSprint = true;
                     Assert.That(probe.Member(PartyRole.MeleeDpsB)!.HasStatus(50), Is.True);
                 }
-                if (!probe.Crossed(DragonsongP6State.AkhMornAt[0] - 62f - .04f)) return;
+                if (probe.Crossed(DragonsongP6State.AkhMornAt[0] - 62f + .3f))
+                    Assert.That(probe.Member(PartyRole.MeleeDpsB)!.MoveDestination, Is.Null);
+                if (!probe.Crossed(DragonsongP6State.AkhMornAt[0] - 62f + DragonsongP6MoguAi.FirstStackDepartureDelay + .08f)) return;
                 checkedDeparture = true;
                 Assert.That(probe.Member(PartyRole.MeleeDpsB)!.MoveDestination, Is.Not.Null);
-                Assert.That(probe.Member(PartyRole.OffTank)!.MoveDestination, Is.Null);
+                Assert.That(probe.Member(PartyRole.OffTank)!.MoveDestination, Is.Not.Null);
             }
         });
         Assert.That(checkedDeparture && checkedFinalSprint, Is.True);
@@ -562,7 +710,7 @@ public class DragonsongP6ScenarioTests
                 fight.SourceOwnsActions = fight.SourceOwnsP6Healing = true;
                 if (probe.Crossed(DragonsongP6State.PassAt[3] - offset + .1f))
                 {
-                    Assert.That(Enum.GetValues<PartyRole>().Count(role => probe.Member(role)!.HasStatus(StatusId.MortalVow)), Is.EqualTo(1));
+                    Assert.That(Enum.GetValues<PartyRole>().Count(role => DragonsongP6Vows.VowOn(probe.Member(role)!) != null), Is.EqualTo(1));
                     passChecked = true;
                 }
                 if (!probe.Crossed(169.5f - offset)) return;
@@ -594,37 +742,88 @@ public class DragonsongP6ScenarioTests
     [TestCase(1447249357)]
     [TestCase(1)]
     [TestCase(2026)]
-    public void MortalVowWithNobodyToTakeItWipes(int seed)
-        => Negative<DragonsongP6WyrmsbreathScenario>(PartyRole.MeleeDpsA)
-            .Seed(seed)
-            .Overrides<DragonsongP6StateOverrides>(o => o.VowFirst = PartyRole.MeleeDpsA)
-            // A corner can be occupied by the off tank after Hallowed Wings.
-            .TeleportAt(57f, to: new Vector2(0, -21))
-            .ShouldKill(ActionId.MortalVowPass, AllBut());
+    public void MortalVowWithNobodyToTakeItEnragesNidhoggWithoutKillingThePartyOnTheSpot(int seed)
+    {
+        var opening = new DragonsongP6WyrmsbreathScenario();
+        var observed = false;
+        var run = ScenarioRun.Execute(opening.GetType(), 0, seed, new()
+        {
+            CreateScenario = () => opening,
+            PlayerRole = PartyRole.MeleeDpsA,
+            Overrides = o => ((DragonsongP6StateOverrides)o).VowFirst = PartyRole.MeleeDpsA,
+            Takeovers = [new(57f, new Vector2(0, 18))],
+            StopAt = 62.8f,
+            Probe = p =>
+            {
+                if (!p.Crossed(62.4f)) return;
+                Assert.That(opening.CurrentState.Vows.DarkEnraged, Is.True);
+                Assert.That(p.World.Party.ActiveMembers().Any(m => DragonsongP6Vows.VowOn(m) != null), Is.False);
+                Assert.That(p.Member(PartyRole.MeleeDpsA)!.HasStatus(StatusId.MortalAtonement), Is.True);
+                observed = true;
+            },
+        });
+        Assert.That(run.Passed && observed, Is.True, run.ToString);
+    }
 
     // The off tank stays where Akh Morn's first stack landed: its pool burns under it.
     [Test]
     public void StayingInAnAkhMornPoolDies()
         => Negative<DragonsongP6WrothFlamesScenario>(PartyRole.OffTank)
-            .FreezeAt(75.9f - 62f)
-            .ShouldKill(ActionId.AkhMornRest, PartyRole.OffTank);
+            .Overrides<DragonsongP6StateOverrides>(o => { o.AkhMornTarget = PartyRole.MainTank; o.WrothLane = 0; o.OrbLayout = 1; })
+            .TeleportAt(75.9f - 62f, new(-19.8f, -10.4f))
+            .ShouldDieOfStatus(DragonsongP6State.AkhMornBleeding, PartyRole.OffTank);
 
-    // D1 took fire (Boiling) but lines up behind Nidhogg for the last dives.
-    [Test]
-    public void BurntPlayerInNidhoggsLaneDies() => CheckBurntPlayerInLane(1);
-
-    [Test]
-    public void BurntPlayerInMirroredNidhoggLaneDies() => CheckBurntPlayerInLane(-1);
-
-    private static void CheckBurntPlayerInLane(int side)
-        => Negative<DragonsongP6TouchdownScenario>(PartyRole.MeleeDpsA)
-            .Overrides<DragonsongP6StateOverrides>(o => { o.FinalNidhoggSide = side; o.Tethers2 = new Dictionary<PartyRole, bool>
+    [TestCase(-1, true)] [TestCase(1, true)]
+    [TestCase(-1, false)] [TestCase(1, false)]
+    public void WrongDiveLeavesTheOriginalTemperatureAndAddsTheMatchingPeriodicHit(int side, bool fire)
+    {
+        var receipts = new List<EnemyDamageConfirmation>();
+        var observed = false;
+        var action = fire ? ActionId.CauterizeNidhogg : ActionId.CauterizeHraesvelgr;
+        var role = fire ? PartyRole.MeleeDpsA : PartyRole.CasterDps;
+        var run = ScenarioRun.Execute(typeof(DragonsongP6TouchdownScenario), 0, 2026, new()
+        {
+            PlayerRole = role, StopAt = 156f - 107f,
+            Takeovers = [new(146f - 107f, new(side * (fire ? 12 : -12), -3))],
+            BeforeScenario = world =>
             {
-                [PartyRole.MeleeDpsA] = true, [PartyRole.MeleeDpsB] = true, [PartyRole.PhysRangedDps] = true,
-                [PartyRole.CasterDps] = false, [PartyRole.RegenHealer] = false, [PartyRole.ShieldHealer] = false,
-            }; })
-            .TeleportAt(146f - 107f, to: new Vector2(side * 12, -3))
-            .ShouldKill(ActionId.CauterizeNidhogg, PartyRole.MeleeDpsA);
+                world.Numbers = DragonsongNumbers.For("P6");
+                DragonsongFight.Of(world)!.SourceOwnsActions = true;
+                world.PrepareEnemyDamageAbsorption = (_, amount) => new(Math.Min(1u, amount), () => true, _ => true, _ => { }, _ => Assert.Fail());
+                world.EnemyDamageConfirmed += hits => receipts.AddRange(hits.Where(h =>
+                    h.ActionId == action && h.Target.Actor is ISimPartyMember p && p.Role == role));
+            },
+            Overrides = raw =>
+            {
+                var o = (DragonsongP6StateOverrides)raw;
+                o.FinalNidhoggSide = side;
+                o.Tethers2 = new Dictionary<PartyRole, bool>
+                {
+                    [PartyRole.MeleeDpsA] = true, [PartyRole.MeleeDpsB] = true, [PartyRole.PhysRangedDps] = true,
+                    [PartyRole.CasterDps] = false, [PartyRole.RegenHealer] = false, [PartyRole.ShieldHealer] = false,
+                };
+            },
+            Probe = p =>
+            {
+                if (!p.Crossed(152.65f - 107f)) return;
+                foreach (var seat in Enum.GetValues<PartyRole>())
+                {
+                    var member = p.Member(seat)!;
+                    var dots = member.ActiveStatuses.Where(s => s.StatusId is StatusId.Burns or StatusId.Frostbite).ToArray();
+                    Assert.That(dots.Length, Is.EqualTo(seat.IsTank() || seat == role ? 1 : 0), seat.ToString());
+                    Assert.That(member.HasStatus(StatusId.Pyretic), Is.EqualTo(seat == role && fire), seat.ToString());
+                    Assert.That(member.HasStatus(StatusId.DeepFreeze), Is.EqualTo(seat == role && !fire), seat.ToString());
+                    if (seat != role) continue;
+                    Assert.That(dots[0].StatusId, Is.EqualTo(fire ? StatusId.Burns : StatusId.Frostbite));
+                    Assert.That(dots[0].RemainingTime, Is.InRange(26f, 27f));
+                }
+                observed = true;
+            },
+        });
+        Assert.That(run.Passed && observed, Is.True, run.ToString);
+        var original = receipts.Single(h => h.PeriodicApplication == null);
+        Assert.That(receipts.Count(h => h.PeriodicApplication == original.ExecutionId), Is.GreaterThanOrEqualTo(1));
+    }
 
     [TestCase(9700u, 10000u, 0)] [TestCase(9699u, 10000u, -1)]
     [TestCase(10000u, 9700u, 0)] [TestCase(10000u, 9699u, 1)]
@@ -662,7 +861,7 @@ public class DragonsongP6ScenarioTests
             PlayerRole = local,
             BeforeScenario = world => world.Numbers = fight,
             Overrides = settings => ((DragonsongP6StateOverrides)settings).AkhMornTarget = bait,
-            StopAt = DragonsongP6State.AkhMornAt[^1] + DragonsongP6State.AkhMornPoolDelay + 1.5f - 62f,
+            StopAt = DragonsongP6State.AkhMornAt[^1] + DragonsongP6State.RepeatPoolArmingDelay + .2f - 62f,
             Probe = probe =>
             {
                 if (probe.Crossed(DragonsongP6State.AkhMornAt[0] - 62f - 1f))
@@ -681,7 +880,9 @@ public class DragonsongP6ScenarioTests
         Assert.That(run.Passed, Is.True, run.ToString());
         if (local == bait) Assert.That(sprintBeforeFirstPool, Is.True, "The marked player needs Sprint before the first pool lands.");
         Assert.That(snapshots.Select(snapshot => snapshot.InRange), Is.EqualTo(new[] { 8, 8, 8, 8 }));
-        Assert.That(snapshots.Zip(snapshots.Skip(1), (a, b) => Vector3.Distance(a.Center, b.Center)), Is.All.GreaterThan(6f));
+        var distances = snapshots.Zip(snapshots.Skip(1), (a, b) => Vector3.Distance(a.Center, b.Center)).ToArray();
+        Assert.That(distances[0], Is.LessThan(6f));
+        Assert.That(distances.Skip(1), Is.All.GreaterThan(6f));
     }
 
     [Test]

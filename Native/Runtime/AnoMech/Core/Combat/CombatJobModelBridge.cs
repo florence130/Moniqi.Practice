@@ -919,9 +919,11 @@ public sealed partial class CombatJobModelBridge : IDisposable
             utilityInputs[sequence] = (skill.ActionId, targets[0]);
         // A remote seat's native sequence belongs only to the requesting client.
         bool showRelease = deferNative && (localPlayer ? nativeSequence != 0 : manualRequest && ManualTargeting);
-        if (accepted && (selectedJob90 || UsesLevel100JobRules) && Player.PlayerTargeting.IsDualEffectCircle(skill, native))
+        if (accepted && (selectedJob90 || UsesLevel100JobRules || manualRequest && healing && profile.Level is 90 or 100) &&
+            Player.PlayerTargeting.IsDualEffectCircle(skill, native))
         {
-            // The engine needs one numeric slot even when only the party is in range.
+            // Only the friendly-only manual path needs a placeholder outside selected combat.
+            // When enemies are present the ordinary release must keep their actual target list.
             if (healing) friendlyOnlyAreaInputs.Add(sequence);
             if (showRelease) pendingDirectReleases[sequence] = (skill.ActionId, source);
             else if (healing) statusInputs[sequence] = (skill.ActionId, source);
@@ -985,12 +987,16 @@ public sealed partial class CombatJobModelBridge : IDisposable
         }
         // A marker-only release consumes the one native action and forces a separate HUD
         // message at impact. Let ordinary attacks carry damage and hit flags themselves.
-        // Keep the pre-impact combo acknowledgement required by synced Dragoon.
+        // Manual chains must advance the client's combo at release, even on a delayed hit.
         if (accepted && showRelease && (selectedJob90 || UsesLevel100JobRules) &&
             !pendingDirectReleases.ContainsKey(sequence) && !statusInputs.ContainsKey(sequence) &&
             !threeHitApplications.ContainsKey(sequence) && !fukaGrants.Contains(sequence) && skill.PetCommandEffectActionId == 0)
         {
-            bool earlyCombo = selectedManual90 && job == "DRG" && !healing && skill.DamagePotency > 0 && skill.Kind == "weaponskill";
+            bool earlyCombo = ManualTargeting && !healing && skill.DamagePotency > 0 &&
+                (selectedManual90 && job == "DRG" && skill.Kind == "weaponskill" ||
+                 manualRequest && transport is ICombatPeriodicTransport &&
+                    (CombatJobActionPolicy.IsManualCombo(job, skill) ||
+                     selectedManual90 && job == "DRK" && skill.ActionId == 7392 && Resource("DELIRIUM") > 0));
             bool manualHeal = healing && ManualTargeting && transport is ICombatPeriodicTransport &&
                 skill.Kind is ("weaponskill" or "spell" or "ability") && groundPosition == null &&
                 !redMageSwordId.HasValue && saltBurst == null && groundInstance == null &&

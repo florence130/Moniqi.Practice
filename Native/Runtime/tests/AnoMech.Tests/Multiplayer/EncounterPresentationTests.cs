@@ -46,6 +46,15 @@ public sealed class EncounterPresentationTests
         Assert.That(SimAssets.IsKnown(SimAssetKind.EObj, uint.MaxValue), Is.False);
     }
 
+    [Test]
+    public void DragonsongP3CountedTowersAreRegisteredForReplay()
+    {
+        var ids = DragonsongActions.DarkdragonDiveFor.Select(a => a.ActionId).ToArray();
+        Assert.That(ids, Is.EqualTo(new uint[] { 26391, 26392, 26393, 26394 }));
+        foreach (var id in ids)
+            Assert.That(SimAssets.IsKnown(SimAssetKind.Action, id), Is.True, $"Action {id}");
+    }
+
     private const uint Actor = 0x40001000;
     private static readonly SpawnNpcPacket HiddenBoss = new(Actor, DragonsongConstants.BNpcBaseId.DragonKingThordan,
         DragonsongConstants.BNpcNameId.DragonKingThordan, 90, false, EnemyListMode.Always,
@@ -302,6 +311,22 @@ public sealed class EncounterPresentationTests
             replay.Tick();
             Assert.That(model.Position, Is.EqualTo(new Vector3(8, 0, 0)));
             Assert.That(fake.Timeline.Rows.Count(r => r["kind"] == "move"), Is.EqualTo(1));
+
+            model.IsModelReady = false;
+            var placements = fake.Timeline.Rows.Count(r => r["kind"] == "set_pos");
+            replay.Apply(step with { X = 8, Speed = 0, Rotation = -3 });
+            game.Events.Advance(1.2f);
+            replay.Tick();
+            Assert.That(fake.Timeline.Rows.Count(r => r["kind"] == "move"), Is.EqualTo(1));
+            model.IsModelReady = true;
+            replay.Tick();
+            replay.Tick();
+            var moves = fake.Timeline.Rows.Where(r => r["kind"] == "move").ToArray();
+            Assert.That(moves, Has.Length.EqualTo(2));
+            Assert.That(moves[^1]["rot"], Is.EqualTo("-3.00"));
+            Assert.That(moves[^1]["detail"], Is.EqualTo("flags=None speed=0.00"));
+            Assert.That(fake.Timeline.Rows.Count(r => r["kind"] == "set_pos"), Is.EqualTo(placements));
+            Assert.That(replay.Waiting, Is.Zero);
         }
         finally { replay.Clear(); natives.Uninstall(); }
     }
@@ -372,7 +397,7 @@ public sealed class EncounterPresentationTests
         var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
         var spawns = new Dictionary<(bool Host, uint Id), double>();
         EnemySpawnConfig? hostAlly = null, peerAlly = null;
-        var duration = phase == "p6" ? 105 : 50;
+        var duration = phase switch { "p6" => 105, "p3" => 79, _ => 50 };
         for (var frame = 0; frame < duration * 30; ++frame)
         {
             var at = frame / 30d;
@@ -430,7 +455,19 @@ public sealed class EncounterPresentationTests
                 Assert.That(rows.Count(r => r["kind"] == "yell_balloon"), Is.GreaterThanOrEqualTo(3));
                 break;
             case "p3":
-                Assert.That(Count("ability", "26416"), Is.EqualTo(3));
+                Assert.That(rows.TakeWhile(r => r["kind"] != "cast" || r["id"] is not ("26386" or "26387"))
+                    .Count(r => r["kind"] == "ability" && r["id"] == "26416"), Is.EqualTo(3));
+                var hostCombos = NidhoggCombos(run.Host);
+                Assert.That(NidhoggCombos(peer), Is.EqualTo(hostCombos));
+                var towerBars = run.Host.Fake.Timeline.Rows.Where(r => r["kind"] == "cast" &&
+                    r["id"] is "26391" or "26392" or "26393" or "26394").Select(r => r["id"]).ToArray();
+                Assert.That(towerBars, Has.Length.EqualTo(4));
+                foreach (var id in towerBars.Distinct())
+                {
+                    Assert.That(Count("cast", id), Is.EqualTo(towerBars.Count(t => t == id)), $"Tower cast {id}");
+                    Assert.That(Count("ability", id), Is.EqualTo(run.Host.Fake.Timeline.Rows.Count(r =>
+                        r["kind"] == "ability" && r["id"] == id)), $"Tower release {id}");
+                }
                 break;
             case "p45":
                 Assert.That(hostAlly, Is.Not.Null);
@@ -469,6 +506,27 @@ public sealed class EncounterPresentationTests
                 Assert.That(Count("ability", "28053"), Is.EqualTo(1));
                 break;
         }
+    }
+
+    private static uint[] NidhoggCombos(TestClient client)
+    {
+        var effects = client.Fake.BattleCharas.ActionEffects;
+        var boss = effects.Single(e => e.Effect.ActionId == 26376).Source;
+        var bars = client.Fake.Timeline.Rows.Where(r => r["kind"] == "cast" && r["id"] is "26386" or "26387").ToArray();
+        Assert.That(bars, Has.Length.EqualTo(2), client.Name);
+        Assert.That(bars.Select(r => r["actor"]), Is.All.EqualTo(boss.ToString("X8")), client.Name);
+        var actions = effects.Where(e => e.Effect.ActionId is >= 26386 and <= 26390).ToArray();
+        Assert.That(actions.Select(e => e.Source), Is.All.EqualTo(boss), client.Name);
+        var ids = actions.Select(e => e.Effect.ActionId).ToArray();
+        var expected = bars.SelectMany(r => r["id"] == "26387"
+            ? new uint[] { 26387, 26388, 26390, 26389 } : new uint[] { 26386, 26388, 26389, 26390 });
+        Assert.That(ids, Is.EqualTo(expected), client.Name);
+        foreach (var (_, wheel) in actions.Where(e => e.Effect.ActionId is 26389 or 26390))
+        {
+            Assert.That(wheel.AnimationTarget?.ObjectId, Is.EqualTo(boss), client.Name);
+            Assert.That(wheel.Targets!.Count(t => t.Id.ObjectId == boss), Is.EqualTo(1), client.Name);
+        }
+        return ids;
     }
 
     [Test]

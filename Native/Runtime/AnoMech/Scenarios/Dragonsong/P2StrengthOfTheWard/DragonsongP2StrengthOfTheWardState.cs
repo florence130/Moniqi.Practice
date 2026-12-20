@@ -31,6 +31,9 @@ public sealed class DragonsongP2StrengthOfTheWardState
     public const float GrinnauxLandsAt = 39.8f;
     // Ser Grinnaux's void zones begin (P2 log 48.87s); they go off 9s later.
     public const float DimensionalCollapseAt = 40.27f;
+    public const float LeapMarkerAt = 40.18f;
+    public const float ThordanEdgeAt = 40.36f;
+    public const float BashTethersAt = 44.49f;
     // The leaps, the charges and Dragon's Rage going off (P2 log 57.88s, 58.20s, 58.28s).
     public const float LeapAt = 49.28f;
     public const float BashAt = 49.6f;
@@ -42,13 +45,17 @@ public sealed class DragonsongP2StrengthOfTheWardState
     // Each knight's 8-way start, one per remaining opposite pair.
     public IReadOnlyList<int> SpiralKnights { get; }
 
-    // Where King Thordan reappears; Sers Adelphel and Janlenoux land 135° either side of him.
+    // Where King Thordan reappears. The two charge sources are 10y out, at ±120°.
     public float ThordanBearing { get; }
+    internal System.Numerics.Vector3 KnightSpot(bool left) =>
+        DragonsongConstants.Bearing(ThordanBearing + (left ? -120f : 120f), 10f);
 
     public IReadOnlyList<PartyRole> Leapers { get; }
     public PartyRole RageTarget { get; }
+    internal PartyRole LeftBashTarget { get; }
+    internal PartyRole RightBashTarget { get; }
 
-    public DragonsongP2StrengthOfTheWardState(Rng rng)
+    public DragonsongP2StrengthOfTheWardState(Rng rng, Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         SafeGap = rng.Next(4);
         SpiralKnights = Enumerable.Range(0, 4).Where(pair => pair != SafeGap).Select(pair => pair + (rng.NextBool() ? 4 : 0)).ToArray();
@@ -57,6 +64,17 @@ public sealed class DragonsongP2StrengthOfTheWardState
             .OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
         Leapers = nonTanks.Take(3).ToArray();
         RageTarget = nonTanks[3];
+        // The six initial 84 tethers in the clears were on players without blue marks.
+        var initial = rng.Fork("dsr-p2-bash").Shuffle(nonTanks.Skip(3).ToArray()).ToArray();
+        LeftBashTarget = initial[0];
+        RightBashTarget = initial[1];
+        if (targets?.Has("p2.strength") == true)
+        {
+            Leapers = targets.Roles("p2.strength", "leap");
+            RageTarget = targets.One("p2.strength", "stack");
+            LeftBashTarget = targets.One("p2.bash", "left");
+            RightBashTarget = targets.One("p2.bash", "right");
+        }
     }
 
     // The safe gap's two bearings, one in each half of the Mogu split: the A-1-B-2 half (north to

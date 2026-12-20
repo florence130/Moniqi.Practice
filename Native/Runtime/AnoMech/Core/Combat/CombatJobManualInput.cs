@@ -85,6 +85,9 @@ public sealed partial class CombatJobModelBridge
         pendingManual.Remove(key);
         releasedManualWindows.Add(key, held.Origin.Context);
         if (!CompletePendingInput(key) || Faulted) return false;
+        // The client can inspect the next replacement or cast time before the next
+        // character tick. Publish the committed local status list in this same release.
+        if (localPlayer && ManualTargeting) actor.FlushPendingStatuses();
         held.Move?.Invoke();
         return true;
     }

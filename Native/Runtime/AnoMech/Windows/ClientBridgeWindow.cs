@@ -31,6 +31,8 @@ public sealed class ClientBridgeWindow : Window, IDisposable
     private Action? pending;
     private string? notice, confirm;
     private long noticeUntil;
+    private long dismissedFault, copiedFault;
+    private bool showFault;
     private bool errorNotice, compact;
     private DutyInfo? duty;
     private long dutyRevision = -1;
@@ -81,13 +83,21 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         try { action(); }
         catch (Exception error)
         {
-            Core.DiagnosticLog.Warn("[PracticePanel] " + error.Message);
-            Notice(error.Message, true);
+            var fault = PracticeFault.Prefix(error.Message) ?? PracticeFault.Panel;
+            plugin.ReportFault(fault, error);
+            Notice(error.Message, true, fault);
         }
     }
 
-    private void Notice(string message, bool failure = false)
+    private void Notice(string message, bool failure = false, PracticeFault? fault = null)
     {
+        if (failure)
+        {
+            var tagged = PracticeFault.Prefix(message);
+            fault = tagged ?? fault ?? PracticeFault.Panel;
+            plugin.ReportFault(fault);
+            if (tagged == null) message = fault.WithDetail(message);
+        }
         notice = message;
         noticeUntil = Environment.TickCount64 + (failure ? 6500 : 3000);
         errorNotice = failure;
@@ -104,12 +114,14 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         var pull = room.Session.PullId;
         var command = new ControlCommand { action = action, dutyId = duty?.id ?? "", phaseId = phase,
             seed = seed, enabled = enabled };
+        if (action == "start" && command.dutyId == "dragonsong")
+            command.rerollOnRetry = opening == null || game.RerollOnRetry;
         if (action == "setLimitBreak") command.limitBreakControl = new() { reserveForPlayer = enabled };
         pending = () =>
         {
             if (game.Zone != zone || game.Opening != opening || game.LastRun != run || room.Session.PullId != pull || controls.Busy)
             {
-                Notice("练习状态已变化，请重新选择。", true);
+                Notice("练习状态已变化，请重新选择。", true, PracticeFault.Stale);
                 return;
             }
             if (action == "medicine")
@@ -133,7 +145,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         };
         void OnResult(ControlOutcome result)
         {
-            if (!result.Succeeded) Notice(result.Message, true);
+            if (!result.Succeeded) Notice(result.Message, true, PracticeFault.ForCommand(action));
             else if (action == "returnToOpening") Notice("已返回所选起点。");
             else if (action == "start" && game.Opening != null) Notice("队伍已就位，可以开始倒计时。");
         }
@@ -142,7 +154,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
     public override void Draw()
     {
         KeepPanelVisible();
-        if (unavailable() is { } reason) { ImGui.TextWrapped(reason); return; }
+        if (unavailable() is { } reason) { ImGui.TextWrapped(reason); DrawFault(); return; }
         if (plugin.Controls is not { } controls || Plugin.Game is not { } game)
         {
             ImGui.TextDisabled("练习功能正在初始化…");
@@ -176,6 +188,9 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         var ready = game.ZoneReady;
         var busy = pending != null || controls.Busy;
         var training = duty?.id == "training";
+        var preview = !inRoom && waiting && duty != null
+            ? PracticeEntry.Selected(entries, controls.EntryPreview(duty.id)) : null;
+        var toConfirm = EntryToConfirm(game, preview);
         var state = game.Zone == null ? "未入场" : !ready ? "载入中" : busy ? "处理中" : countingDown ? "开场倒计时" :
             active != null ? game.Paused ? "已暂停" : game.Status switch
             {
@@ -183,7 +198,8 @@ public sealed class ClientBridgeWindow : Window, IDisposable
                 SessionStatus.CompletedWithMistake => "已完成",
                 SessionStatus.Failed or SessionStatus.CompletedFailed => "本轮结束",
                 _ => "练习中"
-            } : opening != null ? inRoom && !owner ? "等待房主" : game.CanPull ? "已就位" : "等待队伍" : "准备中";
+            } : opening != null ? inRoom && !owner ? "等待房主" : game.CanPull ? "已就位" : "等待队伍" :
+                inRoom ? "等待队伍" : toConfirm != null ? "待确认起点" : training ? "请选择木人配置" : "请选择起点";
         var statusColor = countingDown ? Gold : active != null || opening != null ? Good : Quiet;
         Header(state, statusColor, inRoom ? owner ? "房主" : "队员" : "单人", active != null && !countingDown ? game.Events.Elapsed : null);
         if (game.Zone == null)
@@ -210,7 +226,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
             if (ImGui.IsItemHovered() && Plugin.ObjectTable.LocalPlayer is { } local)
                 ImGui.SetTooltip($"{local.ClassJob.ValueNullable?.Name.ExtractText()}  Lv.{local.Level}");
             if (!inRoom && waiting && duty != null)
-                PhasePicker(duty, busy || !ready, controls.EntryPreview(duty.id));
+                PhasePicker(duty, busy || !ready, preview);
             else if ((stage?.Label ?? entry) is { Length: > 0 } phase)
             {
                 if (ImGui.CalcTextSize(phase).X + ImGui.GetStyle().ItemSpacing.X <=
@@ -247,6 +263,14 @@ public sealed class ClientBridgeWindow : Window, IDisposable
             if (Button("pull", PracticeIcon.Countdown, label, Width,
                 canPull ? "倒数结束时开战。倒数期间可取消。" : "全员进入场地并同步后，由房主发起。", !canPull, Primary, large: true)) Send("pull");
         }
+        else if (toConfirm != null)
+        {
+            if (Button("prepare", PracticeIcon.Ready, "确认起点并就位", Width,
+                "按上方起点安排队伍。就位后可开始倒计时。", color: Primary, large: true))
+                SelectEntry(toConfirm);
+        }
+        if (!inRoom && ready && waiting && opening == null && controls.NeedsDragonsongPracticeJob)
+            ImGui.TextWrapped("未取得可用的龙诗装备属性。请在桌面控制台选择 90 级练习职业并点击「切换职业」。");
         if (ready && confirm == null) DrawTools(game, controls, mp, active != null);
         ImGui.EndDisabled();
         if (active != null && game.World.UnconfirmedHits > 0 && !compact)
@@ -271,14 +295,20 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         if (ImGui.SmallButton(label)) compact = !compact;
     }
 
-    private void PhasePicker(DutyInfo info, bool disabled, string previewId)
+    internal static PracticeEntry? EntryToConfirm(Game game, PracticeEntry? preview) =>
+        game.Mode == SessionMode.Local && game.ZoneReady && game.Opening == null && game.ActiveScenario == null &&
+        (game.Zone == DragonsongZone.Instance || game.Zone == FruZone.Instance) ? preview : null;
+
+    private void SelectEntry(PracticeEntry entry) =>
+        Send("start", phase: entry.Id, seed: Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next());
+
+    private void PhasePicker(DutyInfo info, bool disabled, PracticeEntry? preview)
     {
         var empty = entries.Length == 0;
         ImGui.BeginDisabled(disabled || empty);
         ImGui.SetNextItemWidth(Width);
-        var preview = PracticeEntry.Selected(entries, previewId);
         var hint = empty ? "暂无可用起点" : info.id == "training" ? "选择木人配置…" :
-            preview == null ? "选择练习起点…" : "选择起点 · " + preview.Label;
+            preview == null ? "选择练习起点…" : preview.Label;
         if (ImGui.BeginCombo("##entry", selectedEntry?.Label ?? hint))
         {
             string? group = null;
@@ -291,7 +321,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
                     ImGui.TextDisabled(group);
                 }
                 if (ImGui.Selectable(entry.Label + "###" + entry.Id, entry == selectedEntry) && !disabled && entry != selectedEntry)
-                    Send("start", phase: entry.Id, seed: Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next());
+                    SelectEntry(entry);
                 if (entry == selectedEntry) ImGui.SetItemDefaultFocus();
             }
             ImGui.EndCombo();
@@ -379,10 +409,34 @@ public sealed class ClientBridgeWindow : Window, IDisposable
 
     private void DrawNotice()
     {
-        if (notice == null || Environment.TickCount64 >= noticeUntil) return;
-        ImGui.PushStyleColor(ImGuiCol.Text, errorNotice ? Amber : Good);
-        ImGui.TextWrapped(notice);
-        ImGui.PopStyleColor();
+        if (notice != null && Environment.TickCount64 < noticeUntil)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, errorNotice ? Amber : Good);
+            ImGui.TextWrapped(notice);
+            ImGui.PopStyleColor();
+        }
+        DrawFault();
+    }
+
+    private void DrawFault()
+    {
+        if (plugin.LastFault is not { } item || item.utcTicks == dismissedFault ||
+            PracticeFault.Find(item.code) is not { } fault) return;
+        ImGui.Separator();
+        if (ImGui.SmallButton($"最近错误  {fault.Code}  ·  {(showFault ? "收起" : "查看")}###practice-fault")) showFault = !showFault;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("忽略###practice-dismiss")) { dismissedFault = item.utcTicks; showFault = false; return; }
+        if (!showFault) return;
+        ImGui.TextColored(Amber, fault.Title);
+        ImGui.TextWrapped(fault.Advice);
+        if (ImGui.SmallButton(copiedFault == item.utcTicks ? "已复制报告" : "复制错误报告"))
+        {
+            var assembly = typeof(Plugin).Assembly;
+            ImGui.SetClipboardText(fault.Report(item, null, assembly.GetName().Version?.ToString(),
+                Cn.CnBuildBinding.VerifiedFramework, assembly.ManifestModule.ModuleVersionId.ToString("D")));
+            copiedFault = item.utcTicks;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("仅复制错误码、时间、版本、构建、系统错误号和处理建议。不会上传日志。");
     }
 
     private bool Button(string id, PracticeIcon icon, string label, float width, string tip,

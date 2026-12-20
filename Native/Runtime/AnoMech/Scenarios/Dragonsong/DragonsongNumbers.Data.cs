@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
-// Generated from Sources/DSR/FFLogs/numbers.tsv (Tools/FFLogsDsr `combine` over the three kills).
+// Based on Sources/DSR/FFLogs/numbers.tsv (Tools/FFLogsDsr `combine` over the three kills).
+// P3 adds wheel estimates and observed three-person tower values from the wider set in DSR-REBUILD.md.
 // Per phase and boss ability, four medians: the unmitigated hit on one tank and on one other member,
 // and the HP each of them lost to it after the retail party's mitigation and shields. Damage-over-
 // time ticks are left out. The logged unmitigated amount keeps the target's defence, so a tank takes
@@ -42,8 +43,13 @@ public static partial class DragonsongNumbers
             [26384] = (14285, 21644, 5098, 7724), // Dark Elusive Jump (tank derived)
             [26385] = (10295, 15598, 3476, 5267), // Darkdragon Dive (tank derived; logged 23535)
             [26388] = (47844, 72945, 24206, 39782), // Eye of the Tyrant
+            // Four calculated hits across 64 P3 samples (17,219..23,247). Estimated 20k before
+            // active mitigation for either shape, using the table's 0.66 tank ratio.
+            [26389] = (13200, 20000, 13200, 20000), // Gnashing Wheel
+            [26390] = (13200, 20000, 13200, 20000), // Lashing Wheel
             [26391] = (9588, 14528, 9588, 14528), // Darkdragon Dive (tank derived)
             [26392] = (9860, 14835, 4501, 9587), // Darkdragon Dive
+            [26393] = (9676, 14875, 7328, 13600), // Three-person Darkdragon Dive, 37 releases in the public exports
             [26394] = (10000, 15684, 2479, 8199), // Darkdragon Dive
             [26396] = (248888, 377103, 98449, 149165), // Soul Tether (others derived)
             [26416] = (32018, 48512, 20041, 30365), // Attack (others derived)
@@ -100,6 +106,8 @@ public static partial class DragonsongNumbers
             [27975] = (36495, 56616, 8368, 20037), // Akh Morn
             [28903] = (9098, 14018, 6858, 9913), // Touchdown
             [29156] = (23763, 35959, 15884, 25871), // Shockwave
+            // No clip in the three clears. Estimated 40k, using the same 0.66 tank ratio.
+            [29739] = (26400, 40000, 26400, 40000), // Spreading Flames, other players only
             [29740] = (27895, 42554, 19318, 21201), // Entangled Flames (spread 0.354)
             [29752] = (76900, 117454, 19087, 43579), // Alternative End
         },
@@ -129,6 +137,8 @@ public static partial class DragonsongNumbers
         ["P4"] = [26811],
         ["P5"] = [25541, 25543],
         ["P6"] = [26409, 27938, 27945, 27946, 27961, 27962, 27965, 27966, 27967],
-        ["P7"] = [28055, 28063, 28064, 29454],
+        // The JTYX clear also has a tank solo a normal tower (29452 / 28054).
+        // Apply the tank's own mitigation to the whole share on either side.
+        ["P7"] = [28054, 28055, 28063, 28064, 29452, 29453, 29454],
     };
 }

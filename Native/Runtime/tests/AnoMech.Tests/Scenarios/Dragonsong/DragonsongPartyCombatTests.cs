@@ -59,6 +59,7 @@ public class DragonsongPartyCombatTests
     private static (FakeGame Fake, Game Game, FixedResolver Resolver, DragonsongPartyCombat Combat) StartP3(bool p7 = false)
     {
         var fake = FakeGame.Install();
+        if (p7) fake.BattleCharas.PreloadedActors.Add(BNpcBaseId.DragonKingThordan);
         var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });

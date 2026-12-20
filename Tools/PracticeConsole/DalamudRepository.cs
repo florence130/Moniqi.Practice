@@ -11,9 +11,12 @@ namespace Moniqi.Desktop
     internal static class DalamudRepository
     {
         internal const string PublisherIndex = "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json";
+        internal const string SoilPublisherIndex = "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json";
 
-        internal static bool Configure(string profile, string version, string repository, bool write)
+        internal static bool Configure(string profile, ReleaseInfo release, bool write)
         {
+            var version = release.version;
+            var repository = release.Repository;
             var manifest = Path.Combine(profile, "installedPlugins", "tataruhelper", version, "tataruhelper.json");
             if (!File.Exists(manifest)) return false;
             var sourceReady = Edit(manifest, write, root => {
@@ -26,19 +29,26 @@ namespace Moniqi.Desktop
                 return true;
             });
             var repoReady = Edit(Path.Combine(profile, "dalamudConfig.json"), write, root => {
-                var list = root.Element("ThirdRepoList");
+                var listName = release.IsSoilPackage ? "RepoList" : "ThirdRepoList";
+                var list = root.Element(listName);
                 if (list == null || (string)list.Attribute("type") == "null")
                 {
                     list?.Remove();
-                    list = new XElement("ThirdRepoList", new XAttribute("type", "array"));
+                    list = new XElement(listName, new XAttribute("type", "array"));
                     root.Add(list);
                 }
-                // Newtonsoft's TypeNameHandling stores existing lists inside a $values object.
-                if ((string)list.Attribute("type") == "object")
-                    list = list.Elements().FirstOrDefault(element => (string)element.Attribute("item") == "$values");
-                if ((string)list?.Attribute("type") != "array")
-                    throw new InvalidDataException("无法读取卫月的插件仓库列表。");
-                if (list.Elements().Any(entry => (string)entry.Element("Url") == repository)) return false;
+                list = RepositoryArray(list);
+                // A copied practice profile can contain a repository for the other loader.
+                // Only remove our own opposing index. Preserve all unrelated repositories.
+                var opposite = repository == PublisherIndex ? SoilPublisherIndex : repository == SoilPublisherIndex ? PublisherIndex : null;
+                var entries = list.Elements();
+                // Soil merges old ThirdRepoList entries when it first reads a migrated profile.
+                if (release.IsSoilPackage && root.Element("ThirdRepoList") is XElement legacy && (string)legacy.Attribute("type") != "null")
+                    entries = entries.Concat(RepositoryArray(legacy).Elements());
+                var stale = entries.Where(entry => opposite != null &&
+                    string.Equals(((string)entry.Element("Url"))?.Trim(), opposite, StringComparison.OrdinalIgnoreCase)).ToArray();
+                foreach (var entry in stale) entry.Remove();
+                if (list.Elements().Any(entry => (string)entry.Element("Url") == repository)) return stale.Length > 0;
                 list.Add(new XElement("item", new XAttribute("type", "object"),
                     new XElement("Url", repository), new XElement("IsEnabled", new XAttribute("type", "boolean"), "true")));
                 return true;
@@ -46,7 +56,17 @@ namespace Moniqi.Desktop
             return sourceReady && repoReady;
         }
 
-        private static bool Edit(string path, bool write, Func<XElement, bool> change)
+        private static XElement RepositoryArray(XElement list)
+        {
+            // Newtonsoft's TypeNameHandling stores existing lists inside a $values object.
+            if ((string)list.Attribute("type") == "object")
+                list = list.Elements().FirstOrDefault(element => (string)element.Attribute("item") == "$values");
+            if ((string)list?.Attribute("type") != "array")
+                throw new InvalidDataException("无法读取卫月的插件仓库列表。");
+            return list;
+        }
+
+        internal static bool Edit(string path, bool write, Func<XElement, bool> change)
         {
             // Keep numeric values, JSON types and unknown settings intact when editing the dedicated profile.
             using (var file = File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete) : null)

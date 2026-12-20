@@ -42,10 +42,12 @@ public sealed class DragonsongP4EyesState
     // Filled as the fight runs: the two dived on each wave.
     public List<PartyRole>[] Dived { get; } = [[], [], [], []];
 
-    public DragonsongP4EyesState(Rng rng, DragonsongP4EyesStateOverrides? overrides = null)
+    public DragonsongP4EyesState(Rng rng, DragonsongP4EyesStateOverrides? overrides = null,
+        Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         overrides ??= new();
         InitialRed = (overrides.InitialRed is { Count: 4 } red ? red : Enum.GetValues<PartyRole>().OrderBy(_ => rng.Next(int.MaxValue)).Take(4)).ToHashSet();
+        if (targets?.Has("p4.color") == true) InitialRed = targets.Roles("p4.color", "red").ToHashSet();
         DivePicks = overrides.DivePicks ?? Enumerable.Range(0, 4).Select(_ =>
         {
             var a = rng.Next(4);

@@ -35,7 +35,7 @@ namespace Moniqi.Desktop
                 }
                 catch (ComponentDownload.RouteFailure fallback)
                 {
-                    throw new IOException(domestic.Message + " " + fallback.Message);
+                    throw new IOException(domestic.Message + " " + fallback.Message, fallback);
                 }
             }
         }

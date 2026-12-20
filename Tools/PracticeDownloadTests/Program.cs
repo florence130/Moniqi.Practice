@@ -67,7 +67,7 @@ internal static class Program
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "MoniqiDownloadTest-" + Guid.NewGuid().ToString("N"));
     private static readonly string Target = Path.Combine(Root, "test.package");
 
-    private static async Task Run(Routes routes, bool success, long limit = 64, int lifetime = 4000)
+    private static async Task Run(Routes routes, bool success, long limit = 64, int lifetime = 4000, ComponentDownload.RouteProblem? expected = null)
     {
         File.WriteAllBytes(Target, Original);
         using var http = new HttpClient(routes);
@@ -81,7 +81,12 @@ internal static class Program
             await save;
             if (!success) throw new Exception("Unexpected success");
         }
-        catch (IOException ex) when (!success) { routes.Report(ex.Message); }
+        catch (IOException ex) when (!success)
+        {
+            routes.Report(ex.Message);
+            if (expected.HasValue) Check(ex is ComponentDownload.RouteFailure failure && failure.Problem == expected,
+                "Download failure retains " + expected + " without inspecting error text");
+        }
         if (!File.ReadAllBytes(Target).SequenceEqual(success ? Valid : Original) ||
             Directory.EnumerateFiles(Root, "*.part").Any() || routes.Updates.Any(x => x.Contains("secret")))
             throw new Exception("Cache, temporary file or URL privacy failure");
@@ -154,8 +159,11 @@ internal static class Program
 
             routes = new Routes();
             routes.Body(new Data(100, 45));
-            await Run(routes, false, lifetime: 300);
+            await Run(routes, false, lifetime: 300, expected: ComponentDownload.RouteProblem.Timeout);
             Check(routes.Updates.Last().Contains("下载超时"), "Endless drips cannot hold one route forever");
+            routes = new Routes();
+            routes.Body(new MemoryStream(new byte[] { 7 }));
+            await Run(routes, false, expected: ComponentDownload.RouteProblem.Integrity);
             Console.WriteLine(passed + " component download checks passed.");
         }
         finally

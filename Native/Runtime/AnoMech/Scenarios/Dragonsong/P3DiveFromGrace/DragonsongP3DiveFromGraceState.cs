@@ -7,6 +7,26 @@ namespace AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 
 public enum JumpKind { High, Forward, Backward }
 
+internal static class MoguJumpPositions
+{
+    public const float Facing = -MathF.PI / 2;
+
+    public static float Letter(JumpKind? kind, bool arrows, int index) => kind switch
+    {
+        JumpKind.Forward => 90,
+        JumpKind.Backward => 270,
+        _ when arrows => 180,
+        _ => 90 * (1 + Math.Clamp(index, 0, 2)),
+    };
+
+    public static bool SecondLeft(JumpKind? kind, bool first) => kind switch
+    {
+        JumpKind.Backward => true,
+        JumpKind.Forward => false,
+        _ => first,
+    };
+}
+
 // Nidhogg's phase from three FFLogs kills (P3 timeline as logged): Dive from Grace's three jump
 // waves with their towers, Geirskogul baits and Gnash/Lash wheels, Drachenlance, the four counted
 // towers with the two Soul Tethers, and the closing Drachenlance. Bearings clockwise from north.
@@ -21,6 +41,7 @@ public sealed class DragonsongP3DiveFromGraceState
     public const float DirectionsAt = 21.24f;
     public static readonly float[] JumpAt = [30.30f, 40.29f, 51.31f];
     public static readonly float[] TowersAt = [36.90f, 46.87f, 57.89f];
+    public static readonly float[] ComboAt = [22.63f, 44.11f];
     public static readonly float[] EyeAt = [30.48f, 51.94f];
     // Each wheel pair: first wheel, second wheel.
     public static readonly float[][] WheelAt = [[33.87f, 36.99f], [55.36f, 58.47f]];
@@ -43,16 +64,18 @@ public sealed class DragonsongP3DiveFromGraceState
 
     public IReadOnlyDictionary<PartyRole, int> Order { get; }
     public IReadOnlyDictionary<PartyRole, JumpKind> Kind { get; }
-    // Both wheel pairs open with Lashing Wheel (in, then out) or Gnashing Wheel (out, then in): the
-    // three kills never mixed them.
+    // All four combinations occur in the 64 complete P3 samples. Each bar decides its own pair.
     public bool LashFirst { get; }
+    public bool SecondLashFirst { get; }
     // Soakers per intercardinal tower (45, 135, 225, 315).
     public IReadOnlyList<int> FourTowerCounts { get; }
-    public float FirstDrachenlanceBearing { get; }
+    public float? FirstDrachenlanceBearing { get; }
+    internal float FirstDrachenlanceTargetRoll { get; }
     // The drake on this intercardinal tethers instead of casting the last Geirskogul.
     public int TetheringDrake { get; }
 
-    public DragonsongP3DiveFromGraceState(Rng rng, DragonsongP3DiveFromGraceStateOverrides? overrides = null)
+    public DragonsongP3DiveFromGraceState(Rng rng, DragonsongP3DiveFromGraceStateOverrides? overrides = null,
+        Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         overrides ??= new();
         var forced = overrides.JumpOrder is { Count: 8 };
@@ -88,10 +111,18 @@ public sealed class DragonsongP3DiveFromGraceState
         Order = order;
         Kind = kind;
         LashFirst = overrides.LashFirst ?? rng.NextBool();
+        SecondLashFirst = overrides.SecondLashFirst ?? overrides.LashFirst ?? rng.Fork("p3-second-wheel").NextBool();
         // UNVERIFIED: equal family selection is training coverage, not recovered retail probability.
         FourTowerCounts = overrides.FourTowerCounts ?? CountedTowerPatterns[rng.Next(CountedTowerPatterns.Length)].OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
-        FirstDrachenlanceBearing = (overrides.DrachenlanceCardinal ?? rng.Next(4)) * 90f;
+        FirstDrachenlanceBearing = overrides.DrachenlanceCardinal * 90f;
+        if (FirstDrachenlanceBearing == null) FirstDrachenlanceTargetRoll = rng.NextSingle();
         TetheringDrake = overrides.TetheringDrake ?? rng.Next(4);
+        if (targets?.Has("p3.order") == true)
+            foreach (var role in roles)
+            {
+                order[role] = targets.Choice("p3.order", (int)role)[0] - '0';
+                kind[role] = Enum.Parse<JumpKind>(targets.Choice("p3.arrow", (int)role), ignoreCase: true);
+            }
     }
 
     public IEnumerable<PartyRole> InOrder(int o) => Order.Where(p => p.Value == o).Select(p => p.Key).OrderBy(r => r);
@@ -101,16 +132,8 @@ public sealed class DragonsongP3DiveFromGraceState
         var order = Order[role];
         if (order == 2) return 0f;
         var group = InOrder(order).ToList();
-        return group.Any(r => Kind[r] != JumpKind.High)
-            ? Kind[role] switch { JumpKind.High => 180f, JumpKind.Forward => 270f, _ => 90f }
-            : new[] { 90f, 180f, 270f }[group.IndexOf(role)];
+        return MoguJumpPositions.Letter(Kind[role], group.Any(r => Kind[r] != JumpKind.High), group.IndexOf(role));
     }
 
-    // Second in line: the forward arrow (or the first in party order) left at northwest, the other
-    // right at northeast.
-    public bool SecondLeft(PartyRole role)
-    {
-        var pair = InOrder(2).ToList();
-        return Kind[pair[0]] == JumpKind.Backward ? role == pair[1] : role == pair[0];
-    }
+    public bool SecondLeft(PartyRole role) => Order[role] == 2 && MoguJumpPositions.SecondLeft(Kind[role], role == InOrder(2).First());
 }

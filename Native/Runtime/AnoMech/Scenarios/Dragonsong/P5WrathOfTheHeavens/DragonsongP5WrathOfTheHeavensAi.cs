@@ -50,26 +50,29 @@ public sealed class DragonsongP5WrathOfTheHeavensAi : IScenarioAi<DragonsongP5Wr
             [state.SpiralTargets[1]] = d + 202.5f,
         };
         for (var i = 0; i < idle.Count; i++) spread[idle[i]] = d + 60f + i * 15f;
-        ai.Move(TethersAt + 0.2f, () => ByRole(role => Bearing(spread[role], Edge)), arrivalTime: SkywardLeapAt - 0.8f);
+        ai.Move(TethersAt + 0.2f, () => ByRole(role => Bearing(spread[role], Edge)), casterArrivalTime: SkywardLeapAt - 1.5f);
         // Off the twisters, straight in.
         ai.Move(TwisterSnapshotAt + 0.05f, () => ByRole(role => Bearing(spread[role], Inner)), sprint: true);
 
         // Proteans: one 45° spoke each.
+        var greenHasAltar = state.GreenTarget == state.AltarTarget;
         var spoke = new Dictionary<PartyRole, (float Bearing, float R)>
         {
             [state.GreenTarget] = (g + 180f, 18f),
             [state.LiquidTarget] = (g + 135f, 15f),
-            [state.AltarTarget] = (g + 225f, 15f),
         };
-        var free = new Queue<float>(new[] { 0f, 45f, 90f, 270f, 315f }.Select(b => g + b));
+        if (!greenHasAltar) spoke[state.AltarTarget] = (g + 225f, 15f);
+        var free = new Queue<float>(new[] { 0f, 45f, 90f, 225f, 270f, 315f }
+            .Where(b => greenHasAltar || b != 225f).Select(b => g + b));
         foreach (var role in Enum.GetValues<PartyRole>().Where(r => !spoke.ContainsKey(r)))
             spoke[role] = (free.Dequeue(), Inner);
-        ai.Move(TwistersActiveAt - 0.1f, () => ByRole(role => Bearing(spoke[role].Bearing, spoke[role].R)), arrivalTime: ProteansAt - 0.4f);
+        ai.Move(TwistersActiveAt - 0.1f, () => ByRole(role => Bearing(spoke[role].Bearing, spoke[role].R)), arrivalTime: ProteansAt - 1.2f);
 
-        // Into the pocket, except the three still laying hazards.
+        // The green bait stays south until both dragons have locked their lanes.
         var pocket = PocketSpots(g);
         ai.Move(ProteansAt + 0.07f, () => ByRole(role => role == state.GreenTarget || role == state.LiquidTarget || role == state.AltarTarget ? null : pocket[role]));
-        ai.Move(CauterizeCastAt + 0.1f, () => ByRole(role => role == state.GreenTarget ? pocket[role] : null));
+        if (!greenHasAltar)
+            ai.Move(CauterizeCastAt + 0.1f, () => ByRole(role => role == state.GreenTarget ? pocket[role] : null));
         float[] liquidRoute = [115f, 95f, 75f, 55f];
         for (var i = 0; i < liquidRoute.Length; i++)
         {
@@ -77,11 +80,14 @@ public sealed class DragonsongP5WrathOfTheHeavensAi : IScenarioAi<DragonsongP5Wr
             ai.Move(LiquidHeavenAt[i] + 0.03f, () => ByRole(role => role == state.LiquidTarget ? Bearing(b, 18f) : null), jitter: 0.2f);
         }
         ai.Move(LiquidHeavenAt[^1] + 0.03f, () => ByRole(role => role == state.LiquidTarget ? pocket[role] : null));
-        float[] altarRoute = [250f, 275f, 300f];
+        // A green Altar target leaves later and has farther to run. Cut in
+        // along the west side so the fourth puddle still clears the pocket.
+        float[] altarRoute = greenHasAltar ? [220f, 246f, 278f] : [250f, 275f, 300f];
         for (var i = 0; i < altarRoute.Length; i++)
         {
-            var b = g + altarRoute[i];
-            ai.Move(AltarFlareCastAt[i] + 0.03f, () => ByRole(role => role == state.AltarTarget ? Bearing(b, 18f) : null), jitter: 0.2f);
+            var at = greenHasAltar && i == 0 ? CauterizeCastAt + .1f : AltarFlareCastAt[i] + .03f;
+            var next = Bearing(g + altarRoute[i], greenHasAltar ? 15f : 18f);
+            ai.Move(at, () => ByRole(role => role == state.AltarTarget ? next : null), jitter: 0.2f);
         }
         ai.Move(AltarFlareCastAt[^1] + 0.03f, () => ByRole(role => role == state.AltarTarget ? pocket[role] : null));
 

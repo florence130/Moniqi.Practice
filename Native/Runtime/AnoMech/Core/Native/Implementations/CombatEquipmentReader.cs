@@ -6,10 +6,12 @@ using AnoMech.Core.Combat;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Lumina.Excel.Sheets;
+using static AnoMech.Core.Native.Implementations.CombatEquipmentSheet;
 
 namespace AnoMech.Core.Native.Implementations;
 
-public sealed record EquipmentMateriaObservation(int Socket, uint MateriaId, byte Grade, uint StatId, int NominalValue, int EffectiveValue);
+public sealed record EquipmentMateriaObservation(int Socket, uint MateriaId, byte Grade, uint StatId, int NominalValue, int EffectiveValue,
+    bool IsRelicStat = false);
 public sealed record EquipmentSlotObservation(int Index, string Slot, uint ItemId, bool HighQuality, ushort Condition,
     uint ItemLevel, EquipmentMateriaObservation[] Materia, EquipmentSyncItem Item, int PhysicalDamage, int MagicDamage,
     IReadOnlyDictionary<uint,int>? AllBaseStats = null);
@@ -42,8 +44,8 @@ public sealed unsafe class CombatEquipmentReader
         Math.Max(0,Math.Min(nominal,cap-baseValue-previouslyApplied));
     internal static bool BasicItemResolved(bool customRelic, uint specialBonus, int specialParameter, int condition, int equipLevel) =>
         !customRelic && specialBonus<=1 && specialParameter==0 && condition>0 && equipLevel<=90;
-    internal static bool AttributeItemResolved(bool customRelic, uint specialBonus, int specialParameter, int condition, int equipLevel) =>
-        !customRelic && specialBonus<=1 && specialParameter==0 && condition>0 && equipLevel is >0 and <=100;
+    internal static bool AttributeItemResolved(bool unresolvedRelic, uint specialBonus, int specialParameter, int condition, int equipLevel) =>
+        !unresolvedRelic && specialBonus<=1 && specialParameter==0 && condition>0 && equipLevel is >0 and <=100;
     internal static bool SameItem(uint capturedId, uint currentId, ushort capturedCondition, ushort currentCondition, bool capturedHq, bool currentHq) =>
         capturedId==currentId && (capturedId==0 || (capturedCondition==currentCondition && capturedHq==currentHq));
     internal static EquipmentDefenseItem ItemDefense(int sheetPhysical, int sheetMagical, bool qualityKnown,
@@ -69,15 +71,6 @@ public sealed unsafe class CombatEquipmentReader
             if (status.StatusId != 0) ids.Add(status.StatusId);
         return ids.ToArray();
     }
-    static readonly (int Index, string Name, string Category, string Percent)[] Slots = {
-        (0,"mainHand","MainHand","TwoHandWeaponPercent"),(1,"offHand","OffHand","OffHandPercent"),
-        (2,"head","Head","HeadPercent"),(3,"body","Body","ChestPercent"),(4,"hands","Gloves","HandsPercent"),
-        (6,"legs","Legs","LegsPercent"),(7,"feet","Feet","FeetPercent"),(8,"ears","Ears","EarringPercent"),
-        (9,"neck","Neck","NecklacePercent"),(10,"wrists","Wrists","BraceletPercent"),
-        (11,"rightRing","FingerR","RingPercent"),(12,"leftRing","FingerL","RingPercent") };
-    static readonly Dictionary<uint,string> StatFields = new() { [1]="Strength",[2]="Dexterity",[3]="Vitality",[4]="Intelligence",[5]="Mind",[6]="Piety",[19]="Tenacity",[22]="DirectHitRate",[27]="CriticalHit",[44]="Determination",[45]="SkillSpeed",[46]="SpellSpeed" };
-    static int Field(object row, string name) => Convert.ToInt32(row.GetType().GetProperty(name)?.GetValue(row) ?? throw new InvalidOperationException("Missing typed sheet property " + name));
-
     public bool TryRead(out CombatEquipmentObservation? result, out string reason, int targetItemLevel = 605)
         => ReadCore(out result,out reason,targetItemLevel,false);
 
@@ -102,67 +95,13 @@ public sealed unsafe class CombatEquipmentReader
                 errors.Add(attributeContract?"Attribute capture requires an unchanged actual unsynced90/100 character":"Only unchanged unsynced level90 equipment delta is supported");
             var levels = Plugin.DataManager.GetExcelSheet<ItemLevel>();
             if (!levels.TryGetRow((uint)targetItemLevel,out var target)) { reason="Missing target ItemLevel"; return false; }
+            var reader = new CombatEquipmentSlotReader(Plugin.DataManager.GetExcelSheet<Item>(), levels,
+                Plugin.DataManager.GetExcelSheet<BaseParam>(), Plugin.DataManager.GetExcelSheet<Materia>(),
+                Plugin.DataManager.GetExcelSheet<MandervilleWeaponEnhance>(), Plugin.DataManager.GetExcelSheet<ResistanceWeaponAdjust>());
             foreach (var slot in Slots)
             {
-                var raw = inventory->Items[slot.Index];
-                if (raw.IsSymbolic || raw.Slot != slot.Index || raw.Container != InventoryType.EquippedItems) { errors.Add("Invalid equipped slot " + slot.Name); continue; }
-                var original = new Dictionary<uint,int>(); var effective = new Dictionary<uint,int>(); var caps = new Dictionary<uint,int>();
-                var melds = new List<EquipmentMateriaObservation>();
-                var hq = (raw.Flags & InventoryItem.ItemFlags.HighQuality) != 0;
-                if (raw.ItemId == 0)
-                {
-                    observations.Add(new(slot.Index,slot.Name,0,false,0,0,Array.Empty<EquipmentMateriaObservation>(),new(slot.Name,0,0,original,effective,caps,true,"Explicit empty native slot",new(0,0,0,0,"Explicit empty native slot defense")),0,0)); continue;
-                }
-                if (!Plugin.DataManager.GetExcelSheet<Item>().TryGetRow(raw.ItemId,out var item) || !levels.TryGetRow(item.LevelItem.RowId,out var nativeLevel)) { errors.Add("Missing item source " + raw.ItemId); continue; }
-                var category = item.EquipSlotCategory.Value;
-                if (Field(category,slot.Category) <= 0) errors.Add("Item/category slot mismatch " + slot.Name);
-                var customRelic=Plugin.DataManager.GetExcelSheet<ResistanceWeaponAdjust>().TryGetRow(raw.ItemId,out _) ||
-                    Plugin.DataManager.GetExcelSheet<MandervilleWeaponEnhance>().TryGetRow(raw.ItemId,out _);
-                bool resolved = attributeContract
-                    ? AttributeItemResolved(customRelic,item.ItemSpecialBonus.RowId,item.ItemSpecialBonusParam,raw.Condition,item.LevelEquip)
-                    : BasicItemResolved(customRelic,item.ItemSpecialBonus.RowId,item.ItemSpecialBonusParam,raw.Condition,item.LevelEquip);
-                if(attributeContract && (hq&&!item.CanBeHq || CombatJobCatalog.Find(stats.ClassJobId) is not{} actualJob ||
-                    item.ClassJobCategory.Value.GetType().GetProperty(actualJob.Key)?.GetValue(item.ClassJobCategory.Value) is not true))
-                    resolved=false;
-                if (Slots.Any(other => other.Index != slot.Index && other.Index != 1 && !(slot.Index>=11 && other.Index>=11) && Field(category,other.Category) != 0)) resolved = false;
-                if (!resolved) errors.Add("Relic/special/broken/level-scaled item unsupported: " + raw.ItemId);
-                for (int i=0;i<item.BaseParam.Count;i++) if(item.BaseParam[i].RowId != 0) original[item.BaseParam[i].RowId]=item.BaseParamValue[i];
-                if(hq) for(int i=0;i<item.BaseParamSpecial.Count;i++) if(item.BaseParamSpecial[i].RowId != 0)
-                    original[item.BaseParamSpecial[i].RowId]=original.GetValueOrDefault(item.BaseParamSpecial[i].RowId)+item.BaseParamValueSpecial[i];
-                var allBaseStats = new Dictionary<uint,int>(original);
-                foreach(var stat in original.Keys.ToArray()) if(!StatFields.ContainsKey(stat))
-                {
-                    original.Remove(stat);
-                    if(stat is not (12 or 13 or 14 or 21 or 24)) { resolved=false; errors.Add("Unmodelled base attribute "+stat+" on "+slot.Name); }
-                }
-                var percent = slot.Index == 0 && category.OffHand == 0 ? "OneHandWeaponPercent" : slot.Percent;
-                int Cap(uint stat, ItemLevel level)
-                {
-                    var field = stat == 21 ? "Defense" : stat == 24 ? "MagicDefense" : StatFields.GetValueOrDefault(stat)
-                        ?? throw new InvalidOperationException("Unsupported attribute " + stat);
-                    var bp = Plugin.DataManager.GetExcelSheet<BaseParam>().GetRow(stat);
-                    if (item.BaseParamModifier >= bp.MeldParam.Count) throw new InvalidOperationException("Invalid meld modifier");
-                    return stat is 21 or 24
-                        ? EquipmentSyncCalculator.CalculateDefenseSlotCap(Field(level,field),bp.MeldParam[item.BaseParamModifier],Field(bp,percent))
-                        : EquipmentSyncCalculator.CalculateSlotCap(Field(level,field),bp.MeldParam[item.BaseParamModifier],Field(bp,percent));
-                }
-                var defense = ItemDefense(item.DefensePhys, item.DefenseMag, !hq || item.CanBeHq, allBaseStats, null, null);
-                try { defense = defense with { TargetPhysicalCap = Cap(21,target), TargetMagicalCap = Cap(24,target) }; }
-                catch (Exception error) { defense = defense with { Source = defense.Source + "; defense cap unsupported: " + error.Message }; }
-                foreach(var stat in original.Keys) caps[stat]=Cap(stat,target);
-                for(int i=0;i<raw.Materia.Length;i++)
-                {
-                    if(raw.Materia[i]==0) continue;
-                    var grade=raw.MateriaGrades[i];
-                    if(!Plugin.DataManager.GetExcelSheet<Materia>().TryGetRow(raw.Materia[i],out var materia) || grade>=materia.Value.Count) { errors.Add("Invalid materia " + slot.Name); continue; }
-                    uint stat=materia.BaseParam.RowId; int nominal=materia.Value[grade];
-                    if(!StatFields.ContainsKey(stat)) { resolved=false; errors.Add("Unmodelled materia attribute "+stat+" on "+slot.Name); melds.Add(new(i,raw.Materia[i],grade,stat,nominal,0)); continue; }
-                    var contribution=MateriaContribution(nominal,Cap(stat,nativeLevel),original.GetValueOrDefault(stat),effective.GetValueOrDefault(stat));
-                    effective[stat]=effective.GetValueOrDefault(stat)+contribution; caps[stat]=Cap(stat,target);
-                    melds.Add(new(i,raw.Materia[i],grade,stat,nominal,contribution));
-                }
-                observations.Add(new(slot.Index,slot.Name,raw.ItemId,hq,raw.Condition,item.LevelItem.RowId,melds.ToArray(),
-                    new(slot.Name,raw.ItemId,(int)item.LevelItem.RowId,original,effective,caps,resolved,"Native equipped inventory + installed CN Item/BaseParam/ItemLevel/Materia; excludes base params12/13/14/21/24 from combat attribute delta",defense),item.DamagePhys,item.DamageMag,allBaseStats));
+                var observed = reader.Read(slot, inventory->Items[slot.Index], stats.ClassJobId, target, attributeContract, errors);
+                if (observed != null) observations.Add(observed);
             }
             var sync=EquipmentSyncCalculator.Calculate(targetItemLevel,observations.Select(x=>x.Item).ToArray(),Slots.Select(x=>x.Name).ToArray());
             if(Plugin.ObjectTable.LocalPlayer?.EntityId != stats.EntityId) { reason="Player changed during inventory observation"; return false; }
@@ -172,12 +111,7 @@ public sealed unsafe class CombatEquipmentReader
                 if(!SameItem(observed.ItemId,current.ItemId,observed.Condition,current.Condition,observed.HighQuality,
                     (current.Flags & InventoryItem.ItemFlags.HighQuality)!=0)) { errors.Add("Equipment changed during observation"); defenseErrors.Add("Equipment changed during defense observation"); }
                 if(current.ItemId==0) continue;
-                for(int socket=0;socket<current.Materia.Length;socket++)
-                {
-                    var captured=observed.Materia.FirstOrDefault(m=>m.Socket==socket);
-                    if(current.Materia[socket]!=(captured?.MateriaId ?? 0) ||
-                        (captured!=null && current.MateriaGrades[socket]!=captured.Grade)) errors.Add("Materia changed during observation");
-                }
+                if (!SameSockets(observed.Materia, current)) errors.Add("Materia or weapon attributes changed during observation: " + observed.Slot);
             }
             if (stats.EffectiveLevel != 90 || stats.IsLevelSynced) defenseErrors.Add("Defense projection requires an unchanged unsynced level90 baseline.");
             if (Plugin.Game.Zone != null || ZoneControl.Current?.IsContained == true)
@@ -197,5 +131,18 @@ public sealed unsafe class CombatEquipmentReader
             return true;
         }
         catch(Exception e) { reason="Equipment observation unsupported: " + e.Message; return false; }
+    }
+
+    internal static bool SameSockets(EquipmentMateriaObservation[] captured, InventoryItem current)
+    {
+        var next = 0;
+        for (var i = 0; i < current.Materia.Length; i++)
+        {
+            if (current.Materia[i] == 0) continue;
+            if (next >= captured.Length || captured[next].Socket != i || captured[next].MateriaId != current.Materia[i] ||
+                captured[next].Grade != current.MateriaGrades[i]) return false;
+            next++;
+        }
+        return next == captured.Length;
     }
 }

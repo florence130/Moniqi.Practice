@@ -59,13 +59,15 @@ public sealed class DragonsongP2UltimateEndState
     public bool[] RightFirst { get; }
     public PartyRole[] Faced { get; }
 
-    public DragonsongP2UltimateEndState(Rng rng, bool fullPhase = false)
+    public DragonsongP2UltimateEndState(Rng rng, bool fullPhase = false, Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         RightFirst = [rng.NextBool()];
         Faced = [rng.NextRole()];
+        if (targets?.Has("p2.swing1") == true) Faced[0] = targets.One("p2.swing1");
         if (!fullPhase) return;
         RightFirst = [RightFirst[0], rng.NextBool()];
         Faced = [Faced[0], rng.NextRole()];
+        if (targets?.Has("p2.swing2") == true) Faced[1] = targets.One("p2.swing2");
     }
 }
 
@@ -114,7 +116,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         thordan = null;
         fullPhase = DragonsongFight.Of(world)?.Progression is { IsCurrent: true };
         ultimateCaster=null;ultimateExecution=null;discomposedQueued=false;
-        state = new DragonsongP2UltimateEndState(world.Rng, fullPhase);
+        state = new DragonsongP2UltimateEndState(world.Rng, fullPhase, DragonsongTargets.For(world));
         knights.Clear();
         pendingKnightShows.Clear();
         selectedStrategy = selectedAi is { } idx && idx >= 0 && idx < AiStrats.Count

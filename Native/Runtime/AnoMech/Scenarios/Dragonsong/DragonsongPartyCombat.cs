@@ -66,6 +66,10 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
     internal static bool InMelee(SimCharacter source, SimEnemy enemy)
         => CombatAttackTarget.InRange(source, enemy, 3f);
 
+    internal static bool BuildLightLead(SimEnemy dark, SimEnemy light) =>
+        dark.MaxHealth > 0 && light.MaxHealth > 0 &&
+        light.Health / (double)light.MaxHealth + .12 > dark.Health / (double)dark.MaxHealth;
+
     public static SimEnemy? Target(SimWorld world, SimCharacter source, bool requiresMeleeReach = false)
     {
         if (CeaseFire(world)) return null;
@@ -119,7 +123,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
                 dragons.LogTime(world) is >= P6Dragons.DragonsongP6State.AkhAfah1At and < P6Dragons.DragonsongP6State.HraesvelgrTakesOffAt &&
                 preferred.BNpcBaseId == DragonsongConstants.BNpcBaseId.NidhoggP6 &&
                 ordered.FirstOrDefault(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.HraesvelgrP6) is { MaxHealth: > 0 } light &&
-                light.Health / (double)light.MaxHealth + .12 > preferred.Health / (double)preferred.MaxHealth)
+                BuildLightLead(preferred, light))
                 preferred = light;
             var reach = melee ? 3f : 22f;
             return CombatAttackTarget.FirstReachable(source, ordered, reach, preferred) ?? preferred;

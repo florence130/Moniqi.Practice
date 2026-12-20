@@ -122,7 +122,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var plan = PrepareP6Support();
         if (!attack)
         {
-            Assert.That(plan?.Cast.ActionId, Is.EqualTo(190));
+            Assert.That(plan?.Cast.ActionId, Is.EqualTo(at < DragonsongP6State.VowApplyAt ? 190u : 185u));
+            Assert.That(plan!.Target, Is.SameAs(recipient));
+            Assert.That(BeginP6Support(plan), Is.True);
+            AdvanceP6Pet(plan.Cast.CastSeconds + .05);
+            Assert.That(ReleaseP6Support(plan), Is.True);
+            AdvanceP6Pet(1.3);
+            Assert.That(recipient.Health, Is.GreaterThan(health));
+            Assert.That(P6Fight.LogTime(game.World), Is.LessThan(DragonsongP6State.AkhAfah1At));
             return;
         }
         Assert.That(plan, Is.Null);
@@ -1021,7 +1028,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase(20f, false)]
     public void SecondAfahScholarCoversThePlayersExpiringShieldBeforeTheStack(float duration, bool needsHeal)
     {
-        Start("SCH", numericalBarriers: true);
+        Start("SCH", sourceRole: PartyRole.ShieldHealer, numericalBarriers: true);
         game.World.Numbers = DragonsongNumbers.For("P6");
         P6Fight.SourceOwnsActions = true;
         P6Fight.SourceOwnsP6Healing = true;

@@ -72,7 +72,7 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         world = worldParam;
-        state = new DragonsongP2SanctityMeteorsState(world.Rng);
+        state = new DragonsongP2SanctityMeteorsState(world.Rng, DragonsongTargets.For(world));
         fire.Clear(); ice.Clear(); comets.Clear(); burnt.Clear(); zonesUp = false;
         ClearComets();
         zoneEffects.Clear();

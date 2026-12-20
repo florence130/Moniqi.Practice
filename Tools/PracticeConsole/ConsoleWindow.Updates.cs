@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Moniqi.Control.Protocol;
 
 namespace Moniqi.Desktop
 {
@@ -96,6 +97,7 @@ namespace Moniqi.Desktop
             if (newsStopped || !IsLoaded || installing || CheckingNews) return;
             var path = GamePath.Text.Trim();
             var source = UpdateSource.Text.Trim();
+            var loginChannel = SelectedChannel;
             using (var request = new CancellationTokenSource())
             {
                 newsRequest = request;
@@ -108,46 +110,54 @@ namespace Moniqi.Desktop
                     officialSource = GitHubReleaseNews.IsOfficial(source, bundled);
                     var channel = officialSource ? GitHubReleaseNews.Feed :
                         string.IsNullOrWhiteSpace(source) ? bundled.updateBaseUrl ?? "local" : source;
+                    if (loginChannel == PracticeChannel.Soil) channel += "#soil";
                     if (inbox == null) inbox = new UpdateInbox(Path.Combine(EnvironmentInstaller.CachePath, "messages"), channel);
                     var publication = officialSource ? ReadPublication(token) : Task.FromResult<GitHubReleaseNews.Publication>(null);
                     UpdateInspection result = null;
                     string error = null;
+                    Exception inspectionFailure = null;
                     if (File.Exists(path))
                     {
                         try
                         {
                             result = await Task.Run(() =>
                             {
-                                var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile,
-                                    EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, bundled);
+                                var installer = EnvironmentInstaller.ForChannel(loginChannel, bundled);
                                 return installer.InspectUpdates(path, source, inspectEnvironment, token);
                             }, token);
                         }
                         catch (Exception ex) when (!token.IsCancellationRequested)
                         {
-                            error = ex.GetBaseException() is HttpRequestException || ex is OperationCanceledException
-                                ? "暂时连不上更新源，请检查网络后重试。" : "版本检查未完成。请在「环境设置」核对游戏路径和更新源。";
+                            inspectionFailure = ex;
                         }
                     }
                     else result = new UpdateInspection("请先在「环境设置」选择国服游戏目录下的 ffxiv_dx11.exe。");
 
                     var latest = await publication;
                     if (token.IsCancellationRequested || !IsLoaded || installing) return;
+                    if (inspectionFailure != null)
+                    {
+                        var fault = ClassifyFailure(inspectionFailure, PracticeFault.Check);
+                        error = fault.Message;
+                        RememberError(fault, fault.Stamp(inspectionFailure), loginChannel);
+                    }
                     ReadInstalledBuild();
                     inspection = result;
                     newsError = error;
                     var candidate = UpdateMessage.From(result, latest, bundled.version, installedPluginVersion);
                     news = inbox.Record(candidate);
                     checkedAt = DateTime.Now;
-                    if (inspectEnvironment) InstallStatus.Text = error ?? result.Status;
+                    if (inspectEnvironment) InstallStatus.Text = ChannelName(loginChannel) + " · " + (error ?? result.Status);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     if (token.IsCancellationRequested) return;
                     inspection = null;
                     news = null;
-                    newsError = "未能读取更新信息，请检查更新源或重新解压完整安装包。";
+                    var fault = ClassifyFailure(ex, PracticeFault.Check);
+                    RememberError(fault, fault.Stamp(ex), loginChannel);
+                    newsError = fault.Message;
                     if (inspectEnvironment) InstallStatus.Text = newsError;
                 }
                 finally
@@ -182,7 +192,7 @@ namespace Moniqi.Desktop
                 else SetNewsActions();
                 return;
             }
-            if (!due || installing || CheckingNews || InPractice || !IsActive || WindowState == WindowState.Minimized ||
+            if (!due || installing || CheckingNews || InPractice || !IsActive || ErrorOverlay.IsVisible || WindowState == WindowState.Minimized ||
                 Keyboard.FocusedElement is TextBox || DateTime.UtcNow < retryPopupAfter) return;
             // Do not contend for the same alert on every game status tick.
             retryPopupAfter = DateTime.UtcNow.AddSeconds(10);
@@ -246,16 +256,34 @@ namespace Moniqi.Desktop
             catch (Exception) { NewsActivity.Text = "无法打开浏览器，请在 GitHub 仓库的 Releases 页面查看。"; }
         }
 
+        private void ShowFullDownload(FullDownloadRequiredException exception)
+        {
+            inspection = UpdateInspection.Download(exception.Release);
+            officialSource = GitHubReleaseNews.IsOfficial(UpdateSource.Text, ReleaseInfo.Read());
+            newsError = null;
+            news = UpdateMessage.From(inspection, null, typeof(ConsoleWindow).Assembly.GetName().Version.ToString(), installedPluginVersion);
+            InstallStatus.Text = inspection.Status;
+            ShowNews(false);
+        }
+
+        private void DownloadLatestWindows()
+        {
+            // Only this built-in publisher URL can be opened. Never trust a link in feed text or history.
+            try { using (Process.Start(new ProcessStartInfo(GitHubReleaseNews.LatestWindows) { UseShellExecute = true })) { } }
+            catch (Exception) { NewsDetail.Text = "无法打开浏览器，请手动访问 " + GitHubReleaseNews.LatestWindows; }
+        }
+
         private void RenderNews()
         {
             var desktopVersion = typeof(ConsoleWindow).Assembly.GetName().Version.ToString();
             var offered = inspection?.Offer != null;
-            NewsVersions.Text = "控制台 v" + UpdateInspection.Display(desktopVersion) + "    ·    插件 " +
+            NewsVersions.Text = "控制台 v" + UpdateInspection.Display(desktopVersion) + "    ·    " + ChannelName(SelectedChannel) + "插件 " +
                 (installedPluginVersion == null ? "未安装" : "v" + UpdateInspection.Display(installedPluginVersion));
             NewsTitle.Text = news != null ? "塔塔露帮手 v" + UpdateInspection.Display(news.Version)
                 : CheckingNews ? "正在检查版本…" : newsError != null ? "暂时无法检查更新"
                 : inspection?.NeedsSetup == true ? "检查练习环境" : "暂无新版本";
-            NewsDetail.Text = newsError != null ? (news == null ? newsError : "GitHub 已发布新版本。" + newsError) : offered
+            NewsDetail.Text = inspection?.ManualDownload != null ? inspection.Status
+                : newsError != null ? (news == null ? newsError : "GitHub 已发布新版本。" + newsError) : offered
                 ? (inspection.Console && inspection.Plugin ? "控制台和插件都可以更新。" :
                     inspection.Console ? "有新版控制台可用。" : "有新版练习插件可用。")
                 : inspection?.NeedsSetup == true ? inspection.Status
@@ -307,12 +335,14 @@ namespace Moniqi.Desktop
         private void SetNewsActions()
         {
             bool canInstall = inspection?.Offer != null;
+            bool manual = inspection?.ManualDownload != null;
             RefreshNewsButton.IsEnabled = !CheckingNews && !installing;
-            NewsAction.Content = canInstall ? "立即更新" : inspection?.NeedsSetup == true ? "前往设置" : "知道了";
+            NewsAction.Content = manual ? "下载最新版 ↗" : canInstall ? "立即更新" : inspection?.NeedsSetup == true ? "前往设置" : "知道了";
+            NewsAction.ToolTip = manual ? GitHubReleaseNews.LatestWindows : null;
             NewsAction.IsEnabled = !installing && !CheckingNews && (!canInstall || !InPractice);
             SnoozeNewsButton.Visibility = news == null ? Visibility.Collapsed : Visibility.Visible;
             SnoozeNewsButton.IsEnabled = !CheckingNews;
-            NewsHint.Text = installing ? "正在处理练习组件" : !canInstall ? "" : InPractice ? "退出练习和房间后可更新"
+            NewsHint.Text = installing ? "正在处理练习组件" : manual ? "从 GitHub 下载完整包" : !canInstall ? "" : InPractice ? "退出练习和房间后可更新"
                 : inspection.Console && inspection.Plugin ? "控制台将重启，请另行重启练习客户端"
                 : inspection.Console ? "更新后将重启控制台" : "更新后请重启练习客户端";
         }
@@ -320,6 +350,7 @@ namespace Moniqi.Desktop
         private async void NewsActionClicked(object sender, RoutedEventArgs e)
         {
             if (installing || CheckingNews) return;
+            if (inspection?.ManualDownload != null) { DownloadLatestWindows(); return; }
             var expected = inspection?.Offer;
             if (expected != null && InPractice) return;
             HideNews();

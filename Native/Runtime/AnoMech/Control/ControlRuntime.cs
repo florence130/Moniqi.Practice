@@ -46,11 +46,16 @@ public sealed class ControlRuntime : IDisposable
     private readonly Queue<Entry> queue = new();
     private readonly Queue<(Entry Entry, ControlOutcome Outcome)> completions = new();
     private static readonly string BuildId = typeof(ControlRuntime).Assembly.ManifestModule.ModuleVersionId.ToString("D");
+    private static readonly string PluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString();
+    private readonly Dictionary<PracticeFault, long> nextFaultAt = new();
+    private DiagnosticSnapshot? lastFault;
+    private PracticeFault? roomFault;
+    internal DiagnosticSnapshot? LastFault { get { lock (gate) return lastFault; } }
     private readonly string runtimeId = Guid.NewGuid().ToString("D");
     private RuntimeSnapshot published = new()
     {
         state = "starting", blockReason = "正在初始化练习功能。",
-        pluginVersion = typeof(ControlRuntime).Assembly.GetName().Version!.ToString(),
+        pluginVersion = PluginVersion,
     };
     private Entry? active;
     private long generation = 1;
@@ -92,6 +97,43 @@ public sealed class ControlRuntime : IDisposable
             published.state = "compatibility";
             published.blockReason = reason;
             published.generation = ++generation;
+            if (lastFault == null) RecordFault(PracticeFault.Compatibility);
+        }
+    }
+
+    // A failing frame can recur many times before a player opens either panel.
+    internal bool RecordFault(PracticeFault fault, Exception? error = null)
+    {
+        lock (gate)
+        {
+            var now = Environment.TickCount64;
+            if (disposed || (nextFaultAt.TryGetValue(fault, out var due) && now < due)) return false;
+            nextFaultAt[fault] = now + 10000;
+            lastFault = fault.Stamp(error);
+            return true;
+        }
+    }
+
+    internal void ObservationLost(Exception error, PracticeFault? cause = null)
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            cause ??= PracticeFault.Observation;
+            RecordFault(cause, error);
+            nextSnapshot = null;
+            if (active != null)
+            {
+                active.Receipt = Receipt(active, "failed", PracticeFault.Observation.Message);
+                active = null;
+            }
+            while (queue.TryDequeue(out var waiting))
+                waiting.Receipt = Receipt(waiting, "rejected", PracticeFault.Stale.Message);
+            completions.Clear();
+            if (published.state == "unavailable") return;
+            published = new RuntimeSnapshot { runtimeId = runtimeId, pluginBuildId = BuildId, pluginVersion = PluginVersion,
+                practiceFramework = published.practiceFramework, generation = ++generation, state = "unavailable",
+                blockReason = cause.Message };
         }
     }
 
@@ -123,6 +165,7 @@ public sealed class ControlRuntime : IDisposable
         }
         if (!onFramework()) throw new InvalidOperationException("Control execution requires the Framework thread.");
         RuntimeSnapshot observed;
+        long revision;
         try
         {
             adapter.Tick();
@@ -131,22 +174,15 @@ public sealed class ControlRuntime : IDisposable
                 if (nextSnapshot is { } due && now < due && adapter.Revision == adapterRevision &&
                     active == null && queue.Count == 0 && completions.Count == 0) return;
             observed = CaptureSnapshot(adapter);
+            revision = adapter.Revision;
             nextSnapshot = now + snapshotInterval;
         }
-        catch (Exception error)
-        {
-            lock (gate)
-            {
-                if (active != null) { active.Receipt = Receipt(active, "failed", "Runtime observation failed: " + error.Message); active = null; }
-                published = new RuntimeSnapshot { runtimeId = runtimeId, pluginBuildId = BuildId, generation = ++generation, state = "unavailable", blockReason = error.Message };
-            }
-            return;
-        }
+        catch (Exception error) { ObservationLost(error); return; }
         Entry? next = null;
         lock (gate)
         {
             if (disposed) return;
-            if (published.state == "starting" || adapter.Revision != adapterRevision) { adapterRevision = adapter.Revision; generation++; }
+            if (published.state == "starting" || revision != adapterRevision) { adapterRevision = revision; generation++; }
             while (completions.TryDequeue(out var result))
             {
                 if (active != result.Entry || active.Receipt.status != "executing") continue;
@@ -157,11 +193,11 @@ public sealed class ControlRuntime : IDisposable
             while (active == null && queue.TryDequeue(out var entry))
             {
                 if (entry.Command.runtimeId != runtimeId || entry.Command.expectedGeneration != generation)
-                { entry.Receipt = Receipt(entry, "rejected", "The runtime generation changed before execution."); continue; }
+                { entry.Receipt = Receipt(entry, "rejected", PracticeFault.Stale.Message); continue; }
                 if (!observed.capabilities.Contains("command." + entry.Command.action, StringComparer.Ordinal))
-                { entry.Receipt = Receipt(entry, "rejected", "The runtime capability changed before execution."); continue; }
+                { entry.Receipt = Receipt(entry, "rejected", PracticeFault.Rejected.Message); continue; }
                 if (entry.Command.action == "setNpc" && (entry.Command.npc == null || !observed.capabilities.Contains("npc." + entry.Command.npc.operation, StringComparer.Ordinal)))
-                { entry.Receipt = Receipt(entry, "rejected", "The NPC capability changed before execution."); continue; }
+                { entry.Receipt = Receipt(entry, "rejected", PracticeFault.Rejected.Message); continue; }
                 active = next = entry;
                 entry.Receipt = Receipt(entry, "executing", "Executing on the Framework thread.");
                 break;
@@ -170,23 +206,37 @@ public sealed class ControlRuntime : IDisposable
         if (next != null)
         {
             var submitted = next;
-            try { adapter.Begin(ControlJson.Copy(submitted.Command), result => { lock (gate) if (!disposed) completions.Enqueue((submitted, result)); }); }
-            catch (Exception error) { lock (gate) completions.Enqueue((submitted, new(false, error.Message))); }
+            try { adapter.Begin(ControlJson.Copy(submitted.Command), result => { lock (gate) if (!disposed && active == submitted) completions.Enqueue((submitted, result)); }); }
+            catch (Exception error)
+            {
+                RecordFault(PracticeFault.Prefix(error.Message) ?? PracticeFault.ForCommand(submitted.Command.action), error);
+                lock (gate) completions.Enqueue((submitted, new(false, error.Message)));
+            }
         }
-        var snapshot = next == null ? observed : CaptureSnapshot(adapter);
+        RuntimeSnapshot snapshot;
+        try { snapshot = next == null ? observed : CaptureSnapshot(adapter); }
+        catch (Exception error) { ObservationLost(error); return; }
         lock (gate)
         {
+            if (disposed) return;
             snapshot.runtimeId = runtimeId;
             snapshot.pluginBuildId = BuildId;
             snapshot.generation = generation;
             snapshot.busy |= active != null || queue.Count > 0;
+            var issue = PracticeFault.Prefix(snapshot.room?.detail) ?? PracticeFault.Prefix(snapshot.room?.mappingDetail);
+            if (issue != null && issue != roomFault) RecordFault(issue);
+            roomFault = issue;
             published = snapshot;
         }
     }
 
     private static bool ChangesGeneration(string action) => action is "enter" or "start" or "restart" or "jump" or "reset" or "leave" or "equipPracticeGearset";
-    private CommandReceipt Receipt(Entry entry, string status, string message) => new()
-    { commandId = entry.Id, action = entry.Command.action, status = status, message = message, generation = generation };
+    private CommandReceipt Receipt(Entry entry, string status, string message)
+    {
+        if (status == "failed" && PracticeFault.Prefix(message) == null)
+            message = PracticeFault.ForCommand(entry.Command.action).WithDetail(message);
+        return new() { commandId = entry.Id, action = entry.Command.action, status = status, message = message, generation = generation };
+    }
 
     internal ControlResponse Process(ControlConnection connection, ControlRequest request)
     {
@@ -195,6 +245,7 @@ public sealed class ControlRuntime : IDisposable
             ControlResponse Reply(bool ok, string code, string message, CommandReceipt? receipt = null)
             {
                 var snapshot = ControlJson.Copy(published);
+                snapshot.diagnostic = connection.Diagnostics ? lastFault?.Copy() : null;
                 if (!connection.Briefing) snapshot.briefingEnabled = false;
                 if (!connection.LastRun) snapshot.lastRun = null;
                 else if (snapshot.lastRun is { logs.Length: > 0 } report && request?.operation == "status" &&
@@ -237,6 +288,7 @@ public sealed class ControlRuntime : IDisposable
             if (request.operation == "status")
             {
                 var tokens = (request.queryCommandId ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries);
+                if (tokens.Contains(ControlContract.DiagnosticsFeature, StringComparer.Ordinal)) connection.Diagnostics = true;
                 connection.Raidboss = tokens.Contains(ControlContract.RaidbossFeature, StringComparer.Ordinal);
                 if (connection.Raidboss)
                 {
@@ -274,10 +326,10 @@ public sealed class ControlRuntime : IDisposable
             var entry = new Entry(id, command, fingerprint, generation);
             receipts.Add(id, entry);
             string? rejection = null;
-            if (command.runtimeId != runtimeId || command.expectedGeneration != generation) rejection = "The runtime id or generation is stale.";
-            else if (!published.capabilities.Contains("command." + command.action, StringComparer.Ordinal)) rejection = "The command is not supported by this runtime.";
-            else if (command.action == "setNpc" && (command.npc == null || !published.capabilities.Contains("npc." + command.npc.operation, StringComparer.Ordinal))) rejection = "The NPC operation is not supported by this runtime.";
-            else if (queue.Count >= MaximumQueue) rejection = "The Framework command queue is full.";
+            if (command.runtimeId != runtimeId || command.expectedGeneration != generation) rejection = PracticeFault.Stale.Message;
+            else if (!published.capabilities.Contains("command." + command.action, StringComparer.Ordinal)) rejection = PracticeFault.Rejected.Message;
+            else if (command.action == "setNpc" && (command.npc == null || !published.capabilities.Contains("npc." + command.npc.operation, StringComparer.Ordinal))) rejection = PracticeFault.Rejected.Message;
+            else if (queue.Count >= MaximumQueue) rejection = PracticeFault.Busy.Message;
             else if (string.IsNullOrWhiteSpace(command.action) || command.action.Length > 64 || command.dutyId?.Length > 128 || command.phaseId?.Length > 128) rejection = "Invalid command fields.";
             if (rejection != null)
             { entry.Receipt = Receipt(entry, "rejected", rejection); return Reply(false, "rejected", rejection, entry.Receipt); }
@@ -293,7 +345,7 @@ public sealed class ControlRuntime : IDisposable
             if (disposed) return;
             disposed = true;
             foreach (var entry in receipts.Values.Where(e => e.Receipt.status is "queued" or "executing"))
-                entry.Receipt = Receipt(entry, "failed", "The plugin control host stopped before completion was confirmed.");
+                entry.Receipt = Receipt(entry, "failed", PracticeFault.Unconfirmed.Message);
             queue.Clear(); completions.Clear(); active = null;
         }
     }
@@ -303,7 +355,7 @@ public sealed class ControlConnection
 {
     private readonly ControlRuntime runtime;
     internal readonly string Session = Guid.NewGuid().ToString("D");
-    internal bool Handshaken, Briefing, LastRun, Formation, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss;
+    internal bool Handshaken, Briefing, LastRun, Formation, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss, Diagnostics;
     internal ControlConnection(ControlRuntime runtime) => this.runtime = runtime;
     public ControlResponse Process(ControlRequest request) => runtime.Process(this, request);
 }

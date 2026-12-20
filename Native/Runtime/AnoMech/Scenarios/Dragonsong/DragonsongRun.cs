@@ -12,6 +12,7 @@ using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 using AnoMech.Scenarios.Dragonsong.P4Eyes;
 using AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
@@ -38,6 +39,11 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
     private DragonsongProgression? progression;
     private DragonsongLimitBreak? limitBreak;
     public IScenario Current => blocks[index];
+    private DragonsongTarget[]? targetPins;
+    internal DragonsongTargetPlan? Targets { get; private set; }
+
+    internal void ConfigureTargets(DragonsongTarget[]? pins) =>
+        targetPins = pins?.Select(pin => pin.Copy()).ToArray();
 
     SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
     {
@@ -137,6 +143,10 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
         blockScope?.Dispose();
         ReleasePhaseState();
         this.world = world;
+        if (!DragonsongTargeting.TryCreate(targetPins, out var targets, out var error,
+                group => world.Rng.Fork("dsr-targets-" + group).Next))
+            throw new InvalidOperationException(error);
+        Targets = targets;
         index = 0;
         selectedAi = ai;
         entryHealth = (this is DragonsongRunFrom || UseEntryHealth) ? EntryHealth(blocks[0]) : null;

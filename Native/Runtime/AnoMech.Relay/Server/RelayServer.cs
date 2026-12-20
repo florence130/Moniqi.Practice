@@ -137,7 +137,7 @@ public sealed class RelayServer : IAsyncDisposable
     public void Start()
     {
         if (listener != null) throw new InvalidOperationException("A relay instance can only be started once.");
-        listener = Bind(options.BindAddress, options.Port);
+        listener = Bind(options.BindAddress, options.Port, options.RoomIPv6Address != null);
         startedAtUtc = DateTime.UtcNow;
 
         var endpoint = LocalEndPoint!;
@@ -161,17 +161,17 @@ public sealed class RelayServer : IAsyncDisposable
         reapLoop = ReapLoop();
     }
 
-    private static TcpListener Bind(IPAddress address, int port)
+    private static TcpListener Bind(IPAddress address, int port, bool ipv6Only = false)
     {
         var candidate = new TcpListener(address, port);
         try
         {
-            if (address.Equals(IPAddress.IPv6Any)) candidate.Server.DualMode = true;
+            if (address.Equals(IPAddress.IPv6Any)) candidate.Server.DualMode = !ipv6Only;
             candidate.Start();
             return candidate;
         }
         // Hosts with IPv6 disabled still get the wildcard bind, over IPv4 alone.
-        catch (SocketException e) when (address.Equals(IPAddress.IPv6Any) && e.SocketErrorCode == SocketError.AddressFamilyNotSupported)
+        catch (SocketException e) when (!ipv6Only && address.Equals(IPAddress.IPv6Any) && e.SocketErrorCode == SocketError.AddressFamilyNotSupported)
         {
             candidate.Server.Dispose();
             return Bind(IPAddress.Any, port);
@@ -235,6 +235,9 @@ public sealed class RelayServer : IAsyncDisposable
         connections.TryAdd(client, 0);
         try
         {
+            if (options.RoomIPv6Address is { } selected &&
+                (client.Client.LocalEndPoint is not IPEndPoint local ||
+                 !local.Address.Equals(selected) && !local.Address.Equals(IPAddress.IPv6Loopback))) return;
             await HandleConnectionAsync(client);
         }
         catch (Exception e)

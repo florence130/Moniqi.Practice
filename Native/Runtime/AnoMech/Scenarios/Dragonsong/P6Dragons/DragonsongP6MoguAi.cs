@@ -12,15 +12,14 @@ using static AnoMech.Scenarios.Dragonsong.P6Dragons.DragonsongP6State;
 namespace AnoMech.Scenarios.Dragonsong.P6Dragons;
 
 // CN party-finder Mogu (莫古力) P6 (frames P6 01m52s-25m22s) on the logged spots:
-// - Wyrmsbreath I: anchors D1 at C, H1 at 7:30, H2 at 4:30, each joined by the D2/D3/D4 of the other
+// - Wyrmsbreath I: anchors D1 inside C, H1 and H2 to either side near the south edge, each joined by the D2/D3/D4 of the other
 //   colour ("每组一冰一火"); tanks share the orbs in the middle, or the solo buster tank goes north-east
 //   (north-west) while the other takes the cone in the middle;
 // - Mortal Vow: poisoned DPS → MT → ST → D1/D2 → D2/D1, each pair meeting alone ("传毒顺序");
 // - Akh Afah: H1's group north, H2's south; Hallowed Wings: the safe quarter, tanks near/far (BossMod);
-// - Wroth Flames: the party walks Akh Morn's stack ~7.5y a hit, clear of the Cauterize band and each
-//   cross set as it goes off (searched, not read off the frames), then spreads west and stacks east
-//   ("面向基准 分散去左 分摊去右") in Hot Tail's/Hot Wing's safe strip;
-// - Wyrmsbreath II: fire north-east, ice north-west and south (logged); the double Cauterize: each tank
+// - Wroth Flames: Mogu 14:07–17:12. Run out to the corner, turn after the first cross and return
+//   to the centre. Spreads take the left and pairs the right as seen on the way in.
+// - Wyrmsbreath II: fixed H1/D3/D1 north and H2/D4/D2 south. For the double Cauterize each tank
 //   leads a lane, the burnt (Boiling) behind Hraesvelgr, the frozen behind Nidhogg; Touchdown on the
 //   north edge.
 public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6State>
@@ -32,8 +31,10 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     private AiManager ai = null!;
     private SimWorld world = null!;
     private bool interludeGathered;
+    private float[] handoffs = [];
 
     private static readonly PartyRole[] All = Enum.GetValues<PartyRole>();
+    private static readonly string[] SeatNames = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
 
     public void Run(DragonsongP6State stateParam, SimWorld world)
     {
@@ -41,6 +42,13 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         this.world = world;
         ai = new AiManager(world);
         interludeGathered = false;
+        handoffs = [.. PassAt];
+        if (state.Vows.CarriedPassAt is { } due)
+        {
+            var first = PassAt.Count(at => at <= offset);
+            for (var i = first; i < handoffs.Length; ++i)
+                handoffs[i] = due + (i - first) * VowSeconds;
+        }
         if (offset < 62f) PlanWyrmsbreath();
         else if (offset < 107f) PlanWrothFlames();
         else PlanTouchdown();
@@ -69,24 +77,57 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     // Everyone on a ring around a point, by role.
     private static Vector3 Ring(PartyRole role, Vector3 centre, float r) => centre + DragonsongConstants.Bearing((int)role * 45f, r);
 
-    // The holder and the next take the vow at `meet`; the others clear out 10y first, so nobody walks
-    // past the pair as it goes off.
     private bool StagesSecondBreath(PartyRole role) => SourceMeleeUptime &&
         world.Party.SwapJobSeat(role) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB && world.Party.Get(role) is SimPlayer player && world.Party.IsBotDriven(player);
 
-    private Vector3 BeforeThirdVow(PartyRole role, Vector3 meet)
+    private Vector3 VowFlank(PartyRole role, Vector3 meet, float radius)
     {
         var flat = DragonsongHelpers.Flat(world.Party.Get(role)!.Position) - meet;
-        return flat.LengthSquared() < 1f ? Ring(role, meet, 10f) : meet + Vector3.Normalize(flat) * 10f;
+        return flat.LengthSquared() < 1f ? Ring(role, meet, radius) : meet + Vector3.Normalize(flat) * radius;
+    }
+
+    private Vector3 FirstVowFlank(PartyRole role)
+    {
+        // After the first plume, regroup off the handoff axis. Staying at
+        // x=20 can put even the ranged jobs out of reach of the returning dragon.
+        var dragons = world.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.IsAlive());
+        var dark = dragons.FirstOrDefault(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.NidhoggP6);
+        var light = dragons.FirstOrDefault(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.HraesvelgrP6);
+        var east = dark == null || light == null || DragonsongPartyCombat.BuildLightLead(dark, light);
+        var side = MathF.Sign(Wings1Spot(role).Z);
+        return new Vector3(east ? 4 : -4, 0, side * 10f);
+    }
+
+    private void TeachVow(int pass, Vector3 meet, float at)
+    {
+        var holder = state.VowChain[pass];
+        var next = state.VowChain[pass + 1];
+        var pair = $"{SeatNames[(int)holder]} → {SeatNames[(int)next]}";
+        var place = pass == 3 ? "A 点场边" : "场中";
+        world.Teaching.Explain(at - offset, handoffs[pass] - at, $"第 {pass + 1} 次传毒 · {pair}",
+            "只留交接两人，其他人远离持毒者 5 米以上。",
+            role => role == holder ? $"你带毒，在{place}传给 {SeatNames[(int)next]}。" :
+                role == next ? $"去{place}接 {SeatNames[(int)holder]} 的毒。" : $"让出{place}，等 {pair} 交接完再靠近。",
+            role => role == holder || role == next ? meet : null);
     }
 
     private void VowPass(int pass, Vector3 meet, float? clearAt = null, float? pairAt = null)
     {
         var holder = state.VowChain[pass];
         var next = state.VowChain[pass + 1];
-        Move(clearAt ?? PassAt[pass] - 7f, role => role == holder || role == next ? null :
-            pass == 2 && StagesSecondBreath(role) ? BeforeThirdVow(role, meet) : AwayFrom(role, meet, 10f), sprint: true);
-        Move(pairAt ?? PassAt[pass] - 4f, role => role == holder || role == next ? meet : null, arrival: pairAt is null ? PassAt[pass] - 0.8f : null);
+        var due = handoffs[pass];
+        // From the far edge of Hot Tail the off-tank has up to 26y to run.
+        // Open the movement window just after the bait snapshots, allowing a
+        // full return at normal speed even if Sprint is still on cooldown.
+        var open = MathF.Max(pass == 2 ? Wings2At + .35f : Wings1At + .35f, due - 7f);
+        TeachVow(pass, meet, pairAt ?? open);
+        Move(clearAt ?? open, role => role == holder || role == next ? null :
+            pass == 0 && SourceMeleeUptime ? FirstVowFlank(role) :
+            pass == 1 && SourceMeleeUptime ? VowFlank(role, meet, 7f) :
+            pass == 2 && StagesSecondBreath(role) ? VowFlank(role, meet, 10f) : AwayFrom(role, meet, 10f),
+            sprint: pass != 0 || !SourceMeleeUptime);
+        Move(pairAt ?? open, role => role == holder || role == next ? meet : null,
+            arrival: pairAt is null ? due - 0.8f : null, jitter: 0, precise: true);
     }
 
     // -- Block A --
@@ -119,17 +160,27 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
 
     private void PlanWyrmsbreath()
     {
-        Move(0f, role => WyrmsbreathHoldingSpot(world.Party.SwapJobSeat(role), SourceMeleeUptime));
+        world.Teaching.Explain(Breaths1At + .3f - offset, VowApplyAt - Breaths1At - .3f,
+            "双龙 · 首毒", "随机点名一位 DPS。", _ => "八人分散，避开首毒目标 5 米范围。");
+        world.Teaching.Explain(VowApplyAt - offset, 4f, $"首毒 · {SeatNames[(int)state.VowFirst]}",
+            "首毒 DPS → MT → ST → 两名近战。", role => role == state.VowFirst ? "你带首毒，第一次远近死刑后到场中传给 MT。" : "留意持毒者，交接时避开传毒范围。");
+        world.Teaching.Explain(Tethers1At - offset, Breaths1At - Tethers1At, "双龙 · 第一次冰火线",
+            "D1/D2、H1/D3、H2/D4 先配对。同色两组由 D2、D3、D4 中对应的两人换位。",
+            role => role.IsTank() ? BreathTankHint(role, state.Glow1) :
+                $"和 {SeatNames[(int)FirstBreathPartner(role, state.Tethers1)]} 重合，一冰一火抵消。", role => Wyrmsbreath1Spot(role));
+        Move(0f, role => WyrmsbreathHoldingSpot(role, SourceMeleeUptime));
         ai.Move(MathF.Max(0f, Tethers1At + .2f - offset), () => ByRole(role => Wyrmsbreath1Spot(role)),
-            arrivalTime: Breaths1At - .8f - offset, useArrivalTime: member => !(SourceMeleeUptime && member is SimPlayer));
+            arrivalTime: Breaths1At - 2f - offset, jitter: 0, precise: true,
+            useArrivalTime: member => !(SourceMeleeUptime && member is SimPlayer));
         ai.Move(MathF.Max(0f, Breaths1At + 0.3f - offset),
             () => ByRole(role => MortalVowSpreadSpot(role, SourceMeleeUptime)),
             arrivalTime: VowApplyAt - 0.8f - offset, useArrivalTime: _ => !SourceMeleeUptime);
         bool EarlyScholar(PartyRole role) => SourceMeleeUptime && role == PartyRole.ShieldHealer &&
             world.Party.Get(role) is SimPartyNpc { ClassJob: 28 } scholar && world.Party.IsBotDriven(scholar);
         Move(VowApplyAt + .7f, role => EarlyScholar(role) ? AkhAfahSpot(role, true, world.Party.SwapJobSeat(role)) : null);
-        Move(AkhAfah1CastAt + .2f, role => EarlyScholar(role) ? null : AkhAfahSpot(role, SourceMeleeUptime, world.Party.SwapJobSeat(role)), arrival: AkhAfah1At - 1f);
+        Move(AkhAfah1CastAt + .2f, role => EarlyScholar(role) ? null : AkhAfahSpot(role, SourceMeleeUptime, world.Party.SwapJobSeat(role)), arrival: AkhAfah1At - 2f);
         var firstWingsImpact = world.Events.Elapsed + Wings1At - offset;
+        ExplainPlumes(Wings1CastAt, Wings1At, state.Wings1Far, Wings1Spot);
         ai.Move(MathF.Max(0, Wings1CastAt + .2f - offset), () => ByRole(role => Wings1Spot(role)),
             arrivalTime: Wings1At - 1.5f - offset, useArrivalTime: member =>
                 !SourceMeleeUptime || member is not SimPlayer || !world.Party.IsBotDriven(member) ||
@@ -143,9 +194,9 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     internal static bool JumpDisplacesMechanic(uint action, float clock, Vector3 position, Vector3 dragon, float radius)
     {
         // Even inside a dragon's hitbox the dive animation briefly stops native steering.
-        // Four stack snapshots leave only 1.2 seconds to exit each six-yalm pool.
+        // Keep steering through the return turn, independently of ground effect timing.
         if (action is 96 or 7506 or 16478 or 16480 && clock >= AkhMornAt[0] - 1.5f &&
-            clock <= AkhMornAt[^1] + AkhMornPoolDelay + .2f) return true;
+            clock <= AkhMornAt[^1] + 1.4f) return true;
         if (action is not (96 or 7506 or 16480 or 36951)) return false;
         // Actual client gap closers stop at the target's hitbox. An accepted dive after
         // the steering destination was reached will leave the seat at that new position.
@@ -163,36 +214,35 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     private Vector3 Wyrmsbreath1Spot(PartyRole role)
     {
         if (role is PartyRole.MainTank or PartyRole.OffTank) return TankSpot(role, state.Glow1, solo: new Vector3(12, 0, -14));
-        var manual = world.Party.Player is { } player && !world.Party.IsBotDriven(player) ? world.Party.PlayerRole : (PartyRole?)null;
-        return FirstBreathTetherSpot(role, state.Tethers1, SourceMeleeUptime, manual);
+        return FirstBreathTetherSpot(role, state.Tethers1);
     }
 
-    internal static Vector3 FirstBreathTetherSpot(PartyRole role, IReadOnlyDictionary<PartyRole, bool> tethers, bool selected, PartyRole? manual)
+    private static string BreathTankHint(PartyRole role, DragonGlow glow) => glow == DragonGlow.Both
+        ? "双龙发光，双坦在场中重合分摊。"
+        : (role == PartyRole.MainTank) == (glow == DragonGlow.Nidhogg)
+            ? "在场中接发光龙的吐息。" : "去场边单吃死刑，远离队友。";
+
+    // Mogu 03:46–04:37. There are three of each colour. Either all home
+    // pairs cancel or exactly two pairs need to exchange their flex players.
+    private static readonly (PartyRole Anchor, PartyRole Flex, Vector3 Spot)[] FirstPairs =
+    [
+        (PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, new(0, 0, 9f)),
+        (PartyRole.RegenHealer, PartyRole.PhysRangedDps, new(-4.5f, 0, 17.4f)),
+        (PartyRole.ShieldHealer, PartyRole.CasterDps, new(4.5f, 0, 17.4f)),
+    ];
+
+    private static PartyRole FirstBreathPartner(PartyRole role, IReadOnlyDictionary<PartyRole, bool> tethers)
     {
-        PartyRole[] anchors = [PartyRole.MeleeDpsA, PartyRole.RegenHealer, PartyRole.ShieldHealer];
-        PartyRole[] partners = [PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
-        Vector3[] spots = [new(0, 0, 18), new(-12.7f, 0, 12.7f), new(12.7f, 0, 12.7f)];
-        var free = partners.ToList();
-        var pairOf = new Dictionary<PartyRole, int>();
-        for (var i = 0; i < 3; i++)
-        {
-            var want = !tethers[anchors[i]];
-            var pick = free.Contains(partners[i]) && tethers[partners[i]] == want ? partners[i] : free.First(p => tethers[p] == want);
-            free.Remove(pick);
-            pairOf[anchors[i]] = i;
-            pairOf[pick] = i;
-        }
-        int? manualPair = manual is { } seat && pairOf.TryGetValue(seat, out var slot) ? slot : null;
-        if (selected && manualPair != 0)
-        {
-            for (var side = 1; side <= 2; side++)
-            {
-                if (side == manualPair || pairOf[PartyRole.MeleeDpsB] == side) continue;
-                (spots[0], spots[side]) = (spots[side], spots[0]);
-                break;
-            }
-        }
-        return spots[pairOf[role]];
+        var home = FirstPairs.Single(pair => pair.Anchor == role || pair.Flex == role);
+        var other = tethers[home.Anchor] != tethers[home.Flex] ? home :
+            FirstPairs.Single(pair => pair.Anchor != home.Anchor && tethers[pair.Anchor] == tethers[pair.Flex]);
+        return role == home.Anchor ? other.Flex : other.Anchor;
+    }
+
+    internal static Vector3 FirstBreathTetherSpot(PartyRole role, IReadOnlyDictionary<PartyRole, bool> tethers)
+    {
+        var partner = FirstBreathPartner(role, tethers);
+        return FirstPairs.Single(pair => pair.Anchor == role || pair.Anchor == partner).Spot;
     }
 
     // Both glowing: both tanks share in the middle. One glowing: its tank takes the cone in the
@@ -208,21 +258,26 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         };
     }
 
-    // BossMod P6HallowedPlume1: the quarter away from both the wings and the dive; tanks 9y toward or
-    // away from Hraesvelgr and 9y apart along it, the rest 9y the other way.
-    private Vector3 Wings1Spot(PartyRole role)
+    private void ExplainPlumes(float cast, float hit, bool far, Func<PartyRole, Vector3> spot) =>
+        world.Teaching.Explain(cast - offset, hit - cast, "双龙 · 远近死刑",
+            far ? "圣龙抬头，双坦引导最远两人。" : "圣龙低头，双坦引导最近两人。",
+            role => role switch
+            {
+                PartyRole.MainTank => "靠场中引导，和 ST 拉开。",
+                PartyRole.OffTank => "靠场边引导，和 MT 拉开。",
+                _ => far ? "人群靠近圣龙。" : "人群远离圣龙。",
+            }, role => spot(role));
+
+    private Vector3 Wings1Spot(PartyRole role) => Wings1Spot(role, state.CauterizeLane, state.Wings1Left, state.Wings1Far);
+
+    internal static Vector3 Wings1Spot(PartyRole role, int lane, bool left, bool far)
     {
-        var cx = -11f * state.CauterizeLane;
-        var cz = -DragonsongP6ScenarioBase.WingsZ(state.Wings1Left);
-        var tank = role is PartyRole.MainTank or PartyRole.OffTank;
-        var stayFar = tank == state.Wings1Far;
-        var x = cx + (stayFar ? -9f : 9f);
-        return tank ? new Vector3(x, 0, cz + (role == PartyRole.MainTank ? -9f : 9f)) : new Vector3(x, 0, cz);
+        var x = -11f * lane + (role.IsTank() == far ? -9f : 9f);
+        var depth = role switch { PartyRole.MainTank => 2f, PartyRole.OffTank => 20f, _ => 11f };
+        return new Vector3(x, 0, MathF.CopySign(depth, -DragonsongP6ScenarioBase.WingsZ(left)));
     }
 
     // -- Block B: Wroth Flames --
-
-    private const float Sprint = 8.3f;
 
     private void PlanWrothFlames()
     {
@@ -230,17 +285,24 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
             ? "你有分散标记。跟队躲完火球，再去独立标点。" : state.Entangled.Contains(role) ? "你带双人分摊，等无标记搭档集合。" : "你无标记，与分配的双人分摊搭档集合。");
         var leadThird = SourceMeleeUptime && world.Party.PlayerRole != state.AkhMornTarget;
         PartyRole? local = SourceMeleeUptime ? world.Party.PlayerRole : null;
-        var plan = (leadThird ? PlanAkhMorn(state, local, requireThirdExit: true) : null) ?? PlanAkhMorn(state, local, requireThirdExit: false)!;
+        var plan = PlanAkhMorn(state, local, leadThird);
         var stack = plan.Path;
+        world.Teaching.Explain(OrbBirthAt[1] - offset, AkhMornAt[0] - OrbBirthAt[1], "十字火 · 起跑点",
+            "避开白龙俯冲和二火所在的半场。", _ => "白龙冲中选黑龙侧。到安全象限场边集合，等第一喷再起跑。", _ => stack[0]);
+        world.Teaching.Explain(AkhMornAt[0] - offset, AkhMornAt[3] - AkhMornAt[0], "十字火 · 死亡轮回",
+            "八人一起跑，连续分摊四次。", _ => "先沿场边向外跑，第三喷等一火炸完再拐弯，第四喷后回场中。");
+        world.Teaching.Explain(Tail1CastAt - offset, FlamesResolveAt - Tail1CastAt, "十字火 · 分散分摊",
+            state.Tail1 ? "辣尾，去对侧外道。" : "辣翅，留在中间安全带。",
+            role => state.Spreading.Contains(role) ? "面向回场方向，三火炸完向左分散。" :
+                $"面向回场方向，三火炸完向右与 {SeatNames[(int)All.Single(r => r != role && plan.Flames[r] == plan.Flames[role])]} 分摊。");
         DragonsongFight.Of(world)?.BindP6SupportPath(world, stack.Take(4).ToArray());
         Move(62f, role => Ring(role, Vector3.Zero, 2f));
         var localRole = world.Party.PlayerRole;
         bool LocalLead(PartyRole role) => SourceMeleeUptime && role == localRole;
         // The approach has over five seconds. Save the local ten-second Sprint for the four pool exits.
-        var secondExit = leadThird ? SecondPoolApproach(stack[0], stack[1], plan.ThirdApproach ?? stack[2]) : null;
-        var firstApproach = leadThird ? FirstStackExitSide(stack[0], secondExit?.Approach ?? stack[1]) : stack[0];
-        Move(HraesvelgrTakesOffAt + TakeOffShows + .1f, role => LocalLead(role) ? firstApproach : null, jitter: 0, precise: true);
-        Move(HraesvelgrTakesOffAt + TakeOffShows + .1f, role => LocalLead(role) ? null : stack[0], sprint: true, jitter: .2f);
+        var firstApproach = leadThird ? FirstStackExitSide(stack[0], stack[1]) : stack[0];
+        Move(OrbBirthAt[1] + .1f, role => LocalLead(role) ? firstApproach : null, jitter: 0, precise: true);
+        Move(OrbBirthAt[1] + .1f, role => LocalLead(role) ? null : stack[0], jitter: 0, precise: true);
         if (local == state.AkhMornTarget)
             world.Events.Add(AkhMornAt[0] - 2f - offset, () =>
             {
@@ -250,28 +312,21 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         for (var k = 1; k < stack.Count; k++)
         {
             var at = stack[k];
-            // The local seat needs steering lead to clear six yalms before the pool burns. Keep the bait's
-            // lead short enough to leave its pool near the planned centre. NPCs start after the snapshot.
+            // Start together on the opening animation. Only subsequent turns need steering lead.
             var lead = localRole == state.AkhMornTarget ? .075f : .35f;
             var departure = k switch
             {
-                1 when firstApproach != stack[0] => AkhMornAt[0] - FirstStackDepartureLead,
-                2 when secondExit.HasValue => AkhMornAt[1] + .03f,
-                1 or 2 => AkhMornAt[k - 1] - lead,
+                2 => AkhMornAt[1] - lead,
                 4 when localRole != state.AkhMornTarget => AkhMornAt[3] - lead,
                 3 when localRole != state.AkhMornTarget => MathF.Max(AkhMornAt[2] - lead, plan.FirstCrossAt + .05f),
                 _ => plan.Departures[k - 1],
             };
-            if (k == 2 && secondExit is { } exit)
-                Move(AkhMornAt[1] - .7f, role => LocalLead(role) ? exit.BeforeSnapshot : null,
-                    sprint: true, jitter: 0, precise: true);
             if (k == 3 && localRole != state.AkhMornTarget && departure > AkhMornAt[2] - lead)
                 Move(AkhMornAt[2] - lead, role => LocalLead(role) && world.Party.Get(role) is { } player
                     ? ThirdPoolExitBeforeCross(player.Position, stack[2], at, state.Orbs[0]) : null,
                     sprint: true, jitter: 0, precise: true);
             var localSpot = k switch
             {
-                1 when secondExit is { } second => second.Approach,
                 2 when plan.ThirdApproach is { } approach => approach,
                 3 when localRole != state.AkhMornTarget => FourthStackExitSide(stack, state.Orbs[1]),
                 _ => at,
@@ -282,20 +337,18 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         var spots = plan.Flames;
         Move(OrbCastAt[2] + OrbCast + 0.1f, role => LocalLead(role) ? spots[role] : null, sprint: true, jitter: 0, precise: true);
         Move(OrbCastAt[2] + OrbCast + 0.1f, role => LocalLead(role) ? null : spots[role], jitter: 0.2f);
-        // The pair meets between their flame spots as soon as the flames are out; the others clear
-        // out once the Akh Morn pools are gone.
-        var meet = (spots[state.VowChain[1]] + spots[state.VowChain[2]]) / 2f;
-        VowPass(1, meet, clearAt: AkhMornPoolsEndAt + 0.1f, pairAt: FlamesResolveAt + 0.3f);
-        bool ReturnAfterVow(PartyRole role) => LocalLead(role) || SourceMeleeUptime &&
-            world.Party.SwapJobSeat(role) is PartyRole.MainTank or PartyRole.OffTank or PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
+        // The flames snapshot at expiry. Retrace the clear lane immediately so
+        // healers can stop outside the 5y handoff and cast before the last claw.
+        var returnAt = FlamesResolveAt + .1f;
+        VowPass(1, Vector3.Zero, clearAt: SourceMeleeUptime ? returnAt : AkhMornPoolsEndAt + .1f, pairAt: returnAt);
         Vector3 StackSpot(PartyRole role) => AkhAfahSpot(role, SourceMeleeUptime, world.Party.SwapJobSeat(role), second: true);
-        Move(PassAt[1] + .4f, role => ReturnAfterVow(role) ? StackSpot(role) : null, jitter: 0, precise: true);
-        Move(AkhAfah2CastAt + .2f, role => ReturnAfterVow(role) ? null : StackSpot(role), arrival: AkhAfah2At - 1f);
+        Move(handoffs[1] + .4f, role => SourceMeleeUptime ? StackSpot(role) : null, jitter: 0, precise: true);
+        Move(AkhAfah2CastAt + .2f, role => SourceMeleeUptime ? null : StackSpot(role), arrival: AkhAfah2At - 2f);
     }
 
     internal sealed record WrothPlan(List<Vector3> Path, List<float> Departures, Dictionary<PartyRole, Vector3> Flames, float FirstCrossAt, Vector3? ThirdApproach = null);
 
-    internal const float FirstStackDepartureLead = .22f;
+    internal const float FirstStackDepartureDelay = .95f;
 
     internal static Vector3 FirstStackExitSide(Vector3 first, Vector3 next)
     {
@@ -306,19 +359,6 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         if (MathF.Sign(spot.X) != MathF.Sign(first.X) || MathF.Abs(first.X) < 13.5f) return first;
         spot.X = MathF.CopySign(MathF.Max(13.5f, MathF.Abs(spot.X)), first.X);
         return spot;
-    }
-
-    internal static (Vector3 Approach, Vector3 BeforeSnapshot)? SecondPoolApproach(Vector3 first, Vector3 second, Vector3 third)
-    {
-        var delta = third - second;
-        if (delta.LengthSquared() < 6.6f * 6.6f) return null;
-        var direction = Vector3.Normalize(delta);
-        var approach = second + 2.25f * direction;
-        var before = second + 4.5f * direction;
-        // Remain in the second stack while the bait stays at its centre. The first pool is already burning.
-        if (Vector3.Distance(first, approach) < 6.8f || SegmentDistance(first, approach, third) < 6.6f ||
-            MathF.Abs(approach.X) > 20f || MathF.Abs(approach.Z) > 20f) return null;
-        return (approach, before);
     }
 
     internal static Vector3 FourthStackExitSide(IReadOnlyList<Vector3> path, IReadOnlyList<Vector3> secondCross)
@@ -350,110 +390,42 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         // stand on the exit side while sharing damage. The pool stays at the bait's feet.
         var lead = ThirdPoolExitBeforeCross(third, third, fourth, firstCross, crossClearance: 4f);
         if (lead is not { } point || MathF.Abs(point.X) > 20f || MathF.Abs(point.Z) > 20f ||
-            Vector3.Distance(second, point) > 8.1f || SegmentDistance(first, second, point) < 6.6f ||
+            Vector3.Distance(second, point) > 8.1f || SegmentDistance(first, point, fourth) < 6.6f ||
             SegmentDistance(second, point, fourth) < 6.6f) return null;
         return point;
     }
 
-    // Akh Morn's four stacks and the step after them, as one party: each stack 7.5y on from the last
-    // (out of its pool before it burns), clear of the Cauterize band as it goes off, of set 1 after the
-    // third hit, set 2 after the fourth, and set 3 at the next stop; never through a burning pool.
-    internal static WrothPlan? PlanAkhMorn(DragonsongP6State state, PartyRole? local, bool requireThirdExit)
+    internal static WrothPlan PlanAkhMorn(DragonsongP6State state, PartyRole? local, bool requireThirdExit)
     {
         var blast = DragonsongActions.FlameBlast;
         var sheet = Natives.Data.Action(blast.ActionId) ?? throw new InvalidOperationException("Flame Blast action data is unavailable.");
         var snapshot = (blast.Cast.CastSecondsOverride ?? MathF.Max(0, sheet.CastSeconds - CastSpec.ActionEffectOffset))
             + blast.Timing.ResolveSnapshotOffset;
-        var sets = state.Orbs;
-        bool InCross(Vector3 p, int set, float margin) => sets[set].Any(o => MathF.Abs(p.X - o.X) <= 3f + margin || MathF.Abs(p.Z - o.Z) <= 3f + margin);
-        bool InArena(Vector3 p) => MathF.Abs(p.X) <= 20f && MathF.Abs(p.Z) <= 20f;
-        var set2Z = sets[1].Average(o => o.Z);
-        var diveX = 11f * state.WrothLane;
-        var side = state.WrothLane < 0 ? 1 : -1;
-        var start = new Vector3(side * 20, 0, set2Z > 0 ? -15 : 15);
-        var dirs = Enumerable.Range(0, 16).Select(i => DragonsongConstants.Bearing(i * 22.5f, 7.5f)).ToArray();
-
-        // Prefer uptime on the west unless the white dragon dives there. Extend the third exit if
-        // the two cross snapshots leave too little room for a 7.5-yalm step.
-        var fourthSteps = dirs.Concat(dirs.Select(d => d * (9f / 7.5f))).ToArray();
-        var grid = new List<Vector3>();
-        for (var x = -20; x <= 20; x++)
-            for (var z = -20; z <= 20; z++)
-                grid.Add(new Vector3(x, 0, z));
-
-        bool Clear(Vector3 a, Vector3 b, IEnumerable<Vector3> pools)
-            => pools.All(p => SegmentDistance(p, a, b) >= 6.6f);
-
-        foreach (var p1 in grid.Where(p => (p.X - diveX) * side > 13f && (!requireThirdExit || Vector3.Distance(p, new(12 * side, 0, 0)) <= 18.5f)).OrderBy(p => Vector3.Distance(p, start)))
-            foreach (var d2 in dirs)
-            {
-                var p2 = p1 + d2;
-                if (!InArena(p2)) continue;
-                foreach (var d3 in dirs.OrderBy(d => Vector3.Distance(d, d2)))
-                {
-                    var p3 = p2 + d3;
-                    if (!InArena(p3) || InCross(p3, 0, 1.5f) || !Clear(p2, p3, [p1])) continue;
-                    foreach (var d4 in fourthSteps.OrderBy(d => Vector3.Distance(d, d3)))
-                    {
-                        var p4 = p3 + d4;
-                        if (!InArena(p4) || !Clear(p3, p4, [p1, p2])) continue;
-                        Vector3? thirdApproach = null;
-                        if (requireThirdExit)
-                        {
-                            thirdApproach = ThirdStackApproach(p1, p2, p3, p4, sets[0]);
-                            if (!thirdApproach.HasValue) continue;
-                        }
-                        // Leaving p4 straight after the fourth hit: where the party is when set 2 goes off.
-                        foreach (var p5 in grid.Where(p => !InCross(p, 2, 1.5f) && Vector3.Distance(p, p4) <= 17f)
-                                     .OrderBy(p => Vector3.Distance(p, p4)))
-                        {
-                            Vector3[] pools = [p1, p2, p3, p4];
-                            if (pools.Any(p => Vector3.Distance(p, p5) < 6.8f) || !Clear(p4, p5, [p1, p2, p3])) continue;
-                            // Sprinting off p4 straight after the fourth hit: where the party is as set 2 goes off.
-                            var dir5 = Vector3.Normalize(p5 - p4);
-                            var atSet2 = p4 + dir5 * MathF.Min(Vector3.Distance(p4, p5), (OrbCastAt[1] + snapshot - AkhMornAt[3] - 0.1f) * Sprint);
-                            if (InCross(atSet2, 1, 1.5f)) continue;
-                            if (FlamesSpots(state, local, pools, p5) is not { } flames) continue;
-                            var departures = new List<float> { AkhMornAt[0] + 0.05f, AkhMornAt[1] + 0.05f, AkhMornAt[2] + 0.05f, AkhMornAt[3] + 0.05f };
-                            return new WrothPlan([p1, p2, p3, p4, p5], departures, flames, OrbCastAt[0] + snapshot, thirdApproach);
-                        }
-                    }
-                }
-            }
-        if (requireThirdExit) return null;
-        // No clean path: hold west of the band (the run will show it).
-        return new WrothPlan([start, start, start, start, start], [AkhMornAt[0], AkhMornAt[1], AkhMornAt[2], AkhMornAt[3]],
-            FlamesSpots(state, local, [], start) ?? All.ToDictionary(r => r, _ => Vector3.Zero), OrbCastAt[0] + snapshot);
+        var firstCross = OrbCastAt[0] + snapshot;
+        var safeHalf = state.WrothLane < 0 ? 1 : -1;
+        var emptySide = -Math.Sign(state.Orbs[1][0].Z);
+        Vector3 Point(float alongDragons, float alongEdge) => new(safeHalf * alongDragons, 0, emptySide * alongEdge);
+        List<Vector3> path = [Point(19.8f, 10.2f), Point(17.25f, 14.25f), Point(12.25f, 19.1f), Point(2.4f, 15f), Vector3.Zero];
+        var departures = AkhMornAt.Select(t => t + .05f).ToList();
+        departures[0] = AkhMornAt[0] + FirstStackDepartureDelay;
+        departures[2] = MathF.Max(departures[2], firstCross + .05f);
+        var approach = requireThirdExit ? ThirdStackApproach(path[0], path[1], path[2], path[3], state.Orbs[0]) : null;
+        return new(path, departures, FlamesSpots(state, local, emptySide), firstCross, approach);
     }
 
-    // Spreads west, stacks east (each Entangled with one unmarked), in Hot Tail's or Hot Wing's safe
-    // strip and clear of the Akh Morn pools.
-    private static Dictionary<PartyRole, Vector3>? FlamesSpots(DragonsongP6State state, PartyRole? local, IReadOnlyList<Vector3> pools, Vector3 from)
+    private static Dictionary<PartyRole, Vector3> FlamesSpots(DragonsongP6State state, PartyRole? local, int emptySide)
     {
-        var meanZ = pools.Count > 0 ? pools.Average(p => p.Z) : 0f;
-        float[] zs = state.Tail1 ? [meanZ < 0 ? 12f : -12f, meanZ < 0 ? 15f : -15f, meanZ < 0 ? -12f : 12f] : [0f, 1.5f, -1.5f];
-        float[] spreadX = [-18, -12, -6, 0];
-        float[] stackX = [9, 18];
-        var spreads = state.Spreading.OrderBy(r => r).ToList();
-        var entangled = state.Entangled.OrderBy(r => r).ToList();
-        var unmarked = All.Where(state.Unmarked).ToList();
-        foreach (var z in zs)
-            foreach (var mirror in new[] { 1f, -1f })
-            foreach (var dx in new[] { 0f, 2f, -2f })
-            {
-                var spots = new Dictionary<PartyRole, Vector3>();
-                for (var i = 0; i < spreads.Count && i < 4; i++) spots[spreads[i]] = new Vector3(mirror * spreadX[i] + dx, 0, z);
-                for (var i = 0; i < entangled.Count && i < 2; i++)
-                {
-                    spots[entangled[i]] = new Vector3(mirror * stackX[i] + dx, 0, z);
-                    if (i < unmarked.Count) spots[unmarked[i]] = new Vector3(mirror * stackX[i] + dx, 0, z);
-                }
-                foreach (var r in All.Where(r => !spots.ContainsKey(r))) spots[r] = new Vector3(dx, 0, z);
-                if (spots.Values.All(s => MathF.Abs(s.X) <= 20f && pools.All(p => Vector3.Distance(p, s) >= 7f && SegmentDistance(p, from, s) >= 6.6f)) &&
-                    (local is not { } seat || pools.Count == 0 || AssignReachableFlameSlot(spots, state.Spreading, seat, from, state.Tail1)))
-                    return spots;
-            }
-        return null;
+        var spots = new Dictionary<PartyRole, Vector3>();
+        Vector3 Slot(float right, float stagger) => new(emptySide * right, 0, emptySide * ((state.Tail1 ? -12f : 0) + stagger));
+        var spreads = state.Spreading.Order().ToArray();
+        var entangled = state.Entangled.Order().ToArray();
+        var unmarked = All.Where(state.Unmarked).ToArray();
+        for (var i = 0; i < spreads.Length; i++)
+            spots[spreads[i]] = Slot(-18.6f + i * 6f, i % 2 == 0 ? -1.2f : 1.2f);
+        for (var i = 0; i < entangled.Length; i++)
+            spots[entangled[i]] = spots[unmarked[i]] = Slot(i == 0 ? 16.5f : 7f, 0);
+        if (local is { } seat) AssignReachableFlameSlot(spots, state.Spreading, seat, Vector3.Zero, state.Tail1);
+        return spots;
     }
 
     // full277-seed2026-b: native steering covered about 3.5y/s on the diagonal even with Sprint.
@@ -503,28 +475,49 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     private void PlanTouchdown()
     {
         Move(107f, role => Ring(role, Vector3.Zero, 6f));
-        Move(Wings2CastAt + 0.2f, role => Wings2Spot(role), arrival: Wings2At - 1.5f);
+        // Hraesvelgr shows the safe half and near/far first. Both Nidhogg rolls
+        // share this approach until his own cast reveals the final lane.
+        ExplainPlumes(Wings2CastAt, Tail2CastAt, state.Wings2Far, Wings2Approach);
+        Move(Wings2CastAt + .2f, role => Wings2Approach(role), jitter: 0, precise: true);
+        ExplainPlumes(Tail2CastAt, Wings2At, state.Wings2Far, Wings2Spot);
+        Move(Tail2CastAt + .15f, role => Wings2Spot(role), jitter: 0, precise: true);
         VowPass(2, Vector3.Zero);
-        Move(PassAt[2] + .4f, role => StagesSecondBreath(role) ? Vector3.Zero : null, jitter: 0, precise: true);
-        Move(Tethers2At + 0.2f, role => Wyrmsbreath2Spot(role), arrival: Breaths2At - 0.8f);
+        // The non-tanks can leave for their fixed positions before line colours
+        // appear. Wait for the mouth cue before committing either tank.
+        Move(handoffs[2] + .4f, role => StagesSecondBreath(role) ? Vector3.Zero :
+            role.IsTank() ? null : SecondBreathTetherSpot(role), jitter: 0, precise: true);
+        world.Teaching.Explain(Tethers2At - offset, Breaths2At - Tethers2At, "双龙 · 第二次冰火线",
+            "按固定站位单吃吐息，保留冰火。MT 组在北，ST 组在南。",
+            role => role switch
+            {
+                PartyRole.RegenHealer => "A 点正北贴边。",
+                PartyRole.ShieldHealer => "C 点正南贴边。",
+                PartyRole.PhysRangedDps => "A 点右上方，站在风圈内。",
+                PartyRole.CasterDps => "C 点左下方，站在风圈内。",
+                PartyRole.MeleeDpsA => "站在 1 和 A 之间，注意自身减伤。",
+                PartyRole.MeleeDpsB => "站在 3 和 C 之间，注意自身减伤。",
+                _ => BreathTankHint(role, state.Glow2),
+            }, role => Wyrmsbreath2Spot(role));
+        Move(Tethers2At + 0.2f, role => Wyrmsbreath2Spot(role), arrival: Breaths2At - 2f, sprint: true, jitter: 0, precise: true);
         float reveal = BothTakeOffAt + TakeOffShows;
         Move(Breaths2At + .3f, role => role is PartyRole.MainTank or PartyRole.OffTank
             ? LaneSpot(role) : LaneSpot(role) with { X = 0 }, arrival: reveal - .2f);
         Move(reveal + .1f, role => role is PartyRole.MainTank or PartyRole.OffTank ? null : LaneSpot(role),
             arrival: PyreticAt - 1f, jitter: 0, precise: true);
         // Still under Pyretic until 152.1s.
-        Move(PyreticEndAt + .2f, role => SourceMeleeUptime && role == world.Party.PlayerRole ? TouchdownSpot(role) : null, jitter: 0, precise: true);
-        Move(PyreticEndAt + .2f, role => SourceMeleeUptime && role == world.Party.PlayerRole ? null : TouchdownSpot(role), arrival: TouchdownAoeAt - 1f);
+        // Leave together once the temperatures clear. This gives the healers
+        // a stationary group at the north edge for Succor and the two landings.
+        Move(PyreticEndAt + .2f, role => TouchdownSpot(role), jitter: 0, precise: true);
         var holder = state.VowChain[3];
         var next = state.VowChain[4];
-        Move(TouchdownAoeAt + 0.3f, role => role == holder || role == next ? new Vector3(0, 0, -12) : null, arrival: PassAt[3] - 0.8f);
-        // rtKv3Z9FkG87AWDH/3 moves south after Touchdown. At z=8 both landing hitboxes
-        // are in melee reach. Both lanes stay outside the 5y Vow transfer radius.
-        bool Early(PartyRole role) => role != holder && role != next && (SourceMeleeUptime || MathF.Abs(TouchdownSpot(role).X) >= 7f);
-        Vector3? BurnSpot(PartyRole role) => SourceMeleeUptime && DragonsongFight.Of(world)?.Progression?.Defeated != true
-            ? new Vector3(MathF.CopySign(7f, TouchdownSpot(role).X), 0, 8f) : null;
-        Move(TouchdownAoeAt + .5f, role => Early(role) ? BurnSpot(role) : null, arrival: PassAt[3] + 2.1f);
-        Move(PassAt[3] + .2f, role => Early(role) ? null : BurnSpot(role), arrival: PassAt[3] + 5.2f);
+        TeachVow(3, FinalVowSpot, TouchdownAoeAt + .1f);
+        bool LastPair(PartyRole role) => role == holder || role == next;
+        Vector3? BurnSpot(PartyRole role) => DragonsongFight.Of(world)?.Progression?.Defeated == true
+            ? null : new Vector3(MathF.CopySign(7f, LaneSpot(role).X), 0, 8f);
+        bool HoldNorth(PartyRole role) => LastPair(role) || SourceMeleeUptime &&
+            world.Party.SwapJobSeat(role) is PartyRole.RegenHealer or PartyRole.ShieldHealer;
+        Move(TouchdownAoeAt + .2f, role => HoldNorth(role) ? null : BurnSpot(role), jitter: 0, precise: true);
+        Move(handoffs[3] + .2f, role => HoldNorth(role) ? BurnSpot(role) : null, jitter: 0, precise: true);
         // Once the dragons fall, the party waits through the interlude where P7 opens (its formation
         // around 9y south), so a full run doesn't start P7 from the Touchdown spots at the north edge.
         if (DragonsongFight.Of(world)?.Progression is not { IsCurrent: true })
@@ -533,6 +526,9 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
 
     // BossMod P6HallowedPlume2: the strip left by the wings and the tail/wing; tanks in the middle and
     // 20y toward or away from Hraesvelgr, the rest 20y the other way.
+    private Vector3 Wings2Approach(PartyRole role) => Wings2Spot(role, false, state.Wings2Left, state.Wings2Far, SourceMeleeUptime)
+        with { Z = MathF.CopySign(8.875f, -DragonsongP6ScenarioBase.WingsZ(state.Wings2Left)) };
+
     private Vector3 Wings2Spot(PartyRole role) => Wings2Spot(role, state.Tail2, state.Wings2Left, state.Wings2Far, SourceMeleeUptime);
 
     internal static Vector3 Wings2Spot(PartyRole role, bool tail, bool left, bool far, bool selected)
@@ -549,47 +545,28 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
 
     private Vector3 Wyrmsbreath2Spot(PartyRole role)
     {
-        // Fire and ice take the north, so the tanks hold the middle and the solo buster goes south-east
-        // (south-west), 15y clear of everyone and out of the other dragon's cone.
-        if (role is PartyRole.MainTank or PartyRole.OffTank)
+        if (!role.IsTank()) return SecondBreathTetherSpot(role);
+        var mt = role == PartyRole.MainTank;
+        return state.Glow2 switch
         {
-            var mt = role == PartyRole.MainTank;
-            return state.Glow2 switch
-            {
-                DragonGlow.Both => new Vector3(mt ? -0.5f : 0.5f, 0, 0),
-                DragonGlow.Nidhogg => mt ? Vector3.Zero : new Vector3(16, 0, 9),
-                _ => mt ? new Vector3(-16, 0, 9) : Vector3.Zero,
-            };
-        }
-        var manual = world.Party.Player is { } player && !world.Party.IsBotDriven(player) ? world.Party.PlayerRole : (PartyRole?)null;
-        return SecondBreathTetherSpot(role, state.Tethers2, SourceMeleeUptime, manual, world.Party);
+            DragonGlow.Both => new Vector3(mt ? -0.5f : 0.5f, 0, 0),
+            DragonGlow.Nidhogg => mt ? Vector3.Zero : new Vector3(15.4f, 0, 11.1f),
+            _ => mt ? new Vector3(-15.4f, 0, -11.1f) : Vector3.Zero,
+        };
     }
 
-    private static readonly Vector3[] SecondFireSpots = [new(1.5f, 0, -18.4f), new(8.4f, 0, -16.2f), new(14.4f, 0, -11.6f)];
-    private static readonly Vector3[] SecondIceSpots = [new(-6.9f, 0, -17.5f), new(-13.8f, 0, -12.4f), new(0, 0, 18.5f)];
-
-    internal static Vector3 SecondBreathTetherSpot(PartyRole role, IReadOnlyDictionary<PartyRole, bool> tethers, bool selected, PartyRole? manual, SimParty? party = null)
+    // Mogu 21:47–23:46. Waymark-relative estimates inside the 20y ring.
+    // Tether colour determines the later dive lane, never this bait.
+    internal static Vector3 SecondBreathTetherSpot(PartyRole role) => role switch
     {
-        bool IsMelee(PartyRole seat) => (party?.SwapJobSeat(seat) ?? seat) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
-        var fire = tethers[role];
-        var spots = fire ? SecondFireSpots : SecondIceSpots;
-        var seats = tethers.Where(pair => pair.Value == fire).Select(pair => pair.Key).Order().ToArray();
-        if (selected)
-        {
-            bool Reachable(int slot) => Vector3.Distance(spots[slot], fire ? Hraesvelgr : Nidhogg) + .3f <= 22f;
-            for (var i = 0; i < seats.Length; i++)
-            {
-                if (seats[i] == manual || !IsMelee(seats[i]) || Reachable(i)) continue;
-                for (var j = 0; j < seats.Length; j++)
-                {
-                    if (!Reachable(j) || seats[j] == manual || IsMelee(seats[j])) continue;
-                    (seats[i], seats[j]) = (seats[j], seats[i]);
-                    break;
-                }
-            }
-        }
-        return spots[Array.IndexOf(seats, role)];
-    }
+        PartyRole.RegenHealer => new(0, 0, -19.4f),
+        PartyRole.ShieldHealer => new(0, 0, 19.4f),
+        PartyRole.PhysRangedDps => new(7.25f, 0, -18.3f),
+        PartyRole.CasterDps => new(-7.25f, 0, 18.3f),
+        PartyRole.MeleeDpsA => new(.8f, 0, -9.8f),
+        PartyRole.MeleeDpsB => new(-.8f, 0, 9.8f),
+        _ => throw new ArgumentOutOfRangeException(nameof(role)),
+    };
 
     // Tanks lead their assigned sides. Each debuffed player reads which dragon is in that lane.
     private Vector3 LaneSpot(PartyRole role)
@@ -602,9 +579,9 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     }
 
     // The north edge, far from both landings.
-    private Vector3 TouchdownSpot(PartyRole role) => SourceMeleeUptime
-        ? new Vector3(MathF.CopySign(6.8f, LaneSpot(role).X), 0, -19.5f)
-        : new Vector3(-17.5f + (int)role * 5f, 0, -19.5f);
+    private static readonly Vector3 FinalVowSpot = new(0, 0, -19.5f);
+    private Vector3 TouchdownSpot(PartyRole role) => role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB
+        ? FinalVowSpot : new Vector3(MathF.CopySign(6.8f, LaneSpot(role).X), 0, -19.5f);
 
     private static IAiMove ByRole(Func<PartyRole, Vector3?> at)
         => AiMove.Create(All.Select(role => at(role) is { } p ? new Vector2(p.X, p.Z) : (Vector2?)null).ToArray()).NaturalOrder();

@@ -571,8 +571,8 @@ public sealed unsafe partial class ZoneControl
             Trip("the client began a zone transition while the firewall was up");
         else if (c[ConditionFlag.LoggingOut])
             Trip("a logout began while the firewall was up");
-        else if (PracticeJobOverride.Current?.ValidateActiveWeaponContext() is { } weaponDrift)
-            Trip($"the owned practice weapon context changed: {weaponDrift}");
+        else if (PracticeJobOverride.Current?.ValidateActiveWeaponContext() is { } practiceDrift)
+            Trip($"the owned practice combat context changed: {practiceDrift}");
         else if (TerritoryDrift() is { } drift)
             Trip($"{drift} while the firewall was up");
         else if (Plugin.ObjectTable.LocalPlayer is { IsCasting: true } player

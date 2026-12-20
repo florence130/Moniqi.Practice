@@ -75,26 +75,51 @@ public class DragonsongP2SanctityMeteorsScenarioTests
         Assert.That(fake.BattleCharas.ActionEffects.Skip(emitted).Count(e => e.Effect.ActionId == ActionId.HolyCometAoe), Is.EqualTo(2));
     }
 
-    [Test]
-    public void AHumanReceivesTheSixteenYalmPushWithoutAutomaticImmunity()
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void AHumanReceivesTheSixteenYalmPushUnlessImmune(bool protectedPractice, bool immune)
     {
         var checkedPush = false;
         var run = ScenarioRun.Execute(typeof(DragonsongP2SanctityMeteorsScenario), 0, 2026, new()
         {
             PlayerRole = PartyRole.CasterDps,
+            BeforeScenario = _ => Plugin.Game.GodMode = protectedPractice,
             Takeovers = [new(23.4f, new(0, -2))],
             StopAt = 26f,
             Probe = p =>
             {
-                if (!p.Crossed(25.5f)) return;
                 var player = p.Member(PartyRole.CasterDps)!;
-                Assert.That(player.HasConfirmedKnockbackImmunity, Is.False);
-                Assert.That(Vector3.Distance(player.Position, new(0, 0, -18)), Is.LessThan(.05f));
+                if (immune && p.Crossed(23f)) player.RegisterKnockbackImmunity(this, () => true);
+                if (!p.Crossed(25.5f)) return;
+                Assert.That(player.HasConfirmedKnockbackImmunity, Is.EqualTo(immune));
+                Assert.That(Vector3.Distance(player.Position, new(0, 0, immune ? -2 : -18)), Is.LessThan(.05f));
                 checkedPush = true;
             }
         });
         Assert.That(run.Passed, Is.True, run.ToString);
         Assert.That(checkedPush, Is.True);
+    }
+
+    [TestCase(2026)]
+    [TestCase(37)]
+    [TestCase(907)]
+    public void ProtectedPartyStillSoaksAllEightFinalTowers(int seed)
+    {
+        var checkedTowers = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongP2SanctityMeteorsScenario), 0, seed, new()
+        {
+            BeforeScenario = _ => Plugin.Game.GodMode = true,
+            Probe = p =>
+            {
+                if (!p.Crossed(DragonsongP2SanctityMeteorsState.LastTowersAt - .05f)) return;
+                foreach (var tower in DragonsongP2SanctityMeteorsScenario.LastTowerSpots())
+                    Assert.That(p.World.Party.ActiveMembers().Count(m => Vector3.Distance(m.Position, tower) <= 3), Is.EqualTo(1), tower.ToString());
+                checkedTowers = true;
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checkedTowers, Is.True);
     }
 
     [TestCase(2026)]

@@ -241,7 +241,10 @@ internal sealed partial class PacketReplay
         var remaining = Math.Max(0, duration - held.GetValueOrDefault());
         ObserveLatePose(actor, position, rotation, remaining);
         var native = Character(actor);
-        if (held != null && remaining == 0) native?.SetPos(position, rotation);
+        // ModelSync sends an in-place turn as a zero-speed ActorMove. It has
+        // no travel to expire while the model loads. Keep the turn packet.
+        var turn = packet is MovePacket { Speed: 0, Flags: ActorMoveFlags.None } && native?.Position == position;
+        if (held != null && remaining == 0 && !turn) native?.SetPos(position, rotation);
         else if (packet is MovePacket step && native != null)
         {
             // Preserve the authored speed. The native move starts at the current

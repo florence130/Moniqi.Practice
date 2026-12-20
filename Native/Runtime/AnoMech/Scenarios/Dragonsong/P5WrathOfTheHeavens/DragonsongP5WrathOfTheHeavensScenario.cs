@@ -18,8 +18,7 @@ namespace AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
 // at everyone, Liquid Heaven's five drops and pools, Altar Flare's four puddles, the two Cauterize
 // dives at the green-marked player, Empty Dimension, then Ancient Quaga, Heavenly Heel and three
 // Ascalon's Mights. UNVERIFIED: the twisters' snapshot and arming (41.0s, 42.0s) and radius (2y),
-// Liquid Heaven's pools burning 2s after each drop until 58s, Altar Flare being lethal, which idle
-// player gets Liquid Heaven and the green marker.
+// Liquid Heaven's pools burning 2s after each drop until 58s and Altar Flare being lethal.
 // The opening, from the three kills and the reference clears (video 2 477.75s = P5 0): the rewind ends
 // IntroLead before P5 0 on the arena with the three fallen dragons lying in it and King Thordan coming
 // down to the centre; he is targetable 0.13s before Incarnation, which tethers the dragons to him (165)
@@ -94,7 +93,7 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         world = worldParam;
         cleanDives.Clear();
         releasedDives.Clear();
-        state = new DragonsongP5WrathOfTheHeavensState(world.Rng, overrides);
+        state = new DragonsongP5WrathOfTheHeavensState(world.Rng, overrides, DragonsongTargets.For(world));
         world.Teaching.Explain(TethersAt, SkywardLeapAt - TethersAt, "风枪 · 跳跃与双线", "跳跃、骑士连线或无点名。", role => role == state.LeapTarget
             ? "你有跳跃点名，远离队伍放圈。" : state.SpiralTargets.Contains(role) ? "你有冲锋连线，向外拉开。" : "无点名，躲跳跃和冲锋。");
         tethers.Clear(); twisters.Clear(); pools.Clear(); struck.Clear();
@@ -165,8 +164,7 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
 
         world.Events.Add(TethersAt, MarkTargets);
         world.Events.Add(TwistingDiveCastAt, () => vedrfolnir?.Cast(Actions.TwistingDive));
-        world.Events.Add(ChainLightningAt, () => darkscale?.Cast(Actions.ChainLightning));
-        world.Events.Add(ThunderstruckAt, () => { foreach (var m in Members(state.Thunderstruck)) m.AddStatus(StatusId.Thunderstruck, ChainLightningResolveAt - ThunderstruckAt); });
+        world.Events.Add(ChainLightningAt, () => darkscale?.Cast(Actions.ChainLightning(Members(state.Thunderstruck).ToArray())));
         world.Events.Add(SkywardLeapAt, SkywardLeap);
         world.Events.Add(SpiralPierceAt, SpiralPierce);
         world.Events.Add(GreenMarkerAt, () => Member(state.GreenTarget)?.AttachLockonVfx(LockonId.Cauterize, "绿点，龙冲"));
@@ -181,15 +179,13 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         world.Events.Add(ProteansAt, Proteans);
         world.Events.Add(ProteansAt, () => { twistersUp = false; twisters.Clear(); twisterEffects.Clear(); });
 
-        foreach (var t in LiquidHeavenAt)
-            world.Events.Add(t, LiquidDrop);
+        Chase(state.LiquidTarget, LiquidHeavenAt, "dsr-wrath-liquid", LiquidDrop);
         world.Events.Add(LiquidPoolsEndAt, () => { poolsUp = false; pools.Clear(); poolEffects.Clear(); });
         world.Events.Add(AltarFlareCastAt[0], () => charibert?.Cast(Actions.AltarFlare));
-        foreach (var t in AltarFlareCastAt)
-            world.Events.Add(t, () => { if (Member(state.AltarTarget) is { } m) helpers.At(DragonsongHelpers.Flat(m.Position))?.Cast(Actions.AltarFlareAoe); });
+        Chase(state.AltarTarget, AltarFlareCastAt, "dsr-wrath-altar",
+            at => helpers.At(at)?.Cast(Actions.AltarFlareAoe));
         world.Events.Add(CauterizeCastAt, Cauterize);
         world.Events.Add(EmptyDimensionCastAt, () => grinnaux?.Cast(Actions.EmptyDimension));
-        world.Events.Add(ChainLightningResolveAt, () => { foreach (var m in Members(state.Thunderstruck)) helpers.At(DragonsongHelpers.Flat(m.Position))?.Cast(Actions.ChainLightningAoe, m); });
 
         // Untargetable but on stage at the centre since 40.2: retail never warps him out after the proteans.
         world.Events.Add(ReappearAt, () => thordan?.SetTargetable(true));
@@ -327,10 +323,32 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
             helpers.At(Vector3.Zero, FacingTo(Vector3.Zero, member.Position))?.Cast(Actions.AscalonsMercyRevealedAoe, member);
     }
 
-    private void LiquidDrop()
+    public void OnStatusLost(StatusLost lost)
     {
-        if (Member(state.LiquidTarget) is not { } target) return;
-        var at = DragonsongHelpers.Flat(target.Position);
+        if (lost.StatusId != StatusId.Thunderstruck || lost.Reason != StatusLossReason.Expired || !lost.Holder.IsAlive()) return;
+        helpers.At(DragonsongHelpers.Flat(lost.Holder.Position))?.Cast(Actions.ChainLightningAoe, lost.Holder);
+    }
+
+    // Both chases keep the first bait until death. Each remaining drop then
+    // picks a random living player. A raise cannot restore the old lock.
+    private void Chase(PartyRole role, float[] times, string stream, Action<Vector3> drop)
+    {
+        ActionActorSnapshot? original = null;
+        foreach (var time in times)
+            world.Events.Add(time, () =>
+            {
+                if (time == times[0] && Member(role) is { } first) original = ActionActorSnapshot.Capture(first);
+                if (original is { IsCurrent: true }) drop(DragonsongHelpers.Flat(original.Actor.Position));
+                else
+                {
+                    var alive = world.Party.ActiveMembers().Where(m => m.IsAlive()).ToArray();
+                    if (alive.Length > 0) drop(DragonsongHelpers.Flat(world.Stream(stream).NextObj(alive).Position));
+                }
+            });
+    }
+
+    private void LiquidDrop(Vector3 at)
+    {
         vedrfolnir?.Cast(Actions.LiquidHeaven, at);
         var index = pools.Count;
         pools.Add((at, false));

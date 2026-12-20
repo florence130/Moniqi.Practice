@@ -58,7 +58,8 @@ public sealed class DragonsongP5WrathOfTheHeavensState
 
     public bool Vulnerable(PartyRole role) => role == LeapTarget || SpiralTargets.Contains(role);
 
-    public DragonsongP5WrathOfTheHeavensState(Rng rng, DragonsongP5WrathOfTheHeavensStateOverrides? overrides = null)
+    public DragonsongP5WrathOfTheHeavensState(Rng rng, DragonsongP5WrathOfTheHeavensStateOverrides? overrides = null,
+        Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         overrides ??= new();
         DiveBearing = (overrides.DiveCardinal ?? rng.Next(4)) * 90f;
@@ -67,9 +68,23 @@ public sealed class DragonsongP5WrathOfTheHeavensState
         LeapTarget = overrides.LeapTarget ?? roles[0];
         SpiralTargets = overrides.SpiralTargets is { Count: 2 } s ? s : roles.Where(r => r != LeapTarget).Take(2).ToArray();
         var idle = Enum.GetValues<PartyRole>().Where(r => !Vulnerable(r)).OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
-        Thunderstruck = overrides.Thunderstruck is { Count: 2 } t ? t : Enum.GetValues<PartyRole>().OrderBy(_ => rng.Next(int.MaxValue)).Take(2).ToArray();
-        GreenTarget = overrides.GreenTarget ?? idle[0];
-        LiquidTarget = overrides.LiquidTarget ?? idle.First(r => r != GreenTarget);
-        AltarTarget = overrides.AltarTarget ?? new[] { LeapTarget, SpiralTargets[0], SpiralTargets[1] }[rng.Next(3)];
+        Thunderstruck = overrides.Thunderstruck is { Count: 2 } t ? t : Enum.GetValues<PartyRole>()
+            .OrderBy(_ => rng.Next(int.MaxValue)).Where(r => r != overrides.LiquidTarget && r != overrides.AltarTarget).Take(2).ToArray();
+        // Moeshen P5A/B. A green bait may carry Thunderstruck. Neither fire
+        // chase selects a lightning player. The green bait joins the Altar pool.
+        GreenTarget = overrides.GreenTarget ?? idle.First(r => r != overrides.LiquidTarget);
+        LiquidTarget = overrides.LiquidTarget ?? idle.First(r => r != GreenTarget && !Thunderstruck.Contains(r));
+        var altar = new[] { LeapTarget, SpiralTargets[0], SpiralTargets[1], GreenTarget }
+            .Where(r => !Thunderstruck.Contains(r)).ToArray();
+        AltarTarget = overrides.AltarTarget ?? rng.NextObj(altar);
+        if (targets?.Has("p5.wrath") == true)
+        {
+            LeapTarget = targets.One("p5.wrath", "leap");
+            SpiralTargets = [targets.One("p5.wrath", "line1"), targets.One("p5.wrath", "line2")];
+            AltarTarget = targets.One("p5.altar");
+            GreenTarget = targets.One("p5.wrath", "green");
+            LiquidTarget = targets.One("p5.wrath", "liquid");
+        }
+        if (targets?.Has("p5.thunder") == true) Thunderstruck = targets.Roles("p5.thunder");
     }
 }

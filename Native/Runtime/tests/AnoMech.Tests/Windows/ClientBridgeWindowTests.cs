@@ -1,10 +1,72 @@
 using System.Numerics;
+using System.Reflection;
+using AnoMech.Control;
+using AnoMech.Core.Game;
+using AnoMech.Multiplayer;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Windows;
+using Dalamud.Plugin.Services;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Tests;
 
 public sealed class ClientBridgeWindowTests
 {
+    [Test]
+    public void EnteringP6OffersThePreviewOnceThenWaitsForTheManualCountdown()
+    {
+        using var scope = new TestClient.RoomScope();
+        var fake = FakeGame.Install();
+        using var game = new Game { ManualPulls = true };
+        using var room = new MultiplayerManager();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Multiplayer), room);
+        DalamudServices.Install(nameof(Plugin.ObjectTable), DispatchProxy.Create<IObjectTable, DalamudServices.NullService>());
+        var duty = new DragonsongControlDuty(game, null);
+        var registry = new DutyRegistry();
+        registry.Register(duty);
+        var controls = new GameRuntimeControlAdapter(game, registry);
+        void Frames(int count)
+        {
+            for (var i = 0; i < count; i++) fake.Frame(.05f, delta => { game.Tick(delta); controls.Tick(); });
+        }
+        var entries = PracticeEntry.Available(duty.Describe());
+        var phase = PracticeEntry.ForStage("dragonsong", "P6")!.Id;
+        PracticeEntry? Confirm(string id) => ClientBridgeWindow.EntryToConfirm(game, PracticeEntry.Selected(entries, id));
+        Assert.That(Confirm(phase), Is.Null);
+        fake.Zone.DelayLoad = true;
+        controls.Begin(new() { action = "enter", dutyId = "dragonsong", phaseId = phase },
+            result => Assert.That(result.Succeeded, Is.True, result.Message));
+        Frames(2);
+        Assert.That(Confirm(phase), Is.Null);
+        fake.Zone.DelayLoad = false;
+        Frames(3);
+        Assert.That(Confirm(""), Is.Null);
+        Assert.That(Confirm("unknown"), Is.Null);
+        var preview = Confirm(controls.EntryPreview("dragonsong"));
+        Assert.That(preview?.Label, Is.EqualTo("P6 双龙"));
+        Assert.That(game.CanPull, Is.False);
+        // The fake inn has no native gear. Exercise seating and the manual pull through the duty.
+        duty.Start(preview!.Id, 2026, result => Assert.That(result.Succeeded, Is.True, result.Message));
+        Frames(320);
+        Assert.That(Confirm(phase), Is.Null);
+        Assert.That(game.CanPull, Is.True);
+        Assert.That(game.ActiveScenario, Is.Null);
+        Assert.That(game.World.Party.AllMembers().Count(), Is.EqualTo(8));
+        Assert.That(game.BeginCountdown(error => Assert.That(error, Is.Null)), Is.True);
+        Frames(298);
+        Assert.That(game.ActiveScenario, Is.Null);
+        Frames(5);
+        Assert.That(game.ActiveScenario?.Phase, Is.SameAs(DragonsongZone.Dragons));
+        Assert.That(Confirm(phase), Is.Null);
+        game.Leave();
+        Frames(2);
+        Assert.That(controls.EntryPreview("dragonsong"), Is.Empty);
+        Assert.That(Confirm(phase), Is.Null);
+    }
+
     [TestCase(270, "4:30"), TestCase(269.9, "4:30"), TestCase(60, "1:00")]
     [TestCase(9.05, "0:10"), TestCase(.01, "0:01"), TestCase(0, ""), TestCase(-1, "")]
     [TestCase(double.PositiveInfinity, ""), TestCase(double.NaN, "")]

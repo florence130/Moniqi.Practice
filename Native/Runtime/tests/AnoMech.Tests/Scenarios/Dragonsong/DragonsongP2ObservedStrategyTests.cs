@@ -177,7 +177,13 @@ public sealed class DragonsongP2ObservedStrategyTests
         Step(3);
         var towers = threeInner ? Towers([0, 90, 180, 240, 270], [45, 135, 315])
             : Towers([30, 90, 180, 270, 300, 330], [135, 315]);
-        Assert.That(Vector3.Distance(Bot.Position, Bearing(180, 11.5f)), Is.LessThan(.1f));
+        // Only after seeing the southern cardinal tower may ST take a lead.
+        // D2 must still bait the ice at the original radius.
+        Step(.6f);
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(180, 14.3f)), Is.LessThan(.1f));
+        var bait = game.World.Party.Get(PartyRole.MeleeDpsB)!;
+        Assert.That(Vector3.Distance(bait.Position, Bearing(180, 11.5f)), Is.LessThan(.1f));
+        Assert.That(Vector3.Distance(Bot.Position, bait.Position), Is.LessThan(7f));
         Resolved(DragonsongActions.HiemalStormAoe, towers[0]);
         Step(4);
         foreach (var tower in towers)

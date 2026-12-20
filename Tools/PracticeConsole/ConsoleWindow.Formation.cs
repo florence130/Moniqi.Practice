@@ -29,8 +29,6 @@ namespace Moniqi.Desktop
             if (seatIndex >= 2 && seatIndex < 4) return "pack://application:,,,/MoniqiConsole;component/UiIcons/role_healer.png";
             if (jobId == 23 || jobId == 31 || jobId == 38) return "pack://application:,,,/MoniqiConsole;component/UiIcons/role_pranged.png";
             if (jobId == 25 || jobId == 27 || jobId == 35 || jobId == 42) return "pack://application:,,,/MoniqiConsole;component/UiIcons/role_caster.png";
-            if (seatIndex == 6) return "pack://application:,,,/MoniqiConsole;component/UiIcons/role_pranged.png";
-            if (seatIndex == 7) return "pack://application:,,,/MoniqiConsole;component/UiIcons/role_caster.png";
             return "pack://application:,,,/MoniqiConsole;component/UiIcons/role_melee.png";
         }
 

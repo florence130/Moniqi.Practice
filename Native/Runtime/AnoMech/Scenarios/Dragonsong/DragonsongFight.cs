@@ -222,6 +222,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         pendingImpacts.Clear();
         TrinityTankImpactAt = null;
         AkhMornTankWindow = null;
+        finalPaladin = null;
         TankBreathRecovery = null;
         AlternativeEndRecovery = null;
         UltimateEndSupportPlanned = false;
@@ -262,7 +263,18 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     public IncomingHit? Hit(EnemyAction action, SimCharacter caster)
         => phase == "P1" ? DragonsongNumbers.P1Hit(action.ActionId, P1SteelBoosted(caster)) : hits.TryGetValue(action.ActionId, out var a)
             ? new IncomingHit(a.Tank, a.Other, a.TankLost, a.OtherLost, tankDirect.Contains(action.ActionId), RetailThrough(action.ActionId))
-                { ReferenceRecipients = action.ActionId switch { 29452 or 29453 or 28054 => 3, 29454 or 28055 or 25575 => 2, _ => 0 } }
+                {
+                    ReferenceRecipients = action.ActionId switch
+                    {
+                        DragonsongConstants.ActionId.EyeOfTheTyrant => 5,
+                        27974 or 27975 => 8, // P6 Akh Morn
+                        27970 or 27972 => 4, // P6 Akh Afah
+                        29740 => 2, // P6 Entangled Flames
+                        29452 or 29453 or 28054 => 3,
+                        29454 or 28055 or 25575 => 2,
+                        _ => 0,
+                    },
+                }
             : null;
 
     private float RetailThrough(uint actionId)

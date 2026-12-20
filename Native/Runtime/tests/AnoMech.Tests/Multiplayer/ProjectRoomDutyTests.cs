@@ -2,6 +2,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios.Dragonsong;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Tests;
 
@@ -26,6 +27,47 @@ public class ProjectRoomDutyTests
         Assert.That(run.Failure, Is.Null);
         Assert.That(starts.Select(scenario => scenario.GetType()), Is.All.EqualTo(type));
         Assert.That(starts.Distinct().Count(), Is.EqualTo(4));
+    }
+
+    [Test]
+    public void DragonsongHostKeepsPinsOnRetryAndClearsThemOnTheNextUnpinnedStart()
+    {
+        using var scope = new TestClient.RoomScope();
+        var host = new PlayerSeat(PartyRole.MeleeDpsA, false);
+        var peer = new PlayerSeat(PartyRole.CasterDps, false);
+        var room = new MultiplayerRun(633, host, [peer], TestRelay.Perfect, TestRelay.Perfect, manualPulls: true);
+        var h = room.Host;
+        var p = room.Peers.Single();
+        var entry = ProjectRoomDuty.All.Single(e => e.Id == "dragonsong.full");
+        room.Lobby(host, [peer]);
+        h.Do(() => h.Multiplayer.SelectRoomScenario(entry.Id));
+        room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == entry.WireId && p.Multiplayer.OwnAiConfirmed, 5, "duty");
+        void Select(DragonsongTarget[]? pins) => h.Do(() => h.Multiplayer.StartScenario(
+            new ScenarioSelection(h.Multiplayer.RoomChoice(entry), 0, 0, 633, null), pins));
+        RoomDragonsongRun Pull()
+        {
+            room.RunUntil(() => h.Game.Opening?.Ready == true && p.Game.Opening != null, 12, "party seated");
+            h.Do(() => Assert.That(h.Multiplayer.BeginCountdown(), Is.True));
+            room.RunUntil(() => h.Game.ActiveScenario != null && p.Game.ActiveScenario != null, 20, "pull");
+            Assert.That(((RoomDragonsongRun)p.Game.ActiveScenario!).Targets, Is.Null, "The peer must replay the host's decisions.");
+            return (RoomDragonsongRun)h.Game.ActiveScenario!;
+        }
+        var pin = new DragonsongTarget { mechanic = "p1.shield", seat = (int)peer.Role, choice = "yes" };
+        Select([pin]);
+        pin.seat = (int)host.Role;
+        var first = Pull();
+        Assert.That(first.Targets!.One("p1.shield"), Is.EqualTo(peer.Role));
+        var pullId = h.Multiplayer.Session.PullId;
+        h.Do(() => Assert.That(h.Multiplayer.ReturnToRoomOpening(), Is.True));
+        room.RunUntil(() => p.Multiplayer.Session.PullId != pullId, 12, "new pull");
+        var retry = Pull();
+        Assert.That(retry, Is.Not.SameAs(first));
+        Assert.That(retry.Targets!.One("p1.shield"), Is.EqualTo(peer.Role));
+        h.Do(() => h.Game.Reset());
+        room.RunUntil(() => !h.Multiplayer.IsRunning && !p.Multiplayer.IsRunning, 10, "stop");
+        Select(null);
+        Assert.That(Pull().Targets, Is.Null);
+        Assert.That(room.Failure, Is.Null);
     }
 
     [Test]

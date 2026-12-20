@@ -115,6 +115,8 @@ public sealed partial class CombatJobModelBridge
     public string? SummonReason{get;private set;}
     public int PendingSummonEvents=>pendingSummonEvents.Count;
     public IReadOnlyList<CombatSummonView> Summons=>transport is ICombatSummonTransport pets?pets.CaptureSummons(source):[];
+    internal CombatSummonView? LocalScholarPet => localPlayer && ManualTargeting && job == "SCH" &&
+        Summons is [{ State: "ready", Pawn: not null } pet] && pet.ModelLifetime == summonLifetime ? pet : null;
     public IReadOnlyList<CombatJobSummonInstance> ConfirmedSummons()
     {
         var result=new List<CombatJobSummonInstance>();

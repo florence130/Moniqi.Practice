@@ -5,6 +5,8 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1PureOfHeart;
+using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
+using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 using AnoMech.Scenarios.Dragonsong.P45Rescue;
 using AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
@@ -207,6 +209,57 @@ public sealed class DragonsongReportedRegressionTests
                 && row["actor"] == swing.Source.ToString("X8")
                 && row["target"] == f.Game.World.Party.Get(PartyRole.MainTank)!.EntityId.ToString("X8")), Is.True);
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ThordansAutoCleavesPlayersInFrontOfTheBossOutToTenYalms(bool returning)
+    {
+        using var f = new Fixture(returning ? new DragonsongP5WrathOfTheHeavensScenario()
+            : new DragonsongP2StrengthOfTheWardScenario { FromIntermission = true });
+        var at = returning ? DragonsongAutoAttack.Times.P5Thordan[0] + DragonsongP5WrathOfTheHeavensScenario.IntroLead
+                           : DragonsongAutoAttack.Times.P2Thordan[0];
+        f.Step(at - .25f);
+        var king = f.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId ==
+            (returning ? BNpcBaseId.KingThordanP5 : BNpcBaseId.KingThordan));
+        var party = f.Game.World.Party;
+        var mt = party.Get(PartyRole.MainTank)!;
+        var close = party.Get(PartyRole.RegenHealer)!;
+        var edge = party.Get(PartyRole.ShieldHealer)!;
+        var far = party.Get(PartyRole.OffTank)!;
+        foreach (var actor in party.ActiveMembers()) actor.SetPosition(king.Position - Vector3.UnitX * 4);
+        mt.SetPosition(king.Position + Vector3.UnitX * 5);
+        close.SetPosition(king.Position + new Vector3(3.5f, 0, .3f));
+        // A stationary second victim in the public exports was 5.47y away
+        // and 40.35 degrees off-axis. The default 30-degree cone misses it.
+        edge.SetPosition(king.Position + new Vector3(4.17f, 0, -3.54f));
+        party.Get(PartyRole.MeleeDpsA)!.SetPosition(king.Position + new Vector3(2.8f, 0, 6.2f));
+        far.SetPosition(king.Position + Vector3.UnitX * 11);
+        party.Get(PartyRole.MeleeDpsB)!.SetPosition(king.Position + Vector3.UnitZ * 4);
+        f.Step(.5f);
+        var swing = f.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == DragonsongAutoAttack.Id.KingThordan);
+        Assert.That(swing.Effect.AnimationTarget, Is.EqualTo(mt.GameObjectId));
+        Assert.That(swing.Effect.Targets!.Select(t => t.Id), Is.EquivalentTo(new[] { mt.GameObjectId, close.GameObjectId, edge.GameObjectId }));
+        Assert.That(swing.Effect.Targets!.All(t => t.Effects!.Any(e => e.Type == 3)), Is.True);
+    }
+
+    [Test]
+    public void NidhoggAutoExtendsBeyondTheTankInAThreeYalmWideLine()
+    {
+        using var f = new Fixture(new DragonsongP3DiveFromGraceScenario());
+        f.Step(DragonsongAutoAttack.Times.P3Nidhogg[0] - .25f);
+        var boss = f.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == BNpcBaseId.Nidhogg);
+        var party = f.Game.World.Party;
+        var tank = party.Get(PartyRole.MainTank)!;
+        var clipped = party.Get(PartyRole.ShieldHealer)!;
+        foreach (var actor in party.ActiveMembers()) actor.SetPosition(boss.Position - Vector3.UnitX * 4f);
+        tank.SetPosition(boss.Position + Vector3.UnitX * 5f);
+        clipped.SetPosition(boss.Position + new Vector3(14f, 0, 1.4f));
+        party.Get(PartyRole.OffTank)!.SetPosition(boss.Position + new Vector3(12f, 0, -1.6f));
+        f.Step(.5f);
+        var swing = f.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == DragonsongAutoAttack.Id.Nidhogg);
+        Assert.That(swing.Effect.AnimationTarget, Is.EqualTo(tank.GameObjectId));
+        Assert.That(swing.Effect.Targets!.Select(t => t.Id), Is.EquivalentTo(new[] { tank.GameObjectId, clipped.GameObjectId }));
     }
 
     // User, 2026-11-13: P5 Thordan had no target and swung at empty space. Between swings the hold

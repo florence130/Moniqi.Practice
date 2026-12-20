@@ -13,7 +13,7 @@ public enum DragonGlow { Both, Nidhogg, Hraesvelgr }
 // 34.0s (59.48, 93.53, 127.58, 161.65), the giver Mortal Atonement for 100s; Mogu's order is the
 // poisoned DPS, MT, ST, then D1/D2 (logged). Rolled per run: both Wyrmsbreaths' tethers (three fire to
 // Nidhogg, three ice to Hraesvelgr, on non-tanks) and glows, both Hallowed Wings' side and near/far,
-// the first Cauterize's lane, the Wroth Flames orbs (one of the three logged layouts), Akh Morn's
+// the first Cauterize's lane, the Wroth Flames orbs (four possible second-wave quadrants), Akh Morn's
 // target, the Spreading/Entangled Flames, and Hot Tail or Hot Wing each time.
 public sealed class DragonsongP6State
 {
@@ -37,7 +37,12 @@ public sealed class DragonsongP6State
     public const float FlamesResolveAt = 89.61f;
     public const float AkhMornCastAt = 67.84f;
     public static readonly float[] AkhMornAt = [75.81f, 77.50f, 79.06f, 80.62f];
-    public const float AkhMornPoolDelay = 1.2f;
+    public const float AkhMornPoolVisualDelay = 1.2f;
+    // The ground model precedes harmful contact. In 61 clears the last recorded occupants
+    // were still inside at +3.614s / +2.670s / +1.829s / +2.094s. These are bounds, not proc times.
+    internal const float FirstPoolArmingDelay = 3.8f;
+    internal const float RepeatPoolArmingDelay = 2.75f;
+    internal const ushort AkhMornBleeding = 2951;
     public const float AkhMornPoolsEndAt = 91f;
     public const float CauterizeHCastAt = 70.92f;
     public static readonly float[] OrbCastAt = [74.17f, 76.17f, 79.15f];
@@ -59,6 +64,9 @@ public sealed class DragonsongP6State
     public const float PyreticEndAt = 152.1f;
     public const float LanesMoveAt = 144.5f;
     public const float CauterizeBothCastAt = 146.17f;
+    internal const float DiveTickSeconds = 3f;
+    internal const uint DiveTickDamage = 20_000;
+    internal const int DiveTickCount = 9;
     public const float TouchdownAt = 157.28f;
     public const float TouchdownAoeAt = 158.17f;
     public const float RevengeCastAt = 159.42f;
@@ -157,6 +165,9 @@ public sealed class DragonsongP6State
     public DragonGlow Glow1 { get; }
     public DragonGlow Glow2 { get; }
     public PartyRole VowFirst { get; }
+    internal DragonsongP6Vows Vows { get; } = new();
+    public PartyRole FirstDarkAfah { get; }
+    public PartyRole SecondDarkAfah { get; }
     // Who holds Mortal Vow from each step: first, after pass 1..4.
     public IReadOnlyList<PartyRole> VowChain { get; }
     // Hallowed Wings: Hraesvelgr's left wing (the south half) or right (north); near or far plumes.
@@ -179,7 +190,8 @@ public sealed class DragonsongP6State
     public bool Tail1 { get; }
     public bool Tail2 { get; }
 
-    public DragonsongP6State(Rng rng, DragonsongP6StateOverrides? overrides = null)
+    public DragonsongP6State(Rng rng, DragonsongP6StateOverrides? overrides = null,
+        Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         overrides ??= new();
         var nonTanks = Enum.GetValues<PartyRole>().Where(r => r is not (PartyRole.MainTank or PartyRole.OffTank)).ToArray();
@@ -187,12 +199,23 @@ public sealed class DragonsongP6State
             .Select((r, i) => (r, i < 3)).ToDictionary(p => p.r, p => p.Item2);
         Tethers1 = overrides.Tethers1 ?? RollTethers();
         Tethers2 = overrides.Tethers2 ?? RollTethers();
+        if (targets?.Has("p6.breath1") == true) Tethers1 = nonTanks.ToDictionary(r => r, r => targets.Choice("p6.breath1", (int)r) == "fire");
+        if (targets?.Has("p6.breath2") == true) Tethers2 = nonTanks.ToDictionary(r => r, r => targets.Choice("p6.breath2", (int)r) == "fire");
         Glow1 = overrides.Glow1 ?? (DragonGlow)rng.Next(3);
         Glow2 = overrides.Glow2 ?? (DragonGlow)rng.Next(3);
         PartyRole[] dps = [PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
         VowFirst = overrides.VowFirst ?? dps[rng.Next(4)];
-        var rest = dps.Where(r => r != VowFirst).ToList();
-        VowChain = [VowFirst, PartyRole.MainTank, PartyRole.OffTank, rest[0], rest[1]];
+        if (targets?.Has("p6.vow") == true) VowFirst = targets.One("p6.vow");
+        // The first giver's 100s Atonement ends before the last pass, but after the third.
+        var d2First = VowFirst == PartyRole.MeleeDpsA;
+        VowChain = [VowFirst, PartyRole.MainTank, PartyRole.OffTank,
+            d2First ? PartyRole.MeleeDpsB : PartyRole.MeleeDpsA, d2First ? PartyRole.MeleeDpsA : PartyRole.MeleeDpsB];
+        // Both healer pairings, including a reversal between the two casts, occur
+        // in incoming.tsv. Keep the separate healer rolls off the layout stream.
+        PartyRole DarkHealer(string id) => targets?.Has(id) == true ? targets.One(id, "dark")
+            : rng.Fork(id).NextBool() ? PartyRole.RegenHealer : PartyRole.ShieldHealer;
+        FirstDarkAfah = DarkHealer("p6.afah1");
+        SecondDarkAfah = DarkHealer("p6.afah2");
         Wings1Left = overrides.Wings1Left ?? rng.NextBool();
         Wings1Far = overrides.Wings1Far ?? rng.NextBool();
         Wings2Left = overrides.Wings2Left ?? rng.NextBool();
@@ -205,6 +228,12 @@ public sealed class DragonsongP6State
         var flames = Enum.GetValues<PartyRole>().OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
         Spreading = overrides.Spreading ?? flames.Take(4).ToArray();
         Entangled = overrides.Entangled ?? flames.Skip(4).Take(2).ToArray();
+        if (targets?.Has("p6.akh") == true) AkhMornTarget = targets.One("p6.akh");
+        if (targets?.Has("p6.flames") == true)
+        {
+            Spreading = targets.Roles("p6.flames", "spread");
+            Entangled = targets.Roles("p6.flames", "stack");
+        }
         Tail1 = overrides.Tail1 ?? rng.NextBool();
         Tail2 = overrides.Tail2 ?? rng.NextBool();
         var layoutRng = rng.Fork("dsr-p6-dragon-layout");

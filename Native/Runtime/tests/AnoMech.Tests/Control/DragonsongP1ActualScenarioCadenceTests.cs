@@ -11,8 +11,6 @@ using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
 using AnoMech.Scenarios.Dsr;
-using Lumina;
-using Lumina.Data;
 
 namespace AnoMech.Tests;
 
@@ -92,9 +90,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         DalamudServices.Install(nameof(Plugin.Log),TraceLog.Create(()=>game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config),new Configuration{DragonsongRealDamage=true});
         DalamudServices.Install(nameof(Plugin.Game),game);
-        installed=new(sqpack!,new LuminaOptions{DefaultExcelLanguage=Language.ChineseSimplified});
-        originalManager=typeof(Plugin).GetProperty(nameof(Plugin.DataManager),BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null);
-        DalamudServices.Install(nameof(Plugin.DataManager),new InstalledActionSheet(installed));
+        InstallActionSheet(sqpack!);
         IScenario scenario=room?new AnoMech.Multiplayer.RoomDragonsongCombatRun():continuous?new DragonsongRun():new DragonsongP1KnightsScenario();
         var opening=(DragonsongP1KnightsScenario)(scenario is DragonsongRun run?run.Opening:scenario);
         game.RunStarting+=(_,_)=>opening.ConfigurePreparation(PreparationReady,prepareFormation:true);

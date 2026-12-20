@@ -1,4 +1,5 @@
-param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild, [string]$ExistingPluginArchive)
+param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild, [string]$ExistingPluginArchive,
+    [string]$SoilPluginDirectory, [string]$SoilFrameworkDirectory, [string]$SoilPluginUrl='', [string]$ExistingSoilPluginArchive)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Use-ProjectCache.ps1')
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
@@ -38,21 +39,40 @@ $archiveHash=$Matches[1].ToUpperInvariant()
 foreach ($dll in @{'Dalamud.dll'=$clientBuild.DalamudSha256; 'FFXIVClientStructs.dll'=$clientBuild.FfcsSha256}.GetEnumerator()) {
     if ((Get-FileHash -LiteralPath (Join-Path $FrameworkDirectory $dll.Key)).Hash -ne $dll.Value) { throw "$($dll.Key) differs from the CN client contract." }
 }
+if (!$SoilFrameworkDirectory) {
+    $SoilFrameworkDirectory = Join-Path $env:LOCALAPPDATA "Moniqi/Console/PracticeClient-Soil/addon/Hooks/$($clientBuild.Soil.Release)"
+}
+if (!$clientBuild.Soil.Release -or !(Test-Path -LiteralPath $SoilFrameworkDirectory -PathType Container)) {
+    throw "Provide -SoilFrameworkDirectory for the verified Soil $($clientBuild.Soil.Release) release."
+}
+foreach ($file in @{'Dalamud.dll'=$clientBuild.Soil.DalamudSha256; 'FFXIVClientStructs.dll'=$clientBuild.Soil.FfcsSha256; 'hashes.json'=$clientBuild.Soil.HashListSha256}.GetEnumerator()) {
+    if ((Get-FileHash -LiteralPath (Join-Path $SoilFrameworkDirectory $file.Key)).Hash -ne $file.Value) { throw "$($file.Key) differs from the Soil contract." }
+}
 
 New-Item -ItemType Directory -Force $qa,$release | Out-Null
 if (!$PluginDirectory) {
     & (Join-Path $PSScriptRoot 'AnoMechReuse/integration/Build-SinglePathCandidate.ps1') -ValidationRoot (Join-Path $qa 'native') -DalamudPath $FrameworkDirectory
     $PluginDirectory=Join-Path $qa 'native/single-path-candidate'
 }
-if ($PluginUrl -and ([uri]$PluginUrl).Scheme -ne 'https') { throw 'PluginUrl must be HTTPS.' }
+if (!$SoilPluginDirectory) {
+    & (Join-Path $PSScriptRoot 'AnoMechReuse/integration/Build-SinglePathCandidate.ps1') -ValidationRoot (Join-Path $qa 'native-soil') -DalamudPath $SoilFrameworkDirectory
+    $SoilPluginDirectory=Join-Path $qa 'native-soil/single-path-candidate'
+}
+foreach ($url in $PluginUrl,$SoilPluginUrl) {
+    if ($url -and (([uri]$url).Scheme -ne 'https' -or ([uri]$url).UserInfo -or ([uri]$url).Fragment)) { throw 'Use an HTTPS plugin URL.' }
+}
 if ($UpdateBaseUrl -and (([uri]$UpdateBaseUrl).Scheme -ne 'https' -or ([uri]$UpdateBaseUrl).UserInfo -or ([uri]$UpdateBaseUrl).Query -or ([uri]$UpdateBaseUrl).Fragment)) { throw 'UpdateBaseUrl must be an HTTPS directory URL.' }
 $stage=New-Item -ItemType Directory -Path (Join-Path $qa ([guid]::NewGuid().ToString('N')))
 $files=@('tataruhelper.dll','tataruhelper.json','tataruhelper.deps.json','AnoMech.Relay.dll','NAudio.Core.dll','NAudio.WinMM.dll','NVorbis.dll','LICENSE.AnoMech.md','NOTICE.txt')
-foreach($name in $files){Copy-Item -LiteralPath (Join-Path $PluginDirectory $name) -Destination $stage.FullName}
-$manifest=Get-Content -Raw -Encoding utf8 (Join-Path $stage.FullName 'tataruhelper.json')|ConvertFrom-Json
+$manifest=Get-Content -Raw -Encoding utf8 (Join-Path $PluginDirectory 'tataruhelper.json')|ConvertFrom-Json
 if($manifest.InternalName -cne 'tataruhelper' -or $manifest.Name -cne '塔塔露帮手' -or
     [Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'tataruhelper.dll')).Name -cne 'tataruhelper' -or $manifest.DalamudApiLevel -ne 15){throw 'Unexpected plugin identity.'}
 if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $PluginDirectory 'tataruhelper.dll')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Practice assembly version differs from the manifest.' }
+$project = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj'))
+$previous = [string]$project.Project.PropertyGroup.PreviousConsoleVersion
+if ($previous -notmatch '^\d+\.\d+\.\d+\.\d+$' -or ([version]$previous).ToString() -cne $previous -or [version]$previous -ge [version]$manifest.AssemblyVersion) {
+    throw 'Set PreviousConsoleVersion to the immediately preceding published desktop version.'
+}
 if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -notin 'any',$clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
 $identity = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'AnoMechReuse/integration/tataruhelper.json') | ConvertFrom-Json
 foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')) {
@@ -61,37 +81,84 @@ foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')
 foreach ($field in @('IconUrl','WorkingPluginId','InstalledFromUrl','Disabled','Testing','ScheduledForDeletion')) {
     $manifest.PSObject.Properties.Remove($field)
 }
+$repoIndex = $null
+$soilRepoIndex = 'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json'
 if ($GitHubRepository) {
     if ($GitHubRepository -notmatch '\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\z' -or $GitHubRepository.Split('/')[1] -in '.','..') { throw 'Use a GitHub owner/repository name.' }
     $manifest.RepoUrl = "https://github.com/$GitHubRepository"
     $repoIndex = "https://raw.githubusercontent.com/$GitHubRepository/updates/dalamud-repo.json"
+    $soilRepoIndex = "https://raw.githubusercontent.com/$GitHubRepository/updates/dalamud-repo-soil.json"
     if (!$UpdateBaseUrl) { $UpdateBaseUrl = "https://raw.githubusercontent.com/$GitHubRepository/updates" }
     if (!$PluginUrl) { $PluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper.zip" }
+    if (!$SoilPluginUrl) { $SoilPluginUrl = "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper-soil.zip" }
 }
-$manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $stage.FullName 'tataruhelper.json')
-$payload=Join-Path $release 'tataruhelper.zip'
-$hashes=[ordered]@{};foreach($name in $files){$hashes[$name]=(Get-FileHash (Join-Path $stage.FullName $name)).Hash}
-if ($ExistingPluginArchive) {
-    # A desktop-only refresh must not change the plugin digest because of ZIP timestamps.
-    Copy-Item -LiteralPath $ExistingPluginArchive -Destination $payload -Force
-    $archive = [IO.Compression.ZipFile]::OpenRead($payload)
-    try {
-        if ($archive.Entries.Count -ne $files.Count) { throw 'Unexpected number of plugin files.' }
-        foreach ($name in $files) {
-            $entry = $archive.GetEntry($name)
-            if (!$entry) { throw "Missing plugin file $name" }
-            $stream = $entry.Open()
-            try { if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $hashes[$name]) { throw "Plugin file changed $name" } }
-            finally { $stream.Dispose() }
-        }
-    } finally { $archive.Dispose() }
-} else {
-    Write-Package -Files @(Get-ChildItem $stage.FullName -File | ForEach-Object FullName) -Destination $payload
+if ($PluginUrl -and $PluginUrl -eq $SoilPluginUrl) { throw 'Blue and Soil require distinct plugin URLs.' }
+$roomBuilds = [ordered]@{
+    version = $manifest.AssemblyVersion
+    blue = (Get-FileHash -LiteralPath (Join-Path $PluginDirectory 'tataruhelper.dll')).Hash
+    soil = (Get-FileHash -LiteralPath (Join-Path $SoilPluginDirectory 'tataruhelper.dll')).Hash
 }
+$manifest | Add-Member -Force -NotePropertyName roomBuilds -NotePropertyValue $roomBuilds
+function Write-PracticePlugin($channel, $source, $framework, $payload, $existing, $url, $repository) {
+    $folder = (New-Item -ItemType Directory -Path (Join-Path $stage.FullName $channel)).FullName
+    foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $source $name) -Destination $folder }
+    $raw = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $folder 'tataruhelper.json') | ConvertFrom-Json
+    foreach ($field in 'InternalName','Name','AssemblyVersion','ApplicableVersion','DalamudApiLevel') {
+        if ($raw.$field -cne $manifest.$field) { throw "Unexpected $channel plugin manifest field $field." }
+    }
+    $manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $folder 'tataruhelper.json')
+    $pluginAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $folder 'tataruhelper.dll')))
+    if ($pluginAssembly.GetName().Name -cne 'tataruhelper' -or $pluginAssembly.GetName().Version.ToString() -ne $manifest.AssemblyVersion) {
+        throw "Unexpected $channel assembly identity."
+    }
+    $references = $pluginAssembly.GetReferencedAssemblies()
+    foreach ($name in 'Dalamud','FFXIVClientStructs','Lumina','Lumina.Excel') {
+        $actual = $references | Where-Object Name -ceq $name
+        $expected = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $framework "$name.dll"))
+        if (!$actual -or $actual.Version -ne $expected.Version) { throw "Wrong $channel plugin reference for $name. Expected $($expected.Version)." }
+    }
+    $resource = $pluginAssembly.GetManifestResourceStream('Moniqi.CnClientBuild.json')
+    if (!$resource) { throw 'The plugin is missing its embedded client contract.' }
+    $reader = [IO.StreamReader]::new($resource)
+    try { $pluginBuild = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    foreach ($field in 'GameVersion','ExecutableSha256','DalamudSha256','FfcsVersion','FfcsSha256') {
+        if (!$clientBuild.$field -or $pluginBuild.$field -cne $clientBuild.$field) { throw "$channel and console CN contracts disagree on $field." }
+    }
+    foreach ($field in 'Release','DalamudVersion','DalamudSha256','FfcsVersion','FfcsSha256','ArchiveSha256','HashListSha256') {
+        if (!$clientBuild.Soil.$field -or $pluginBuild.Soil.$field -cne $clientBuild.Soil.$field) { throw "$channel and console Soil contracts disagree on $field." }
+    }
+    $hashes = [ordered]@{}
+    foreach ($name in $files) { $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $folder $name)).Hash }
+    if ($hashes['tataruhelper.dll'] -cne $roomBuilds[$channel]) { throw "The $channel room build changed while packaging." }
+    if ($existing) {
+        # Preserve the digest during a desktop-only refresh, after checking every entry.
+        $archive = [IO.Compression.ZipFile]::OpenRead($existing)
+        try {
+            if ($archive.Entries.Count -ne $files.Count) { throw 'Unexpected number of plugin files.' }
+            foreach ($name in $files) {
+                $entry = $archive.GetEntry($name)
+                if (!$entry) { throw "Missing plugin file $name" }
+                $stream = $entry.Open()
+                try { if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $hashes[$name]) { throw "Plugin file changed $name" } }
+                finally { $stream.Dispose() }
+            }
+        } finally { $archive.Dispose() }
+        if ([IO.Path]::GetFullPath($existing) -ne [IO.Path]::GetFullPath($payload)) { Copy-Item -LiteralPath $existing -Destination $payload -Force }
+    } else {
+        Write-Package -Files @($files | ForEach-Object { Join-Path $folder $_ }) -Destination $payload
+    }
+    return [ordered]@{pluginBuildId=$pluginAssembly.ManifestModule.ModuleVersionId.ToString('D');pluginHash=(Get-FileHash -LiteralPath $payload).Hash;pluginUrl=$url;pluginRepository=$repository;files=$hashes}
+}
+$payload = Join-Path $release 'tataruhelper.zip'
+$soilPayload = Join-Path $release 'tataruhelper-soil.zip'
+$blue = Write-PracticePlugin 'blue' $PluginDirectory $FrameworkDirectory $payload $ExistingPluginArchive $PluginUrl $repoIndex
+$soil = Write-PracticePlugin 'soil' $SoilPluginDirectory $SoilFrameworkDirectory $soilPayload $ExistingSoilPluginArchive $SoilPluginUrl $soilRepoIndex
+if ($blue.pluginBuildId -eq $soil.pluginBuildId -or $blue.files.'tataruhelper.dll' -eq $soil.files.'tataruhelper.dll') { throw 'Blue and Soil require separate plugin builds.' }
 $descriptor=Join-Path $stage.FullName 'release.json'
-$pluginHash=(Get-FileHash $payload).Hash
-$moduleId = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $stage.FullName 'tataruhelper.dll'))).ManifestModule.ModuleVersionId.ToString('D')
-$details = [ordered]@{pluginBuildId=$moduleId;pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;files=$hashes;pluginHash=$pluginHash;pluginUrl=$PluginUrl;pluginRepository=$repoIndex;updateBaseUrl=$UpdateBaseUrl}
+$details = [ordered]@{pluginGameVersion=$manifest.ApplicableVersion;keepaliveReferenceHash=$reference.ExecutableSha256;revision=[datetime]::UtcNow.Ticks;version=$manifest.AssemblyVersion;gameVersion=$clientBuild.GameVersion;gameHash=$clientBuild.ExecutableSha256;frameworkGameVersion=$frameworkGameVersion;frameworkVersion=$meta.AssemblyVersion;frameworkMetadata=$metaText;frameworkArchive=$archiveHash;frameworkHashList=(Get-FileHash (Join-Path $FrameworkDirectory 'hashes.json')).Hash;frameworkDll=$clientBuild.DalamudSha256;structsDll=$clientBuild.FfcsSha256;updateBaseUrl=$UpdateBaseUrl;soilRelease=$clientBuild.Soil.Release;soilPlugin=$soil}
+foreach ($key in $blue.Keys) { $details[$key] = $blue[$key] }
+$details.roomBuilds = $roomBuilds
+$details.previousConsoleVersion = $previous
 # The bundled descriptor and the modern feed share the exact notes for this version.
 $notesFile = Join-Path $PSScriptRoot "PracticeConsole/ReleaseNotes/$($manifest.AssemblyVersion).txt"
 if (Test-Path -LiteralPath $notesFile) {
@@ -103,12 +170,13 @@ $details | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
 & dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}
+if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $desktop 'MoniqiConsole.exe')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Console and plugin versions differ.' }
 $firstUseName = [string]::new([char[]]@(0x9996,0x6B21,0x4F7F,0x7528)) + '.txt'
 $desktopFiles=@(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in '.dll','.exe','.config' })
 foreach($file in $desktopFiles){Copy-Item -LiteralPath $file.FullName -Destination $release -Force}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('PracticeConsole/' + $firstUseName)) -Destination $release -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/THIRD-PARTY-NOTICES.txt') -Destination $release -Force
-$distribution=@($desktopFiles | ForEach-Object {Join-Path $release $_.Name})+@($payload,(Join-Path $release $firstUseName),(Join-Path $release 'THIRD-PARTY-NOTICES.txt'))
+$distribution=@($desktopFiles | ForEach-Object {Join-Path $release $_.Name})+@($payload,$soilPayload,(Join-Path $release $firstUseName),(Join-Path $release 'THIRD-PARTY-NOTICES.txt'))
 $zip=Join-Path $BuildRoot 'Moniqi-Practice-Windows.zip'
 Write-Package -Files $distribution -Destination $zip
 Get-FileHash -LiteralPath $distribution | Select-Object Path,Hash | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $qa 'release-files.json')
@@ -120,34 +188,30 @@ $consoleZipUrl=if ($GitHubRepository) { "https://github.com/$GitHubRepository/re
 
 # Transport the content first. The per-game manifest is the final publication step.
 $feed=Join-Path $BuildRoot 'practice-updates'
-$package=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$pluginHash.ToLowerInvariant())) -Force
-Copy-Item -LiteralPath $payload -Destination (Join-Path $package.FullName 'tataruhelper.zip') -Force
+foreach ($file in $payload,$soilPayload) {
+    $hash = (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant()
+    $package=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$hash)) -Force
+    Copy-Item -LiteralPath $file -Destination $package.FullName -Force
+}
 $consolePackage=New-Item -ItemType Directory -Path (Join-Path $feed ("packages/"+$consoleZipHash.ToLowerInvariant())) -Force
 Copy-Item -LiteralPath $zip -Destination (Join-Path $consolePackage.FullName 'Moniqi-Practice-Windows.zip') -Force
-if ($repoIndex) {
+foreach ($plugin in $blue,$soil) {
+    if (!$repoIndex) { continue }
     $repositoryEntry = $manifest.PSObject.Copy()
-    foreach ($property in @('DownloadLinkInstall','DownloadLinkUpdate')) { $repositoryEntry | Add-Member -Force -NotePropertyName $property -NotePropertyValue $PluginUrl }
-    ConvertTo-Json -InputObject @($repositoryEntry) -Depth 8 | Set-Content -LiteralPath (Join-Path $feed 'dalamud-repo.json') -Encoding utf8
+    foreach ($property in @('DownloadLinkInstall','DownloadLinkUpdate')) { $repositoryEntry | Add-Member -Force -NotePropertyName $property -NotePropertyValue $plugin.pluginUrl }
+    ConvertTo-Json -InputObject @($repositoryEntry) -Depth 8 | Set-Content -LiteralPath (Join-Path $feed ([IO.Path]::GetFileName($plugin.pluginRepository))) -Encoding utf8
 }
-$entry=Join-Path $feed ($clientBuild.GameVersion+'.json')
+$official = $UpdateBaseUrl.TrimEnd('/') -ceq 'https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates'
+$manifestDir = if ($official) { (New-Item -ItemType Directory -Path (Join-Path $feed 'desktop') -Force).FullName } else { $feed }
+$entry=Join-Path $manifestDir ($clientBuild.GameVersion+'.json')
 $tempEntry=$entry+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
-# The 0.x updater checks its nine-file allowlist before updating its own EXE.
-# Preserve its last valid payload and offer the new complete desktop bundle.
 $modern = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
 $modern | Add-Member -NotePropertyName consoleHash -NotePropertyValue $consoleHash
 $modern | Add-Member -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
 if ($consoleZipUrl) { $modern | Add-Member -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }
-$published = $modern
-if ($GitHubRepository -ceq 'florence130/Moniqi.Practice' -and $UpdateBaseUrl.TrimEnd('/') -ceq "https://raw.githubusercontent.com/$GitHubRepository/updates" -and
-    $PluginUrl -ceq "https://github.com/$GitHubRepository/releases/download/v$($manifest.AssemblyVersion)/tataruhelper.zip") {
-    $bridge = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/legacy-upgrade-0.8.7.json') | ConvertFrom-Json
-    if ($bridge.gameVersion -eq $modern.gameVersion -and $bridge.gameHash -eq $modern.gameHash) {
-        if ($bridge.currentConsoleRelease.version -ne '0.8.7.0' -or !$bridge.currentConsoleRelease.files.'Moniqi.Practice.dll' -or
-            $bridge.currentConsoleRelease.gameHash -ne $modern.gameHash -or $bridge.currentConsoleRelease.revision -ge $modern.revision) { throw 'Invalid legacy installer bridge.' }
-        foreach ($field in 'consoleHash','consoleZipHash','consoleZipUrl') { $bridge.currentConsoleRelease.$field = $modern.$field }
-        $bridge | Add-Member -NotePropertyName tataruHelperRelease -NotePropertyValue $modern
-        $published = $bridge
-    }
-}
-$published | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
+$modern | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath $tempEntry
 if ([IO.File]::Exists($entry)) { [IO.File]::Replace($tempEntry,$entry,$tempEntry+'.previous'); [IO.File]::Delete($tempEntry+'.previous') } else { [IO.File]::Move($tempEntry,$entry) }
+# 1.0.2 is the last desktop without the predecessor check. Publish its path once.
+if ($official -and $previous -ceq '1.0.2.0' -and $modern.version -ceq '1.0.3.0') {
+    Copy-Item -LiteralPath $entry -Destination (Join-Path $feed ($clientBuild.GameVersion+'.json')) -Force
+}

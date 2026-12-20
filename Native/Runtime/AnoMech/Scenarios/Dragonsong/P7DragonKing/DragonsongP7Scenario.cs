@@ -13,12 +13,11 @@ using Actions = AnoMech.Scenarios.Dragonsong.DragonsongActions;
 namespace AnoMech.Scenarios.Dragonsong.P7DragonKing;
 
 // The Dragon-king on the FFLogs P7 timeline with BossMod's P7 rules (see the state): Exaflare's Edge
-// (three starts, each then forward and both sides 7y a step, 1.9s apart, 6y), Flames/Ice of
-// Ascalon, Trinity twice after each mechanic (3y dark on the main tank, light on the off tank, both
-// on the nearest other), Akh Morn's Edge towers (4y; the axis one the tanks', the two others shared;
+// (three starts, each then forward and both sides 7y a step until out of range, 6y radius), Flames/Ice of
+// Ascalon, Trinity twice after each mechanic (3y dark on first enmity, light on second, both
+// on the nearest player), Akh Morn's Edge towers (4y; the axis one the tanks', the two others shared;
 // an empty one wipes), Gigaflare's Edge three times, then Morn Afah's Edge in numerical continuous
-// practice. UNVERIFIED: the shared towers needing two, non-tanks
-// in the tanks' tower dying.
+// practice. The numerical towers share each impact across the actual occupants.
 public sealed class DragonsongP7Scenario : IScenario
 {
     public string Name => "Dragon-king Thordan";
@@ -43,9 +42,9 @@ public sealed class DragonsongP7Scenario : IScenario
     private SimEnemy? thordan;
     private readonly DragonsongChoreography.Stage stage = new();
     private readonly DragonsongHelpers helpers = new();
-    private readonly HashSet<SimCharacter> struck = [];
-    private int trinity;
-    private bool landingPending;
+    private SimCharacter? trackedTank;
+    private float facingLockedUntil;
+    private PartyRole mechanicsHolder;
     private bool firstSwordClean;
     private Dictionary<PartyRole, SimCharacter> assignedPlayers = [];
     private DragonsongP7MoguAi? strategy;
@@ -58,22 +57,41 @@ public sealed class DragonsongP7Scenario : IScenario
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         world = worldParam;
-        state = new DragonsongP7State(world.Rng, cycle => DragonsongP7MoguAi.PlanExaflares(cycle) != null, overrides);
-        struck.Clear();
-        trinity = 0;
-        landingPending = true;
+        state = new DragonsongP7State(world.Rng, overrides);
+        trackedTank = null;
+        facingLockedUntil = 0;
+        mechanicsHolder = PartyRole.MainTank;
         Array.Clear(swords);
         firstSwordMask = 0;
         swordCastReleased = false;
-        strategy = selectedAi == 0 ? new DragonsongP7MoguAi() : null;
-        strategy?.Run(state, world);
-
+        strategy = selectedAi == 0 ? new DragonsongP7MoguAi { FirstTank = () => FirstTank } : null;
         world.Events.Add(0f, () =>
         {
             thordan = DragonsongPhaseActors.Spawn(world, new EnemySpawnConfig(BNpcBaseId.DragonKingThordan, NameId: BNpcNameId.DragonKingThordan, Level: Level,
-                Targetable: true, Visibility: SpawnVisibility.HiddenUntilShown, Placement: new Placement(Vector3.Zero, 0f)));
+                Targetable: false, Visibility: SpawnVisibility.HiddenUntilShown, Placement: new Placement(Vector3.Zero, state.Cycles[0].StartingFacing)));
             helpers.Spawn(world, 30);
+            WhenDrawn(world.Events.Elapsed + 10f);
         });
+    }
+
+    private void WhenDrawn(float deadline)
+    {
+        if (thordan is not { IsActive: true, PacketSpawnFailed: false } || world.Events.Elapsed >= deadline)
+        {
+            world.Fail("P7 龙王模型未能加载，已暂停练习，请重新开始本阶段。", freeze: true);
+            return;
+        }
+        if (thordan.Proxy is not { Exists: true, IsModelReady: true })
+        {
+            world.Events.Add(.05f, () => WhenDrawn(deadline));
+            return;
+        }
+        if (thordan.Dead) return;
+        thordan.PlayActionTimeline(ActionTimelineId.WarpEnd);
+        thordan.ActorControl.PopIn(0);
+        thordan.SetTargetable(true);
+        strategy?.Run(state, world);
+        TrackTank();
         // The Dragon-king's other logged casts (Akh Morn's Edge's swings among them).
         stage.Own(BNpcBaseId.DragonKingThordan, () => thordan, ActionId.ExaflaresEdge, ActionId.Trinity, ActionId.AkhMornsEdge, ActionId.GigaflaresEdge, ActionId.MornAfahsEdge)
             .Play(world, DragonsongChoreography.P7, offset: 0f, to: state.KillAt);
@@ -98,14 +116,62 @@ public sealed class DragonsongP7Scenario : IScenario
         world.Events.Add(state.EndAt, () => { });
     }
 
-    public void Tick(float delta, float elapsed)
+    // Movement forecasting also reads this property. Only the encounter updates enmity.
+    internal PartyRole FirstTank
     {
-        if (landingPending && thordan is { IsActive: true, Proxy: { Exists: true, IsModelReady: true } })
+        get
         {
-            landingPending = false;
-            thordan.PlayActionTimeline(ActionTimelineId.WarpEnd);
-            thordan.ActorControl.PopIn(0);
+            if (thordan != null && DragonsongFight.Of(world)?.Holder(thordan) is ISimPartyMember held &&
+                ReferenceEquals(Member(held.Role), held)) return held.Role;
+            return Member(mechanicsHolder) != null ? mechanicsHolder : OtherTank(mechanicsHolder);
         }
+    }
+
+    private static PartyRole OtherTank(PartyRole role) => role == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
+
+    public void Tick(float delta, float elapsed) => TrackTank();
+
+    private void TrackTank()
+    {
+        if (thordan is not { IsActive: true, Targetable: true, Dead: false }) return;
+        var first = FirstTank;
+        var tank = Member(first) == null ? null : DragonsongFight.Tank(world, thordan, first);
+        var locked = world.Events.Elapsed < facingLockedUntil;
+        var unlocking = !locked && facingLockedUntil > 0f;
+        // Provoke changes the visible target immediately. The cast keeps its
+        // own heading, and a self-targeted release can clear the target again.
+        if (unlocking || trackedTank != tank)
+        {
+            thordan.SetTarget(tank, follow: false);
+            trackedTank = tank;
+        }
+        if (locked) return;
+        if (unlocking && tank != null)
+            thordan.SetRotation(thordan.Placement().Face(tank.Position).Rotation);
+        facingLockedUntil = 0f;
+        thordan.KeepFacing(tank);
+    }
+
+    private float LockFacing(float duration)
+    {
+        if (thordan == null) return MathF.PI;
+        var facing = Member(FirstTank) is { } tank ? thordan.Placement().Face(tank.Position).Rotation : thordan.Rotation;
+        facingLockedUntil = world.Events.Elapsed + duration;
+        thordan.KeepFacing(null);
+        thordan.SetRotation(facing);
+        return facing;
+    }
+
+    private void SwapAfterCast()
+    {
+        if (strategy == null) return;
+        var next = OtherTank(FirstTank);
+        if (DragonsongFight.Of(world) == null)
+        {
+            if (Member(next) is { } tank && world.Party.IsBotDriven(tank)) mechanicsHolder = next;
+            return;
+        }
+        strategy.Provoke(world, next, () => thordan);
     }
 
     private void Stage(DragonsongP7Cycle cycle, int cycleIndex, bool last)
@@ -113,8 +179,12 @@ public sealed class DragonsongP7Scenario : IScenario
         // Exaflares.
         world.Events.Add(cycle.ExaflareCastAt, () =>
         {
+            cycle.SnapshotExaflares(LockFacing(cycle.ExaflareTurnAt - cycle.ExaflareCastAt));
             thordan?.Cast(Actions.Shown(ActionId.ExaflaresEdge, 1.1f));
-            foreach (var spot in cycle.Spots) helpers.At(spot)?.Cast(Actions.ExaflaresEdgeFirst);
+            var starts = cycle.Spots;
+            for (var i = 0; i < starts.Length; i++)
+                helpers.At(starts[i], cycle.ExaflareRotation(i))?.Cast(Actions.ExaflaresEdgeFirst);
+            if (cycleIndex > 0) SwapAfterCast();
         });
         for (var k = 1; k < 6; k++)
         {
@@ -124,9 +194,9 @@ public sealed class DragonsongP7Scenario : IScenario
                 foreach (var at in cycle.Explosions(step)) helpers.At(at)?.Cast(Actions.ExaflaresEdgeRest);
             });
         }
-        world.Events.Add(cycle.InOut1At, () => InOut(cycle.Ice[0]));
+        Sword(cycle.InOut1At, cycle.Ice[0]);
         world.Events.Add(cycle.TrinityA[0] - 2.5f, () => PlanCycleTrinitySupport(world, () => thordan, cycleIndex));
-        foreach (var t in cycle.TrinityA) Trinity(t);
+        TrinityPair(cycle.TrinityA);
 
         // Towers.
         var soilQueued = false;
@@ -137,25 +207,25 @@ public sealed class DragonsongP7Scenario : IScenario
                     world.Events.Elapsed + (cycle.TowerAt[^1] - cycle.AkhMornCastAt) + 1.2f);
             // The cast animation supplies three local hops and returns to the actor's centre.
             // Its facing must match the same triangle used by the tower checks.
-            thordan?.SetRotation(cycle.Up ? MathF.PI : 0f);
+            cycle.SnapshotTowers(LockFacing(cycle.TowerTurnAt - cycle.AkhMornCastAt));
             thordan?.Cast(Actions.Shown(ActionId.AkhMornsEdge, 1.1f));
+            SwapAfterCast();
             if (!last) soilQueued = TryPlanTowerSoil(world, () => thordan);
-            var spots = cycle.Spots;
+            var spots = cycle.TowerSpots;
             var landings = new[] { (Spot: spots[1], Action: ActionId.AkhMornsEdgeTower, Delay: .9f),
                 (Spot: spots[0], Action: ActionId.AkhMornsEdgeSecondTower, Delay: 1.9f),
                 (Spot: spots[2], Action: ActionId.AkhMornsEdgeTankTower, Delay: 2.9f) };
             foreach (var (spot, action, delay) in landings)
-                helpers.At(spot)?.Cast(new EnemyAction(action) { Cast = new() { OmenDelay = delay }, Timing = new() { DamageDelay = .63f }, Effects = [EnemyActionEffects.Damage()] });
+                helpers.At(spot)?.Cast(TowerAction(action, delay));
         });
         world.Events.Add(cycle.AkhMornCastAt + 2.5f, () => PlanAkhMornDefense(world, () => thordan, cycleIndex, soilQueued));
-        for (var h = 0; h < cycle.TowerHits; h++)
+        for (var h = 1; h < cycle.TowerHits; h++)
         {
-            var hit = h;
-            world.Events.Add(cycle.TowerAt[hit], () => Towers(cycle, hit));
+            world.Events.Add(cycle.TowerAt[h], () => RepeatTowers(cycle));
         }
-        world.Events.Add(cycle.InOut2At, () => InOut(cycle.Ice[1]));
+        Sword(cycle.InOut2At, cycle.Ice[1]);
         world.Events.Add(cycle.TrinityB[0] - 2.5f, () => PlanPostAkhMornTrinitySupport(world, () => thordan, cycleIndex));
-        foreach (var t in cycle.TrinityB) Trinity(t);
+        TrinityPair(cycle.TrinityB);
         if (last) return;
 
         // The three separate impacts fit in one Bell. Centering it keeps both successive safe spots
@@ -179,12 +249,21 @@ public sealed class DragonsongP7Scenario : IScenario
         // Gigaflares.
         world.Events.Add(cycle.GigaflareCastAt, () =>
         {
+            cycle.SnapshotGigaflares(LockFacing(cycle.GigaflareTurnAt - cycle.GigaflareCastAt));
             thordan?.Cast(Actions.Shown(ActionId.GigaflaresEdge, 1.1f));
+            SwapAfterCast();
+            // The three helper bars start together (8.7/12.7/16.7s). Mogu
+            // part 6, 11:01–11:10 shows successive markers during the main
+            // cast. Approximate their spacing independently of the impacts.
             for (var i = 0; i < 3; i++)
-                helpers.At(cycle.Gigaflares[i])?.Cast(Actions.GigaflaresEdgeAoe with { ActionId = ActionId.GigaflaresEdgeAoe[i] });
+                helpers.At(cycle.Gigaflare(i))?.Cast(Actions.GigaflaresEdgeAoe with
+                {
+                    ActionId = ActionId.GigaflaresEdgeAoe[i],
+                    Cast = Actions.GigaflaresEdgeAoe.Cast with { OmenDelay = DragonsongP7Cycle.GigaflareOmenDelay(i) },
+                });
         });
-        world.Events.Add(cycle.InOut3At, () => InOut(cycle.Ice[2]));
-        foreach (var t in cycle.TrinityC) Trinity(t);
+        Sword(cycle.InOut3At, cycle.Ice[2]);
+        TrinityPair(cycle.TrinityC);
     }
 
     internal bool ExecutingFinalSwords => SwordPhaseActive && (swordCastReleased || thordan!.Casting.ActionId == ActionId.MornAfahsEdge);
@@ -192,11 +271,9 @@ public sealed class DragonsongP7Scenario : IScenario
     private void StartFinalSwords()
     {
         if (!SwordPhaseActive) return;
-        var cycle = state.Cycles[^1];
         DragonsongZone.Talk(world, thordan, BattleTalkLine.MornAfahsEdge, BNpcNameId.DragonKingThordan);
-        thordan!.SetRotation(cycle.Up ? MathF.PI : 0f);
-        thordan.Cast(Actions.Shown(ActionId.MornAfahsEdge));
-        var spots = cycle.Spots;
+        var spots = DragonsongP7Cycle.Triangle(LockFacing(DragonsongP7State.FirstSwordDelay + 3 * DragonsongP7State.SwordInterval));
+        thordan!.Cast(Actions.Shown(ActionId.MornAfahsEdge));
         for (var i = 0; i < spots.Length; i++)
         {
             swords[i] = helpers.At(spots[i]);
@@ -208,18 +285,29 @@ public sealed class DragonsongP7Scenario : IScenario
         strategy?.PositionForSwords(world, spots);
     }
 
-    public void OnActionResolved(ActionResolved hit) => DragonsongFight.Of(world)?.ObservePendingHit(hit, world.Events.Elapsed);
+    public void OnActionResolved(ActionResolved hit)
+    {
+        DragonsongFight.Of(world)?.ObservePendingHit(hit, world.Events.Elapsed);
+        if (hit.Action.ActionId is not (ActionId.AkhMornsEdgeTower or ActionId.AkhMornsEdgeSecondTower or
+            ActionId.AkhMornsEdgeTankTower or ActionId.AkhMornsEdgeTowerRest or ActionId.AkhMornsEdgeTankTowerRest)) return;
+        // Inspect exactly the occupants of this damage snapshot, including the opening
+        // cast's 0.3s gap between the end of the bar and the visible release.
+        if (hit.Hits.Count == 0)
+        {
+            helpers.At(hit.Origin.Position)?.Cast(new EnemyAction(ActionId.AkhMornsEdgeFail)
+            {
+                Effects = [EnemyActionEffects.Damage(Severity.Lethal)],
+                DeathExplanation = "死亡轮回有空塔",
+            });
+        }
+    }
 
     public void OnDamageApplied(DamageApplied hit)
     {
         if (hit.ActionId == ActionId.GigaflaresEdgeAoe[1]) DragonsongFight.Of(world)?.RetirePendingHit(hit);
         if (hit.Target.Actor == thordan && hit.Context == world.DamageContext && hit.ActualDelta > 0 &&
-            hit.Source?.Actor is ISimPartyMember member)
-        {
-            strategy?.RecordBossDamage(member.Role, hit.ActualDelta);
-            if (Core.UserActions.LimitBreakHandler.IsMeleeThree(hit.ActionId))
-                Core.DiagnosticLog.Info($"[FinalLimitBreak] action={hit.ActionId} seat={member.Role} source={hit.Source.Actor.EntityId:X8} target={hit.Target.Actor.EntityId:X8} before={hit.HealthBefore} after={hit.HealthAfter} damage={hit.ActualDelta}.");
-        }
+            hit.Source?.Actor is ISimPartyMember member && Core.UserActions.LimitBreakHandler.IsMeleeThree(hit.ActionId))
+            Core.DiagnosticLog.Info($"[FinalLimitBreak] action={hit.ActionId} seat={member.Role} source={hit.Source.Actor.EntityId:X8} target={hit.Target.Actor.EntityId:X8} before={hit.HealthBefore} after={hit.HealthAfter} damage={hit.ActualDelta}.");
     }
 
     public void OnActionReleased(ActionReleased release)
@@ -311,9 +399,16 @@ public sealed class DragonsongP7Scenario : IScenario
                     !fight.RechargingAt(tank, DragonsongFight.Move.Rampart, now + 3.5f))
                     DragonsongFight.Plan(world, 1.5f, role, DragonsongFight.Move.Rampart, king, patience: 2.5f);
         }
+        else if (cycleIndex == 2 && DragonsongFight.AutomaticPartyMember(world, PartyRole.OffTank) is { } offTank &&
+            !fight.RechargingAt(offTank, DragonsongFight.Move.Rampart, now + 5.5f))
+        {
+            // The second Trinity lands at ~182.2s and the seventh tank tower at
+            // ~198.3s. Use the off-tank's saved 20s Rampart for both windows.
+            DragonsongFight.Plan(world, 4.1f, PartyRole.OffTank, DragonsongFight.Move.Rampart, king, patience: 1.8f);
+        }
         if (DragonsongFight.AutomaticPartyMember(world, PartyRole.RegenHealer) is { } regen &&
             !fight.RechargingAt(regen, DragonsongFight.Move.TankShield, now + 2f) &&
-            world.Party.Get(PartyRole.MainTank)?.HasStatus(1218) != true)
+            world.Party.GetByJobSeat(PartyRole.MainTank)?.FindStatus(1218, regen.GameObjectId) == null)
             DragonsongFight.Plan(world, .4f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, king, PartyRole.MainTank, patience: 3f);
     }
 
@@ -326,7 +421,7 @@ public sealed class DragonsongP7Scenario : IScenario
             DragonsongFight.Plan(world, .5f, PartyRole.MainTank, DragonsongFight.Move.Short, king, patience: 3f);
         if (DragonsongFight.AutomaticPartyMember(world, PartyRole.RegenHealer) is { } regen &&
             !fight.RechargingAt(regen, DragonsongFight.Move.TankShield, now + .8f) &&
-            world.Party.Get(PartyRole.MainTank)?.HasStatus(1218) != true)
+            world.Party.GetByJobSeat(PartyRole.MainTank)?.FindStatus(1218, regen.GameObjectId) == null)
             DragonsongFight.Plan(world, .2f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, king, PartyRole.MainTank, patience: 3f);
     }
 
@@ -372,6 +467,9 @@ public sealed class DragonsongP7Scenario : IScenario
         // Hit 1 impact lands at offset ~+4.83s and Hit 7 (Cycle 2) lands at ~+12.07s, so 10s debuffs/mitigations go out at +3.0s (covering through +13.0s).
         if (cycleIndex == 0)
         {
+            // The first tower group has no tank invulnerabilities after Cauterize.
+            // A central Asylum covers the inward regroup and is back for Gigaflare II.
+            TryPlan(.1f, PartyRole.RegenHealer, DragonsongFight.Move.Asylum, patience: 4f);
             TryPlan(3.0f, reprisalTank, DragonsongFight.Move.Reprisal);
             TryPlan(3.0f, PartyRole.CasterDps, DragonsongFight.Move.Addle);
             TryPlan(3.0f, PartyRole.MeleeDpsA, DragonsongFight.Move.Feint);
@@ -395,15 +493,19 @@ public sealed class DragonsongP7Scenario : IScenario
         // can still be recharging) nor Cycle 1 (when both P6 Cauterize invulnerabilities are still recharging, ~193s < 240s Holmgang / 420s Hallowed)
         // ever lacks heavy tank mitigation, and Paladin preserves 50 Oath Gauge for its own Holy Sheltron:
         // - Cycle 0 (5 hits): Both tanks have 20% Rampart (from TrinityA 0); MainTank adds Thrill + Short + Equilibrium;
-        //                     OffTank adds 20% Bulwark (returns by ~120s for Cycle 2) + Short + Aquaveil + Protraction + Benison (both tanks save 30% Major for Cycle 1).
-        // - Cycle 1 (6 hits): Both tanks stack fresh 30% Major + returned 20% Rampart + Short (MainTank Equilibrium; OffTank Aquaveil + Protraction + Benison).
+        //                     OffTank has Bulwark, Short, Protraction and Benison. Split Aquaveil and Intervention.
+        // - Cycle 1 (6 hits): Both tanks use Major + Short. MT uses Rampart
+        //   and Equilibrium. ST saves Rampart for the last train and receives
+        //   Aquaveil, Protraction and Benison instead.
         // - Cycle 2 (7 hits): MainTank uses returned Invulnerability (Holmgang 240s) + Nascent Flash (Move.TankCover) onto OffTank + post-hit Thrill/Equilibrium;
         //                     OffTank stacks returned 20% Bulwark + Short + Aquaveil + Protraction + Benison (+ late-returning Rampart / Major if available).
         if (cycleIndex == 0)
         {
             TryPlan(.2f, PartyRole.MainTank, DragonsongFight.Move.ThrillOfBattle);
             TryPlan(1.2f, PartyRole.MainTank, DragonsongFight.Move.Rampart, patience: 5.0f);
-            TryPlan(3.8f, PartyRole.MainTank, DragonsongFight.Move.Short, patience: 4.5f);
+            // Bloodwhetting needs to land before hit one. A late weave at +3.8s
+            // left the first hit uncovered and the tank short on the fifth.
+            TryPlan(2.65f, PartyRole.MainTank, DragonsongFight.Move.Short, patience: 4.5f);
             TryPlan(5.8f, PartyRole.MainTank, DragonsongFight.Move.Equilibrium, patience: 5.5f);
 
             TryPlan(1.2f, PartyRole.OffTank, DragonsongFight.Move.Rampart, patience: 5.0f);
@@ -411,8 +513,38 @@ public sealed class DragonsongP7Scenario : IScenario
             TryPlan(3.8f, PartyRole.OffTank, DragonsongFight.Move.Short, patience: 4.5f);
             TryPlan(3.0f, PartyRole.OffTank, DragonsongFight.Move.ThrillOfBattle);
             TryPlan(5.8f, PartyRole.OffTank, DragonsongFight.Move.Equilibrium, patience: 5.5f);
+            // Give Holy Sheltron the first 50 Oath. After hit one, a Paladin
+            // with another 50 can cover the other tank through the four repeats.
+            var interventionPlanned = DragonsongFight.AutomaticPartyMember(world, PartyRole.OffTank) is { } coveringTank &&
+                (coveringTank is SimPartyNpc paladin ? paladin.ClassJob : coveringTank.Proxy?.ClassJob) == 19 &&
+                !fight.RechargingAt(coveringTank, DragonsongFight.Move.TankCover, now + 6.9f);
+            if (interventionPlanned)
+                TryPlan(5.1f, PartyRole.OffTank, DragonsongFight.Move.TankCover, PartyRole.MainTank, patience: 2.4f);
+            // A Rampart carried on cooldown from P6 needs a fallback. A Rampart
+            // just used for Trinity is also recharging, but already covers this
+            // train. Keep the major cooldown for the second train in that case.
+            if (DragonsongFight.AutomaticPartyMember(world, PartyRole.OffTank) is { } firstOffTank &&
+                !firstOffTank.ActiveStatuses.Any(status => status.StatusId == 1191) &&
+                fight.RechargingAt(firstOffTank, DragonsongFight.Move.Rampart, now + 5.0f))
+                TryPlan(1.0f, PartyRole.OffTank, DragonsongFight.Move.Major, patience: 5.0f);
 
-            TryPlan(3.8f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, PartyRole.MainTank);
+            // Intervention and the Warrior's own recovery cover the main tank's repeats.
+            // Stacking Aquaveil there left the Paladin exposed to the fifth hit before the next heal.
+            // Check Oath at the weave, not when the tower cast starts. A ready recast
+            // alone does not mean the Paladin can pay for both defensive actions.
+            var generation = fight.PhaseGeneration;
+            world.Events.Add(2.5f, () =>
+            {
+                if (!ReferenceEquals(DragonsongFight.Of(world), fight) || generation != fight.PhaseGeneration) return;
+                var protectPaladin = interventionPlanned &&
+                    DragonsongFight.AutomaticPartyMember(world, PartyRole.OffTank) is { } off &&
+                    fight.CanFundFirstTowerIntervention(off) &&
+                    DragonsongFight.AutomaticPartyMember(world, PartyRole.MainTank) is { } main &&
+                    (main is SimPartyNpc warrior ? warrior.ClassJob : main.Proxy?.ClassJob) == 21 &&
+                    !fight.RechargingAt(main, DragonsongFight.Move.Short, now + 4f);
+                DragonsongFight.Plan(world, 0f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, king,
+                    protectPaladin ? PartyRole.OffTank : PartyRole.MainTank, patience: 4.5f);
+            });
             TryPlan(2.8f, PartyRole.ShieldHealer, DragonsongFight.Move.TankCooldown, PartyRole.OffTank);
             TryPlan(.6f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, PartyRole.OffTank, patience: 1.4f);
         }
@@ -431,7 +563,7 @@ public sealed class DragonsongP7Scenario : IScenario
             TryPlan(4.0f, PartyRole.OffTank, DragonsongFight.Move.Short, patience: 4.5f);
             TryPlan(6.2f, PartyRole.OffTank, DragonsongFight.Move.Equilibrium, patience: 5.5f);
 
-            TryPlan(4.0f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, PartyRole.MainTank);
+            TryPlan(3.0f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, PartyRole.OffTank);
             TryPlan(3.0f, PartyRole.ShieldHealer, DragonsongFight.Move.TankCooldown, PartyRole.OffTank);
             TryPlan(.6f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, PartyRole.OffTank, patience: 1.4f);
         }
@@ -447,10 +579,9 @@ public sealed class DragonsongP7Scenario : IScenario
             TryPlan(1.4f, PartyRole.MainTank, DragonsongFight.Move.Major, patience: 5.0f);
             if (mtHasInvuln)
             {
-                // Hit 1 lands at ~+4.52s (190.86s) and Hit 7 lands at ~+12.06s (198.40s; 7.54s total span).
-                // Requesting 10s Holmgang at +1.7s accounts for up to a full GCD + 0.43s application delay while still covering Hit 7,
-                // and 8s buffs (Nascent Flash / Holy Sheltron / Aquaveil) at +4.15s (190.49s..198.49s) cover both Hit 1 and Hit 7.
-                TryPlan(1.7f, PartyRole.MainTank, DragonsongFight.Move.Invulnerability, patience: 4.5f);
+                // Damage lands at +4.6..+12.1s. A prompt Holmgang at +1.7 expired before
+                // the last impact at 20 Hz. Allow both application delay and a full final hit.
+                TryPlan(2.65f, PartyRole.MainTank, DragonsongFight.Move.Invulnerability, patience: 4.5f);
                 TryPlan(4.15f, PartyRole.MainTank, DragonsongFight.Move.TankCover, PartyRole.OffTank, patience: 5.0f);
                 TryPlan(11.6f, PartyRole.MainTank, DragonsongFight.Move.ThrillOfBattle, patience: 5.0f);
                 TryPlan(12.2f, PartyRole.MainTank, DragonsongFight.Move.Equilibrium, patience: 5.5f);
@@ -466,7 +597,7 @@ public sealed class DragonsongP7Scenario : IScenario
             TryPlan(1.4f, PartyRole.OffTank, DragonsongFight.Move.Major, patience: 5.0f);
             TryPlan(2.4f, PartyRole.OffTank, DragonsongFight.Move.Bulwark, patience: 6.5f);
             TryPlan(2.4f, PartyRole.OffTank, DragonsongFight.Move.ThrillOfBattle);
-            TryPlan(1.8f, PartyRole.OffTank, DragonsongFight.Move.Invulnerability, patience: 4.5f);
+            TryPlan(2.65f, PartyRole.OffTank, DragonsongFight.Move.Invulnerability, patience: 4.5f);
             if (supportTarget == PartyRole.MainTank && DragonsongFight.AutomaticPartyMember(world, PartyRole.OffTank) is { } cover &&
                 (cover is SimPartyNpc bot ? bot.ClassJob : cover.Proxy?.ClassJob) == 21)
                 TryPlan(4.15f, PartyRole.OffTank, DragonsongFight.Move.TankCover, supportTarget, patience: 4.5f);
@@ -502,7 +633,8 @@ public sealed class DragonsongP7Scenario : IScenario
         if (!first)
         {
             DragonsongFight.Plan(world, 0, PartyRole.ShieldHealer, DragonsongFight.Move.HealerField, king, patience: 6.5f);
-            DragonsongFight.Plan(world, 5.8f, PartyRole.MainTank, DragonsongFight.Move.TankParty, king, patience: 2f);
+            // Leave a full weave window after the first meteor and before the third.
+            DragonsongFight.Plan(world, 5.3f, PartyRole.MainTank, DragonsongFight.Move.TankParty, king, patience: 4.8f);
         }
         DragonsongFight.Plan(world, first ? 2f : 4f, first ? PartyRole.PhysRangedDps : PartyRole.CasterDps,
             first ? DragonsongFight.Move.RangedParty : DragonsongFight.Move.Addle, king, patience: 2f);
@@ -513,18 +645,47 @@ public sealed class DragonsongP7Scenario : IScenario
     private IEnumerable<SimCharacter> Alive() => world.Party.ActiveMembers().Where(m => m.IsAlive());
     private static Vector3 Flat(SimCharacter m) => DragonsongHelpers.Flat(m.Position);
 
-    private void Kill(SimCharacter m, uint actionId, string why)
+    private void Sword(float at, bool ice)
     {
-        if (!m.IsAlive() || !struck.Add(m)) return;
-        helpers.At(Flat(m))?.Cast(Actions.Fatal(actionId, why), m);
+        // DSW2 P7FlamesIceOfAscalon. The same roll owns the visible sword
+        // colour, its self-targeted release and the 8y in/out snapshot.
+        const float warning = 6.2f;
+        world.Events.Add(at - warning, () =>
+        {
+            if (thordan is { Targetable: true, Dead: false })
+                thordan.AddStatusParam(StatusId.GenericMechanic, ice ? 0x12B : 0x12A, warning);
+        });
+        world.Events.Add(at, () =>
+        {
+            if (thordan is not { Targetable: true, Dead: false }) return;
+            thordan.RemoveStatus(StatusId.GenericMechanic);
+            var helper = helpers.At(Flat(thordan), thordan.Rotation);
+            helper?.Cast(ice ? Actions.IceOfAscalon : Actions.FlamesOfAscalon, helper);
+        });
     }
 
-    private void InOut(bool ice) => helpers.At(Vector3.Zero)?.Cast(ice ? Actions.IceOfAscalon : Actions.FlamesOfAscalon);
+    internal static (SimCharacter[] Ranks, SimCharacter? Nearest) TrinityTargets(
+        SimWorld world, SimCharacter king, SimCharacter? holder)
+    {
+        var ranks = PartyEnmity.Ordered(world, holder).Take(2).Select(s => s.member).ToArray();
+        var center = Flat(king);
+        var nearest = world.Party.ActiveMembers().Where(m => m.IsAlive())
+            .MinBy(m => Vector3.DistanceSquared(Flat(m), center));
+        return (ranks, nearest);
+    }
 
-    private void Trinity(float hitAt)
+    private void TrinityPair(float[] hits)
+    {
+        // The strikes are only 4.02s apart. A five-second warning for the
+        // second one must not replace a first hit that has not taken HP yet.
+        Trinity(hits[0], hits[0] - 5f);
+        Trinity(hits[1], hits[0] + Actions.TrinityLight.Timing.DamageDelay);
+    }
+
+    private void Trinity(float hitAt, float warnAt)
     {
         var impact = world.Events.Elapsed + hitAt + Actions.TrinityLight.Timing.DamageDelay;
-        world.Events.Add(hitAt - 5f, () =>
+        world.Events.Add(warnAt, () =>
         {
             if (DragonsongFight.Of(world) is { HasFinalRaidPlan90: true, SourceOwnsActions: true } fight)
                 fight.TrinityTankImpactAt = impact;
@@ -532,41 +693,39 @@ public sealed class DragonsongP7Scenario : IScenario
         world.Events.Add(hitAt - 1.07f, () => thordan?.Cast(Actions.Shown(ActionId.Trinity)));
         world.Events.Add(hitAt, () =>
         {
-            trinity++;
-            if (Member(PartyRole.MainTank) is { } mt) helpers.At(Flat(mt))?.Cast(Actions.TrinityDark, mt);
-            if (Member(PartyRole.OffTank) is { } ot) helpers.At(Flat(ot))?.Cast(Actions.TrinityLight, ot);
-            if (Alive().Where(m => m is ISimPartyMember { Role: not (PartyRole.MainTank or PartyRole.OffTank) })
-                    .MinBy(m => Flat(m).Length()) is { } nearest)
-                helpers.At(Flat(nearest))?.Cast(Actions.TrinityBoth, nearest);
+            if (thordan is not { Targetable: true, Dead: false }) return;
+            // Mogu 06:22. Take all three targets together. The nearest can also be
+            // first or second in enmity if the assigned bait did not come in.
+            var (ranks, nearest) = TrinityTargets(world, thordan, Member(FirstTank));
+            if (ranks.Length > 0) helpers.At(Flat(ranks[0]))?.Cast(Actions.TrinityDark, ranks[0]);
+            if (ranks.Length > 1) helpers.At(Flat(ranks[1]))?.Cast(Actions.TrinityLight, ranks[1]);
+            if (nearest != null) helpers.At(Flat(nearest))?.Cast(Actions.TrinityBoth, nearest);
         });
     }
 
-    // Each tower hit is shared by whoever stands in it: the tanks' by tanks only, the others by two
-    // or more; an empty tower wipes.
-    private void Towers(DragonsongP7Cycle cycle, int hit)
+    private static EnemyAction TowerAction(uint action, float omenDelay = 0f)
     {
-        var alive = Alive().ToList();
-        foreach (var spot in cycle.Spots)
+        var tankTower = action is ActionId.AkhMornsEdgeTankTower or ActionId.AkhMornsEdgeTankTowerRest;
+        // The three opening casts have bars. Subsequent hits are instant.
+        // Omen presentation must not change the timing of a damage snapshot.
+        var release = action is ActionId.AkhMornsEdgeTowerRest or ActionId.AkhMornsEdgeTankTowerRest
+            ? 0f : CastSpec.ActionEffectOffset;
+        return new EnemyAction(action)
+        {
+            Cast = new() { OmenDelay = omenDelay },
+            Timing = new() { DamageDelay = release + (tankTower ? .179f : .224f) },
+            Effects = [tankTower ? EnemyActionEffects.Damage(Severity.TankBuster)
+                : EnemyActionEffects.Damage(split: Distribution.Stack(2, Severity.TankBuster))],
+            DeathExplanation = tankTower ? "死亡轮回后方重伤塔" : "死亡轮回普通塔分摊",
+        };
+    }
+
+    private void RepeatTowers(DragonsongP7Cycle cycle)
+    {
+        foreach (var spot in cycle.TowerSpots)
         {
             var tanks = spot == cycle.TankTower;
-            // The first impact already comes from the cast started with the tower omen.
-            if (hit > 0)
-                helpers.At(spot)?.Cast(new EnemyAction(tanks ? ActionId.AkhMornsEdgeTankTowerRest : ActionId.AkhMornsEdgeTowerRest)
-                { Timing = new() { DamageDelay = .33f }, Effects = [EnemyActionEffects.Damage()] });
-            var soakers = alive.Where(m => Vector3.Distance(Flat(m), spot) <= TowerRadius).ToList();
-            if (soakers.Count == 0)
-            {
-                foreach (var m in alive) Kill(m, ActionId.AkhMornsEdgeFail, "an Akh Morn's Edge tower was left empty");
-                return;
-            }
-            foreach (var m in soakers)
-            {
-                var isTank = m is ISimPartyMember { Role: PartyRole.MainTank or PartyRole.OffTank };
-                if (tanks && !isTank)
-                    Kill(m, ActionId.AkhMornsEdgeTankTowerRest, "stood in the tanks' Akh Morn's Edge tower");
-                else if (!tanks && soakers.Count < 2)
-                    Kill(m, ActionId.AkhMornsEdgeTowerRest, "took an Akh Morn's Edge tower alone");
-            }
+            helpers.At(spot)?.Cast(TowerAction(tanks ? ActionId.AkhMornsEdgeTankTowerRest : ActionId.AkhMornsEdgeTowerRest));
         }
     }
 
@@ -574,6 +733,5 @@ public sealed class DragonsongP7Scenario : IScenario
     {
         helpers.Clear();
         stage.Clear();
-        struck.Clear();
     }
 }

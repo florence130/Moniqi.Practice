@@ -139,6 +139,8 @@ public sealed partial class OwnedWorldCombatTransport : ICombatSummonTransport
     }
     private void RetireSummon(SummonSlot slot,string state,string reason)
     {
+        if (slot.Source.Rule.JobId == 28 && world.Party.Player?.EntityId == slot.Key.Owner.EntityId)
+            Natives.UserActions.RestoreSummonerBuddy();
         retiredSummons.Add(slot.Key);slot.State=state;slot.Reason=reason;
         if(slot.Pawn is{} pawn)
         {

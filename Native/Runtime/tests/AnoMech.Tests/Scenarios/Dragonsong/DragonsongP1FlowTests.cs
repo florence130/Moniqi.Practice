@@ -167,9 +167,10 @@ public class DragonsongP1FlowTests
         });
         Assert.That(run.Passed, Is.True, run.ToString);
         var lines = rows.Where(r => r["kind"] is "battletalk" or "yell_balloon").ToArray();
-        Assert.That(lines.Select(l => l["id"]), Is.EqualTo(new[] { ((1u << 30) | 13578u).ToString(), "13579" }));
+        Assert.That(lines.Select(l => l["id"]), Is.EqualTo(new[] { ((1u << 30) | 13578u).ToString(), "13579", "32623" }));
         Assert.That(Time(lines[0]), Is.EqualTo(10f).Within(.05f));
         Assert.That(Time(lines[1]), Is.EqualTo(13.6f).Within(.05f));
+        Assert.That(Time(lines[2]), Is.EqualTo(41.8f).Within(.05f), "The poet introduces P2 after the sacrifice.");
         Assert.That(rows.Where(r => r["kind"] == "voice").Select(r => r["id"]), Is.EqualTo(new[] { "8201208", "8201215" }));
     }
 

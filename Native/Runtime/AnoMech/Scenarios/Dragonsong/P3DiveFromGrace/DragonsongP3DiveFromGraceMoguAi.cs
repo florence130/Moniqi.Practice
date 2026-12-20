@@ -46,41 +46,49 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     private readonly Dictionary<PartyRole, Assignment> assignments = [];
     private readonly HashSet<PartyRole> jumped = [];
     private readonly List<Tower> towers = [];
+    private sealed record ObservedRay(long Life, long Revision, Guid? Execution)
+    {
+        public bool Resolved;
+    }
+    private readonly Dictionary<SimEnemy, ObservedRay> observedRays = [];
     private readonly Dictionary<SimCharacter, (long Life, Vector3 Destination)> orders = [];
     private SimWorld world = null!;
     private DamageEventContext context = null!;
     private bool active;
     private int jumpWave;
-    private int eyes;
+    private int lastStackWave;
     private int lances;
     private int soulTethers;
+    private SimEnemy? openingNidhogg;
     private SimEnemy? wheelCaster;
     private long wheelRevision;
+    private long wheelLife;
+    private Guid? wheelBarExecution;
     private int wheelStep;
     private (SimCast? Cast, long Revision) wheelReturnCast;
     private bool firstWheelIn;
-    private float lastComboRemaining;
-    private bool comboFinished;
+    private bool comboReleased;
 
     public void Run(DragonsongP3DiveFromGraceState state, SimWorld world)
     {
         if (active) End();
         this.world = world;
         world.Teaching.Explain(OrdersAt, DirectionsAt - OrdersAt, "堕天 · 跳跃顺序", "一、二或三号。", role => $"你是 {state.Order[role]} 号，等待方向标记。");
-        world.Teaching.Explain(DirectionsAt, TowersAt[2] - DirectionsAt, "堕天 · 方向与踩塔", "原地跳、前跳或后跳。", role =>
-            $"你是 {state.Order[role]} 号，{(state.Kind[role] == JumpKind.High ? "原地跳" : state.Kind[role] == JumpKind.Forward ? "前跳" : "后跳")}。按标点定位，注意面向，再按序踩塔。");
+        world.Teaching.Explain(DirectionsAt, TowersAt[2] - DirectionsAt, "堕天 · 方向与踩塔", "原地跳、前跳或后跳。", role => JumpInstruction(state, role));
         context = world.DamageContext;
         active = true;
         assignments.Clear();
         jumped.Clear();
         towers.Clear();
+        observedRays.Clear();
         orders.Clear();
-        jumpWave = eyes = lances = soulTethers = 0;
+        jumpWave = lastStackWave = lances = soulTethers = 0;
+        openingNidhogg = null;
         wheelCaster = null;
         wheelRevision = 0;
         wheelReturnCast = default;
         wheelStep = 2;
-        comboFinished = false;
+        comboReleased = false;
     }
 
     public void End()
@@ -93,7 +101,14 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         assignments.Clear();
         jumped.Clear();
         towers.Clear();
+        observedRays.Clear();
+        openingNidhogg = null;
         wheelCaster = null;
+    }
+
+    internal void ObserveOpening(SimEnemy boss)
+    {
+        if (active && world.DamageContext == context) openingNidhogg = boss;
     }
 
     public void Tick(DragonsongP3DiveFromGraceState state, SimWorld world, float delta)
@@ -108,9 +123,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         }
         ObserveAssignments();
         var enemies = world.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.IsAlive()).ToArray();
-        ObserveWheel(enemies, delta);
+        ObserveWheel(enemies);
         ObserveTowers(enemies);
-        var rays = enemies.Where(e => e.BNpcBaseId == BNpcBaseId.NidhoggDrake && Casting(e, ActionId.Geirskogul)).ToArray();
+        var rays = enemies.Where(ActiveRay).ToArray();
         var links = world.Children.OfType<SimTether>().Where(t => t.IsActive && t.TetherId == TetherId.HolyShieldBash).ToArray();
         var tankLinks = links.Where(t => t.B is ISimPartyMember { Role: PartyRole.MainTank or PartyRole.OffTank }).ToArray();
         var busterCenters = tankLinks.Select(t => Flat(t.B!.Position)).Concat(links.Select(t =>
@@ -118,16 +133,35 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         var lance = enemies.FirstOrDefault(e => Casting(e, ActionId.DrachenlanceAoe))
             ?? enemies.FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.Nidhogg && Casting(e, ActionId.Drachenlance));
         var sourceParty = DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true };
-        var meleeRear = sourceParty && soulTethers >= 2 && rays.Length == 0 && links.Length == 0 && lance == null &&
-            enemies.FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.Nidhogg && e.Targetable) is { } nidhogg
-            ? NidhoggRearPosition(nidhogg.Position, nidhogg.Rotation) : (Vector3?)null;
+        var boss = enemies.FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.Nidhogg);
+        var held = boss is { Targetable: true } ? DragonsongFight.Of(world)?.Holder(boss) : null;
+        var first = held is ISimPartyMember holder && held.IsAlive() && ReferenceEquals(world.Party.Get(holder.Role), held)
+            ? holder.Role : PartyRole.MainTank;
+        // The opening and post-tether swings point north in all three clears.
+        // The third Geirskogul baits leave a clear lane east for the two swings
+        // before Drachenlance. Only react after the drakes actually aim.
+        // A boss without visible jump numbers can also be between mechanics.
+        // Only the opener's actual Final Chorus starts this formation.
+        if (wheelCaster != null || jumpWave != 0 || assignments.Values.Any(a => a.Order != 0))
+            openingNidhogg = null;
+        var open = boss != null && ReferenceEquals(boss, openingNidhogg);
+        var thirdRays = boss != null && lances == 0 && towers.Any(t => t.Wave == 3 && (t.RayStarted || t.RayResolved));
+        var burn = boss != null && soulTethers >= 2 && rays.Length == 0 && links.Length == 0;
+        var rear = (open || burn) && world.Party.Get(first) is { } tank && !world.Party.IsBotDriven(tank)
+            ? NidhoggRearPosition(boss!.Position, boss.Placement().Face(tank.Position).Rotation)
+            : Bearing(180, 4f);
         foreach (var role in Enum.GetValues<PartyRole>())
         {
             if (world.Party.Get(role) is not { } member || !member.IsAlive() || member is SimPartyNpc { NavigationEnabled: false }) continue;
             var driven = world.Party.IsBotDriven(member);
             if (!driven && !(member is SimPlayer && world.Teaching.Enabled)) continue;
             var desired = Destination(role, member, rays, links, out var facing, out var regroup);
-            if (meleeRear is { } rear && world.Party.SwapJobSeat(role) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB) desired = rear;
+            if (open || burn)
+                desired = role == first ? Bearing(0, open ? 6.5f : 4f) : rear;
+            else if (thirdRays)
+                // The two pre-lance swings use the tank's live heading. Keep every
+                // other seat behind the boss while the tank opens the east lane.
+                desired = role == first ? Bearing(90, 5f) : Bearing(180, 4f);
             var budget = float.PositiveInfinity;
             if (assignments.GetValueOrDefault(role) is { Order: > 0 } assignment && assignment.Order > jumpWave)
                 budget = assignment.JumpDue - world.Events.Elapsed - .3f;
@@ -136,8 +170,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             foreach (var ray in rays) budget = MathF.Min(budget, Remaining(ray) - .3f);
             if (role is PartyRole.MainTank or PartyRole.OffTank)
             {
-                var assigned = links.FirstOrDefault(t => t.A is SimEnemy source &&
-                    (role == PartyRole.MainTank ? source.BNpcBaseId == BNpcBaseId.Nidhogg : source.BNpcBaseId == BNpcBaseId.NidhoggDrake));
+                var assigned = TankLine(role, member, links);
                 if (assigned != null && !ReferenceEquals(assigned.B, member)) budget = 0;
             }
             if (lance is not null)
@@ -227,8 +260,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         if (!active || world.DamageContext != context || member.MoveDestination != null ||
             !ReferenceEquals(world.Party.GetByJobSeat(PartyRole.CasterDps), member) || !member.IsAlive() ||
             Vector3.DistanceSquared(Flat(member.Position), Bearing(0, 6.5f)) > .0225f) return false;
-        var rays = world.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.IsAlive() &&
-            e.BNpcBaseId == BNpcBaseId.NidhoggDrake && Casting(e, ActionId.Geirskogul));
+        var rays = world.Children.OfType<SimEnemy>().Where(e => e.IsActive && e.IsAlive() && ActiveRay(e));
         var visible = false;
         foreach (var ray in rays)
         {
@@ -238,7 +270,21 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         return visible;
     }
 
-    private const float DirectionalFacing = MathF.PI / 2;
+    private static string JumpInstruction(DragonsongP3DiveFromGraceState state, PartyRole role)
+    {
+        var jump = state.Kind[role] switch { JumpKind.Forward => "前跳，面朝西", JumpKind.Backward => "后跳，面朝西", _ => "原地跳" };
+        if (state.Order[role] == 2)
+        {
+            var left = state.SecondLeft(role);
+            return $"二{(left ? "左" : "右")}，A 分摊后去{(left ? "西北" : "东北")}{jump}。回 A 分摊，再踩第三轮 {(left ? "D" : "B")} 塔并向外引枪。";
+        }
+        var letter = state.Letter(role) switch { 90 => "B", 180 => "C", _ => "D" };
+        if (state.Order[role] == 3)
+            return $"三{letter}，A 分摊后踩第一轮 {letter} 塔并向外引枪。第三轮站 {letter} {jump}，分摊结束再回人群。";
+        var next = letter == "C" ? "第二次 A 分摊后踩第三轮 C 塔并向外引枪" :
+            $"踩第二轮{(letter == "B" ? "东北" : "西北")}塔并向外引枪，再回 A 分摊";
+        return $"一{letter}，站 {letter} {jump}，分摊结束再回人群。{next}。";
+    }
 
     internal void RefreshJumpFacing(int order)
     {
@@ -247,7 +293,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         foreach (var (role, assignment) in assignments)
             if (assignment.Order == order && world.Party.Get(role) is { } member &&
                 member.IsAlive() && DragonsongHelpers.CanRefreshFacing(member) && HoldingJumpFacing(member))
-                member.TurnTo(DirectionalFacing);
+                member.TurnTo(MoguJumpPositions.Facing);
     }
 
     internal bool HoldingJumpFacing(SimCharacter member, float castSeconds = 0)
@@ -280,28 +326,66 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         }
     }
 
-    private void ObserveWheel(SimEnemy[] enemies, float delta)
+    private void ObserveWheel(SimEnemy[] enemies)
     {
         var caster = enemies.FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.Nidhogg &&
             (Casting(e, ActionId.GnashAndLash) || Casting(e, ActionId.LashAndGnash)));
         if (caster is not null)
         {
-            if (!ReferenceEquals(wheelCaster, caster) || wheelRevision != caster.Casting.Revision)
+            if (!ReferenceEquals(wheelCaster, caster) || wheelRevision != caster.Casting.Revision || wheelLife != caster.LifeRevision)
             {
                 wheelCaster = caster;
                 wheelRevision = caster.Casting.Revision;
+                wheelLife = caster.LifeRevision;
+                wheelBarExecution = caster.Casting.ActionExecutionId;
                 wheelReturnCast = default;
                 wheelStep = 0;
                 firstWheelIn = caster.Proxy!.CastActionId == ActionId.LashAndGnash;
-                comboFinished = false;
+                comboReleased = false;
             }
-            lastComboRemaining = Remaining(caster);
         }
-        else if (wheelCaster is not null && !comboFinished)
+        else if (wheelCaster is not null && (!wheelCaster.IsAlive() || wheelCaster.LifeRevision != wheelLife ||
+            wheelCaster.Casting.Revision != wheelRevision))
         {
-            if (!wheelCaster.IsAlive() || wheelCaster.Casting.Revision != wheelRevision || lastComboRemaining > delta + .1f) wheelStep = 2;
-            comboFinished = true;
+            wheelStep = 2;
+            wheelCaster = null;
         }
+    }
+
+    internal void ObserveCombo(ActionReleased released)
+    {
+        if (!active || world.DamageContext != context || released.Sequence == 0 ||
+            wheelCaster is not { } actor || !ReferenceEquals(actor, released.Caster) || !actor.IsAlive() ||
+            actor.LifeRevision != wheelLife || actor.Casting.Revision != wheelRevision) return;
+        var id = released.Action.ActionId;
+        if (id is ActionId.GnashAndLash or ActionId.LashAndGnash)
+        {
+            if (released.ExecutionId == wheelBarExecution && (id == ActionId.LashAndGnash) == firstWheelIn)
+                comboReleased = true;
+            return;
+        }
+        if (!comboReleased || wheelStep >= 2 || actor.Casting.ActionExecutionId != released.ExecutionId) return;
+        if (id == ActionId.EyeOfTheTyrant)
+        {
+            if (wheelStep == 0) lastStackWave = jumpWave;
+            return;
+        }
+        if (id is not (ActionId.GnashingWheel or ActionId.LashingWheel) ||
+            (id == ActionId.LashingWheel) != (wheelStep == 0 ? firstWheelIn : !firstWheelIn)) return;
+        if (wheelStep == 0) lastStackWave = jumpWave;
+        if (wheelStep == 1 && world.Party.GetByJobSeat(PartyRole.CasterDps) is SimPartyNpc { ClassJob: 25, Casting.IsCasting: true } mage)
+            wheelReturnCast = (mage.Casting, mage.Casting.Revision);
+        wheelStep++;
+    }
+
+    // Native bars run in real time. A visible ray remains dangerous until its own
+    // snapshot or cancellation, even when the practice clock runs at another speed.
+    private bool ActiveRay(SimEnemy actor)
+    {
+        if (actor.BNpcBaseId != BNpcBaseId.NidhoggDrake || actor.Proxy is not { Exists: true }) return false;
+        if (observedRays.TryGetValue(actor, out var ray) && ray.Life == actor.LifeRevision && ray.Revision == actor.Casting.Revision)
+            return !ray.Resolved && ray.Execution == actor.Casting.ActionExecutionId;
+        return Casting(actor, ActionId.Geirskogul);
     }
 
     private void ObserveTowers(SimEnemy[] enemies)
@@ -319,24 +403,25 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             var id = bar.CastActionId;
             if (actor.BNpcBaseId == BNpcBaseId.NidhoggDrake && id == ActionId.Geirskogul)
             {
+                if (observedRays.TryGetValue(actor, out var ray) && ray.Life == actor.LifeRevision && ray.Revision == actor.Casting.Revision) continue;
+                observedRays[actor] = new(actor.LifeRevision, actor.Casting.Revision, actor.Casting.ActionExecutionId);
                 if (towers.LastOrDefault(t => ReferenceEquals(t.Actor, actor) && !t.Cancelled) is { } bait) bait.RayStarted = true;
                 continue;
             }
-            if (id != ActionId.DarkdragonDive && (id < ActionId.DarkdragonDiveForOne || id > ActionId.DarkdragonDiveForOne + 3)) continue;
+            if (id != ActionId.DarkdragonDive && (id < ActionId.DarkdragonDiveForOne || id > ActionId.DarkdragonDiveForFour)) continue;
+            // Attach the execution only once. A lingering bar cannot announce a second
+            // tower or transfer the old one to a later instant action on this helper.
+            if (towers.Any(t => ReferenceEquals(t.Caster, actor) && t.CasterLife == actor.LifeRevision &&
+                t.CastRevision == actor.Casting.Revision)) continue;
             var at = Flat(actor.Position);
             var tower = id == ActionId.DarkdragonDive
                 ? towers.LastOrDefault(t => t.Wave < 4 && !t.Resolved && !t.Cancelled &&
-                    (ReferenceEquals(t.Caster, actor) && t.CastRevision == actor.Casting.Revision ||
-                     t.CastRevision is null && Vector3.DistanceSquared(t.Position, at) < 4f))
-                : towers.LastOrDefault(t => t.Wave == 4 && !t.Resolved && !t.Cancelled && ReferenceEquals(t.Caster, actor));
-            if (tower is null || tower.CastRevision is { } revision && revision != actor.Casting.Revision)
+                    t.CastRevision is null && Vector3.DistanceSquared(t.Position, at) < 4f)
+                : null;
+            if (tower is null)
             {
-                if (tower is not null && id != ActionId.DarkdragonDive) tower.Cancelled = true;
-                if (tower is null || tower.Cancelled)
-                {
-                    tower = new(actor, id == ActionId.DarkdragonDive ? jumpWave : 4, at);
-                    towers.Add(tower);
-                }
+                tower = new(actor, id == ActionId.DarkdragonDive ? jumpWave : 4, at);
+                towers.Add(tower);
             }
             tower.Caster = actor;
             tower.CasterLife = actor.LifeRevision;
@@ -350,8 +435,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             if (!tower.Actor.IsActive || !tower.Actor.IsAlive() || tower.Actor.LifeRevision != tower.Life ||
                 !tower.Caster.IsActive || !tower.Caster.IsAlive() || tower.Caster.LifeRevision != tower.CasterLife) tower.Cancelled = true;
             else if (!tower.Resolved && tower.CastRevision is { } revision &&
-                (tower.Caster.Casting.Revision != revision || tower.Caster.Proxy is not { IsCasting: true })) tower.Cancelled = true;
-            if (tower.RayStarted && !tower.RayResolved && !Casting(tower.Actor, ActionId.Geirskogul)) tower.RayStarted = false;
+                (tower.Caster.Casting.Revision != revision || tower.Caster.Casting.ActionExecutionId != tower.Execution ||
+                 tower.Caster.Proxy is not { Exists: true })) tower.Cancelled = true;
+            if (tower.RayStarted && !tower.RayResolved && !ActiveRay(tower.Actor)) tower.RayStarted = false;
         }
     }
 
@@ -372,22 +458,20 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         }
         else if (actor.BNpcBaseId == BNpcBaseId.NidhoggDrake && id == ActionId.Geirskogul)
         {
+            if (!observedRays.TryGetValue(actor, out var ray) || ray.Life != actor.LifeRevision ||
+                ray.Revision != actor.Casting.Revision || ray.Execution != actor.Casting.ActionExecutionId ||
+                ray.Execution != resolved.ExecutionId || ray.Resolved) return;
+            ray.Resolved = true;
             if (towers.LastOrDefault(t => ReferenceEquals(t.Actor, actor) && !t.Cancelled) is { } tower) tower.RayResolved = true;
         }
         else if (actor.BNpcBaseId is BNpcBaseId.NidhoggDrake or BNpcBaseId.Helper &&
-            (id == ActionId.DarkdragonDive || id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForOne + 3))
+            (id == ActionId.DarkdragonDive || id >= ActionId.DarkdragonDiveForOne && id <= ActionId.DarkdragonDiveForFour))
         {
-            var tower = towers.LastOrDefault(t => ReferenceEquals(t.Caster, actor) && t.CasterLife == actor.LifeRevision &&
-                (resolved.ExecutionId is { } execution ? t.Execution == execution : !t.Cancelled));
-            if (tower != null) { tower.Cancelled = false; tower.Resolved = true; }
+            var tower = towers.LastOrDefault(t => !t.Cancelled && !t.Resolved && ReferenceEquals(t.Caster, actor) &&
+                t.CasterLife == actor.LifeRevision && t.CastRevision == actor.Casting.Revision &&
+                t.Execution == actor.Casting.ActionExecutionId && t.Execution == resolved.ExecutionId);
+            if (tower != null) tower.Resolved = true;
         }
-        else if (id is ActionId.GnashingWheel or ActionId.LashingWheel)
-        {
-            if (wheelStep == 1 && world.Party.GetByJobSeat(PartyRole.CasterDps) is SimPartyNpc { ClassJob: 25, Casting.IsCasting: true } mage)
-                wheelReturnCast = (mage.Casting, mage.Casting.Revision);
-            wheelStep = Math.Min(2, wheelStep + 1);
-        }
-        else if (actor.BNpcBaseId == BNpcBaseId.Nidhogg && id == ActionId.EyeOfTheTyrant) eyes++;
         else if (id == ActionId.DrachenlanceAoe) lances++;
         else if (id == ActionId.SoulTether && actor.BNpcBaseId is BNpcBaseId.Nidhogg or BNpcBaseId.NidhoggDrake) soulTethers++;
     }
@@ -432,11 +516,10 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             return Bearing(90, 8.5f);
         }
         var assignment = assignments.GetValueOrDefault(role);
-        if (assignment != null && jumped.Contains(role) && DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
-            (assignment.Order == 1 && eyes == 0 || assignment.Order == 3 && eyes == 1))
+        if (assignment is { Order: 1 or 3 } && jumped.Contains(role) && lastStackWave < assignment.Order)
             return Bearing(Letter(role), assignment.Order == 1 ? 7.5f : 7.3f);
         var ownTower = towers.LastOrDefault(t => t.Wave < 4 && !t.Cancelled && !t.RayResolved && Soaks(role, t));
-        if (ownTower is not null && (ownTower.Wave == 2 || eyes >= (ownTower.Wave == 1 ? 1 : 2)))
+        if (ownTower is not null && (ownTower.Wave == 2 || lastStackWave >= ownTower.Wave))
         {
             if (!ownTower.Resolved) return WheelSafe(Radial(ownTower.Position, 7.5f));
             if (!ownTower.RayStarted) return WheelSafe(Radial(ownTower.Position, ownTower.Wave == 2 ? 15 : 11));
@@ -448,8 +531,14 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             var prepare = assignment.Order == 1 ? 10f : assignment.Order == 2 ? 3.4f : 8.5f;
             if (untilJump < prepare)
             {
-                if (assignment.Kind != JumpKind.High) facing = DirectionalFacing;
+                if (assignment.Kind != JumpKind.High) facing = MoguJumpPositions.Facing;
                 return assignment.Order == 2 ? Bearing(SecondLeft(role) ? 326 : 38.6f, 11.8f) : Bearing(Letter(role), assignment.Order == 3 ? 7.3f : 7.5f);
+            }
+            if (jumpWave == 0 && assignment.Order is 2 or 3 && !comboReleased &&
+                assignments.Values.Any(a => a.Order == 1 && a.Kind != null && a.JumpDue - world.Events.Elapsed > 4.5f))
+            {
+                if (assignment.Order == 2) return new Vector3(SecondLeft(role) ? -6.5f : 6.5f, 0, -5.8f);
+                return new Vector3(Letter(role) switch { 270 => -2.2f, 90 => 2.2f, _ => 0 }, 0, -6.5f);
             }
         }
         regroup = true;
@@ -475,20 +564,18 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     {
         var assignment = assignments[role];
         var group = assignments.Where(a => a.Value.Order == assignment.Order).OrderBy(a => a.Key).ToArray();
-        if (group.Any(a => a.Value.Kind is JumpKind.Forward or JumpKind.Backward))
-            return assignment.Kind switch { JumpKind.High => 180, JumpKind.Forward => 270, _ => 90 };
-        return new[] { 90f, 180f, 270f }[Math.Clamp(Array.FindIndex(group, a => a.Key == role), 0, 2)];
+        return MoguJumpPositions.Letter(assignment.Kind, group.Any(a => a.Value.Kind is JumpKind.Forward or JumpKind.Backward),
+            Array.FindIndex(group, a => a.Key == role));
     }
 
     private bool SecondLeft(PartyRole role)
     {
-        var pair = assignments.Where(a => a.Value.Order == 2).OrderBy(a => a.Key).ToArray();
-        return pair.Length == 2 && (pair[0].Value.Kind == JumpKind.Backward ? role == pair[1].Key : role == pair[0].Key);
+        return MoguJumpPositions.SecondLeft(assignments[role].Kind, !assignments.Any(a => a.Value.Order == 2 && a.Key < role));
     }
 
     private Vector3 WheelSafe(Vector3 desired)
     {
-        if (wheelStep >= 2 || !comboFinished) return desired;
+        if (wheelStep >= 2 || !comboReleased) return desired;
         var inside = wheelStep == 0 ? firstWheelIn : !firstWheelIn;
         var radius = new Vector2(desired.X, desired.Z).Length();
         if (inside && radius > 7.5f) return Radial(desired, 7.5f);
@@ -560,14 +647,23 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             Vector3.DistanceSquared(point, from + direction * Math.Clamp(Vector3.Dot(point - from, direction) / lengthSquared, 0, 1));
     }
 
+    private static SimTether? TankLine(PartyRole role, SimCharacter member, SimTether[] live)
+    {
+        var held = live.FirstOrDefault(t => ReferenceEquals(t.B, member));
+        if (held != null) return held;
+        var preferred = role == PartyRole.MainTank ? BNpcBaseId.Nidhogg : BNpcBaseId.NidhoggDrake;
+        return live.Where(t => t.B is ISimPartyMember { Role: not (PartyRole.MainTank or PartyRole.OffTank) })
+            .OrderByDescending(t => t.A is SimEnemy enemy && enemy.BNpcBaseId == preferred).FirstOrDefault();
+    }
+
     private Vector3? TankTether(PartyRole role, SimCharacter member, SimEnemy[] rays, SimTether[] live)
     {
         if (role is not (PartyRole.MainTank or PartyRole.OffTank)) return null;
-        var chase = live.FirstOrDefault(t => t.A is SimEnemy source &&
-            (role == PartyRole.MainTank ? source.BNpcBaseId == BNpcBaseId.Nidhogg : source.BNpcBaseId == BNpcBaseId.NidhoggDrake));
-        if (chase != null && ReferenceEquals(chase.B, member))
-            return role == PartyRole.OffTank ? Flat(chase.A!.Position) : new Vector3(0, 0, -2);
-        if (chase?.A is not { } source || chase.B is not { } target) return null;
+        var chase = TankLine(role, member, live);
+        if (chase?.A is not SimEnemy source || chase.B is not { } target) return null;
+        var drake = source.BNpcBaseId == BNpcBaseId.NidhoggDrake;
+        if (ReferenceEquals(target, member))
+            return drake ? Flat(source.Position) : new Vector3(0, 0, -2);
         var from = Flat(source.Position);
         var toward = Flat(target.Position) - from;
         var length = toward.Length();
@@ -580,7 +676,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
                 live.Where(t => !ReferenceEquals(t, chase) && !ReferenceEquals(t.B, member) && t.A != null && t.B != null)
                     .All(t => DistanceFromSegmentSquared(p, Flat(t.A!.Position), Flat(t.B!.Position)) > 1.44f)).ToArray();
         return candidates.Length == 0 ? null : candidates.MinBy(p =>
-            Vector3.DistanceSquared(p, role == PartyRole.OffTank ? from : position));
+            Vector3.DistanceSquared(p, drake ? from : position));
     }
 
     private static bool HasTether(SimEnemy actor, SimTether[] links) => links.Any(t => ReferenceEquals(t.A, actor));
@@ -588,9 +684,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     private static float Remaining(SimEnemy actor) => MathF.Max(0, actor.Proxy!.TotalCastTime - actor.Proxy.CurrentCastTime);
     private static int Home(PartyRole role) => role switch
     {
-        PartyRole.OffTank or PartyRole.ShieldHealer => 0,
-        PartyRole.MeleeDpsB or PartyRole.CasterDps => 1,
-        PartyRole.MeleeDpsA or PartyRole.PhysRangedDps => 2,
+        PartyRole.OffTank or PartyRole.CasterDps => 0,
+        PartyRole.MeleeDpsB or PartyRole.ShieldHealer => 1,
+        PartyRole.MeleeDpsA or PartyRole.RegenHealer => 2,
         _ => 3,
     };
     private static bool IsMelee(PartyRole role) => role is PartyRole.MainTank or PartyRole.OffTank or PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;

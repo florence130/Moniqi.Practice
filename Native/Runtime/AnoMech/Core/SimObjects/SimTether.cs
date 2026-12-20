@@ -50,6 +50,8 @@ public sealed class SimTether : ISimObject
     public SimCharacter? A => currentSource;
     public SimCharacter? B => currentTarget;
     public bool IsActive => active;
+    internal bool IsPassableReceiver(SimCharacter member, ushort id) =>
+        active && TetherId == id && to is PassableEnd && ReferenceEquals(currentTarget, member);
 
     public bool StretchGt(float distance) =>
         A is { } a && B is { } b && Vector3.DistanceSquared(a.Position, b.Position) > distance * distance;

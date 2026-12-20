@@ -539,10 +539,15 @@ public sealed partial class ClientCombatRuntime
         if (source.ClassJob != 28 || model.Snapshot.GetProperty("level").GetInt32() != 90 ||
             Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.UntilSecondGigaflare(game.World) is not (> 0f and <= 20f and var lead)) return false;
         var flow = model.Resource("AETHERFLOW");
-        // Budget one stack for Soil and allow one healing weave on the way to the field.
-        return flow > 0 && flow <= (damage ? 2 : 1) &&
-            Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_AETHERFLOW") > Math.Max(0f, lead - 4.5f) &&
-            Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_SACRED_SOIL") < lead;
+        // Budget Soil, Indomitability between the final two meteors and, if the
+        // next Aetherflow is late, the last tower's Soil. A free Recitation
+        // still permits Indomitability without spending a stack.
+        var refill = Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_AETHERFLOW");
+        if (flow == 0 || refill <= Math.Max(0f, lead - 4.5f)) return false;
+        var soil = Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_SACRED_SOIL") < lead;
+        var lastTower = refill > lead + 47f;
+        var group = damage || model.Resource("RECITATION") == 0;
+        return flow <= (soil ? 1 : 0) + (lastTower ? 1 : 0) + (group ? 1 : 0);
     }
 
     private static int P7ReservedSoilStacks(AnoMech.Scenarios.Dragonsong.DragonsongFight fight, SimWorld world, CombatJobModelBridge model)
@@ -891,9 +896,19 @@ public sealed partial class ClientCombatRuntime
                 var rageHit = Scenarios.Dragonsong.DragonsongNumbers.Unmitigated("P4", rage)!.Value;
                 var secondFlare = Scenarios.Dragonsong.DragonsongConstants.ActionId.GigaflaresEdgeAoe[1];
                 var pendingFlare = flare ? Scenarios.Dragonsong.DragonsongNumbers.Unmitigated("P7", secondFlare) : null;
+                // After the first meteor several seats can be just over 75%
+                // while only one is below. A single-target cast then occupies
+                // both healers through the second impact and the next move.
+                var twoFlaresLeft = flare && raidFight.ObservesRaidwide(game.World, 4f, actionId: secondFlare) &&
+                    raidFight.ObservesRaidwide(game.World, 8.1f, actionId: Scenarios.Dragonsong.DragonsongConstants.ActionId.GigaflaresEdgeAoe[2]);
+                var thirdHit = twoFlaresLeft ? Scenarios.Dragonsong.DragonsongNumbers.Unmitigated("P7",
+                    Scenarios.Dragonsong.DragonsongConstants.ActionId.GigaflaresEdgeAoe[2]) : null;
                 decimal Margin(SimCharacter member)
                 {
                     var hp = member.Health + (decimal)member.ConfirmedShieldHp;
+                    if (thirdHit is { } last && pendingFlare is { } second)
+                        return hp - Math.Min(member.MaxHealth, (last.LostFor(member) + second.LostFor(member)) *
+                            (decimal)(game.World.Numbers?.HpScale(member) ?? 1f));
                     if (pendingFlare is { } hit && raidFight.PendingHits(member, game.World.Events.Elapsed).Any(p => p.Action == secondFlare)) hp -= hit.LostFor(member);
                     return hp - (flare ? .75m * member.MaxHealth : eyesCasting * (decimal)rageHit.LostFor(member) * (1m + (decimal)Core.EnemyActions.IncomingDamage.Variance));
                 }
@@ -931,11 +946,18 @@ public sealed partial class ClientCombatRuntime
             }
         }
         if (source.ClassJob is 24 or 28 && UsesP6SupportPlan(preset) &&
-            Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.AlternativeEndRecovery is { } end && end.At > game.World.Events.Elapsed)
-            return TryPrepareAlternativeEndRecovery(source, model, out support);
+            Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { } twinFight &&
+            twinFight.P6InterludeRecovery(game.World) is { } interlude)
+        {
+            if (TryPrepareP6InterludeRecovery(source, model, interlude, out support)) return true;
+            // Keep ordinary healing and resource recovery available between the
+            // early hits. Only the final mitigation plan reserves the whole window.
+            if (twinFight.AlternativeEndRecovery != null) return false;
+        }
         if (source.ClassJob is 24 or 28 && UsesP6SupportPlan(preset) &&
-            (TryPreparePostPlumeTankRecovery(source, model, out support) || TryPrepareSharedOrbRecovery(source, model, out support) || TryPrepareSecondAfahRecovery(source, model, out support) ||
-             TryPrepareTouchdownRecovery(source, model, out support))) return true;
+            (TryPreparePostPlumeTankRecovery(source, model, out support) || TryPrepareSharedOrbRecovery(source, model, out support) ||
+             TryPrepareAfahRecovery(source, model, out support) || TryPrepareTouchdownRecovery(source, model, out support) ||
+             TryPrepareBreathAndDiveRecovery(source, model, out support))) return true;
         if(preset.Profile.Level==90&&AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)!=null&&
             !game.World.Party.AllMembers().Any(member=>!member.Dead&&member.MaxHealth>0&&member.Health/(decimal)member.MaxHealth<=.3m)&&
             !(AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.RescueRecipient is {IsCurrent:true} rescue&&
@@ -1268,9 +1290,9 @@ public sealed partial class ClientCombatRuntime
                 action=>model.EffectActive(action,self!) || action.ActionId == CombatMnkEarthRules.Rule.RiddleAction && source.ClassJob == 20 &&
                     preset.Profile.Level == 90 && AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is
                         { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true } flameFight &&
-                    flameFight.LogTime(game.World) is >= 0 and < 88.62f || action.ActionId == 3552 && source.Health > .30m * source.MaxHealth &&
-                    AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true } tetherFight &&
-                    tetherFight.LogTime(game.World) is >= 60f and < 84.1f) is{} recovery&&BuildModelPlan(source,source,model,recovery,true,out var recoveryCast))
+                    flameFight.LogTime(game.World) is >= 0 and < 88.62f ||
+                    AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.HoldSelfRecovery(game.World, source, action.ActionId) == true)
+                is{} recovery&&BuildModelPlan(source,source,model,recovery,true,out var recoveryCast))
             {support=ModelSupport(recoveryCast!);return true;}
             return false;
         }
@@ -1352,7 +1374,7 @@ public sealed partial class ClientCombatRuntime
             game.World.Party.Get(Core.Game.Party.PartyRole.RegenHealer) is SimPartyNpc { ClassJob: 24 } whm &&
             whm.IsAlive() && whm.AiEnabled ? currentFight.LogTime(game.World) : null;
         var injured=game.World.Party.AllMembers().Concat(friends).Where(m=>!m.Dead&&m.MaxHealth>0&&
-                !(activeAkhWindow is > 3.2f && ProtectedByInvulnerability(m, 2.8f)) &&
+                !(activeAkhWindow is { } left && TowerRecoveryCanWait(m, left)) &&
                 RecoveryRatio(m)<(rescuePulses && m is SimEnemy ? .95m : recoveryThreshold)&&(!p1Healing||!P1RecoveryDeferred(m)) && !AlreadyRecovering(m) &&
                 !NidhoggScholarRecoveryCanWait(scholarClock, m.Health / (decimal)m.MaxHealth, Core.EnemyActions.DamageCheck.IsTank(m)) &&
                 !NidhoggRecoveryAfterTethersCanWait(recoveryClock, m.Health / (decimal)m.MaxHealth, ReferenceEquals(m, p3Holder), imminentRaidwide))
@@ -1410,7 +1432,12 @@ public sealed partial class ClientCombatRuntime
             !(currentFight.AkhMornTankWindow is { } akhWin && Core.EnemyActions.DamageCheck.IsTank(injured[0]) &&
                 game.World.Events.Elapsed >= akhWin.Start && game.World.Events.Elapsed <= akhWin.End - 1.45f) &&
             !(currentFight.TrinityTankImpactAt - game.World.Events.Elapsed is > .62f and <= 2.4f && Core.EnemyActions.DamageCheck.IsTank(injured[0]));
-        if(!holdP7Benediction&&(ReferenceEquals(injured[0],endangeredRescue)||injured[0].Health/(decimal)injured[0].MaxHealth<=.3m))
+        // Keep Benediction for a tank coming out of the double dive at 1 HP.
+        // A lethal claw, breath or stack is handled by the explicit threat checks above.
+        var holdDiveBenediction = currentFight is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } &&
+            currentFight.LogTime(game.World) is >= 90f and < Scenarios.Dragonsong.P6Dragons.DragonsongP6State.PyreticEndAt &&
+            injured[0].Health > .15m * injured[0].MaxHealth;
+        if(!holdP7Benediction && !holdDiveBenediction && (ReferenceEquals(injured[0],endangeredRescue)||injured[0].Health/(decimal)injured[0].MaxHealth<=.3m))
         {
             var emergency=model.Actions().FirstOrDefault(a=>a.Ready&&a.AbsoluteHealing&&
                 (injured[0] is not SimEnemy||NpcModelActionMetadata(source,a.ActionId)?.CanTargetAlly==true));
@@ -1652,14 +1679,25 @@ public sealed partial class ClientCombatRuntime
     {
         support = null;
         if (timeToImpact <= 0 || game.World.Numbers is not { } numbers || transport == null) return false;
+        var boss = game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => e.IsAlive() &&
+            e.BNpcBaseId == Scenarios.Dragonsong.DragonsongConstants.BNpcBaseId.DragonKingThordan);
+        if (boss == null) return false;
+        var holder = Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.Holder(boss);
+        var (ranks, catcher) = Scenarios.Dragonsong.P7DragonKing.DragonsongP7Scenario.TrinityTargets(game.World, boss, holder);
         double Margin(SimCharacter target)
         {
             var isTank = Core.EnemyActions.DamageCheck.IsTank(target);
-            var action = !isTank ? Scenarios.Dragonsong.DragonsongConstants.ActionId.TrinityBoth :
-                target == game.World.Party.Get(Core.Game.Party.PartyRole.MainTank)
-                    ? Scenarios.Dragonsong.DragonsongConstants.ActionId.TrinityDark : Scenarios.Dragonsong.DragonsongConstants.ActionId.TrinityLight;
-            var hit = Scenarios.Dragonsong.DragonsongNumbers.Unmitigated("P7", action)!.Value;
-            var raw = isTank ? hit.For(target) : hit.LostFor(target);
+            var raw = ReferenceEquals(target, catcher) ? Scenarios.Dragonsong.DragonsongNumbers.Unmitigated("P7",
+                Scenarios.Dragonsong.DragonsongConstants.ActionId.TrinityBoth)!.Value.LostFor(target) : 0u;
+            if (ranks.Contains(target))
+            {
+                var resistance = ReferenceEquals(target, ranks[0])
+                    ? Scenarios.Dragonsong.DragonsongConstants.StatusId.DarkResistanceDown
+                    : Scenarios.Dragonsong.DragonsongConstants.StatusId.LightResistanceDown;
+                var status = target.FindStatus(resistance);
+                raw += Scenarios.Dragonsong.DragonsongActions.TrinityTankHit(resistance,
+                    status != null && status.RemainingTime > timeToImpact ? status.Stacks : 0);
+            }
             var damage = raw * numbers.HpScale(target) * (1f + Core.EnemyActions.IncomingDamage.Variance);
             foreach (var id in target.ActiveStatusSnapshot.Where(s => s.RemainingTime > timeToImpact).Select(s => s.StatusId).Distinct())
             {
@@ -1669,11 +1707,8 @@ public sealed partial class ClientCombatRuntime
             var shield = transport.TryBind(target, out var token) ? transport.ExactShieldHp(token!, game.World.Events.Elapsed + timeToImpact) : 0;
             return target.Health + (long)shield - Math.Ceiling(damage);
         }
-        var catcher = game.World.Party.ActiveMembers()
-            .Where(m => m.IsAlive() && m.MaxHealth > 0 && !Core.EnemyActions.DamageCheck.IsTank(m))
-            .MinBy(m => Scenarios.Dragonsong.DragonsongHelpers.Flat(m.Position).Length());
         var candidates = game.World.Party.ActiveMembers().Where(t => t.IsAlive() && t.MaxHealth > 0 &&
-            (Core.EnemyActions.DamageCheck.IsTank(t) || ReferenceEquals(t, catcher)));
+            (ranks.Contains(t) || ReferenceEquals(t, catcher)));
         var ranked = candidates
             .Select(t => (Tank: t, Margin: Margin(t))).Where(t => t.Margin <= .22 * t.Tank.MaxHealth)
             .OrderBy(t => t.Margin / t.Tank.MaxHealth).ToArray();
@@ -1690,6 +1725,12 @@ public sealed partial class ClientCombatRuntime
         => member.ActiveStatusSnapshot.Any(s => s.RemainingTime > minRemaining &&
             (s.StatusId is 82 or 1836 || Core.EnemyActions.IncomingDamage.GivesHpFloor(s.StatusId)));
 
+    // A tank at the Holmgang floor can still look like the most urgent patient
+    // on every hit. Check the remaining train, including its last short interval.
+    private static bool TowerRecoveryCanWait(SimCharacter member, float windowRemaining)
+        => windowRemaining > 1f && Core.EnemyActions.DamageCheck.IsTank(member) &&
+            ProtectedByInvulnerability(member, Math.Min(windowRemaining, 2.8f));
+
     private bool TryPrepareAkhMornTankRecovery(SimPartyNpc source, CombatJobModelBridge model, float windowRemaining, out DsrNpcSupportPlan? support)
     {
         support = null;
@@ -1697,7 +1738,6 @@ public sealed partial class ClientCombatRuntime
         var now = game.World.Events.Elapsed;
         double EffectiveRatio(SimCharacter member)
         {
-            if (windowRemaining > 3.2f && Core.EnemyActions.DamageCheck.IsTank(member) && ProtectedByInvulnerability(member, 2.8f)) return 1.0;
             var shield = transport.TryBind(member, out var token) ? transport.ExactShieldHp(token!, now + .5f) : 0;
             return (member.Health + (double)shield) / member.MaxHealth;
         }
@@ -1740,12 +1780,35 @@ public sealed partial class ClientCombatRuntime
             return entry.Tank.Health < entry.Tank.MaxHealth * .90m || entry.Ratio < .88;
         }
 
-        var endangered = game.World.Party.ActiveMembers()
-            .Where(t => t.IsAlive() && t.MaxHealth > 0 && Core.EnemyActions.DamageCheck.IsTank(t))
+        var patients = game.World.Party.ActiveMembers()
+            .Where(m => m.IsAlive() && m.MaxHealth > 0 && !TowerRecoveryCanWait(m, windowRemaining)).ToArray();
+        var endangered = patients.Where(Core.EnemyActions.DamageCheck.IsTank)
             .Select(t => (Tank: t, Ratio: EffectiveRatio(t), Covered: CoveredByOtherHealer(t)))
             .Where(NeedsTankHeal)
             .OrderBy(t => t.Ratio)
             .ToArray();
+        // The inward move after Flames can leave time for just one stationary heal
+        // before the last repeat. Pair Recitation with Excogitation during the move
+        // without borrowing Soil's stack or the next Gigaflare deployment.
+        if (source.ClassJob == 28 && windowRemaining > 2.8f && endangered.Length > 0 &&
+            endangered[0] is { Ratio: < .70, Tank: var exposed } &&
+            (source.MoveDestination != null || model.Resource("RECITATION") > 0) &&
+            Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.UntilSecondGigaflare(game.World) is > 101f &&
+            (model.Resource("AETHERFLOW") == 0 || HoldsFinalSoilStack(source, model)) &&
+            model.Resource("EXCOGITATION") == 0 && exposed.FindStatus(1220, source.GameObjectId) == null &&
+            model.SecondsToNextCharge("cd_EXCOGITATION") <= 0 &&
+            NpcModelActionMetadata(source, 7434) is { CanTargetParty: true } row &&
+            Vector3.Distance(source.Position, exposed.Position) <= row.EffectiveRange + source.HitboxRadius + exposed.HitboxRadius)
+        {
+            var primed = model.Resource("RECITATION") > 0;
+            var id = primed ? 7434u : 16542u;
+            if (model.Actions(id).FirstOrDefault(a => OriginalP1ReferenceAction(a, false)) is { } ability &&
+                BuildModelPlan(source, primed ? exposed : source, model, ability, true, out var cast))
+            {
+                support = ModelSupport(cast!);
+                return true;
+            }
+        }
         // Do not spend 180s Benediction after the final tower hit has already resolved (windowRemaining <= 1.45s; End is TowerAt[^1] + 1.2s).
         if (windowRemaining > 1.45f && endangered.Length > 0 &&
             (endangered[0].Ratio < .46 || endangered[0].Tank.Health < endangered[0].Tank.MaxHealth * .46m) &&
@@ -1754,8 +1817,7 @@ public sealed partial class ClientCombatRuntime
         // East and West 3-man towers sit up to 17.3y apart (> 15y Medica/Indom/Succor radius) during Flames of Ascalon;
         // each healer must rescue its own local 3-man tower before later hits turn lethal.
         var localTowerWounded = windowRemaining > 1.35f
-            ? game.World.Party.ActiveMembers()
-                .Where(m => m.IsAlive() && m.MaxHealth > 0 && Vector3.Distance(source.Position, m.Position) <= 15f &&
+            ? patients.Where(m => Vector3.Distance(source.Position, m.Position) <= 15f &&
                     (EffectiveRatio(m) < .65 || m.Health < m.MaxHealth * .63m))
                 .OrderBy(m => EffectiveRatio(m))
                 .ToArray()
@@ -1765,8 +1827,7 @@ public sealed partial class ClientCombatRuntime
             TryPrepareRaidwideRecovery(source, model, localTowerWounded, out support, splitParty: true, timeToImpact: Math.Max(3.5f, windowRemaining)))
             return true;
         var partyWounded = windowRemaining > 1.35f
-            ? game.World.Party.ActiveMembers()
-                .Where(m => m.IsAlive() && m.MaxHealth > 0 && (EffectiveRatio(m) < .58 || m.Health < m.MaxHealth * .56m))
+            ? patients.Where(m => EffectiveRatio(m) < .58 || m.Health < m.MaxHealth * .56m)
                 .OrderBy(m => EffectiveRatio(m))
                 .ToArray()
             : [];
@@ -1777,9 +1838,7 @@ public sealed partial class ClientCombatRuntime
         if (endangered.Length == 0) return false;
         // Split single-target heals across both tanks when one healer is already casting on the lower tank,
         // unless that tank is below 32% effective HP and needs immediate overlapping recovery.
-        // An active HP floor can outlast the next cast. Prioritize the exposed tank even during Cure II.
-        foreach (var (tank, _, _) in endangered.OrderBy(t => windowRemaining > 3.2f && ProtectedByInvulnerability(t.Tank, 2.8f))
-                     .ThenBy(t => t.Covered && t.Ratio >= .32).ThenBy(t => t.Ratio))
+        foreach (var (tank, _, _) in endangered.OrderBy(t => t.Covered && t.Ratio >= .32).ThenBy(t => t.Ratio))
             if (TryPrepareDirectHealerRecovery(source, model, tank, out support, Math.Max(3.5f, windowRemaining)))
                 return true;
         return false;

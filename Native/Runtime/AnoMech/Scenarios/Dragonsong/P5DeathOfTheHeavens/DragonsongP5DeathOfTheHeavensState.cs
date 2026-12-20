@@ -20,6 +20,7 @@ public sealed class DragonsongP5DeathOfTheHeavensState
     public const float JumpOutAt = 8.96f;
     public const ushort ThordanJumpOut = 4576; // mon_sp/d1053/hide/mon_sp004
     public const float JumpOutFadedAfter = 4.6f; // its opacity reaches 0 at 4.50s
+    public const float GuerriqueRevealAt = 14.1f;
     public const float DeathstormAt = 15.94f;
     public const float DoomAt = 16.8f;
     public const float DoomExpiresAt = 43.0f;
@@ -89,12 +90,47 @@ public sealed class DragonsongP5DeathOfTheHeavensState
     public float ThordanBearing { get; }
     public float EyeBearing { get; }
     public IReadOnlySet<PartyRole> Dooms { get; }
-    public IReadOnlyDictionary<PartyRole, PlaystationShape> Shapes { get; }
+    public IReadOnlyDictionary<PartyRole, PlaystationShape> Shapes { get; private set; }
+    private readonly HashSet<PartyRole> fixedShapes = [];
+    private readonly Rng circleTies;
 
+    // Death II picks the two Dooms furthest apart from each other. On the
+    // horizontal lineup these are the two ends, even if the entire row is
+    // off-centre. Preserve any explicit shape drills and break ties by seed.
+    internal void SnapshotCircles(Func<PartyRole, Vector3?> position)
+    {
+        var previous = Dooms.Where(r => Shapes[r] == PlaystationShape.Circle).OrderBy(r => r).ToArray();
+        if (previous.Length != 2 || previous.All(fixedShapes.Contains)) return;
+        var available = Dooms.Where(r => !fixedShapes.Contains(r) || previous.Contains(r)).OrderBy(r => r).ToArray();
+        var positions = available.ToDictionary(r => r, position);
+        if (positions.Values.Any(p => p == null)) return;
+        var candidates = new List<PartyRole[]>();
+        var best = -1f;
+        for (var i = 0; i < available.Length; i++)
+        for (var j = i + 1; j < available.Length; j++)
+        {
+            var a = available[i];
+            var b = available[j];
+            if (previous.Any(r => fixedShapes.Contains(r) && r != a && r != b)) continue;
+            var distance = Vector3.DistanceSquared(positions[a]!.Value, positions[b]!.Value);
+            if (distance < best) continue;
+            if (distance > best) candidates.Clear();
+            best = distance;
+            candidates.Add([a, b]);
+        }
+        var next = candidates.Count == 1 ? candidates[0] : candidates[circleTies.Next(candidates.Count)];
+        if (next.SequenceEqual(previous)) return;
+        var shapes = Shapes.ToDictionary();
+        foreach (var (outgoing, incoming) in previous.Except(next).Zip(next.Except(previous)))
+            (shapes[outgoing], shapes[incoming]) = (shapes[incoming], shapes[outgoing]);
+        Shapes = shapes;
+    }
 
-    public DragonsongP5DeathOfTheHeavensState(Rng rng, DragonsongP5DeathOfTheHeavensStateOverrides? overrides = null)
+    public DragonsongP5DeathOfTheHeavensState(Rng rng, DragonsongP5DeathOfTheHeavensStateOverrides? overrides = null,
+        Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         overrides ??= new();
+        circleTies = rng.Fork("dsr-p5-circle-ties");
         GuerriqueSide = (overrides.GuerriqueEast ?? rng.NextBool()) ? 1 : -1;
         NorthSouth = !overrides.GuerriqueEast.HasValue && rng.NextBool();
         float Bearing(float offset) => (GuerriqueBearing + offset) % 360f;
@@ -127,5 +163,12 @@ public sealed class DragonsongP5DeathOfTheHeavensState
                 [others[2]] = PlaystationShape.Cross, [others[3]] = PlaystationShape.Cross,
             };
         }
+        if (targets?.Has("p5.doom") == true)
+        {
+            Dooms = targets.Roles("p5.doom").ToHashSet();
+            Shapes = targets.Shapes<PlaystationShape>("p5.shape");
+            fixedShapes.UnionWith(Dooms.Where(r => targets.IsPinned("p5.shape", (int)r)));
+        }
+        else if (overrides.Shapes is { Count: 8 }) fixedShapes.UnionWith(Dooms);
     }
 }

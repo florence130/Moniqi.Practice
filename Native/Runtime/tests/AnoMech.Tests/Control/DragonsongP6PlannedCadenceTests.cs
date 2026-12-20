@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
@@ -49,7 +50,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
     private CadenceTrace MeasureP6Scheduler(string job, bool planned)
     {
-        Start(job);
+        Start(job, sourceRole: job == "WHM" ? PartyRole.RegenHealer : PartyRole.ShieldHealer);
         game.World.Numbers = DragonsongNumbers.For("P6");
         P6Fight.SourceOwnsActions = true; P6Fight.SourceOwnsP6Healing = true;
         P6Fight.BindP6SupportPath(game.World, [Vector3.Zero, Vector3.Zero, Vector3.Zero, Vector3.Zero]);
@@ -69,11 +70,16 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var damage = new List<CadenceDamage>();
         var cursor = fake.BattleCharas.ActionEffects.Count;
         var damageType = ActionEffectEntry.Damage(1, 5).Type;
-        var end = game.World.Events.Elapsed + 21;
+        // Follow both cohorts through the Dia refresh and the next hardcasts. Sample
+        // Temperance during Wroth, before its original 20 seconds expire.
+        var temperanceCovered = false;
+        var end = game.World.Events.Elapsed + 30;
         while (game.World.Events.Elapsed < end)
         {
             AdvanceP6Pet(.05);
             scheduler.Update(game.World);
+            if (job == "WHM" && planned && P6Fight.LogTime(game.World) is >= 85.9f and <= 86.1f)
+                temperanceCovered |= game.World.Party.AllMembers().All(member => member.FindStatus(1873, source.GameObjectId) != null);
             foreach (var emitted in fake.BattleCharas.ActionEffects.Skip(cursor).Where(e => e.Source == source.EntityId))
                 foreach (var target in (emitted.Effect.Targets ?? []).Where(t => enemyIds.Contains(t.Id.Id)))
                     foreach (var effect in (target.Effects ?? []).Where(e => e.Type == damageType))
@@ -83,7 +89,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         }
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
         if (job == "WHM" && planned)
-            Assert.That(game.World.Party.AllMembers().All(member => member.FindStatus(1873, source.GameObjectId) != null), Is.True,
+            Assert.That(temperanceCovered, Is.True,
                 "The selected comparator must deliver actual Temperance party coverage as well as preserve offensive cadence.");
         return new(route.Gcds.ToArray(), fake.BattleCharas.ActionEffects.Where(e => e.Source == source.EntityId).Select(e => e.Effect.ActionId).ToArray(),
             damage.ToArray(), enemyHealth - enemies.Sum(e => (long)e.Health), route.Cancelled, JsonSerializer.Serialize(P6Fight.P6SupportSnapshot));

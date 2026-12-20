@@ -13,6 +13,12 @@ namespace AnoMech.Tests;
 [NonParallelizable]
 public sealed class ManualNinjaTests
 {
+    private static Status NativeStatus(StatusSlot slot) => new()
+    {
+        StatusId = slot.StatusId, Param = slot.Param, RemainingTime = slot.RemainingTime,
+        SourceObject = new() { ObjectId = slot.SourceEntityId }
+    };
+
     private sealed class Practice : IDisposable
     {
         internal readonly FakeGame Fake = FakeGame.Install();
@@ -185,7 +191,8 @@ public sealed class ManualNinjaTests
         Assert.That(slot.RemainingTime, Is.InRange(29f, 30.1f));
         Assert.That(slot.Param, Is.EqualTo(parameter));
         Assert.That(CombatAttributeReader.DecodeConsumable(49, slot.Param), Is.EqualTo(new CombatConsumableSelection(item, true)));
-        bool Matches(StatusSlot value) => PracticeJobOverride.MatchesPracticeMedicine(p.Player, p.Player.EntityId, value);
+        var guard = new PracticeJobOverride(() => true);
+        bool Matches(StatusSlot value) => guard.ValidatePracticeConsumables(p.Player, p.Player.EntityId, [NativeStatus(value)], .05f) == null;
         Assert.That(Matches(slot), Is.True);
         Assert.That(Matches(slot with { Param = 1 }), Is.False);
         Assert.That(Matches(slot with { SourceEntityId = p.Dummy.EntityId }), Is.False);
@@ -206,6 +213,38 @@ public sealed class ManualNinjaTests
         Assert.That(Doses(), Is.EqualTo(1));
         p.Player.AddStatus(49, 30f, parameter, true, p.Player.GameObjectId);
         Assert.That(Matches(slot), Is.False, "An unowned status with the same id and parameter must not pass.");
+    }
+
+    [Test]
+    public void DsrMedicineRequiresAnUnbrokenOwnedCountdownEvenWhenTheSimulationClockIsPaused()
+    {
+        using var p = new Practice(90);
+        Assert.That(p.Runtime.TryUseQuickMedicine(out var reason), Is.True, reason);
+        p.Wait(.85);
+        var slot = p.Fake.BattleCharas.Player.Statuses.Values.Single(s => s.StatusId == 49);
+        var guard = new PracticeJobOverride(() => true);
+        Status At(float seconds) => NativeStatus(slot with { RemainingTime = seconds });
+        string? Check(params Status[] rows) => guard.ValidatePracticeConsumables(p.Player, p.Player.EntityId, rows, .02f);
+        Assert.That(Check(At(0)), Is.Not.Null, "A new permanent status is not a countdown.");
+        Assert.That(Check(At(29)), Is.Null);
+        Assert.That(Check(At(0)), Is.Not.Null, "A sudden jump to zero must still trip.");
+        Assert.That(Check(At(.01f)), Is.Null);
+        Assert.That(Check(At(-1)), Is.Not.Null, "A large negative jump must still trip.");
+        Assert.That(Check(At(.01f)), Is.Null);
+        Assert.That(Check(default, At(0)), Is.Not.Null, "A different slot cannot borrow the countdown.");
+        Assert.That(Check(At(.01f)), Is.Null);
+        Assert.That(Check(), Is.Null);
+        Assert.That(Check(At(0)), Is.Not.Null, "An empty list retires the observation.");
+        Assert.That(Check(At(.01f)), Is.Null);
+        Assert.That(Check(At(0), At(0)), Does.Contain("duplicate"));
+        Assert.That(Check(At(.01f), NativeStatus(slot with { StatusId = 48 })), Does.Contain("food"));
+        Assert.That(Check(At(.01f)), Is.Null);
+        Assert.That(Check(At(0)), Is.Null);
+        Assert.That(Check(At(-.02f)), Is.Null);
+        Assert.That(Check(NativeStatus(slot with { RemainingTime = 0, SourceEntityId = p.Dummy.EntityId })), Is.Not.Null);
+        Assert.That(Check(At(.01f)), Is.Null);
+        p.Player.AddStatus(49, 30f, slot.Param, true, p.Player.GameObjectId);
+        Assert.That(Check(At(0)), Is.Not.Null, "An unowned reapplication cannot inherit the earlier grant.");
     }
 
     [TestCase(90), TestCase(100)]

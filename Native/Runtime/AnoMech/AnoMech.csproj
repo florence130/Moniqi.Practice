@@ -34,6 +34,9 @@
     <ProjectReference Include="../../BossModAdapter/Moniqi.BossModAdapter.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../AnoMech.Relay/AnoMech.Relay.csproj" />
     <Compile Include="../../Shared/ControlProtocol/ControlContract.cs" Link="Control/Protocol/ControlContract.cs" />
+    <Compile Include="../../Shared/ControlProtocol/PracticeFault.cs" Link="Control/Protocol/PracticeFault.cs" />
+    <Compile Include="../../Shared/ControlProtocol/RoomIPv6.cs" Link="Control/Protocol/RoomIPv6.cs" />
+    <Compile Include="../../Shared/ControlProtocol/DragonsongTargeting.cs" Link="Control/Protocol/DragonsongTargeting.cs" />
     <Compile Include="../../Shared/ControlProtocol/FormationRecommendation.cs" Link="Control/Protocol/FormationRecommendation.cs" />
     <Compile Include="../../Shared/ControlProtocol/PracticeEntry.cs" Link="Control/Protocol/PracticeEntry.cs" />
     <Compile Include="../../Shared/ControlProtocol/LocalPipeSecurity.cs" Link="Control/LocalPipeSecurity.cs" />

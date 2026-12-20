@@ -10,10 +10,7 @@ using static AnoMech.Tests.NegativeRun;
 
 namespace AnoMech.Tests;
 
-// Ser Guerrique west, King Thordan east, test eye west. Dooms: tanks and healers. Lightning Storm: MT north 12.6y, OT south 13.5y, H1 north-east, H2
-// south-east; D1 north 20y, D2 south 20y, ranged north-west, caster south-west. Playstation: circles
-// MT (3) and OT (9), triangles H1 (4:30) and D1 (10:30), squares H2 (7:30) and D2 (1:30), crosses
-// ranged (6) and caster (12).
+// The fixed pull faces Guerrique west. The first seat in each row therefore spreads south.
 public class DragonsongP5DeathOfTheHeavensScenarioTests
 {
     [TestCase(-1, -1)] [TestCase(-1, 1)] [TestCase(1, -1)] [TestCase(1, 1)]
@@ -59,6 +56,81 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
         Assert.That(run.Passed, Is.True, run.ToString);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HorizontalQueueSplitsByDoomAndKeepsLeftToRightOrder(bool protectedPractice)
+    {
+        var bearings = new HashSet<int>();
+        for (var seed = 1; seed <= 32 && bearings.Count < 4; seed++)
+        {
+            var checks = 0;
+            var forward = Vector3.Zero;
+            var twisters = Array.Empty<Vector3>();
+            var clearance = float.MaxValue;
+            var roles = Enum.GetValues<PartyRole>();
+            var run = ScenarioRun.Execute(typeof(DragonsongP5DeathOfTheHeavensScenario), 0, seed, new()
+            {
+                BeforeScenario = _ => Plugin.Game.GodMode = protectedPractice,
+                StopAt = 43.5f,
+                Probe = p =>
+                {
+                    Vector3 Spot(PartyRole seat) => p.Member(seat)!.Position;
+                    float Depth(PartyRole seat) => Vector3.Dot(Spot(seat), forward);
+                    float Across(PartyRole seat) => Vector3.Dot(Spot(seat), new(-forward.Z, 0, forward.X));
+                    bool Doom(PartyRole seat) => p.Member(seat)!.HasStatus(StatusId.Doom);
+                    if (p.Crossed(16.65f))
+                    {
+                        var knight = p.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.SerGuerrique);
+                        forward = Vector3.Normalize(knight.Position with { Y = 0 });
+                        bearings.Add((int)MathF.Round(MathF.Atan2(forward.X, -forward.Z) * 180 / MathF.PI + 360) % 360);
+                        Assert.That(roles.Select(Across), Is.Ordered.Ascending.And.Unique);
+                        Assert.That(roles.Select(r => MathF.Abs(Depth(r))), Is.All.LessThan(.25f));
+                        checks++;
+                    }
+                    if (p.Crossed(18.6f))
+                    {
+                        Assert.That(roles.Count(Doom), Is.EqualTo(4));
+                        Assert.That(roles.Select(Across), Is.Ordered.Ascending.And.Unique);
+                        foreach (var r in roles) Assert.That(Depth(r) * (Doom(r) ? 1 : -1), Is.GreaterThan(3f));
+                        checks++;
+                    }
+                    if (p.Crossed(25.8f))
+                    {
+                        foreach (var row in roles.GroupBy(Doom))
+                        {
+                            var sorted = row.ToArray();
+                            var side = row.Key ? 13f : 20f;
+                            Assert.That(sorted.Select(Across), Is.EqualTo(new[] { -side, -12.5f, 12.5f, side }).Within(.35f));
+                            var diagonal = row.Key ? 15.6f : -15.6f;
+                            Assert.That(sorted.Select(Depth), Is.EqualTo(new[] { 0f, diagonal, diagonal, 0f }).Within(.35f));
+                        }
+                        checks++;
+                    }
+                    if (p.Crossed(DragonsongP5DeathOfTheHeavensState.TwisterSnapshotAt + .05f))
+                    {
+                        twisters = p.World.Children.OfType<SimEventObject>()
+                            .Where(o => o.IsActive && o.EObjRowId == EObjId.Twister)
+                            .Select(o => o.Position with { Y = 0 }).ToArray();
+                        Assert.That(twisters, Has.Length.EqualTo(8));
+                    }
+                    if (p.World.Events.Elapsed is >= DragonsongP5DeathOfTheHeavensState.TwistersActiveAt
+                        and < DragonsongP5DeathOfTheHeavensState.TwistersEndAt)
+                        foreach (var r in roles)
+                        foreach (var swirl in twisters)
+                            clearance = MathF.Min(clearance, Vector3.Distance(Spot(r) with { Y = 0 }, swirl));
+                    if (!p.Crossed(41.5f)) return;
+                    Assert.That(clearance, Is.InRange(2f, 10f), $"Seed {seed} crossed an armed twister.");
+                    Assert.That(roles.Where(Doom), Is.Empty, "All four Dooms must be cleansed before expiry.");
+                    Assert.That(roles.Select(r => Spot(r).Length()), Is.All.GreaterThan(15f));
+                    checks++;
+                }
+            });
+            Assert.That(run.Passed, Is.True, run.ToString);
+            Assert.That(checks, Is.EqualTo(4));
+        }
+        Assert.That(bearings, Is.EquivalentTo(new[] { 0, 90, 180, 270 }));
+    }
+
     private static void Fixed(DragonsongP5DeathOfTheHeavensStateOverrides o)
     {
         o.GuerriqueEast = false;
@@ -72,6 +144,37 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
             [PartyRole.ShieldHealer] = PlaystationShape.Square, [PartyRole.MeleeDpsB] = PlaystationShape.Square,
             [PartyRole.PhysRangedDps] = PlaystationShape.Cross, [PartyRole.CasterDps] = PlaystationShape.Cross,
         };
+    }
+
+    [Test]
+    public void CirclesKeepTheirActualLeftAndRightOnTheReturnEvenWhenTheQueueWasReversed()
+    {
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP5DeathOfTheHeavensScenario), 0, 2026, new()
+        {
+            StopAt = 41.6f,
+            Overrides = o => Fixed((DragonsongP5DeathOfTheHeavensStateOverrides)o),
+            Probe = p =>
+            {
+                var mt = p.Member(PartyRole.MainTank)!;
+                var st = p.Member(PartyRole.OffTank)!;
+                if (p.Crossed(DragonsongP5DeathOfTheHeavensState.IconsAt - .2f))
+                {
+                    mt.StopMoving();
+                    st.StopMoving();
+                    mt.SetPosition(new Vector3(0, 0, -9));
+                    st.SetPosition(new Vector3(0, 0, 9));
+                    checks++;
+                }
+                if (!p.Crossed(41.5f)) return;
+                Assert.That(mt.Position.Z, Is.LessThan(-15f));
+                Assert.That(st.Position.Z, Is.GreaterThan(15f));
+                Assert.That(mt.HasStatus(StatusId.Doom) || st.HasStatus(StatusId.Doom), Is.False);
+                checks++;
+            },
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(2));
     }
 
     [Test]
@@ -161,7 +264,7 @@ public class DragonsongP5DeathOfTheHeavensScenarioTests
     public void SharingALightningStormSpotKillsBoth()
         => Negative<DragonsongP5DeathOfTheHeavensScenario>(PartyRole.MeleeDpsA)
             .Overrides<DragonsongP5DeathOfTheHeavensStateOverrides>(Fixed)
-            .TeleportAt(25.5f, to: new Vector2(0, -13.5f))
+            .TeleportAt(25.5f, to: new Vector2(0, 13f))
             .ShouldKill(ActionId.LightningStormAoe, PartyRole.MeleeDpsA, PartyRole.MainTank);
 
     [Test]

@@ -13,7 +13,9 @@ public sealed class DragonsongP3DiveFromGraceStateOverrides
     public bool? SecondArrows { get; set; }
     // Bit 0/1/2 selects arrows for number group 1/2/3; 1..6 are supported observed patterns.
     public int? ArrowGroups { get; set; }
+    // A forced order applies to both bars unless the second is explicitly overridden.
     public bool? LashFirst { get; set; }
+    public bool? SecondLashFirst { get; set; }
     // Soakers per intercardinal tower (north-east, south-east, south-west, north-west).
     public IReadOnlyList<int>? FourTowerCounts { get; set; }
     // First Drachenlance: 0 N, 1 E, 2 S, 3 W.

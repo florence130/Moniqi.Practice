@@ -58,7 +58,7 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
     {
         world = worldParam;
         DragonsongFight.Clock(world, 0f);
-        state = new DragonsongP1KnightsState(world.Rng, settingsWindow.Overrides);
+        state = new DragonsongP1KnightsState(world.Rng, settingsWindow.Overrides, DragonsongTargets.For(world));
         bashed = null;
         shieldBash = null;
         ClearTearObstacles();

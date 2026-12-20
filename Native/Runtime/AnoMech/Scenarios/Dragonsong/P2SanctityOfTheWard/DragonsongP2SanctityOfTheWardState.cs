@@ -30,7 +30,7 @@ public sealed class DragonsongP2SanctityOfTheWardState
     public PartyRole FirstSever { get; }
     public PartyRole SecondSever { get; }
 
-    public DragonsongP2SanctityOfTheWardState(Rng rng)
+    public DragonsongP2SanctityOfTheWardState(Rng rng, Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         Clockwise = rng.NextBool();
         EyeBearing = rng.Next(8) * 45f;
@@ -38,6 +38,11 @@ public sealed class DragonsongP2SanctityOfTheWardState
         var roles = Enum.GetValues<PartyRole>().OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
         FirstSever = roles[0];
         SecondSever = roles[1];
+        if (targets?.Has("p2.sever") == true)
+        {
+            FirstSever = targets.One("p2.sever", "1");
+            SecondSever = targets.One("p2.sever", "2");
+        }
     }
 
     // The knight that starts east of the middle faces south when the path turns clockwise.

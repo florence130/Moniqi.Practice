@@ -1,6 +1,7 @@
 <Window x:Class="Moniqi.Desktop.ConsoleWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Moniqi.Desktop"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="塔塔露帮手"
         Icon="pack://application:,,,/MoniqiConsole;component/TataruHelper.ico"
@@ -21,6 +22,7 @@
 
  <Window.Resources>
   <PathGeometry x:Key="NewsBell" Figures="M 3,15 C 5,13 5,12 5,8 A 5,5 0 0 1 15,8 C 15,12 15,13 17,15 Z M 8,18 Q 10,20 12,18 M 10,1 L 10,3"/>
+  <PathGeometry x:Key="LoginMoon" Figures="M 14,1 A 11,11 0 1 0 23,15 A 9.5,9.5 0 0 1 14,1 Z"/>
   <!-- Job Option Templates -->
   <DataTemplate x:Key="FormationJob">
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -735,8 +737,11 @@
     <!-- Subtle Bottom Status Strip -->
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="18,6">
      <DockPanel>
+      <Button x:Name="ErrorButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="10,0,0,0" Padding="8,2"
+              FontSize="12" Foreground="{DynamicResource Gold}" Click="OpenErrors" AutomationProperties.Name="查看最近的错误报告"/>
       <Ellipse Width="6" Height="6" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <TextBlock x:Name="Notice" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Notice" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                 ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
      </DockPanel>
     </Border>
 
@@ -837,7 +842,7 @@
             <ColumnDefinition Width="8"/>
             <ColumnDefinition Width="*"/>
            </Grid.ColumnDefinitions>
-           <Button x:Name="Enter" Content="进入场地" Height="34" Margin="0" Tag="enter" Click="Command" ToolTip="进入所选场地并显示默认标点。进场后可以调整标点。"/>
+           <Button x:Name="Enter" Content="进入场地" Height="34" Margin="0" Tag="enter" Click="Command" ToolTip="载入场地并预览标点。进场后点击「开始练习」安排队伍。"/>
            <Button x:Name="Start" Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="开始练习" Height="34" Margin="0" Tag="start" Click="Command" ToolTip="按所选起点安排队伍。副本就位后，在游戏内开始倒计时。"/>
           </Grid>
 
@@ -845,7 +850,7 @@
           <UniformGrid Columns="5" Margin="-2,0,-2,8">
            <Button x:Name="Jump" Content="切阶段" Padding="3,5" Margin="2,0" Tag="jump" Click="Command" ToolTip="切换到上方所选阶段，保留当前种子模式。"/>
            <Button x:Name="Restart" Content="重开" Padding="3,5" Margin="2,0" Tag="restart" Click="Command" ToolTip="重开练习。固定种子可复现同一点名。"/>
-           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="换一个随机种子，立即重开当前阶段。"/>
+           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="换一个随机种子，立即重开当前阶段。已指定的龙诗点名会保留。"/>
            <Button x:Name="ResetRun" Content="重置" Padding="3,5" Margin="2,0" Tag="reset" Click="Command" ToolTip="结束本轮并返回场地准备状态。"/>
            <Button x:Name="Leave" Style="{StaticResource DangerButton}" Content="退出" Padding="3,5" Margin="2,0" Tag="leave" Click="Command" ToolTip="退出模拟场地并返回旅馆。"/>
           </UniformGrid>
@@ -871,6 +876,7 @@
             </Grid>
            </StackPanel>
           </Border>
+          <local:DragonsongTargetEditor x:Name="LocalTargets" Visibility="Collapsed" Margin="0,8,0,0"/>
          </StackPanel>
         </Border>
 
@@ -1081,6 +1087,7 @@
         <StackPanel>
          <TextBlock x:Name="RoomStatus" Style="{StaticResource Head}" FontSize="16" Margin="0,0,0,4"/>
          <TextBlock x:Name="RoomDetail" Style="{StaticResource Caption}"/>
+         <TextBlock x:Name="RoomMappingStatus" Style="{StaticResource Caption}" Visibility="Collapsed" Margin="0,4,0,2"/>
 
          <Border Style="{StaticResource SubtleCard}" Margin="0,8,0,8" Padding="12,9">
           <DockPanel>
@@ -1119,21 +1126,54 @@
           <Border Style="{StaticResource SubtleCard}" Padding="15,13">
            <StackPanel>
             <TextBlock Text="创建房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,10"/>
+            <TextBlock Text="联机方式" Style="{StaticResource FieldLabel}"/>
+            <ComboBox x:Name="RoomNetwork" SelectedIndex="0" Margin="0,0,0,10" SelectionChanged="RoomNetworkChanged">
+             <ComboBoxItem>局域网 / 虚拟局域网</ComboBoxItem>
+             <ComboBoxItem x:Name="RoomUpnpMode" Tag="upnp">公网自动映射（UPnP）</ComboBoxItem>
+             <ComboBoxItem x:Name="RoomManualMode" Tag="manual">公网已手动映射</ComboBoxItem>
+             <ComboBoxItem x:Name="RoomIPv6Mode" Tag="ipv6">IPv6 直连（无需映射）</ComboBoxItem>
+            </ComboBox>
+            <StackPanel x:Name="RoomIPv6Fields" Visibility="Collapsed" Margin="0,0,0,10">
+             <TextBlock Text="本机 IPv6 地址" Style="{StaticResource FieldLabel}"/>
+             <ComboBox x:Name="RoomIPv6Address" SelectionChanged="RoomNetworkChanged" ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}">
+              <ComboBox.ItemTemplate>
+               <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,3"/></DataTemplate>
+              </ComboBox.ItemTemplate>
+             </ComboBox>
+            </StackPanel>
             <Grid Margin="0,0,0,12">
              <Grid.ColumnDefinitions>
               <ColumnDefinition Width="1.65*"/>
               <ColumnDefinition Width="8"/>
               <ColumnDefinition Width="1*"/>
              </Grid.ColumnDefinitions>
-             <StackPanel>
-              <TextBlock Text="IP 地址" Style="{StaticResource FieldLabel}"/>
-              <TextBox x:Name="RoomAddress" MaxLength="32"/>
+             <StackPanel x:Name="RoomIPv4Fields">
+              <TextBlock Text="本机 IPv4 地址" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+              <TextBox x:Name="RoomAddress" MaxLength="32" TextChanged="RoomNetworkChanged"/>
              </StackPanel>
+             <Button x:Name="RefreshRoomIPv6" Content="重新检测地址" Click="RefreshRoomIPv6Clicked" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0"/>
              <StackPanel Grid.Column="2">
-              <TextBlock Text="端口" Style="{StaticResource FieldLabel}"/>
-              <TextBox x:Name="RoomPort" MaxLength="5"/>
+              <TextBlock Text="本机 TCP 端口" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+              <TextBox x:Name="RoomPort" MaxLength="5" TextChanged="RoomNetworkChanged"/>
              </StackPanel>
             </Grid>
+            <Grid x:Name="PublicRoomFields" Visibility="Collapsed" Margin="0,0,0,10">
+             <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.65*"/>
+              <ColumnDefinition Width="8"/>
+              <ColumnDefinition Width="1*"/>
+             </Grid.ColumnDefinitions>
+             <StackPanel>
+              <TextBlock Text="公网 IPv4 地址" Style="{StaticResource FieldLabel}"/>
+              <TextBox x:Name="RoomWanAddress" MaxLength="15" TextChanged="RoomNetworkChanged"/>
+              <TextBlock x:Name="RoomWanAutomatic" Style="{StaticResource Caption}" Text="建房时从路由器获取" VerticalAlignment="Center" Margin="1,7,0,0"/>
+             </StackPanel>
+             <StackPanel Grid.Column="2">
+              <TextBlock Text="公网端口" Style="{StaticResource FieldLabel}"/>
+              <TextBox x:Name="RoomWanPort" MaxLength="5" TextChanged="RoomNetworkChanged" ToolTip="留空使用本机 TCP 端口"/>
+             </StackPanel>
+            </Grid>
+            <TextBlock x:Name="RoomNetworkHint" Style="{StaticResource Caption}" Margin="0,0,0,10" LineHeight="18"/>
             <Button x:Name="CreateRoom" Style="{StaticResource PrimaryButton}" Content="创建房间" Tag="createRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
            </StackPanel>
           </Border>
@@ -1144,6 +1184,8 @@
             <TextBlock Text="房间邀请码" Style="{StaticResource FieldLabel}"/>
             <TextBox x:Name="PeerInvite" MaxLength="96" Margin="0,0,0,12"/>
             <Button x:Name="JoinRoom" Content="加入房间" Tag="joinRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="队友无需做端口映射。房主重建房间或公网地址变更后，请粘贴新的邀请码。"/>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="异地可用公网 IPv4 映射，或在双方都有 IPv6 时选择 IPv6 直连。房主需要允许 TCP 入站。双方也可使用已连通的虚拟局域网。"/>
            </StackPanel>
           </Border>
          </Grid>
@@ -1154,6 +1196,7 @@
            <Button DockPanel.Dock="Right" x:Name="CopyInvite" Style="{StaticResource PrimaryButton}" Content="复制邀请码" Click="CopyRoomInvite" Margin="8,0,0,0"/>
            <TextBox x:Name="FullInvite" IsReadOnly="True" FontFamily="Consolas, Microsoft YaHei UI"/>
           </DockPanel>
+          <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" Text="邀请码包含房主的网络地址和端口，房间直连未加密。请只私发给可信队友。"/>
          </StackPanel>
 
          <TextBlock x:Name="RoomMemberSummary" Margin="0,10,0,2" FontWeight="SemiBold"/>
@@ -1177,6 +1220,7 @@
            <Button x:Name="RoomStop" Content="停止" Tag="roomStop" Click="RoomCommand"/>
           </WrapPanel>
           <TextBlock x:Name="RoomStartFailure" Foreground="#E47756" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,4" Visibility="Collapsed"/>
+          <local:DragonsongTargetEditor x:Name="RoomTargets" Visibility="Collapsed" Margin="0,4,0,6" MaxWidth="520" HorizontalAlignment="Left" Width="{Binding ActualWidth, ElementName=RoomHostActions}"/>
           <TextBlock x:Name="RoomSelectionHint" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
          </StackPanel>
          <WrapPanel Margin="0,10,0,0">
@@ -1305,7 +1349,7 @@
           </Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
            <TextBlock Text="客户端与组件部署" Style="{StaticResource Head}" FontSize="15.5" Margin="0,0,0,3"/>
-           <TextBlock Text="选择国服 ffxiv_dx11.exe，一键部署卫月框架、便携 .NET 10 运行时与练习插件。" Style="{StaticResource Caption}" Margin="0"/>
+           <TextBlock Text="选择登录入口后，首次使用会下载对应组件。蓝月和橙月分别保存登录与插件设置。" Style="{StaticResource Caption}" Margin="0"/>
           </StackPanel>
          </Grid>
 
@@ -1315,15 +1359,54 @@
           <TextBox x:Name="GamePath" FontFamily="Consolas, Microsoft YaHei UI" TextChanged="NewsSourceChanged"/>
          </DockPanel>
 
-         <DockPanel Margin="0,0,0,11">
-          <WrapPanel DockPanel.Dock="Right">
-           <Button Content="桌面快捷方式" Click="CreateLoginShortcut" Padding="11,6"/>
-           <Button Content="启动器官网" Click="OpenLauncher" Margin="0,2,0,2" Padding="11,6"/>
-          </WrapPanel>
+         <Grid x:Name="LoginChoices" Margin="0,0,0,9">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*"/>
+           <ColumnDefinition Width="12"/>
+           <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+           <Button x:Name="BlueLogin" Click="PracticeLogin" Padding="9,8" Margin="0" BorderBrush="#508EDF"
+                   AutomationProperties.Name="蓝月登录" ToolTip="使用 OtterCorp 启动器和蓝月卫月框架">
+            <StackPanel Orientation="Horizontal">
+             <Path Data="{StaticResource LoginMoon}" Fill="#508EDF" Width="23" Height="23" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,11,0"/>
+             <StackPanel>
+              <TextBlock Text="蓝月登录" FontWeight="SemiBold" FontSize="15"/>
+              <TextBlock Text="OtterCorp · 蓝月卫月" Style="{StaticResource StatLabel}"/>
+             </StackPanel>
+            </StackPanel>
+           </Button>
+           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+            <Button Tag="Blue" Content="蓝月快捷方式" Click="CreateLoginShortcut" Padding="8,3" FontSize="11.5"/>
+            <Button Tag="Blue" Content="复制官网" Click="OpenLauncher" Padding="8,3" Margin="0,2" FontSize="11.5" AutomationProperties.Name="复制蓝月官网"/>
+           </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <Button x:Name="OrangeLogin" Click="SoilLogin" Padding="9,8" Margin="0" BorderBrush="#E78C37"
+                   AutomationProperties.Name="橙月登录" ToolTip="使用 AtmoOmen 的 XIVLauncherCN 和 Soil 卫月框架，官方支持 64 位 Windows 11">
+            <StackPanel Orientation="Horizontal">
+             <Path Data="{StaticResource LoginMoon}" Fill="#E78C37" Width="23" Height="23" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,11,0"/>
+             <StackPanel>
+              <TextBlock Text="橙月登录" FontWeight="SemiBold" FontSize="15"/>
+              <TextBlock Text="AtmoOmen · Soil · Win11 x64" Style="{StaticResource StatLabel}"/>
+             </StackPanel>
+            </StackPanel>
+           </Button>
+           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+            <Button Tag="Soil" Content="橙月快捷方式" Click="CreateLoginShortcut" Padding="8,3" FontSize="11.5"/>
+            <Button Tag="Soil" Content="复制官网" Click="OpenLauncher" Padding="8,3" Margin="0,2" FontSize="11.5" AutomationProperties.Name="复制橙月官网"/>
+           </StackPanel>
+          </StackPanel>
+         </Grid>
+         <DockPanel Margin="0,0,0,10">
+          <Button DockPanel.Dock="Right" x:Name="LocalLogin" Content="免登录启动" Click="LocalLoginClicked" Margin="0,2" ToolTip="使用蓝月组件启动本地练习环境"/>
           <WrapPanel>
+           <TextBlock Text="更新环境" Style="{StaticResource FieldLabel}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+           <ComboBox x:Name="UpdateChannel" Width="88" Margin="0,2,8,2" SelectionChanged="UpdateChannelChanged" AutomationProperties.Name="更新环境">
+            <ComboBoxItem>蓝月</ComboBoxItem>
+            <ComboBoxItem>橙月</ComboBoxItem>
+           </ComboBox>
            <Button x:Name="Install" Style="{StaticResource PrimaryButton}" Content="一键检查更新" Click="InstallClicked"/>
-           <Button Content="练习登录" Click="PracticeLogin"/>
-           <Button x:Name="LocalLogin" Content="免登录启动" Click="LocalLoginClicked"/>
           </WrapPanel>
          </DockPanel>
 
@@ -1448,6 +1531,29 @@
      </Grid>
     </ScrollViewer>
    </DockPanel>
+
+   <Grid x:Name="ErrorOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="21" Background="#8C06090F"
+         KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="ErrorsKeyDown" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+    <Border Width="510" MaxHeight="495" VerticalAlignment="Center" HorizontalAlignment="Center"
+            Background="{DynamicResource Card}" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource LineStrong}" Padding="22,18">
+     <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+       <Button x:Name="CloseErrorsButton" DockPanel.Dock="Right" Click="CloseErrors" Content="关闭" ToolTip="关闭错误报告 (Esc)" FontSize="12" Margin="0" Padding="10,4"/>
+       <TextBlock Text="最近的错误报告" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </DockPanel>
+      <ComboBox x:Name="ErrorList" DockPanel.Dock="Top" SelectionChanged="ErrorSelected" AutomationProperties.Name="本次打开控制台后记录的最近八条错误" Margin="0,0,0,12"/>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+       <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="CopyError" Content="复制错误报告" Margin="10,0,0,0"/>
+       <TextBlock x:Name="CopyErrorStatus" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" FontSize="12"/>
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                 Text="仅复制上方内容，不会自动上传。反馈时可补充出错前的操作和练习阶段，请勿附上账号、邀请码或完整日志。"/>
+      <TextBox x:Name="ErrorReport" AutomationProperties.Name="错误报告正文" IsReadOnly="True" MinHeight="180" MaxHeight="250"
+               TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Padding="12,10"
+               FontSize="13" TextBlock.LineHeight="22" Background="{DynamicResource HeaderBg}" Foreground="{DynamicResource Ink}"/>
+     </DockPanel>
+    </Border>
+   </Grid>
 
    <!-- One in-window surface for automatic release alerts and the persistent message list. -->
    <Grid x:Name="NewsOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="20"

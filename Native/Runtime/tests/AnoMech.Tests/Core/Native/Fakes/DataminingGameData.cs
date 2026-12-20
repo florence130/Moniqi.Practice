@@ -22,8 +22,11 @@ internal sealed class DataminingGameData(FakeRsvFunctions rsv) : IGameData
     private static readonly Lazy<Sheet> ContentFinderConditions = Load("ContentFinderCondition");
     private static readonly Lazy<Sheet> Weathers = Load("Weather");
 
+    internal Dictionary<uint, ActionRow> ActionOverrides { get; } = [];
+
     public ActionRow? Action(uint actionId)
     {
+        if (ActionOverrides.TryGetValue(actionId, out var replacement)) return replacement;
         if (Actions.Value.Row(actionId) is not { } row) return null;
         return new ActionRow(
             actionId,
