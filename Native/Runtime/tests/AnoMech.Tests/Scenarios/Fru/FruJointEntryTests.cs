@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
@@ -21,18 +22,29 @@ public sealed class FruJointEntryTests
         internal SimEnemy Usurper => Enemy(EdenActor.JointUsurper);
         internal SimEnemy Oracle => Enemy(EdenActor.JointOracle);
 
-        internal Pull(bool recordedInputs, int seed = 1079)
+        internal Pull(bool recordedInputs, int seed = 1079, bool drivePlayer = false, byte playerJob = 35)
         {
-            Fake.BattleCharas.Player.ClassJob = 35;
+            Fake.BattleCharas.Player.ClassJob = playerJob;
+            if (drivePlayer)
+            {
+                Fake.BattleCharas.Player.Level = 100;
+                Fake.BattleCharas.Player.Health = Fake.BattleCharas.Player.MaxHealth = CombatGear100.For(playerJob).Hp;
+            }
             Fake.Timeline.Clock = () => Game.Events.Elapsed;
             Log = TraceLog.Create(() => Game.Events.Elapsed);
             DalamudServices.Install(nameof(Plugin.Log), Log);
             DalamudServices.Install(nameof(Plugin.Config), new Configuration());
             DalamudServices.Install(nameof(Plugin.Game), Game);
-            Game.GodMode = true;
+            Game.GodMode = !drivePlayer;
             Game.ZoneIn(FruZone.Instance, SessionMode.Local);
             Game.StartScenario(Scenario.CreateRun(seed));
             Step(.08f);
+            if (drivePlayer)
+            {
+                var combat = FruPartyCombat.Of(Game)!;
+                FruPartyCombatTests.DriveRecordedPlayer(Game, combat);
+                combat.DragoonAiActive = playerJob == 22;
+            }
             if (!recordedInputs)
                 foreach (var npc in World.Party.AllMembers().OfType<SimPartyNpc>()) npc.AiEnabled = false;
             Opening = FruTestPull.FinishCountdown(Fake, Game, Scenario);
@@ -87,14 +99,15 @@ public sealed class FruJointEntryTests
         finally { DebugBotControl.Enabled = previous; }
     }
 
-    [Test]
-    public void CrystallizeMovesBothOriginalsAndReturnsMeleeInRangeBeforeBothLightPartyStacks()
+    [TestCase((byte)35)]
+    [TestCase((byte)22)]
+    public void CrystallizeMovesBothOriginalsAndReturnsMeleeInRangeBeforeOneSevenStacks(byte playerJob)
     {
         var previous = DebugBotControl.Enabled;
         try
         {
             DebugBotControl.Enabled = true;
-            using var pull = new Pull(recordedInputs: true);
+            using var pull = new Pull(recordedInputs: true, drivePlayer: true, playerJob: playerJob);
             var ice = pull.Usurper;
             var dark = pull.Oracle;
             pull.Step(82f);
@@ -108,7 +121,31 @@ public sealed class FruJointEntryTests
             Assert.That(ice.Position, Is.EqualTo(new Vector3(0, 0, 5)));
             Assert.That(dark.Position, Is.EqualTo(Vector3.Zero));
             Assert.That(pull.Scenario.DamageTargets, Is.EquivalentTo(new[] { ice, dark }));
-            pull.Step(64.3f); // +149.8, after both targetability updates and before the two light parties separate.
+            pull.Step(43.8f); // +129.2, just before Return records the Y.
+            var saved = pull.World.Party.FilledSlots().ToDictionary(s => s.role, s => s.member.Position);
+            var front = (saved[PartyRole.MainTank] + saved[PartyRole.OffTank]) / 2;
+            Assert.That(Vector3.Distance(saved[PartyRole.MainTank], saved[PartyRole.OffTank]), Is.GreaterThan(11.5f));
+            foreach (var (role, position) in saved.Where(pair => !pair.Key.IsTank()))
+            {
+                Assert.That(Math.Abs(position.X), Is.LessThan(.5f), role.ToString());
+                Assert.That(position.Z * Math.Sign(front.Z), Is.InRange(3f, 4f), role.ToString());
+            }
+            pull.Step(9.2f); // Rewind's 0.9 s carry has settled, before the first push.
+            foreach (var (role, member) in pull.World.Party.FilledSlots())
+            {
+                Assert.That(Vector3.Distance(member.Position, saved[role]), Is.LessThan(.15f), role.ToString());
+                Assert.That(member.HasConfirmedKnockbackImmunity, Is.True, role.ToString());
+            }
+            pull.Step(4f);
+            foreach (var (role, member) in pull.World.Party.FilledSlots())
+            {
+                Assert.That(Vector3.Distance(member.Position, saved[role]), Is.LessThan(.15f), role.ToString());
+                Assert.That(member.HasConfirmedKnockbackImmunity, Is.False, role.ToString());
+            }
+            pull.Step(2.7f);
+            foreach (var (role, member) in pull.World.Party.FilledSlots())
+                Assert.That(Vector3.Distance(member.Position, saved[role]), Is.EqualTo(20).Within(.15f), role.ToString());
+            pull.Step(4.6f); // After both targetability updates and before MT separates.
             Assert.That(pull.Scenario.DamageTargets, Is.EquivalentTo(new[] { ice, dark }));
             var melee = new[] { PartyRole.MainTank, PartyRole.OffTank, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB };
             void AssertReachable()
@@ -130,8 +167,9 @@ public sealed class FruJointEntryTests
             before = pull.Fake.Timeline.Rows.Count;
             pull.Step(3.8f);
             var stacks = pull.Fake.Timeline.Rows.Skip(before).Where(r => r["kind"] == "ability").ToArray();
-            Assert.That(stacks.Count(r => r["id"] == "40248" && r["target"] == main.EntityId.ToString("X8") && r["detail"].StartsWith("hits=4 [")), Is.EqualTo(4));
-            Assert.That(stacks.Count(r => r["id"] == "40303" && r["target"] == off.EntityId.ToString("X8") && r["detail"].StartsWith("hits=4 [")), Is.EqualTo(4));
+            Assert.That(stacks.Count(r => r["id"] == "40248" && r["target"] == main.EntityId.ToString("X8") && r["detail"].StartsWith("hits=1 [")), Is.EqualTo(4));
+            Assert.That(stacks.Count(r => r["id"] == "40303" && r["target"] == off.EntityId.ToString("X8") && r["detail"].StartsWith("hits=7 [")), Is.EqualTo(4));
+            Assert.That(pull.World.Party.ActiveMembers().Count(), Is.EqualTo(8));
         }
         finally { DebugBotControl.Enabled = previous; }
     }

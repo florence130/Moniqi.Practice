@@ -214,6 +214,9 @@ $manifestDir = if ($official) { (New-Item -ItemType Directory -Path (Join-Path $
 $entry=Join-Path $manifestDir ($clientBuild.GameVersion+'.json')
 $tempEntry=$entry+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
 $modern = Get-Content -Raw -Encoding utf8 -LiteralPath $descriptor | ConvertFrom-Json
+# The 1.0.3.1 updater rejects its own AppDomain base directory before copying the new EXE.
+# Keep the embedded predecessor for history and request a full download on this transition only.
+if ($modern.version -ceq '1.0.3.2' -and $previous -ceq '1.0.3.1') { $modern.previousConsoleVersion = $null }
 $modern | Add-Member -NotePropertyName consoleHash -NotePropertyValue $consoleHash
 $modern | Add-Member -NotePropertyName consoleZipHash -NotePropertyValue $consoleZipHash
 if ($consoleZipUrl) { $modern | Add-Member -NotePropertyName consoleZipUrl -NotePropertyValue $consoleZipUrl }

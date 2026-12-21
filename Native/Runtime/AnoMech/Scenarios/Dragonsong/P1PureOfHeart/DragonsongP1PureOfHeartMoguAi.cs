@@ -9,19 +9,19 @@ using static AnoMech.Scenarios.Dragonsong.P1PureOfHeart.DragonsongP1PureOfHeartS
 
 namespace AnoMech.Scenarios.Dragonsong.P1PureOfHeart;
 
-public sealed class DragonsongP1PureOfHeartMoguAi(float waitingDistance = 8f, Vector3? finalGatheringSpot = null) : IScenarioAi<DragonsongP1PureOfHeartState>
+public sealed class DragonsongP1PureOfHeartMoguAi(Vector3? finalGatheringSpot = null) : IScenarioAi<DragonsongP1PureOfHeartState>
 {
     public string Name => "国服 · 莫古力";
     public string Group => "CN";
 
-    private static readonly Vector3[] BaitSpots = [Charibert + Bearing(68f, 2f), Charibert + Bearing(112f, 2f)];
-    private static readonly Vector3[][] DropSpots =
+    private static readonly Vector3[] Behind = [Charibert + Bearing(248f, 2f), Charibert + Bearing(292f, 2f)];
+    private static readonly Vector3[] InFront = [Charibert + Bearing(112f, 2f), Charibert + Bearing(68f, 2f)];
+    private static readonly Vector3[] Drop =
     [
-        [PrisonCenter + Bearing(250f, 7.5f), PrisonCenter + Bearing(300f, 7.5f)],
-        [PrisonCenter + Bearing(250f, 7.5f), PrisonCenter + Bearing(300f, 7.5f)],
-        [Charibert + new Vector3(-1.5f, 0, 3.5f), Charibert + new Vector3(-5.5f, 0, 0.5f)],
-        [Charibert + new Vector3(-1.5f, 0, 3.5f), Charibert + new Vector3(-5.5f, 0, 0.5f)],
+        PrisonCenter + new Vector3(-6.2f, 0, -2.3f), PrisonCenter + new Vector3(6.2f, 0, -2.3f),
+        Charibert + new Vector3(-4.8f, 0, .3f), Charibert + new Vector3(4.8f, 0, .3f)
     ];
+    private static readonly string[] DropNames = ["人群右侧", "人群左侧", "沙里贝尔背后", "沙里贝尔正面"];
 
     private DragonsongP1PureOfHeartState state = null!;
 
@@ -31,8 +31,7 @@ public sealed class DragonsongP1PureOfHeartMoguAi(float waitingDistance = 8f, Ve
         var ai = new AiManager(world);
         var fight = DragonsongFight.Of(world);
         var firstPrison = fight is { Phase: "P1.5", SourceOwnsActions: true, SourceOwnsP1Support: true };
-        var staggerDrops = firstPrison || finalGatheringSpot.HasValue && fight != null;
-        var waiting = Charibert + new Vector3(0, 0, firstPrison ? -3.5f : -waitingDistance);
+        var waiting = firstPrison || state.Rescue && fight != null ? Charibert - Vector3.UnitZ * 3.5f : PrisonCenter;
         const float gatherBy = 8f;
         bool CanFinishSuccor(SimCharacter member) => firstPrison &&
             member is SimPartyNpc { ClassJob: 28, Casting.ActionId: 186 } &&
@@ -43,20 +42,52 @@ public sealed class DragonsongP1PureOfHeartMoguAi(float waitingDistance = 8f, Ve
         for (var wave = 0; wave < BrightwingWaves; wave++)
         {
             var w = wave;
-            var at = BrightwingAt(w);
-            ai.Move(at - 3.5f, () => Pair(w, BaitSpots), jitter: 0.1f, arrivalTime: staggerDrops ? at - 1.8f : at - 0.4f);
-            var sharedDrop = staggerDrops && w % 2 == 1;
-            var rescueRanged = w == 1 && fight is { Phase: "P4.5", SourceOwnsActions: true, SourceOwnsP1Support: true };
-            if (rescueRanged)
-            {
-                var clear = BaitSpots.Zip(DropSpots[w], (bait, drop) => Vector3.Lerp(bait, drop, .42f)).ToArray();
-                ai.Move(at + .2f, () => Pair(w, clear), jitter: 0f, precise: true);
-            }
-            ai.Move(at + (sharedDrop ? 3f : .2f), () => Pair(w, DropSpots[w]), jitter: .1f,
-                arrivalTime: rescueRanged ? null : at + (sharedDrop ? 5f : staggerDrops ? 3.5f : 5f));
+            var at = state.WingAt(w);
+            var bait = w % 2 == 0 ? Behind : InFront;
             var returnSpot = w == BrightwingWaves - 1 ? finalGatheringSpot ?? waiting : waiting;
-            ai.Move(at + 5.6f, () => Pair(w, [returnSpot, returnSpot]), arrivalTime: staggerDrops ? null : at + 7.5f);
+            var drop = Drop[w];
+            var release = world.Events.Elapsed + at;
+            var (first, second) = state.BaitPairs[w];
+            bool DroppingPrevious(PartyRole role) => w > 0 &&
+                (role == state.BaitPairs[w - 1].Item1 || role == state.BaitPairs[w - 1].Item2) &&
+                world.Party.Get(role)?.HasStatus(StatusId.Skyblind) == true;
+            var until = w + 1 < BrightwingWaves ? state.WingAt(w + 1) - 3.5f : at + 5.65f;
+            world.Teaching.Explain(at - 3.5f, until - at + 3.5f, $"光翼闪 · 第 {w + 1} 轮", "面向沙里贝尔，最近的两人分开诱导扇形，判定后叠放刻印。",
+                role =>
+                {
+                    if (DroppingPrevious(role)) return $"在{DropNames[w - 1]}叠放刻印，黄圈出现后回人群。";
+                    if (role != first && role != second) return "在牢狱内集合，给诱导组让出近身位置。";
+                    if (world.Events.Elapsed < release) return $"靠近沙里贝尔{(w % 2 == 0 ? "背后" : "正面")}，两人拉开诱导。";
+                    return $"去{DropNames[w]}叠放刻印，黄圈出现后回人群。";
+                },
+                role => DroppingPrevious(role) ? Drop[w - 1] : role != first && role != second ? waiting :
+                    world.Events.Elapsed >= release ? drop : bait[role == first ? 0 : 1]);
+            ai.Move(at - 3.5f, () => Pair(w, bait), jitter: 0, arrivalTime: at - 1.8f, precise: true);
+            ai.Move(at + .2f, () => Pair(w, [drop, drop]), jitter: 0, precise: true, casterArrivalTime: at + 4f);
+            bool ReadyToReturn(PartyRole role) => (role == first || role == second) &&
+                world.Party.Get(role)?.HasStatus(StatusId.Skyblind) == false;
+            ai.Move(at + 5.65f, () => ByRole(role => ReadyToReturn(role) ? returnSpot : null), jitter: 0, precise: true);
+            world.Events.Add(at + 5.65f, () =>
+            {
+                foreach (var role in new[] { first, second })
+                {
+                    if (world.Party.Get(role) is not { } member || member.FindStatus(StatusId.Skyblind) is not { } mark) continue;
+                    var life = member.LifeRevision;
+                    void WaitForDrop()
+                    {
+                        if (member.LifeRevision != life || !member.IsAlive() || !ReferenceEquals(world.Party.Get(role), member)) return;
+                        if (ReferenceEquals(member.FindStatus(StatusId.Skyblind), mark))
+                            world.Events.Add(Math.Clamp(mark.RemainingTime, .05f, .25f), WaitForDrop);
+                        else if (ReadyToReturn(role))
+                            ai.Move(0, () => AiMove.Single(role, new Vector2(returnSpot.X, returnSpot.Z)), jitter: 0, precise: true);
+                    }
+                    WaitForDrop();
+                }
+            });
         }
+        if (finalGatheringSpot is { } gather)
+            ai.Move(40.5f, () => ByRole(role => world.Party.Get(role)?.HasStatus(StatusId.Skyblind) == true ? null : gather),
+                jitter: .1f, casterArrivalTime: 44f);
     }
 
     private IAiMove Pair(int wave, Vector3[] spots)

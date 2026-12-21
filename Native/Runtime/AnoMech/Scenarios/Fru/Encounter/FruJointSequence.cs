@@ -237,7 +237,6 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     {
         if (concluded || afahPending || Tank(PartyRole.MainTank) is not { } target ||
             ActionActorSnapshot.Capture(usurper) is not { } ice || ActionActorSnapshot.Capture(oracle) is not { } dark) return;
-        world.Teaching.Explain(0, 6.5f, "无尽顿悟 · 八人分摊", "当前主坦承受分摊，全队集合。", role => world.Party.Get(role) == target ? "带分摊，回场中。" : "回场中与主坦分摊。", _ => Vector3.Zero);
         finalAfah = final;
         afahPending = true;
         int outstanding = 2;
@@ -256,10 +255,18 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         }
         CastAfahVisual(ice, 40249, ReleasedBar);
         CastAfahVisual(dark, 40304, ReleasedBar);
-        // The four-person stacks travel only a few yalms. A caster can finish a legal cast
-        // before regrouping if the remaining travel still fits the two original bars.
-        if (ai != null) new FruPositioning(world).Move(_ => Vector3.Zero,
-            arriveBy: world.Events.Elapsed + Math.Min(usurper.Casting.Total, oracle.Casting.Total));
+        // The second pair of bars starts at +156.45, just before the last 1+7
+        // snapshot at +156.70. Keep both groups apart through that snapshot.
+        float deadline = world.Events.Elapsed + Math.Min(usurper.Casting.Total, oracle.Casting.Total);
+        void Regroup()
+        {
+            if (!afahPending || concluded) return;
+            world.Teaching.Explain(0, 6.5f, "无尽顿悟 · 八人分摊", "当前主坦承受分摊，全队集合。",
+                role => world.Party.Get(role) == target ? "带分摊，回场中。" : "回场中与主坦分摊。", _ => Vector3.Zero);
+            if (ai != null) movement?.Move(_ => Vector3.Zero, arriveBy: deadline);
+        }
+        if (final) actors.At(.4f, Regroup);
+        else Regroup();
     }
 
     private void CastAfahVisual(ActionActorSnapshot original, uint id, Action onRelease)

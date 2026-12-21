@@ -12,6 +12,17 @@ internal sealed partial class FruPartyCombat
 {
     private SimEnemy? usurperOriginal;
 
+    internal static SimCharacter? HammerPatient(SimParty party, uint action, int plannedMs)
+    {
+        if ((action, plannedMs) is not ((137, 134536) or (37015, 138419))) return null;
+        var unchained = party.FilledSlots().Where(slot => slot.member.IsAlive() &&
+            !slot.member.HasStatus(FruConstants.StatusId.ChainsOfEverlastingLight) &&
+            !slot.member.HasStatus(FruConstants.StatusId.CurseOfEverlastingLight))
+            .OrderBy(slot => slot.role).ToArray();
+        if (unchained.Length != 2) return null;
+        return unchained[action == 137 ? 1 : 0].member;
+    }
+
     // The original temporarily leaves DamageTargets during mechanics. Read its live HP
     // even then, and release on the encounter's phase change before the next party tick.
     internal bool HoldUsurperBurst

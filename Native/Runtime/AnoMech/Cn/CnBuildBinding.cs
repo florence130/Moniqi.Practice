@@ -23,13 +23,17 @@ internal static class CnBuildBinding
         static bool Matches(string actual, string expected) => expected is { Length: 64 } &&
             string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase);
         if (Matches(dalamudHash, build.DalamudSha256) && Matches(ffcsHash, build.FfcsSha256)) return "blue";
-        if (build.Soil is { } soil && Matches(dalamudHash, soil.DalamudSha256) && Matches(ffcsHash, soil.FfcsSha256)) return "soil";
-        var knownFramework = Matches(dalamudHash, build.DalamudSha256) ||
-            build.Soil != null && Matches(dalamudHash, build.Soil.DalamudSha256);
+        var knownFramework = Matches(dalamudHash, build.DalamudSha256);
+        foreach (var soil in build.SoilBuilds)
+        {
+            if (!Matches(dalamudHash, soil.DalamudSha256)) continue;
+            if (Matches(ffcsHash, soil.FfcsSha256)) return "soil";
+            knownFramework = true;
+        }
         var mismatch = knownFramework ? "FFXIVClientStructs.dll 与当前卫月不配套" : "当前卫月的 Dalamud.dll 未通过文件校验";
         var target = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud").Version;
         var expected = build.Soil is { } orange && target?.ToString() == orange.DalamudVersion
-            ? $"橙月 {orange.Release}（Dalamud {target}，FFXIVClientStructs {orange.FfcsVersion}）"
+            ? $"橙月 {string.Join("、", build.SoilBuilds.Select(b => b.Release))}（Dalamud {target}，FFXIVClientStructs {orange.FfcsVersion}）"
             : $"蓝月（Dalamud {target}，FFXIVClientStructs {build.FfcsVersion}）";
         throw new InvalidOperationException($"{mismatch}。已加载 Dalamud {hostVersion}，FFXIVClientStructs {structsVersion}。此插件适配{expected}。请在帮手选择对应登录入口更新，重启游戏。");
     }

@@ -8,6 +8,25 @@ namespace AnoMech.Tests;
 public sealed class FruSupportWindowsTests
 {
     [Test]
+    public void ReturnUsesEachSeatsOwnRoleActionForTheFirstWingOnly()
+    {
+        var inputs = FruPartyProfile.Instance.Inputs(EdenPhase.Both).Where(r => r.Action is 7548 or 7559 &&
+            r.TimeMs is > 130000 and < 145000).ToArray();
+        Assert.That(inputs.Select(r => r.Seat), Is.EquivalentTo(Enum.GetValues<PartyRole>()));
+        foreach (var input in inputs)
+        {
+            Assert.That(input.TimeMs, Is.LessThan(84550 + 51800));
+            Assert.That(input.TimeMs + CombatRoleResistance.Duration * 1000, Is.InRange(84550 + 53700, 84550 + 58300));
+            var job = FruRecordedParty.JobFor(input.Seat);
+            Assert.That(FruPartyCombat.AcceptsAlternateRecording(input, job), Is.True);
+            Assert.That(FruPartyCombat.AcceptsAlternateRecording(input with { Target = 0 }, job), Is.False);
+            Assert.That(FruPartyCombat.AcceptsAlternateRecording(input with { Action = input.Action == 7548 ? 7559u : 7548u }, job), Is.False);
+            foreach (var alternate in CombatJobCatalog.Jobs.Where(j => j.Role == CombatJobCatalog.Find(job)!.Role))
+                Assert.That(FruPartyCombat.AcceptsAlternateRecording(input, alternate.JobId), Is.True, alternate.Key);
+        }
+    }
+
+    [Test]
     public void MedicaSurvivesSlideWithoutHoldingTheNextCast()
     {
         var plan = FruPartyProfile.Instance.Inputs(EdenPhase.Usurper);
@@ -68,7 +87,34 @@ public sealed class FruSupportWindowsTests
     }
 
     [Test]
-    public void DarkestDanceUsesExistingSwiftcastBetweenPartyShieldAndOffTankAdlo()
+    public void BlackHaloKeepsDarkMindThroughBothAutosAndSavesVigilForDarkestDance()
+    {
+        var tank = FruPartyProfile.Instance.Inputs(EdenPhase.Oracle).Where(r => r.Seat == PartyRole.MainTank).ToArray();
+        var shield = tank.Single(r => r.Action == 7393 && r.TimeMs is > 77000 and < 82500);
+        var mind = tank.Single(r => r.Action == 3634);
+        Assert.That((shield.Target, mind.Target), Is.EqualTo((-1, -1)));
+        Assert.That(mind.TimeMs, Is.InRange(79000, 81500));
+        Assert.That(mind.TimeMs + 10000, Is.GreaterThan(88570));
+        Assert.That(tank.Single(r => r.Action == 36927).TimeMs, Is.InRange(123000, 130000));
+        var recovery = FruPartyProfile.Instance.Inputs(EdenPhase.Oracle)
+            .Where(r => r.TimeMs is >= 83000 and < 85000 && r.Action is 3541 or 7434 or 3570);
+        Assert.That(recovery.Select(r => (r.Action, r.Target)), Is.EquivalentTo(new[] { (3541u, -1), (7434u, -2), (3570u, -2) }));
+    }
+
+    [Test]
+    public void ExpedientAfterRuinCoversSpiritTakerAndTheSoloDance()
+    {
+        var plan = FruPartyProfile.Instance.Inputs(EdenPhase.Oracle).Where(r => r.Seat == PartyRole.ShieldHealer).ToArray();
+        var expedient = plan.Single(r => r.Action == 25868);
+        var previous = plan.Last(r => r.TimeMs < expedient.TimeMs);
+        Assert.That(previous.Action, Is.EqualTo(17870));
+        Assert.That(expedient.TimeMs - previous.TimeMs, Is.GreaterThanOrEqualTo(600));
+        Assert.That(expedient.TimeMs + 120, Is.LessThan(112700));
+        Assert.That(expedient.TimeMs + 19800, Is.GreaterThan(131865));
+    }
+
+    [Test]
+    public void DarkestDanceUsesExistingSwiftcastBetweenPartyShieldAndMainTankAdlo()
     {
         var spells = FruPartyProfile.Instance.Inputs(EdenPhase.Oracle).Where(r => r.Seat == PartyRole.ShieldHealer).ToArray();
         var swift = spells.Single(r => r.Action == 7561 && r.TimeMs > 120000);
@@ -76,7 +122,10 @@ public sealed class FruSupportWindowsTests
         Assert.That(swift.TimeMs - previous.TimeMs, Is.GreaterThanOrEqualTo(40000));
         Assert.That(spells.Last(r => r.TimeMs < swift.TimeMs).Action, Is.EqualTo(37013));
         var adlo = spells.First(r => r.TimeMs > swift.TimeMs);
-        Assert.That((adlo.Action, adlo.Target, adlo.TimeMs), Is.EqualTo((185u, -2, 129769)));
+        Assert.That((adlo.Action, adlo.Target, adlo.TimeMs), Is.EqualTo((185u, -1, 129769)));
+        var inputs = FruPartyProfile.Instance.Inputs(EdenPhase.Oracle);
+        Assert.That(inputs.Where(r => r.TimeMs is >= 124800 and <= 130300 && r.Action is 7432 or 36927 or 25754 or 7382 or 7393)
+            .Select(r => (r.Action, r.Target)), Is.EquivalentTo(new[] { (7432u, -1), (36927u, -1), (25754u, -1), (7382u, -1), (7393u, -1) }));
         Assert.That(swift.TimeMs, Is.GreaterThan(127401 + 1850));
         Assert.That(swift.TimeMs + 750 + 1150, Is.LessThan(131865));
     }

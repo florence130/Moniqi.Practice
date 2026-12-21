@@ -14,6 +14,7 @@ public class DragonsongP45RescueScenarioTests
     public void RangedPairLeavesTheBrightwingBaitBeforeThePreviousPoolDetonates(PartyRole local)
     {
         var staged = false;
+        var previousDrop = Vector3.Zero;
         var run = ScenarioRun.Execute(typeof(DragonsongP45RescueScenario), 0, 2026, new()
         {
             PlayerRole = local,
@@ -22,13 +23,14 @@ public class DragonsongP45RescueScenarioTests
             StopAt = 30.5f,
             Probe = probe =>
             {
+                if (probe.Crossed(24.8f)) previousDrop = probe.Member(PartyRole.RegenHealer)!.Position;
                 if (!probe.Crossed(26.6f)) return;
-                var oldDrops = new[] { new Vector3(-18.05f, 0, 2.57f), new Vector3(-17.5f, 0, -3.75f) };
+                Assert.That(previousDrop.X, Is.LessThan(-15f));
                 foreach (var seat in new[] { PartyRole.PhysRangedDps, PartyRole.CasterDps })
                 {
                     var position = probe.Member(seat)!.Position;
-                    Assert.That(position.X, Is.LessThan(-12f));
-                    Assert.That(oldDrops.Min(drop => Vector3.Distance(drop, position)), Is.GreaterThan(4.1f));
+                    Assert.That(position.X, Is.GreaterThan(-10f));
+                    Assert.That(Vector3.Distance(previousDrop, position), Is.GreaterThan(4.1f));
                 }
                 staged = true;
             },

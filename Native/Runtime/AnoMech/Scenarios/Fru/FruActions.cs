@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
+using AnoMech.Core.SimObjects;
 using static AnoMech.Core.EnemyActions.Distribution;
 using static AnoMech.Core.EnemyActions.EnemyActionEffects;
 using static AnoMech.Core.EnemyActions.Severity;
@@ -464,6 +466,27 @@ public static class FruActions
         Cast = new() { AnimationLock = 1.4f, CastSecondsOverride = 0.2f },
     };
 
+    private sealed class HallowedWingDamage : IEnemyActionEffect
+    {
+        private static readonly Distribution Charge = WildCharge(front: 1, frontHit: TankBuster);
+        private static readonly IEnemyActionEffect Ranked = new DamageEffect(VulnSpec.None, Normal, Charge, DamageKind.Magic,
+            Encounter.FruEncounterNumbers.HallowedWingHit);
+        private static readonly IEnemyActionEffect Front = OnFront(4, Damage(VulnToMagic, split: Charge, kindOverride: DamageKind.Magic));
+        private static readonly IEnemyActionEffect Rear = OnBehindFront(4, Damage(kindOverride: DamageKind.Magic));
+
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
+        {
+            if (ctx.Numbers != null) Ranked.Apply(ctx, hits);
+            else
+            {
+                // Mechanic practice has no i735 HP, healing or mitigation model. Check
+                // the lead tank and the front-four exchange on the same ordered hits.
+                Front.Apply(ctx, hits);
+                Rear.Apply(ctx, hits);
+            }
+        }
+    }
+
     // The previous wing's magic vulnerability amplifies the next packet at snapshot.
     // The fragment receives its own independent packet from FruFragmentHits.
     public static readonly EnemyAction HallowedWingsKnockback = new(ActionId.HallowedWingsKnockback)
@@ -471,10 +494,9 @@ public static class FruActions
         Cast = new() { AnimationLock = 2.1f },
         Effects =
         [
-            new DamageEffect(VulnSpec.None, Normal, WildCharge(front: 1, frontHit: TankBuster), DamageKind.Magic,
-                Encounter.FruEncounterNumbers.HallowedWingHit),
+            new HallowedWingDamage(),
             OnFront(4, ApplyStatus(StatusId.MagicVulnerabilityUp, 6f, delayToEffectResult: true)),
-            Knockback(KnockbackId.HallowedWings, 1.36f)
+            Knockback(KnockbackId.HallowedWings, 1.36f, KnockbackResistance.Resistible)
         ],
         Timing = new() { DamageDelay = 1.8f },
     };

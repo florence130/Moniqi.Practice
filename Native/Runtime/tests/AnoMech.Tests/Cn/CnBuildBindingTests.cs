@@ -19,6 +19,25 @@ public sealed class CnBuildBindingTests
         Assert.That(CnBuildBinding.Validate("FFXIV_DX11.EXE", Build.ExecutableSha256, soil.FfcsSha256.ToLowerInvariant(), soil.DalamudSha256), Is.EqualTo("soil"));
     }
 
+    [Test]
+    public void AcceptsVerifiedSoilPatchesWithoutTrustingTheAssemblyVersionAlone()
+    {
+        var builds = Build.SoilBuilds.ToArray();
+        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-18-02").And.Contain("26-12-21-01"));
+        Assert.That(builds.Select(b => b.Release).Distinct().Count(), Is.EqualTo(builds.Length));
+        foreach (var build in builds)
+        {
+            var host = Version.Parse(build.DalamudVersion);
+            var structs = Version.Parse(build.FfcsVersion);
+            Assert.That(CnBuildBinding.Validate("ffxiv_dx11.exe", Build.ExecutableSha256,
+                build.FfcsSha256, build.DalamudSha256, host, structs), Is.EqualTo("soil"));
+            Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+                Build.ExecutableSha256, Build.FfcsSha256, build.DalamudSha256, host, structs));
+            Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+                Build.ExecutableSha256, build.FfcsSha256, new string('0', 64), host, structs));
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void RejectsMixedOrUnverifiedComponents(bool useSoil)

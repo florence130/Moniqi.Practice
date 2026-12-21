@@ -553,12 +553,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
 
     [TestCase("GNB", 16152u)]
     [TestCase("DRK", 3638u)]
-    public void AlternateMainTankGetsItsOwnInvulnerabilityForExecution(string job, uint expected)
+    public void AlternateMainTankGetsItsOwnInvulnerabilityForShieldBash(string job, uint expected)
     {
         StartP1Source(job, PartyRole.MainTank);
-        SetP6Clock(64);
-        Assert.That(DragonsongFight.P1BashTank(game.World), Is.EqualTo(PartyRole.OffTank));
-        var entry = P6Fight.PlannedP1Support(game.World, source, out _).Single(e => e.Step.Key == "p1-execution-invulnerability");
+        SetP6Clock(21);
+        Assert.That(DragonsongFight.P1BashTank(game.World), Is.EqualTo(PartyRole.MainTank));
+        var entry = P6Fight.PlannedP1Support(game.World, source, out _).Single(e => e.Step.Key == "p1-bash-holmgang");
         Assert.That(entry.Action, Is.EqualTo(expected));
         Assert.That(entry.Owner?.Actor, Is.SameAs(source));
     }
@@ -1291,13 +1291,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(P6Fight.P1ReferenceRecoveryRequired(game.World,source,bridge),Is.False);
     }
 
-    [TestCase("WAR", "HEAVY_SWING", 65f, 43u, 409)]
-    [TestCase("PLD", "FAST_BLADE", 21f, 30u, 82)]
+    [TestCase("WAR", "HEAVY_SWING", 21f, 43u, 409)]
+    [TestCase("PLD", "FAST_BLADE", 65f, 30u, 82)]
     public void P1PlannedTankInvulnerabilityUsesOriginalGcdCooldownAndActualIncomingHp(string job, string gcd, float time, uint action, int status)
     {
         var role = job == "WAR" ? PartyRole.MainTank : PartyRole.OffTank;
         StartP1Source(job, role);
-        Assert.That(DragonsongFight.P1ReferenceTankPair(game.World), Is.True);
         Assert.That(role, Is.EqualTo(time < 30f ? DragonsongFight.P1BashTank(game.World) : DragonsongFight.P1ExecutionTank(game.World)));
         owned.TryBind(boss, out var enemy);
         Assert.That(bridge.Press(gcd, "p1-tank-gcd", [enemy!], false, true), Is.True);

@@ -64,7 +64,8 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
         var firstCleaveAt = encounterWings && !second ? 15.52f : TowerHitAt(0);
         var secondCleaveAt = encounterWings && !second ? 19.26f : 19.4f;
         if (selectedAi is { } idx && idx < AiStrats.Count)
-            ((FruP5ParadiseRegainedAi)AiStrats[idx]).Run(state, world, lineShift, encounterWings, firstCleaveAt);
+            ((FruP5ParadiseRegainedAi)AiStrats[idx]).Run(state, world, lineShift,
+                encounterWings ? () => (firstCleaveTarget?.Actor as ISimPartyMember)?.Role : null, firstCleaveAt);
 
         world.Events.Add(0f, () => SpawnActors(existingBoss));
         world.Events.Add(1f, () => pandora?.SetTarget(DisplayTank, follow: false));

@@ -15,13 +15,10 @@ internal enum CrystallizeTimeAssignment { AeroWest, IceWest, Eruption, Ice, Dark
 
 public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeState>
 {
-    public string Name => "国服同色优先级 / 死亡轮回四四";
+    public string Name => "国服 · 17Y（Y 字击退、死亡轮回一七）";
     public string Group => "CN";
 
     private const float RunSpeed = 6f;
-    private const float ReferenceScale = 10f / 23.74f;
-    private const float SpreadClearance = 6f;
-    private const float FragmentClearance = 9f;
     private const float AeroKnockbackEndsAt = 27.45f;
     private const float StopCleansingAt = 41.1f;
     private const float ArrivalMargin = 0.25f;
@@ -30,13 +27,10 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
          PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
 
-    private static readonly Vector3[] SpreadCandidates = CreateSpreadCandidates();
-
     private FruP4CrystallizeTimeState state = null!;
     private SimWorld world = null!;
     private readonly Dictionary<PartyRole, CrystallizeTimeAssignment> assignments = new();
     private readonly Dictionary<PartyRole, CrystallizeTimeAssignment> puddleTargets = new();
-    private readonly Dictionary<PartyRole, Vector3> spreadSpots = new();
     private readonly HashSet<PartyRole> knockedByAero = [];
     private readonly HashSet<PartyRole> holdingClaw = [];
     private readonly HashSet<PartyRole> holdingFang = [];
@@ -54,13 +48,12 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         elapsed = 0f;
         teachingPuddle = null;
         puddleTargets.Clear();
-        spreadSpots.Clear();
         knockedByAero.Clear();
         holdingClaw.Clear();
         holdingFang.Clear();
         moveOrders.Clear();
         AssignSidesByPriority();
-        world.Teaching.Explain(DebuffsAt, 43f - DebuffsAt, "时间结晶", "红风、红冰、蓝火、蓝冰、蓝暗或蓝水。", role => assignments[role] switch
+        world.Teaching.Explain(DebuffsAt, StopCleansingAt - DebuffsAt, "时间结晶", "红风、红冰、蓝火、蓝冰、蓝暗或蓝水。", role => assignments[role] switch
         {
             CrystallizeTimeAssignment.AeroWest => "西侧红风，先击退再消爪。",
             CrystallizeTimeAssignment.AeroEast => "东侧红风，先击退再消爪。",
@@ -96,8 +89,32 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
             CrystallizeCorner.SE => POST_EXA_4_SE,
             _ => POST_EXA_4_SW,
         }, arriveBy: 40.5f));
-        world.Events.Add(StopCleansingAt, () => MoveEveryBot(RewindSpot, arriveBy: 42.5f));
-        world.Events.Add(45.9f, spreadSpots.Clear);
+        var resistFirst = encounterReturn && world.PrepareEnemyDamageAbsorption != null;
+        world.Teaching.Explain(StopCleansingAt, ReturnSavedAt - StopCleansingAt, "时间结晶 · Y 字回返",
+            $"以第二组地火起点{(state.North ? " A" : " C")}为 12 点。", role =>
+            (resistFirst ? "" : "纯机制练习没有职业防击退，整队向第一组地火侧平移。") + (role switch
+            {
+                PartyRole.MainTank => resistFirst ? "左前记录，开大减伤。" : "左前记录，领一轮圣翼。",
+                PartyRole.OffTank => resistFirst ? "右前记录，开大减伤。" : "右前记录，领一轮圣翼。",
+                _ => "人群在双坦后方中线记录回返。"
+            }));
+        world.Teaching.Explain(ReturnSavedAt, StunAt - ReturnSavedAt, "时间结晶 · 碎灵一击",
+            resistFirst ? "分散，碎灵一击后开防击退，挡第一下，吃第二下。" : "按相对方向分散，回返后吃两次击退。", role => role switch
+            {
+                PartyRole.MainTank => "沿左前方去场边。",
+                PartyRole.OffTank => "沿右前方去场边。",
+                PartyRole.PhysRangedDps => "去左上。",
+                PartyRole.CasterDps => "去右上。",
+                PartyRole.RegenHealer => "去正左。",
+                PartyRole.ShieldHealer => "去正右。",
+                PartyRole.MeleeDpsA => "去左下。",
+                _ => "去右下。"
+            });
+        world.Teaching.Explain(StunEndsAt, 11.5f, "死亡轮回 · 一七分摊", "回中后再分组，四次判定结束再集合。", role =>
+            role != PartyRole.MainTank ? "去东侧与 ST 七人分摊。" :
+                resistFirst ? "MT 去西侧单吃，提前安排减伤。" : "MT 去西侧单吃，和东组保持距离。");
+        world.Events.Add(StopCleansingAt, () => MoveEveryBot(role => RewindSpot(role, resistFirst), arriveBy: 42.5f));
+        world.Events.Add(ReturnSavedAt + .05f, () => MoveEveryBot(SpiritTakerSpread, arriveBy: 48.5f));
         if (encounterReturn)
         {
             // Return as Stun ends. On 6MaK/6 the tanks and melee are already in range at +148.367 to +148.990.
@@ -119,7 +136,6 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
         if (world.Teaching.Enabled && teachingPuddle is { } source && state.DragonPuddles.TryGetValue(RoleOf(source), out var puddle))
             world.Teaching.Point(world.Party.PlayerRole, puddle);
         ChasePuddles();
-        if (elapsed is >= 45.9f and < 48.5f) SpreadAwayFromPlayerForSpiritTaker();
     }
 
     private void AssignSidesByPriority()
@@ -254,46 +270,31 @@ public sealed class FruP4CrystallizeTimeAi : IScenarioAi<FruP4CrystallizeTimeSta
                 bot.MoveTo(puddle, RunSpeed);
     }
 
-    private Vector3 RewindSpot(PartyRole role)
+    private Vector3 Relative(float right, float forward) => new Vector3(right, 0, -forward) * (state.North ? 1 : -1);
+
+    private Vector3 RewindSpot(PartyRole role, bool resistFirst)
     {
-        var groupOne = role is PartyRole.MainTank or PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps;
-        var tank = role.IsTank();
-        var leadEast = state.Corner is CrystallizeCorner.NW or CrystallizeCorner.SE ? groupOne : !groupOne;
-        var front = tank ? 22.7f : 20.5f;
-        var back = tank ? 18.2f : 15.4f;
-        var north = (state.North ? 1 : -1) * (leadEast ? back : front);
-        var east = (state.East ? 1 : -1) * (leadEast ? front : back);
-        return new Vector3(east * ReferenceScale, 0, -north * ReferenceScale);
+        var side = (int)role % 2 == 0 ? -1 : 1;
+        var first = state.East == state.North ? 1 : -1;
+        var nearFirst = side == first;
+        if (resistFirst)
+            return Relative(side * (role.IsTank() ? 6 : .3f), (role.IsTank() ? 8.5f : 3.5f) + (nearFirst ? -.25f : .25f));
+
+        if (role.IsTank()) return nearFirst ? Relative(first * 11.5f, 5.8f) : Relative(first * 7.5f, 13.5f);
+        return Relative(first * 8.5f + side * .3f, nearFirst ? 7.85f : 9.15f);
     }
 
-    private static Vector3 AkhMornSpot(PartyRole role) => Encounter.FruPositioning.AkhMornLightParty(role);
-
-    private static Vector3[] CreateSpreadCandidates()
+    private Vector3 SpiritTakerSpread(PartyRole role)
     {
-        var spots = new List<Vector3>();
-        for (var x = -18; x <= 18; x += 6)
-            for (var z = -18; z <= 18; z += 6)
-            {
-                var spot = new Vector3(x, 0, z);
-                if (spot.Length() <= 18.5f && Vector3.Distance(spot, FragmentPosition) >= FragmentClearance) spots.Add(spot);
-            }
-        return spots.ToArray();
-    }
-
-    private void SpreadAwayFromPlayerForSpiritTaker()
-    {
-        var player = world.Party.Player;
-        foreach (var bot in Bots().OrderBy(b => ((ISimPartyMember)b).Role))
+        var side = (int)role % 2 == 0 ? -1 : 1;
+        return role switch
         {
-            var role = ((ISimPartyMember)bot).Role;
-            bool Clear(Vector3 spot) =>
-                (!player.IsAlive() || world.Party.IsBotDriven(player!) || Vector3.Distance(spot, player!.Position) >= SpreadClearance)
-                && spreadSpots.All(s => s.Key == role || Vector3.Distance(spot, s.Value) >= SpreadClearance);
-            if (spreadSpots.TryGetValue(role, out var current) && Clear(current)) continue;
-            var spot = SpreadCandidates.Where(Clear).OrderBy(c => Vector3.DistanceSquared(bot.Position, c)).Cast<Vector3?>().FirstOrDefault();
-            if (spot is not { } chosen) continue;
-            spreadSpots[role] = chosen;
-            bot.MoveTo(chosen, RunSpeed);
-        }
+            PartyRole.MainTank or PartyRole.OffTank => Relative(side * 9.5f, 15.6f),
+            PartyRole.PhysRangedDps or PartyRole.CasterDps => Relative(side * 11.5f, 8),
+            PartyRole.RegenHealer or PartyRole.ShieldHealer => Relative(side * 5.6f, 2),
+            _ => Relative(side * 7.5f, -5),
+        };
     }
+
+    private static Vector3 AkhMornSpot(PartyRole role) => new(role == PartyRole.MainTank ? -4.6f : 4.6f, 0, 0);
 }

@@ -33,7 +33,6 @@ public sealed class DragonsongP1PureOfHeartScenario : DragonsongPureOfHeartScena
         Effects = [new ShockwaveHitEffect()],
         Timing = new() { DamageDelay = .403f },
     };
-    protected override float WingAt(int wave) => 19.458f + wave * 5.032f;
     protected override EnemyAction PureOfHeartAction => Actions.PureOfHeart with
     {
         Timing = new() { DamageDelay = .922f },

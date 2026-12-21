@@ -68,7 +68,10 @@ namespace Moniqi.Desktop
             using (var f = File.OpenRead(file)) using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(f)).Replace("-", "");
         }
         static bool Matches(string file, string hash) => File.Exists(file) && string.Equals(Hash(file), hash, StringComparison.OrdinalIgnoreCase);
-        internal async Task Install(string game, string url, bool looks, IProgress<string> progress)
+        internal Task Install(string game, string url, bool looks, IProgress<string> progress) =>
+            InstallForTarget(game, url, progress, null);
+
+        private async Task InstallForTarget(string game, string url, IProgress<string> progress, SoilTarget soilTarget)
         {
             var version = ReadGameVersion(game);
             if (release.IsLegacy || IsSoil != release.IsSoilPackage || !release.AcceptsGame(version, Hash(game)))
@@ -83,7 +86,7 @@ namespace Moniqi.Desktop
                 {
                     // Validate the game layout and existing settings before staging any files.
                     ConfigureSoil(profile, game, false);
-                    await EnsureSoilComponents(progress).ConfigureAwait(false);
+                    await EnsureSoilComponents(progress, soilTarget).ConfigureAwait(false);
                 }
                 else await EnsureBlueComponents(progress).ConfigureAwait(false);
                 await InstallPlugin(url, progress);
@@ -108,10 +111,16 @@ namespace Moniqi.Desktop
             await EnsureDotNetRuntime(progress, requirePortable: false);
             await EnsureLauncher(progress);
         }
-        private static string Child(string root,string name)
+        private static string Child(string root, string name)
         {
-            var path=Path.GetFullPath(Path.Combine(root,name));
-            if (Path.IsPathRooted(name) || name.Contains(":") || !path.StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("发布包文件路径无效。");
+            if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(name) || Path.IsPathRooted(name) || name.Contains(":"))
+                throw new InvalidDataException("发布包文件路径无效。");
+            // AppDomain.BaseDirectory already ends in a separator. Keep exactly one at the directory boundary.
+            var fullRoot = Path.GetFullPath(root);
+            var prefix = fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var path = Path.GetFullPath(Path.Combine(fullRoot, name));
+            if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("发布包文件路径无效。");
             return path;
         }
         internal const string LoginArgument = "--practice-login";

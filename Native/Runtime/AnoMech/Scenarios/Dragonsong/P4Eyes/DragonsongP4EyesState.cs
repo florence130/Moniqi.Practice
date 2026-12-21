@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using AnoMech.Core.Game.Party;
 
 namespace AnoMech.Scenarios.Dragonsong.P4Eyes;
@@ -33,6 +34,7 @@ public sealed class DragonsongP4EyesState
     public static readonly float[] YellowOrbX = [-17f, 17f];
     public static readonly (float X, float Z)[] BlueOrbs = [(-10f, -7f), (10f, -7f), (-10f, 7f), (10f, 7f)];
 
+    internal HashSet<float> PoppedYellowOrbs { get; } = [];
     internal HashSet<(float X, float Z)> PoppedBlueOrbs { get; } = [];
 
     public IReadOnlySet<PartyRole> InitialRed { get; }
@@ -40,7 +42,7 @@ public sealed class DragonsongP4EyesState
     public IReadOnlyList<(int A, int B)> DivePicks { get; }
 
     // Filled as the fight runs: the two dived on each wave.
-    public List<PartyRole>[] Dived { get; } = [[], [], [], []];
+    internal List<(PartyRole Role, Vector3 Position)>[] Dived { get; } = [[], [], [], []];
 
     public DragonsongP4EyesState(Rng rng, DragonsongP4EyesStateOverrides? overrides = null,
         Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)

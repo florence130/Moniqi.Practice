@@ -21,6 +21,7 @@ internal sealed class CnClientRelease
     internal sealed class SoilBuild
     {
         [DataMember(IsRequired = true)] public string Release { get; private set; } = string.Empty;
+        [DataMember] public long ArchiveAssetId { get; private set; }
         [DataMember(IsRequired = true)] public string DalamudVersion { get; private set; } = string.Empty;
         [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
         [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
@@ -30,6 +31,22 @@ internal sealed class CnClientRelease
     }
 
     [DataMember] public SoilBuild? Soil { get; private set; }
+    [DataMember] public SoilBuild[]? CompatibleSoil { get; private set; }
+
+    // A plugin may run against multiple verified builds of the same host ABI.
+    // Keep the complete file pairs together even when their version strings match.
+    internal System.Collections.Generic.IEnumerable<SoilBuild> SoilBuilds
+    {
+        get
+        {
+            if (Soil == null) yield break;
+            yield return Soil;
+            if (CompatibleSoil == null) yield break;
+            foreach (var build in CompatibleSoil)
+                if (build.DalamudVersion == Soil.DalamudVersion && build.FfcsVersion == Soil.FfcsVersion)
+                    yield return build;
+        }
+    }
 
     [DataContract]
     internal sealed class KeepaliveProfile

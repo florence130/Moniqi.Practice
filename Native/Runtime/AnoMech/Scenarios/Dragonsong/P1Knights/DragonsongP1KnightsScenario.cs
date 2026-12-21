@@ -171,8 +171,8 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
     {
         charibert = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerCharibert, NameId: BNpcNameId.SerCharibert, Level: Level,
             EnemyList: EnemyListMode.Never, Placement: new Placement(new Vector3(0, 0, -24), 0f)));
-        adelphel?.SetTarget(world.Party.Get(PartyRole.MainTank), follow: false);
-        grinnaux?.SetTarget(world.Party.Get(PartyRole.OffTank), follow: false);
+        adelphel?.SetTarget(world.Party.Get(DragonsongFight.P1ExecutionTank(world)), follow: false);
+        grinnaux?.SetTarget(world.Party.Get(DragonsongFight.P1BashTank(world)), follow: false);
         // Heavensflame needs one per player plus one per chain end.
         helpers.Spawn(world, 16);
     }
@@ -216,24 +216,31 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
     internal static int CountAxeSwings(float now, float remaining)
         => AxeSwings.Count(at => at > now && at <= now + remaining);
 
+    internal float NextAxeImpactIn(float now)
+    {
+        if (!LiveAxe) return float.PositiveInfinity;
+        foreach (var at in AxeSwings)
+        {
+            var remaining = at + Actions.GrinnauxAttack.Timing.DamageDelay - now;
+            if (remaining > 0) return remaining;
+        }
+        return float.PositiveInfinity;
+    }
+
     private void ScheduleAutoAttacks()
     {
         float[] sword = [4.01f, 11.05f, 14.08f, 30.43f, 33.46f, 36.49f, 78.06f, 81.09f, 84.12f, 88.17f, 96.14f, 103.18f, 106.21f, 115.21f];
         foreach (var at in sword)
-            world.Events.Add(at, () => AutoAttack(adelphel, SwordTank(at), Actions.AdelphelAttack));
+            world.Events.Add(at, () => AutoAttack(adelphel, DragonsongFight.P1ExecutionTank(world), Actions.AdelphelAttack));
         foreach (var at in AxeSwings)
-            world.Events.Add(at, () => AutoAttack(grinnaux, AxeTank(at), Actions.GrinnauxAttack));
+            world.Events.Add(at, () => AutoAttack(grinnaux, DragonsongFight.P1BashTank(world), Actions.GrinnauxAttack));
     }
-
-    private PartyRole SwordTank(float at) => at < 38f ? PartyRole.MainTank : DragonsongFight.P1ExecutionTank(world);
-    private PartyRole AxeTank(float at) => at < 71f ? PartyRole.OffTank : DragonsongFight.P1BashTank(world);
 
     internal SimCharacter? Holder(SimEnemy knight)
     {
-        if (StartedAt is not { } start) return null;
-        var elapsed = world.Events.Elapsed - start;
-        if (knight == adelphel) return world.Party.Get(SwordTank(elapsed));
-        if (knight == grinnaux) return world.Party.Get(AxeTank(elapsed));
+        if (StartedAt == null) return null;
+        if (knight == adelphel) return world.Party.Get(DragonsongFight.P1ExecutionTank(world));
+        if (knight == grinnaux) return world.Party.Get(DragonsongFight.P1BashTank(world));
         return null;
     }
 
@@ -354,6 +361,7 @@ public sealed partial class DragonsongP1KnightsScenario : IScenario
         adelphel.SetPosition(new Placement(wall, MathF.Atan2(-wall.X, -wall.Z)));
         adelphel.PlayActionTimeline(7747);
         adelphel.SetTargetable(true);
+        state.AdelphelAtWall = adelphel.IsAlive() && adelphel.Targetable;
     }
 
     // Charges Adelphel -> first end -> its opposite -> Adelphel's opposite -> Adelphel; a sphere

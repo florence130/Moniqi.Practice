@@ -255,9 +255,11 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
                 actors.At(bindAt, () => { if (recipient.IsCurrent) caster.Cast(Fetters, target); });
                 actors.At(bindAt + 2.05f, () => { if (recipient.IsCurrent) caster.Cast(fire ? 40138u : 40141u, target); });
                 actors.At(13.06f, () => { if (recipient.IsCurrent) ResolveFallOfFaith(target, fire); });
-                if (index < 2) movement?.Move(role => FruPositioning.FallBait(index), role => world.Party.Get(role) == target);
-                if (index == 3) movement?.Fall(marked, 0, fireColors[0]);
-                if (index + 1 < marked.Length) actors.At(13.9f, () => movement?.Fall(marked, index + 1, fireColors[index + 1]));
+                if (index == 3) movement?.Fall(marked, fireColors);
+                else movement?.RevealFallLine(marked, fireColors, index);
+                // Each half exchanges its two holders after the first fetters wear off.
+                if (index < 2 && marked.Length == 4)
+                    actors.At(13.9f, () => movement?.Fall(marked, fireColors, index));
             });
         }
     }

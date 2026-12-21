@@ -1256,13 +1256,19 @@ internal sealed partial class FruPartyCombat : CombatParty100
         phase == EdenPhase.Oracle && elapsedMs is >= 123800 and < 129000 && hp > 0 && hp + (ulong)shield < maximum * .75;
 
     private bool AcceptsEquippedRecording(FruPartyProfile.Input input, uint job) =>
-        AcceptsAlternateRecording(movedRotations ? input with { Seat = Rotation(input.Seat) } : input, job);
+        AcceptsAlternateRecording(movedRotations && input.Action is not (7548 or 7559)
+            ? input with { Seat = Rotation(input.Seat) } : input, job);
 
     internal static bool AcceptsAlternateRecording(FruPartyProfile.Input input, uint job)
     {
         if (input.MedicineItem != 0)
             return input.Action == 0 && CombatGear100.TryStats(FruRecordedParty.JobFor(input.Seat), out var recorded) &&
                 input.MedicineItem == recorded.MedicineItem;
+        // RoutePlan already moved self targets to their actual seats. Check the equipped
+        // job's own role action there, before applying the recording's job-specific filters.
+        if (input.Action is 7548 or 7559)
+            return input.Target == -(int)input.Seat - 1 && CombatJobCatalog.Find(job) is { } equipped &&
+                CombatRoleResistance.For(equipped.Key, 100)?.ActionId == input.Action;
         return input.Seat switch
         {
             PartyRole.PhysRangedDps when job is 23 or 31 => input.Action is 16012 or 7541,
@@ -1327,7 +1333,9 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         if (!FruRecordedParty.Matches(Rotation(input.Seat), member.Proxy?.ClassJob))
         {
-            if (!UsesAlternateRotation(member) || !AcceptsEquippedRecording(input, member.Proxy!.ClassJob)) return false;
+            // A steered DRG has its own attack loop but shares the same self-targeted role action.
+            if (input.Action is not (7548 or 7559) && !UsesAlternateRotation(member)) return false;
+            if (member.Proxy is not { Level: 100 } equipped || !AcceptsEquippedRecording(input, equipped.ClassJob)) return false;
             if (IsRoleDebuff(input) &&
                 Model(member) is { Faulted: false } altMitigationModel)
             {
@@ -1785,6 +1793,8 @@ internal sealed partial class FruPartyCombat : CombatParty100
             npc is SimPlayer && input.Target > 0 && row.IsSelfCenteredCircle && !row.CanTargetHostile && !row.CanTargetParty && !row.CanTargetAlly;
         var target = ground.HasValue || selfPulse ? npc : input.Target < 0 ? world.Party.Get(-input.Target - 1) : input.Target == 0 && row.CanTargetSelf ? npc :
             assignedLight ?? encounter.DamageTargets.Where(e => e.BNpcBaseId == input.Target).OrderBy(e => Vector3.DistanceSquared(npc.Position, e.Position)).FirstOrDefault();
+        if (phase == EdenPhase.Usurper && HammerPatient(world.Party, input.Action, input.TimeMs) is { } hammer)
+            target = hammer;
         if (target == null && encounter.CountdownTarget is { } opening && input.Target == opening.BNpcBaseId &&
             encounter.CanPrecast(npc, opening, input.Action, action.CastSeconds)) target = opening;
         // The helper resolves the eight-player hit using the original Usurper's outgoing debuffs.

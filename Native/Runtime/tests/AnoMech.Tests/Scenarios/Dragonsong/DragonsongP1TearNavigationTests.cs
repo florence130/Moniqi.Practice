@@ -299,8 +299,7 @@ public sealed class DragonsongP1TearNavigationTests
         Assert.That(f.Game.World.Obstacles.All, Has.Count.EqualTo(8));
         foreach (var (role, actor) in f.Game.World.Party.FilledSlots())
         {
-            // This fixture uses WAR MT for Execution and PLD OT for Shield Bash.
-            var bearing = f.MechanicState.SafeDiagonal + (role == PartyRole.MainTank ? 180f : 0f);
+            var bearing = f.MechanicState.AdelphelBearing + 135f;
             var radius = role == PartyRole.CasterDps ? 2f : 1f;
             var expected = Xz(Bearing(bearing, radius));
             Assert.That(Xz(actor.Position).Length(), Is.EqualTo(radius).Within(.15f), $"{role}: reach the assigned lean before Faith Unmoving.");

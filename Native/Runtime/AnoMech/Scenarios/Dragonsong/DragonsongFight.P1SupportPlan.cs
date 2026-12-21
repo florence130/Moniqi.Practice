@@ -51,11 +51,11 @@ public sealed partial class DragonsongFight
     internal static readonly float[] P1SupportSnapshots = [9.85f, 23.31f, 26.35f, 28f, 28.6f, 44.87f, 51.95f, 60.64f, 68.84f, 88.62f, 101.89f, 121.97f];
     internal static IReadOnlyList<P1SupportStep> P1SupportSteps { get; } = new P1SupportStep[]
     {
-        // TH9 fight 12: the Grinnaux holder used Rampart at 1.516, Camouflage at 2.496 and
-        // Heart of Corundum at 11.911. The Adelphel holder used Rampart at 6.067.
+        // MT takes Grinnaux's three early swings. A WAR can use Bloodwhetting before
+        // the first swing and recover its 25s recast before the end of Bladedance.
         new("p1-opening-ot-rampart",19,7531,PartyRole.OffTank,.75f,2.2f),
         new("p1-opening-ot-bulwark",19,22,PartyRole.OffTank,1.9f,6.5f),
-        new("p1-opening-mt-rampart",21,7531,PartyRole.MainTank,5,7.1f),
+        new("p1-opening-mt-rampart",21,7531,PartyRole.MainTank,.75f,2.2f),
         new("p1-opening-ot-sheltron",19,25746,PartyRole.OffTank,10.6f,13.1f),
         // The second melee can Feint Adelphel on the first Holy. The other melee retains Feint for Grinnaux.
         new("p1-holy1-second-melee-feint",0,7549,PartyRole.MeleeDpsB,6.15f,9f,BossBase:P1Adelphel,ExactRole:true),
@@ -183,72 +183,46 @@ public sealed partial class DragonsongFight
         for(var i=0;i<p1SupportEntries.Count;i++)
             if(p1SupportEntries[i] is {State:P1SupportState.Planned,SubmittedAt:null} entry)p1SupportEntries[i]=AssignP1(world,entry.Step);
     }
-    // TH9 fight 12 keeps the same knight on each tank for the entire phase. The axe holder
-    // immunes the Bash and Bladedance, and the sword holder takes Execution and Benediction.
-    internal static bool P1ReferenceTankPair(SimWorld world) => Of(world) is
-        { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true } &&
-        world.Party.Get(PartyRole.MainTank) is { } sword && P1Job(sword) is 21 or 32 or 37 &&
-        world.Party.Get(PartyRole.OffTank) is { } axe && P1Job(axe) == 19;
-
-    internal static PartyRole P1ExecutionTank(SimWorld world) => P1ReferenceTankPair(world) ? PartyRole.MainTank : PartyRole.OffTank;
-    internal static PartyRole P1BashTank(SimWorld world) => P1ReferenceTankPair(world) ? PartyRole.OffTank : PartyRole.MainTank;
+    internal static PartyRole P1ExecutionTank(SimWorld world) => PartyRole.OffTank;
+    internal static PartyRole P1BashTank(SimWorld world) => PartyRole.MainTank;
 
     internal static IEnumerable<P1SupportStep> P1PartySteps(SimWorld world)
     {
-        var executionRole = P1ExecutionTank(world);
+        var mainJob = world.Party.Get(PartyRole.MainTank) is { } mt ? P1Job(mt) : 0;
+        var offJob = world.Party.Get(PartyRole.OffTank) is { } st ? P1Job(st) : 0;
         var steps = P1SupportSteps.Select(step => step.Key switch
         {
-            "p1-post-execution-dignity" => step with { RecipientRole = executionRole },
-            "p1-ref-benediction" => step with { RecipientRole = executionRole, Until = 75.5f, Recovery = true },
+            "p1-post-execution-dignity" => step with { RecipientRole = P1ExecutionTank(world) },
+            "p1-ref-benediction" => step with { RecipientRole = P1ExecutionTank(world), Until = 75.5f, Recovery = true },
+            "p1-blaze-shake" or "p1-late-knights-holy4-shake" when mainJob != 21 =>
+                step with { Job = 0, Action = 0, Move = Move.TankParty, ExactRole = true },
+            "p1-holy1-veil" when offJob != 19 => step with { Job = 0, Action = 0, Move = Move.TankParty, ExactRole = true },
+            "p1-execution-hallowed" when offJob != 19 =>
+                step with { Job = 0, Action = 0, Move = Move.Invulnerability, ExactRole = true, From = 63.2f, Until = 66.5f },
+            "p1-bash-holmgang" or "p1-execution-hallowed" => step with { Job = 0, Action = 0, Move = Move.Invulnerability, ExactRole = true },
+            "p1-opening-ot-bulwark" when offJob != 19 =>
+                step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true, From = 15f, Until = 18f },
+            "p1-opening-ot-sheltron" => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true, From = 23.5f, Until = 26.5f },
+            "p1-after-flame-sheltron" => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
+            "p1-late-autos-sentinel" when offJob != 19 =>
+                step with { Job = 0, Action = 0, Move = offJob == 21 ? Move.ThrillOfBattle : Move.SecondaryDefense, ExactRole = true },
+            "p1-late-autos-sentinel" => step with { From = 74.75f },
+            "p1-after-flame-rampart" when mainJob == 19 =>
+                step with { Role = PartyRole.MainTank, ExactRole = true, From = 95f, Until = 102f },
+            "p1-after-flame-rampart" when offJob == 19 => step with { From = 90.75f, Until = 93.5f },
+            "p1-opening-ot-rampart" or "p1-opening-mt-rampart" or "p1-final-holy-rampart" => step with { Job = 0, Action = 7531, ExactRole = true },
+            "p1-bash-bloodwhetting" or "p1-holy2-bloodwhetting" or "p1-late-autos-bloodwhetting" or "p1-final-autos-bloodwhetting" =>
+                step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
+            "p1-late-autos-vengeance" => step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true },
             _ => step,
         });
-        if (executionRole == PartyRole.OffTank)
-            return steps.Select(step => step.Key switch
-            {
-                "p1-blaze-shake" or "p1-late-knights-holy4-shake" when world.Party.Get(PartyRole.MainTank) is { } mt && P1Job(mt) != 21 =>
-                    step with { Job = 0, Action = 0, Move = Move.TankParty, ExactRole = true },
-                "p1-holy1-veil" when world.Party.Get(PartyRole.OffTank) is { } ot && P1Job(ot) != 19 =>
-                    step with { Job = 0, Action = 0, Move = Move.TankParty, ExactRole = true },
-                "p1-execution-hallowed" when world.Party.Get(PartyRole.OffTank) is { } executionTank && P1Job(executionTank) != 19 =>
-                    step with { Job = 0, Action = 0, Move = Move.Invulnerability, ExactRole = true, From = 63.2f, Until = 66.5f },
-                "p1-bash-holmgang" => step with { Job = 0, Action = 0, Move = Move.Invulnerability, ExactRole = true },
-                "p1-opening-ot-bulwark" when world.Party.Get(PartyRole.OffTank) is { } off && P1Job(off) != 19 =>
-                    step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true, From = 15f, Until = 18f },
-                "p1-opening-ot-sheltron" => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true, From = 23.5f, Until = 26.5f },
-                "p1-after-flame-sheltron" => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
-                "p1-late-autos-sentinel" when world.Party.Get(PartyRole.OffTank) is { } late && P1Job(late) != 19 =>
-                    step with { Job = 0, Action = 0, Move = P1Job(late) == 21 ? Move.ThrillOfBattle : Move.SecondaryDefense, ExactRole = true },
-                // With Paladin on the axe in the main seat, the opener is at 5–7 s.
-                // Its 90 s Rampart cannot reliably weave in the off-tank's 92–95 s slot.
-                "p1-after-flame-rampart" when world.Party.Get(PartyRole.MainTank) is { } axe && P1Job(axe) == 19 =>
-                    step with { Role = PartyRole.MainTank, ExactRole = true, From = 95f, Until = 102f },
-                "p1-opening-ot-rampart" or "p1-opening-mt-rampart" or "p1-final-holy-rampart" => step with { Job = 0, Action = 7531, ExactRole = true },
-                "p1-bash-bloodwhetting" or "p1-holy2-bloodwhetting" or "p1-late-autos-bloodwhetting" or "p1-final-autos-bloodwhetting" =>
-                    step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
-                "p1-late-autos-vengeance" => step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true },
-                _ => step,
-            });
-        var alternativeMainTank = P1Job(world.Party.Get(PartyRole.MainTank)!) != 21;
-        return steps.Select(step => step.Key switch
-        {
-            "p1-execution-hallowed" when alternativeMainTank => new("p1-execution-invulnerability",0,0,PartyRole.MainTank,63.2f,66.5f,Move.Invulnerability,ExactRole:true),
-            "p1-opening-mt-rampart" or "p1-final-holy-rampart" when alternativeMainTank => step with { Job = 0, Action = 7531, ExactRole = true },
-            "p1-blaze-shake" or "p1-late-knights-holy4-shake" when alternativeMainTank => step with { Job = 0, Action = 0, Move = Move.TankParty, ExactRole = true },
-            "p1-bash-bloodwhetting" or "p1-holy2-bloodwhetting" or "p1-late-autos-bloodwhetting" or "p1-final-autos-bloodwhetting" when alternativeMainTank => step with { Job = 0, Action = 0, Move = Move.Short, ExactRole = true },
-            "p1-late-autos-vengeance" when alternativeMainTank => step with { Job = 0, Action = 0, Move = Move.Major, ExactRole = true },
-            "p1-bash-holmgang" => new("p1-bash-hallowed",19,30,PartyRole.OffTank,20.5f,22.4f),
-            "p1-execution-hallowed" => new("p1-execution-holmgang",21,43,PartyRole.MainTank,63.2f,66.5f),
-            "p1-ref-excog" => step with { RecipientRole = PartyRole.OffTank },
-            // The axe swings at 77.6 and 92.8 can precede the delayed grants. Keep Sentinel
-            // through the 89.8 swing and let Rampart bridge its expiry on the original recast.
-            "p1-late-autos-sentinel" => step with { From = 74.75f },
-            "p1-after-flame-rampart" => step with { From = 90.75f, Until = 93.5f },
-            _ => step,
-        }).Concat([
+        if (mainJob == 21)
+            steps = steps.Append(new("p1-opening-mt-bloodwhetting",21,25751,PartyRole.MainTank,2.5f,3.9f,ExactRole:true));
+        return offJob != 19 ? steps : steps.Concat([
             new("p1-post-holy-sheltron",19,25746,PartyRole.OffTank,60.8f,63),
             new("p1-flame-sheltron",19,25746,PartyRole.OffTank,87.5f,90),
-            new("p1-final-axe-bulwark",19,22,PartyRole.OffTank,104f,109f),
-            new("p1-final-axe-sheltron",19,25746,PartyRole.OffTank,109.5f,113.5f),
+            new("p1-final-sword-bulwark",19,22,PartyRole.OffTank,104f,109f),
+            new("p1-final-sword-sheltron",19,25746,PartyRole.OffTank,109.5f,113.5f),
         ]);
     }
 

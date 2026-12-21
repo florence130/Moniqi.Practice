@@ -4,6 +4,7 @@
     [Parameter(Mandatory)][string]$Game,
     [Parameter(Mandatory)][string]$BlueProfile,
     [Parameter(Mandatory)][string]$SoilFrameworkArchive,
+    [string]$PreviousSoilFrameworkArchive,
     [Parameter(Mandatory)][string]$SoilLauncherFull,
     [Parameter(Mandatory)][string]$SoilLauncherPortable
 )
@@ -188,6 +189,26 @@ $configBeforeDiscovery = Get-FixtureHash $soilConfig
 $chosen = Invoke-LoginMember 'SelectSoilProfile' @($soil,$fallback)
 Assert-LoginCheck ($chosen -ceq $soil -and (Get-FixtureHash $soilConfig) -eq $configBeforeDiscovery) 'Select the existing v4 profile without rewriting it'
 $orange = New-LoginFixture $chosen 'Soil'
+$realFeed = '{"Assets":[{"Type":"Full","Version":"' + $launcherVersion + '","SHA256":"' + $fullHash + '"}]}'
+if ($PreviousSoilFrameworkArchive) {
+    $client = $assembly.GetType('AnoMech.Cn.CnClientRelease', $true).GetField('Current', $static).GetValue($null)
+    $prior = $client.CompatibleSoil[0]
+    Copy-VerifiedFixture $PreviousSoilFrameworkArchive $prior.ArchiveSha256
+    $priorHooks = Join-Path $soil ('addon\Hooks\' + $prior.Release)
+    [IO.Directory]::CreateDirectory($priorHooks) | Out-Null
+    Invoke-LoginMember 'ExtractVerifiedArchive' @($PreviousSoilFrameworkArchive,$priorHooks)
+    $priorList = [IO.File]::ReadAllBytes((Join-Path $priorHooks 'hashes.json'))
+    $priorTarget = Invoke-LoginMember 'ValidateSoilDistribution' @($prior.Release,$priorList,$realFeed)
+    $verifyHooks = $priorTarget.GetType().GetMethod('Ready', $instance)
+    Assert-LoginCheck ($verifyHooks.Invoke($priorTarget, @($priorHooks.psobject.BaseObject))) 'The previous official Soil distribution is still supported'
+    $priorHash = Get-FixtureHash (Join-Path $priorHooks 'Dalamud.dll')
+    Write-FixtureText (Join-Path $soil 'dalamudConfig.json') '{}'
+    $oldOnly = Join-Path $root 'previous hooks only'
+    $oldDir = [IO.Directory]::CreateDirectory((Join-Path $oldOnly ('addon\Hooks\' + $prior.Release))).FullName
+    Write-FixtureText (Join-Path $oldOnly 'dalamudConfig.json') '{}'
+    Copy-Item -LiteralPath (Join-Path $priorHooks 'Dalamud.dll') -Destination $oldDir
+    Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($oldOnly,$fallback)) -eq $oldOnly) 'Discover a previous verified Soil profile without launcher settings'
+}
 Write-FixtureText $feedPath '{not a usable feed'
 $start = Get-LoginDescription $orange
 Write-FixtureText $feedPath $feedText
@@ -196,7 +217,22 @@ $hooks = Join-Path $soil ('addon\Hooks\' + $contract.Release)
 Assert-LoginCheck ($start.FileName -eq $launcher -and $start.WorkingDirectory -eq (Split-Path $launcher) -and !$start.UseShellExecute) 'Soil launches its own verified portable executable'
 Assert-LoginCheck ($start.Arguments -ceq ('--roamingPath "' + $soil + '"') -and !(Test-Path -LiteralPath $fallback)) 'Soil receives only the selected existing profile'
 Assert-LoginCheck (!$start.EnvironmentVariables['DALAMUD_RUNTIME'] -and !$start.EnvironmentVariables['XL_NOAUTOUPDATE'] -and $start.EnvironmentVariables['DOTNET_ROOT_X64']) 'Soil receives no blue runner or runtime override'
-Assert-LoginCheck ((Invoke-LoginMember 'SoilFrameworkReady' @($hooks)) -and (Test-Path -LiteralPath (Join-Path $hooks 'Dalamud.Injector.exe'))) 'Full Soil hooks tree passes the upstream file list'
+$list = [IO.File]::ReadAllBytes((Join-Path $hooks 'hashes.json'))
+$target = Invoke-LoginMember 'ValidateSoilDistribution' @($contract.Release,$list,$realFeed)
+$verifyHooks = $target.GetType().GetMethod('Ready', $instance)
+Assert-LoginCheck ($verifyHooks.Invoke($target,@($hooks.psobject.BaseObject)) -and (Test-Path -LiteralPath (Join-Path $hooks 'Dalamud.Injector.exe'))) 'Full Soil hooks tree passes the upstream file list'
+if ($PreviousSoilFrameworkArchive) {
+    Assert-LoginCheck ((Get-FixtureHash (Join-Path $priorHooks 'Dalamud.dll')) -eq $priorHash -and
+        !$verifyHooks.Invoke($target,@($priorHooks.psobject.BaseObject)) -and !$verifyHooks.Invoke($priorTarget,@($hooks.psobject.BaseObject))) 'Login stages the current release beside the previous one and rejects swapped identities'
+    $displaced = Join-Path $root 'first verified framework'
+    Move-Item -LiteralPath $hooks -Destination $displaced
+    $scan = Invoke-LoginMember 'InspectUpdates' @($gameFile,'',$true,[Threading.CancellationToken]::None) $orange
+    Assert-LoginCheck ($scan.GetType().GetProperty('Status', $instance).GetValue($scan, $null).Contains($contract.Release) -and
+        !(Test-Path -LiteralPath $hooks)) 'A read-only scan identifies the required official Soil version when only its predecessor is present'
+    $updated = Invoke-LoginMember 'CheckAndUpdate' @($gameFile,'','',$false,[Progress[string]]::new(),$null) $orange
+    Assert-LoginCheck ($updated -and $verifyHooks.Invoke($target,@($hooks.psobject.BaseObject)) -and
+        (Get-FixtureHash (Join-Path $priorHooks 'Dalamud.dll')) -eq $priorHash) 'One click adds the current framework without deleting the previous release'
+}
 $hooksOnly = Join-Path $root 'hooks only'
 $hooksOnlyDir = [IO.Directory]::CreateDirectory((Join-Path $hooksOnly ('addon\Hooks\' + $contract.Release))).FullName
 Write-FixtureText (Join-Path $hooksOnly 'dalamudConfig.json') '{}'
@@ -244,21 +280,30 @@ Assert-LoginCheck ($startAgain.Arguments -ceq $start.Arguments -and (($state -jo
 
 $scan = Invoke-LoginMember 'InspectUpdates' @($gameFile,'',$true,[Threading.CancellationToken]::None) $orange
 Assert-LoginCheck (!$scan.GetType().GetProperty('NeedsSetup', $instance).GetValue($scan, $null)) 'Orange-only installation is reported ready without blue components'
-$realFeed = '{"Assets":[{"Type":"Full","Version":"' + $launcherVersion + '","SHA256":"' + $fullHash + '"}]}'
-$list = [IO.File]::ReadAllBytes((Join-Path $hooks 'hashes.json'))
-Invoke-LoginMember 'ValidateSoilDistribution' @($contract.Release,$list,$realFeed)
-foreach ($case in 'new-launcher','replaced-launcher','new-framework','replaced-framework','empty-feed') {
-    $version = if ($case -eq 'new-framework') { '99-01-02-03' } else { $contract.Release }
+$relabelled = Invoke-LoginMember 'ValidateSoilDistribution' @('99-01-02-03',$list,$realFeed)
+Assert-LoginCheck ($verifyHooks.Invoke($relabelled,@($hooks.psobject.BaseObject)) -and
+    $relabelled.GetType().GetMethod('DirectoryFor',$instance).Invoke($relabelled,@($soil.psobject.BaseObject)).EndsWith('99-01-02-03')) 'An identical verified distribution under a new label uses the official directory'
+foreach ($case in 'new-launcher','replaced-launcher','new-framework','replaced-framework','empty-feed','invalid-release','release-path') {
+    $version = switch ($case) {
+        'new-framework' { '99-01-02-03' }
+        'invalid-release' { '' }
+        'release-path' { '../26-12-21-01' }
+        default { $contract.Release }
+    }
     $feed = switch ($case) {
         'new-launcher' { $realFeed.Replace(']}', ',{"Type":"Full","Version":"99.0.0"}]}') }
         'replaced-launcher' { $realFeed.Replace($fullHash, ('1' * 64)) }
         'empty-feed' { '{}' }
         default { $realFeed }
     }
-    [byte[]]$bytes = if ($case -eq 'replaced-framework') { @(0,1,2) } else { $list }
+    [byte[]]$bytes = if ($case -in 'replaced-framework','new-framework') { @(0,1,2) } else { $list }
     $blocked = $false
     try { Invoke-LoginMember 'ValidateSoilDistribution' @($version,$bytes,$feed) }
-    catch { $blocked = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+    catch {
+        $reason = $_.Exception.GetBaseException()
+        $blocked = $reason -is [IO.InvalidDataException]
+        if ($case -eq 'new-framework') { $blocked = $blocked -and $reason.Message.Contains($version) -and $reason.Message.Contains('等待适配') }
+    }
     Assert-LoginCheck $blocked "Reject upstream drift ($case)"
 }
 $soilRelease.soilRelease = '99-01-01-01'
@@ -330,7 +375,7 @@ foreach ($fixture in $primary,$orange) {
     Assert-LoginCheck ($receipt.pluginBuildId -eq $expected.pluginBuildId -and $receipt.pluginHash -eq $expected.pluginHash -and
         $metadata.InstalledFromUrl -eq $expected.pluginRepository -and $repo.$repoKey.Url -contains $expected.pluginRepository -and
         $repo.$repoKey.Url -notcontains $other.pluginRepository -and $repo.$repoKey[0].IsEnabled) "Receipt, manifest and enabled repository agree for $($expected.pluginBuildId)"
-    Assert-LoginCheck (!(Invoke-LoginMember 'PracticeLoginFilesReady' @($other) $fixture)) 'Opposite-channel release cannot pass login preflight'
+    Assert-LoginCheck (!(Invoke-LoginMember 'PracticeLoginFilesReady' @($other,$target) $fixture)) 'Opposite-channel release cannot pass login preflight'
     Copy-Item -LiteralPath $otherReceipt -Destination $receiptFile -Force
     $scan = Invoke-LoginMember 'InspectUpdates' @($gameFile,'',$true,[Threading.CancellationToken]::None) $fixture
     Assert-LoginCheck ($scan.GetType().GetProperty('NeedsSetup', $instance).GetValue($scan, $null)) 'A misplaced receipt is detected during inspection'
@@ -359,7 +404,7 @@ Write-FixtureText $soilPlugin 'corrupt plugin fixture'
 Write-FixtureText $feedPath '{not a usable feed'
 $repaired = Get-LoginDescription $orange
 Write-FixtureText $feedPath $feedText
-Assert-LoginCheck ((Invoke-LoginMember 'SoilLauncherReady' @($repaired.FileName)) -and (Invoke-LoginMember 'SoilFrameworkReady' @($hooks)) -and (Get-FixtureHash $soilPlugin) -eq $soilRelease.files.'tataruhelper.dll') 'Verified portable ZIP, full framework archive and plugin repair damaged files'
+Assert-LoginCheck ((Invoke-LoginMember 'SoilLauncherReady' @($repaired.FileName)) -and $verifyHooks.Invoke($target,@($hooks.psobject.BaseObject)) -and (Get-FixtureHash $soilPlugin) -eq $soilRelease.files.'tataruhelper.dll') 'Verified portable ZIP, full framework archive and plugin repair damaged files'
 Assert-LoginCheck ($beforeBlue -eq (Get-FixtureHash $blueConfig) -and $rawConfig -ceq [IO.File]::ReadAllText($soilConfig)) 'Repair preserves both profiles'
 foreach ($key in 'Blue','Soil') {
     $kind = [Enum]::Parse($channelType,$key)

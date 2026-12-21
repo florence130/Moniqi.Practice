@@ -2,13 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
 public sealed partial class DragonsongFight
 {
-    private sealed record KnockbackObservation(uint Caster, uint Action, DamageEventContext Context, int Generation);
+    private sealed record KnockbackObservation(uint Caster, uint Action, DamageEventContext Context, int Generation,
+        Func<PartyRole, bool>? ShouldResist)
+    {
+        public bool Includes(PartyRole role) => ShouldResist?.Invoke(role) ?? true;
+    }
     private KnockbackObservation? knockbackObservation;
     private readonly HashSet<(SimEnemy Caster, long Revision, SimPartyNpc Bot)> resistanceRequests = [];
 
@@ -16,11 +21,11 @@ public sealed partial class DragonsongFight
     private const float ResistanceLead = 2f;
     private static float ResistanceBudget(uint actionId) => actionId == 7548 ? 1.1f : .4f;
 
-    internal static void WatchKnockback(SimWorld world, uint caster, uint action)
+    internal static void WatchKnockback(SimWorld world, uint caster, uint action, Func<PartyRole, bool>? shouldResist = null)
     {
         if (Of(world) is not { } fight) return;
         fight.ClearKnockbackObservation();
-        fight.knockbackObservation = new(caster, action, world.DamageContext, fight.PhaseGeneration);
+        fight.knockbackObservation = new(caster, action, world.DamageContext, fight.PhaseGeneration, shouldResist);
     }
 
     private void ClearKnockbackObservation()
@@ -37,6 +42,7 @@ public sealed partial class DragonsongFight
         key = default;
         if (!SourceOwnsActions || knockbackObservation is not { } watch || !ReferenceEquals(Of(world), this) ||
             world.DamageContext != watch.Context || PhaseGeneration != watch.Generation ||
+            world.Party.Player is not { } player || !watch.Includes(player.Role) ||
             Kit.For(job, Move.KnockbackResistance) is not { } action) return null;
         var budget = ResistanceBudget(action.ActionId);
         foreach (var caster in world.Children.OfType<SimEnemy>().Where(e => e.BNpcBaseId == watch.Caster && e.IsAlive()))
@@ -74,7 +80,7 @@ public sealed partial class DragonsongFight
             var objectId = caster.GameObjectId;
             foreach (var bot in world.Party.AllMembers().OfType<SimPartyNpc>())
             {
-                if (!bot.IsAlive() || Kit.For(bot.ClassJob, Move.KnockbackResistance) is not { } action) continue;
+                if (!bot.IsAlive() || !watch.Includes(bot.Role) || Kit.For(bot.ClassJob, Move.KnockbackResistance) is not { } action) continue;
                 var budget = ResistanceBudget(action.ActionId);
                 var key = (caster, revision, bot);
                 if (remaining < budget || !resistanceRequests.Add(key)) continue;
@@ -90,7 +96,7 @@ public sealed partial class DragonsongFight
                         caster.EntityId == entity && caster.GameObjectId == objectId && cast.Revision == revision &&
                         proxy.IsCasting && proxy.CastActionId == watch.Action && cast.ActionId == watch.Action &&
                         float.IsFinite(left) && left >= budget && left <= ResistanceLead &&
-                        bot.LifeRevision == botLife && bot.IsAlive() && world.Party.AllMembers().Contains(bot);
+                        bot.LifeRevision == botLife && bot.IsAlive() && watch.Includes(bot.Role) && world.Party.AllMembers().Contains(bot);
                     if (!valid) resistanceRequests.Remove(key);
                     return valid;
                 }

@@ -7,15 +7,16 @@ using System.Text.Json;
 
 // Run in separate processes so the two frameworks cannot share loaded assemblies.
 // Inputs are the isolated profiles created by verify-practice-logins.ps1.
-if (args.Length != 2 || args[0] is not ("blue" or "soil" or "soil-config"))
-    throw new ArgumentException("Expected blue, soil or soil-config followed by the login fixture directory.");
+if (args.Length is < 2 or > 3 || args[0] is not ("blue" or "soil" or "soil-config") ||
+    args.Length == 3 && (args[0] == "blue" || !System.Text.RegularExpressions.Regex.IsMatch(args[2], @"\A[0-9]{2}(-[0-9]{2}){3}\z")))
+    throw new ArgumentException("Expected blue, soil or soil-config, the login fixture directory and an optional Soil release.");
 var work = Path.GetFullPath(args[1]);
 if (!File.Exists(Path.Combine(work, "results.json"))) throw new InvalidDataException("Run the login checks first.");
 var soil = args[0] != "blue";
 var root = Path.Combine(work, soil ? "橙月 fixture" : "蓝月 fixture");
 using var receipt = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "moniqi-release.json")));
 string Field(string name) => receipt.RootElement.GetProperty(name).GetString() ?? throw new InvalidDataException(name);
-var host = soil ? Path.Combine(root, "addon", "Hooks", Field("soilRelease"))
+var host = soil ? Path.Combine(root, "addon", "Hooks", args.Length == 3 ? args[2] : Field("soilRelease"))
                 : Path.Combine(root, "moniqi-framework", Field("frameworkVersion"));
 var pluginPath = Path.Combine(root, "installedPlugins", "tataruhelper", Field("version"), "tataruhelper.dll");
 if (args[0] == "soil-config")
@@ -109,6 +110,19 @@ var context = (AssemblyLoadContext)loaderType.GetProperty("LoadContext")!.GetVal
 var plugin = (Assembly)loaderType.GetMethod("LoadDefaultAssembly")!.Invoke(loader, null)!;
 if (plugin.ManifestModule.ModuleVersionId != Guid.Parse(Field("pluginBuildId")))
     throw new InvalidDataException("Loaded the wrong plugin build.");
+var binding = plugin.GetType("AnoMech.Cn.CnBuildBinding", true)!;
+static string FileHash(string path)
+{
+    using var stream = File.OpenRead(path);
+    return Convert.ToHexString(SHA256.HashData(stream));
+}
+var structsPath = Path.Combine(host, "FFXIVClientStructs.dll");
+var version = framework.GetName().Version;
+var channel = binding.GetMethod("Validate", anyStatic)!.Invoke(null, ["ffxiv_dx11.exe", Field("gameHash"),
+    FileHash(structsPath), FileHash(frameworkPath), version, AssemblyName.GetAssemblyName(structsPath).Version]);
+if (!Equals(channel, args[0])) throw new InvalidDataException("The plugin rejected its host channel.");
+binding.GetMethod("ValidatePluginTarget", anyStatic)!.Invoke(null, [channel, version]);
+Console.WriteLine($"Verified plugin binding for {args[0]} {Path.GetFileName(host)}.");
 if (localType.GetMethod("FindPluginImpl", internalStatic)!.Invoke(null, [plugin]) is not Type entry)
     throw new InvalidDataException("The framework did not recognize a plugin entry point.");
 Console.WriteLine($"Discovered {entry.FullName} using the host's LocalPlugin configuration.");

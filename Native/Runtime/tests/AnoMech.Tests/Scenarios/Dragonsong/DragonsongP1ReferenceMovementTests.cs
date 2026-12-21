@@ -20,23 +20,34 @@ public sealed class DragonsongP1ReferenceMovementTests
     public void AssignedP1PositionsHoldOnlyActionsThatMoveTheUser(bool movesUser, float clock, bool held)
         => Assert.That(ClientCombatRuntime.HoldsP1Displacement(movesUser, clock), Is.EqualTo(held));
 
-    [Test]
-    public void P1OpeningTanksPullBothKnightsForMeleeAndKeepTheBashOffTheStack()
+    [TestCase(PartyRole.RegenHealer)] [TestCase(PartyRole.ShieldHealer)]
+    [TestCase(PartyRole.MeleeDpsA)] [TestCase(PartyRole.MeleeDpsB)]
+    [TestCase(PartyRole.PhysRangedDps)] [TestCase(PartyRole.CasterDps)]
+    public void P1OpeningTanksPullBothKnightsForMeleeAndKeepTheBashOffTheStack(PartyRole firstHolder)
     {
-        using var f = new Fixture();
+        using var f = new Fixture(firstHolder: firstHolder);
         f.AdvanceTo(10);
         var knights = f.Game.World.Children.OfType<SimEnemy>()
             .Where(e => e.BNpcBaseId is BNpcBaseId.SerAdelphel or BNpcBaseId.SerGrinnaux).ToArray();
         Assert.That(knights, Has.Length.EqualTo(2));
         Assert.That(Vector3.Distance(knights[0].Position, knights[1].Position), Is.LessThan(4));
+        var encounter = (DragonsongP1KnightsScenario)f.Run.Current;
+        Assert.That(encounter.Holder(knights.Single(e => e.BNpcBaseId == BNpcBaseId.SerGrinnaux)), Is.SameAs(f.Member(PartyRole.MainTank)));
+        Assert.That(encounter.Holder(knights.Single(e => e.BNpcBaseId == BNpcBaseId.SerAdelphel)), Is.SameAs(f.Member(PartyRole.OffTank)));
+        f.AdvanceTo(22.9f);
+        var line = f.Game.World.Children.OfType<SimTether>().Single(t => t.IsActive && t.TetherId == TetherId.HolyShieldBash);
+        Assert.That(line.B, Is.SameAs(f.Member(PartyRole.MainTank)));
+        Assert.That(f.Member(PartyRole.MainTank).Position.Z, Is.LessThan(0));
+        Assert.That(f.Member(PartyRole.OffTank).Position.Z, Is.GreaterThan(0));
         f.AdvanceTo(30);
-        var tank = f.Member(PartyRole.OffTank);
+        var tank = f.Member(PartyRole.MainTank);
         var bash = f.Recorder.Resolved.Single(e => e.Action.ActionId == ActionId.HolyShieldBash);
         Assert.That(bash.Hits, Is.EqualTo(new[] { tank }));
         var cones = f.Recorder.Resolved.Where(e => e.Action.ActionId == ActionId.HolyBladedanceAoe).ToArray();
         Assert.That(cones, Is.Not.Empty);
         Assert.That(cones.All(e => e.Hits.SequenceEqual(new[] { tank })), Is.True);
-        Assert.That(f.Recorder.Resolved.Single(e => e.Action.ActionId == ActionId.Heavensblaze).Hits, Has.Count.EqualTo(7));
+        Assert.That(f.Recorder.Resolved.Single(e => e.Action.ActionId == ActionId.Heavensblaze).Hits,
+            Is.EquivalentTo(f.Game.World.Party.AllMembers().Where(member => member != tank)));
     }
 
     [Test]
@@ -68,12 +79,46 @@ public sealed class DragonsongP1ReferenceMovementTests
 
     [TestCase(0, false)] [TestCase(0, true)] [TestCase(1, false)] [TestCase(1, true)]
     [TestCase(2, false)] [TestCase(2, true)] [TestCase(3, false)] [TestCase(3, true)]
+    public void FirstChargeSideDoesNotLeakIntoTheRegroupOrTheKnockback(int cardinal, bool clockwise)
+    {
+        using var f = new Fixture(cardinal, clockwise);
+        var world = f.Game.World;
+        world.Teaching.Enabled = true;
+        f.AdvanceTo(54.65f);
+        Assert.That(f.Fight.P1HolyTwoGround(world), Is.Null);
+        Assert.That(world.Party.AllMembers().All(member => member.Position.Length() < .1f), Is.True);
+        var center = world.Teaching.Read()!;
+        Assert.That(center.hasPoint && center.x == 0 && center.z == 0, Is.True);
+        f.AdvanceTo(57.85f);
+        Assert.That(f.Fight.P1HolyTwoGround(world), Is.EqualTo(f.Wait));
+        foreach (var member in world.Party.AllMembers())
+            Assert.That(Vector3.Distance(Vector3.Normalize(member.Position), Bearing(cardinal * 90 + 135, 1)), Is.LessThan(.05f));
+        f.ActualFaith();
+        foreach (var member in world.Party.AllMembers())
+            Assert.That(member.Position.Length(), Is.InRange(16.9f, 18.1f));
+        f.AdvanceTo(63.05f);
+        var wait = world.Teaching.Read()!;
+        Assert.That(new Vector3(wait.x, 0, wait.z), Is.EqualTo(f.Wait));
+        f.AdvanceTo(66.1f);
+        foreach (var member in world.Party.AllMembers())
+            Assert.That(Vector3.Distance(member.Position, f.Party), Is.LessThan(.1f));
+        f.AdvanceTo(70.6f);
+        Assert.That(f.MinimumTearDistance, Is.GreaterThanOrEqualTo(9f));
+        var hazards = f.Recorder.Resolved.Where(hit => hit.Action.ActionId is ActionId.ShiningBlade or ActionId.BrightFlare).ToArray();
+        Assert.That(hazards, Has.Length.EqualTo(15));
+        Assert.That(hazards.All(hit => hit.Hits.Count == 0), Is.True);
+        Assert.That(f.Recorder.Resolved.Single(hit => hit.Action.ActionId == ActionId.Execution).Hits,
+            Is.EqualTo(new[] { f.Member(PartyRole.OffTank) }));
+    }
+
+    [TestCase(0, false)] [TestCase(0, true)] [TestCase(1, false)] [TestCase(1, true)]
+    [TestCase(2, false)] [TestCase(2, true)] [TestCase(3, false)] [TestCase(3, true)]
     public void SteeredExecutionTankClearsTheStackAfterTheLastCharge(int cardinal, bool clockwise)
     {
-        using var f = new Fixture(cardinal, clockwise, playerRole: PartyRole.MainTank);
+        using var f = new Fixture(cardinal, clockwise, playerRole: PartyRole.OffTank);
         f.Inputs("confirmed");
         f.AdvanceTo(66.7f);
-        var tank = f.Member(PartyRole.MainTank);
+        var tank = f.Member(PartyRole.OffTank);
         Assert.That(tank.MoveDestination, Is.EqualTo(f.Execution));
         f.AdvanceTo(70.6f);
         var hazards = f.Recorder.Resolved.Where(hit => hit.Action.ActionId is ActionId.ShiningBlade or ActionId.BrightFlare).ToArray();
@@ -106,7 +151,9 @@ public sealed class DragonsongP1ReferenceMovementTests
         var player = f.Member(PartyRole.MeleeDpsB);
         var recorded = new Vector3(6.06f, 0, -8.68f);
         player.SetPosition(recorded);
-        f.AdvanceTo(98.75f);
+        f.AdvanceTo(99.15f);
+        Assert.That(player.MoveDestination, Is.Null, "Wait until Grinnaux shows the cast.");
+        f.AdvanceTo(99.4f);
         var point = DragonsongP1KnightsMoguAi.LocalDimensionSpot(recorded, PartyRole.MeleeDpsB, full);
         Assert.That(Vector3.Distance(player.MoveDestination ?? player.Position, point), Is.LessThan(.3f));
         f.AdvanceTo(104.2f);
@@ -254,7 +301,8 @@ public sealed class DragonsongP1ReferenceMovementTests
         internal Vector3 Wait => Bearing(Cardinal * 90 + 180, 5);
         internal Vector3 Party => Bearing(Cardinal * 90 + 180, 12.4f) + Bearing(Cardinal * 90 + (Clockwise ? 90 : -90), 8.7f);
         internal Vector3 Execution => Bearing(Cardinal * 90 + 180, 5.5f) + Bearing(Cardinal * 90 + (Clockwise ? 90 : -90), 11f);
-        internal Fixture(int cardinal = 1, bool clockwise = true, bool numerical = true, bool actions = true, bool support = true, PartyRole playerRole = PartyRole.CasterDps, bool? full = null)
+        internal Fixture(int cardinal = 1, bool clockwise = true, bool numerical = true, bool actions = true, bool support = true,
+            PartyRole playerRole = PartyRole.CasterDps, bool? full = null, PartyRole? firstHolder = null)
         {
             Cardinal = cardinal; Clockwise = clockwise;
             Fake.BattleCharas.Player.ClassJob = playerRole switch
@@ -268,6 +316,7 @@ public sealed class DragonsongP1ReferenceMovementTests
             DalamudServices.Install(nameof(Plugin.Game), Game);
             var settings = (DragonsongP1KnightsStateOverrides)Run.Current.SettingsOverrides!;
             settings.FullDimension = full;
+            settings.ShieldBashFirstHolder = firstHolder;
             settings.AdelphelCardinal = cardinal; settings.FirstChargeClockwise = clockwise;
             DebugBotControl.Enabled = true;
             Game.ZoneIn(Run.Phase.Zone, SessionMode.Local);
@@ -418,10 +467,10 @@ public sealed class DragonsongP1ReferenceMovementTests
         foreach (var member in f.Game.World.Party.AllMembers()) Assert.That(Vector3.Distance(member.Position, f.Party), Is.LessThan(.06f));
         Assert.That(f.Game.World.Party.AllMembers().All(m => !m.HasConfirmedKnockbackImmunity), Is.True, "The accepted route outlives the original six-second resistance, without extending it.");
         f.AdvanceTo(68.8f);
-        Assert.That(Vector3.Distance(f.Member(PartyRole.MainTank).Position, f.Execution), Is.LessThan(.06f));
-        Assert.That(f.Member(PartyRole.MainTank).MoveDestination, Is.Null);
-        Assert.That(Vector3.Distance(f.Member(PartyRole.MainTank).Position, f.Member(PartyRole.RegenHealer).Position), Is.GreaterThan(6f));
-        Assert.That(Vector3.Distance(f.Member(PartyRole.MainTank).Position, f.Member(PartyRole.ShieldHealer).Position), Is.LessThan(15));
+        Assert.That(Vector3.Distance(f.Member(PartyRole.OffTank).Position, f.Execution), Is.LessThan(.06f));
+        Assert.That(f.Member(PartyRole.OffTank).MoveDestination, Is.Null);
+        Assert.That(Vector3.Distance(f.Member(PartyRole.OffTank).Position, f.Member(PartyRole.RegenHealer).Position), Is.GreaterThan(6f));
+        Assert.That(Vector3.Distance(f.Member(PartyRole.OffTank).Position, f.Member(PartyRole.ShieldHealer).Position), Is.LessThan(15));
         f.AdvanceTo(69.8f);
         Assert.That(Vector3.Distance(f.Member(PartyRole.MeleeDpsA).Position, f.Party), Is.GreaterThan(.25f),
             "The melee leaves the flare dodge after Execution snapshots.");
@@ -431,7 +480,7 @@ public sealed class DragonsongP1ReferenceMovementTests
         var flares = f.Recorder.Resolved.Where(e => e.Action.ActionId == ActionId.BrightFlare).ToArray();
         Assert.That(charges, Has.Length.EqualTo(4)); Assert.That(flares, Has.Length.EqualTo(11));
         Assert.That(charges.Concat(flares).All(e => e.Hits.Count == 0), Is.True, "Resolve through the original Action-sheet geometry, not a copied radius oracle.");
-        Assert.That(f.Recorder.Resolved.Single(e => e.Action.ActionId == ActionId.Execution).Hits, Is.EqualTo(new[] { f.Member(PartyRole.MainTank) }));
+        Assert.That(f.Recorder.Resolved.Single(e => e.Action.ActionId == ActionId.Execution).Hits, Is.EqualTo(new[] { f.Member(PartyRole.OffTank) }));
         Assert.That(f.Fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId is 7548 or 7559), Is.EqualTo(8), "Movement must not issue or replay resistance inputs.");
     }
 
@@ -459,7 +508,7 @@ public sealed class DragonsongP1ReferenceMovementTests
     {
         using var f = new Fixture(numerical: numerical, actions: actions, support: support);
         f.AdvanceTo(54.5f);
-        Assert.That(f.Member(PartyRole.MeleeDpsA).PlannedDepartureAt,Is.GreaterThan(55f));
+        Assert.That(f.Member(PartyRole.MeleeDpsA).Position.Length(), Is.LessThan(.1f));
         f.Inputs("confirmed", PartyRole.MeleeDpsA);
         f.AdvanceTo(58.35f);
         var before = f.Member(PartyRole.MeleeDpsA).Position;
@@ -469,7 +518,7 @@ public sealed class DragonsongP1ReferenceMovementTests
     }
 
     [TestCase("marker")][TestCase("pending")][TestCase("cancelled")]
-    public void UnconfirmedInputsCannotSelectTheReferenceRouteOrPreventTheOriginalPush(string mode)
+    public void UnconfirmedInputsRequireTheActualPushBeforeReturningForTheCharge(string mode)
     {
         using var f = new Fixture();
         f.Inputs(mode, PartyRole.MeleeDpsA);
@@ -478,8 +527,10 @@ public sealed class DragonsongP1ReferenceMovementTests
         f.ActualFaith();
         var landing = f.Member(PartyRole.MeleeDpsA).Position;
         Assert.That(new Vector2(landing.X, landing.Z).Length(), Is.EqualTo(17f).Within(.1f));
+        f.AdvanceTo(63.05f);
+        Assert.That(Vector3.Distance(f.Member(PartyRole.MeleeDpsA).Position, f.Wait), Is.LessThan(5f));
         f.AdvanceTo(66.1f);
-        Assert.That(f.Member(PartyRole.MeleeDpsA).Position, Is.EqualTo(landing));
+        Assert.That(Vector3.Distance(f.Member(PartyRole.MeleeDpsA).Position, f.Party), Is.LessThan(.1f));
         Assert.That(f.Fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == 7548), Is.False);
     }
 

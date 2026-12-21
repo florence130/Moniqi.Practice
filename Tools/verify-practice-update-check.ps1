@@ -30,22 +30,34 @@ $feedText = [IO.File]::ReadAllText($sourceEntry)
 $published = $feedText | ConvertFrom-Json
 $parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
 Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -eq $embedded.revision) 'The desktop selects the frozen cross-date package'
-Assert ($parsed.previousConsoleVersion -and $parsed.previousConsoleVersion -eq $embedded.previousConsoleVersion -and
-    !$published.currentConsoleRelease -and !$published.tataruHelperRelease) 'The feed declares exactly one preceding desktop and no legacy updater'
+$fullBundleTransition = $embedded.version -eq '1.0.3.2' -and $embedded.previousConsoleVersion -eq '1.0.3.1'
+if ($fullBundleTransition) {
+    Assert ($null -eq $parsed.previousConsoleVersion -and $null -eq $published.previousConsoleVersion) 'The old updater must redirect to the complete 1.0.3.2 bundle'
+} else {
+    Assert ($parsed.previousConsoleVersion -and $parsed.previousConsoleVersion -eq $embedded.previousConsoleVersion) 'The feed declares exactly one preceding desktop'
+}
+Assert (!$published.currentConsoleRelease -and !$published.tataruHelperRelease) 'The feed contains no legacy updater'
 if (Test-Path $officialEntry) {
     if ($embedded.version -eq '1.0.3.0') {
         Assert ($embedded.previousConsoleVersion -ceq '1.0.2.0' -and (Get-FileHash $officialEntry).Hash -eq (Get-FileHash $rootEntry).Hash) 'The last pre-policy reader gets the exact 1.0.3 manifest'
-    } elseif ($embedded.version -eq '1.0.3.1') {
-        Assert ($embedded.previousConsoleVersion -ceq '1.0.3.0' -and (Get-FileHash $officialEntry).Hash -eq (Get-FileHash $rootEntry).Hash) 'Both readers see the replacement asset hashes'
-        $prefix = 'https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/'
-        Assert ($published.consoleZipUrl -ceq ($prefix + 'Moniqi-Practice-Windows.zip') -and $published.pluginUrl -ceq ($prefix + 'tataruhelper.zip') -and $published.soilPlugin.pluginUrl -ceq ($prefix + 'tataruhelper-soil.zip')) 'The replacement keeps all three published URLs'
+    } else {
+        $expectedTag = 'v' + $embedded.version
+        if ($embedded.version -eq '1.0.3.1') {
+            Assert ($embedded.previousConsoleVersion -ceq '1.0.3.0' -and (Get-FileHash $officialEntry).Hash -eq (Get-FileHash $rootEntry).Hash) 'Both readers see the replacement asset hashes'
+            $expectedTag = 'v1.0.3.0'
+        } else {
+            Assert (!(Test-Path $rootEntry)) 'Subsequent releases are outside the pre-policy reader path'
+            if ($embedded.version -eq '1.0.3.2') {
+                Assert $fullBundleTransition 'The first independent patch records 1.0.3.1 as its historical predecessor'
+            }
+        }
+        $prefix = 'https://github.com/florence130/Moniqi.Practice/releases/download/' + $expectedTag + '/'
+        Assert ($published.consoleZipUrl -ceq ($prefix + 'Moniqi-Practice-Windows.zip') -and $published.pluginUrl -ceq ($prefix + 'tataruhelper.zip') -and $published.soilPlugin.pluginUrl -ceq ($prefix + 'tataruhelper-soil.zip')) 'All three published URLs use the expected release tag'
         $tag = $assembly.GetType('Moniqi.Desktop.GitHubReleaseNews').GetMethod('PackageTag', $static).Invoke($null, @($parsed))
-        Assert ($tag -ceq 'v1.0.3.0') 'News opens the existing release page for the patch'
+        Assert ($tag -ceq $expectedTag) 'News opens the release page matching the downloads'
         $shown = $assembly.GetType('Moniqi.Desktop.UpdateInspection').GetMethod('Display', $static).Invoke($null, @($assembly.GetName().Version.ToString()))
         $product = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $desktop).Path)
         Assert ($shown -ceq $embedded.version -and $product.ProductVersion -ceq $shown -and $product.FileVersion -ceq $shown) 'The desktop displays the same patch as its Windows product and file versions'
-    } else {
-        Assert (!(Test-Path $rootEntry)) 'Subsequent releases are outside the pre-policy reader path'
     }
 }
 # This local receipt exercises settings preservation after extracting a full bundle.
@@ -213,14 +225,36 @@ $parsedLiveOffer = $releaseType.GetMethod('Parse', $static).Invoke($null, @($liv
 $consoleUpdateAvailable = $installerType.GetMethod('ConsoleUpdateAvailable', $static)
 $applyConsoleUpdate = $installerType.GetMethod('ApplyConsoleUpdateToDirectory', $instance)
 Assert (-not $consoleUpdateAvailable.Invoke($null, @($desktop.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) 'Current console executable matches published consoleHash'
-$selfUpdateTarget = (New-Item -ItemType Directory -Path (Join-Path $work 'self-update-console')).FullName
-$oldConsoleExe = [string](Join-Path $selfUpdateTarget 'MoniqiConsole.exe')
-[IO.File]::WriteAllText($oldConsoleExe, 'older console binary fixture')
-Assert ([bool]$consoleUpdateAvailable.Invoke($null, @($oldConsoleExe.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) 'Outdated console executable is detected for self-update'
-$selfUpdater = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobject.BaseObject, $downloadDir.psobject.BaseObject, $selfUpdateTarget.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))
+$targetRoot = (New-Item -ItemType Directory -Path (Join-Path $work 'self-update 控制台')).FullName
+$child = $installerType.GetMethod('Child', $static)
 $localFeedPath = [string](Join-Path $BuildRoot 'practice-updates')
-$applyConsoleUpdate.Invoke($selfUpdater, @($selfUpdateTarget.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject, $localFeedPath.psobject.BaseObject, [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
-Assert (((Get-FileHash -LiteralPath $oldConsoleExe).Hash -eq (Get-FileHash -LiteralPath $desktop).Hash) -and (-not $consoleUpdateAvailable.Invoke($null, @($oldConsoleExe.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) -and @(Get-ChildItem -LiteralPath $selfUpdateTarget -Filter '*.old.bak').Count -eq 0) 'Console self-update extracts verified bundle in place and cleans backup files'
+# Exercise the path shape from EnvironmentInstaller.ForChannel, including .NET Framework's trailing separator.
+foreach ($suffix in '', '\', '\\', '/') {
+    $selfUpdateTarget = $targetRoot + $suffix
+    $oldConsoleExe = [IO.Path]::Combine($targetRoot, 'MoniqiConsole.exe')
+    $nested = $child.Invoke($null, @($selfUpdateTarget, 'sub\file.txt'))
+    Assert ($nested -ceq [IO.Path]::Combine($targetRoot, 'sub\file.txt')) "Nested package path with root suffix '$suffix'"
+    [IO.File]::WriteAllText($oldConsoleExe, 'older console binary fixture')
+    Assert ([bool]$consoleUpdateAvailable.Invoke($null, @($oldConsoleExe, $parsedLiveOffer.psobject.BaseObject))) "Outdated executable detected with root suffix '$suffix'"
+    $selfUpdater = $installerType.GetConstructors($instance)[0].Invoke(@($profileDir.psobject.BaseObject, $downloadDir.psobject.BaseObject, $selfUpdateTarget, $parsedLiveOffer.psobject.BaseObject))
+    $applyConsoleUpdate.Invoke($selfUpdater, @($selfUpdateTarget, $parsedLiveOffer.psobject.BaseObject, $localFeedPath.psobject.BaseObject, [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+    $differences = @(Get-ChildItem -LiteralPath (Split-Path $desktop) -File | Where-Object {
+        (Get-FileHash -LiteralPath $_.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $targetRoot $_.Name)).Hash
+    })
+    Assert ($differences.Count -eq 0 -and (-not $consoleUpdateAvailable.Invoke($null, @($oldConsoleExe, $parsedLiveOffer.psobject.BaseObject))) -and @(Get-ChildItem -LiteralPath $targetRoot -Filter '*.old.bak').Count -eq 0) "Self-update copies the verified bundle and cleans backups with root suffix '$suffix'"
+}
+foreach ($invalidName in '..\outside.exe', '..\self-update 控制台-other\file.txt', 'sub\..\..\outside.exe', 'C:\Windows\win.ini', 'a:stream', '/etc/passwd', '\\server\share\file', '') {
+    $rejected = $false
+    try { $null = $child.Invoke($null, @(($targetRoot + '\'), $invalidName)) }
+    catch { $rejected = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+    Assert $rejected "Package path rejected for '$invalidName'"
+}
+foreach ($badRoot in '', '  ') {
+    $rejected = $false
+    try { $null = $child.Invoke($null, @($badRoot, 'MoniqiConsole.exe')) }
+    catch { $rejected = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+    Assert $rejected 'A self-update needs a nonempty root'
+}
 
 $olderBootFolder = (New-Item -ItemType Directory -Path (Join-Path $profileDir 'installedPlugins/tataruhelper/0.8.0.0')).FullName
 $olderManifestPath = Join-Path $olderBootFolder 'tataruhelper.json'

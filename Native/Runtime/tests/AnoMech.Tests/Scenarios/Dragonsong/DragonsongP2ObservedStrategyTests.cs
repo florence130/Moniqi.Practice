@@ -99,6 +99,41 @@ public sealed class DragonsongP2ObservedStrategyTests
     private void Resolved(EnemyAction action, SimEnemy source)
         => ai.Observe(new ActionResolved(action, source, new Placement(source.Position, source.Rotation), [], [], [], 0, Guid.NewGuid()));
 
+    [TestCase(150f)][TestCase(180f)][TestCase(210f)]
+    public void CWithOneOuterTowerBelongsToMarkedD2AndStFillsAfterAllInwardLefts(float south)
+    {
+        foreach (var role in new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB })
+            game.World.Party.Get(role)!.AddStatus(StatusId.Prey, 100);
+        var towers = Towers([0, 90, south, 240, 270], [45, 135, 315]);
+        Step(3);
+        Resolved(DragonsongActions.HiemalStormAoe, towers[0]);
+        Step(.05f);
+        Assert.That(Bot.MoveDestination?.Length(), Is.LessThan(7), "ST must turn inward immediately");
+        Step(4);
+        var d2 = game.World.Party.Get(PartyRole.MeleeDpsB)!;
+        Assert.That(Vector3.Distance(d2.Position, Bearing(south, 18)), Is.LessThan(3));
+        Assert.That(Vector3.Distance(game.World.Party.Get(PartyRole.MainTank)!.Position, Bearing(45, 6)), Is.LessThan(3));
+        Assert.That(Vector3.Distance(game.World.Party.Get(PartyRole.ShieldHealer)!.Position, Bearing(135, 6)), Is.LessThan(3));
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(315, 6)), Is.LessThan(3));
+        foreach (var tower in towers)
+            Assert.That(game.World.Party.AllMembers().Count(m => Vector3.Distance(m.Position, tower.Position) <= 3), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ChangingVisiblePreyBeforeTheStormReleasesTheOldOuterTower()
+    {
+        Mark();
+        var towers = Towers([0, 90, 180, 240, 270], [45, 135, 225]);
+        Step(3);
+        foreach (var r in new[] { PartyRole.MainTank, PartyRole.OffTank }) game.World.Party.Get(r)!.RemoveStatus(StatusId.Prey);
+        foreach (var r in new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB }) game.World.Party.Get(r)!.AddStatus(StatusId.Prey, 100);
+        Step(1);
+        Resolved(DragonsongActions.HiemalStormAoe, towers[0]);
+        Step(4);
+        Assert.That(Vector3.Distance(game.World.Party.Get(PartyRole.MeleeDpsB)!.Position, Bearing(180, 18)), Is.LessThan(3));
+        Assert.That(Vector3.Distance(Bot.Position, Bearing(225, 6)), Is.LessThan(3));
+    }
+
     [Test]
     public void HiddenRollsAndHistoricalTimestampsNeverMoveAnUnmarkedParty()
     {

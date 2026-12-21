@@ -145,6 +145,26 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Actions().Single(a => a.ActionId == 7548).Ready, Is.True);
     }
 
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void ObservedResistanceRechecksTheAssignedSeatBeforeSpending(bool assigned, bool withdraw)
+    {
+        Start("WAR", resistance: true);
+        game.GodMode = false;
+        DragonsongFight.WatchKnockback(game.World, DragonsongConstants.BNpcBaseId.SerGrinnaux,
+            DragonsongConstants.ActionId.FaithUnmoving, role => assigned && role == source.Role);
+        BeginObservedFaith(4);
+        HoldResistanceBot();
+        ResistanceStep(2.2);
+        if (withdraw) assigned = false;
+        game.World.Party.CancelAction(source, CastCancelReason.Interrupted);
+        ResistanceStep(3.9);
+        Assert.That(resolver.Released, Is.EqualTo(assigned ? 1 : 0));
+        Assert.That(bridge.Actions().Single(a => a.ActionId == 7548).Ready, Is.EqualTo(!assigned));
+        Assert.That(source.Position.Z, Is.EqualTo(assigned ? 1 : 17).Within(.01));
+    }
+
     [Test]
     public void SameActionRecastUsesTheNewBarInsteadOfTheCancelledRequest()
     {

@@ -9,9 +9,6 @@ namespace AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 // Four players chained in a loop (a tank, a healer and two DPS, linked as a bowtie, box or
 // hourglass), Dark Water on one chained and one free player, Spirit Taker on a random player and
 // the Usurper's wing on a random side.
-//
-// LineupOrder is the NA lineup the chains and waters are rolled against: 0-3 chained
-// (NW, NE, SE, SW), 4-7 free.
 public sealed class FruP4DarklitDragonsongState
 {
     public const float ChainsAt = 21.9f;
@@ -26,9 +23,8 @@ public sealed class FruP4DarklitDragonsongState
 
     private readonly PartyRole[] links;
 
-    public IReadOnlyList<PartyRole> LineupOrder { get; }
-    public int TetherWaterIndex { get; }
-    public int FreeWaterIndex { get; }
+    public PartyRole TetherWater { get; }
+    public PartyRole FreeWater { get; }
     public PartyRole SpiritTakerTarget { get; }
     public bool EastWing { get; }
 
@@ -38,8 +34,8 @@ public sealed class FruP4DarklitDragonsongState
         var healer = rng.NextHealerRole();
         var dps = rng.Shuffle(LineupDps);
         var shape = rng.Next(3);
-        TetherWaterIndex = rng.Next(4);
-        FreeWaterIndex = rng.Next(4);
+        var tetherWaterIndex = rng.Next(4);
+        var freeWaterIndex = rng.Next(4);
         SpiritTakerTarget = rng.NextRole();
         EastWing = overrides.EastWing ?? rng.NextBool();
 
@@ -51,14 +47,14 @@ public sealed class FruP4DarklitDragonsongState
             1 => [healer, tank, pair[1], pair[0]],
             _ => [healer, tank, pair[0], pair[1]],
         };
-        PartyRole[] lineup = [healer, tank, pair[1], pair[0], (PartyRole)(5 - (int)healer), (PartyRole)(1 - (int)tank), free[1], free[0]];
-        if (shape == 1) (lineup[1], lineup[2]) = (lineup[2], lineup[1]);
-        if (shape == 2) (lineup[1], lineup[3]) = (lineup[3], lineup[1]);
-        LineupOrder = lineup;
+        // Preserve the original seeded water draws independently of strategy positions.
+        PartyRole[] chainedPool = [healer, tank, pair[1], pair[0]];
+        if (shape != 0) (chainedPool[1], chainedPool[1 + shape]) = (chainedPool[1 + shape], chainedPool[1]);
+        PartyRole[] freePool = [(PartyRole)(5 - (int)healer), (PartyRole)(1 - (int)tank), free[1], free[0]];
+        TetherWater = chainedPool[tetherWaterIndex];
+        FreeWater = freePool[freeWaterIndex];
     }
 
-    public PartyRole TetherWater => LineupOrder[TetherWaterIndex];
-    public PartyRole FreeWater => LineupOrder[4 + FreeWaterIndex];
     public PartyRole[] Waters => [TetherWater, FreeWater];
 
     public (PartyRole, PartyRole) ChainLink(int index) => (links[index], links[(index + 1) % 4]);

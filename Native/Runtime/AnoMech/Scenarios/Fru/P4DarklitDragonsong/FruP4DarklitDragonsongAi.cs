@@ -12,7 +12,7 @@ namespace AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 
 public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : IScenarioAi<FruP4DarklitDragonsongState>
 {
-    public string Name => playerBaitsSomberDance ? "NA · you take Somber Dance" : "NA";
+    public string Name => playerBaitsSomberDance ? "国服 · 翻花绳（玩家坦克引导真夜舞踏）" : "国服 · 翻花绳";
     public string Group => "CN";
 
     private const float S = 1f / 2.358f;
@@ -30,12 +30,26 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
     {
         state = stateParam;
         world = worldParam;
-        swapped = SwapFreeWaterToItsGroup();
+        var initial = Rectangles(state);
+        swapped = FlipChainsAndWater(state, initial);
         somberTank = ChooseSomberTank();
         var ai = new AiManager(world);
-        world.Teaching.Explain(ChainsAt, 10.4f, "光与暗的龙诗 · 连线", "四人连线，四人在线外。", role => state.LineupOrder.Take(4).Contains(role)
-            ? "有线，拉交叉再踩塔。" : "无线，外侧引扇形。");
+        world.Teaching.Explain(14.5f, ChainsAt - 14.5f, "光与暗的龙诗 · 双横排", "北排 MT ST H1 H2，南排 D1 D2 D3 D4。", role =>
+            $"你在{(role.IsDps() ? "南" : "北")}排从西数第 {(int)role % 4 + 1} 位。");
+        world.Teaching.Explain(ChainsAt, 11.2f, "光与暗的龙诗 · 翻花绳", "蝴蝶结不换，矩形左列换，沙漏右上和左下换。", role =>
+        {
+            var index = Index(role);
+            var half = North(role) ? "北" : "南";
+            var side = index % 4 is 0 or 3 ? "左" : "右";
+            var change = initial[index] == role ? "不换" : index >= 4 ? "与同列无线换位" :
+                initial[0] != swapped[0] ? "矩形，左列上下换" : "沙漏，右上左下换";
+            return index < 4 ? $"有线，{change}，去{half}塔{side}侧。" : $"无线，{change}，在{half}半场{side}侧近中引扇形。";
+        });
+        world.Teaching.Explain(33.1f, 2.55f, "光与暗的龙诗 · 碎灵一击", "两塔散开，无线向外。", role =>
+            $"向{(North(role) ? "北" : "南")}{(Index(role) % 4 is 0 or 3 ? "偏西" : "偏东")}散开，避开北侧水晶。");
         world.Teaching.Explain(35.65f, 4.5f, "光与暗的龙诗 · 黑暗之水", "两组各一人带水。", role => (state.Waters.Contains(role) ? "你带水，" : "你参加分摊，") + (North(role) ? "与北组集合。" : "与南组集合。"));
+        world.Teaching.Explain(50.15f, 10.9f, "死亡轮回 · 四四分摊", "本轮两边各四人，时间结晶后再用一七分摊。", role =>
+            FruPositioning.AkhMornLightParty(role).X < 0 ? "西侧与 MT、H1、D1、D3 一组。" : "东侧与 ST、H2、D2、D4 一组。");
         if (encounterOpening)
             ai.Move(6.65f, () => ByRole(_ => Vector3.Zero), jitter: 0f);
         else
@@ -43,11 +57,11 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
             ai.Move(2f, () => ByRole(Middle), arrivalTime: 6.6f);
             ai.Move(6.65f, () => ByRole(OpeningSpread), arrivalTime: 8.8f);
         }
-        ai.Move(14.5f, () => ByRole(Lineup), arrivalTime: 24.2f,
-            castWindowEnd: member => encounterOpening && FruPositioning.CanTimeRecordedCast(world, member) ? 24.2f : null);
-        ai.Move(24.2f, () => ByRole(role => Bowtie(role, state.LineupOrder.ToArray())), arrivalTime: 28.2f);
-        ai.Move(28.2f, () => ByRole(role => Bowtie(role, swapped)), arrivalTime: TowersAt);
-        ai.Move(33.1f, () => ByRole(SpiritTakerSpread), arrivalTime: 35.6f);
+        ai.Move(14.5f, () => ByRole(Lineup), arrivalTime: ChainsAt, jitter: 0, precise: true,
+            castWindowEnd: member => encounterOpening && FruPositioning.CanTimeRecordedCast(world, member) ? ChainsAt : null);
+        ai.Move(ChainsAt + .05f, () => ByRole(role => Bowtie(role, initial)), jitter: 0, precise: true);
+        ai.Move(24.2f, () => ByRole(role => Bowtie(role, swapped)), jitter: 0, precise: true);
+        ai.Move(33.1f, () => ByRole(SpiritTakerSpread), arrivalTime: 35.6f, jitter: 0, precise: true);
         ai.Move(35.65f, () => ByRole(WaterStack), arrivalTime: 40f);
         world.Events.Add(40.5f, BaitSomberDanceAwayFromOracle);
         ai.Move(40.6f, () => ByRole(role => role == somberTank ? FromSim(0, baitEast ? 43 : -43) : null), arrivalTime: 43.8f);
@@ -66,11 +80,26 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
         new FruPositioning(world).Move(_ => spot, role => role == PartyRole.ShieldHealer);
     }
 
-    private PartyRole[] SwapFreeWaterToItsGroup()
+    internal static PartyRole[] Rectangles(FruP4DarklitDragonsongState state)
     {
-        var after = state.LineupOrder.ToArray();
-        if ((state.TetherWaterIndex < 2) == (state.FreeWaterIndex < 2))
-            (after[4 + state.FreeWaterIndex], after[4 + 3 - state.FreeWaterIndex]) = (after[4 + 3 - state.FreeWaterIndex], after[4 + state.FreeWaterIndex]);
+        var chained = Enumerable.Range(0, 4).Select(i => state.ChainLink(i).Item1).Order().ToArray();
+        var free = Enum.GetValues<PartyRole>().Except(chained).ToArray();
+        return [chained[0], chained[1], chained[3], chained[2], free[0], free[1], free[3], free[2]];
+    }
+
+    internal static PartyRole[] FlipChainsAndWater(FruP4DarklitDragonsongState state, PartyRole[] initial)
+    {
+        var after = initial.ToArray();
+        bool Linked(PartyRole a, PartyRole b) => Enumerable.Range(0, 4).Any(i =>
+            state.ChainLink(i) == (a, b) || state.ChainLink(i) == (b, a));
+        if (Linked(initial[0], initial[1]))
+        {
+            int upper = Linked(initial[0], initial[3]) ? 0 : 1;
+            (after[upper], after[3]) = (after[3], after[upper]);
+        }
+        var water = Array.IndexOf(after, state.FreeWater);
+        if ((Array.IndexOf(after, state.TetherWater) < 2) == (water < 6))
+            (after[water], after[11 - water]) = (after[11 - water], after[water]);
         return after;
     }
 
@@ -118,17 +147,7 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
         _ => FromSim(-16.4f, -10.1f),
     };
 
-    private static Vector3? Lineup(PartyRole role) => role switch
-    {
-        PartyRole.MainTank => FromSim(4.5f, 5),
-        PartyRole.OffTank => FromSim(0.2f, 11.3f),
-        PartyRole.RegenHealer => FromSim(0.2f, -11.3f),
-        PartyRole.ShieldHealer => FromSim(4.5f, -5),
-        PartyRole.MeleeDpsA => FromSim(-25.5f, 5),
-        PartyRole.MeleeDpsB => FromSim(-21.2f, 11.3f),
-        PartyRole.PhysRangedDps => FromSim(-21.2f, -11.3f),
-        _ => FromSim(-25.5f, -5),
-    };
+    private static Vector3? Lineup(PartyRole role) => new(((int)role % 4 - 1.5f) * 3.5f, 0, role.IsDps() ? 5 : -3);
 
     private static Vector3? Bowtie(PartyRole role, PartyRole[] order)
     {
@@ -139,9 +158,9 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
     private Vector3? SpiritTakerSpread(PartyRole role)
     {
         var index = Index(role);
-        if (index < 4) return Quadrant(index, 19, 17.2f);
-        var west = index is 4 or 7;
-        return FromSim(0, west ? ((int)role < 4 ? -38 : -19) : ((int)role < 4 ? 19 : 0));
+        var side = index % 4 is 0 or 3 ? -1 : 1;
+        if (index < 4) return North(role) ? new(side * 5.6f, 0, -6) : new(side * 5f, 0, 10);
+        return new(side * 12, 0, North(role) ? -2 : 6);
     }
 
     private Vector3? WaterStack(PartyRole role)

@@ -181,6 +181,12 @@ public sealed partial class ClientCombatRuntime
         var actions = source.ClassJob == 24 ? new uint[] { 3570,16531,135 } : new uint[] { 189,190 };
         foreach (var id in actions)
         {
+            // A five-second forecast can span two attacks. After the opener only spend
+            // the Scholar's damage GCD on Physick for a critically injured tank.
+            if (id == 190 && knightClock > 31.5f && target.Health > .35m * target.MaxHealth) continue;
+            // A Physick that lands before a protected axe swing can be lost to the HP floor.
+            if (id == 190 && target == axeTank && knightClock is >= 29f and < 38f &&
+                opening?.NextAxeImpactIn(knightClock.Value) is { } impact && ProtectedByInvulnerability(target, impact + .1f)) continue;
             // The five-second swing forecast can include two autos. Do not duplicate an in-flight
             // White Mage heal with Physick if the tank can safely take the next swing.
             if (id == 190 && knightClock is >= 4f and < 18f && target.Health > .35m * target.MaxHealth &&

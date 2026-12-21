@@ -368,7 +368,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
                 Cancel(world, source, cast);
     }
 
-    internal (uint Action, SimEnemy Knight, Guid Execution)? ObservedP1Interrupt(SimWorld world, uint job)
+    internal (uint Action, SimEnemy Knight, Guid Execution)? ObservedP1Interrupt(SimWorld world, uint job, PartyRole? sourceSeat = null)
     {
         if (!resolver.OwnsRequiredActions || DragonsongFight.Of(world)?.Phase != "P1") return null;
         var action = job switch { 19 or 21 or 32 or 37 => 7538u, 23 or 31 or 38 => 7551u, _ => 0u };
@@ -377,17 +377,18 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
                 && e.Casting.ActionId == DragonsongConstants.ActionId.HoliestHallowing) is not { } knight
             || knight.Casting.ActionExecutionId is not { } execution
             || pending.Values.Any(cast => cast.InterruptCast == execution)) return null;
-        if (action == 7551 && DragonsongFight.Of(world) is { SourceOwnsP1Support: true } fight &&
-            fight.LogTime(world) is >= 72f and < 76f && knight.Casting.Total * (1f - knight.Casting.Progress) > 1.8f &&
-            world.Party.AllMembers().OfType<SimPartyNpc>().Any(tank => tank.ClassJob is 19 or 21 or 32 or 37 &&
-                tank.IsAlive() && tank.AiEnabled && !tank.ActionsLocked && world.Party.IsBotDriven(tank) &&
-                Vector3.Distance(tank.Position, knight.Position) <= 3f + tank.HitboxRadius + knight.HitboxRadius)) return null;
+        if (DragonsongFight.Of(world) is { SourceOwnsP1Support: true } fight &&
+            knight.Casting.Total * (1f - knight.Casting.Progress) > 1.8f &&
+            P1Knights.DragonsongP1KnightsMoguAi.InterruptSeat(world, fight.LogTime(world)) is { } lead &&
+            (sourceSeat ?? world.Party.PlayerRole) != lead && world.Party.Get(lead) is { } assigned &&
+            assigned.IsAlive() && !assigned.ActionsLocked &&
+            assigned.Proxy?.ClassJob is 19 or 21 or 32 or 37 or 23 or 31 or 38) return null;
         return (action, knight, execution);
     }
 
     private bool TryInterrupt(SimWorld world, SimPartyNpc source, NpcCombatPreset preset)
     {
-        if (ObservedP1Interrupt(world, source.ClassJob) is not { } observed) return false;
+        if (ObservedP1Interrupt(world, source.ClassJob, source.Role) is not { } observed) return false;
         var (action, knight, execution) = observed;
         if (!resolver.TryPrepareRequiredAction(world, source, preset, new(action, knight, "Interrupt Holiest Hallowing"), out var plan)
             || plan is null) return false;

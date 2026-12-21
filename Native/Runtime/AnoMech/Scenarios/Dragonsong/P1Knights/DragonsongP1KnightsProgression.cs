@@ -89,6 +89,8 @@ public sealed partial class DragonsongP1KnightsScenario
 
     public void OnActionReleased(ActionReleased release)
     {
+        if (release.Sequence != 0 && release.Caster == adelphel && release.Action.ActionId == ActionId.ShiningBlade)
+            state.FirstChargeReleased = true;
         if (healthGated && !failed && !cleared && release.Sequence != 0 && release.Caster == adelphel &&
             release.Action.ActionId == ActionId.Execution)
             state.ExecutionReleased = true;

@@ -117,6 +117,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var frames=new List<object>();
         var incoming=new List<object>();
         var incomingActions=new List<(uint Action,uint Target,uint Before,uint After)>();
+        var finalHoliestTargets = new HashSet<uint>();
         var effects=new List<object>();
         var effectCursor=fake.BattleCharas.ActionEffects.Count;
         var aoeReceipts=new List<(float Phase,uint[] Targets)>();
@@ -142,11 +143,16 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                 incoming.Add(new{hit.WorldTime,Phase=DragonsongFight.Of(game.World)?.LogTime(game.World),hit.ActionId,
                     Target=hit.Target.EntityId,hit.HealthBefore,hit.HealthAfter,hit.MaxHealth,hit.NominalHealthDamage,hit.Protected});
                 incomingActions.Add((hit.ActionId,hit.Target.EntityId,hit.HealthBefore,hit.HealthAfter));
+                if (hit.ActionId == 25300 && DragonsongFight.Of(game.World)?.LogTime(game.World) >= 122f)
+                    finalHoliestTargets.Add(hit.Target.EntityId);
             }
         };
         try
         {
-            for(var frame=0;frame<(room?1080:900)&&!game.Paused;frame++)
+            // Include the full preparation and countdown before the phase clock starts.
+            var timeout = continuous ? 130f : 31.5f;
+            var framesWithPreparation = (int)MathF.Ceiling((timeout + 20f) / .05f);
+            for(var frame=0;frame<framesWithPreparation&&!game.Paused;frame++)
             {
                 foreach(var member in game.World.Party.AllMembers())
                 {
@@ -188,7 +194,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                         aoeReceipts.Add((phase.Value,(emitted.Effect.Targets??[]).Select(t=>t.Id.ObjectId).ToArray()));
                 }
                 effectCursor=fake.BattleCharas.ActionEffects.Count;
-                if(frame%2==0||party.Any(m=>m.Dead))frames.Add(new{World=game.World.Events.Elapsed,Phase=phase,
+                if(frame%5==0||party.Any(m=>m.Dead))frames.Add(new{World=game.World.Events.Elapsed,Phase=phase,
                     Actors=party.Select(m=>new{m.EntityId,Job=m.Proxy?.ClassJob,m.Health,m.MaxHealth,m.Dead,m.Position,m.MoveDestination,
                         m.ActionsLocked,m.Casting.IsBusy,IsCasting=m.Proxy?.IsCasting,Cast=m.Proxy?.CastActionId,
                         Current=m.Proxy?.CurrentCastTime,Total=m.Proxy?.TotalCastTime,
@@ -196,12 +202,9 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                     Models=Models().Select(pair=>new{pair.Key.EntityId,Source=pair.Value.Snapshot.GetProperty("time").GetDouble(),
                         CanAct=pair.Value.Snapshot.GetProperty("sourceCanAct").GetBoolean(),Flow=pair.Value.Resource("AETHERFLOW"),
                         Mana=pair.Value.Resource("MANA"),Gcd=pair.Value.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(c=>c.GetProperty("key").GetString()=="cd_GCD")}).ToArray()});
-                // The isolated opening probe stops after the first Heavensblaze.  The
-                // continuous run must stay alive through the full P1 mechanics clock so
-                // that Steel/phase-gate and the later slash, Shining Blade, Execution and
-                // Heavensflame windows are part of the acceptance evidence.
-                var stopAt=continuous?130f:31.5f;
-                if(phase>=stopAt||party.Any(m=>m.Dead))break;
+                // With no local DPS input the knights reach Steel. Check survival up to
+                // its actual release, before the empowered enrage attacks begin.
+                if (phase >= timeout || (continuous && !opening.FreezeOnPartyDeath) || party.Any(m => m.Dead)) break;
             }
             var finalFight=DragonsongFight.Of(game.World)!;
             var plan=JsonSerializer.SerializeToElement(finalFight.P1SupportSnapshot);
@@ -225,7 +228,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                 Assert.That(Models(),Has.Count.EqualTo(7));
                 Assert.That(Models().Values.All(model=>!model.Faulted),Is.True);
                 Assert.That(game.World.Party.AllMembers().All(member=>!member.Dead),Is.True,"Actual incoming HP damage must not be protected");
-                Assert.That(finalFight.LogTime(game.World),Is.GreaterThanOrEqualTo(31.5f));
+                Assert.That(finalFight.LogTime(game.World),Is.GreaterThanOrEqualTo(continuous ? 124.4f : 31.5f));
+                if (continuous)
+                {
+                    Assert.That(finalHoliestTargets, Has.Count.EqualTo(8), "The last Holiest of Holy must hit the whole party");
+                    Assert.That(opening.FreezeOnPartyDeath, Is.False, "The no-input run must reach the Steel release");
+                }
                 Assert.That(incomingActions.Count(h=>h.Action==25309),Is.EqualTo(7),"Actual Mogu stack and original resolved targets are required");
                 Assert.That(soilOnActualBlazeTargets,Is.True,"All seven actual snapshot recipients require original source-owned299 both logically and in native readback");
                 var knights=game.World.Children.OfType<SimEnemy>().Where(e=>e.BNpcBaseId is

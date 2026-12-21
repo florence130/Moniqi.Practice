@@ -62,7 +62,8 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
     public void Run(SimWorld worldParam, int? selectedAi)
     {
         world = worldParam;
-        state = new DragonsongP1PureOfHeartState(DragonsongTargets.For(world).BaitPairs(Phase == DragonsongZone.Rescue ? "p45.wing" : "p15.wing"));
+        var rescue = Phase == DragonsongZone.Rescue;
+        state = new DragonsongP1PureOfHeartState(DragonsongTargets.For(world).BaitPairs(rescue ? "p45.wing" : "p15.wing"), rescue);
         prisonUp = false;
         escaped.Clear();
         if (selectedAi is { } idx && idx < AiStrats.Count)
@@ -90,7 +91,7 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
         world.Events.Add(4.0f, RevealCharibert);
         world.Events.Add(PureOfHeartCastAt, () => charibert?.Cast(PureOfHeartAction));
         for (var wave = 0; wave < BrightwingWaves; wave++)
-            world.Events.Add(WingAt(wave), Brightwing);
+            world.Events.Add(state.WingAt(wave), Brightwing);
         world.Events.Add(ReleaseAt, () => { prisonUp = false; ReleasePrison(); });
         world.Events.Add(41.6f, () => grinnaux?.FadeOut());
         world.Events.Add(41.6f, () => charibert?.SetTargetable(false));
@@ -102,7 +103,7 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
     private void SpawnActors()
     {
         charibert = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerCharibert, NameId: BNpcNameId.SerCharibert, Level: Level,
-            Targetable: false, Visibility: CharibertVisibility, Placement: new Placement(Charibert, MathF.PI)));
+            Targetable: false, Visibility: CharibertVisibility, Placement: new Placement(Charibert, MathF.PI / 2)));
         // Two cones and two puddles a wave, overlapping by at most one wave.
         helpers.Spawn(world, 8);
         prisonWall = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.Helper, Level: Level, EnemyList: EnemyListMode.Never,
@@ -170,7 +171,6 @@ public abstract class DragonsongPureOfHeartScenarioBase : IScenario
     // The wall pulses do the killing; a subclass may also kill the moment someone steps out.
     protected virtual bool ContinuousPrisonBoundary => false;
     // P1 supplies its measured timings/presentation without changing P4.5's contract.
-    protected virtual float WingAt(int wave) => BrightwingAt(wave);
     protected virtual EnemyAction PureOfHeartAction => Actions.PureOfHeart;
     protected virtual EnemyAction BrightwingAction => Actions.Brightwing;
     protected virtual EnemyAction SkyblindAction => Actions.Skyblind;

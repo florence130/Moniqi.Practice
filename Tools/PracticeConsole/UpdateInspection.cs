@@ -21,6 +21,8 @@ namespace Moniqi.Desktop
 
         internal UpdateInspection(string status) { Status = status; }
 
+        internal static UpdateInspection Ready(string status) => new UpdateInspection(status) { NeedsSetup = false };
+
         internal static Version Number(string value)
         {
             if (!Version.TryParse(value, out var parsed)) return new Version(0, 0, 0, 0);

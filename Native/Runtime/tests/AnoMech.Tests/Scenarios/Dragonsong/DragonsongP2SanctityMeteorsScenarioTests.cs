@@ -3,6 +3,7 @@ using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P2SanctityMeteors;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Tests.NegativeRun;
@@ -11,17 +12,58 @@ namespace AnoMech.Tests;
 
 public class DragonsongP2SanctityMeteorsScenarioTests
 {
-    [Test]
-    public void SeventhCometLeavesTheSouthernTowerToAReachableUnmarkedPartner()
+    [TestCase(false, PartyRole.MeleeDpsA)]
+    [TestCase(true, PartyRole.MeleeDpsA)]
+    [TestCase(true, PartyRole.MeleeDpsB)]
+    [TestCase(true, PartyRole.OffTank)]
+    public void LongClockwiseRunKeepsTheOppositeCardinalForTheSeventhCometCarrier(bool numerical, PartyRole player)
     {
-        var south = Bearing(180, 18);
-        (PartyRole, Vector3, Vector3)[] partners = [
-            (PartyRole.OffTank, new(3, 0, 3), Bearing(90, 18)),
-            (PartyRole.MeleeDpsB, new(20, 0, 0), Bearing(135, 18))];
-        var end = new Vector3(19.4f, 0, 3.7f);
-        Assert.That(DragonsongP2SanctityMeteorsMoguAi.ReachableExchange(end, south, 3.4f, 5.69f, partners), Is.EqualTo(PartyRole.OffTank));
-        Assert.That(DragonsongP2SanctityMeteorsMoguAi.ReachableExchange(end, south, 3.4f, 1f, partners), Is.Null);
-        Assert.That(DragonsongP2SanctityMeteorsMoguAi.ReachableExchange(end, Bearing(135, 18), 3.4f, 5.69f, partners), Is.Null);
+        var seed = Enumerable.Range(0, 5000).First(i =>
+        {
+            var state = new DragonsongP2SanctityMeteorsState(new AnoMech.Scenarios.Rng(i));
+            return state.OuterTowers.Contains(330) && !state.OuterTowers.Contains(0) &&
+                state.OuterTowers.Contains(210) && !state.OuterTowers.Contains(150) && !state.OuterTowers.Contains(180);
+        });
+        var duty = new AnoMech.Scenarios.Dragonsong.DragonsongRun([new DragonsongP2SanctityMeteorsScenario()]);
+        duty.ConfigureTargets([
+            new() { mechanic = "p2.meteor", seat = (int)PartyRole.MeleeDpsA, choice = "yes" },
+            new() { mechanic = "p2.meteor", seat = (int)PartyRole.MeleeDpsB, choice = "yes" }
+        ]);
+        var checks = 0;
+        var run = ScenarioRun.Execute(duty.GetType(), 0, seed, new()
+        {
+            CreateScenario = () => duty, PlayerRole = player, StopAt = 26.85f,
+            Configure = config => config.DragonsongRealDamage = numerical,
+            Probe = p =>
+            {
+                if (numerical)
+                {
+                    p.World.PrepareEnemyDamageAbsorption = (_, _) => new(0, () => true, _ => true, _ => { }, _ => { });
+                    var fight = DragonsongFight.Of(p.World)!;
+                    fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+                    if (p.Crossed(22.25f))
+                    {
+                        var plan = fight.RoomPlan(p.World);
+                        foreach (var (role, actor) in p.World.Party.FilledSlots())
+                            if (plan.ShouldResist(role)) actor.RegisterKnockbackImmunity(plan, () => p.Time < 25f);
+                    }
+                }
+                if (p.Crossed(13.3f))
+                {
+                    Assert.That(Vector3.Distance(p.Member(PartyRole.MeleeDpsA)!.Position, Bearing(330, 18)), Is.LessThan(3));
+                    Assert.That(Vector3.Distance(p.Member(PartyRole.MeleeDpsB)!.Position, Bearing(210, 18)), Is.LessThan(3));
+                    checks++;
+                }
+                if (!p.Crossed(26.63f)) return;
+                Assert.That(Vector3.Distance(p.Member(PartyRole.MeleeDpsA)!.Position, Bearing(180, 18)), Is.LessThan(3));
+                Assert.That(Vector3.Distance(p.Member(PartyRole.MeleeDpsB)!.Position, Bearing(0, 18)), Is.LessThan(3));
+                foreach (var spot in Enumerable.Range(0, 8).Select(i => Bearing(i * 45, 18)))
+                    Assert.That(p.World.Party.AllMembers().Count(m => Vector3.Distance(m.Position, spot) < 3), Is.EqualTo(1));
+                checks++;
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(2));
     }
 
     [TestCase(0)] [TestCase(90)] [TestCase(180)] [TestCase(270)]

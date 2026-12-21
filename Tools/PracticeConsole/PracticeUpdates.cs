@@ -324,13 +324,13 @@ namespace Moniqi.Desktop
             return configuredGame;
         }
 
-        private bool PracticeLoginFilesReady(ReleaseInfo selected)
+        private bool PracticeLoginFilesReady(ReleaseInfo selected, SoilTarget soilTarget)
         {
             if (selected == null || selected.IsLegacy || selected.IsSoilPackage != IsSoil || Directory.Exists(LegacyPluginRoot)) return false;
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
             var verifier = new EnvironmentInstaller(profile, cache, bundle, selected, channel);
             return verifier.PracticeFilesReady(plugin, selected) && !verifier.OlderSoilPlugins().Any() &&
-                (IsSoil ? SupportsSoil(selected) && FindSoilLauncher(profile, out _) && SoilFrameworkReady(SoilFramework(profile)) :
+                (IsSoil ? SupportsSoil(selected) && FindSoilLauncher(profile, out _) && soilTarget != null && soilTarget.Ready(soilTarget.DirectoryFor(profile)) :
                     LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected)) &&
                 DotNetDesktopRuntimeReady(RuntimeProfile, selected);
         }
@@ -347,11 +347,12 @@ namespace Moniqi.Desktop
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
             var installed = InstalledRelease();
+            SoilTarget soilTarget = null;
             if (IsSoil)
             {
                 if (!AcceptsPracticeLogin(release, version, imageHash))
                     throw new InvalidDataException("此帮手尚未适配当前游戏与橙月组合。请检查更新或下载新版完整包。");
-                await CheckSoilDistribution(progress).ConfigureAwait(false);
+                soilTarget = await CheckSoilDistribution(progress).ConfigureAwait(false);
             }
             // A compatible installation can still predate the console's bundled plugin.
             bool compareBundle = string.IsNullOrWhiteSpace(updateSource) &&
@@ -365,7 +366,7 @@ namespace Moniqi.Desktop
             // First use and repair can both use the adjacent verified archive without a feed request.
             if (AcceptsPracticeLogin(installed, version, imageHash) && (!compareBundle || installed.revision >= release.revision ||
                 !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash)) &&
-                PracticeLoginFilesReady(installed))
+                PracticeLoginFilesReady(installed, soilTarget))
                 return IsSoil ? SoilStartInfo(profile, installed, game) : LoginStartInfo(profile, installed, game);
 
             (ReleaseInfo selected, string packageDir, string packageUrl) offer;
@@ -397,14 +398,14 @@ namespace Moniqi.Desktop
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, selected.ArchiveName), selected.pluginHash))
                 packageDir = bundle;
             var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
-            await installer.Install(game, packageUrl ?? zipOverride, false, progress).ConfigureAwait(false);
+            await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soilTarget).ConfigureAwait(false);
 
             game = PracticeGamePath(configuredGame);
             if (!AcceptsPracticeLogin(selected, ReadGameVersion(game), Hash(game)))
                 throw new IOException("检查期间游戏文件发生变化。请在游戏更新完成后重新打开练习入口。");
             var prepared = InstalledRelease();
             if (prepared == null || prepared.revision != selected.revision || !string.Equals(prepared.pluginHash, selected.pluginHash, StringComparison.OrdinalIgnoreCase) ||
-                !PracticeLoginFilesReady(prepared))
+                !PracticeLoginFilesReady(prepared, soilTarget))
                 throw new IOException("练习组件尚未就绪。请在控制台中重新检查并更新。");
             return IsSoil ? SoilStartInfo(profile, prepared, game) : LoginStartInfo(profile, prepared, game);
         }
@@ -442,8 +443,16 @@ namespace Moniqi.Desktop
             {
                 if (IsSoil)
                 {
-                    if (!SupportsSoil(selected)) updates.Add("与橙月配套的帮手完整包");
-                    else if (!SoilFrameworkReady(SoilFramework(profile))) updates.Add("橙月卫月 " + Soil.Release);
+                    // Never let the old desktop's framework check hide a newer desktop offer.
+                    if (needsConsole) updates.Add("橙月卫月 " + selected.soilRelease + "（重启后核对）");
+                    else if (!SupportsSoil(selected)) updates.Add("与橙月配套的帮手完整包");
+                    else
+                    {
+                        SoilTarget target;
+                        try { target = await CheckSoilDistribution(null, cancellation).ConfigureAwait(false); }
+                        catch (InvalidDataException ex) { return new UpdateInspection(ex.Message); }
+                        if (!target.Ready(target.DirectoryFor(profile))) updates.Add("橙月卫月 " + target.Release);
+                    }
                     if (!FindSoilLauncher(profile, out _)) updates.Add("橙月启动器");
                     if (!ConfigureSoil(profile, game, false)) updates.Add("橙月登录配置");
                 }
@@ -465,6 +474,28 @@ namespace Moniqi.Desktop
             return UpdateInspection.Compare(status, release, installed, selected, needsPlugin, needsConsole, updates.Count != 0);
         }
 
+        // A desktop that cannot validate the new host replaces the Windows bundle first.
+        // Require the matching download, the previous installation and the new executable
+        // before finishing that update. A fresh extraction alone must not install anything.
+        internal async Task<bool> TryResumeSoilUpdate(string game, ReleaseInfo selected, IProgress<string> progress,
+            CancellationToken cancellation)
+        {
+            if (!IsSoil || !IsLiveConsoleBundle || !SupportsSoil(selected) ||
+                selected.version != release.version || selected.revision != release.revision ||
+                selected.previousConsoleVersion == null || selected.previousConsoleVersion != release.previousConsoleVersion ||
+                selected.pluginHash != release.pluginHash || selected.consoleZipHash == null || selected.consoleHash == null)
+                return false;
+            var before = InstalledRelease();
+            if (before == null || before.IsLegacy || before.version != release.previousConsoleVersion ||
+                before.revision >= release.revision || !Matches(CurrentConsoleExecutablePath(), selected.consoleHash) ||
+                !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash) ||
+                !Matches(Path.Combine(cache, selected.consoleZipHash + ".package"), selected.consoleZipHash))
+                return false;
+            cancellation.ThrowIfCancellationRequested();
+            await Install(game, null, false, progress).ConfigureAwait(false);
+            return true;
+        }
+
         internal async Task<bool> CheckAndUpdate(string game, string updateSource, string zipOverride, bool looks, IProgress<string> progress,
             ReleaseInfo expected = null)
         {
@@ -481,10 +512,22 @@ namespace Moniqi.Desktop
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,selected.ArchiveName), selected.pluginHash)) packageDir = bundle;
             var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
             var updateConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
-            // A newer console may own a different Soil release. Let it verify and install that
-            // pair after restart, without deploying the old launcher into the new profile.
-            if (!IsSoil || SupportsSoil(selected) || !updateConsole)
+            if (!IsSoil || !updateConsole)
                 await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
+            else if (SupportsSoil(selected))
+            {
+                // A newer desktop can extend the verified host list without changing its
+                // build label. Only a preflight failure may defer this part of the update.
+                SoilTarget target = null;
+                try { target = await CheckSoilDistribution(progress).ConfigureAwait(false); }
+                catch (Exception ex) when ((ex is InvalidDataException || ex is IOException) &&
+                    GitHubReleaseNews.IsOfficial(updateSource, release))
+                {
+                    progress.Report("当前帮手无法核对橙月组件，将先更新控制台，重启后再检查。");
+                }
+                if (target != null)
+                    await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, target).ConfigureAwait(false);
+            }
             if (updateConsole)
             {
                 var feedRoot = string.IsNullOrWhiteSpace(updateSource)

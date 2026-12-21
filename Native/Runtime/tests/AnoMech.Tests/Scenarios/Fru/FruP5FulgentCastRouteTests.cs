@@ -69,9 +69,11 @@ public sealed class FruP5FulgentCastRouteTests
         fake.BattleCharas.Player.Level = 90;
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = 53_183;
         using var combat = new AnoMech.Control.ClientCombatRuntime(game);
-        // The headless client has no native zone guard to accept the pre-pull AI toggle.
-        typeof(AnoMech.Control.ClientCombatRuntime).GetProperty(nameof(combat.PlayerAiEnabled))!.SetValue(combat, true);
         fake.Frame(frame, game.Tick);
+        // The headless client has no native zone guard to accept the pre-pull AI toggle.
+        typeof(AnoMech.Control.ClientCombatRuntime).GetField("localPlayerAiEnabled",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(combat, true);
+        Assert.That(combat.PlayerAiEnabled, Is.True);
         var duty = new FruControlDuty(game, developmentEntry: false);
         duty.Start(nameof(FruP5FulgentBladeScenario), 1079, result => Assert.That(result.Succeeded, Is.True));
         void Frame() => fake.Frame(frame, dt => { game.Tick(dt); combat.Tick(); });

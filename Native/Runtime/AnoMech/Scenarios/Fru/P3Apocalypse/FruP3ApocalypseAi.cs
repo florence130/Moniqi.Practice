@@ -12,7 +12,7 @@ namespace AnoMech.Scenarios.Fru.P3Apocalypse;
 
 public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
 {
-    public string Name => "国服水分摊 · MT/D1 固定组";
+    public string Name => "国服 · 人群车头";
     public string Group => "CN";
 
     private const float Scale = 20f / 47.4f;
@@ -27,8 +27,23 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
         world = worldParam;
         AdjustWaterGroups();
         var ai = new AiManager(world);
-        world.Teaching.Explain(7.2f, 43f, "启示录 · 黑暗之水", "无水，或第一、二、三轮水分摊。", role => state.WaterDuration(role) == 0
-            ? "无水，随组分摊，躲地板。" : $"第 {state.WaterDuration(role)} 轮水，随组分摊，躲地板。");
+        world.Teaching.Explain(0, WaterAppliedAt, "启示录 · 双方阵", "西侧坦奶，东侧输出。", _ =>
+            "西侧上排 H1 MT，下排 H2 ST。东侧上排 D2 D4，下排 D1 D3。", role => Setup(role, adjusted: false));
+        world.Teaching.Explain(WaterAppliedAt, 12f, "启示录 · 黑暗之水", "同水或同无水，靠后者换组。", role =>
+        {
+            string[] names = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
+            var swap = Slot(role) == (int)role ? "留在原位" : $"与 {names[Slot(role)]} 换位，之后按该位处理";
+            var water = state.WaterDuration(role) is > 0 and var duration ? $"第 {duration} 轮水" : "无水";
+            return $"{water}，{swap}。去{(SupportGroup(role) ? "西" : "东")}组分摊，随后按方阵向外散开。";
+        });
+        world.Teaching.Explain(24.85f, 11.2f, "启示录 · 人群车头", "人群站地火起点的前一格，MT、D1 再逆地火方向走一格。", role =>
+        {
+            string[] compass = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
+            var position = (Slot(role) % 4) switch { 0 => "单独引圈", 1 => "人群内侧", 2 => "外侧顺时针偏", _ => "外侧逆时针偏" };
+            return $"去{compass[SpreadSpoke(role)]}，{position}。红圈结束后回人群分摊。";
+        });
+        world.Teaching.Explain(36.05f, 14.75f, "启示录 · 引跳与击退", "二水后 MT 引最远跳，其他人回中。", role =>
+            $"{(role == PartyRole.MainTank ? "二水后沿单独引圈方向拉远" : "二水后回场中")}。面向落地的首领，站{(SupportGroup(role) ? "左" : "右")}侧吃击退和三水。");
         static bool Frontline(PartyRole role) => role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
         ai.Move(0f, () => ByRole(role => Frontline(role) ? Setup(role, adjusted: false) : null));
         ai.Move(2.2f, () => ByRole(role => Frontline(role) ? null : Setup(role, adjusted: false)), arrivalTime: 12.3f,
@@ -37,14 +52,12 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
         ai.Move(20.2f, () => ByRole(FirstStack), arrivalTime: WaterAt(1),
             castWindowEnd: member => FruPositioning.CanTimeRecordedCast(world, member) ? WaterAt(1) : null);
         ai.Move(22.85f, () => ByRole(role => Setup(role, spread: true)), arrivalTime: 24.8f);
-        ai.Move(24.85f, () => ByRole(role => Setup(role, adjusted: false, spread: true)), arrivalTime: 28f);
-        ai.Move(28f, () => ByRole(Spread), arrivalTime: WaveAt(0),
+        ai.Move(28f, () => ByRole(Spread), jitter: 0, precise: true, arrivalTime: WaveAt(0),
             castWindowEnd: member => FruPositioning.CanTimeRecordedCast(world, member) ? WaveAt(0) : null);
-        ai.Move(36.05f, () => ByRole(PostEruption));
-        ai.Move(37f, () => ByRole(SecondStack), arrivalTime: WaveAt(3));
-        ai.Move(41.7f, () => ByRole(role => role == PartyRole.OffTank ? TankBait(near: true) : null));
-        ai.Move(42f, () => ByRole(role => role == PartyRole.OffTank ? TankBait(near: false) : null));
-        ai.Move(42f, () => ByRole(role => role == PartyRole.OffTank ? null : Vector3.Zero), arrivalTime: 44f);
+        ai.Move(36.05f, () => ByRole(PostEruption), jitter: 0, precise: true);
+        ai.Move(37f, () => ByRole(SecondStack), jitter: 0, precise: true, arrivalTime: WaveAt(3));
+        ai.Move(WaterAt(2) + .05f, () => ByRole(role =>
+            role == PartyRole.MainTank ? FruPositioning.Clock(SpreadSpoke(role), 17.5f) : Vector3.Zero), jitter: 0, precise: true);
         ai.Move(45.15f, () => ByRole(KnockbackStack), jitter: 0f);
         ai.Move(48.4f, () => ByRole(ReturnStack), jitter: 0f);
     }
@@ -61,12 +74,20 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
     private int[] Adjusters(int start) => Enumerable.Range(0, 4)
         .Where(duration => Enumerable.Range(start, 4).Count(i => state.WaterDurations[i] == duration) == 2)
         .Select(duration => Enumerable.Range(start, 4).Last(i => state.WaterDurations[i] == duration))
+        .Order()
         .ToArray();
 
     private int Slot(PartyRole role, bool adjusted = true) => adjusted ? slots[(int)role] : (int)role;
     private bool SupportGroup(PartyRole role) => Slot(role) < 4;
 
-    private float SpreadRotation => (state.Clockwise ? new[] { -45, 0, -135, -90 } : new[] { -135, -90, -45, 0 })[state.Rotation];
+    private int CrowdSpoke(PartyRole role)
+    {
+        var spoke = state.Spoke(-1);
+        return (spoke is 0 or >= 5) == SupportGroup(role) ? spoke : (spoke + 4) % 8;
+    }
+
+    private int SpreadSpoke(PartyRole role) => Slot(role) % 4 == 0
+        ? (CrowdSpoke(role) + (state.Clockwise ? 7 : 1)) % 8 : CrowdSpoke(role);
 
     private static Vector3 Reference(float x, float z, float degrees = 0)
     {
@@ -88,32 +109,19 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
 
     private Vector3? Spread(PartyRole role)
     {
-        var slot = Slot(role, adjusted: false);
-        var side = slot < 4 ? 1 : -1;
-        var (x, z) = (slot % 4) switch
-        {
-            0 => state.Clockwise ? (23f, 0f) : (16.23f, 16.23f),
-            1 => state.Clockwise ? (16.23f, -16.23f) : (23f, 0f),
-            2 => (44f, 8f),
-            _ => (44f, -8f),
-        };
-        return Reference(x * side, z * side, SpreadRotation);
+        var local = Slot(role) % 4;
+        var spoke = SpreadSpoke(role);
+        if (local < 2) return FruPositioning.Clock(spoke, 9.7f);
+        return FruPositioning.Clock(spoke, 18.6f) + FruPositioning.Clock(spoke + 2, local == 2 ? 3.4f : -3.4f);
     }
 
     private Vector3? PostEruption(PartyRole role)
     {
-        var slot = Slot(role, adjusted: false);
-        return Reference((slot < 4 ? 1 : -1) * (slot % 4 < 2 ? 10 : 33), 0, SpreadRotation);
+        return Slot(role) % 4 < 2 ? SecondStack(role) : FruPositioning.Clock(CrowdSpoke(role), 14);
     }
 
-    private Vector3? SecondStack(PartyRole role) => Reference(SupportGroup(role) ? 10 : -10, 0, SpreadRotation);
-
-    private Vector3 TankBait(bool near)
-    {
-        var angle = (state.Clockwise ? new[] { -45, 0, -135, -90 } : new[] { -45, 0, 45, 90 })[state.Rotation];
-        if (Slot(PartyRole.OffTank) >= 4) angle += 180;
-        return Reference(near ? 10 : 30, near ? -10 : -30, angle);
-    }
+    private Vector3? SecondStack(PartyRole role) =>
+        FruPositioning.Clock(role == PartyRole.MainTank ? SpreadSpoke(role) : CrowdSpoke(role), 4.2f);
 
     private Vector3 OraclePosition()
         => world.Children.OfType<SimEnemy>().FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.OracleP3)?.Position ?? Vector3.Zero;

@@ -22,11 +22,8 @@ public sealed class FruP2LightRampantState
     public const int HammerWaves = 5;
     public const float TowerRadius = 4f;
 
-    private static readonly PartyRole[] PuddlePriority =
-        [PartyRole.PhysRangedDps, PartyRole.RegenHealer, PartyRole.CasterDps, PartyRole.ShieldHealer,
-         PartyRole.MeleeDpsA, PartyRole.MainTank, PartyRole.MeleeDpsB, PartyRole.OffTank];
-
-    // 0-5: the chained loop, alternating north and south group; 6-7: the hammer baiters.
+    // Natural party order reads the north row west to east, then the south row.
+    // 0-5 alternate between stack groups. 6 and 7 start north and south respectively.
     private readonly PartyRole[] slots;
 
     public IReadOnlyList<PartyRole> InitiallySteeped { get; }
@@ -42,7 +39,7 @@ public sealed class FruP2LightRampantState
         var baits = duties.Where(d => d.Value == LightRampantDuty.Bait).Select(d => d.Role);
         var tethers = duties.Where(d => d.Value == LightRampantDuty.Tether).Select(d => d.Role).ToList();
         var puddles = baits.Concat(roles.Where(r => !tethers.Contains(r))).Concat(roles).Distinct().Take(2)
-                           .OrderBy(r => Array.IndexOf(PuddlePriority, r)).ToArray();
+                           .OrderBy(r => r).ToArray();
         InitiallySteeped = rng.Shuffle(Enum.GetValues<PartyRole>()).Take(4).ToList();
         WeightSlot = rng.Next(6);
         NorthOrbsFirst = overrides.NorthOrbsFirst ?? rng.NextBool();
@@ -51,8 +48,8 @@ public sealed class FruP2LightRampantState
 
         // CN two-row priority reads the six remaining seats west to east. The rightmost
         // extra seat crosses, then the southern three occupy the loop in reverse order.
-        var north = new[] { PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank }.Except(puddles).ToList();
-        var south = new[] { PartyRole.PhysRangedDps, PartyRole.CasterDps, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB }.Except(puddles).ToList();
+        var north = Enum.GetValues<PartyRole>().Take(4).Except(puddles).ToList();
+        var south = Enum.GetValues<PartyRole>().Skip(4).Except(puddles).ToList();
         if (north.Count == 4) { south.Add(north[^1]); north.RemoveAt(3); }
         if (south.Count == 4) { north.Add(south[^1]); south.RemoveAt(3); }
         south.Reverse();
@@ -62,7 +59,7 @@ public sealed class FruP2LightRampantState
     public PartyRole Slot(int index) => slots[index];
     public int Index(PartyRole role) => Array.IndexOf(slots, role);
     public bool BaitsHammer(PartyRole role) => Index(role) >= 6;
-    public bool NorthGroup(PartyRole role) => Index(role) % 2 == 0;
+    public bool NorthGroup(PartyRole role) => Index(role) is 0 or 2 or 4 or 7;
 
     public IEnumerable<PartyRole> Chained => slots.Take(6);
     public (PartyRole, PartyRole) ChainLink(int index) => (slots[index], slots[(index + 1) % 6]);

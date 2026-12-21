@@ -17,6 +17,7 @@ public sealed class FruAkhMornTests
     private Game game = null!;
     private SimEnemy pandora = null!;
     private bool previousControl;
+    private float combatStart;
 
     [SetUp]
     public void SetUp()
@@ -36,7 +37,7 @@ public sealed class FruAkhMornTests
         var scenario = FruEncounterScenario.FromStage(EdenPhase.Pandora);
         game.StartScenario(scenario.CreateRun(1079));
         DebugBotControl.Enabled = true;
-        FruTestPull.FinishCountdown(fake, game, scenario);
+        combatStart = FruTestPull.FinishCountdown(fake, game, scenario);
         pandora = scenario.DamageTargets.Single();
     }
 
@@ -164,7 +165,7 @@ public sealed class FruAkhMornTests
         Assert.That(pair.Select(r => r.Source.EntityId).Distinct().Count(), Is.EqualTo(2));
         Assert.That(pair.Any(r => ReferenceEquals(r.Source.Actor, pandora)), Is.False);
         Assert.That(pair.Select(r => r.Target.Actor), Is.EquivalentTo(game.World.Party.AllMembers()));
-        Assert.That(pair.All(r => r.WorldTime is > 38.2 and < 38.95 && r.HealthBefore > r.HealthAfter && r.HealthAfter > 0), Is.True);
+        Assert.That(pair.All(r => r.WorldTime - combatStart is > 38.2 and < 38.95 && r.HealthBefore > r.HealthAfter && r.HealthAfter > 0), Is.True);
         var whiteMage = game.World.Party.Get(PartyRole.RegenHealer)!;
         Assert.That(pair.Single(r => ReferenceEquals(r.Target.Actor, whiteMage)).HealthAfter, Is.Positive);
         Assert.That(game.World.Party.ActiveMembers().Count(), Is.EqualTo(8));

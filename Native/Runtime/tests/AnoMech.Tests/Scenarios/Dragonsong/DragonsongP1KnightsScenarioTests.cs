@@ -11,6 +11,41 @@ namespace AnoMech.Tests;
 // mechanic left unsolved actually kills, so a clean run means something.
 public class DragonsongP1KnightsScenarioTests
 {
+    [TestCase(PartyRole.MeleeDpsA, 1)] [TestCase(PartyRole.MeleeDpsA, -1)]
+    [TestCase(PartyRole.CasterDps, 1)] [TestCase(PartyRole.CasterDps, -1)]
+    public void FirstCircleDpsToClaimASideLeavesTheOtherSideForTheirPartner(PartyRole player, int side)
+    {
+        var partner = player == PartyRole.MeleeDpsA ? PartyRole.CasterDps : PartyRole.MeleeDpsA;
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP1KnightsScenario), 0, 2026, new()
+        {
+            PlayerRole = player, StopAt = 88.9f,
+            Overrides = settings => ((DragonsongP1KnightsStateOverrides)settings).Playstation = new Dictionary<PartyRole, PlaystationShape>
+            {
+                [player] = PlaystationShape.Circle, [partner] = PlaystationShape.Circle,
+                [PartyRole.MainTank] = PlaystationShape.Cross, [PartyRole.RegenHealer] = PlaystationShape.Cross,
+                [PartyRole.OffTank] = PlaystationShape.Square, [PartyRole.MeleeDpsB] = PlaystationShape.Square,
+                [PartyRole.ShieldHealer] = PlaystationShape.Triangle, [PartyRole.PhysRangedDps] = PlaystationShape.Triangle,
+            },
+            Takeovers = [new(81.65f, new Vector2(side, 0))],
+            Probe = p =>
+            {
+                p.World.Teaching.Enabled = true;
+                if (p.Crossed(85.6f))
+                {
+                    Assert.That(p.Member(partner)!.Position.X, Is.EqualTo(-side).Within(.1));
+                    Assert.That(p.World.Teaching.Read()!.x, Is.EqualTo(side).Within(.1));
+                    checks++;
+                }
+                if (!p.Crossed(87.9f)) return;
+                Assert.That(Vector3.Distance(p.Member(player)!.Position, p.Member(partner)!.Position), Is.GreaterThan(32));
+                checks++;
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(2));
+    }
+
     [TestCase(1)] [TestCase(2026)] [TestCase(1574720419)] [TestCase(1447249357)]
     public void SelectedLateP1GeometryAvoidsMechanicKillsWithNumericalAbsorption(int seed)
     {

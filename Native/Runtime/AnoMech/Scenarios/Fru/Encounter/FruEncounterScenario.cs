@@ -19,7 +19,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
 {
     public byte RequiredLevel => 100;
     public bool AllowsJobOverride => false;
-    internal const string StrategyName = "国服野队（双竖排 / 六芒星 / 四四分摊）";
+    internal const string StrategyName = "国服野队（双竖排 / 正六芒星顺 30° / 人群车头 / 翻花绳 17Y / 无脑塔近一奶左远右）";
     private sealed class DefaultMovement : IScenarioAi { public string Name => StrategyName; }
     private FruEncounterNumbers? numbers;
     private bool gaugeStarted;

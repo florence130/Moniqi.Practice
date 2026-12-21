@@ -29,7 +29,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [TestCase("WAR", "GNB", PartyRole.OffTank, 1u, 69.81f)]
-    [TestCase("WAR", "PLD", PartyRole.MainTank, 1u, 69.81f)]
+    [TestCase("WAR", "PLD", PartyRole.OffTank, 1u, 69.81f)]
     [TestCase("DRK", "GNB", PartyRole.OffTank, 1u, 73.1f)]
     [TestCase("WAR", "GNB", PartyRole.OffTank, 18000u, 70.1f)]
     public void P1BenedictionPriorityReleasesPlannedHealOnTheActualTank(string main, string off, PartyRole seat, uint hp, float at)
@@ -52,12 +52,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [TestCase("WAR", "GNB", PartyRole.MainTank, 70f)]
-    [TestCase("WAR", "PLD", PartyRole.OffTank, 70f)]
+    [TestCase("WAR", "PLD", PartyRole.MainTank, 70f)]
     [TestCase("DRK", "GNB", PartyRole.MainTank, 73f)]
     [TestCase("WAR", "PLD", PartyRole.MainTank, 11f)]
     [TestCase("WAR", "PLD", PartyRole.MainTank, 31f)]
     [TestCase("WAR", "GNB", PartyRole.OffTank, 69.7f)]
-    [TestCase("WAR", "PLD", PartyRole.MainTank, 75.6f)]
+    [TestCase("WAR", "PLD", PartyRole.OffTank, 75.6f)]
     public void P1BenedictionPriorityNeverDelaysUnprotectedOffPlanEmergencies(string main, string off, PartyRole seat, float at)
     {
         StartP1BenedictionPair(main, off);
@@ -71,7 +71,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [TestCase("WAR", "GNB", PartyRole.OffTank)]
-    [TestCase("WAR", "PLD", PartyRole.MainTank)]
+    [TestCase("WAR", "PLD", PartyRole.OffTank)]
     public void P1BenedictionPriorityFallsBackOnActualCooldown(string main, string off, PartyRole seat)
     {
         StartP1BenedictionPair(main, off);
@@ -96,7 +96,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(P6Fight.EvaluateP1Support(game.World, source, bridge, entry, now, out var reason),
             Is.EqualTo(DragonsongFight.P1SupportReadiness.Skip));
         P6Fight.SkipP1Support(entry, reason);
-        var tank = game.World.Party.Get(PartyRole.MainTank)!;
+        var tank = game.World.Party.Get(PartyRole.OffTank)!;
         fake.BattleCharas.ActorAt(tank.Proxy!.Slot)!.Health = 1;
         var support = PrepareP6Support();
         Assert.That(support?.Cast.ActionId, Is.EqualTo(3570u));

@@ -256,35 +256,60 @@ internal sealed class FruPositioning(SimWorld world)
         role is PartyRole.MainTank or PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps
             ? new(-4.6f, 0, 0) : new(4.6f, 0, 0);
 
-    internal void LineUpForFall() => Move(role =>
+    private static Vector3 FallColumn(PartyRole role)
     {
         int index = Array.IndexOf(FallPriority, role);
-        return new(index < 4 ? -3 : 3, 0, (index % 4 - 1.5f) * 2);
-    });
+        return new(index < 4 ? -6 : 6, 0, (index % 4 - 1.5f) * 3);
+    }
 
-    internal static Vector3 FallBait(int index) => new(0, 0, index % 2 == 0 ? -5 : 5);
-
-    internal void Fall(SimCharacter[] marks, int active, bool fire)
+    internal void LineUpForFall()
     {
-        if (marks.Length != 4) return;
-        world.Teaching.Explain(0, 6f, "堕罪之囚 · 四连线", "可能持有第 1–4 根线，或无连接应。", role =>
+        world.Teaching.Explain(0, 10.5f, "堕罪之囚 · 双竖排", "西列 H1 H2 MT ST，东列 D1 D2 D3 D4。", role =>
         {
-            var index = Array.IndexOf(marks, world.Party.Get(role));
-            return (index < 0 ? "你无线，按标点接应。" : $"你持第 {index + 1} 根线。") +
-                $"当前第 {active + 1} 根是{(fire ? "火线，队友集中接扇形" : "雷线，接应者分开引导")}。";
+            var index = Array.IndexOf(FallPriority, role);
+            return $"你在{(index < 4 ? "西" : "东")}列从北数第 {index % 4 + 1} 位。1、3 线北，2、4 线南，先内后外。";
         });
+        Move(FallColumn);
+    }
+
+    private static Vector3 FallBait(int index) => new(0, 0, (index % 2 == 0 ? -1 : 1) * (index < 2 ? 4.5f : 7f));
+
+    internal void RevealFallLine(SimCharacter[] marks, bool[] fire, int index)
+    {
+        int Revealed(PartyRole role) => Array.IndexOf(marks, world.Party.Get(role), 0, index + 1);
+        world.Teaching.Explain(0, 3.3f, "堕罪之囚 · 双竖排", $"第 {index + 1} 根是{(fire[index] ? "火" : "雷")}线。", role =>
+        {
+            int mark = Revealed(role);
+            return mark < 0 ? "暂未连线，留在原列等后续点名。" :
+                $"你持第 {mark + 1} 根{(fire[mark] ? "火" : "雷")}线，去{(mark % 2 == 0 ? "北" : "南")}组{(mark < 2 ? "内" : "外")}侧。";
+        }, role => Revealed(role) is >= 0 and var mark ? FallBait(mark) : FallColumn(role));
+        Move(_ => FallBait(index), role => world.Party.Get(role) == marks[index]);
+    }
+
+    internal void Fall(SimCharacter[] marks, bool[] fire, int? swapHalf = null)
+    {
+        // Read each column from north to south. Excess supports cross south from
+        // the bottom, excess DPS cross north from the top. Face inward for left/right.
         var helpers = FallPriority.Where(role => world.Party.Get(role) is { } actor && !marks.Contains(actor)).ToArray();
+        int Mark(PartyRole role) => Array.IndexOf(marks, world.Party.Get(role));
+        int Helper(PartyRole role) => Array.IndexOf(helpers, role);
+        int Half(PartyRole role) => Mark(role) is >= 0 and var mark ? mark % 2 : Helper(role) / 2;
+        if (swapHalf == null)
+            world.Teaching.Explain(0, 14f, "堕罪之囚 · 双竖排", "同侧第一根判定后，持线人交换内外。", role =>
+            {
+                int half = Half(role);
+                string duty = Mark(role) is >= 0 and var mark ? $"第 {mark + 1} 根，先站{(mark < 2 ? "内" : "外")}侧" :
+                    $"无线，面对场中站{(Helper(role) % 2 == 0 ? "左" : "右")}边";
+                string Bait(int i) => fire[i] ? "火集合" : "雷分开";
+                return $"{(half == 0 ? "北" : "南")}组，{duty}。{Bait(half)}，换位后{Bait(half + 2)}。";
+            });
         Move(role =>
         {
-            int mark = Array.IndexOf(marks, world.Party.Get(role));
-            int helper = Array.IndexOf(helpers, role);
-            int group = mark >= 0 ? mark % 2 : helper / 2;
-            int side = group == 0 ? -1 : 1;
-            var center = FallBait(group);
-            if (mark >= 0) return mark == (active <= group ? group : group + 2) ? center : center + new Vector3(0, 0, side * 2);
-            if (group != active % 2 || fire) return center + new Vector3(0, 0, side * 2);
-            // Left and right are relative to the party facing the boss from its own side.
-            return center + new Vector3((helper % 2 == 0 ? -side : side) * 2, 0, 0);
-        });
+            int half = Half(role);
+            int active = half + (swapHalf.HasValue ? 2 : 0);
+            if (Mark(role) == active) return FallBait(half);
+            if (Mark(role) >= 0 || fire[active]) return FallBait(half + 2);
+            return FallBait(half) + new Vector3((Helper(role) % 2 == half ? 1 : -1) * 2.5f, 0, 0);
+        }, role => swapHalf == null || Half(role) == swapHalf);
     }
 }

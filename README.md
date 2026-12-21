@@ -1,6 +1,6 @@
 # 塔塔露帮手 — FFXIV Client-Side Ultimate Raid Simulator & Practice Console
 
-2026-12-21 JST · **[Download 塔塔露帮手 1.0.3.1 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.0/Moniqi-Practice-Windows.zip)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.0) · [Player guide](Tools/PracticeConsole/首次使用.txt). This release adds Blue and Orange login profiles, in-game opening confirmation, direct IPv6 rooms, IPv4 port mapping and copyable error reports. It corrects Dragonsong mechanics, including the timing of the P6 puddles, and several job and equipment issues. The assembly and loader ID are `tataruhelper`. The primary command is `/tataruhelper` and `/moniqi` remains an alias.
+2026-12-21 JST · **[Download 塔塔露帮手 1.0.3.2 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.2/Moniqi-Practice-Windows.zip)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.2) · [Player guide](Tools/PracticeConsole/首次使用.txt). This release updates Orange login and framework repair, the [CN party finder routes for Eden](Sources/Encounters/Fru/README.md#cn-party-finder-movement-and-teaching-2026-12-21-jst) and [Dragonsong party movement](Sources/DSR-REBUILD.md#mogu-strategy-review-2026-12-21-jst). The assembly and loader ID are `tataruhelper`. Use `/tataruhelper` or its alias `/moniqi`.
 
 塔塔露帮手 pairs a CN Final Fantasy XIV practice plugin (`tataruhelper.dll`, Dalamud API 15) with a Windows desktop console (`MoniqiConsole.exe`, WPF .NET Framework 4.8). It supports local practice in an inn, AI teammates and multiplayer rooms.
 
@@ -30,7 +30,7 @@
 
 ### 2.1 End-User / Local Practice Launch
 
-**Updates (2026-12-21 JST).** Version 1.0.3.1 replaces the assets on the existing 1.0.3 release. It reuses the local Orange profile, verifies each framework separately and corrects Circle of Scorn, Bunshin, Ley Lines and Lightspeed. It includes the earlier hotbar and Dragonsong P3 fixes. From either 1.0.3 build or from 1.0.2, open **消息中心 → 检查更新 → 立即更新** outside a practice or room. The console restarts and shows **v1.0.3.1** in the title and version badge. Restart the practice client separately. From 1.0.1 or earlier, extract the [latest Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip) into a new directory and run `MoniqiConsole.exe`. Keep your existing settings and Dragonsong progress. [REMOVED] Multi-version automatic upgrades.
+**Updates (2026-12-21 JST).** From 1.0.3.1 or earlier, leave practice and rooms, extract the [Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.2/Moniqi-Practice-Windows.zip) into a new directory and run `MoniqiConsole.exe`. Earlier updaters can reject their own installation directory with `发布包文件路径无效`. Version 1.0.3.2 fixes this path check. Keep your settings and Dragonsong progress. Select Orange login or **一键检查更新** in the Orange environment. The Orange plugin accepts both verified framework releases `26-12-18-02` and `26-12-21-01`. The installer checks the version the official launcher will select and keeps the earlier directory. Restart the practice client separately.
 
 1. Launch `塔塔露帮手.cmd` (or `启动模拟器.cmd`) from the repository root, or extract `Builds/Moniqi-Practice-Windows.zip` and run `MoniqiConsole.exe` (**塔塔露帮手**).
 2. Open **环境设置**, confirm or select your CN `ffxiv_dx11.exe` installation (auto-detected on startup when installed in standard paths), and click **一键检查更新** to verify executable compatibility and automatically deploy the selected compatible `tataruhelper` and Dalamud versions, the portable x64 `.NET 10` runtime, and any newer console bundle.
@@ -137,16 +137,16 @@ Always initialize the non-OS-drive cache first in every PowerShell session:
 
 ### 4.1 Build & Package Full Windows Release (`tataruhelper.dll` + `MoniqiConsole.exe`)
 
-2026-12-20 JST · From the repository root, point the builder at both matching CN framework trees. Use PowerShell 7 with the .NET 10 SDK on PATH. Set `MONIQI_CACHE_ROOT` to a data drive when needed.
+2026-12-21 JST · From the repository root, point the builder at both matching CN framework trees. Use PowerShell 7 with the .NET 10 SDK on PATH. Set `MONIQI_CACHE_ROOT` to a data drive when needed.
 
 ```powershell
 . ./Tools/Use-ProjectCache.ps1
 $framework = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient/moniqi-framework/15.0.4.2'
-$soil = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient-Soil/addon/Hooks/26-12-18-02'
+$soil = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient-Soil/addon/Hooks/26-12-21-01'
 & ./Tools/build-practice-console.ps1 -FrameworkDirectory $framework -SoilFrameworkDirectory $soil
 ```
 
-Set `PreviousConsoleVersion` in `PracticeConsole.csproj` to the immediate predecessor. Publish `Moniqi-Practice-Windows.zip`, `tataruhelper.zip` and `tataruhelper-soil.zip` on the release tag. Verify the three assets before publishing both plugin indexes, immutable package directories and `desktop/<gameVersion>.json` together on `updates`. Keep prior packages available. The 1.0.3.1 replacement retains tag `v1.0.3.0` and refreshes the matching root descriptor for 1.0.2 readers. Keep later versions under `desktop/`. [REMOVED] The 0.x update chain. See the [release workflow](Sources/DEVELOPMENT.md#desktop-release-notifications-2026-12-20-jst) for version checks and loader verification.
+Set `PreviousConsoleVersion` in `PracticeConsole.csproj` to the immediate predecessor. For 1.0.3.2 only, the build script clears the predecessor in the external feed to direct the affected earlier self-updaters to the full package. Use a separate release tag for `v1.0.3.2`. Stage the three immutable package directories on `updates`, then publish and verify `Moniqi-Practice-Windows.zip`, `tataruhelper.zip` and `tataruhelper-soil.zip` before advancing the two plugin indexes and `desktop/<gameVersion>.json`. Preserve prior packages and the 1.0.3.1 root descriptor. [DEPRECATED] Replacing assets on the earlier tag and updating the root manifest was a one-time migration. See the [release workflow](Sources/DEVELOPMENT.md#desktop-release-notifications-2026-12-21-jst) for version checks and loader verification.
 
 ### 4.2 Run Named Pipe & Control Protocol Suite (development build)
 ```powershell

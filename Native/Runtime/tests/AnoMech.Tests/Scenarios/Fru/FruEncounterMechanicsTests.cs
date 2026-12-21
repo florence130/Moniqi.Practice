@@ -54,7 +54,7 @@ public sealed class FruEncounterMechanicsTests
         internal readonly Game Game = new();
         internal readonly Probe Probe = new();
         internal SimWorld World => Game.World;
-        internal Fixture(bool protect = false)
+        internal Fixture(bool protect = false, int seed = 1079)
         {
             Fake.Timeline.Clock = () => World.Events.Elapsed;
             Game.GodMode = protect;
@@ -62,7 +62,7 @@ public sealed class FruEncounterMechanicsTests
             DalamudServices.Install(nameof(Plugin.Config), new Configuration());
             DalamudServices.Install(nameof(Plugin.Game), Game);
             Game.ZoneIn(FruZone.Instance, SessionMode.Local);
-            Game.StartScenario(new(Probe, new LocalPartyProvider(), null, 0, 1079));
+            Game.StartScenario(new(Probe, new LocalPartyProvider(), null, 0, seed));
             Step(.1f);
             World.SetDamageContext("eden-probe");
         }
@@ -73,6 +73,194 @@ public sealed class FruEncounterMechanicsTests
             for (float left = seconds; left > .0001f; left -= .04f) Fake.Frame(MathF.Min(.04f, left), Game.Tick);
         }
         public void Dispose() { Probe.Oracle?.Dispose(); Probe.Pandora?.Dispose(); Game.Dispose(); }
+    }
+
+    [TestCase(1079)]
+    [TestCase(10)]
+    [TestCase(57)]
+    [TestCase(70)]
+    public void FallOfFaithExchangesEachColumnAfterItsOwnFirstHit(int seed)
+    {
+        using var f = new Fixture(protect: true, seed);
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        var saved = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => f.World.Party.Player, moveParty: true);
+            PartyRole[] order = [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
+                PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
+            var party = order.Select(r => f.World.Party.Get(r)!).ToArray();
+            f.Step(93.3f);
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.That(party[i].Position.X, Is.EqualTo(i < 4 ? -6 : 6).Within(.15f));
+                Assert.That(party[i].Position.Z, Is.EqualTo((i % 4 - 1.5f) * 3).Within(.15f));
+            }
+            f.Step(8.8f);
+            var lines = f.World.Children.OfType<SimTether>().Where(t => t.IsActive && t.TetherId is 249 or 287)
+                .OrderBy(t => t.A == boss ? -30 : t.A!.Position.X).ToArray();
+            Assert.That(lines, Has.Length.EqualTo(4));
+            var marked = lines.Select(t => t.B!).ToArray();
+            var free = party.Except(marked).ToArray();
+            void CheckBait(int i)
+            {
+                int half = i % 2;
+                float sign = half == 0 ? -1 : 1;
+                Assert.That(marked[i].Position.Z * sign, Is.EqualTo(4.5f).Within(.1f));
+                Assert.That(marked[i ^ 2].Position.Z * sign, Is.EqualTo(7).Within(.1f));
+                for (int j = 0; j < 2; j++)
+                {
+                    var at = free[half * 2 + j].Position;
+                    Assert.That(at.Z * sign, Is.EqualTo(lines[i].TetherId == 249 ? 7 : 4.5f).Within(.1f));
+                    Assert.That(at.X, Is.EqualTo(lines[i].TetherId == 249 ? 0 : j == half ? 2.5f : -2.5f).Within(.1f));
+                }
+            }
+            f.Step(4.25f);
+            CheckBait(0);
+            f.Step(3.1f);
+            CheckBait(1);
+            f.Step(2.5f);
+            CheckBait(2);
+            f.Step(2.5f);
+            CheckBait(3);
+            f.Step(1.7f);
+            var hits = f.Probe.Resolved.Where(e => e.Action.ActionId is 40156 or 40142 or 40143).ToArray();
+            int next = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                var group = new[] { marked[i], marked[i ^ 2], free[i % 2 * 2], free[i % 2 * 2 + 1] };
+                if (lines[i].TetherId == 249)
+                {
+                    Assert.That(hits[next].Action.ActionId, Is.EqualTo(40156));
+                    Assert.That(hits[next++].Hits, Is.EquivalentTo(group));
+                }
+                else
+                {
+                    Assert.That(hits[next].Action.ActionId, Is.EqualTo(40142));
+                    Assert.That(hits[next++].Hits, Is.EqualTo(new[] { marked[i] }));
+                    var cones = hits.Skip(next).Take(3).ToArray();
+                    Assert.That(cones.All(e => e.Action.ActionId == 40143 && e.Hits.Count == 1), Is.True);
+                    Assert.That(cones.SelectMany(e => e.Hits), Is.EquivalentTo(group.Skip(1)));
+                    next += 3;
+                }
+            }
+            Assert.That(next, Is.EqualTo(hits.Length));
+        }
+        finally { DebugBotControl.Enabled = saved; }
+    }
+
+    [Test]
+    public void FallOfFaithTeachingOnlyShowsRevealedLinesAndKeepsTheHoldersPoint()
+    {
+        using var f = new Fixture();
+        var party = f.World.Party;
+        var player = party.Player!;
+        var others = party.ActiveMembers().Where(m => m != player).Take(3).ToArray();
+        SimCharacter[] marks = [others[0], player, others[1], others[2]];
+        bool[] fire = [true, false, true, false];
+        f.World.Teaching.Enabled = true;
+        var movement = new FruPositioning(f.World);
+        movement.LineUpForFall();
+        var row = f.World.Teaching.Read()!;
+        movement.RevealFallLine(marks, fire, 0);
+        var waiting = f.World.Teaching.Read()!;
+        Assert.That(waiting.instruction, Does.Contain("暂未连线"));
+        Assert.That(waiting.hasPoint, Is.True);
+        Assert.That((waiting.x, waiting.z), Is.EqualTo((row.x, row.z)));
+        for (int i = 1; i <= 2; i++)
+        {
+            f.Step(2.6f);
+            movement.RevealFallLine(marks, fire, i);
+            var frame = f.World.Teaching.Read()!;
+            Assert.That(frame.instruction, Does.Contain("第 2 根雷线").And.Contain("南组内侧"));
+            Assert.That(frame.hasPoint, Is.True);
+            Assert.That((frame.x, frame.z), Is.EqualTo((0f, 4.5f)));
+        }
+    }
+
+    [TestCase(0)]
+    [TestCase(4)]
+    public void FallOfFaithShowsAllFourTethersOnTheirOwnActorsUntilFetters(int spawnFrames)
+    {
+        using var f = new Fixture(protect: true);
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => f.World.Party.Player);
+        f.Step(93f);
+        f.Fake.BattleCharas.PacketSpawnFrames = (spawnFrames, spawnFrames);
+        f.Step(9f);
+        var lines = f.World.Children.OfType<SimTether>().Where(t => t.IsActive && t.TetherId is 249 or 287).ToArray();
+        Assert.That(lines, Has.Length.EqualTo(4));
+        Assert.That(lines.Select(t => t.A).Distinct().Count(), Is.EqualTo(4));
+        Assert.That(lines.Select(t => t.B).Distinct().Count(), Is.EqualTo(4));
+        foreach (var line in lines)
+        {
+            var actor = (SimEnemy)line.A!;
+            Assert.That(actor.Proxy!.GetTetherId(0), Is.EqualTo(line.TetherId));
+            Assert.That(actor.CastActionId, Is.EqualTo(line.TetherId == 249 ? 40137u : 40140u));
+            var rows = f.Fake.Timeline.Rows.Where(r => r["actor"] == actor.EntityId.ToString("X8")).ToList();
+            var sets = rows.Where(r => r["id"] == "0x23" && double.Parse(r["t"], CultureInfo.InvariantCulture) > 93).ToArray();
+            Assert.That(sets.Select(r => r["p"]), Is.EqualTo(new[] { SimTimeline.Params(0, line.TetherId, line.B!.GameObjectId.ObjectId, 15) }));
+            var spawn = rows.FindIndex(r => r["kind"] == "spawn");
+            var cast = rows.FindIndex(r => r["kind"] == "cast" && r["id"] == actor.CastActionId.ToString());
+            Assert.That(spawn, Is.GreaterThanOrEqualTo(0));
+            Assert.That(cast, Is.GreaterThan(spawn));
+            Assert.That(rows.IndexOf(sets[0]), Is.GreaterThan(cast));
+        }
+        f.Step(1.45f);
+        Assert.That(lines.Single(t => t.A == boss).IsActive, Is.False);
+        Assert.That(lines.Count(t => t.IsActive), Is.EqualTo(3));
+        f.Step(8f);
+        Assert.That(lines.All(t => !t.IsActive && t.A!.Proxy!.GetTetherId(0) == 0), Is.True);
+    }
+
+    [Test]
+    public void PendingTethersDoNotReappearAfterExpiryReplacementOrDespawn()
+    {
+        using var f = new Fixture();
+        var source = f.Spawn(EdenActor.Fatebreaker);
+        f.Fake.BattleCharas.PacketSpawnFrames = (6, 6);
+        var pending = f.Spawn(EdenActor.Oracle);
+        var cancelled = f.World.Tether(pending, f.World.Party.Player, 249);
+        cancelled.Despawn();
+        var expired = f.World.Tether(pending, f.World.Party.Player, 287, .08f);
+        var replaced = f.World.Tether(source, pending, 249, .4f);
+        var live = f.World.Tether(source, f.World.Party.Player, 249);
+        f.Step(.6f);
+        Assert.That(expired.IsActive || replaced.IsActive, Is.False);
+        Assert.That(live.IsActive, Is.True);
+        Assert.That(source.Proxy!.GetTetherId(0), Is.EqualTo(249));
+        Assert.That(pending.Proxy!.GetTetherId(0), Is.Zero);
+        Assert.That(f.Fake.Timeline.Rows.Where(r => r["id"] == "0x23").Select(r => r["p"]),
+            Is.EqualTo(new[] { SimTimeline.Params(0, 249, f.World.Party.Player!.GameObjectId.ObjectId, 15) }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PendingTetherTargetMustMaterializeBeforeTheSourceCanPointAtIt(bool timeout)
+    {
+        using var f = new Fixture();
+        var source = f.Spawn(EdenActor.Fatebreaker);
+        f.Fake.BattleCharas.PacketSpawnFrames = timeout ? (30, 30) : (4, 4);
+        var target = f.Spawn(EdenActor.Oracle);
+        var line = f.World.Tether(source, target, 249, 1.6f);
+        Assert.That(source.Proxy!.GetTetherId(0), Is.Zero);
+        f.Step(1.1f);
+        var sets = f.Fake.Timeline.Rows.Where(r => r["id"] == "0x23").Select(r => r["p"]).ToArray();
+        if (timeout)
+        {
+            Assert.That(target.PacketSpawnFailed, Is.True);
+            Assert.That(line.IsActive, Is.False);
+            Assert.That(sets, Is.Empty);
+        }
+        else
+        {
+            Assert.That(line.IsActive, Is.True);
+            Assert.That(sets, Is.EqualTo(new[] { SimTimeline.Params(0, 249, target.GameObjectId.ObjectId, 15) }));
+            f.Step(.55f);
+            Assert.That(line.IsActive, Is.False);
+        }
+        Assert.That(source.Proxy.GetTetherId(0), Is.Zero);
     }
 
     [TestCase(false)]
@@ -695,6 +883,25 @@ public sealed class FruEncounterMechanicsTests
         Assert.That(release.Hits.Where(party.Contains), Is.EquivalentTo(unsafeSide));
         f.Step(2f);
         Assert.That(party.Where(m => !m.IsAlive()), Is.EquivalentTo(unsafeSide));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void StandaloneCrystallizeWingsRejectANonTankLeadOrRepeatedFrontSeat(bool repeatedFront)
+    {
+        using var f = new Fixture();
+        Assert.That(f.World.Numbers, Is.Null);
+        var boss = f.Spawn(EdenActor.JointUsurper);
+        boss.SetPosition(new Placement(new Vector3(0, 0, -20), 0));
+        var party = f.World.Party.FilledSlots().OrderBy(s => s.role).Select(s => s.member).ToArray();
+        var misplaced = party[2];
+        if (repeatedFront) misplaced.AddStatus(FruConstants.StatusId.MagicVulnerabilityUp, 6f);
+        else (party[0], party[2]) = (party[2], party[0]);
+        for (int i = 0; i < party.Length; i++) party[i].SetPosition(new Vector3(0, 0, -14f + .5f * i));
+        boss.Cast(FruActions.HallowedWingsKnockback);
+        f.Step(2.5f);
+        Assert.That(f.Probe.Resolved.Single(e => e.Action.ActionId == 40332).Hits, Is.EqualTo(party));
+        Assert.That(party.Where(m => !m.IsAlive()), Is.EqualTo(new[] { misplaced }));
     }
 
     [Test]

@@ -53,37 +53,8 @@ public sealed class DragonsongP2SanctityOfTheWardState
         return [first, first + step, first + 2 * step];
     }
 
-    // Mogu's "MT/H1/D1/D3 left, ST/H2/D2/D4 right" (P2 08m22s), with one role-partner swap per Sever
-    // target found on the wrong side. Sever 1 belongs to the half away from Ser Zephirin, Sever 2 to his.
     public IReadOnlyDictionary<PartyRole, bool> EastGroup()
-    {
-        var east = new Dictionary<PartyRole, bool>
-        {
-            [PartyRole.MainTank] = false, [PartyRole.RegenHealer] = false, [PartyRole.MeleeDpsA] = false, [PartyRole.PhysRangedDps] = false,
-            [PartyRole.OffTank] = true, [PartyRole.ShieldHealer] = true, [PartyRole.MeleeDpsB] = true, [PartyRole.CasterDps] = true,
-        };
-        var zephirinEast = ZephirinBearing < 180f;
-        foreach (var (target, wantEast) in new[] { (FirstSever, !zephirinEast), (SecondSever, zephirinEast) })
-        {
-            if (east[target] == wantEast) continue;
-            var partner = Partner(target);
-            east[target] = wantEast;
-            east[partner] = !wantEast;
-        }
-        return east;
-    }
-
-    private static PartyRole Partner(PartyRole role) => role switch
-    {
-        PartyRole.MainTank => PartyRole.OffTank,
-        PartyRole.OffTank => PartyRole.MainTank,
-        PartyRole.RegenHealer => PartyRole.ShieldHealer,
-        PartyRole.ShieldHealer => PartyRole.RegenHealer,
-        PartyRole.MeleeDpsA => PartyRole.MeleeDpsB,
-        PartyRole.MeleeDpsB => PartyRole.MeleeDpsA,
-        PartyRole.PhysRangedDps => PartyRole.CasterDps,
-        _ => PartyRole.PhysRangedDps,
-    };
+        => DragonsongP2SanctityOfTheWardMoguAi.SeverSides(FirstSever, SecondSever, ZephirinBearing < 180f);
 
     // BossMod's P2SanctityOfTheWard1Hints: each half waits off Ser Zephirin's diagonal, turned the way
     // the charges turn, then moves on once the 3rd (or, when the charges come late, the 5th) sphere has

@@ -47,6 +47,8 @@ public sealed record DragonsongRoomPlan(string Phase, int Generation, float? Log
     public PartyRole? MeleeLimitBreak { get; init; }
     public uint ResistCaster { get; init; }
     public uint ResistAction { get; init; }
+    public byte ResistSeats { get; init; }
+    internal bool ShouldResist(PartyRole role) => (ResistSeats & (1 << (int)role)) != 0;
 
     private static bool SameTimes(float[]? first, float[]? second) =>
         ReferenceEquals(first, second) || first != null && second != null && first.AsSpan().SequenceEqual(second);
@@ -178,6 +180,10 @@ public sealed partial class DragonsongFight
 
     internal DragonsongRoomPlan RoomPlan(SimWorld world)
     {
+        byte resistSeats = 0;
+        if (knockbackObservation is { } watch)
+            foreach (var (role, _) in world.Party.FilledSlots())
+                if (watch.Includes(role)) resistSeats |= (byte)(1 << (int)role);
         var assignments = new List<DragonsongAssignment>();
         foreach (var entry in due)
         {
@@ -210,6 +216,7 @@ public sealed partial class DragonsongFight
             MeleeLimitBreak = (FinalLimitBreakUser(world) as ISimPartyMember)?.Role,
             ResistCaster = knockbackObservation?.Caster ?? 0,
             ResistAction = knockbackObservation?.Action ?? 0,
+            ResistSeats = resistSeats,
         };
     }
 
@@ -276,7 +283,7 @@ public sealed partial class DragonsongFight
         view.finalTowerCasts = plan.Towers;
         view.roomMeleeLimitBreak = plan.MeleeLimitBreak;
         view.knockbackObservation = plan.ResistCaster != 0 && plan.ResistAction != 0
-            ? new(plan.ResistCaster, plan.ResistAction, world.DamageContext, plan.Generation) : null;
+            ? new(plan.ResistCaster, plan.ResistAction, world.DamageContext, plan.Generation, plan.ShouldResist) : null;
         view.soilHeld = plan.SoilUntil is { } until ? (until, plan.Generation) : null;
         view.UltimateEndSupportPlanned = plan.UltimateEnd;
         view.finalRaidWindows = plan.FinalWindows;

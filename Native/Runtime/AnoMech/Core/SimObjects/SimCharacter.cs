@@ -30,6 +30,9 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // Null once the character has no native object to stand for (despawned).
     internal abstract IBattleCharaProxy? Proxy { get; }
 
+    // Slot zero can be claimed before the client's packet spawn has materialized.
+    internal SimTether? TetherVfxOwner { get; set; }
+
     internal event Action<uint>? ActionBegan;
     internal void ObserveActionBegin(uint actionId) => ActionBegan?.Invoke(actionId);
 

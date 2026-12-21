@@ -61,41 +61,6 @@ public sealed class DragonsongP2SanctityMeteorsState
     // kill puts each pair under exactly one storm either way).
     public bool StormTarget(PartyRole role) => IsSupport(role) != PreyOnSupports;
 
-    // Mogu pairs (P2 12m37s): MT/D1 at A (north), H2/D4 at B (east), ST/D2 at C (south), H1/D3 at D
-    // (west). The Prey pairs must end up opposite each other on north and south: when they already
-    // face each other east-west the whole layout turns a quarter; when they are neighbours one pair
-    // trades places with the pair opposite the other.
     public IReadOnlyDictionary<PartyRole, int> Quadrants()
-    {
-        (PartyRole Support, PartyRole Dps)[] pairs =
-        [
-            (PartyRole.MainTank, PartyRole.MeleeDpsA), (PartyRole.ShieldHealer, PartyRole.CasterDps),
-            (PartyRole.OffTank, PartyRole.MeleeDpsB), (PartyRole.RegenHealer, PartyRole.PhysRangedDps),
-        ];
-        var quadrantOfPair = new[] { 0, 1, 2, 3 };
-        int PreyPair(int i) => Array.FindIndex(pairs, p => p.Support == Prey[i] || p.Dps == Prey[i]);
-        var (a, b) = (PreyPair(0), PreyPair(1));
-        if (a != b)
-        {
-            if ((quadrantOfPair[a] + 2) % 4 == quadrantOfPair[b])
-            {
-                if (quadrantOfPair[a] % 2 == 1) quadrantOfPair = quadrantOfPair.Select(q => (q + 1) % 4).ToArray();
-            }
-            else
-            {
-                // Move b's pair to the quadrant opposite a's, swapping with whoever is there.
-                var target = (quadrantOfPair[a] + 2) % 4;
-                var other = Array.IndexOf(quadrantOfPair, target);
-                (quadrantOfPair[b], quadrantOfPair[other]) = (target, quadrantOfPair[b]);
-                if (quadrantOfPair[a] % 2 == 1) quadrantOfPair = quadrantOfPair.Select(q => (q + 1) % 4).ToArray();
-            }
-        }
-        var result = new Dictionary<PartyRole, int>();
-        for (var i = 0; i < 4; i++)
-        {
-            result[pairs[i].Support] = quadrantOfPair[i];
-            result[pairs[i].Dps] = quadrantOfPair[i];
-        }
-        return result;
-    }
+        => DragonsongP2SanctityMeteorsMoguAi.MeteorGroups(Prey);
 }

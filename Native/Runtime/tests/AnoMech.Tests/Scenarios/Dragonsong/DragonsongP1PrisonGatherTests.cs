@@ -46,7 +46,7 @@ public sealed class DragonsongP1PrisonGatherTests
                     Assert.That(Vector3.Distance(scholar.Position, origin) < .1f, Is.EqualTo(finish));
                 if (probe.Crossed(8f))
                 {
-                    var waiting = Charibert - Vector3.UnitZ * (support ? 3.5f : 8f);
+                    var waiting = support ? Charibert - Vector3.UnitZ * 3.5f : PrisonCenter;
                     gathered = Vector3.Distance(scholar.Position, waiting) < .75f;
                 }
             },

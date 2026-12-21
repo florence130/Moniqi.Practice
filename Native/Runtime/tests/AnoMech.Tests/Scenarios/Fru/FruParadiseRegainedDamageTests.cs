@@ -235,7 +235,8 @@ public sealed class FruParadiseRegainedDamageTests
             game.GodMode = true;
             DebugBotControl.Enabled = true;
             game.StartScenario(scenario.CreateRun(seed));
-            fake.Frame(.04f, game.Tick);
+            var combatStart = FruTestPull.FinishCountdown(fake, game, scenario);
+            fake.Timeline.Clock = () => game.Events.Elapsed - combatStart;
             string original = scenario.DamageTargets.Single().EntityId.ToString("X8");
             for (int i = 0; i < 1300; i++) fake.Frame(.04f, game.Tick);
             duringCast?.Invoke(scenario);

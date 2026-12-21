@@ -10,6 +10,49 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-17 JST)
 
+### Tataru Helper 1.0.3.2 (2026-12-21 JST)
+
+**Release.** CN `2026.11.25.0000.0000`, API 15, revision `639334268335153477`. Use the independent `v1.0.3.2` tag. The embedded predecessor is `1.0.3.1`. Its original updater rejects the production directory with a trailing separator. The external offer requires a full download for this transition. The legacy root descriptor and previous release assets stay intact. See the [player notes](../Tools/PracticeConsole/ReleaseNotes/1.0.3.2.txt), [Orange compatibility](DEVELOPMENT.md#desktop-release-notifications-2026-12-21-jst), [Eden routes](Encounters/Fru/README.md#cn-party-finder-movement-and-teaching-2026-12-21-jst) and [Dragonsong review](DSR-REBUILD.md#mogu-strategy-review-2026-12-21-jst).
+
+**Build identity.** Blue `737b97b4-179d-45bb-b9d6-5b05c83ee5f4` targets Dalamud `15.0.4.2`. Orange `d539940b-67df-4c29-8061-4c0cad48ec2e` targets `15.0.4.3` from `26-12-21-01` and also accepts the validated `26-12-18-02` pair. The isolated source tree `15feb79066e748284b5bd9cb68bfe717c4b3ebaf` preceded the release documentation. The source manifest has 3092 entries. The frozen inventory has 824 entries, including the console, packaged plugins, test assemblies, archives and feed. All encounter runs use the DLLs from those archives. `previous-host.json` identifies the previous Orange installation used for compatibility checks, including six framework DLLs whose contents differ from the current release.
+
+**Regression.** The [encounter core](../Tools/encounter-validation/test-encounter-core.ps1) checked 106 groups per host, including the required manual jobs. The complete Blue core and the unfiltered bridge ran after the final desktop freeze. The Orange core and six supplementary plugin suites are additional evidence from the original runtime inventory `CCC99189F3869C157CE8EEC888DC2AE332201C13FD304C596DFDF9BAEA1DDA43`. Only six desktop and packaging files changed during the path correction. All 795 test files and both plugin archives were compared byte for byte against the final inventory. The original supplementary results and filter hashes were retained unchanged. Additional checks cover the two framework bindings, job actions, four Fall of Faith lines, all five Eden routes, shared tether users and the revised Dragonsong movements. The P1 cast probe follows solo and room simulations with no player damage input through the final raidwide and Steel release. [DEPRECATED] The earlier frame cap ended the check before the late Scholar decisions. The table reports each run separately. The same scenarios run against multiple frameworks.
+
+| Suite | Executed | Passed | Failed | Skipped | Selection SHA-256 | TRX SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| ControlBridgeTests | 143 | 143 | 0 | 0 | `unfiltered` | `8C163C55D66A269EC8C9E2251D9BB7CEA65A32638C50C004A7F948BD96801B37` |
+| Blue jobs and binding | 55 | 55 | 0 | 0 | `222B95A78F4B534AF70C8FD0B8EA739F003A833688D59964E32BD4BCF4106D14` | `210B882851624D012F3B4F20476DDA0C64FA8B32E462CE3998A52A71C90359F2` |
+| Orange jobs and binding | 55 | 55 | 0 | 0 | `222B95A78F4B534AF70C8FD0B8EA739F003A833688D59964E32BD4BCF4106D14` | `F8B171E78787A596926951AFFF502783BD371C67675D364C7FF1C09C0C1DD0BF` |
+| Blue Eden and shared tethers | 351 | 351 | 0 | 0 | `06A177D6545621D753C554505EE7DE3EEE4CDED8138CB889EACD3310F0D95727` | `2E1D26B16578BDE0B7E48B1562BDF1683B59DB46E399D1A414B8F62D55F9DE43` |
+| Orange Eden and shared tethers | 351 | 351 | 0 | 0 | `06A177D6545621D753C554505EE7DE3EEE4CDED8138CB889EACD3310F0D95727` | `6EFD1224C547DB58D893CA90DCA5FE762EE523056DD7E8EEBF629C095E72BF0C` |
+| Blue Dragonsong | 1248 | 1248 | 0 | 0 | `20D6DCF1011FEA24E782E53F6E01BB7E2A71732F1F98F1D128F4324199A8B943` | `E001DE2755FCC2076A29D2E7B94CC8A4DFA01755BD80E3EE3CDDD848783DDB3A` |
+| Orange Dragonsong | 1248 | 1248 | 0 | 0 | `20D6DCF1011FEA24E782E53F6E01BB7E2A71732F1F98F1D128F4324199A8B943` | `B80409F94691359865E3AA697E134B0991F61454CA17F491DD496607F001DFC3` |
+| Blue encounter core | 899 | 899 | 0 | 0 | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` | `4460F276FDC31E5E39FE9BD2DF75AE577D855E56651122BE8B37DABDD75D388C` |
+| Orange encounter core (runtime inventory) | 899 | 899 | 0 | 0 | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` | `6A6267DFC3F3B6F0D7FCDAD199F32DAE2952D4B9983979C709D6D2422B8EAD1A` |
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `source-manifest.json` | `061DD3360180135E1533E8B218DC548D0E58C25807593BEF549FE94E35E03AD7` |
+| `frozen-binaries.json` | `81E4F3F9E8A4A76C12A1B9832ED1D3A7ECA73EECB7E8D7010EDDEEE5D7526F28` |
+| `previous-host.json` | `A280D363224C34DDBC3A55CB27F4C84A18192C8F865D803A78A36F13BD8A6BF8` |
+| `src/Tools/encounter-validation/test-encounter-core.ps1` | `A7154768E6C2B7A127C6304FC4AC1B6F2CAF17F5A1945DA3850E55ED129D9542` |
+| `tests/bin/ControlBridgeTests/release/ControlBridgeTests.dll` | `AF750A4E80AD20452F41B7E50B402405BD9733BADCAF2DAE19D83CC0A42278E7` |
+| `tests-blue/bin/AnoMech.Tests/release/AnoMech.Tests.dll` | `4CF3D240CCA4743A0F9125F3AC52277E0CB221A2334F699A128B300DF51969FD` |
+| `tests-soil/bin/AnoMech.Tests/release/AnoMech.Tests.dll` | `75098240CEE306C78EC51CC9418654399997BD9A431FFA288DABB0ADBDE65129` |
+| `tests-blue/bin/AnoMech.Tests/release/tataruhelper.dll` | `5BA13DB05E6F05B20DCFEAB9290B61249B197E285EC00D3F52E9E15142B7E45E` |
+| `tests-soil/bin/AnoMech.Tests/release/tataruhelper.dll` | `CDFB825427CEB1F5C1E3501DE7E577573D73B0FC464814AB36B06A7E97422382` |
+| `dist/PracticeConsole/MoniqiConsole.exe` | `4F1F6EB1154E3C18ED3401855674DC339584D76F0EF6EED998F5E3C011AA8373` |
+| `dist/Moniqi-Practice-Windows.zip` | `453C89E669303BFEA062306238BC60D1F5014B17F5E16EF05F72412F376D84C8` |
+| `dist/PracticeConsole/tataruhelper.zip` | `9D2297685120918BE869FA01AC903AB27956001C3C447C5E25B07AB8E6B2F2C6` |
+| `dist/PracticeConsole/tataruhelper-soil.zip` | `16C4EAA8521795F4E1F4AA8C59E2AEC9B368DDAE60C91C1E4CB8B71C64550C32` |
+| `dist/practice-updates/desktop/2026.11.25.0000.0000.json` | `2C549335FC4AB560979657AA3C789053B44155E152F312F2A1B8FF40D037608D` |
+| `dist/practice-updates/dalamud-repo.json` | `5A1216D46344C4E322646EF93FB003F1CACA52E8A01F0F5521F9D9A02CCDCD68` |
+| `dist/practice-updates/dalamud-repo-soil.json` | `E90596F2431898ACCAC3304EB56260370724187EBD669AE746E8EA07644F7CCD` |
+
+**Installer checks.** The Windows ZIP has 14 files and each plugin archive has nine. All 123 update and 96 login checks passed, along with 14 download and 85 control-client checks. The original 1.0.3.1 executable reproduced the path error during Orange replacement. [DEPRECATED] The earlier test supplied a directory without the trailing separator from the application domain. The fixed updater copied the full package into directory names with no separator, one or two trailing backslashes, and a trailing slash. The path checks also rejected empty roots and invalid package names. In an isolated process the production factory supplied the trailing separator while the executable was loaded. A synthetic next-version offer exercised replacement with the real 1.0.3.2 payload. All 14 files matched, an unrelated file survived, and a new process removed the locked backup. With both login channels and temporary profiles, two 1.0.3.0 readers and the 1.0.3.1 reader requested the full package and stopped before writing. A fresh 1.0.3.2 extraction repaired both 1.0.3.1 profiles with one click. Reopening reported no pending work. The disabled flag, working plugin ID, settings and Dragonsong progress persisted. Two additional profiles started with the previous framework and an empty cache. Login preflight and one-click update each downloaded the official archive, preserved the old folder and reused the installation on the next preflight. The read-only scan identified the exact missing release before one-click repair.
+
+**Framework checks and limits.** Both Orange framework directories passed the official launcher integrity and settings readers. Separate loader processes verified the plugin identity, target, discovery and 4,942 resolved types on Blue and each Orange release. A separate metadata check resolved 1,348 direct framework member references on each host. These checks do not start a launcher or the game. Account login, third-party plugin interaction, live Fall of Faith rendering and intermittent client shutdowns require client observation. Earlier pulls with the recommended roster are documented separately from this freeze.
+
 ### Tataru Helper 1.0.3.1 (2026-12-21 JST)
 
 **Replacement release.** The existing `v1.0.3.0` page and all three download names stay in place. The desktop title and badge, Windows file and product versions, two plugin assemblies and both repository indexes use `1.0.3.1`. CN `2026.11.25.0000.0000`, API 15, revision `639333808554074749`. Blue pairs Dalamud `15.0.4.2` with build `3ef3eb46-474b-4e16-a2b1-8e2b2dd13d56`. Orange pairs Soil `26-12-18-02` and Dalamud `15.0.4.3` with build `571e7e6a-e2c8-45e2-b9f0-794159e162b5`. See the [player notes](../Tools/PracticeConsole/ReleaseNotes/1.0.3.1.txt) and [installation contract](DEVELOPMENT.md#desktop-release-notifications-2026-12-20-jst).

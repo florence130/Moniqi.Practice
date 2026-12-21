@@ -394,7 +394,7 @@ public sealed partial class FruPartyCombatTests
             Admit && context == world.DamageContext && world.Party.AllMembers().Contains(source) && ReferenceEquals(target, Boss);
     }
 
-    private static void DriveRecordedPlayer(Game game, FruPartyCombat driver)
+    internal static void DriveRecordedPlayer(Game game, FruPartyCombat driver)
     {
         ushort testSequence = 0;
         var limitBreak = new AnoMech.Core.UserActions.LimitBreakHandler();
@@ -1548,11 +1548,17 @@ public sealed partial class FruPartyCombatTests
             };
             DriveRecordedPlayer(game, driver);
             SimEnemy? originalPandora = null;
+            Dictionary<int, long>? damageBeforePandora = null;
             for (var i = 0; i < 1400 * 25; i++)
             {
                 fake.Frame(.04f, game.Tick);
                 if (originalPandora == null && scenario.CombatPhase == EdenPhase.Pandora)
+                {
+                    // The damage meter is cumulative across the pull, including previous limit breaks.
+                    damageBeforePandora ??= game.World.SimEvents.Meter.Capture(game.Events.Elapsed).rows
+                        .ToDictionary(row => row.role, row => (long)row.damage);
                     originalPandora = scenario.DamageTargets.SingleOrDefault(enemy => enemy.BNpcBaseId == (uint)EdenActor.Pandora);
+                }
                 if (i % 125 == 0) TestContext.Out.WriteLine($"{game.Events.Elapsed:F1} {scenario.CombatPhase} {game.World.Party.ActiveMembers().Count()} alive {string.Join(',', scenario.DamageTargets.Select(e => e.Health))}");
                 foreach (var (seat, member) in game.World.Party.FilledSlots())
                 {
@@ -1569,10 +1575,11 @@ public sealed partial class FruPartyCombatTests
             {
                 Assert.That(originalPandora?.Health, Is.EqualTo(0u));
                 var meter = game.World.SimEvents.Meter.Capture(game.Events.Elapsed);
-                Assert.That(meter.rows.Single(row => row.player && row.job == job).damage, Is.Positive,
+                long PandoraDamage(Moniqi.Control.Protocol.DamageMeterRow row) => row.damage - damageBeforePandora!.GetValueOrDefault(row.role);
+                Assert.That(PandoraDamage(meter.rows.Single(row => row.player && row.job == job)), Is.Positive,
                     "The selected player must damage the original Pandora on its own job.");
-                var partyDamage = meter.rows.Where(row => row.role != 8).Sum(row => (long)row.damage);
-                var limitDamage = meter.rows.Where(row => row.role == 8).Sum(row => (long)row.damage);
+                var partyDamage = meter.rows.Where(row => row.role != 8).Sum(PandoraDamage);
+                var limitDamage = meter.rows.Where(row => row.role == 8).Sum(PandoraDamage);
                 TestContext.Out.WriteLine(FormattableString.Invariant($"Pandora defeated at {game.Events.Elapsed:F3}. Party {partyDamage}, limit break {limitDamage}, meter {meter.seconds:F3} seconds."));
                 Assert.That(meter.finished, Is.True);
                 Assert.That(partyDamage + limitDamage, Is.EqualTo((long)FruEncounterRules.Maximum(EdenActor.Pandora)));

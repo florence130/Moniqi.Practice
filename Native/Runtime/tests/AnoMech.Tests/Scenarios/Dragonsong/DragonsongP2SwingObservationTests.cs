@@ -83,14 +83,21 @@ public sealed class DragonsongP2SwingObservationTests
     }
 
     [TestCase(true)] [TestCase(false)]
-    public void SelectedCasterHoldsRangeThenUsesTheObservedSwingBar(bool right)
+    public void SelectedCastersStackAtAForUltimateEndThenUseTheObservedSwingBar(bool right)
     {
         game.World.Numbers = new DragonsongFight("P2", [], []) { SourceOwnsActions = true, SourceOwnsP1Support = true };
         var healer = game.World.Party.Get(PartyRole.ShieldHealer)!;
         var boss = Actor(BNpcBaseId.KingThordan, DragonsongP2UltimateEndState.ThordanReturnSpot);
         boss.SetTargetable(true);
-        Step(.5f);
-        Assert.That(healer.Position, Is.EqualTo(new Vector3(0, 0, -4)));
+        game.World.Teaching.Enabled = true;
+        Step(5f);
+        var stack = new Vector3(0, 0, -14);
+        foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())
+            Assert.That(Vector3.Distance(bot.Position, stack), Is.LessThan(.3f), bot.Role.ToString());
+        var hint = game.World.Teaching.Read()!;
+        Assert.That(hint.instruction, Does.Contain("A 点"));
+        Assert.That(new Vector3(hint.x, 0, hint.z), Is.EqualTo(stack));
+        Assert.That(game.World.Party.Player!.Position, Is.EqualTo(new Vector3(0, 0, -4)));
         boss.SetPosition(DragonsongP2UltimateEndState.ThordanSwingSpot);
         boss.Cast(new EnemyAction(right ? ActionId.BroadSwingRightLeft : ActionId.BroadSwingLeftRight)
             { Cast = new() { CastSecondsOverride = 4 } });

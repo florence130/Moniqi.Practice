@@ -4,8 +4,8 @@ using AnoMech.Core.Game;
 
 namespace AnoMech.Core.SimObjects;
 
-// Two-ended tether. Each side writes the channeling-sheet id at slot 0 of its
-// VfxContainer.Tethers, pointing at the other side's GameObjectId. Optionally
+// Two-ended tether. The source writes the channeling-sheet id at slot 0 of its
+// VfxContainer.Tethers, pointing at the target's GameObjectId. Optionally
 // asks each character to host a matching debuff for the tether's duration —
 // SimCharacter.AddStatus(id, duration) owns the countdown and auto-removes on expiry.
 //
@@ -16,11 +16,9 @@ namespace AnoMech.Core.SimObjects;
 // frame, swapping VFX + debuff whenever an end migrates to a new character.
 //
 // SimTether ticks its own elapsed counter so it can clear the tether VFX when
-// duration is reached. Both auto-expire and Despawn (called via SimWorld.Reset
-// or directly) use a sentinel check: only clear the slot when our TetherId is
-// still occupying it. This handles chained tethers that overwrite the same
-// slot in the same frame (e.g. P5 Delta prep → real at t=29s) without racing
-// our own ClearTether against the new SetTether.
+// duration is reached. Expiry and Despawn check both the logical owner and the
+// slot's sheet id. A replacement can reuse the same channel in the same frame,
+// including while its target is still waiting for a packet spawn.
 //
 // It ends on its own when it expires, when an end dies, or when its BreaksWhen condition holds,
 // and raises TetherEnded for each; a scenario's own Despawn raises nothing.
@@ -38,6 +36,7 @@ public sealed class SimTether : ISimObject
     private float elapsed;
     private float age;
     private bool active;
+    private bool vfxPending;
     private SimCharacter? currentSource;
     private SimCharacter? currentTarget;
     private ConditionalStatus? conditionalStatus;
@@ -150,6 +149,8 @@ public sealed class SimTether : ISimObject
             return;
         }
 
+        if (vfxPending) TryShowVfx();
+
         if (conditionalStatus != null && age >= ConditionalStatusDelay)
         {
             if (conditionalStatus.Condition(this))
@@ -205,20 +206,38 @@ public sealed class SimTether : ISimObject
 
     private void CreateVfx()
     {
-        if (currentSource != null && currentTarget != null)
-        {
-            currentSource.ActorControl.SetTether(TetherId, currentTarget.GameObjectId);
-            if (events?.Raidboss is { Enabled: true } log) log.Tether(currentSource, currentTarget, TetherId);
-        }
+        if (currentSource == null || currentTarget == null) return;
+        // A packet NPC is alive while waiting for its slot. Sending 0x23 then loses the
+        // line (or supplies target id zero). Only the presentation waits, never its clock.
+        if (WaitingForSpawn) currentSource.TetherVfxOwner?.ClearTetherVfxIfOwned();
+        currentSource.TetherVfxOwner = this;
+        vfxPending = true;
+        TryShowVfx();
     }
 
-    // Sentinel-checked clear: only wipe a slot we still own. A chained tether
-    // (new SetTether on the same slot via the new SimTether ctor) will have
-    // overwritten Vfx.Tethers[slot].Id; we leave that alone.
+    private bool WaitingForSpawn => currentSource is SimNpc { PacketSpawnPending: true } ||
+        currentTarget is SimNpc { PacketSpawnPending: true };
+
+    private void TryShowVfx()
+    {
+        if (WaitingForSpawn) return;
+        vfxPending = false;
+        if (currentSource is not { } source || source.TetherVfxOwner != this ||
+            currentTarget is not { } target || !source.IsAlive() || !target.IsAlive()) return;
+        source.ActorControl.SetTether(TetherId, target.GameObjectId);
+        if (events?.Raidboss is { Enabled: true } log) log.Tether(source, target, TetherId);
+    }
+
+    // A replacement can have the same sheet id or still be waiting for its target.
     private void ClearTetherVfxIfOwned()
     {
-        if (currentSource is { Proxy: { } source } owner && source.GetTetherId(Slot) == TetherId)
-            owner.ActorControl.ClearTether();
+        if (currentSource is { } owner && owner.TetherVfxOwner == this)
+        {
+            owner.TetherVfxOwner = null;
+            if (!vfxPending && owner.Proxy is { Exists: true } source && source.GetTetherId(Slot) == TetherId)
+                owner.ActorControl.ClearTether();
+        }
+        vfxPending = false;
     }
 
     public SimTether SetConditionalStatus(ushort statusId, Predicate<SimTether> predicate)

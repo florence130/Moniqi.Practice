@@ -32,6 +32,8 @@ public sealed class DragonsongP1KnightsState
     // Heavensflame: two players per shape, each pair tethered.
     public IReadOnlyDictionary<PartyRole, PlaystationShape> Playstation { get; }
 
+    internal bool AdelphelAtWall { get; set; }
+    internal bool FirstChargeReleased { get; set; }
     internal bool ExecutionReleased { get; set; }
     public bool FullDimension { get; }
 
@@ -89,8 +91,4 @@ public sealed class DragonsongP1KnightsState
     // Where the first charge ends: a quarter turn around the wall from Ser Adelphel.
     public float FirstChargeBearing => AdelphelBearing + (FirstChargeClockwise ? 90f : -90f);
 
-    // The path runs Adelphel -> first end -> its opposite -> Adelphel's opposite -> back, with a sphere
-    // between each pair of walls: the diagonal between Adelphel and the first end, and its opposite,
-    // are covered. This diagonal and its opposite (SafeDiagonal + 180) are not.
-    public float SafeDiagonal => (AdelphelBearing + FirstChargeBearing) / 2f + 90f;
 }

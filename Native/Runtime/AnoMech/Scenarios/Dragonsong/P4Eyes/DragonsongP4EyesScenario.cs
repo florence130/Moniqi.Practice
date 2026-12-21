@@ -283,7 +283,8 @@ public sealed class DragonsongP4EyesScenario : IScenario
             var at = DragonsongHelpers.Flat(orb.Actor.Position);
             if (!alive.Any(m => red.Contains(m) && Vector3.Distance(DragonsongHelpers.Flat(m.Position), at) <= PopRange)) continue;
             orb.Popped = true;
-            if (!orb.Yellow) state.PoppedBlueOrbs.Add((at.X, at.Z));
+            if (orb.Yellow) state.PoppedYellowOrbs.Add(at.X);
+            else state.PoppedBlueOrbs.Add((at.X, at.Z));
             orb.Actor.Cast(WithResourceSnapshot(orb.Yellow ? Actions.FlareNova : Actions.FlareStar));
             world.Events.Add(1f, orb.Actor.Despawn);
         }
@@ -314,10 +315,11 @@ public sealed class DragonsongP4EyesScenario : IScenario
         }
         foreach (var target in picks)
         {
-            if (RoleOf(target) is { } role) state.Dived[wave].Add(role);
             var caster = d < drakes.Count ? drakes[d++] : helpers.At(DragonsongHelpers.Flat(target.Position));
             if (caster is null) continue;
-            caster.SetPosition(new Placement(DragonsongHelpers.Flat(target.Position), target.Rotation));
+            var impact = DragonsongHelpers.Flat(target.Position);
+            if (RoleOf(target) is { } role) state.Dived[wave].Add((role, impact));
+            caster.SetPosition(new Placement(impact, target.Rotation));
             caster.Cast(WithResourceSnapshot(Actions.MirageDiveAoe), target);
             if (drakes.Contains(caster))
             {

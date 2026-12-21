@@ -108,8 +108,20 @@ internal sealed class FruPartyProfile
                 // With the 0.621s application delay, cover both Pulsar and Memory's End
                 // even when the caster can weave immediately after the preceding spell.
                 (EdenPhase.Oracle, { Seat: PartyRole.CasterDps, Action: 7560, TimeMs: 142322 }) => input with { TimeMs = 142800 },
-                // The Darkest Dance regroup interrupts the off-tank Adloquium. Move the existing
-                // Swiftcast into the preceding Concitation weave, before the healer leaves the stack.
+                // The CN Apocalypse route sends MT out for Darkest Dance. Use TBN and Dark Mind
+                // on the shared Halo and save Shadowed Vigil for the solo hit.
+                (EdenPhase.Oracle, { Seat: PartyRole.MainTank, Action: 36927, TimeMs: 78239 }) => input with { TimeMs = 126200 },
+                // The surviving MT keeps the next three autos. ST already has Excogitation and Tetragrammaton.
+                (EdenPhase.Oracle, { Seat: PartyRole.OffTank, Action: 3541, TimeMs: 83353, Target: -2 }) => input with { Target = -1 },
+                // Weave Expedient after Ruin II. Desperate Measures must still be up at +131.865,
+                // even without a parry or a critical shield on the tank baiting Darkest Dance.
+                (EdenPhase.Oracle, { Seat: PartyRole.ShieldHealer, Action: 25868, TimeMs: 110912 }) => input with { TimeMs = 112470 },
+                (EdenPhase.Oracle, { Seat: PartyRole.OffTank, Action: 25746, TimeMs: 129888 }) => input with { Action = 7382, Target = -1 },
+                (EdenPhase.Oracle, { Seat: PartyRole.RegenHealer, Action: 7432, TimeMs: 124856 } or
+                    { Seat: PartyRole.MainTank, Action: 25754, TimeMs: 128119 } or
+                    { Seat: PartyRole.ShieldHealer, Action: 185, TimeMs: 129769 } or
+                    { Seat: PartyRole.MainTank, Action: 7393, TimeMs: 130289 }) => input with { Target = -1 },
+                // Weave Swiftcast after Concitation before the healer leaves the second water stack.
                 (EdenPhase.Oracle, { Seat: PartyRole.ShieldHealer, Action: 7561, TimeMs: 133379 }) => input with { TimeMs = 129600 },
                 // Queue just before the 40327 refill (~263.14). At 263.986 a Samurai can already
                 // be casting Tendo Setsugekka, pushing the LB hit past the 40328 release.
@@ -142,6 +154,10 @@ internal sealed class FruPartyProfile
             // The split can put returning melee outside the Scholar's first shield.
             // Weave Swiftcast after Rapture so Medica III settles before the image hits.
             .Concat(g.Key == EdenPhase.Fatebreaker ? new Input[] { new(53950, PartyRole.RegenHealer, 7561, -3, 0) } : [])
+            .Concat(g.Key == EdenPhase.Oracle ? new Input[] {
+                new(78239, PartyRole.MainTank, 7393, -1, 0),
+                new(79800, PartyRole.MainTank, 3634, -1, 0)
+            } : [])
             .Concat(schedule[g.Key]).OrderBy(r => r.TimeMs).ToArray());
         // Retail's last Accession at +111.209 precedes its status loss at +111.742.
         // Our 20 s job window expires before that GCD. Swap the last Bio refresh

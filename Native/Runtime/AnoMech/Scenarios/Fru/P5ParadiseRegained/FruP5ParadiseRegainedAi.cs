@@ -11,16 +11,32 @@ namespace AnoMech.Scenarios.Fru.P5ParadiseRegained;
 
 public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedState>
 {
-    public string Name => "H first / M1-R1 NW / M2-R2 NE; lines T-M-R-T";
+    public string Name => "国服 · 人群无脑塔（近一奶左远右）";
+    public string Group => "CN";
 
     private FruP5ParadiseRegainedState state = null!;
 
-    public void Run(FruP5ParadiseRegainedState stateParam, SimWorld world) => Run(stateParam, world, 0f, false, TowerHitAt(0));
+    public void Run(FruP5ParadiseRegainedState stateParam, SimWorld world) => Run(stateParam, world, 0f, null, TowerHitAt(0));
 
-    internal void Run(FruP5ParadiseRegainedState stateParam, SimWorld world, float lineShift, bool recordedTanks, float firstCleaveAt)
+    internal void Run(FruP5ParadiseRegainedState stateParam, SimWorld world, float lineShift, Func<PartyRole?>? firstTank, float firstCleaveAt)
     {
         state = stateParam;
         var ai = new AiManager(world);
+        bool encounter = firstTank != null;
+        PartyRole WingSlot(PartyRole role) => firstTank?.Invoke() == PartyRole.OffTank && role.IsTank()
+            ? role == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank : role;
+        world.Teaching.Explain(TowerShowAt(0), 2.5f, "乐园再生 · 人群无脑塔", "以首塔为 6 点，近一奶左远右。", _ =>
+            "近战踩首塔。治疗和远程在首塔左侧等候，随后各去固定塔。");
+        world.Teaching.Explain(8.5f, TowerHitAt(2) - 8.5f, "乐园再生 · 双翼与踩塔",
+            state.DarkFirst ? "暗先走左，先近后远。" : "光先走右，先远后近。", role => WingSlot(role) switch
+            {
+                PartyRole.MainTank => state.DarkFirst ? "左上引第一刀，随后去正北引远。" : "右上引第一刀，随后贴正北引近。",
+                PartyRole.OffTank => state.DarkFirst ? "左下贴近引线，换坦后在左下引第二刀。" : "右下拉远引线，换坦后在右下引第二刀。",
+                PartyRole.MeleeDpsA or PartyRole.MeleeDpsB => state.DarkFirst
+                    ? "踩首塔，随后穿过首领，贴正北躲远线。" : "踩首塔，随后穿过首领，去正北外侧躲近线。",
+                PartyRole.RegenHealer or PartyRole.ShieldHealer => "首塔左侧等候，随后踩左上塔，不看二、三塔顺序。",
+                _ => "首塔左侧等候，随后踩右上塔，不看二、三塔顺序。"
+            });
         world.Teaching.Explain(30f + lineShift, EchoAt(3) - 29f, "极化打击 · 直线与回响", "按机制位依次引导，其余人随组躲回响。", role => BaitOrder(role) switch
         {
             0 => "引第 1、4 轮，锁定后横穿躲回响。",
@@ -28,22 +44,15 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
             2 => "你引导第三轮。到前排接线，判定后换边。",
             _ => "你留在组内，跟随标点躲直线与回响。"
         });
-        // The fixed party's Paladin takes the first cone. The Dark Knight baits the first
-        // tether, then Provokes for the second cone. Only their two wing positions exchange.
-        PartyRole WingSlot(PartyRole role) => recordedTanks ? role switch
-        {
-            PartyRole.MainTank => PartyRole.OffTank,
-            PartyRole.OffTank => PartyRole.MainTank,
-            _ => role
-        } : role;
         void MoveWithCastWindow(float opens, Func<IAiMove> positions, float deadline, bool dodgeEcho = false, bool polarizing = false)
             => ai.Move(opens, positions, jitter: 0f, arrivalTime: deadline,
                 useArrivalTime: member => !dodgeEcho || member is not SimPlayer,
-                castWindowEnd: member => recordedTanks && (FruPositioning.CanTimeRecordedCast(world, member) ||
+                castWindowEnd: member => encounter && (FruPositioning.CanTimeRecordedCast(world, member) ||
                     polarizing && FruPositioning.CanTimePartyCast(world, member)) ? deadline : null);
-        MoveWithCastWindow(2f, () => ByRole(StackUnderFirstTower), 8.3f);
-        ai.Move(10f, () => ByRole(role => state.Rotate(FirstWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: firstCleaveAt);
-        ai.Move(SecondWingMoveAt, () => ByRole(role => state.Rotate(SecondWingSpot(WingSlot(role)))), jitter: 0f, arrivalTime: TowerHitAt(1));
+        MoveWithCastWindow(2f, () => ByRole(_ => Vector3.Zero), TowerShowAt(0));
+        MoveWithCastWindow(TowerShowAt(0), () => ByRole(role => state.Rotate(role.IsTank() ? new(0, 0, 7) : FirstWingSpot(role))), 8.3f);
+        ai.Move(10f, () => ByRole(role => role.IsTank() ? state.Rotate(FirstWingSpot(WingSlot(role))) : null), jitter: 0f, arrivalTime: firstCleaveAt, precise: true);
+        ai.Move(SecondWingMoveAt, () => ByRole(role => state.Rotate(SecondWingSpot(WingSlot(role)))), jitter: 0f, precise: true, arrivalTime: TowerHitAt(1));
         MoveWithCastWindow(LineSetupAt(lineShift), () => ByRole(PolarizingPreposition), 30f + lineShift);
         MoveWithCastWindow(30f + lineShift, () => ByRole(role => LineSpot(role, 0, dodged: false)), LinesAimedAt(0) + lineShift, polarizing: true);
         for (var round = 0; round < 4; round++)
@@ -51,38 +60,30 @@ public sealed class FruP5ParadiseRegainedAi : IScenarioAi<FruP5ParadiseRegainedS
             var r = round;
             // The line snapshots before its damage lands. Leave the resolved line, then wait
             // for the stationary echo to snapshot before returning to the next stack.
-            if (r > 0) MoveWithCastWindow(LinesAt(r) - (recordedTanks ? 1.8f : 1.4f) + lineShift,
+            if (r > 0) MoveWithCastWindow(LinesAt(r) - (encounter ? 1.8f : 1.4f) + lineShift,
                 () => ByRole(role => LineSpot(role, r, dodged: false)), LinesAimedAt(r) + lineShift, polarizing: true);
-            MoveWithCastWindow(LinesAt(r) + (recordedTanks ? .68f : 1.2f) + lineShift,
+            MoveWithCastWindow(LinesAt(r) + (encounter ? .68f : 1.2f) + lineShift,
                 () => ByRole(role => LineSpot(role, r, dodged: true)), EchoAt(r) + lineShift, dodgeEcho: true, polarizing: true);
         }
     }
 
     private static float LinesAimedAt(int round) => LinesAt(round) - 0.1f;
 
-    private Vector3? StackUnderFirstTower(PartyRole role) => state.Rotate(new Vector3(((int)role - 3.5f) * 0.35f, 0f, 7f));
-
     private Vector3 FirstWingSpot(PartyRole role) => role switch
     {
         PartyRole.MainTank => new(state.DarkFirst ? -6.0622f : 6.0622f, 0f, -3.5f),
-        PartyRole.OffTank => state.DarkFirst ? new(0f, 0f, 1f) : new(10f, 0f, 10f),
-        PartyRole.RegenHealer => new(-0.65f, 0f, 7f),
-        PartyRole.ShieldHealer => new(0.65f, 0f, 7f),
-        PartyRole.MeleeDpsA => new(-3.5f, 0f, 9.5f),
-        PartyRole.PhysRangedDps => new(-3.8f, 0f, 9.7f),
-        PartyRole.MeleeDpsB => new(3.5f, 0f, 9.5f),
-        _ => new(3.8f, 0f, 9.7f),
+        PartyRole.OffTank => state.DarkFirst ? new(-.55f, 0f, 1.2f) : new(7f, 0f, 7f),
+        PartyRole.MeleeDpsA => new(-.65f, 0f, 7f),
+        PartyRole.MeleeDpsB => new(.65f, 0f, 7f),
+        _ => new(-4f, 0f, 6.8f),
     };
 
     private Vector3 SecondWingSpot(PartyRole role) => role switch
     {
-        PartyRole.MainTank => new(0f, 0f, state.DarkFirst ? -14f : -1f),
+        PartyRole.MainTank => new(0f, 0f, state.DarkFirst ? -10f : -1f),
         PartyRole.OffTank => new(state.DarkFirst ? -6.0622f : 6.0622f, 0f, 3.5f),
-        PartyRole.RegenHealer => new(-0.65f, 0f, -7.5f),
-        PartyRole.ShieldHealer => new(0.65f, 0f, -7.5f),
-        PartyRole.MeleeDpsA => new(-5f, 0f, -4.5f),
-        PartyRole.PhysRangedDps => new(-5.2f, 0f, -4.7f),
-        PartyRole.MeleeDpsB => new(5f, 0f, -4.5f),
+        PartyRole.MeleeDpsA or PartyRole.MeleeDpsB => new(0f, 0f, state.DarkFirst ? -1.8f : -8.3f),
+        PartyRole.RegenHealer or PartyRole.ShieldHealer => new(-5.2f, 0f, -4.7f),
         _ => new(5.2f, 0f, -4.7f),
     };
 

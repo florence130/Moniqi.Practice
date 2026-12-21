@@ -2,9 +2,23 @@
 
 Current assignment (2026-10-29, user decision): Codex may inspect and fix P2-P7/shared Dragonsong presentation and continuous practice in addition to P1 and deployment. This supersedes the older Claude/Codex phase split for this task. Combat remains excluded. See `Sources/DEVELOPMENT-HANDOFF.md` and `Sources/DSR-VISUAL-CHECK-FOR-CODEX.md`.
 
-### Latest incident corrections (2026-12-20 JST)
+### Mogu strategy review (2026-12-21 JST)
 
 Use [Mogu's guide](DSR/Mogu/notes.md#source-mapping) for P1 through the rescue transition, P6 and P7. Use Zi Yan's guide for all of P5. For Death of the Heavens use only the horizontal queue shown from 22:17 to 23:50. The earlier pair-swap variant is retained in the source archive for reference. Apply this selection to AI movement, practice hints and route diagrams. Combat records and supplementary mechanic references can inform targeting and timing without changing the selected party strategy.
+
+The following assignments use the diagrams, demonstrations and subtitles in the archived Mogu videos (BV1cr4y1j7cN, parts 1, 2 and 4). The distances, fallback priorities and movement deadlines below are simulator choices where the guide gives no exact value.
+
+- **P1 Knights.** MT pulls Grinnaux from the right and ST pulls Adelphel from the left. They cross to bring both knights together. MT intercepts the Shield Bash tether and takes it north of Grinnaux. The other seven share south. ST takes Execution. These duties stay with their seats across tank job changes. For the three interrupts, prefer ST, the physical ranged job and MT respectively. The third preference and backup timing are implementation choices. A dead or unavailable primary cannot block a backup. For Shining Blade, regroup in the middle, wait for the visible sword, then prepare for the push. Only confirmed resistance prevents displacement. Read the first charge before moving to its side. For the two circles, honor the first side claimed and use party order if neither player commits.
+- **P1.5 and P4.5.** Face south toward Charibert. The healers bait behind him and drop together to the group's right. D3/D4 bait in front and drop to the group's left. D1/D2 bait and drop behind him. MT/ST bait and drop in front. The nearest two actual players take each wave. Wait for each player's Skyblind to clear before returning. Both entries share these positions and retain their own release times. The rescue also requires the tank limit break, healing Haurchefant and killing the spear.
+- **P2 Strength.** Facing inward in either gap, place melee on the left and ranged on the right. With the northern gap at A the outside row reads D4, ST, D2 from west to east. The southern row reads D1, MT, D3. Rotate both rows with the gaps. Once Thordan moves to the edge, blue markers move back, claim left, bottom or right, and take the corresponding tower. Unmarked players share in front. Observe the lateral position of each manually controlled non-leaper as the stack forms. Preserve the selected lane when the group closes ranks. Assign the unused lanes in party order and carry that order to the three towers. MT intercepts the left knight and takes the line right. ST mirrors this.
+- **P2 Sanctity.** MT/H1/D1/D3 start west and take the side near Zephirin. ST/H2/D2/D4 start east and take the far side. The first Sever goes far and the second goes near. If both marks start in one group, the other group's melee fills. For meteors, A pairs MT/D1, B pairs H2/D4, C pairs ST/D2, and D pairs H1/D3. Opposite marks stay put. For adjacent marks swap the marked B or D pair with the unmarked A or C pair. Recompute pending assignments if the visible marks change.
+- **P2 towers.** The marked player takes the first outer tower, followed by DPS and then support. Face out and prefer middle, left, right. Reserve each available left inner tower as viewed facing in before filling the remaining vacancies. With marked D2 at C and one outer tower, ST goes inside. Only outer soakers use resistance. Inner soakers aim the push at their last tower. Use the post-swap groups throughout. Marked runners finish at the opposite cardinal and their partners take the next clockwise diagonal from their group's point. In unmarked groups DPS take the cardinal and supports the clockwise diagonal.
+- **P2 Ultimate End.** After the final towers resolve, bring the whole party to A for shields and mitigation. The practice stack is 5y in front of Thordan's north return point. [DEPRECATED] Holding both healers and the caster 10y behind that stack put the melee on the edge of Sacred Soil. Follow Thordan as he advances, then react to the observed Broad Swing cast and impacts.
+- **P4 Eyes.** Stack at C for the ally effects. Form west and east columns in north-to-south order MT/D1/D2/H1 and ST/D3/D4/H2. Only red supports and blue DPS meet in the middle. After the color change, return to the columns. Both red DPS on a side pop yellow together and wait for their supports to take red there. Tanks pop northern blue orbs and healers southern ones. Blue DPS wait for both local blue orbs to clear. Around the blue eye, number the four corners clockwise from northwest. Read the actual struck positions on each Mirage Dive. D1/D2, D3/D4 and then the first struck pair take over in order, with the lower first-hit slot searching clockwise from 1 and the higher searching counterclockwise from 4. A holder returns only after contact changes the colors.
+
+<a id="latest-incident-corrections-2026-12-20-jst"></a>
+
+### Earlier incident corrections (2026-12-20 JST)
 
 Five archived safety stops share the old combined identity, sync, vitals and consumables diagnostic. In two P1 records on December 18 the local Scholar gained medicine 9ms and 63ms before the guard stopped the run. The older guard rejected every consumable. In the later P2, P5 and P2 records the Ninja's medicine was near the end of its 30s lifetime. The combined diagnostic cannot prove the failing check in an individual recording. The current guard accepts the model's own active grant and its observed native countdown through zero. It reports the failed ownership, sync, vital or medicine check separately. Tests exercise the grant and expiry in all nine entries, including both Scholar and Ninja in P1. A headless reproduction cannot rule out other client failures.
 
@@ -12,11 +26,15 @@ The desktop console offers 38 assignment rows across nine phase entries. Each ro
 
 Local Dragonsong practice now carries the desktop seed mode across automatic returns to the opening. Random mode selects a fresh run seed at that boundary and preserves explicit assignments. Fixed mode reuses the chosen seed. Changing the prepared party does not reroll an opening. A saved entry still starts with its recorded seed. Room pulls remain host-owned. [REMOVED] A random local retry previously recreated every roll from the initial opening seed.
 
-The staging changes use visible mechanic cues and preserve required stacks. P1 cone soakers keep the order of their laser lanes. In P2 Strength the two groups still bait Mercy together. They dodge without consulting the upcoming blue markers. Once Thordan reaches the rim, the three non-tanks without blue marks line up from left to right in seat order, then leave on the Dragon's Rage snapshot for the northwest, north and northeast towers relative to Thordan. ST and MT intercept on opposite sides. The 1.1y spacing and 18° tank angles are simulator margins for the five-person share and both charge lanes. In Sanctity the two default parties wait separately, adjust on Sever marks and move toward the rim. A partner sharing Hiemal Storm can lean toward an observed cardinal outer tower while the ice bait stays at 11.5y.
+The staging changes use visible mechanic cues and preserve required stacks. P1 cone soakers keep the order of their laser lanes. In P2 Strength the two groups still bait Mercy together. They dodge without consulting the upcoming blue markers. Once Thordan reaches the rim, the three non-tanks without blue marks keep their claimed left, middle and right lanes. They leave on the Dragon's Rage snapshot for the northwest, north and northeast towers relative to Thordan. [DEPRECATED] Fixed seat order now fills only unclaimed lanes. ST and MT intercept on opposite sides. The 1.1y spacing and 18° tank angles are simulator margins for the five-person share and both charge lanes. In Sanctity the two default parties wait separately, adjust on Sever marks and move toward the rim. A partner sharing Hiemal Storm can lean toward an observed cardinal outer tower while the ice bait stays at 11.5y.
 
 P4 yellow orb pairs leave after the initial colour exchange. P5 Wrath spreads begin on the tether cue and the party takes its next spokes after leaving the twisters. P6 pairs and groups have earlier arrival deadlines for both breaths and both Akh Afahs. P7 Akh Morn groups take distinct positions inside each tower and aim to arrive two seconds before the first hit. The second execution wave waits 2y from centre on the corresponding spokes until the first wave resolves. The spacing and arrival margins are practice choices. Shared run speed, tower radii and damage checks are unchanged.
 
 P2 and P5 Thordan use the [10y cone for action 25531](DSR/DSW2/DSW2Enums.cs). Of 452 releases in the public exports, 413 hit one player, 37 hit two and two hit three. One stationary additional victim was 5.47y away at 40.35° from the recorded facing. The 45° half-angle is an estimate. [DEPRECATED] The 30° shared default excluded that victim. The longest P5 recording includes another swing at 163.57s after the three Ascalon's Mights. Surrender cancels any remaining swings. P3 Nidhogg uses a 60y by 3y line. The opening formation starts on the original Nidhogg's confirmed Final Chorus release and ends when jump assignments or wheel mechanics take over.
+
+### Follow-up verification (2026-12-21 JST)
+
+The P2 one-run stack now preserves the three non-leaper positions observed before the split. A manually controlled player can claim the left, centre or right lane, and the remaining seats fill the other lanes before the group moves to the three towers. The P2 meteor route keeps its post-tower A-point regroup. Eight focused cases covering the lane claims and final regroup passed on the current source snapshot. The earlier extended P1 probe exposed Physick casts at 43–55% HP because the five-second forecast could include two attacks. After the opening, Scholar reserves Physick for a tank at or below 35% HP. The headless native-cast test now includes the preparation countdown, the final eight hits of Holiest of Holy and the actual Steel release in both solo and room simulations. With no local damage input the surviving knights enrage. The expected empowered attacks after that release are outside the survival window. The separate opener check still covers 31.5 seconds.
 
 P3 Nidhogg rolls each combo separately. The [public exports](Combat/FFLogs/PublicExports/) and [three reference clears](DSR/FFLogs/) yield 64 distinct P3 cast timelines with both chains intact. One truncated export page was skipped. The two bars matched in 34 runs and differed in 30. Both fang-first and both tail-first occurred 17 times each, tail then fang 16 times and fang then tail 14 times. Equal independent draws are a training assumption. A forced practice order still covers both bars unless the second is explicitly set.
 
@@ -187,17 +205,17 @@ P2 Sanctity of the Ward, P3 Dive from Grace, P5 Wrath and Death of the Heavens, 
 - 2026-10-28 Mogu frames arrived (`Sources/DSR/Mogu/frames`, notes in `notes.md`; P5 absent from the source video).
   P1 recalibrated: Hyperdimensional Slash fans north then south (290/340/20/70°, then 110/160/200/250°) with the stack opposite;
   Heavensflame markers by role (cross tank+healer, square tank+DPS, triangle healer+DPS, circle two DPS) at the board's clocks;
-  Execution on the off tank; Pure of Heart order healers → ranged → melee → tanks, healers/ranged dropping west of the group and
-  melee/tanks southwest of Ser Charibert. Still differing from Mogu: Shining Blade (Mogu holds the party with knockback immunity
-  behind the waymark on the charge side; bots cannot use actions yet, so they ride the knockback to the safe diagonal).
+  Execution on the off tank. [DEPRECATED] The original one-sided Pure of Heart drops and compulsory Shining Blade knockback route
+  were replaced by the four paired drop positions and observed resistance described in the 2026-12-21 review.
 - 2026-10-28 P2 opening + Strength of the Ward (`P2StrengthOfTheWard`): Mercy cones, Ascalon's Might, the Mogu 4D3C/A1B2 gap groups for
   Spiral Thrust + Lightning Storm, Heavy Impact rings, protean Mercy, leaps at T∓100/T+180, stack at T with the tanks, tethered
-  knights charging their own side's tank, six towers (leapers take 9/6/3, the stack 10:30/12/1:30), Ancient Quaga, Heavenly Heel
+  knights, six towers (leapers take 9/6/3, the stack 10:30/12/1:30), Ancient Quaga, Heavenly Heel
   and the swapped Mights. SunnyDay 50/50; negative tests for ring 3 and an empty tower. UNVERIFIED: Guerrique's ring centre,
-  the Mercy cone source and width, fixed (not passed) Shield Bash tethers, tower spots read off the diagram, no Dimensional Collapse.
+  the Mercy cone source and width, tower spots read off the diagram. [DEPRECATED] Fixed Shield Bash tethers and the omission
+  of Dimensional Collapse describe the first implementation only.
 - 2026-10-28 P2 Sanctity of the Ward, first half (`P2SanctityOfTheWard`): gaze from the eye (40y on a spoke) and Thordan, Zephirin's
-  four alternating 6y/4-player Severs, the two knights' rim charges with 9 Brightspheres each (BossMod geometry); Mogu halves with a
-  role-partner swap for misplaced Sever targets; rim spots 15°/11.7° then 33.3° off Zephirin's diagonal (BossMod), bots turned to keep
+  four alternating 6y/4-player Severs, the two knights' rim charges with 9 Brightspheres each (BossMod geometry).
+  [DEPRECATED] The role-partner swap was replaced by the opposite melee fill. Rim spots 15°/11.7° then 33.3° off Zephirin's diagonal (BossMod), bots turned to keep
   both gazes outside their front 90°. P2 ending (`P2UltimateEnd`): Ultimate End and two Broad Swings (120° at ±60° then +180°).
   SunnyDay 50/50 for both.
 - RESOLVED (below) — P2 Sanctity of the Ward, second half (meteors): the sources give tower spots (BossMod: 4 inner at ~6y on the
@@ -211,10 +229,11 @@ P2 Sanctity of the Ward, P3 Dive from Grace, P5 Wrath and Death of the Heavens, 
   All three are checkpoint pulls starting at P2; P1 needs a door-boss pull. FFLogs phase ids: 1 P1, 2 P2, 3 P3, 4 P4, 5 P4.5,
   6 P5, 7 P6, 8 P7.
 - 2026-10-28 P2 Sanctity meteors (`P2SanctityMeteors`) authored from the logs: Prey on two of one class; Heavens' Stake fire at the
-  intercardinals 12y out + donut past 15y; Hiemal Storm on the pairs' cardinal spots; first towers 6 outer (cardinal/±30°, one or
-  two per quadrant) + 2 inner intercardinals 6y out; comets every 1.42s from 14.77s along each Prey runner; Faith Unmoving at 23.75s;
-  last towers at all eight spokes 18y out. Mogu assignments as in the class comment. SunnyDay 50/50; negative test for the ice zone
-  and an empty tower. UNVERIFIED: void-zone start (+1.6s) and end (21s), which class Hiemal Storm targets, helper casters.
+  intercardinals 12y out + donut past 15y; Hiemal Storm on the pairs' cardinal spots. [DEPRECATED] The original fixed 6/2 population
+  now also supports 5 outer and 3 inner towers. Outer towers are cardinal or ±30°, one or two per quadrant. Inner intercardinals
+  are 6y out. Comets drop every 1.42s from 14.77s along each Prey runner. Faith Unmoving is at 23.75s and the last towers
+  are at all eight spokes 18y out. SunnyDay 50/50; negative test for the ice zone and an empty tower. UNVERIFIED: void-zone
+  start (+1.6s), which class Hiemal Storm targets, helper casters. The ground effects now end at Faith Unmoving.
 - 2026-10-28 P3 Dive from Grace (`P3DiveFromGrace`) authored from the three FFLogs kills (P3 timeline, tower/hit positions) with
   BossMod's rules for three jump waves (3/2/3). [DEPRECATED] The original limited patterns always gave arrows to group 1 and none to group 3.
   The wider sample includes all six nonempty proper subsets of the three groups. Each drake's tower follows the player's position and facing (14y for arrows). Other mechanics include Eye of the Tyrant
@@ -232,9 +251,8 @@ P2 Sanctity of the Ward, P3 Dive from Grace, P5 Wrath and Death of the Heavens, 
   (Fangbound); two yellow orbs at ±17y (poppable 6s after the colours, burst at 9s; two reds share each) and four blue orbs at
   (±10, ±7) (poppable at 12s, burst at 18s; one red each), every pop burning for 12s; red and blue swap on contact, both
   Bound and Determined for 3s (logged); four Mirage Dives on two reds each, Piercing Resistance Down 13s (logged); Steep in
-  Rage. Mogu AI: red tanks/healers bring red to the blue DPS of their group first, DPS pop the yellow orbs (D1/D2 west,
-  D3/D4 east), hand red to MT/H1/ST/H2 for the blue orbs (tanks north, healers south); Mirage slots around the blue eye with the
-  D1D2 → D3D4 → first-wave-dived (MT > ST > H1 > H2) clockwise-from-1 / counter-clockwise-from-4 swaps. Retail-like
+  Rage. [DEPRECATED] Initial same-group color trades and a fixed job priority for the first pair's return were replaced
+  by center contact and actual struck-slot order in the 2026-12-21 review. Retail-like
   side effect found by the tests and handled in the AI: a pair still touching when the 3s lockout ends swaps back.
   SunnyDay 100/100 (2 × 50); negative tests for a lone yellow popper, an unpopped blue orb and a dived red keeping the colour.
   All 26 Dragonsong tests pass. UNVERIFIED: contact distances (1y swap, 2y pop), early touches doing nothing, the drakes picking

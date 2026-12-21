@@ -18,6 +18,8 @@ public sealed class DragonsongP1PureOfHeartState
     // BossMod's state machine starts the phase.
     public const float PrisonAt = 3.6f;
     public static float BrightwingAt(int wave) => 19.5f + wave * 5f;
+    internal float WingAt(int wave) => Rescue ? BrightwingAt(wave) : 19.458f + wave * 5.032f;
+    internal bool Rescue { get; }
     public const int BrightwingWaves = 4;
     public const float PureOfHeartCastAt = 4.1f;
     public const float ReleaseAt = 36.6f;
@@ -25,8 +27,9 @@ public sealed class DragonsongP1PureOfHeartState
     // Who takes each wave's two cones, in order.
     public IReadOnlyList<(PartyRole, PartyRole)> BaitPairs { get; }
 
-    public DragonsongP1PureOfHeartState(IReadOnlyList<(PartyRole, PartyRole)>? baitPairs = null)
+    public DragonsongP1PureOfHeartState(IReadOnlyList<(PartyRole, PartyRole)>? baitPairs = null, bool rescue = false)
     {
+        Rescue = rescue;
         BaitPairs = baitPairs ??
         [
             // Mogu P1 09m52s-10m37s: healers, then ranged, then melee, then tanks.

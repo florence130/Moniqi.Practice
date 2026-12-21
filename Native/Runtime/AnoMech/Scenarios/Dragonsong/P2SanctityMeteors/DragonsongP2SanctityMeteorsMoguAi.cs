@@ -6,6 +6,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dragonsong.P2UltimateEnd;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Scenarios.Dragonsong.P2SanctityMeteors.DragonsongP2SanctityMeteorsState;
 
@@ -19,10 +20,9 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
     private readonly Dictionary<SimCharacter, (long Life, Vector3 Destination)> orders = [];
     private readonly Dictionary<PartyRole, int> quadrant = [];
     private readonly HashSet<PartyRole> prey = [];
-    private readonly Dictionary<PartyRole, Vector3> firstTowers = [];
+    private Dictionary<PartyRole, Vector3> firstTowers = [];
     private readonly Dictionary<PartyRole, float> orbitStart = [];
     private readonly Dictionary<PartyRole, int> dropped = [];
-    private readonly Dictionary<PartyRole, Vector3> finalTowers = [];
     private readonly HashSet<Guid> resolutions = [];
     private readonly HashSet<SimEnemy> observedComets = [];
     private SimWorld world = null!;
@@ -42,16 +42,17 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
     {
         if (active) End();
         this.world = world;
-        world.Teaching.Explain(PreyAt, LastTowersAt - PreyAt, "至圣 · 陨石与塔", "可能被点陨石，也可能负责接塔。", role => state.IsPrey(role)
-            ? "陨石点名，先踩塔再沿外圈放陨石。" : "无陨石，踩塔避开陨石路线，准备击退。");
+        world.Teaching.Explain(PreyAt + .1f, StormAt - PreyAt, "圣杖 · 陨石分组", "对点不换。相邻时，B、D 中有陨石的一组与 A、C 中没有陨石的一组互换。", TowerInstruction);
+        world.Teaching.Explain(StormAt + .1f, FirstTowersAt - StormAt, "圣杖 · 第一轮塔", "陨石优先，其次 DPS，最后坦奶。外塔按面向场外的中、左、右选。", TowerInstruction);
+        world.Teaching.Explain(FirstTowersAt + .1f, LastTowersAt - FirstTowersAt - .1f, "圣杖 · 击退与第二轮塔", "按换位后的分组踩塔。外圈看读条开防击退，内圈对准目标塔。", TowerInstruction);
         zonesEnd = world.Events.Elapsed + VoidzonesEndAt;
         context = world.DamageContext;
         active = true;
         stormsDone = firstTowersDone = finalTowersDone = false;
         resistanceCaster = null;
         quadrant.Clear(); prey.Clear(); firstTowers.Clear(); orbitStart.Clear(); dropped.Clear();
-        finalTowers.Clear(); resolutions.Clear(); observedComets.Clear();
-        DragonsongFight.WatchKnockback(world, BNpcBaseId.SerGrinnaux, ActionId.FaithUnmoving);
+        resolutions.Clear(); observedComets.Clear();
+        DragonsongFight.WatchKnockback(world, BNpcBaseId.SerGrinnaux, ActionId.FaithUnmoving, ShouldResist);
     }
 
     public void End()
@@ -59,7 +60,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         foreach (var member in orders.Keys.ToArray()) Retire(member);
         active = false;
         quadrant.Clear(); prey.Clear(); firstTowers.Clear(); orbitStart.Clear(); dropped.Clear();
-        finalTowers.Clear(); resolutions.Clear(); observedComets.Clear(); resistanceCaster = null;
+        resolutions.Clear(); observedComets.Clear(); resistanceCaster = null;
     }
 
     public void Tick(DragonsongP2SanctityMeteorsState state, SimWorld world, float delta)
@@ -76,16 +77,13 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         // assignments so the resolution still starts both comet routes on that frame.
         if (!firstTowersDone && first.Length == 8 && firstTowers.Count != 8)
         {
-            AssignFirstTowers(first);
+            firstTowers = AssignFirstTowers(quadrant, prey, first.Select(e => Flat(e.Position)).ToArray());
             firstTowerCastEnd = world.Events.Elapsed + first.Min(Remaining);
         }
         if (!firstTowersDone && first.Length != 8 && (world.Events.Elapsed < firstTowerCastEnd - .35f || world.Events.Elapsed > firstTowerCastEnd + .35f))
             firstTowers.Clear();
         var final = enemies.Where(e => Casting(e, ActionId.ConvictionFinalAoe)).ToArray();
         ObserveResistance(enemies);
-        // Start approaching the final towers while the navigator still avoids the active ground effects.
-        if (firstTowersDone && final.Length == 8 && finalTowers.Count == 0)
-            AssignFinalTowers(final.Min(Remaining));
         foreach (var role in Enum.GetValues<PartyRole>())
         {
             if (world.Party.Get(role) is not { } member) continue;
@@ -95,8 +93,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
             var budget = float.PositiveInfinity;
             if (finalTowersDone && final.Length == 0)
             {
-                var caster = world.Party.SwapJobSeat(role) is PartyRole.RegenHealer or PartyRole.ShieldHealer or PartyRole.CasterDps;
-                desired = new Vector3(0, 0, caster ? -4f : -14f);
+                desired = DragonsongP2UltimateEndMoguAi.GatherAtA;
                 budget = 4f;
             }
             else if (!stormsDone)
@@ -116,7 +113,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
             }
             else if (firstTowersDone && final.Length == 8)
             {
-                var expected = finalTowers.GetValueOrDefault(role, LastTower(role));
+                var expected = LastTower(role);
                 desired = final.MinBy(e => Vector3.DistanceSquared(e.Position, expected))!.Position;
                 budget = final.Min(Remaining) - .3f;
                 if (world.Events.Elapsed < zonesEnd)
@@ -153,64 +150,84 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
             return;
         }
         if (prey.SetEquals(visible)) return;
+        foreach (var member in orders.Keys.ToArray()) Retire(member);
+        firstTowers.Clear();
         prey.Clear(); prey.UnionWith(visible);
-        (PartyRole Support, PartyRole Dps)[] pairs =
-        [
-            (PartyRole.MainTank, PartyRole.MeleeDpsA), (PartyRole.ShieldHealer, PartyRole.CasterDps),
-            (PartyRole.OffTank, PartyRole.MeleeDpsB), (PartyRole.RegenHealer, PartyRole.PhysRangedDps),
-        ];
-        var quadrants = new[] { 0, 1, 2, 3 };
-        var a = Array.FindIndex(pairs, p => p.Support == visible[0] || p.Dps == visible[0]);
-        var b = Array.FindIndex(pairs, p => p.Support == visible[1] || p.Dps == visible[1]);
-        if ((quadrants[a] + 2) % 4 != quadrants[b])
-        {
-            var other = Array.IndexOf(quadrants, (quadrants[a] + 2) % 4);
-            (quadrants[b], quadrants[other]) = (quadrants[other], quadrants[b]);
-        }
-        if (quadrants[a] % 2 == 1) quadrants = quadrants.Select(q => (q + 1) % 4).ToArray();
         quadrant.Clear();
-        for (var i = 0; i < pairs.Length; i++)
-        {
-            quadrant[pairs[i].Support] = quadrants[i];
-            quadrant[pairs[i].Dps] = quadrants[i];
-        }
+        foreach (var (role, point) in MeteorGroups(visible)) quadrant.Add(role, point);
     }
 
-    private void AssignFirstTowers(SimEnemy[] towers)
+    private static int HomePoint(PartyRole role) => role switch
     {
-        var inner = towers.Where(e => Flat(e.Position).Length() < 12).Select(e => Flat(e.Position)).ToList();
+        PartyRole.MainTank or PartyRole.MeleeDpsA => 0,
+        PartyRole.ShieldHealer or PartyRole.CasterDps => 1,
+        PartyRole.OffTank or PartyRole.MeleeDpsB => 2,
+        _ => 3
+    };
+
+    internal static IReadOnlyDictionary<PartyRole, int> MeteorGroups(IReadOnlyCollection<PartyRole> marked)
+    {
+        var points = new[] { 0, 1, 2, 3 };
+        var markedPoints = marked.Select(HomePoint).ToArray();
+        if (markedPoints[0] % 2 != markedPoints[1] % 2)
+        {
+            var moving = markedPoints.Single(p => p % 2 == 1);
+            var vacant = (markedPoints.Single(p => p % 2 == 0) + 2) % 4;
+            (points[moving], points[vacant]) = (points[vacant], points[moving]);
+        }
+        return Enum.GetValues<PartyRole>().ToDictionary(r => r, r => points[HomePoint(r)]);
+    }
+
+    private string TowerInstruction(PartyRole role)
+    {
+        if (!quadrant.TryGetValue(role, out var point)) return "观察陨石点名，A、C 或 B、D 对点不换。";
+        var group = $"{(point == HomePoint(role) ? "留在" : "整组换到")} {"ABCD"[point]} 点";
+        if (!stormsDone) return $"{group}分摊冰圈，{(prey.Contains(role) ? "你有陨石，优先外塔。" : "观察外塔数量。")}";
+        if (!firstTowersDone)
+        {
+            if (!firstTowers.TryGetValue(role, out var tower)) return "等待八座塔出现。";
+            if (tower.Length() < 12) return "外塔留给搭档，面向场中先看左内塔，没有就补空塔。";
+            var offset = Signed(Angle(tower), point * 90);
+            var side = MathF.Abs(offset) < 1 ? "中" : offset < 0 ? "左" : "右";
+            return $"面向场外踩{side}塔，{(prey.Contains(role) ? "塔判定后顺时针放陨石。" : "准备防击退。")}";
+        }
+        if (prey.Contains(role)) return $"贴边顺时针放七颗陨石，读条时开防击退，去对面 {"ABCD"[(point + 2) % 4]} 点正塔。";
+        var destination = TakesDiagonal(role) ? $"{point + 1} 号斜塔" : $"{"ABCD"[point]} 点正塔";
+        return firstTowers[role].Length() < 12 ? $"场中对准{destination}，让击退送你进塔。" : $"开防击退，沿外圈去{destination}。";
+    }
+
+    internal static Dictionary<PartyRole, Vector3> AssignFirstTowers(IReadOnlyDictionary<PartyRole, int> groups,
+        IReadOnlySet<PartyRole> marked, IReadOnlyList<Vector3> towers)
+    {
+        var assigned = new Dictionary<PartyRole, Vector3>();
+        var inner = towers.Where(at => at.Length() < 12).ToList();
         var missing = new List<(PartyRole Role, int Quadrant)>();
         for (var q = 0; q < 4; q++)
         {
-            var members = quadrant.Where(p => p.Value == q).Select(p => p.Key)
-                .OrderBy(r => prey.Contains(r) ? 0 : IsSupport(r) ? 2 : 1).ThenBy(r => r).ToArray();
-            var outer = towers.Where(e => Flat(e.Position).Length() > 12 && Delta(Angle(e.Position), q * 90) <= 30.5f)
-                .OrderBy(e => Delta(Angle(e.Position), q * 90) < 1 ? 0 : Signed(Angle(e.Position), q * 90) < 0 ? 1 : 2).ToArray();
-            if (members.Length != 2 || outer.Length is < 1 or > 2) { firstTowers.Clear(); return; }
-            firstTowers[members[0]] = Bearing(Angle(outer[0].Position), 20);
-            if (outer.Length == 2) firstTowers[members[1]] = Bearing(Angle(outer[1].Position), 20);
+            var members = groups.Where(p => p.Value == q).Select(p => p.Key)
+                .OrderBy(r => marked.Contains(r) ? 0 : IsSupport(r) ? 2 : 1).ToArray();
+            var outer = towers.Where(at => at.Length() > 12 && Delta(Angle(at), q * 90) <= 30.5f)
+                .OrderBy(at => Delta(Angle(at), q * 90) < 1 ? 0 : Signed(Angle(at), q * 90) < 0 ? 1 : 2).ToArray();
+            if (members.Length != 2 || outer.Length is < 1 or > 2) return [];
+            assigned[members[0]] = Bearing(Angle(outer[0]), 20);
+            if (outer.Length == 2) assigned[members[1]] = Bearing(Angle(outer[1]), 20);
             else missing.Add((members[1], q));
         }
-        if (missing.Count != inner.Count) { firstTowers.Clear(); return; }
-        var best = float.PositiveInfinity;
-        Vector3[]? selected = null;
-        void Assign(int index, List<Vector3> remaining, List<Vector3> choices, float cost)
+        if (missing.Count != inner.Count) return [];
+        foreach (var (role, q) in missing)
         {
-            if (index == missing.Count)
-            {
-                if (cost < best) { best = cost; selected = choices.ToArray(); }
-                return;
-            }
-            foreach (var at in remaining.OrderBy(Angle))
-            {
-                var q = missing[index].Quadrant;
-                var penalty = Delta(Angle(at), q * 90 + 45) < 1 ? 0 : Delta(Angle(at), q * 90 - 45) < 1 ? 1 : 10;
-                Assign(index + 1, remaining.Where(p => p != at).ToList(), [.. choices, at], cost + penalty);
-            }
+            var left = inner.FindIndex(at => Delta(Angle(at), q * 90 + 45) < 1);
+            if (left < 0) continue;
+            assigned[role] = Bearing(Angle(inner[left]), 4);
+            inner.RemoveAt(left);
         }
-        Assign(0, inner, [], 0);
-        if (selected is null) { firstTowers.Clear(); return; }
-        for (var i = 0; i < missing.Count; i++) firstTowers[missing[i].Role] = Bearing(Angle(selected[i]), 4);
+        foreach (var (role, q) in missing.Where(m => !assigned.ContainsKey(m.Role)))
+        {
+            var fill = inner.OrderBy(at => Delta(Angle(at), q * 90)).ThenBy(Angle).First();
+            assigned[role] = Bearing(Angle(fill), 4);
+            inner.Remove(fill);
+        }
+        return assigned;
     }
 
     public void Observe(ActionResolved resolved)
@@ -237,6 +254,9 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         if (owner.Length > 0) dropped[owner[0]] = dropped.GetValueOrDefault(owner[0]) + 1;
     }
 
+    private bool ShouldResist(PartyRole role) => active &&
+        firstTowers.TryGetValue(role, out var tower) && tower.Length() >= 12;
+
     private void ObserveResistance(SimEnemy[] enemies)
     {
         var caster = enemies.FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.SerGrinnaux && Casting(e, ActionId.FaithUnmoving));
@@ -249,7 +269,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         var token = new object();
         foreach (var member in world.Party.ActiveMembers().Where(CanDrive))
         {
-            if (member is not ISimPartyMember seat || !firstTowers.TryGetValue(seat.Role, out var tower) || tower.Length() < 12) continue;
+            if (member is not ISimPartyMember seat || !ShouldResist(seat.Role)) continue;
             member.RegisterKnockbackImmunity(token, () => active && world.DamageContext == context && CanDrive(member) &&
                 caster.IsActive && caster.Casting.Revision == revision && world.Events.Elapsed < expires);
         }
@@ -262,42 +282,11 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         return Bearing(start + index * step, 20);
     }
 
-    private void AssignFinalTowers(float remaining)
-    {
-        foreach (var role in Enum.GetValues<PartyRole>()) finalTowers[role] = LastTower(role);
-        if (world.Party.Player is not { } player || !CanDrive(player) || !prey.Contains(player.Role) ||
-            orbitStart.Count != 2 || DragonsongFight.Of(world) is not { SourceOwnsActions: true, SourceOwnsP1Support: true }) return;
-        var local = player.Role;
-        var lastComet = CometSpot(local, orbitStart[local], CometDrops - 1);
-        var available = MathF.Min(remaining, LastTowersAt - CometAt(CometDrops - 1));
-        var partners = world.Party.AllMembers().OfType<SimPartyNpc>().Where(m => CanDrive(m) && !prey.Contains(m.Role))
-            .Select(m => (m.Role, Flat(m.Position), finalTowers[m.Role]));
-        if (ReachableExchange(lastComet, finalTowers[local], available, remaining, partners) is { } swap)
-            (finalTowers[local], finalTowers[swap]) = (finalTowers[swap], finalTowers[local]);
-    }
+    private bool TakesDiagonal(PartyRole role) => !prey.Contains(role) &&
+        (IsSupport(role) || prey.Any(r => quadrant[r] == quadrant[role]));
 
-    // Both destinations are real towers. A comet carrier is committed through the seventh drop;
-    // the unmarked partner can already be travelling once the ice stops hurting.
-    internal static PartyRole? ReachableExchange(Vector3 lastComet, Vector3 original, float carrierSeconds,
-        float partnerSeconds, IEnumerable<(PartyRole Role, Vector3 Position, Vector3 Tower)> partners)
-    {
-        const float runSpeed = 6f;
-        var carrierReach = MathF.Max(0, carrierSeconds - .4f) * runSpeed;
-        if (Vector3.Distance(lastComet, original) <= carrierReach) return null;
-        var partnerReach = MathF.Max(0, partnerSeconds - .4f) * runSpeed;
-        return partners.Where(p => Vector3.Distance(lastComet, p.Tower) <= carrierReach &&
-                Vector3.Distance(p.Position, original) <= partnerReach)
-            .OrderBy(p => Vector3.DistanceSquared(lastComet, p.Tower)).ThenBy(p => p.Role)
-            .Select(p => (PartyRole?)p.Role).FirstOrDefault();
-    }
-
-    private Vector3 LastTower(PartyRole role)
-    {
-        var c = quadrant[role] * 90;
-        if (prey.Contains(role)) return Bearing(c + 180, OuterTower);
-        var sameQuadrant = prey.Any(r => quadrant[r] == quadrant[role]);
-        return sameQuadrant || !IsSupport(role) ? Bearing(c + 45, OuterTower) : Bearing(c, OuterTower);
-    }
+    private Vector3 LastTower(PartyRole role) => Bearing(quadrant[role] * 90 +
+        (prey.Contains(role) ? 180 : TakesDiagonal(role) ? 45 : 0), OuterTower);
 
     private bool CanDrive(SimCharacter member) => member.IsAlive() && world.Party.IsBotDriven(member) && member is not SimPartyNpc { NavigationEnabled: false };
     private void Move(SimCharacter member, Vector3 at, float budget)

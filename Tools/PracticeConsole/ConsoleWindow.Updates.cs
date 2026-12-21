@@ -38,7 +38,7 @@ namespace Moniqi.Desktop
         {
             newsTimer.Tick += async (s, e) => await CheckForNews(false);
             newsTimer.Start();
-            await CheckForNews(inspectEnvironment);
+            await CheckForNews(inspectEnvironment, resumeSoilUpdate: inspectEnvironment);
         }
 
         private void StopNews()
@@ -92,7 +92,7 @@ namespace Moniqi.Desktop
             }
         }
 
-        private async Task CheckForNews(bool inspectEnvironment)
+        private async Task CheckForNews(bool inspectEnvironment, bool resumeSoilUpdate = false)
         {
             if (newsStopped || !IsLoaded || installing || CheckingNews) return;
             var path = GamePath.Text.Trim();
@@ -140,6 +140,24 @@ namespace Moniqi.Desktop
                         var fault = ClassifyFailure(inspectionFailure, PracticeFault.Check);
                         error = fault.Message;
                         RememberError(fault, fault.Stamp(inspectionFailure), loginChannel);
+                    }
+                    if (resumeSoilUpdate && officialSource && loginChannel == PracticeChannel.Soil &&
+                        result?.Plugin == true && !result.Console && !InPractice)
+                    {
+                        var installer = EnvironmentInstaller.ForChannel(loginChannel, bundled);
+                        SetInstalling(true);
+                        var progress = new Progress<string>(text => InstallStatus.Text = "继续更新橙月 · " + text);
+                        try
+                        {
+                            if (await Task.Run(() => installer.TryResumeSoilUpdate(path, result.Offer, progress, token), token))
+                                result = UpdateInspection.Ready("卫月和练习插件已更新。请重启练习客户端。");
+                        }
+                        catch (Exception ex) when (!token.IsCancellationRequested)
+                        {
+                            error = "橙月组件更新未完成 · " + ShowFailure(PracticeFault.Update, ex, loginChannel);
+                        }
+                        finally { SetInstalling(false); }
+                        if (token.IsCancellationRequested || !IsLoaded) return;
                     }
                     ReadInstalledBuild();
                     inspection = result;

@@ -33,6 +33,8 @@ public sealed class DragonsongP2UltimateEndMoguAi : IScenarioAi<DragonsongP2Ulti
     }
 
     private const float Close = 2.5f;
+    private const float InFront = 5f;
+    internal static readonly Vector3 GatherAtA = DragonsongP2UltimateEndState.ThordanReturnSpot + Vector3.UnitZ * InFront;
     private readonly Dictionary<SimCharacter, (long Life, Vector3 Destination)> orders = [];
     private readonly HashSet<Guid> resolved = [];
     private SimWorld world = null!;
@@ -50,6 +52,8 @@ public sealed class DragonsongP2UltimateEndMoguAi : IScenarioAi<DragonsongP2Ulti
         swing = null;
         observedSwing = false;
         resolved.Clear();
+        world.Teaching.Explain(0, DragonsongP2UltimateEndState.RaidwideAt + 1f, "万物终结 · 集合", "骑神固定在北侧返场。",
+            _ => "末塔判定后全队去 A 点集合，准备群盾和减伤。", _ => GatherAtA);
     }
 
     public void End()
@@ -76,19 +80,20 @@ public sealed class DragonsongP2UltimateEndMoguAi : IScenarioAi<DragonsongP2Ulti
         {
             if (!Driven(member)) continue;
             var caster = sourceParty && member is SimPartyNpc castingNpc && world.Party.SwapJobSeat(castingNpc.Role) is PartyRole.CasterDps or PartyRole.RegenHealer or PartyRole.ShieldHealer;
-            // Ranged casters can hit both the rim and the swing position from the same spot.
-            var at = caster && swing == null ? new Vector3(0, 0, -4) : normalSpot;
+            var at = normalSpot;
             if (sourceParty && swing is { } bossSwing && (member is SimPlayer || caster))
                 at = bossSwing.Origin + (normalSpot - bossSwing.Origin) * .5f;
             if (sourceParty && member is SimPlayer && swing is { Resolved: 0 } first)
                 at = first.Origin + Forward(first.Facing - MathF.PI) * (Close * .5f);
             var distance = Vector3.Distance(Flat(member.Position), at);
-            if (distance <= .15f || member.MoveDestination is { } previous && Vector3.Distance(previous, at) < .1f) continue;
+            var precise = sourceParty && (member is SimPlayer || caster && swing != null);
+            var tolerance = precise ? .2f : .15f;
+            if (distance <= tolerance || member.MoveDestination is { } previous && Vector3.Distance(previous, at) < .1f) continue;
             var sprint = swing is { Resolved: 0, BarFinished: false } waiting && waiting.Remaining - .3f < distance / AiManager.RunSpeed ||
                 sourceParty && swing == null && member is SimPlayer && DragonsongPartyCombat.MeleeOrTank(member) && distance > 10f;
             var speed = AiManager.TravelSpeed(world, member, distance, sprint);
-            if (sourceParty && (member is SimPlayer || caster) && swing != null)
-                member.MovePreciselyTo(at, speed, .2f);
+            if (precise)
+                member.MovePreciselyTo(at, speed, tolerance);
             else member.MoveTo(at, speed);
             if (caster && swing is { Resolved: 0, BarFinished: false } cast && member.MoveDestination != null)
             {
@@ -166,10 +171,6 @@ public sealed class DragonsongP2UltimateEndMoguAi : IScenarioAi<DragonsongP2Ulti
             && Vector3.Distance(destination, order.Destination) < .01f) member.StopMoving();
     }
 
-    // Until the swing: 5y in front of Thordan, toward the middle. He comes back at the north edge (0,-19) for
-    // Ultimate End and the logged melee hit him from (0,-14) from 151s; the old fixed (0,-4) left everyone 15y
-    // off, out of melee reach (3y + hitboxes 0.5 + 5) for the whole burn until he moved for Broad Swing.
-    private const float InFront = 5f;
     private Vector3 BeforeSwing()
     {
         var thordan = world.Children.OfType<SimEnemy>().FirstOrDefault(actor => actor.BNpcBaseId == BNpcBaseId.KingThordan
