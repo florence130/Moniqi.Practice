@@ -1,8 +1,8 @@
 {
   "pluginGameVersion": "any",
   "keepaliveReferenceHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
-  "revision": 639334268335153477,
-  "version": "1.0.3.2",
+  "revision": 639334766378205197,
+  "version": "1.0.4.0",
   "gameVersion": "2026.11.25.0000.0000",
   "gameHash": "15A24E8E26491B0CD0CB210897B8CC3540B786CF9D982E4102F6681FEFDB3FB4",
   "frameworkGameVersion": "2026.11.25.0000.0000",
@@ -15,15 +15,15 @@
   "updateBaseUrl": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates",
   "soilRelease": "26-12-21-01",
   "soilPlugin": {
-    "pluginBuildId": "d539940b-67df-4c29-8061-4c0cad48ec2e",
-    "pluginHash": "16C4EAA8521795F4E1F4AA8C59E2AEC9B368DDAE60C91C1E4CB8B71C64550C32",
-    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.2/tataruhelper-soil.zip",
+    "pluginBuildId": "ad1577cb-10aa-471a-be03-b42fc10b0082",
+    "pluginHash": "950F57DECBED7CAECAF03393E0DDF45B0BCBCFB5124BBF097198489E9479DAC9",
+    "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.4.0/tataruhelper-soil.zip",
     "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json",
     "files": {
-      "tataruhelper.dll": "CDFB825427CEB1F5C1E3501DE7E577573D73B0FC464814AB36B06A7E97422382",
-      "tataruhelper.json": "A6A6A1ACD0618D1D998AB635F9577A148EB3C8E94D51F976D58BCAC6F6E98140",
-      "tataruhelper.deps.json": "841CD4EDE9908868B591C69ECE303A1D1DE801B838D3F7C9FAE6DB10A19A627B",
-      "AnoMech.Relay.dll": "DC0844B4F4FB009A0EE4978767E2458A6C0D0FACA3F88108FA3ECDA546913438",
+      "tataruhelper.dll": "00CDABE8B83405E8FB41BD0726D2CF429F819CF563F4981A3A130A515E331B27",
+      "tataruhelper.json": "A9862EE9436F1594BB5B5FD91BA9CAFACFA358EF84EF5335B989C64C298FBF43",
+      "tataruhelper.deps.json": "FA0FB39F3C88F12782B4A95D7E65189E55465236087FAB3BAD9FAFECFDD1F264",
+      "AnoMech.Relay.dll": "EE85F50D5712DC1C0D87D477A5D72FC5A3CBE533FD1F1D005D4300EC224B0641",
       "NAudio.Core.dll": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
       "NAudio.WinMM.dll": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
       "NVorbis.dll": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
@@ -31,15 +31,15 @@
       "NOTICE.txt": "A2F5529033F720594950A334DCDC553F2B38C3E62F7E820BE4094A9E0BF6CB04"
     }
   },
-  "pluginBuildId": "737b97b4-179d-45bb-b9d6-5b05c83ee5f4",
-  "pluginHash": "9D2297685120918BE869FA01AC903AB27956001C3C447C5E25B07AB8E6B2F2C6",
-  "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.2/tataruhelper.zip",
+  "pluginBuildId": "b3a8ed43-da30-482f-8fe6-a36fadeffd29",
+  "pluginHash": "FECBB8795307552201EB53942BE23C2927079168D00B719E6021FF3CC1595A9B",
+  "pluginUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.4.0/tataruhelper.zip",
   "pluginRepository": "https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo.json",
   "files": {
-    "tataruhelper.dll": "5BA13DB05E6F05B20DCFEAB9290B61249B197E285EC00D3F52E9E15142B7E45E",
-    "tataruhelper.json": "7B6D070BF8B7E4C209F5D1287FBFC575AB16E92F529D56CD6DE5267E113DD9B2",
-    "tataruhelper.deps.json": "841CD4EDE9908868B591C69ECE303A1D1DE801B838D3F7C9FAE6DB10A19A627B",
-    "AnoMech.Relay.dll": "F647286B8D20811C622CFAE393EF6B3CC462B355C3E25219AC7C039B71943A42",
+    "tataruhelper.dll": "07C87727012DA56F6942139B5017027A31E054BB696543648D2419042D037025",
+    "tataruhelper.json": "F558BB8452B44B5BD4FAAE9C501F21C25DA25C3169048A9D47A2FFE98F99D238",
+    "tataruhelper.deps.json": "FA0FB39F3C88F12782B4A95D7E65189E55465236087FAB3BAD9FAFECFDD1F264",
+    "AnoMech.Relay.dll": "1E8A947B3BF10C9C801266430985E79F08A1EC3FA2F12C1D058D3F50EA676FF4",
     "NAudio.Core.dll": "FCF493FC47A2F478A65303886B975FBDBF714CBB1F2D79F7FCE97E4BB16B01A8",
     "NAudio.WinMM.dll": "749A01EBBB5EDD8B1A03C5263B04DE6ACADECF52E4CC84D7412BC6E93F180958",
     "NVorbis.dll": "D4FD7A6A7B8672B30F77DE08C0256DBCBD0D3EEE07B78554EBCE97741AA7A819",
@@ -47,13 +47,13 @@
     "NOTICE.txt": "A2F5529033F720594950A334DCDC553F2B38C3E62F7E820BE4094A9E0BF6CB04"
   },
   "roomBuilds": {
-    "version": "1.0.3.2",
-    "blue": "5BA13DB05E6F05B20DCFEAB9290B61249B197E285EC00D3F52E9E15142B7E45E",
-    "soil": "CDFB825427CEB1F5C1E3501DE7E577573D73B0FC464814AB36B06A7E97422382"
+    "version": "1.0.4.0",
+    "blue": "07C87727012DA56F6942139B5017027A31E054BB696543648D2419042D037025",
+    "soil": "00CDABE8B83405E8FB41BD0726D2CF429F819CF563F4981A3A130A515E331B27"
   },
-  "previousConsoleVersion": null,
-  "updateNotes": "旧版请下载 Windows 完整包并解压到新目录。本版修复自更新时报「发布包文件路径无效」。\n橙月兼容 26-12-18-02 和 26-12-21-01。橙月登录和一键检查更新会补齐卫月及插件。\n绝伊甸修复 P1 后三轮雷火线显示，调整双竖排、P2 正六芒星顺 30° 起跑、P3 人群车头、P4 翻花绳与 17Y 击退、P5 人群无脑塔和近一奶左远右。\n龙诗调整 P1 骑士、打断和击退，P2 三塔排位、陨石补位和末塔后 A 点集合，以及双眼和救援走位。",
-  "consoleHash": "4F1F6EB1154E3C18ED3401855674DC339584D76F0EF6EED998F5E3C011AA8373",
-  "consoleZipHash": "453C89E669303BFEA062306238BC60D1F5014B17F5E16EF05F72412F376D84C8",
-  "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.3.2/Moniqi-Practice-Windows.zip"
+  "previousConsoleVersion": "1.0.3.2",
+  "updateNotes": "联机默认用 6 位邀请码，改进进房重试、倒数同步和技能回放，直连移到高级选项。\n倒数可选 5～30 秒，新增提示音和战斗预加载。调整近战追击、治疗复活、换坦与龙诗 P2 开场挑衅。\n绝伊甸调整各阶段站位和判定，修复 P1、P2.5 击退及 P3 回返火圈。\n修复学者秘策接鼓舞、展开、应急和以太超流，占星地星引爆及四坦仇恨。新增 90 级木人入口。\n1.0.3.2 可在消息中心更新。更早版本请下载完整包。联机前请全队更新并重启游戏。",
+  "consoleHash": "E7CCD2628E1CCE37A91EF7E29194718566FF7EEAB04CB332F024862973E1AD5D",
+  "consoleZipHash": "03B91EA91D015AEFE97D98FDA5E6127B289B61BDD2923178BDE5F5C664C098C0",
+  "consoleZipUrl": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.4.0/Moniqi-Practice-Windows.zip"
 }
