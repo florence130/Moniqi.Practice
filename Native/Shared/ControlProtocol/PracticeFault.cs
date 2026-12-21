@@ -28,6 +28,10 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault Load = new("P101", "插件未能加载", "在对应的蓝月或橙月环境检查更新，重启练习客户端。仍失败时请查看本机 dalamud.log。");
         public static readonly PracticeFault Compatibility = new("P102", "练习环境未通过兼容检查", "核对游戏版本与登录入口，在「环境设置」检查更新。没有匹配版本时请等待适配。");
         public static readonly PracticeFault Initialize = new("P103", "插件初始化失败", "检查游戏与卫月版本，更新对应环境后重启练习客户端。");
+        public static readonly PracticeFault GameBuild = new("P104", "国服游戏文件与练习版本不匹配", "请核对游戏版本和安装路径，更新对应练习组件后重启游戏。");
+        public static readonly PracticeFault FrameworkBuild = new("P105", "卫月核心文件未通过版本校验", "请从帮手的蓝月或橙月登录入口更新对应环境并重启游戏。");
+        public static readonly PracticeFault StructsBuild = new("P106", "FFXIVClientStructs.dll 与卫月不配套", "请通过对应登录入口更新整套卫月组件并重启游戏。");
+        public static readonly PracticeFault PluginTarget = new("P107", "插件与当前卫月渠道不配套", "请从实际使用的蓝月或橙月登录入口重新安装对应插件并重启游戏。");
         public static readonly PracticeFault Run = new("P201", "练习流程更新失败", "请确认队伍和当前阶段。若进度停滞，返回准备后重新选择起点。");
         public static readonly PracticeFault Simulation = new("P202", "战斗模拟更新失败", "本轮判定可能不完整。请先记录阶段和发生时机，再返回准备。");
         public static readonly PracticeFault Presentation = new("P203", "场地表现更新失败", "检查场地载入和演出。若反复出现，请结束本轮并重新入场。");
@@ -72,9 +76,9 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault Unsupported = new("U107", "当前游戏暂无匹配的练习包", "请确认选中了正确的国服客户端，等待对应版本适配。");
         public static readonly PracticeFault DownloadTimeout = new("U108", "等待在线组件超时", "请检查网络连接和更新源，稍后重试或使用完整 Windows 包。");
 
-        public static readonly PracticeFault Host = new("R101", "创建房间失败", "检查所选网卡、本机地址和 TCP 端口，确认旧房间已关闭。");
+        public static readonly PracticeFault Host = new("R101", "创建房间失败", "请确认上一个房间已关闭，稍后重试。使用直连时请检查高级选项。");
         public static readonly PracticeFault Listen = new("R102", "无法监听房间端口", "请更换未被占用的本机 TCP 端口。使用手动映射时也要修改转发规则。");
-        public static readonly PracticeFault Invite = new("R103", "无法识别房间邀请码", "请房主重新复制完整邀请码，确认双方都已更新插件。");
+        public static readonly PracticeFault Invite = new("R103", "无法识别房间邀请码", "请向房主索取最新的 6 位邀请码或完整直连邀请码。");
         public static readonly PracticeFault Join4 = new("R104", "连接 IPv4 房主超时", "请确认房间仍开放，检查 TCP 入站与公网映射。异地也可使用 IPv6 或互通的虚拟局域网。");
         public static readonly PracticeFault Join6 = new("R105", "连接 IPv6 房主超时", "确认双方 IPv6 可达，房主的路由器与电脑允许 TCP 入站。地址变化后需重新建房。");
         public static readonly PracticeFault HostSilent = new("R106", "已连到房间服务器，房主未应答", "请房主确认仍在线，然后重新分享当前邀请码。");
@@ -85,6 +89,7 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault RoomStart = new("R111", "房间开场检查未通过", "核对插件版本和站位，确认所有队员均在旅馆且已就绪。");
         public static readonly PracticeFault Disconnect = new("R112", "房间连接中断", "请检查房主状态和网络，等待自动重连。房间已关闭时请使用新邀请码。");
         public static readonly PracticeFault Refused = new("R113", "房间服务器拒绝了连接", "请确认房间仍开放、有空位且允许加入，再向房主索取当前邀请码。");
+        public static readonly PracticeFault Relay = new("R114", "暂时连不上房间服务", "请检查网络并稍后重试，或请房主在高级选项中使用直连。");
 
         public static PracticeFault? Find(string? code) =>
             code != null && Catalog.TryGetValue(code, out var fault) ? fault : null;

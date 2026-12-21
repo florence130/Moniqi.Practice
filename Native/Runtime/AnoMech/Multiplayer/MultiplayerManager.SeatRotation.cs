@@ -81,7 +81,8 @@ internal sealed class SeatRotation : IDisposable
             lastState = 0;
             id = batch.Inputs[0].GetProperty("id").GetString();
             if (id is not { Length: > 0 and <= 96 }) return null;
-            engine = new();
+            // Seat replay owns an isolated interpreter just as the local combat model does.
+            engine = Plugin.PracticeEngines?.Take() ?? new();
         }
         if (engine == null || batch.Serial != serial + 1) return null;
         serial = batch.Serial;

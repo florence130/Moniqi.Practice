@@ -272,10 +272,25 @@ namespace Moniqi.Desktop
         private DateTime nextProbe;
         private string probeScope;
 
+        private async Task EnsureRaidbossAsync(string endpoint)
+        {
+            // Both distributions resolve the configured user directory before enumerating files.
+            // Query an empty namespace so large raidboss trigger collections never cross the socket.
+            var request = ++serial;
+            var user = await OverlayConnection.Call(endpoint, new { call = "cactbotLoadUser", source = "",
+                overlayName = "MoniqiDirectoryProbe", rseq = request }, request, CancellationToken.None);
+            var changed = PracticeOverlayFiles.InstallRaidboss(user);
+            reload = changed || endpoint == installedEndpoint && reload;
+            installedEndpoint = endpoint;
+            retryInstall = DateTime.UtcNow.AddSeconds(15);
+        }
+
         internal async Task<string> ReloadRaidbossAsync(string endpoint)
         {
             try
             {
+                // ACT can be switched from Cafe to DieMoe on the same loopback endpoint.
+                await EnsureRaidbossAsync(endpoint);
                 int id = ++serial;
                 await OverlayConnection.Call(endpoint, new { call = "cactbotReloadOverlays", rseq = id }, id, CancellationToken.None);
                 if (endpoint == installedEndpoint) reload = false;
@@ -322,7 +337,9 @@ namespace Moniqi.Desktop
                 else
                 {
                     if (timeline) parts.Add(page.Timeline ? "raidboss 时间轴已启用" : "未收到时间轴启用回执，请检查或重载 raidboss 时间轴窗口");
-                    if (voice) parts.Add(!page.Alerts ? "未收到提醒启用回执，请检查或重载 raidboss 提醒窗口" : !hasEvents ? "raidboss 提醒已启用" :
+                    if (voice) parts.Add(!page.Alerts && page.NoDispatch ? "raidboss 无法分发事件，请更新 cactbot 并重载" :
+                        !page.Alerts ? "未收到提醒启用回执，请检查或重载 raidboss 提醒窗口" :
+                        page.Muted ? "raidboss 音频或语音已关闭，请在 ACT 中开启并重载" : !hasEvents ? "raidboss 提醒已启用" :
                         $"raidboss 本局已分发 {page.Lines} 条，未验证音频");
                 }
             }
@@ -341,7 +358,8 @@ namespace Moniqi.Desktop
                 : previewDps
                     ? string.Join("/", "preview", previewRevision, snapshot?.runtimeId ?? "idle", endpoint, preset ?? pageId)
                     : "";
-            bool install = (voice || timeline) && endpoint != installedEndpoint && DateTime.UtcNow >= retryInstall;
+            bool install = (voice || timeline) && DateTime.UtcNow >= retryInstall &&
+                (endpoint != installedEndpoint || livePull && previous != null && !previous.HasRaidboss);
             if (!live || !dps) mini.Publish(null);
             if ((!active && !live && !install) || (scope == lastScope && DateTime.UtcNow < next)) return;
             sending = true;
@@ -350,10 +368,7 @@ namespace Moniqi.Desktop
                 string warning = null;
                 if (install) try
                 {
-                    int request = ++serial;
-                    var user = await OverlayConnection.Call(endpoint, new { call = "cactbotLoadUser", source = "ui/raidboss/raidboss.html", overlayName = "raidboss", rseq = request }, request, CancellationToken.None);
-                    reload = PracticeOverlayFiles.InstallRaidboss(user);
-                    installedEndpoint = endpoint;
+                    await EnsureRaidbossAsync(endpoint);
                     if (!live && !active) { Status?.Invoke(reload ? "已安装，请重载 ACT 的 raidboss" : "已检查 raidboss 脚本，等待练习时确认页面"); return; }
                 }
                 catch (Exception ex)
@@ -396,6 +411,7 @@ namespace Moniqi.Desktop
             }
             catch (Exception ex)
             {
+                if (installedEndpoint == endpoint) installedEndpoint = null;
                 probeScope = null;
                 lastScope = scope;
                 next = DateTime.UtcNow.AddSeconds(3);

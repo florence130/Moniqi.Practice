@@ -60,8 +60,11 @@ public static class PlayerTargeting
         SimCharacter? selected, bool noSelection, Vector3? requested, SimEnemy? precast = null)
     {
         if (!row.HasTargetPermissions || !actor.IsAlive() || actor.Proxy is not { Exists: true, Health: > 0 } caster) return null;
+        // The local hotbar forwards the current hard target even for self-only tactics.
+        // A peer message must already name its actual recipient.
         if (skill.ActionId is CombatJobModelBridge.EmergencyTactics or CombatJobModelBridge.SeraphismTactics &&
-            (requested.HasValue || !noSelection && !ReferenceEquals(actor, selected))) return null;
+            (requested.HasValue || !noSelection && !ReferenceEquals(actor, selected) &&
+                (actor is not SimPlayer || skill.ActionId == CombatJobModelBridge.SeraphismTactics))) return null;
         if (IsStarInput(skill))
             return TryResolveStarGround(actor, skill, ref requested) ? new ManualTarget(actor, false, requested) : null;
         if (IsDotonInput(skill)) return IsDotonCircle(skill, row) ? new ManualTarget(actor, true) : null;

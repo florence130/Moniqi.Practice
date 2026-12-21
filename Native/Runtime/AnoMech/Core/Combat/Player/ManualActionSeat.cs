@@ -74,7 +74,10 @@ internal sealed class ManualActionSeat
         {
             var precast = opener?.Invoke(skill);
             var requested = PlayerTargeting.FindSelected(precast == null ? candidates : candidates.Append(precast), action.TargetId);
-            var resolved = ManualCombatInput.ResolveTarget(model, actor, skill, row, requested,
+            // Seraphism's replacement shares the base model action. Validate the issued button.
+            var resolved = action.ActionId == CombatJobModelBridge.SeraphismTactics &&
+                action.TargetId is not (0 or CombatPlannedNativeInput.GroundTarget) && !ReferenceEquals(actor, requested)
+                ? null : ManualCombatInput.ResolveTarget(model, actor, skill, row, requested,
                 action.TargetId is 0 or CombatPlannedNativeInput.GroundTarget, action.GroundPosition, precast, retry);
             if (resolved is not { } target)
                 failure = "invalid target or ground position";

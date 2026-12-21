@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname,'../PracticeConsole',name),'utf8');
-function page(file,query='') {
+function page(file,query='',Options) {
   const calls = [], listeners = {}, timers = new Map(), nodes = {}, sent = [], messages = [];
   let serial = 0;
   function element(tag) {
@@ -23,16 +23,60 @@ function page(file,query='') {
     dispatchOverlayEvent(e){sent.push(e);for(const fn of listeners[e.type]||[])fn(e);},callOverlayHandler(req){calls.push(JSON.parse(JSON.stringify(req)));}};
   const source = read(file);
   vm.runInNewContext(file.endsWith('html') ? source.match(/<script>([\s\S]*?)<\/script>/)[1] : source,
-    {document,window,URL,location:{href:'file:///overlay.html'+query},setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout:id=>timers.delete(id)});
+    {document,window,Options,URL,location:{href:'file:///overlay.html'+query},setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout:id=>timers.delete(id)});
   const emit = window.__OverlayCallback || window.dispatchOverlayEvent;
   return {window,document,nodes,sent,messages,emit,calls,expire(ms){for(const [id,t] of [...timers])if(!ms||ms===t.ms){timers.delete(id);t.fn();}},timers,
     send(msg){emit({type:'BroadcastMessage',source:'Moniqi.Practice.v1',msg});}};
 }
+test('raidboss handles serialized broadcasts and legacy event callbacks without double delivery',()=>{
+  const p=page('MoniqiTimeline.js');
+  p.window.__OverlayCallback=p.window.dispatchOverlayEvent;
+  delete p.window.dispatchOverlayEvent;
+  const msg=JSON.stringify({active:true,voice:true,raidboss:pull(),probe:'legacy'});
+  p.send(msg);p.send(msg);
+  assert.equal(p.sent.filter(e=>e.type==='LogLine').length,1);
+  assert.equal(receipt(p).lines,1);
+});
+test('raidboss reports actual audio and alert configuration including query overrides',()=>{
+  for(const [query,options,alerts,muted] of [
+    ['', {SpokenAlertsEnabled:false},true,true],
+    ['?audio=0',{},true,true],
+    ['?forceTTS=1&alerts=1',{AlertsEnabled:false,SpokenAlertsEnabled:false},true,false],
+    ['', {AlertsEnabled:false},false,false],
+  ]) {
+    const p=page('MoniqiTimeline.js',query,options);
+    p.send({active:true,voice:true,raidboss:pull(),probe:'settings'});
+    assert.equal(receipt(p).alerts,alerts);
+    assert.equal(!!receipt(p).muted,muted);
+  }
+});
 function pull(session='A') {
   return {session,zone:968,zoneName:"Dragonsong's Reprise (Ultimate)",last:1,paused:false,
     party:[{id:'10000001',player:true,name:'Practice',job:19,hp:123,maxHp:456}],
     lines:[`20|${new Date().toISOString()}|40000001|Ser Adelphel|62D4|Holiest of Holy|10000001|Practice|5.00|100|100|0|0|`]};
 }
+test('single and multi-target abilities match full capture through field 53 with a trailing delimiter',()=>{
+  const p=page('MoniqiTimeline.js');
+  const feed=pull();
+  feed.lines=['21','22'].map(type=>{
+    const line=Array(48).fill('');
+    line.splice(0,8,type,new Date().toISOString(),'40000001','Ser Adelphel','6667','Attack','10000001','Practice');
+    line[44]='00001002';line[45]='0';line[46]=type==='21'?'1':'8';
+    return line.join('|');
+  });
+  feed.last=2;
+  p.send({active:true,voice:true,raidboss:feed});
+  const logs=p.sent.filter(e=>e.type==='LogLine');
+  assert.equal(logs.length,2);
+  for (const {line,rawLine} of logs) {
+    assert.match(rawLine,/^2[12]\|(?:[^|]*\|){3}6667\|(?:[^|]*\|){49}$/);
+    assert.equal(line[50],'6667');
+    assert.equal(line[47],'');
+    assert.equal(line[48],'');
+    assert.equal(line[46],line[0]==='21'?'1':'8');
+    assert.equal(rawLine,line.join('|'));
+  }
+});
 test('same-zone reload, player/job before DSR StartsUsing, cursor, pause, restart and restore',async()=>{
   const p=page('MoniqiTimeline.js');
   let zone, name, job, zoneName, combat, calls=0;

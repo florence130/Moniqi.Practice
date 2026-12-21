@@ -14,6 +14,39 @@ public class RelayClientTests
 {
     private static readonly string[] Capabilities = ["binaryCompression", "authenticatedIdentity", "roomModeration"];
 
+    [Test]
+    public async Task UpgradedSocketCannotAcceptRoomTrafficBeforeItsGreeting()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new RelayClient(RelayWire.NewSecret());
+        var connect = client.ConnectAsync($"ws://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", "TESTRM");
+        using var server = (await AcceptSocket(listener).WaitAsync(TimeSpan.FromSeconds(5))).Socket;
+        await Task.Delay(80);
+        Assert.That(connect.IsCompleted, Is.False);
+        Assert.That(client.IsConnected, Is.False);
+        client.Dispose();
+        await connect.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.That(client.IsConnected, Is.False);
+    }
+
+    [Test]
+    public async Task SingleEndpointCanExpireBeforeTheRoomDeadline()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var client = new RelayClient(RelayWire.NewSecret()) { ConnectTimeout = TimeSpan.FromMilliseconds(500) };
+        Exception? failure = null;
+        client.Disconnected += e => failure = e;
+        var connecting = client.ConnectAndHostAsync($"ws://127.0.0.1:{port}");
+        using var stalled = await listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.That(await connecting.WaitAsync(TimeSpan.FromSeconds(5)), Is.Null);
+        Assert.That(failure, Is.InstanceOf<TimeoutException>());
+        Assert.That(RelayClient.IsTransientConnectFailure(failure), Is.True);
+        Assert.That(client.IsConnected || client.FellBackToUnencrypted, Is.False);
+    }
+
     [TestCase("current", true)]
     [TestCase("joining without a code", false)]
     [TestCase("wrong version", true)]

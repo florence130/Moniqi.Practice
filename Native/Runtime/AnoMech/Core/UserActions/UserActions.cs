@@ -109,6 +109,16 @@ public sealed unsafe class UserActions : IUserActions
         return model?.LightspeedCastMilliseconds(player, action, native) ?? native;
     }
 
+    internal bool HasActiveEarthlyStar()
+    {
+        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.LastRun is not { Ended: false } ||
+            Plugin.Game.Player is not { Dead: false, Proxy: { Exists: true, ClassJob: 33 } } player ||
+            Plugin.ObjectTable.LocalPlayer?.EntityId != player.EntityId) return false;
+        var runtime = Plugin.Game.Mode == Game.SessionMode.Peer
+            ? Plugin.Multiplayer?.PeerCombatRuntime : DirectResponseResolver as Control.ClientCombatRuntime;
+        return (Plugin.Game.PartyCombat?.ExistingPlayerModel(player) ?? runtime?.RoomPlayerModel)?.CanDetonateStar == true;
+    }
+
     private byte DesiredPersonalHaste(uint owner)
     {
         if (Plugin.Game.LastRun is not { Ended: false } || !ModelOwnsJob ||

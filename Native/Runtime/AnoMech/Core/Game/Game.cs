@@ -55,6 +55,9 @@ public sealed partial class Game : IDisposable
     public event Action<RunScenarioParams, bool>? RunStarting;
     public event Action<RunScenarioParams, bool>? RunStarted;
     internal event Action<ScenarioSession>? RunEnding;
+    // Temporary native attributes can only be restored once the run's actors
+    // and their vital/effect leases have been cleared by ScenarioSession.End.
+    internal event Action<ScenarioSession>? RunRetired;
     public event Action<bool>? RunFinished;
     public event Action<string>? MechanicFailed;
     // statusId names the status that killed, for a death no action dealt (DieOfStatus).
@@ -86,6 +89,7 @@ public sealed partial class Game : IDisposable
 
     private ScenarioSession? run;
     private ScenarioSession? endedRun;
+    internal float PeerClockDelay { get; set; }
     private readonly IUserActions userActionSource;
     private readonly Queue<(ScenarioSession Run, PlayerAction Action)> playerActions = new();
     private readonly object playerActionGate = new();
@@ -259,6 +263,7 @@ public sealed partial class Game : IDisposable
         if (ScenarioSession.Create(World, instance, p, out var refusal) is not { } next) return refusal;
 
         next.Interactive = Opening?.Parameters.Scenario == p.Scenario;
+        if (next.Interactive) next.OpeningSeconds = Opening!.Seconds;
         if (next.Interactive) ClearOpening();
         else ForgetOpening();
         CancelStagedStart();
@@ -290,6 +295,7 @@ public sealed partial class Game : IDisposable
     
     private void EndRun(bool exited = false)
     {
+        PeerClockDelay = 0;
         if (run is { } ending)
         {
             ending.Settle(exited);
@@ -301,6 +307,8 @@ public sealed partial class Game : IDisposable
             ending.Finished -= OnRunFinished;
             ending.MechanicFailed -= OnMechanicFailed;
             ending.End();
+            try { RunRetired?.Invoke(ending); }
+            catch (Exception e) { DiagnosticLog.Warn($"[Game] Post-run restoration failed: {e}"); }
         }
     }
 
@@ -403,6 +411,14 @@ public sealed partial class Game : IDisposable
         }
         if (instance is { IsLoaded: true }) DispatchPlayerActions();
         var step = deltaSeconds * ClockRate;
+        // Recover a lead gradually. The event clock, action timers and world must
+        // advance together, and an already settled callback must never run twice.
+        if (run is { Mode: SessionMode.Peer } && PeerClockDelay > 0 && step > 0)
+        {
+            var hold = Math.Min(PeerClockDelay, step * .2f);
+            step -= hold;
+            PeerClockDelay -= hold;
+        }
         Events.Tick(step);
         if (Status is SessionStatus.Running or SessionStatus.RunningWithMistake) PartyCombat?.Tick();
         World.Tick(step);

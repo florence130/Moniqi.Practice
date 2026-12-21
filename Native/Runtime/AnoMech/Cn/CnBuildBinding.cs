@@ -9,6 +9,15 @@ namespace AnoMech.Cn;
 internal static class CnBuildBinding
 {
     internal static string VerifiedFramework { get; private set; } = "";
+    internal enum Mismatch { Game, Framework, Structs, Plugin }
+    private static readonly object MismatchKey = new();
+    internal static Mismatch? FailureOf(Exception error) => error.Data[MismatchKey] as Mismatch?;
+    private static InvalidOperationException Rejected(Mismatch component, string message)
+    {
+        var error = new InvalidOperationException(message);
+        error.Data[MismatchKey] = component;
+        return error;
+    }
 
     internal static string Validate(string executableName, string executableHash, string ffcsHash, string dalamudHash,
         Version? hostVersion = null, Version? structsVersion = null)
@@ -16,7 +25,7 @@ internal static class CnBuildBinding
         var build = CnClientRelease.Current;
         if (!string.Equals(executableName, "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(executableHash, build.ExecutableSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"国服游戏客户端与塔塔露帮手验证的 {build.GameVersion} 游戏文件不匹配。");
+            throw Rejected(Mismatch.Game, $"国服游戏客户端与塔塔露帮手验证的 {build.GameVersion} 游戏文件不匹配。");
 
         // The public API level alone does not identify a compatible native layout.
         // A DLL from one release must never be accepted with structs from the other.
@@ -35,7 +44,8 @@ internal static class CnBuildBinding
         var expected = build.Soil is { } orange && target?.ToString() == orange.DalamudVersion
             ? $"橙月 {string.Join("、", build.SoilBuilds.Select(b => b.Release))}（Dalamud {target}，FFXIVClientStructs {orange.FfcsVersion}）"
             : $"蓝月（Dalamud {target}，FFXIVClientStructs {build.FfcsVersion}）";
-        throw new InvalidOperationException($"{mismatch}。已加载 Dalamud {hostVersion}，FFXIVClientStructs {structsVersion}。此插件适配{expected}。请在帮手选择对应登录入口更新，重启游戏。");
+        throw Rejected(knownFramework ? Mismatch.Structs : Mismatch.Framework,
+            $"{mismatch}。已加载 Dalamud {hostVersion}，FFXIVClientStructs {structsVersion}。此插件适配{expected}。请在帮手选择对应登录入口更新，重启游戏。");
     }
 
     internal static string VerifyCurrentProcess()
@@ -62,6 +72,6 @@ internal static class CnBuildBinding
         var reference = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud");
         if (host != null && reference.Version == host) return;
         var name = channel == "soil" ? "橙月" : "蓝月";
-        throw new InvalidOperationException($"当前插件与{name}卫月不配套。请从帮手选择「{name}登录」重新安装对应插件。");
+        throw Rejected(Mismatch.Plugin, $"当前插件与{name}卫月不配套。请从帮手选择「{name}登录」重新安装对应插件。");
     }
 }

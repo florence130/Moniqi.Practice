@@ -32,6 +32,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
     private readonly Vector3[] laserDirections = new Vector3[8];
     private readonly SimEnemy?[] debuffHelpers = new SimEnemy?[8];
     private readonly List<SimTether> speedTethers = [];
+    private FruSpellInWaiting carriers = null!;
     private readonly Dictionary<PartyRole, Vector3> returns = new();
 
     public void Run(SimWorld worldParam, int? selectedAi) => Start(worldParam, selectedAi, null);
@@ -41,6 +42,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
         world = worldParam;
         state = new FruP3UltimateRelativityState(world.Rng, settingsWindow.Overrides);
         speedTethers.Clear();
+        carriers = new(world.Party);
         returns.Clear();
         if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<FruP3UltimateRelativityState>)AiStrats[idx]).Run(state, world);
@@ -124,7 +126,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
     {
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (world.Party.Get(role) is not { } member || !member.IsAlive()) continue;
+            if (carriers.Mark(role) is not { } member) continue;
             if (role == state.IceHolder) member.AddStatus(StatusId.DarkBlizzardWaiting, FireAt(1) - AssignAt);
             else member.AddStatus(StatusId.DarkFireWaiting, FireAt(FireWave(state.Debuff(role))) - AssignAt);
             var finalDebuff = state.Shadoweye(role) ? StatusId.ShadoweyeWaiting
@@ -134,7 +136,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
             member.AddStatus(StatusId.RelativityClock, 42f);
         }
         for (var wave = 0; wave < 3; wave++)
-            world.Party.Get(state.Darkness(wave))?.AddStatus(StatusId.UnholyDarknessWaiting, FireAt(wave) - AssignAt);
+            carriers.Current(state.Darkness(wave))?.AddStatus(StatusId.UnholyDarknessWaiting, FireAt(wave) - AssignAt);
     }
 
     private void SpawnHourglasses()
@@ -192,7 +194,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
 
     private void CastOn(SimEnemy? helper, EnemyAction action, PartyRole role)
     {
-        if (world.Party.Get(role) is { } target && target.IsAlive()) helper?.Cast(action, target);
+        if (carriers.Current(role) is { } target) helper?.Cast(action, target);
     }
 
     private void StartLasers(int wave)
@@ -249,7 +251,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
     {
         foreach (var role in Enum.GetValues<PartyRole>().Where(role => state.EarlyReturn(role) == earlyReturn))
         {
-            if (world.Party.Get(role) is not { } member || !member.IsAlive()) continue;
+            if (carriers.Current(role) is not { } member) continue;
             returns[role] = member.Position;
             member.AddStatus(StatusId.Return, StunAt - ReturnAt(earlyReturn));
             world.PlaceGroundVfx(VfxId.ReturnMarker, member.Position);
@@ -260,8 +262,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
     private void Rewind()
     {
         foreach (var (role, position) in returns)
-            if (world.Party.Get(role) is { } member && member.IsAlive())
-                member.CarryTo(position, TimelineId.Rewind);
+            carriers.Current(role)?.RewindTo(position, TimelineId.Rewind);
     }
 
     private void ResolveReturnDebuffs()
@@ -271,10 +272,10 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
         {
             if (!state.Shadoweye(role))
                 CastOn(debuffHelpers[helper++], state.DarkWater(role) ? Actions.DarkWater : Actions.DarkEruption, role);
-            else if (world.Party.Get(role) is { } holder && holder.IsAlive() && debuffHelpers[helper++] is { } helperOnHolder)
+            else if (carriers.Current(role) is { } holder && debuffHelpers[helper++] is { } helperOnHolder)
             {
                 helperOnHolder.SetPosition(holder.Placement());
-                helperOnHolder.Cast(Actions.Shadoweye);
+                helperOnHolder.Cast(Actions.Shadoweye(holder));
             }
         }
     }

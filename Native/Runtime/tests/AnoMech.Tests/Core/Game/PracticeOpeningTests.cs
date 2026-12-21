@@ -64,6 +64,44 @@ public sealed class PracticeOpeningTests
         Assert.That(game.World.Party.PlayerRole, Is.EqualTo(PartyRole.CasterDps));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LockingAnEditedSeedChangesOnlyTheNextRetryAndSurvivesARefresh(bool eden)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game { ManualPulls = true };
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        fake.BattleCharas.Player.ClassJob = 25;
+        fake.BattleCharas.Player.Level = eden ? (byte)100 : (byte)90;
+        IControlDuty duty = eden ? new FruControlDuty(game, developmentEntry: true) : new DragonsongControlDuty(game, null);
+        var phase = eden ? nameof(FruEncounterScenario) : nameof(DragonsongRun);
+        void Frames() { for (var i = 0; i < 3; ++i) fake.Frame(.05f, game.Tick); }
+        Assert.That(game.SetRetrySeed(300), Is.False);
+        duty.Enter(phase, result => Assert.That(result.Succeeded, Is.True, result.Message));
+        Frames();
+        duty.Start(phase, 100, result => Assert.That(result.Succeeded, Is.True, result.Message));
+        Frames();
+        Assert.That(game.SetRetrySeed(300), Is.True);
+        game.RefreshPreparedParty();
+        Assert.That(game.World.Rng.Seed, Is.EqualTo(100));
+        Assert.That(game.ReturnToLocalOpening(), Is.True);
+        Assert.That(game.Opening!.Parameters.Seed, Is.EqualTo(300));
+        game.RefreshPreparedParty();
+        Assert.That(game.World.Rng.Seed, Is.EqualTo(300));
+        Assert.That(game.SetRetrySeed(0), Is.True);
+        Assert.That(game.ReturnToLocalOpening(), Is.True);
+        var random = game.World.Rng.Seed;
+        Assert.That(random, Is.Not.EqualTo(300));
+        Assert.That(game.SetRetrySeed(random), Is.True);
+        Assert.That(game.ReturnToLocalOpening(), Is.True);
+        Assert.That(game.World.Rng.Seed, Is.EqualTo(random));
+        game.Reset();
+        Frames();
+        Assert.That(game.CanSetRetrySeed, Is.False);
+    }
+
     [Test]
     public void LocalWipeRecreatesTheChosenPhaseAndWaitsForAnotherClick()
     {
@@ -112,7 +150,36 @@ public sealed class PracticeOpeningTests
     }
 
     [Test]
-    public void MissingOpeningShieldCannotDelayTheCountdownOrCreateFakeEffects()
+    public void ColdStartQueuesOneFullCountdownAndResetForgetsIt()
+    {
+        var fake = FakeGame.Install();
+        var preparing = true;
+        using var game = new Game { ManualPulls = true, PreparingCombatEngine = () => preparing };
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var duty = new DragonsongControlDuty(game, null);
+        duty.Enter(result => Assert.That(result.Succeeded, Is.True, result.Message));
+        fake.Frame(.05f, game.Tick);
+        duty.Start(nameof(DragonsongRun), 13, result => Assert.That(result.Succeeded, Is.True, result.Message));
+        fake.Frame(.05f, game.Tick);
+        Assert.That(game.BeginCountdown(_ => Assert.Fail("Cancelled request launched"), 30), Is.True);
+        fake.Frame(.05f, game.Tick);
+        Assert.That(game.ActiveScenario, Is.Null);
+        Assert.That(game.ReturnToLocalOpening(), Is.True);
+        Assert.That(game.BeginCountdown(error => Assert.That(error, Is.Null), 5), Is.True);
+        Assert.That(game.BeginCountdown(_ => Assert.Fail()), Is.False);
+        fake.Frame(.05f, game.Tick);
+        Assert.That(game.ActiveScenario, Is.Null);
+        preparing = false;
+        fake.Frame(.05f, game.Tick);
+        Assert.That(PullCountdown.Remaining(game), Is.EqualTo(5).Within(.01));
+    }
+
+    [TestCase(5)]
+    [TestCase(15)]
+    [TestCase(30)]
+    public void MissingOpeningShieldCannotDelayTheCountdownOrCreateFakeEffects(int seconds)
     {
         var fake = FakeGame.Install();
         using var game = new Game { ManualPulls = true };
@@ -126,10 +193,10 @@ public sealed class PracticeOpeningTests
         fake.Frame(.05f, game.Tick);
         var opening = (DragonsongP1KnightsScenario)((DragonsongRun)game.Opening!.Parameters.Scenario).Opening;
         opening.ConfigurePreparation(_ => false, precast: true);
-        Assert.That(game.BeginCountdown(error => Assert.That(error, Is.Null)), Is.True);
-        Assert.That(game.LastRun!.OpeningCountdownDue, Is.EqualTo(15));
-        for (int i = 0; i < 306; i++) fake.Frame(.05f, game.Tick);
-        Assert.That(opening.StartedAt, Is.InRange(15f, 15.2f));
+        Assert.That(game.BeginCountdown(error => Assert.That(error, Is.Null), seconds), Is.True);
+        Assert.That(game.LastRun!.OpeningCountdownDue, Is.EqualTo(seconds));
+        for (int i = 0; i < seconds * 20 + 6; i++) fake.Frame(.05f, game.Tick);
+        Assert.That(opening.StartedAt, Is.InRange((float)seconds, seconds + .2f));
         Assert.That(opening.PreparationFailed || opening.PreparationPending || game.Paused, Is.False);
         Assert.That(game.LastRun.Issues, Is.Empty);
     }
@@ -185,9 +252,9 @@ public sealed class PracticeOpeningTests
         Assert.That((agent.Active, agent.TimeRemaining, agent.PrevTimeRemaining, agent.InitiatorId), Is.EqualTo((false, 0f, -1f, 11u)));
     }
 
-    [TestCase("dragonsong.p3", false)]
-    [TestCase("dragonsong.combat90", true)]
-    public void OnlyHostCanPullAndWipeRearmsBothSeats(string id, bool scriptedCountdown)
+    [TestCase("dragonsong.p3", false, 5)]
+    [TestCase("dragonsong.combat90", true, 30)]
+    public void OnlyHostCanPullAndWipeRearmsBothSeats(string id, bool scriptedCountdown, int seconds)
     {
         var entry = ProjectRoomDuty.All.Single(x => x.Id == id);
         var host = new PlayerSeat(PartyRole.MeleeDpsA, false);
@@ -217,14 +284,14 @@ public sealed class PracticeOpeningTests
         p.Do(() => Assert.That(p.Multiplayer.BeginCountdown(), Is.False));
         h.Do(() =>
         {
-            Assert.That(h.Multiplayer.BeginCountdown(), Is.True);
+            Assert.That(h.Multiplayer.BeginCountdown(seconds), Is.True);
             Assert.That(h.Multiplayer.BeginCountdown(), Is.False);
         });
         Advance(2);
         Assert.That(h.Game.ActiveScenario != null, Is.EqualTo(scriptedCountdown));
         Assert.That(p.Game.ActiveScenario != null, Is.EqualTo(scriptedCountdown));
-        p.Do(() => Assert.That(p.Game.Opening?.Remaining ?? p.Multiplayer.PeerCountdownRemaining(), Is.InRange(12f, 14f)));
-        Advance(13.5);
+        p.Do(() => Assert.That(p.Game.Opening?.Remaining ?? p.Multiplayer.PeerCountdownRemaining(), Is.InRange(seconds - 3f, seconds - 1f)));
+        Advance(seconds - 1.5);
         Assert.That(p.Game.ActiveScenario, Is.Not.Null);
         h.Do(() => h.Game.World.Party.WipeAllPlayers(1, "wipe"));
         room.RunUntil(() => h.Multiplayer.Session.PullId != pull && h.Game.Opening?.Ready == true && p.Game.Opening != null, 12, "wipe reset");

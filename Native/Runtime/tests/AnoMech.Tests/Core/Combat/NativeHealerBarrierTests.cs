@@ -382,7 +382,7 @@ public sealed class NativeHealerBarrierTests
         var larger = transport.PrepareHealerBarrier(source, donor!, 28, 185, 100, 2000, false, false, out reason);
         Assert.That(larger, Is.Not.Null, reason);
         Commit(larger!, donor);
-        Assert.That(transport.DeployGalvanize100(source, donor!, 30), Is.True);
+        Assert.That(transport.DeployGalvanize(source, donor!, 30), Is.True);
         Assert.That(target.ConfirmedShieldHp, Is.EqualTo(5400));
         foreach (var (hit, catalyze, galvanize) in new[] { (1500u, 300u, 3600u), (500u, 0u, 3400u) })
         {

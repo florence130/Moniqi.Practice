@@ -12,15 +12,43 @@ namespace AnoMech.Tests;
 [NonParallelizable]
 public sealed class CombatManualFollowupTests
 {
+    private sealed class TankTarget(SimEnemy boss, SimCharacter initial) : IWorldEventListener, IPartyEnmityControl
+    {
+        public SimCharacter Holder = initial;
+        public SimCharacter? EnmityHolder(SimEnemy enemy) => enemy == boss ? Holder : null;
+        public void SetEnmityHolder(SimEnemy enemy, SimCharacter member) => Holder = member;
+    }
+
     private static IEnumerable<TestCaseData> Jobs()
     {
         foreach (var level in new[] { 90, 100 })
         foreach (var job in new uint[] { 24, 21, 32, 28, 33, 31 }.Select(id => CombatJobCatalog.Find(id)!))
-            yield return new TestCaseData(level, job.JobId, job.Key).SetName($"ManualFollowup_{level}_{job.Key}");
+            yield return new TestCaseData(level, job.JobId, job.Key, 11, 0u).SetName($"ManualFollowup_{level}_{job.Key}");
     }
 
     [TestCaseSource(nameof(Jobs))]
-    public void ManualFollowupSettlesOnce(int level, uint job, string key)
+    [TestCase(90, 19u, "PLD", 0, 28u)]
+    [TestCase(100, 19u, "PLD", 0, 28u)]
+    [TestCase(90, 21u, "WAR", 0, 48u)]
+    [TestCase(100, 21u, "WAR", 0, 48u)]
+    [TestCase(90, 32u, "DRK", 0, 3629u)]
+    [TestCase(100, 32u, "DRK", 0, 3629u)]
+    [TestCase(90, 37u, "GNB", 0, 16142u)]
+    [TestCase(100, 37u, "GNB", 0, 16142u)]
+    [TestCase(90, 19u, "PLD", 0, 7537u)]
+    [TestCase(100, 19u, "PLD", 0, 7537u)]
+    [TestCase(90, 28u, "SCH", 0, 17215u)]
+    [TestCase(100, 28u, "SCH", 0, 17215u)]
+    [TestCase(90, 28u, "SCH", 0, 16545u)]
+    [TestCase(100, 28u, "SCH", 0, 16545u)]
+    [TestCase(90, 28u, "SCH", 0, 3586u)]
+    [TestCase(100, 28u, "SCH", 0, 3586u)]
+    [TestCase(90, 33u, "AST", 2, TestName = "EarlyStar90")]
+    [TestCase(100, 33u, "AST", 2, TestName = "EarlyStar100")]
+    [TestCase(90, 33u, "AST", 0, TestName = "AutomaticStar90")]
+    [TestCase(100, 33u, "AST", 0, TestName = "AutomaticStar100")]
+    [TestCase(100, 33u, "AST", -1, TestName = "AutomaticStarMissingProp")]
+    public void ManualFollowupSettlesOnce(int level, uint job, string key, int detonateAt, uint support = 0)
     {
         var fake = FakeGame.Install();
         var native = fake.BattleCharas.Player;
@@ -50,9 +78,9 @@ public sealed class CombatManualFollowupTests
         var sync = level == 90;
         if (sync)
             game.StartScenario(new(new TrainingScenario(1, 90) { UsesSelectedProfile = true },
-                new LocalPartyProvider { Solo = true }, null, 0, 7));
+                new LocalPartyProvider { Solo = support is not (17215 or 16545 or 3586 or 7537) }, null, 0, 7));
         else
-        game.StartScenario(new(new Training100Scenario(1, false), new LocalPartyProvider { Solo = true }, null, 0, 7));
+            game.StartScenario(new(new Training100Scenario(1, false), new LocalPartyProvider { Solo = support is not (17215 or 16545 or 3586 or 7537) }, null, 0, 7));
         Wait(.5);
         var dummy = game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive);
         var player = game.Player!;
@@ -85,7 +113,7 @@ public sealed class CombatManualFollowupTests
                 fake.PlayerInput.AcceptedGroundAction = (sequence, action, point);
                 input = input with { TargetId = CombatDsrLeyLinesRules.GroundTarget, GroundPosition = point };
             }
-            var offset = runtime.Results.Count;
+            var previous = runtime.Results.LastOrDefault();
             Assert.That(runtime.OwnsAction(input), Is.True, label);
             if (sync) Assert.That(runtime.BeginPlayerModelInput(input, false, () => { }), Is.True, label);
             else runtime.ObserveAccepted(input);
@@ -96,7 +124,9 @@ public sealed class CombatManualFollowupTests
             issued.Add((sequence, action));
             Wait(wait);
             Assert.That(model.Faulted, Is.False, $"{label} {model.Failure}");
-            return runtime.Results.Skip(offset).ToArray();
+            // Eight-player regen can fill the rolling 64-result window during one command.
+            var rows = runtime.Results.ToArray();
+            return rows.Skip(Array.FindLastIndex(rows, r => ReferenceEquals(r, previous)) + 1).ToArray();
         }
 
         void CheckDelta(CombatResolutionResult result, SimCharacter target)
@@ -122,7 +152,135 @@ public sealed class CombatManualFollowupTests
         if (key != "DRK") player.ApplyDamage(50000, 7);
         var before = player.Health;
         var enemyBefore = dummy.Health;
-        switch (key)
+        if (support == 7537)
+        {
+            var ally = game.World.Party.ActiveMembers().Single(a => a != player && a is ISimPartyMember m && m.Role.IsTank());
+            ally.SetPosition(player.Position);
+            var encounter = new TankTarget(dummy, player);
+            game.World.SimEvents.Listener = encounter;
+            Press(28, dummy);
+            dummy.ApplyDamage(1000, 9, source: player);
+            dummy.ApplyDamage(900, 9, source: ally);
+            var threat = game.World.SimEvents.Threat;
+            Assert.That(encounter.Holder, Is.SameAs(player));
+            var original = threat.Amount(dummy, player);
+            var other = threat.Amount(dummy, ally);
+            Assert.That(original, Is.GreaterThan(1000));
+            Press(7537, ally);
+            Assert.That(threat.Amount(dummy, player), Is.EqualTo(original * .75m));
+            Assert.That(threat.Amount(dummy, ally), Is.EqualTo(other + original / 4));
+            Assert.That(encounter.Holder, Is.SameAs(ally));
+        }
+        else if (support != 0 && key != "SCH")
+        {
+            var (resource, status, release) = key switch
+            {
+                "PLD" => ("IRON_WILL", 79, 32065u),
+                "WAR" => ("DEFIANCE", 91, 32066u),
+                "DRK" => ("GRIT", 743, 32067u),
+                "GNB" => ("ROYAL_GUARD", 1833, 32068u),
+                _ => throw new AssertionException(key)
+            };
+            Press(support, dummy, 2.2);
+            Assert.That(model.Resource(resource), Is.EqualTo(1));
+            Assert.That(player.FindStatus((ushort)status, player.GameObjectId), Is.Not.Null, resource);
+            Press(support, dummy, 2.2, replacement: release);
+            Assert.That(model.Resource(resource), Is.Zero);
+            Assert.That(player.FindStatus((ushort)status, player.GameObjectId), Is.Null);
+            Press(support, dummy);
+            Assert.That(player.FindStatus((ushort)status, player.GameObjectId), Is.Not.Null);
+        }
+        else if (support == 16545)
+        {
+            var ally = game.World.Party.Get(PartyRole.MainTank)!;
+            ally.SetPosition(player.Position);
+            Press(17215, dummy, 3);
+            Press(16545, dummy, 3);
+            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(15));
+            var seraph = model.LocalScholarPet!.Pawn!.EntityId;
+            Assert.That(model.SelectManualAction(16543, allowQueue: false), Is.Null);
+            Assert.That(model.SelectManualAction(7437, allowQueue: false), Is.Null);
+            Press(16538, dummy);
+            Assert.That(ally.FindStatus(1875, player.GameObjectId), Is.Not.Null, model.PetCommandReason);
+            Press(16537, dummy);
+            Assert.That(ally.FindStatus(1874, player.GameObjectId), Is.Not.Null, model.PetCommandReason);
+            ally.ApplyDamage(30000, 7);
+            var heals = Press(16545, dummy, replacement: 16546);
+            Assert.That(heals.Any(r => r.ActionId == 16547 && r.NativeEmitterEntityId == seraph &&
+                r.TargetEntityId == ally.EntityId && r.AppliedDelta > 0), Is.True, model.PetCommandReason);
+            Assert.That(ally.ConfirmedShieldHp, Is.Positive, model.BarrierReason);
+            Press(16546, dummy);
+            Assert.That(model.SelectManualAction(16546, allowQueue: false), Is.Null);
+            var helpers = fake.BattleCharas.ActionEffects.Skip(firstPacket).Where(p => p.Source == seraph &&
+                p.Effect.ActionId is 16547 or 16550 or 16551).Select(p => p.Effect.ActionId);
+            Assert.That(helpers, Is.EqualTo(new uint[] { 16551, 16550, 16547, 16547 }));
+            Wait(14);
+            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(6), model.SummonReason);
+            Assert.That(model.SelectManualAction(16546, allowQueue: false), Is.Null);
+        }
+        else if (support == 17215)
+        {
+            Press(17215, dummy, 3);
+            var pet = model.Summons.Single();
+            Assert.That(pet.State, Is.EqualTo("ready"), pet.Reason);
+            Assert.That(model.LocalScholarPet, Is.EqualTo(pet));
+            Press(16538, dummy);
+            Assert.That(player.FindStatus(317, player.GameObjectId), Is.Not.Null, model.PetCommandReason);
+            Press(16537, dummy);
+            Assert.That(player.FindStatus(315, player.GameObjectId), Is.Not.Null, model.PetCommandReason);
+            Assert.That(Press(16543, dummy).Any(r => r.ActionId == 16544 && r.NativeEmitterEntityId == pet.Pawn!.EntityId &&
+                r.NominalAmount > 0), Is.True, model.PetCommandReason);
+            Press(25865, dummy, 3);
+            Press(166, dummy);
+            Press(167, dummy);
+            Assert.That(model.Resource("FAERIE_GAUGE"), Is.EqualTo(10));
+            var tank = game.World.Party.Get(PartyRole.MainTank)!;
+            tank.SetPosition(player.Position);
+            tank.ApplyDamage(10000, 7);
+            var union = Press(7437, tank, 5);
+            Assert.That(union.Where(r => r.ActionId == 7438 && r.NominalAmount > 0).Select(r => r.TargetEntityId),
+                Is.EqualTo(new[] { tank.EntityId }), $"{model.PetCommandReason} / {model.SummonReason} / " +
+                string.Join(", ", union.Select(r => $"{r.ActionId} {r.State} {r.Reason}")));
+            Assert.That(model.Resource("FAERIE_GAUGE"), Is.Zero);
+            Press(16545, dummy, 3);
+            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(15));
+            Wait(22);
+            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(6), model.SummonReason);
+            Assert.That(model.LocalScholarPet?.Pawn, Is.Not.EqualTo(pet.Pawn));
+            var returned = model.LocalScholarPet!.Pawn!;
+            Wait(95);
+            Press(16538, dummy);
+            Assert.That(tank.FindStatus(317, player.GameObjectId), Is.Not.Null);
+            Press(16537, dummy);
+            Assert.That(tank.FindStatus(315, player.GameObjectId), Is.Not.Null);
+            Assert.That(Press(16543, dummy).Any(r => r.ActionId == 16544 && r.NativeEmitterEntityId == returned.EntityId &&
+                r.NominalAmount > 0), Is.True, model.PetCommandReason);
+            Press(167, dummy);
+            tank.ApplyDamage(10000, 7);
+            var resumed = Press(7437, tank, 5);
+            Assert.That(resumed.Where(r => r.ActionId == 7438 && r.NominalAmount > 0)
+                .Select(r => (r.TargetEntityId, r.GlobalSequence)), Is.EqualTo(new[] { (tank.EntityId, 0u) }));
+            var effects = fake.BattleCharas.ActionEffects.Skip(firstPacket).ToArray();
+            Assert.That(effects.Last(p => p.Effect.ActionId == 7438).Source, Is.EqualTo(returned.EntityId));
+            Assert.That(effects.Last(p => p.Effect.ActionId == 7437).Effect.AnimationTarget?.Id, Is.EqualTo(tank.GameObjectId.Id));
+        }
+        else if (support == 3586)
+        {
+            Press(3586, dummy);
+            Assert.That(player.FindStatus(792, player.GameObjectId), Is.Not.Null);
+            var converted = One(Press(185, player, 3), 185, player);
+            Assert.That(converted.CalculationSteps!["emergencyTactics"], Is.EqualTo(1));
+            Assert.That(player.ConfirmedShieldHp, Is.Zero);
+            Assert.That(player.FindStatus(792, player.GameObjectId), Is.Null);
+            Press(185, player, 3);
+            Assert.That(player.ConfirmedShieldHp, Is.Positive, model.BarrierReason);
+            var tank = game.World.Party.Get(PartyRole.MainTank)!;
+            tank.SetPosition(player.Position);
+            Press(3585, player);
+            Assert.That(tank.FindStatus(297, player.GameObjectId), Is.Not.Null, model.BarrierReason);
+            Assert.That(tank.FindStatus(1918, player.GameObjectId), Is.Null);
+        }
+        else switch (key)
         {
             case "MCH":
                 var facing = player.Proxy!.Rotation;
@@ -203,18 +361,40 @@ public sealed class CombatManualFollowupTests
                 Assert.That(player.FindStatus(299, player.GameObjectId), Is.Null);
                 break;
             case "AST":
-                var placement = Press(7439, player, 11, ground: true);
+                var placement = Press(7439, player, detonateAt <= 0 ? 19.5 : detonateAt, ground: true);
                 Assert.That(placement.Any(r => r.ActionId == 8324 && r.AppliedDelta > 0), Is.False);
-                Assert.That(model.Resource("GIANT_DOMINANCE"), Is.EqualTo(1));
-                var star = Press(7439, player, 11, replacement: 8324);
+                Assert.That(model.CanDetonateStar, Is.True);
+                Assert.That(model.Resource(detonateAt == 2 ? "EARTHLY_DOMINANCE" : "GIANT_DOMINANCE"), Is.EqualTo(1));
+                var prop = game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == 7245);
+                var emitter = prop.EntityId;
+                if (detonateAt < 0) prop.Despawn();
+                var star = detonateAt switch
+                {
+                    <= 0 => Press(25871, dummy, 3),
+                    2 => Press(8324, player, 19),
+                    _ => Press(7439, player, 11, replacement: 8324)
+                };
                 One(star, 8324, dummy);
                 One(star, 8324, player);
+                if (detonateAt <= 0) One(star, 25871, dummy);
+                Assert.That(model.CanDetonateStar, Is.False);
+                var explosions = fake.BattleCharas.ActionEffects.Skip(firstPacket).Where(p => p.Effect.ActionId is 7440 or 7441).ToArray();
+                if (detonateAt < 0) Assert.That(explosions, Is.Empty);
+                else
+                {
+                    Assert.That(explosions, Has.Length.EqualTo(1), model.GroundEffectReason);
+                    Assert.That(explosions[0].Source, Is.EqualTo(emitter));
+                    Assert.That(explosions[0].Effect.ActionId, Is.EqualTo(detonateAt == 2 ? 7440 : 7441));
+                    Assert.That(explosions[0].Effect.SourceSequence, Is.Zero);
+                }
+                if (detonateAt <= 0) Assert.That(fake.BattleCharas.ActionEffects.Skip(firstPacket).Any(p => p.Effect.ActionId == 8324), Is.False);
+                One(Press(25871, dummy, 3), 25871, dummy);
                 Assert.That(model.Resource("GIANT_DOMINANCE"), Is.Zero);
                 break;
             default: throw new AssertionException(key);
         }
-        Assert.That(dummy.Health, Is.LessThan(enemyBefore));
-        if (key is not ("DRK" or "MCH")) Assert.That(player.Health, Is.GreaterThan(before));
+        if (support == 0 || support == 17215) Assert.That(dummy.Health, Is.LessThan(enemyBefore));
+        if ((support == 0 || key == "SCH") && key is not ("DRK" or "MCH")) Assert.That(player.Health, Is.GreaterThan(before));
         Assert.That(model.Faulted, Is.False, model.Failure);
 
         // Count across the whole chain, including delayed replays with a missing source sequence.

@@ -25,6 +25,8 @@ internal static class CombatRaidBurstPlanner
                 38 => action is 15997 or 15998 or 16011 or 16013,
                 24 => action == 136,
                 30 => action is 16493 or 2264 or 36957 or 36958 or 3566,
+                32 => action == 3639,
+                35 => action is 7517 or 7519,
                 _ => false
             };
             if (anchor)
@@ -44,6 +46,7 @@ internal static class CombatRaidBurstPlanner
                 24 when action == 37009 => 136,
                 30 when action == 25774 => 16493,
                 30 when action == 16492 => 2264,
+                32 when action == 25755 => 3639,
                 _ => 0
             };
             if (job == 30 && action is 2259 or 2261 or 2263 or >= 18805 and <= 18807) signs.Add(i);

@@ -1,13 +1,13 @@
 # Current state
 
-2026-12-21 JST · [Tataru Helper 1.0.3.2](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.3.2) adds Orange framework compatibility and repair, [Eden party finder routes](Encounters/Fru/README.md#cn-party-finder-movement-and-teaching-2026-12-21-jst) and [Dragonsong movement changes](DSR-REBUILD.md#mogu-strategy-review-2026-12-21-jst). See the [release evidence](DEVELOPMENT-HANDOFF.md#tataru-helper-1032-2026-12-21-jst) for the binary identities, checks and field limits. Keep earlier measurements in the [ledger](DEVELOPMENT-HANDOFF.md#manual-combat-development-checks). [DEPRECATED] [Previous snapshot](Archive/CURRENT-STATE-20261217-pre-routing.md).
+2026-12-22 JST · [Tataru Helper 1.0.4](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.4.0) uses version `1.0.4.0` for both loaders and the console. See the [release evidence](DEVELOPMENT-HANDOFF.md#tataru-helper-1040-2026-12-22-jst), [combat bridge](Combat/SHARED-JOB-MODEL-BRIDGE.md) and [Eden routes](Encounters/Fru/README.md). The Windows message center supports a direct update from 1.0.3.2. Earlier versions require a fresh extraction.
 
 ## Work in scope
 
 1. Complete manual combat for all 21 standard jobs through one shared system. Training, Dragonsong and Eden select level contracts and encounter inputs. Trace missing gauges or effects through shared ownership and integration before adding code.
 2. Preserve existing player AI and recommended parties. Default eligible seats to `推荐` when no explicit formation exists. Keep AI tanks and healers fixed and DPS within console choices. No new job AI, roster expansion, clear retuning or repeated clear runs in the current pass.
 3. Keep multiplayer responsiveness, privacy and feature parity in scope. Each client should own personal combat, movement and optional AI. The host coordinates the encounter and validates shared results. Keep personal controls available on peers.
-4. **Interactive practice, 2026-12-19 JST.** The desktop and in-game selectors use the same available phase openings and a separate resume entry. Dragonsong and Eden show their waymarks on entry. An edited layout survives the countdown and retries within the same stay. The in-game panel starts or cancels a 15-second countdown and returns to the original selection after a wipe. The room host starts the countdown once all seats have entered. Training starts immediately. [REMOVED] The in-game speed controls. The desktop retains speed adjustment.
+4. **Interactive practice, 2026-12-21 JST (source).** The desktop and in-game selectors use the same available phase openings and a separate resume entry. Dragonsong and Eden show their waymarks on entry. An edited layout survives the countdown and retries within the same stay. The in-game panel saves a 5–30 second countdown, defaults to 15 seconds, and returns to the original selection after a wipe. The room host starts the countdown once all seats have entered. [DEPRECATED] The fixed interactive duration. Training starts immediately. [REMOVED] The in-game speed controls. The desktop retains speed adjustment.
 
 ## Evidence and open work
 

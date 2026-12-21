@@ -20,7 +20,7 @@ internal partial class CombatParty100 : IDisposable
     protected float lastUpdate;
     protected readonly SimWorld world;
     protected readonly Func<bool> current;
-    private readonly EmbeddedJobEngine engine = new();
+    private readonly EmbeddedJobEngine engine = Plugin.PracticeEngines?.Take() ?? new();
     private readonly CombatJobNativeData data = CombatJobSync.Level100Item735V1.Rules(CombatJobNativeData.LoadEmbedded());
     protected readonly OwnedWorldCombatTransport transport;
     protected readonly Dictionary<SimCharacter, CombatJobModelBridge> models = [];
@@ -54,7 +54,10 @@ internal partial class CombatParty100 : IDisposable
         transport.DamageAdmissionPolicy = (source, target, action, _) =>
             new(target is SimEnemy enemy && arena.CanApplyPartyDamage(world, source, enemy, action, world.DamageContext)
                 ? CombatDamageAdmissionState.Allowed : CombatDamageAdmissionState.Denied,
-                "Source, target and damage context", receiptVersion, world.DamageContext);
+                "Source, target and damage context", receiptVersion, world.DamageContext)
+            {
+                DamageDivisor = target is SimEnemy hostile ? world.Numbers?.PartyDamageDivisor(source, hostile, action) ?? 1u : 1u
+            };
         world.EnemyDamageConfirmed += ReceiveEnemyDamage;
         transport.ShieldBroken += ReceiveShieldBreak;
         transport.ResurrectionConfirmed += ReceiveResurrection;
@@ -214,7 +217,8 @@ internal partial class CombatParty100 : IDisposable
             !player.Casting.IsBusy && player.Proxy?.IsCasting == false;
         bool holdSwing = swing && HoldSwing(actor, model);
         model.Advance(Math.Min(30, elapsed), swing && !actor.ActionsLocked,
-            remotePlayerAutoInput: manualSeat || actor is SimNetworkPuppet, holdSwing: holdSwing);
+            remotePlayerAutoInput: manualSeat || actor is SimNetworkPuppet, holdSwing: holdSwing,
+            partyEngaged: arena.PartyEngaged && actor.IsAlive());
         SynchronizeMana(actor, model, manualSeat);
     }
 

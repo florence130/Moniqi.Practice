@@ -26,12 +26,13 @@ public sealed partial class MultiplayerManager
 
     // Queued and drained in Tick rather than one Framework.Run per message: Dalamud's task
     // scheduler doesn't run pending tasks in insertion order, and wire order matters.
-    private readonly ConcurrentQueue<(MpMessage Message, bool IsFromHost, uint SenderId, Guid SenderPeerId)> pendingMessages = new();
+    private readonly ConcurrentQueue<(MultiplayerSession Session, MpMessage Message, bool IsFromHost, uint SenderId, Guid SenderPeerId)> pendingMessages = new();
     private int pendingMessageCount;
     private long droppedQueuedMessages;
 
-    private void OnMessageReceivedOffThread(MpMessage message, bool isFromHost, uint senderId, Guid senderPeerId)
+    private void OnMessageReceivedOffThread(MultiplayerSession session, MpMessage message, bool isFromHost, uint senderId, Guid senderPeerId)
     {
+        if (!ReferenceEquals(session, Session)) return;
         if (Interlocked.Increment(ref pendingMessageCount) > NetGuard.MaxQueuedMessages)
         {
             Interlocked.Decrement(ref pendingMessageCount);
@@ -39,7 +40,7 @@ public sealed partial class MultiplayerManager
                 DiagnosticLog.Warn($"[Multiplayer] Inbound queue is over {NetGuard.MaxQueuedMessages} deep -- dropping messages (total {Interlocked.Read(ref droppedQueuedMessages)}).");
             return;
         }
-        pendingMessages.Enqueue((message, isFromHost, senderId, senderPeerId));
+        pendingMessages.Enqueue((session, message, isFromHost, senderId, senderPeerId));
     }
 
     // A poses snapshot directly followed by another is skipped: under a bad connection they back
@@ -50,7 +51,10 @@ public sealed partial class MultiplayerManager
         while (budget-- > 0 && !peerRunStartPending && pendingMessages.TryDequeue(out var entry))
         {
             Interlocked.Decrement(ref pendingMessageCount);
-            if (entry.Message is RolesSnapshotMessage && pendingMessages.TryPeek(out var next) && next.Message is RolesSnapshotMessage)
+            if (!ReferenceEquals(entry.Session, Session)) continue;
+            if (entry.Message is RolesSnapshotMessage pose && pendingMessages.TryPeek(out var next) &&
+                ReferenceEquals(next.Session, Session) && next.SenderPeerId == entry.SenderPeerId &&
+                next.Message is RolesSnapshotMessage newer && newer.Pull == pose.Pull && newer.Frame >= pose.Frame)
                 continue;
             if (!TakeFromStream(entry.Message, entry.SenderPeerId)) continue;
             Dispatch(entry.Message, entry.IsFromHost, entry.SenderId, entry.SenderPeerId);
@@ -76,25 +80,33 @@ public sealed partial class MultiplayerManager
                 HostSessionCore(next);
                 return;
             }
-            if (!IsHost && !everHeardFromHost && !directRoomGuest && !joinRedirected && SessionCode != null
+            if (!IsHost && !everHeardFromHost && !directRoomGuest && !projectRelayRoom && !joinRedirected && SessionCode != null
                 && failure is RelaySessionRejectedException { MovedTo: { } movedTo } && RelayGroup.IsRelayAddress(movedTo))
             {
-                DiagnosticLog.Info($"[Multiplayer] Session {SessionCode} is at {movedTo} -- joining there.");
+                DiagnosticLog.Info("[Multiplayer] Joining redirected session.");
                 JoinSessionCore(movedTo, SessionCode, redirected: true);
                 return;
             }
-            if (IsHost && SessionCode == null && Embedded.IsRunning)
+            if (IsHost && SessionCode == null && (Embedded.IsRunning || projectRelayRoom))
             {
+                if (RelayHostExpired) { ExpireRelayHost(); return; }
+                if (projectRelayRoom && RetryRelayHost(failure)) return;
+                var reason = projectRelayRoom ? "暂时连不上房间服务，请稍后重试，或在高级选项中使用直连。" : "本机房间连接已中断，请重新创建房间。";
                 LeaveSessionInternal(notifyOthers: false);
-                ConnectionError = PracticeFault.Host.WithDetail("本机房间连接已中断，请重新创建房间。");
+                ConnectionError = PracticeFault.Host.WithDetail(reason);
                 LobbyChanged?.Invoke();
+                return;
+            }
+            if (projectRelayRoom && !IsHost && !everHeardFromHost && !RelayClient.IsTransientConnectFailure(failure))
+            {
+                EndFailedRoomConnection(failure);
                 return;
             }
             disconnectedSinceMs ??= NowMs;
             if (failure != null)
             {
                 DiagnosticLog.Warn($"[Multiplayer] Disconnected: {failure.Message}");
-                ConnectionError = directRoomGuest || Embedded.IsRunning ? PracticeFault.Disconnect.Message : failure.Message;
+                ConnectionError = directRoomGuest || projectRelayRoom || Embedded.IsRunning ? PracticeFault.Disconnect.Message : failure.Message;
             }
             else
             {
@@ -108,9 +120,6 @@ public sealed partial class MultiplayerManager
     // SessionEnded, so without this the host would keep them seated. Queued with the messages,
     // so it lands after anything they sent before the ban and a late Hello can't re-seat them.
     private sealed record RelayRemovedPeers(IReadOnlyList<Guid> Removed) : MpMessage;
-
-    private void OnPeersRemovedOffThread(IRelayConnection source, IReadOnlyList<Guid> removed)
-        => OnMessageReceivedOffThread(new RelayRemovedPeers(removed), false, 0, Guid.Empty);
 
     private void Dispatch(MpMessage message, bool isFromHost, uint senderId, Guid senderPeerId)
     {
@@ -183,7 +192,7 @@ public sealed partial class MultiplayerManager
         if (!IsHost && isFromHost)
         {
             lastHostMessageMs = NowMs;
-            everHeardFromHost = true;
+            if (!projectRelayRoom) everHeardFromHost = true;
         }
 
         switch (message)
@@ -377,6 +386,7 @@ public sealed partial class MultiplayerManager
                 var previousPull = Session.PullId;
                 if (!lobby.Started || previousPull != lobby.PullId) ClearResurrectionOffers(endPull: true);
                 Session.ApplyLobbyState(lobby);
+                if (Session.Names.ContainsKey(MyPeerId)) everHeardFromHost = true;
                 ObserveLiveSeatAi(lobby, previousPull);
                 ObserveOpening(lobby);
                 MatchRoomJob();
@@ -482,24 +492,28 @@ public sealed partial class MultiplayerManager
                         rows = meter.Rows.Where(row => row is { Role: >= 0 and <= 8, Damage: >= 0 }).Select(row => new Moniqi.Control.Protocol.DamageMeterRow
                         { role = row.Role, job = row.Job, player = row.Role == (int?)MyClaimedRole, damage = row.Damage }).ToArray() };
                 }
-                if (peerRunStarted && ping.Clock is { } clock) pingClock = (clock, Time.GetTimestamp());
+                if (peerRunStarted && ping.Clock is { } clock && clock.RunId == hostClockAtStart?.RunId &&
+                    (pingClock == null || ping.SentAtMs > pingClock.Value.SentAtMs))
+                    pingClock = (clock, Time.GetTimestamp(), ping.SentAtMs);
                 break;
             }
             case PeerStatusMessage status when !IsHost:
                 peerStatuses.Clear();
                 foreach (var (id, entry) in status.Statuses)
                     peerStatuses[id] = entry;
+                ObserveClockLatency(peerStatuses.GetValueOrDefault(MyPeerId)?.LatencyMs);
                 break;
             // The host leaving ends the session for everyone; a departing peer only shrinks
             // the roster.
             case SessionEndedMessage ended when ended.PeerId == Session.HostId && isFromHost:
             {
                 var who = Session.NameOf(ended.PeerId); // before LeaveSessionInternal wipes Session
+                var desktop = projectRelayRoom || directRoomGuest;
                 DiagnosticLog.Info($"[Multiplayer] Host {who} left -- session ending for the whole group.");
                 // IsInInstance, not running: a Reset clears running while staying in-instance.
                 if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
                 LeaveSessionInternal(notifyOthers: false);
-                SessionEndReason = $"{who} left -- session ended.";
+                SessionEndReason = desktop ? "房主已解散房间。请使用新邀请码加入。" : $"{who} left -- session ended.";
                 LobbyChanged?.Invoke();
                 break;
             }

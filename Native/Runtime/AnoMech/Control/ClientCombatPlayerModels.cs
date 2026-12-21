@@ -119,7 +119,7 @@ public sealed partial class ClientCombatRuntime
         NpcCombatPreset preset, CombatNumericProfile numeric, CombatActualDsrProfile? actual,
         CombatMnk100Context? mnk100, bool selectedDsr90)
     {
-        var modelEngine = liveJobEngine ??= new();
+        var modelEngine = liveJobEngine ??= Plugin.PracticeEngines?.Take() ?? new();
         liveJobData ??= CombatJobNativeData.LoadEmbedded();
         var id = "player-" + token.InstanceId.ToString("N");
         if (DefaultSelectedTraining100)

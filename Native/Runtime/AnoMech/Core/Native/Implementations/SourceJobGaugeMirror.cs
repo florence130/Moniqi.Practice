@@ -153,23 +153,36 @@ internal static unsafe class SourceJobGaugeMirror
         {
             if (lease.OwnerEntityId != owner || lease.ScholarEntity == 0) return;
             if (ready && lease.ScholarEntity == lookup!.EntityId && lease.ScholarRow == summon!.PetRow &&
-                buddy->EntityId == lease.ScholarEntity && buddy->DataId == lease.ScholarRow)
+                (buddy->EntityId == lease.ScholarEntity || buddy->EntityId is 0 or 0xE0000000) &&
+                (buddy->DataId == lease.ScholarRow || buddy->DataId == 0))
             {
+                // Native UI refreshes can clear individual Buddy fields while the
+                // same owned Eos or Seraph is still present in CharacterManager.
+                buddy->EntityId = lease.ScholarEntity;
+                buddy->DataId = lease.ScholarRow;
                 buddy->CurrentHealth = health;
                 buddy->MaxHealth = maxHealth;
+                if (order == 0) order = 2;
+                if (stance == 0) stance = 5;
                 return;
             }
             RestoreSummonerBuddyPetBuffer(buddy, ref order, ref stance, lookup);
         }
-        if (ready && buddy->DataId == 0 && buddy->EntityId is 0 or 0xE0000000)
+        if (ready && (buddy->EntityId is 0 or 0xE0000000 || buddy->EntityId == lookup!.EntityId) &&
+            (buddy->DataId == 0 || buddy->DataId == summon!.PetRow))
             AdoptArenaPet(buddy, ref order, ref stance, lookup!, (byte)summon!.PetRow, health, maxHealth, scholar: true);
     }
 
     private static void AdoptArenaPet(Buddy.BuddyMember* buddy, ref byte order, ref byte stance,
         CombatPetIdentity pet, byte row, uint health, uint maxHealth, bool scholar = false)
     {
-        mirroredBuddyPet = new(pet.OwnerEntityId, buddy->EntityId, buddy->CurrentHealth, buddy->MaxHealth,
-            buddy->DataId, buddy->Synced, order, stance, true, scholar ? pet.EntityId : 0, scholar ? row : (byte)0);
+        // A partially published practice pawn is already temporary. Saving its ID
+        // as the previous pet would put a retired Eos back over the next Seraph.
+        var temporary = scholar && (buddy->EntityId == pet.EntityId || buddy->DataId == row);
+        mirroredBuddyPet = new(pet.OwnerEntityId, scholar && buddy->EntityId == pet.EntityId ? 0xE0000000u : buddy->EntityId,
+            temporary ? 0 : buddy->CurrentHealth, temporary ? 0 : buddy->MaxHealth,
+            temporary ? (byte)0 : buddy->DataId, buddy->Synced, order, stance, true,
+            scholar ? pet.EntityId : 0, scholar ? row : (byte)0);
         buddy->EntityId = pet.EntityId;
         buddy->CurrentHealth = Math.Max(1u, health);
         buddy->MaxHealth = Math.Max(1u, maxHealth);
@@ -190,7 +203,9 @@ internal static unsafe class SourceJobGaugeMirror
         if (buddy == null) return;
         if (lease.AdoptedArenaPet)
         {
-            if (lease.ScholarEntity != 0 && (buddy->EntityId != lease.ScholarEntity || buddy->DataId != lease.ScholarRow))
+            if (lease.ScholarEntity != 0 &&
+                (buddy->EntityId != lease.ScholarEntity && buddy->EntityId is not (0 or 0xE0000000) ||
+                 buddy->DataId != lease.ScholarRow && buddy->DataId != 0))
                 return; // A native Buddy has replaced the practice pet.
             buddy->EntityId = lease.OriginalEntityId;
             buddy->CurrentHealth = lease.OriginalCurrentHealth;

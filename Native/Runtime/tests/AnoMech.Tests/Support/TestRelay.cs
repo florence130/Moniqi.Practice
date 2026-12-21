@@ -62,6 +62,8 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
         public double DownUntil = double.NegativeInfinity;
         public double UploadsDeadUntil = double.NegativeInfinity;
         public double DownloadsDeadUntil = double.NegativeInfinity;
+        public double ExtraUploadLatency;
+        public double ExtraDownloadLatency;
     }
 
     public double Now { get; private set; }
@@ -75,6 +77,13 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
     // Everything the clients handed their links, and what reached each, in order.
     public List<Carried> Sends { get; } = [];
     public List<(int To, Carried Carried)> Delivered { get; } = [];
+    public Queue<Exception> HostFailures { get; } = new();
+    public TaskCompletionSource<string?>? PendingHostCode { get; set; }
+    public int HostAttempts { get; private set; }
+    public Queue<Exception> JoinFailures { get; } = new();
+    public TaskCompletionSource? PendingJoin { get; set; }
+    public int JoinAttempts { get; private set; }
+    public int CancelledJoins { get; private set; }
     public int FaultsApplied { get; private set; }
     public int TriggersPending => afterSending.Count + beforeReceiving.Count;
 
@@ -90,6 +99,9 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
     }
 
     public void Schedule(int client, double at, LinkFault fault) => scheduled.Add((at, client, fault));
+
+    public void DelayUploads(int client, double seconds) => LinkOf(identities[client]).ExtraUploadLatency = seconds;
+    public void DelayDownloads(int client, double seconds) => LinkOf(identities[client]).ExtraDownloadLatency = seconds;
 
     // The client's link drops right after it sends the first message `match` takes, which goes
     // with it.
@@ -220,6 +232,7 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
         private int buffered;
         private double uploadCredit, uploadShare = 1, nextSwing, downloadFreeAt, lastArrival;
         private bool disconnectPending;
+        private Task? pendingJoin;
 
         public readonly Guid Identity;
         public readonly uint Id;
@@ -253,6 +266,13 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
         // replaces a connection that hasn't noticed it's dead yet.
         public Task ConnectAsync(string relayUrl, string sessionCode, string? accessToken = null)
         {
+            ++relay.JoinAttempts;
+            if (relay.JoinFailures.TryDequeue(out var failure))
+            {
+                Disconnected?.Invoke(failure);
+                return Task.CompletedTask;
+            }
+            if (relay.PendingJoin != null) return pendingJoin = relay.PendingJoin.Task;
             if (sessionCode != SessionCode)
             {
                 Disconnected?.Invoke(new RelaySessionRejectedException("session not found"));
@@ -275,9 +295,15 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
 
         public Task<string?> ConnectAndHostAsync(string relayUrl, string? accessToken = null)
         {
+            ++relay.HostAttempts;
+            if (relay.HostFailures.TryDequeue(out var failure))
+            {
+                Disconnected?.Invoke(failure);
+                return Task.FromResult<string?>(null);
+            }
             relay.hostIdentity = Identity;
             Joined = true;
-            return Task.FromResult<string?>(SessionCode);
+            return relay.PendingHostCode?.Task ?? Task.FromResult<string?>(SessionCode);
         }
 
         // The send loop wakes on the first message queued, and races the rest of the frame's sends.
@@ -303,7 +329,12 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
             return Task.CompletedTask;
         }
 
-        public void Dispose() => Joined = false;
+        public void Dispose()
+        {
+            if (pendingJoin is { IsCompleted: false }) ++relay.CancelledJoins;
+            pendingJoin = null;
+            Joined = false;
+        }
 
         // Everything on the link goes with it; a send still waiting for the socket fails, as
         // RelayClient's do once it's disposed.
@@ -348,7 +379,7 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
                     uploadCredit -= bytes;
                     if (head.Buffered > 0 || !head.Written) break;
                     sendBuffer.Dequeue();
-                    toRelay.Enqueue((now + link.UploadLatency, head));
+                    toRelay.Enqueue((now + link.UploadLatency + relay.LinkOf(Identity).ExtraUploadLatency, head));
                 }
                 // An idle link can't save up bandwidth for later.
                 if (sendBuffer.Count == 0) uploadCredit = Math.Min(uploadCredit, link.UploadRate * uploadShare * Step);
@@ -379,7 +410,8 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
         public void Arrive(Connection sender, Outgoing outgoing, double at)
         {
             downloadFreeAt = Math.Max(downloadFreeAt, at) + (outgoing.Body.Length + DownloadOverhead) / link.DownloadRate;
-            var arrival = Math.Max(lastArrival, downloadFreeAt + link.DownloadLatency + jitter.NextDouble() * link.DownloadJitter);
+            var arrival = Math.Max(lastArrival, downloadFreeAt + link.DownloadLatency + jitter.NextDouble() * link.DownloadJitter +
+                relay.LinkOf(Identity).ExtraDownloadLatency);
             if (downloadStalls.Within(arrival) is { } stallEnd) arrival = stallEnd;
             lastArrival = arrival;
             arriving.Enqueue((arrival, sender, outgoing));

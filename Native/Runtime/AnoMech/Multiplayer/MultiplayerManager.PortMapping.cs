@@ -31,12 +31,20 @@ public sealed partial class MultiplayerManager
         }
     }
     internal bool PreparingRoomMapping => roomLease is { EverMapped: false };
-    internal string? FullInvite => IsHost && Embedded.IsRunning && !missingIPv6 && SessionCode is { } code && advertisedRoom is { } endpoint
+    internal string? FullInvite => IsHost && projectRelayRoom ? SessionCode :
+        IsHost && Embedded.IsRunning && !missingIPv6 && SessionCode is { } code && advertisedRoom is { } endpoint
         ? new RoomInvite(endpoint.Address, (ushort)endpoint.Port, code).ToString() : null;
 
     internal string? CreateRoom(string? address, int port, RoomPortMapping? mapping = null)
     {
         if (InSession) return "请先离开当前房间。";
+        if (address == RoomOptions.BuiltInRelay)
+        {
+            if (port != 0 || mapping != null) return "普通房间不需要设置端口或映射。";
+            LeaveSession();
+            HostSessionCore(DefaultRelay.Url, projectRoom: true);
+            return null;
+        }
         if (address?.Contains(':') == true)
         {
             if (mapping != null) return "IPv6 直连无需端口映射，请选择「IPv6 直连」。";

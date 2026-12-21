@@ -66,6 +66,9 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     Check(client.View.Can("createRoom") && client.Submit(new ControlCommand { action = "createRoom",
         roomOptions = new RoomOptions { portMapping = new RoomPortMapping { mode = RoomPortMapping.Upnp, publicPort = 7890 } } }) == null,
         "Legacy hosting capability cannot authorize automatic port mapping");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = RoomOptions.BuiltInRelay } }) == null &&
+        client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = " ABCD23 " } }) == null,
+        "Short invitations require an updated room plugin");
     Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "fd42::5", port = 38646 } }) == null &&
         client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = "  mq6-example" } }) == null,
         "IPv6 hosting and joining require the advertised IPv6 capability");
@@ -102,7 +105,7 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var rich=new RuntimeSnapshot { runtimeId="copy-test", generation=1, state="ready",dutyId="fru",playerRoleOverride=6,dutyComplete=true,
         playerAiEnabled=true,playerAiStatus="automatic input active",
         capabilities=new[]{"command.setPlayerRole","command.setPracticeJob","command.setNpc","npc.preset","command.setPlayerAi","command.start",ControlContract.DragonsongTargetsFeature,
-            "command.createRoom", "command.joinRoom", ControlContract.RoomPortMappingFeature, ControlContract.RoomIPv6Feature},
+            "command.createRoom", "command.joinRoom", ControlContract.RoomPortMappingFeature, ControlContract.RoomIPv6Feature, ControlContract.RoomRelayFeature},
         room=new RoomSnapshot{state="idle",mappingDetail="Gateway status"},
         practiceJob=new PracticeJobSnapshot{selectedJob=28,effectiveJob=28,effectiveLevel=90,originalJob=24,originalLevel=100,state="active",reason="reference",restorationPending=true,supportedJobs=new[]{new PracticeJobOption{jobId=28,name="SCH",level=90,available=true},new PracticeJobOption{jobId=20,name="MNK100",level=100,available=true},new PracticeJobOption{jobId=22,name="Unreviewed100",level=100,available=true},new PracticeJobOption{jobId=24,name="WHM Eden",level=100,available=true}}},
         npcPresets=new[]{new NpcPresetInfo{id="pld-af1",name="Paladin",classJob=19,roleFamily="tank",appearance="AF1",selectedRoles=new[]{0,1}}},
@@ -151,7 +154,8 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
         wire.Clear();
     }
     const string ipv6Invite = "MQ6-FD420000000000000000000000000005-96F6-ABCD23";
-    foreach (var options in new[] { new RoomOptions { address = "fd42::5", port = 38646 }, new RoomOptions { invite = ipv6Invite } })
+    foreach (var options in new[] { new RoomOptions { address = "fd42::5", port = 38646 }, new RoomOptions { invite = ipv6Invite },
+        new RoomOptions { address = RoomOptions.BuiltInRelay }, new RoomOptions { invite = "ABCD23" } })
     {
         var action = options.invite == null ? "createRoom" : "joinRoom";
         var ipv6Id = client.Submit(new ControlCommand { action = action, roomOptions = options });
@@ -160,7 +164,7 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
         {
             var actual = wire.Single().roomOptions;
             Check(actual.portMapping == null && actual.address == options.address && actual.port == options.port &&
-                actual.invite == options.invite, $"IPv6 {action} survives the framed wire without a mapping");
+                actual.invite == options.invite, $"IPv6 or relay {action} survives the framed wire without a mapping");
             wire.Clear();
         }
     }

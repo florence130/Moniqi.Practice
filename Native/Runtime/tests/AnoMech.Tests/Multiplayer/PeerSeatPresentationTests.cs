@@ -12,6 +12,108 @@ public sealed partial class PeerCombatFeedbackTests
 {
     [TestCase(false)]
     [TestCase(true)]
+    public void BunshinReplaysOnceForOwnerHostAndObserverWithoutASecondDamageResult(bool eden)
+    {
+        const PartyRole ninja = PartyRole.MeleeDpsA;
+        static void Use(TestClient c, uint action, ushort input, bool self = false)
+        {
+            var boss = Boss(c);
+            c.Game.Player!.SetPosition(boss.Position);
+            c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, action,
+                self ? c.Game.Player.GameObjectId.Id : boss.GameObjectId.Id, 0, input));
+        }
+        List<(double At, int Client, Action<TestClient> Input)> inputs =
+        [
+            (23, 1, c => Use(c, 36957, 181)),
+            (24.3, 1, c => Use(c, 2240, 182)),
+            (27, 1, c => Use(c, 2242, 183)),
+            (28.4, 1, c => Use(c, 16493, 184, true)),
+            (29.8, 1, c => Use(c, 2240, 185)),
+            (32.5, 1, c => Use(c, 2254, 186, true)),
+            (34.8, 1, c =>
+            {
+                var model = LocalModel(c);
+                Assert.That(model.Faulted, Is.False, model.Failure);
+                Assert.That(model.Resource("BUNSHIN"), Is.EqualTo(3));
+            }),
+            (35, 0, c =>
+            {
+                var messages = c.StreamTaken.Select(t => t.Message).ToArray();
+                var hits = messages.OfType<PeerCombatResultMessage>().Where(m => m.ActionId is 17413 or 17419).ToArray();
+                Assert.That(hits.Select(m => m.ActionId).Distinct(), Is.EqualTo(new uint[] { 17413, 17419 }));
+                var views = messages.OfType<PeerStatusResultMessage>().Where(m => m.Views?.ShadowTargets != null).ToArray();
+                Assert.That(views.Select(m => m.Views!.PetAction), Is.EqualTo(new uint[] { 17413, 17419 }));
+                foreach (var message in views)
+                    Assert.That(message.Views!.ShadowTargets!.Select(t => t.Actor),
+                        Is.EqualTo(hits.Where(m => m.ActionId == message.Views.PetAction).SelectMany(m => m.Results).Select(r => r.Target)));
+                var meter = c.Game.World.SimEvents.Meter;
+                var damage = meter.DamageForSeat((int)ninja);
+                Assert.That(damage, Is.Positive);
+                var last = views.Last();
+                var view = last.Views!;
+                var stale = view.ShadowTargets![0];
+                void ReplayView(RoomSeatViews replay) => typeof(MultiplayerManager).GetMethod("ReceivePeerStatuses", Private)!
+                    .Invoke(c.Multiplayer, [last with { Views = replay }]);
+                ReplayView(view);
+                ReplayView(view with { Revision = view.Revision + 1, ShadowTargets = [stale with { Life = stale.Life + 1 }] });
+                ReplayView(view with { Revision = view.Revision + 2, PetAction = 2240 });
+                foreach (var hit in hits)
+                    typeof(MultiplayerManager).GetMethod("ApplyPeerCombatResult", Private)!.Invoke(c.Multiplayer, [hit]);
+                Assert.That(meter.DamageForSeat((int)ninja), Is.EqualTo(damage));
+            })
+        ];
+        var run = CheckRoom(eden, [(ninja, 30), (PartyRole.CasterDps, 27)], inputs, end: 36);
+        foreach (var c in run.Peers.Prepend(run.Host))
+        {
+            var effects = c.Fake.BattleCharas.ActionEffects.Select(e => e.Effect)
+                .Where(e => e.ActionId is 17413 or 17419).ToArray();
+            Assert.That(effects.Select(e => e.ActionId), Is.EqualTo(new uint[] { 17413, 17419 }), c.Name);
+            Assert.That(effects.All(e => e.SourceSequence == 0 && e.AnimationLock == 0), Is.True, c.Name);
+            Assert.That(effects.All(e => e.Targets is { Count: > 0 }), Is.True, c.Name);
+            if (c != run.Peers[0])
+                Assert.That(effects.SelectMany(e => e.Targets!).All(t => t.Effects is not { Count: > 0 }), Is.True, c.Name);
+        }
+    }
+
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void EarthlyStarDetonatesOnceForTheOwnerHostAndObserver(bool eden, bool automatic)
+    {
+        var expected = automatic ? 7441u : 7440u;
+        var end = automatic ? 46 : 29;
+        var point = Vector3.Zero;
+        List<(double At, int Client, Action<TestClient> Input)> inputs =
+        [
+            (23, 1, c =>
+            {
+                point = c.Game.Player!.Proxy!.Position + Vector3.UnitX;
+                c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 7439,
+                    CombatDsrLeyLinesRules.GroundTarget, 0, 181, point));
+            })
+        ];
+        if (!automatic)
+            inputs.Add((25, 1, c => c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 8324,
+                c.Game.Player!.GameObjectId.Id, 0, 182))));
+        var run = CheckRoom(eden, [(PartyRole.RegenHealer, 33), (PartyRole.CasterDps, 27)], inputs, end: end);
+        var views = run.Host.StreamTaken.Select(t => t.Message).OfType<PeerStatusResultMessage>()
+            .Where(m => m.PeerId == run.Peers[0].PeerId && m.Views != null).SelectMany(m => m.Views!.Fields).ToArray();
+        var stars = views.Where(v => v.Action == 7439).ToArray();
+        Assert.That(stars.Select(v => v.Instance).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(stars.Select(v => (uint)v.Detonation), Is.EqualTo(new[] { 0u, expected }));
+        foreach (var c in run.Peers.Prepend(run.Host))
+        {
+            var effects = c.Fake.BattleCharas.ActionEffects.Where(e => e.Effect.ActionId is 7440 or 7441).ToArray();
+            Assert.That(effects, Has.Length.EqualTo(1), c.Name);
+            Assert.That(effects[0].Effect.ActionId, Is.EqualTo(expected), c.Name);
+            Assert.That(effects[0].Effect.SourceSequence, Is.Zero, c.Name);
+            Assert.That(effects[0].Effect.Position, Is.EqualTo(point), c.Name);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void OwnerHostAndObserverSeeOneSummonHelperAndOnePlacement(bool eden)
     {
         const PartyRole caster = PartyRole.CasterDps, healer = PartyRole.RegenHealer;

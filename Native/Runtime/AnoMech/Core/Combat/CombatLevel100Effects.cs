@@ -52,7 +52,7 @@ internal sealed partial class CombatLevel100Effects(
                 break;
             case 3585:
                 if (model.HasConfirmedPlannedInput(key) && transport.TryBind(target, out var donor) &&
-                    model.NativeMetadata(action) is { } row && !transport.DeployGalvanize100(model.SourceActor, donor!, row.EffectRange))
+                    model.NativeMetadata(action) is { } row && !transport.DeployGalvanize(model.SourceActor, donor!, row.EffectRange))
                     report(source, action, "Deployment could not confirm Galvanize and its recipients.");
                 break;
         }

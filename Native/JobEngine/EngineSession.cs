@@ -21,12 +21,31 @@ public sealed class EngineSession : IDisposable
     private readonly int thread = Environment.CurrentManagedThreadId;
     private bool disposed;
 
-    public EngineSession()
+    public EngineSession() : this(CreateEngine()) { }
+
+    private EngineSession(Engine engine) => this.engine = engine;
+
+    // Bootstrap contains no jobs, callbacks or world state. Only the thread
+    // claiming it can construct the session and dispatch combat requests.
+    public sealed class Bootstrap : IDisposable
     {
-        engine = new Engine(options => options.LimitMemory(192_000_000).MaxStatements(4_000_000)
+        private Engine? prepared = CreateEngine();
+        public EngineSession Claim() => new(Interlocked.Exchange(ref prepared, null)
+            ?? throw new InvalidOperationException("The job engine was already claimed."));
+        public void Dispose() => Interlocked.Exchange(ref prepared, null)?.Dispose();
+    }
+
+    private static Engine CreateEngine()
+    {
+        var engine = new Engine(options => options.LimitMemory(192_000_000).MaxStatements(4_000_000)
             .TimeoutInterval(TimeSpan.FromSeconds(15)).LimitRecursion(128));
-        engine.Execute(ConsoleBootstrap);
-        engine.Execute(BundleScript);
+        try
+        {
+            engine.Execute(ConsoleBootstrap);
+            engine.Execute(BundleScript);
+            return engine;
+        }
+        catch { engine.Dispose(); throw; }
     }
 
     public string Dispatch(string json)

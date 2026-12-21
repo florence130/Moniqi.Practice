@@ -12,6 +12,8 @@ namespace Moniqi.Desktop
         private string MappingMode => (RoomNetwork.SelectedItem as ComboBoxItem)?.Tag as string;
         private bool SupportsMapping => current?.capabilities?.Contains(ControlContract.RoomPortMappingFeature) == true;
         private bool SupportsRoomIPv6 => current?.capabilities?.Contains(ControlContract.RoomIPv6Feature) == true;
+        private bool SupportsRoomRelay => current?.capabilities?.Contains(ControlContract.RoomRelayFeature) == true;
+        private const string UpdateRoomsHint = "请更新插件并重启游戏以使用 6 位邀请码，或在高级选项中直连建房。";
 
         private void RenderRoomNetwork(RoomSnapshot room, bool idle)
         {
@@ -28,7 +30,7 @@ namespace Moniqi.Desktop
 
         private void RoomNetworkChanged(object sender, RoutedEventArgs e)
         {
-            if (CreateRoom == null) return;
+            if (CreateDirectRoom == null) return;
             if (sender == RoomNetwork && MappingMode == "ipv6" && SupportsRoomIPv6) DetectRoomIPv6();
             UpdateRoomNetworkHint();
         }
@@ -54,7 +56,7 @@ namespace Moniqi.Desktop
             PublicRoomFields.Visibility = mode == null || ipv6 ? Visibility.Collapsed : Visibility.Visible;
             RoomWanAutomatic.Visibility = automatic ? Visibility.Visible : Visibility.Collapsed;
             RoomWanAddress.Visibility = automatic ? Visibility.Collapsed : Visibility.Visible;
-            CreateRoom.Content = automatic ? "映射并创建房间" : "创建房间";
+            CreateDirectRoom.Content = automatic ? "映射并创建直连房间" : "创建直连房间";
             if (mode == null)
             {
                 RoomNetworkHint.Text = "填写队友能访问的本机 IPv4。异地可用公网映射、IPv6 直连或虚拟局域网。" +

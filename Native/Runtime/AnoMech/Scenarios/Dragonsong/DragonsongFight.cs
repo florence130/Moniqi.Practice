@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -15,9 +16,8 @@ namespace AnoMech.Scenarios.Dragonsong;
 // cooldown plan.
 //
 // Enmity. Each boss attacks one tank, its holder. A block names the tank its strategy expects
-// (Tank(world, boss, role)); the first ask picks that tank up, and after that the boss stays on its
-// holder until another tank Provokes. A bot tank Provokes on the plan; the human player has to press
-// Provoke themselves, and if they do not, the boss keeps hitting the tank it is on.
+// (Tank(world, boss, role)). The initial assignment can change through Provoke or the shared
+// damage and Shirk table. A bot tank Provokes on the plan.
 //
 // The plan. What the retail party pressed, from the three kills:
 // - Blocks schedule the tanks' moments (Plan, HeelSwap), each read from
@@ -229,6 +229,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         RetireP6SupportPlan();
         RetireP1SupportPlan();
         ThordanOpeningPending = phase == "P1.5" && next == "P2";
+        thordanPartyRecovered = false;
         if (!RoomProjection) crossedThordan |= ThordanOpeningPending;
         if (ThordanOpeningPending) recharging.Clear();
         logZero = scheduledLogZero = logClockRequestedAt = logClockAppliedAt = null;
@@ -247,6 +248,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         ThordanEnrageReleaseAt = null;
         NidhoggEnrageReleaseAt = null;
         holders.Clear();
+        manualProvokes.Clear();
         due.Clear();
         cued.Clear();
         debuffed.Clear();
@@ -259,6 +261,14 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     // Every selected phase spends the actual registered shield amount on confirmed impact.
     bool IDutyNumbers.ConfirmsIncomingDamage => SourceOwnsActions;
     bool IDutyNumbers.OwnsHealingStatusExpiry => SourceOwnsActions && SourceOwnsP1Support;
+
+    internal static uint ForecastRaidwide(uint id) => id switch
+    {
+        DragonsongConstants.ActionId.HoliestOfHoly or DragonsongConstants.ActionId.PureOfHeart or
+        DragonsongConstants.ActionId.AncientQuaga or DragonsongConstants.ActionId.SteepInRage or
+        DragonsongConstants.ActionId.Resentment or DragonsongConstants.ActionId.AlternativeEnd => id,
+        _ => 0
+    };
 
     public IncomingHit? Hit(EnemyAction action, SimCharacter caster)
         => phase == "P1" ? DragonsongNumbers.P1Hit(action.ActionId, P1SteelBoosted(caster)) : hits.TryGetValue(action.ActionId, out var a)
@@ -303,17 +313,34 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
 
     public SimCharacter? Holder(SimEnemy boss) => holders.GetValueOrDefault(boss);
 
-    public void Provoke(SimEnemy boss, SimCharacter tank) => holders[boss] = tank;
+    internal void SetHolder(SimEnemy boss, SimCharacter tank) => holders[boss] = tank;
+
+    public void Provoke(SimEnemy boss, SimCharacter tank)
+    {
+        if (boss.SimEvents?.Listener is IPartyEnmityControl) boss.SimEvents.Threat.Provoke(boss, tank);
+        SetHolder(boss, tank);
+    }
+
+    private readonly Dictionary<SimEnemy, long> manualProvokes = [];
+    private long manualSwap;
 
     // At scenario time `at`, the bot in `role` presses `move` (against `boss` where it needs one, on
     // the member in `on` for a healer's cooldown on a tank).
     public static void Plan(SimWorld world, float at, PartyRole role, Move move, Func<SimEnemy?> boss, PartyRole? on = null, float patience = Patience)
-        => world.Events.Add(at, () =>
+    {
+        // A later manual swap supersedes this instruction, including one already
+        // waiting for an animation lock. A new mechanic can issue a fresh plan.
+        var requested = Of(world)?.manualSwap ?? 0;
+        world.Events.Add(at, () =>
         {
             var seat = world.Party.SwapJobSeat(role);
-            Of(world)?.due.Add(new(() => world.Party.Get(seat) is SimPartyNpc bot ? [bot] : [], move, boss,
-                () => on is { } r ? world.Party.Get(r) : null, world.Events.Elapsed + patience, AssignedRole: seat));
+            if (Of(world) is not { } fight) return;
+            bool CurrentSwap() => boss() is { } enemy && fight.manualProvokes.GetValueOrDefault(enemy) <= requested;
+            fight.due.Add(new(() => world.Party.Get(seat) is SimPartyNpc bot ? [bot] : [], move, boss,
+                () => on is { } r ? world.Party.Get(r) : null, world.Events.Elapsed + patience,
+                Valid: move == Move.Provoke ? CurrentSwap : null, AssignedRole: seat));
         });
+    }
 
     // Each healer bot presses `move` on the member in `on` at `at`.
     internal static void Healers(SimWorld world, float at, Move move, PartyRole on, Func<SimEnemy?> boss)
@@ -459,7 +486,9 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
                 {
                     fight.HeelMightHolder = PartyRole.MainTank;
                     GuardSwapMights(world, 0, boss, PartyRole.MainTank, provokeBack);
-                    Plan(world, .8f, PartyRole.MainTank, Move.Provoke, boss);
+                    // A human taking Heel keeps it through +3.7. Leave time to
+                    // acquire the following Mights at +7.2 using normal admission.
+                    Plan(world, world.Party.IsBotDriven(fight.Holder(current)!) ? .8f : 4f, PartyRole.MainTank, Move.Provoke, boss);
                     Plan(world, 1f, PartyRole.OffTank, Move.Short, boss);
                     Plan(world, 1.2f, PartyRole.MainTank, Move.Rampart, boss);
                     Plan(world, 3f, PartyRole.MainTank, Move.Major, boss);
@@ -528,7 +557,9 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
             Plan(world, castAt, PartyRole.MainTank, Move.Reprisal, boss);
             if (!provokeBack) Plan(world, castAt + 1.9f, PartyRole.MainTank, Move.Rampart, boss);
         }
-        Plan(world, castAt + 0.8f, PartyRole.OffTank, Move.Provoke, boss);
+        var manualHeel = boss() is { } enemy && Of(world) is { } current && current.manualProvokes.ContainsKey(enemy) &&
+            current.Holder(enemy) is { } holder && !world.Party.IsBotDriven(holder);
+        Plan(world, castAt + (manualHeel ? 4f : .8f), PartyRole.OffTank, Move.Provoke, boss);
         // The Heel tank's short cooldown at +1.0, or, where that cooldown (25s, spent on the Dragon's Rage /
         // Wrath hits 20-21s before) cannot be back by the hit (+3.7), its invulnerability at once, as tVrc
         // P2's GNB (Superbolide +3.0). A status lands ~0.8s after the press in game, so the choice is made
@@ -752,7 +783,11 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         }
         if (action.ActionId == 3 && SourceOwnsActions && SourceOwnsP1Support && caster is SimPlayer sp) sprintReadyAt[sp] = world.Events.Elapsed + 60f;
         if (world.Children.OfType<SimEnemy>().FirstOrDefault(e => e.IsActive && e.GameObjectId.Id == action.TargetId) is not { } boss) return;
-        if (action.ActionId == Kit.Provoke) Provoke(boss, caster);
+        if (action.ActionId == Kit.Provoke && caster.IsAlive())
+        {
+            if (!world.Party.IsBotDriven(caster)) manualProvokes[boss] = ++manualSwap;
+            Provoke(boss, caster);
+        }
         else if (action.ActionId is 7535 or 7560 or 7549) debuffed.Add(boss);
     }
 
@@ -801,7 +836,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
             player.Proxy is not { Exists: true } proxy || player.Dead || player.ActionsLocked) return false;
         foreach (var entry in due.ToArray())
         {
-            if (entry.AssignedRole != player.Role || world.Events.Elapsed > entry.Until ||
+            if (entry.AssignedRole != player.Role || world.Events.Elapsed > entry.Until || entry.Valid?.Invoke() == false ||
                 Intent(player, proxy.ClassJob, entry.Move, entry.Boss(), entry.Target()) is not { } intent) continue;
             if (!submit(intent)) continue;
             if (entry.RoomAssignment != null) submittedAssignments.Add(entry.RoomAssignment);
@@ -821,7 +856,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         return target is { IsActive: true, Dead: false } ? new(action.ActionId, target, move.ToString()) : null;
     }
 
-    private static readonly Move[] PlayerTankRecasts = [Move.Short, Move.Invulnerability, Move.Major, Move.Rampart, Move.TankCover,
+    private static readonly Move[] PlayerTankRecasts = [Move.Provoke, Move.Short, Move.Invulnerability, Move.Major, Move.Rampart, Move.TankCover,
         Move.TankParty, Move.Bulwark, Move.SecondaryDefense, Move.ThrillOfBattle, Move.Equilibrium, Move.Reprisal];
 
     internal void RecordPlayerTankRecast(SimPlayer player, uint actionId, float now)

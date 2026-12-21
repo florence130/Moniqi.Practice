@@ -40,7 +40,7 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
     public IReadOnlyList<CombatResolutionResult> Results => results.ToArray();
     private bool PracticeOverrideActive => PracticeJobOverride.Current?.Active == true;
     private PracticeJobProfile? ConfirmedPracticeProfile => PracticeOverrideActive ? PracticeJobOverride.Current?.ConfirmedProfile : null;
-    private bool DefaultSelectedTraining100 => SelectedTrainingRun && !PracticeOverrideActive &&
+    private bool DefaultSelectedTraining100 => SelectedTrainingRun && game.ActiveScenario is Scenarios.Training.TrainingScenario { Level: 100 } && !PracticeOverrideActive &&
         game.Player?.Proxy is { Exists: true, Level: 100 } trainee && CombatGear100.Find(trainee.ClassJob, 100) != null;
     public bool ProfileReady => PracticeOverrideActive ? ConfirmedPracticeProfile != null||PracticeJobOverride.Current?.ConfirmedMnk100!=null : profile?.Profiles.CurrentCoverage == true;
     public object Snapshot => new { Reason = reason, Profile = PracticeOverrideActive ? null : profile, Mnk100Capture=mnk100Capture, PracticeProfile = ConfirmedPracticeProfile, LastResults = Results,
@@ -377,7 +377,8 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
 
     private void OnCombatRunEnding(ScenarioSession ending)
     {
-        if (!ReferenceEquals(owner, ending) || !PlayerDragonsong) return;
+        if (!ReferenceEquals(owner, ending) || !PlayerDragonsong && ending.Scenario is not
+            Scenarios.Training.TrainingScenario { UsesSelectedProfile: true }) return;
         ClearModels();
         periodic?.Dispose();
         periodic = null;
@@ -405,7 +406,7 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
     public void CaptureBeforeEntry()
     {
         profile = null; mnk100Capture=null; globals.Clear(); results.Clear();
-        attributeCapture=null;attributeCaptureReason="No current attribute capture.";
+        attributeCapture=null;EntryPreset=null;attributeCaptureReason="No current attribute capture.";
         if (game.Zone != null || ZoneControl.Current?.IsContained == true)
         { reason = "A profile can only be captured before entering a local world."; return; }
         CaptureAttributeProfile();
@@ -524,7 +525,7 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
             {
                 ObserveRegisteredSummonerPet = PlayerDragonsong || SelectedTrainingRun,
                 JobSync = DefaultSelectedTraining100 ? CombatJobContracts.ForLevel(100) :
-                    (PlayerDragonsong || SelectedTrainingRun && NumericalTrainingLevel == 90) && directHitsEnabled
+                    (PlayerDragonsong || SelectedTrainingRun && game.ActiveScenario is Scenarios.Training.TrainingScenario { Level: 90 }) && directHitsEnabled
                         ? CombatJobContracts.ForLevel(90) : CombatJobSync.Standalone
             };
             transport.DamageAdmissionPolicy = (source, target, action, category) => game.ActiveScenario is DsrScenario dsr
@@ -633,7 +634,8 @@ public sealed partial class ClientCombatRuntime : IPlayerActionResponseResolver,
             if (owner == null || owner.Ended || !ReferenceEquals(owner, game.LastRun))
             { ClearModels(); periodic?.Dispose(); transport?.ClearExactShields(); }
             // Standalone Eden mechanics own their navigation without a party combat model.
-            if (PlayerAiEnabled && !(game.Mode == SessionMode.Local && game.Zone == Scenarios.Fru.FruZone.Instance &&
+            if (PlayerAiEnabled && game.Opening is not { Requested: true, Parameters.SelectedAi: 0, Parameters.Scenario: Scenarios.Dragonsong.DragonsongRun } &&
+                !(game.Mode == SessionMode.Local && game.Zone == Scenarios.Fru.FruZone.Instance &&
                 game.ActiveScenario != null && !game.Paused)) game.Player?.StopMoving();
             return;
         }

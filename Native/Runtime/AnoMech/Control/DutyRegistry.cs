@@ -19,7 +19,7 @@ public interface IControlDuty
     void Jump(string phaseId, int seed, Action<ControlOutcome> completed);
 }
 
-public sealed class DutyRegistry
+public sealed partial class DutyRegistry
 {
     private readonly Dictionary<string, IControlDuty> duties = new(StringComparer.Ordinal);
     public void Register(IControlDuty duty)

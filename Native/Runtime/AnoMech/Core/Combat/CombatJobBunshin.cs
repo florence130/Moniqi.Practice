@@ -132,6 +132,7 @@ public sealed partial class CombatJobModelBridge
                         input, rolls, MedicineAt(input), primaryPercent)
                     : CombatBunshinSettlement.RecordedDamage(BunshinProfileId!, numeric, hitSettlement.Weapon100,
                         input, rolls, MedicineAt(input), primaryPercent);
+                hit = admission.Decision.Adjust(hit);
             }
             // The owner emits the shadow hit. A second combo marker would replace the player's weaponskill.
             var effects = hit == null ? CombatBlockedDamage.Effects(admission, marker: false).ToArray() : new[] {
@@ -149,7 +150,7 @@ public sealed partial class CombatJobModelBridge
             !CombatDamageAdmission.Current(transport, admission))
             throw new InvalidOperationException("Bunshin target or admission changed during response emission.");
         var delta = hit == null ? 0 : CombatDamageAdmission.Apply(transport, admission, hit.Amount, target.Execution);
-        var expected = hit == null ? 0 : BoundedSourceDamage(actor, hit.Amount);
+        var expected = hit == null ? 0 : actor.BoundedDamage(hit.Amount);
         var health = actor.Health - expected;
         if (delta != expected || !transport.TryRead(target.Token, out var after, out _) || after?.Health != health)
             throw new InvalidOperationException("Bunshin HP application differs from its bounded delta.");

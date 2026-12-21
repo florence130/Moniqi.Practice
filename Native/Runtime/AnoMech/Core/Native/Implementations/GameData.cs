@@ -13,11 +13,11 @@ using LuminaWeather = Lumina.Excel.Sheets.Weather;
 
 namespace AnoMech.Core.Native.Implementations;
 
-internal sealed class GameData : IGameData
+internal sealed class GameData : IGameData, IMovementData
 {
     private readonly System.Collections.Generic.Dictionary<uint, MovementTrack?> movement = new();
 
-    MovementTrack? IGameData.Movement(uint actionId)
+    MovementTrack? IMovementData.Movement(uint actionId)
     {
         if (movement.TryGetValue(actionId, out var cached)) return cached;
         try

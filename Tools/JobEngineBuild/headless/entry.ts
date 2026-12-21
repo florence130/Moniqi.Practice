@@ -335,6 +335,7 @@ function execute(request: any, previous?: PriorityRead) {
         session.ownedHitRecovery=request.ownedHitRecovery===true;
         session.resolveConditionalHealing=(p:any)=>controller.resolveHealingPotency(p);
         session.game.nativePartyOwned=request.ownedParty===true;
+        session.game.ownedTankStance = request.ownedTankStance === true && [90, 100].includes(session.game.config.level);
         if(request.autoAttackSeconds!=null){
             if(!Number.isFinite(request.autoAttackSeconds)||request.autoAttackSeconds<1||request.autoAttackSeconds>10)throw new Error("Invalid native weapon delay");
             session.game.nativeWeaponDelay=request.autoAttackSeconds;
@@ -443,6 +444,10 @@ function execute(request: any, previous?: PriorityRead) {
         if (!Number.isFinite(request.seconds) || request.seconds < 0 || request.seconds > 30) throw new Error("Invalid advance interval");
         if(request.autoAvailable!=null)session.autoAvailable=request.autoAvailable===true;
         if(session.autoApplicationProfile)session.autoTarget=request.autoTarget??null;
+        // An owned party pull permits combat-only abilities even for a healer
+        // who has not attacked. Do not toggle autos or manufacture a hit.
+        if (request.partyEngaged === true && ownedNumericSession(session) && !session.game.isInCombat())
+            session.game.resources.get("IN_COMBAT").gain(1);
         if(request.autoEnabled!=null){
             const enabled=session.game.resources.get("AUTOS_ENGAGED").availableAmount()>0;
             if(request.autoEnabled!==enabled)session.game.toggleAutosEngaged();

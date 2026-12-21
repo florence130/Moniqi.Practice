@@ -15,7 +15,7 @@ internal sealed partial class FruPartyCombat
         foreach (var seat in inputs.Select((input, index) => (input, index)).GroupBy(row => row.input.Seat))
         {
             if (world.Party.Get(Owner(seat.Key)) is not { } actor || actor.Proxy is not { Level: 100 } proxy ||
-                proxy.ClassJob is not (24 or 30 or 38) || !FruRecordedParty.Matches(seat.Key, proxy.ClassJob) ||
+                proxy.ClassJob is not (24 or 30 or 32 or 35 or 38) || !FruRecordedParty.Matches(seat.Key, proxy.ClassJob) ||
                 !models.TryGetValue(actor, out var model) || model.Faulted) continue;
             AdvanceModel(actor, model, now);
             if (model.Faulted) continue;

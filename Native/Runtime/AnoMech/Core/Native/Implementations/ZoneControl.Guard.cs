@@ -434,6 +434,7 @@ public sealed unsafe partial class ZoneControl
     // sessionSave was filled from the live player one statement earlier in Enter.
     private void CaptureInnState()
     {
+        EntryConsumables = InnConsumables.Capture(BattleCharaProxy.LocalPlayer.Ptr);
         var conditions = Conditions.Instance();
         innCastConditions = conditions != null && Plugin.ObjectTable.LocalPlayer is { } player
             ? new(player.EntityId, conditions->Casting, conditions->Casting87) : null;
@@ -444,6 +445,7 @@ public sealed unsafe partial class ZoneControl
     }
 
     private InnCastConditions? innCastConditions;
+    internal InnConsumables? EntryConsumables { get; private set; }
 
     internal readonly record struct InnCastConditions(uint EntityId, bool Casting, bool Casting87)
     {
@@ -592,12 +594,12 @@ public sealed unsafe partial class ZoneControl
     private void GuardLogout(int type, int code)
     {
         if (!guardArmed || tripReason != null) return;
-        Trip($"logout (type {type}, code {code}) while the firewall was up");
+        Trip($"logout (type {type}, code {code}) while the firewall was up", code);
     }
 
     // Sticky, and fatal at once: none of the causes clears on its own, and the stay would only
     // drift further from the server.
-    private void Trip(string reason)
+    private void Trip(string reason, int? logoutCode = null)
     {
 #if DEBUG
         if (Stopwatch.GetTimestamp() < tripsMutedUntil)
@@ -609,7 +611,7 @@ public sealed unsafe partial class ZoneControl
 #endif
         tripReason = reason;
         DiagnosticLog.Warn(StateSnapshot($"TRIPPED: {reason}"));
-        Die(reason);
+        Die(reason, logoutCode);
     }
 
     // Dalamud's territory must read the inn again here: the reload has run, and only a real
@@ -641,7 +643,8 @@ public sealed unsafe partial class ZoneControl
             nativeLoadPending = nativeTerritory == 0;
             return $"the client is still loading the inn (the game's territory reads {nativeTerritory})";
         }
-        return TerritoryDrift() ?? PositionDrift() ?? PracticeJobOverride.Current?.RestorationBlockedReason() ?? levelSync.RestorationBlockedReason();
+        return TerritoryDrift() ?? PositionDrift() ?? PracticeJobOverride.Current?.RestorationBlockedReason() ??
+            levelSync.RestorationBlockedReason() ?? EntryConsumables?.RestoreToInn();
     }
 
     private string? pendingLift;
@@ -700,6 +703,7 @@ public sealed unsafe partial class ZoneControl
             casts.Release(player.EntityId, player.IsCasting,
                 ManagerCastInProgress(manager->CastActionId, manager->CastTimeElapsed, manager->CastTimeTotal), Conditions.Instance()))
             DiagnosticLog.Info("[ZoneGuard] Restored the inn's casting conditions after the practice cast ended.");
+        EntryConsumables = null;
         innCastConditions = null;
         guardArmed = false;
         var counters = RestoreClientCounters(armedCounters);
@@ -725,16 +729,20 @@ public sealed unsafe partial class ZoneControl
 
     private const uint MessageBoxErrorOnTop = 0x10 | 0x1000 | 0x10000 | 0x40000; // ICONERROR, SYSTEMMODAL, SETFOREGROUND, TOPMOST
 
+    internal static string SafetyStopMessage(string reason, string? note, int? logoutCode)
+    {
+        var explanation = logoutCode == 90002
+            ? "游戏与服务器的连接已中断（90002）。\n请在网络恢复后重新登录。若反复断线，可用有线网络复测。"
+            : $"无法安全继续练习。请重新登录游戏。\n原因：{reason}";
+        return $"{explanation}\n\n为保持练习环境隔离，帮手将关闭游戏。角色位置以服务器记录为准。\n\n诊断日志：{note ?? "dalamud.log"}";
+    }
+
     // Environment.FailFast runs no finalizers, so nothing on the way out (Plugin.Dispose
     // included) can lift the firewall.
-    private static void Die(string reason)
+    private static void Die(string reason, int? logoutCode = null)
     {
         var note = DiagnosticLog.Fatal($"[ZoneGuard] FATAL: {reason} -- stopping the game with the firewall up.");
-        var text = "AnoMech stopped the game on purpose.\n\n"
-                   + $"Reason: {reason}.\n\n"
-                   + "The packet filter was still up, so nothing was sent to the server. Log in again; your character will be wherever the server has it.\n\n"
-                   + (note != null ? $"Details: {note}" : "See dalamud.log.");
-        try { MessageBoxW(0, text, "AnoMech safety stop", MessageBoxErrorOnTop); }
+        try { MessageBoxW(0, SafetyStopMessage(reason, note, logoutCode), "帮手 · 练习安全退出", MessageBoxErrorOnTop); }
         catch { /* the stop must not depend on the dialog */ }
         Environment.FailFast($"AnoMech safety stop: {reason}");
     }

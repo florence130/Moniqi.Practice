@@ -98,7 +98,7 @@ public sealed partial class DragonsongP1KnightsScenario
         preparationFight = fight;
         preparation = world.Events.CreateScope();
         var scope = preparation;
-        var deadline = world.Events.Elapsed + PreparationTimeout;
+        var deadline = MathF.Max(world.Events.Elapsed + PreparationTimeout, earliestPull ?? 0);
         var formationStarted = !prepareFormation;
         PreparationPending = true;
         if (fight != null)
@@ -144,7 +144,7 @@ public sealed partial class DragonsongP1KnightsScenario
                 TimedPull(ActivateKnights);
                 return;
             }
-            if (current && complete && world.Events.Elapsed < deadline)
+            if (current && complete && (fixedCountdown || world.Events.Elapsed < deadline))
             {
                 CancelPreparation();
                 if (precast && fight != null)

@@ -238,7 +238,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
             stats.Decisions++;
             ordinaryCursor = (index + 1) % members.Length;
             decisionAt[source] = now + .1f;
-            if (!preparing && source.ClassJob is 24 or 28 && fight is { SourceOwnsActions: true, OpeningPrecast: false } &&
+            if (!preparing && PartyHealerRaise.RaiseId(source) != 0 && fight is { SourceOwnsActions: true, OpeningPrecast: false } &&
                 TryRaisePlayer(world, fight, source, preset))
             {
                 stats.Begun++;
@@ -364,7 +364,9 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
     {
         foreach (var (source, cast) in pending.ToArray())
             if (!CanContinue(world, source, cast) ||
-                MovedBeforeSlidecast(world, source, cast))
+                MovedBeforeSlidecast(world, source, cast) ||
+                cast.Support && NpcHealingPolicy.BasicCure(cast.Plan.ActionId) && cast.Target.Health >= cast.Target.MaxHealth &&
+                world.Events.Elapsed < cast.Started + cast.Plan.CastSeconds - SlidecastSeconds)
                 Cancel(world, source, cast);
     }
 

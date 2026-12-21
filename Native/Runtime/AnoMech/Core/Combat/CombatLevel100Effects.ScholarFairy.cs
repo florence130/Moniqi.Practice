@@ -36,7 +36,7 @@ internal sealed partial class CombatLevel100Effects
             return;
         }
         enteredWithFairy = true;
-        if (now < nextFairyCast || model.Resource("FEY_UNION") > 0 || pet!.HasStatus(1222)) return;
+        if (now < nextFairyCast || model.Resource("FEY_UNION") > 0 || pet!.FindStatus(1222, scholar.GameObjectId) != null) return;
         var target = FairyTarget(world, pet.Position);
         if (target == null || !transport.TryBind(target, out var recipient)) return;
         var context = world.DamageContext;

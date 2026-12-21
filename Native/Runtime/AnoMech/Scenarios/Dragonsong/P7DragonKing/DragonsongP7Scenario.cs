@@ -667,7 +667,7 @@ public sealed class DragonsongP7Scenario : IScenario
     internal static (SimCharacter[] Ranks, SimCharacter? Nearest) TrinityTargets(
         SimWorld world, SimCharacter king, SimCharacter? holder)
     {
-        var ranks = PartyEnmity.Ordered(world, holder).Take(2).Select(s => s.member).ToArray();
+        var ranks = PartyEnmity.Ordered(world, holder, king as SimEnemy).Take(2).Select(s => s.member).ToArray();
         var center = Flat(king);
         var nearest = world.Party.ActiveMembers().Where(m => m.IsAlive())
             .MinBy(m => Vector3.DistanceSquared(Flat(m), center));

@@ -14,6 +14,12 @@ public sealed record NpcHealingAction(uint ActionId, uint JobId, int Potency, in
 /// <summary>Configurable practice triage, not a claim about retail healer AI or an authorization to bypass action admission.</summary>
 public static class NpcHealingPolicy
 {
+    // Practice decisions only. Shields, periodic effects and manual inputs have their own admission.
+    internal static bool BasicCure(uint action) => action is 120 or 135 or 190;
+
+    internal static bool NeedsCure(uint health, uint maximum, bool alreadyCasting) =>
+        health > 0 && maximum > 0 && health * 100L <= maximum * (alreadyCasting ? 45L : 90L);
+
     public const string Evidence = "Sources/Combat/cn-player-actions.raw.json";
     public static readonly NpcHealingAction CureII = new(135, 24, 800, 2000, 2500, 30, 58, 3, 10, 2,
         new("2026.10.06.0000.0000", "ActionTransient", 135, "Description/job24 level90 branch; " + Evidence, "恢复目标的体力　<colortype(504)><edgecolortype(505)>恢复力：<edgecolortype(0)><colortype(0)><if([gnum68==24],<if([gnum72>=85],800,700)>,700)>"));

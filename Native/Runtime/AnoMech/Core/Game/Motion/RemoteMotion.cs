@@ -175,7 +175,7 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
                 var dx = position.X - away.From.X;
                 var dz = position.Z - away.From.Z;
                 if (dx * dx + dz * dz < 1e-6f) return;
-                outbox.Add(new ForcedMove.Push(MathF.Atan2(dx, dz), away.Distance, away.DurationSeconds));
+                outbox.Add(away.Along(MathF.Atan2(dx, dz)));
                 return;
             case ForcedMove.IceSlide slide:
                 var offset = slide.To - Position;

@@ -19,8 +19,11 @@ public sealed partial class GameRuntimeControlAdapter
     internal DutyInfo? SelectedDuty() => duties.Active?.Describe();
     internal string SelectedPhase => duties.Active?.CurrentPhaseId ?? "";
     internal string EntryPreview(string duty) => entryPreview is { } entry && entry.Duty == duty ? entry.Phase : "";
-    internal bool NeedsDragonsongPracticeJob => game.Zone == DragonsongZone.Instance && !practiceJob.Active &&
-        combat is { HasActualDsrCapture: false };
+    internal string? DragonsongEquipmentNotice => game.Zone == DragonsongZone.Instance && !practiceJob.Active &&
+        combat is { HasActualDsrCapture: false } ? combat.EntryPreset != null
+            ? "当前装备属性未能完整核对，开始练习时将使用同职业的 90 级装等 605 练习配装。"
+            : "未取得可用的龙诗装备属性。请在桌面控制台选择 90 级练习职业并点击「切换职业」。"
+        : null;
 
     // Called on a framework tick. The panel shares the desktop adapter's admission
     // checks for job/phase changes, player control, briefings and limit break.
@@ -31,9 +34,10 @@ public sealed partial class GameRuntimeControlAdapter
         switch (command.action)
         {
             case "pull":
+                var seconds = PullCountdown.Clamp(Plugin.Config.PracticeCountdownSeconds);
                 if (room.InSession)
                 {
-                    if (!room.BeginCountdown()) throw new InvalidOperationException("请等待房主和全体队员就位。");
+                    if (!room.BeginCountdown(seconds)) throw new InvalidOperationException("请等待房主和全体队员就位。");
                     done(new(true, ""));
                     return;
                 }
@@ -55,7 +59,7 @@ public sealed partial class GameRuntimeControlAdapter
                         victoryReturn.Start(game.LastRun, game.Mode, start.Action, start.Duty, start.Phase);
                     Revision++;
                     done(new(true, ""));
-                })) throw new InvalidOperationException("当前不能发起倒计时。");
+                }, seconds)) throw new InvalidOperationException("当前不能发起倒计时。");
                 return;
             case "returnToOpening":
                 var prepared = room.InSession ? room.ReturnToRoomOpening() : game.ReturnToLocalOpening();

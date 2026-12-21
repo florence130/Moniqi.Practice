@@ -11,11 +11,13 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 
 internal readonly record struct FruMirrorLayout(int Blue, int RedA, int RedB)
 {
-    // Red mirrors span two octants. The blue mirror lies one or two octants beyond the nearer red.
-    internal static FruMirrorLayout Roll(Rng rng) => Relative(rng.Next(8), rng.NextObj(1, 2), rng.NextSign());
+    // RedA is the ranged mirror. At equal distances look from center away from white.
+    internal bool Equidistant => (RedA - Blue + 8) % 8 == 3 && (RedB - Blue + 8) % 8 == 5;
+    internal static FruMirrorLayout Roll(Rng rng) => Relative(rng.Next(8), rng.NextObj(1, 2, 3), rng.NextSign());
 
     internal static FruMirrorLayout Relative(int blue, int near, int direction) =>
-        new(blue, (blue + direction * near + 8) % 8, (blue + direction * (near + 2) + 8) % 8);
+        near == 3 ? new(blue, (blue + 3) % 8, (blue + 5) % 8) :
+            new(blue, (blue + direction * near + 8) % 8, (blue + direction * (near + 2) + 8) % 8);
 
     // Far red and near red are perpendicular axes through the arena center.
     internal Vector3 FromRedAxes(Vector2 point) => (Position(RedB) * point.X + Position(RedA) * point.Y) / 20f;
@@ -41,12 +43,11 @@ internal sealed class FruMirrorMirror : IDisposable
     private SimEnemy? blue, redA, redB;
     private readonly List<(SimEnemy Source, SimCharacter Target)> banishMarks = [];
 
-    // Coordinates along the far and near red axes, in the original eight-seat order.
-    // The two inner Banish pairs stay in the white mage's healing radius after the red cones.
-    private static readonly Vector2[] Spread = [new(5.98f, .05f), new(18.43f, -1.39f), new(.23f, 5.81f), new(-5.19f, 11.85f),
-        new(11.14f, -7.43f), new(14.46f, 6.81f), new(-9.52f, 1.87f), new(6.87f, 13.50f)];
-    private static readonly Vector2[] Pairs = [new(7.27f, 2.62f), new(11.6f, -1.98f), new(2.8f, 9.6f), new(1.63f, 19.04f),
-        new(7.39f, 2.40f), new(11.48f, -2.13f), new(2.4f, 9.35f), new(1.68f, 18.33f)];
+    // MMW/Moogle 17:03–17:19, ranged on the left. Healers and melee move in,
+    // ranged and tanks spread out or join their numbered partners on the inside.
+    // Coordinates are measured along the melee and ranged red axes respectively.
+    private static readonly Vector2[] Spread = [new(17.55f, -1.75f), new(12, -6.65f), new(0, 5.6f), new(5.2f, 11.4f),
+        new(11.8f, 6.3f), new(6.75f, -1.45f), new(-10.25f, 8.4f), new(.3f, 16.9f)];
     // 6MaK/6, the last position sample of each seat at +122.132–122.311 before the center warp.
     private static readonly Vector2[] Return = [new(5.98f, .05f), new(8.54f, -.69f), new(.33f, 5.09f), new(-4.50f, 7.91f),
         new(6.25f, -3.35f), new(5.99f, 1.36f), new(-1.98f, -.21f), new(.31f, 8.27f)];
@@ -69,8 +70,10 @@ internal sealed class FruMirrorMirror : IDisposable
         usurper.Cast(40179);
         actors.At(3f, () =>
         {
-            world.Teaching.Explain(0, 24f, "镜中奇遇", "近战组与远程组分别引导扇形。", role =>
-                $"蓝镜在{Direction(layout.Blue)}。" + (Melee(role) ? "在首领侧引导，随后转红镜。" : "在蓝镜侧引导，随后转红镜。"));
+            world.Teaching.Explain(0, 15.1f, "镜中奇遇", "首领和白镜各朝最近四人放扇形。", role =>
+                $"白镜在{OctantName(layout.Blue)}，两侧各点最近四人。" + (Melee(role)
+                    ? "面向白镜对面，在首领脚下 MT 左前、ST 右前、D1 左后、D2 右后。"
+                    : "场中面向白镜，贴白镜从左到右 H1 D3 D4 H2，治疗靠场边。"));
             blue = Mirror(layout.Blue);
             redA = Mirror(layout.RedA);
             redB = Mirror(layout.RedB);
@@ -79,7 +82,7 @@ internal sealed class FruMirrorMirror : IDisposable
                 movement?.Move(role => FirstSpot(role, usurper.Position), role => !Melee(role) && (role != PartyRole.PhysRangedDps || !DanceAtBoss));
                 usurper.SetTarget(tank, follow: false);
             }
-            world.Announce($"蓝镜在{Direction(layout.Blue)}，红镜在{Direction(layout.RedA)}和{Direction(layout.RedB)}。");
+            world.Announce($"白镜在{OctantName(layout.Blue)}，红镜在{OctantName(layout.RedA)}和{OctantName(layout.RedB)}。");
         });
         // In 6MaK/6 the current tank walks 17.6y opposite blue before the cast.
         // The boss follows to 9y; only then does the tank join the four melee baits.
@@ -124,6 +127,12 @@ internal sealed class FruMirrorMirror : IDisposable
         // Medica III, then joins the near red mirror before the reflected kick.
         actors.At(18.1f, () =>
         {
+            world.Teaching.Explain(0, 10.16f, "镜中奇遇 · 双红镜", "两面红镜各朝最近四人放扇形。", role =>
+                (layout.Equidistant
+                    ? $"两镜等距，背对白镜，远程左、近战右。去{OctantName(Melee(role) ? layout.RedB : layout.RedA)}侧红镜。"
+                    : Melee(role) ? $"近战组去离白镜较远的{OctantName(layout.RedB)}侧红镜。" : $"远程组去离白镜较近的{OctantName(layout.RedA)}侧红镜。")
+                + (Melee(role) ? "面向本镜从左到右 MT D1 D2 ST。" : "面向本镜从左到右 H1 D3 D4 H2。")
+                + "靠另一面镜的 DPS 朝场中引扇形。");
             movement?.Move(role => role == PartyRole.RegenHealer ? Vector3.Zero : RedSpot(role),
                 role => role is not (PartyRole.MeleeDpsA or PartyRole.MeleeDpsB));
             // The 6MaK/6 aggro holder leads the original around the far red before joining
@@ -147,9 +156,11 @@ internal sealed class FruMirrorMirror : IDisposable
         actors.At(28.26f, () =>
         {
             if (aggro != null) usurper.Follow(null);
-            world.Teaching.Explain(0, 5.5f, "镜中奇遇 · 强放逐", "两人分摊或八人分散。", role => !pairs ? "你有分散圈，去独立标点。" :
-                role.IsDps() != supportPairs ? "你有分摊点名，和搭档集合。" : "你没有点名，去搭档处两人分摊。");
-            movement?.Move(role => layout.FromRedAxes((pairs ? Pairs : Spread)[(int)role]), arriveBy: world.Events.Elapsed + 5f);
+            world.Teaching.Explain(0, 5.5f, "镜中奇遇 · 强放逐", "两人分摊或八人分散。", role => !pairs
+                ? "八人分散，治疗和近战往场中靠，坦克和远程留外侧，别与他人重叠。"
+                : (role.IsDps() != supportPairs ? "你有分摊点名，" : "搭档有分摊点名，") +
+                  $"和 {SeatName((PartyRole)((int)role ^ 4))} 两人分摊，坦克找近战，远程找治疗。");
+            movement?.Move(role => BanishSpot(layout, role, pairs), arriveBy: world.Events.Elapsed + 5f);
             foreach (var (role, member) in world.Party.FilledSlots())
                 if (!pairs || role.IsDps() != supportPairs)
                     banishMarks.Add((actors.Helper(usurper.Placement(), BNpcNameId.Usurper), member));
@@ -165,19 +176,31 @@ internal sealed class FruMirrorMirror : IDisposable
 
     private static bool Melee(PartyRole role) => role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
 
-    private Vector3 FirstSpot(PartyRole role, Vector3 bossSpot) => BaitSpot(Melee(role) ? bossSpot : blue!.Position, role);
+    private Vector3 FirstSpot(PartyRole role, Vector3 bossSpot) => FirstSpot(layout, role, bossSpot);
 
-    private Vector3 RedSpot(PartyRole role)
+    internal static Vector3 FirstSpot(FruMirrorLayout mirrors, PartyRole role, Vector3 bossSpot)
     {
-        // 6MaK/6 +113.681, the four actual 40206 targets at the far red mirror.
-        return role switch
-        {
-            PartyRole.MainTank => layout.FromRedAxes(new(18.65f, -1.31f)),
-            PartyRole.OffTank => layout.FromRedAxes(new(18.00f, -.14f)),
-            PartyRole.MeleeDpsA => layout.FromRedAxes(new(19.33f, -1.95f)),
-            PartyRole.MeleeDpsB => layout.FromRedAxes(new(18.82f, 3.35f)),
-            _ => BaitSpot(redA!.Position, role, red: true)
-        };
+        var white = FruMirrorLayout.Position(mirrors.Blue);
+        return Melee(role) ? BaitSpot(bossSpot, -white, role, 145, -62, 62)
+            : BaitSpot(white, white, role, 76, -32, 32);
+    }
+
+    private Vector3 RedSpot(PartyRole role) => RedSpot(layout, role);
+
+    internal static Vector3 BanishSpot(FruMirrorLayout mirrors, PartyRole role, bool paired)
+    {
+        int seat = (int)role;
+        if (paired && (role.IsTank() || role is PartyRole.PhysRangedDps or PartyRole.CasterDps)) seat ^= 4;
+        if ((mirrors.RedB - mirrors.RedA + 8) % 8 != 2) seat ^= 1;
+        return mirrors.FromRedAxes(Spread[seat]);
+    }
+
+    internal static Vector3 RedSpot(FruMirrorLayout mirrors, PartyRole role)
+    {
+        var (self, other) = Melee(role) ? (mirrors.RedB, mirrors.RedA) : (mirrors.RedA, mirrors.RedB);
+        var origin = FruMirrorLayout.Position(self);
+        bool otherOnRight = (other - self + 8) % 8 == 2;
+        return BaitSpot(origin, origin, role, 68, otherOnRight ? -31 : 0, otherOnRight ? 0 : 31);
     }
 
     private void MoveTankThroughRed(SimCharacter tank, Vector2 point)
@@ -186,29 +209,29 @@ internal sealed class FruMirrorMirror : IDisposable
             movement?.Move(_ => layout.FromRedAxes(point), role => role == seat.Role);
     }
 
-    private static Vector3 BaitSpot(Vector3 origin, PartyRole role, bool red = false)
+    private static Vector3 BaitSpot(Vector3 origin, Vector3 facing, PartyRole role, float outer, float left, float right)
     {
-        // Leave the line to the other four players between the cone baits. With red
-        // mirrors two octants apart that line is 45 degrees from the inward radius.
-        int slot = ((int)role % 2) + (role.IsDps() ? 2 : 0);
-        float degrees = slot switch { 0 => -79, 1 => red ? -16 : -36, 2 => red ? 16 : 36, _ => 79 };
-        float angle = MathF.Atan2(-origin.X, -origin.Z) + degrees * MathF.PI / 180f;
+        // MMW/Moogle, Mirror, Mirror. Look out from center at each source independently.
+        float degrees = role switch
+        {
+            PartyRole.MainTank or PartyRole.RegenHealer => -outer,
+            PartyRole.OffTank or PartyRole.ShieldHealer => outer,
+            PartyRole.MeleeDpsA or PartyRole.PhysRangedDps => left,
+            _ => right
+        };
+        float angle = MathF.Atan2(-facing.X, -facing.Z) + degrees * MathF.PI / 180f;
         return origin + 2.7f * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
     }
 
-    private static string Direction(int octant) => octant switch
-    {
-        0 => "北", 1 => "东北", 2 => "东", 3 => "东南", 4 => "南", 5 => "西南", 6 => "西", _ => "西北"
-    };
-
-    private readonly List<byte> activeMirrorSlots = [];
+    private readonly Dictionary<byte, uint> activeMirrorSlots = [];
 
     private SimEnemy Mirror(int octant)
     {
         // ContentDirectorManagedSG 181: slot 0 is a leftover E8S south mirror; slots 1..8 map octants 0..7 (N..NW).
         byte slot = (byte)(MapEffect.MirrorFirstSlot + (octant & 7));
-        activeMirrorSlots.Add(slot);
-        world.Map.AddEffect(MapEffect.MirrorShow, slot);
+        bool isBlue = octant == layout.Blue;
+        activeMirrorSlots.Add(slot, isBlue ? MapEffect.BlueMirrorHide : MapEffect.RedMirrorHide);
+        world.Map.AddEffect(isBlue ? MapEffect.BlueMirrorShow : MapEffect.RedMirrorShow, slot);
         var position = FruMirrorLayout.Position(octant);
         var mirror = actors.Spawn(new(17825, NameId: 9317, Level: 100,
             EnemyList: EnemyListMode.Never, Placement: new Placement(position, 0).Face(Vector3.Zero)));
@@ -216,7 +239,7 @@ internal sealed class FruMirrorMirror : IDisposable
         actors.At(29.5f, () =>
         {
             mirror.PlayActionTimeline(TimelineId.MirrorHide);
-            if (activeMirrorSlots.Remove(slot)) world.Map.AddEffect(MapEffect.MirrorHide, slot);
+            if (activeMirrorSlots.Remove(slot, out var hide)) world.Map.AddEffect(hide, slot);
         });
         return mirror;
     }
@@ -252,7 +275,7 @@ internal sealed class FruMirrorMirror : IDisposable
 
     public void Dispose()
     {
-        foreach (var slot in activeMirrorSlots) world.Map.AddEffect(MapEffect.MirrorHide, slot);
+        foreach (var (slot, hide) in activeMirrorSlots) world.Map.AddEffect(hide, slot);
         activeMirrorSlots.Clear();
         actors.Dispose();
     }

@@ -30,11 +30,13 @@ $feedText = [IO.File]::ReadAllText($sourceEntry)
 $published = $feedText | ConvertFrom-Json
 $parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
 Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -eq $embedded.revision) 'The desktop selects the frozen cross-date package'
+Assert ((Get-Content -LiteralPath (Join-Path $releaseDir '首次使用.txt') -Encoding UTF8 -TotalCount 1).Contains(" $($embedded.version) ")) 'The bundled player guide identifies the same desktop patch'
 $fullBundleTransition = $embedded.version -eq '1.0.3.2' -and $embedded.previousConsoleVersion -eq '1.0.3.1'
 if ($fullBundleTransition) {
     Assert ($null -eq $parsed.previousConsoleVersion -and $null -eq $published.previousConsoleVersion) 'The old updater must redirect to the complete 1.0.3.2 bundle'
 } else {
-    Assert ($parsed.previousConsoleVersion -and $parsed.previousConsoleVersion -eq $embedded.previousConsoleVersion) 'The feed declares exactly one preceding desktop'
+    Assert ($parsed.previousConsoleVersion -and $parsed.previousConsoleVersion -eq $embedded.previousConsoleVersion -and
+        $parsed.latestSourceConsoleVersion -eq $embedded.latestSourceConsoleVersion) 'The feed and embedded descriptor declare the same supported desktop sources'
 }
 Assert (!$published.currentConsoleRelease -and !$published.tataruHelperRelease) 'The feed contains no legacy updater'
 if (Test-Path $officialEntry) {
@@ -57,13 +59,17 @@ if (Test-Path $officialEntry) {
         Assert ($tag -ceq $expectedTag) 'News opens the release page matching the downloads'
         $shown = $assembly.GetType('Moniqi.Desktop.UpdateInspection').GetMethod('Display', $static).Invoke($null, @($assembly.GetName().Version.ToString()))
         $product = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $desktop).Path)
-        Assert ($shown -ceq $embedded.version -and $product.ProductVersion -ceq $shown -and $product.FileVersion -ceq $shown) 'The desktop displays the same patch as its Windows product and file versions'
+        # The desktop omits a zero revision. File metadata and the feed always keep all four components.
+        $version = [version]$embedded.version
+        $expectedDisplay = if ($version.Revision -eq 0) { $version.ToString(3) } else { $version.ToString(4) }
+        Assert ($shown -ceq $expectedDisplay -and $assembly.GetName().Version.ToString() -ceq $embedded.version -and
+            $product.ProductVersion -ceq $embedded.version -and $product.FileVersion -ceq $embedded.version) 'The title, assembly, product and file versions identify the same release'
     }
 }
 # This local receipt exercises settings preservation after extracting a full bundle.
 # No old desktop, network offer or historical distribution is required.
 $old = $feedText | ConvertFrom-Json
-foreach ($key in 'soilRelease','soilPlugin','roomBuilds','previousConsoleVersion','consoleHash','consoleZipHash','consoleZipUrl') { $old.PSObject.Properties.Remove($key) }
+foreach ($key in 'soilRelease','soilPlugin','roomBuilds','previousConsoleVersion','latestSourceConsoleVersion','consoleHash','consoleZipHash','consoleZipUrl') { $old.PSObject.Properties.Remove($key) }
 $old.version='0.8.7.0'
 $legacyJson = [string](($old | ConvertTo-Json -Depth 8).Replace('"tataruhelper.', '"Moniqi.Practice.'))
 Assert ($null -eq $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($legacyJson.psobject.BaseObject))) 'An archived profile receipt cannot be selected for a new install'
@@ -256,6 +262,84 @@ foreach ($badRoot in '', '  ') {
     Assert $rejected 'A self-update needs a nonempty root'
 }
 
+# Lock the last file in the transaction. Both a replaced file and a newly added file
+# must return to their original state, and a second attempt must work after unlocking.
+$rollbackRoot = (New-Item -ItemType Directory -Path (Join-Path $work 'rollback')).FullName
+$lockedExe = Join-Path $rollbackRoot 'MoniqiConsole.exe'
+$changedFile = Join-Path $rollbackRoot 'MoniqiConsole.exe.config'
+$userBackup = Join-Path $rollbackRoot 'player.old.bak'
+$userFile = Join-Path $rollbackRoot 'player.txt'
+foreach ($path in $lockedExe,$changedFile,$userBackup,$userFile) { [IO.File]::WriteAllText($path, 'keep') }
+function Invoke-TestReplacement($offer) {
+    $applyConsoleUpdate.Invoke($selfUpdater, @($rollbackRoot, $offer.psobject.BaseObject, $localFeedPath.psobject.BaseObject,
+        [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
+}
+function Assert-OriginalBundle {
+    $files = @(Get-ChildItem -LiteralPath $rollbackRoot -Force)
+    Assert ($files.Count -eq 4 -and @($files | Where-Object { $_.PSIsContainer -or [IO.File]::ReadAllText($_.FullName) -cne 'keep' }).Count -eq 0) 'Rollback preserves existing files and removes new files, staging and locks'
+}
+$handle = [IO.File]::OpenRead($lockedExe)
+try {
+    $failed = $false
+    try { Invoke-TestReplacement $parsedLiveOffer } catch { $failed = $_.Exception.GetBaseException() -is [IO.IOException] }
+    Assert $failed 'A locked executable stops the last replacement'
+} finally { $handle.Dispose() }
+Assert-OriginalBundle
+$lockFile = Join-Path $rollbackRoot '.moniqi-update.lock'
+$handle = [IO.File]::Open($lockFile, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+try {
+    $failed = $false
+    try { Invoke-TestReplacement $parsedLiveOffer } catch { $failed = $_.Exception.GetBaseException() -is [IO.IOException] }
+    Assert $failed 'A second updater cannot enter the same console directory'
+} finally { $handle.Dispose(); [IO.File]::Delete($lockFile) }
+Assert-OriginalBundle
+foreach ($key in 'pluginHash','consoleHash') {
+    $bad = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
+    $bad.$key = 'A' * 64
+    $failed = $false
+    try { Invoke-TestReplacement $bad } catch { $failed = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+    Assert $failed "Reject a mismatched $key before replacement"
+    Assert-OriginalBundle
+}
+$bad = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
+$bad.version = '1.0.3.1'
+Assert (!$consoleUpdateAvailable.Invoke($null, @($lockedExe.psobject.BaseObject, $bad.psobject.BaseObject))) 'An older desktop is never an upgrade'
+$failed = $false
+try { Invoke-TestReplacement $bad } catch { $failed = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+Assert $failed 'Replacement refuses a downgrade'
+Assert-OriginalBundle
+$isFile = $installerType.GetMethod('IsConsoleFile', $static)
+foreach ($name in '.committed','.moniqi-update.lock','MoniqiConsole.exe.previous','player.txt','System.Unrelated.dll','sub\MoniqiConsole.exe','../MoniqiConsole.exe') {
+    Assert (!$isFile.Invoke($null, @($name))) "Reject non-distribution entry $name"
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+foreach ($extra in 'nested/MoniqiConsole.exe','.committed','System.Unrelated.dll','moniqiconsole.exe') {
+    $badZip = Join-Path $work ([guid]::NewGuid().ToString('N') + '.zip')
+    $archive = [IO.Compression.ZipFile]::Open($badZip, [IO.Compression.ZipArchiveMode]::Create)
+    try { $null = $archive.CreateEntry('MoniqiConsole.exe'); $null = $archive.CreateEntry($extra) }
+    finally { $archive.Dispose() }
+    $bad = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
+    $bad.consoleZipHash = (Get-FileHash -LiteralPath $badZip).Hash
+    $localFeedPath = [string](Join-Path $work 'malformed-bundles')
+    $directory = [IO.Directory]::CreateDirectory((Join-Path $localFeedPath ('packages/' + $bad.consoleZipHash.ToLowerInvariant())))
+    Copy-Item -LiteralPath $badZip -Destination (Join-Path $directory.FullName 'Moniqi-Practice-Windows.zip')
+    $failed = $false
+    try { Invoke-TestReplacement $bad } catch {
+        $errorBase = $_.Exception.GetBaseException()
+        $failed = if ($extra -ceq 'moniqiconsole.exe') { $errorBase -is [IO.IOException] }
+            else { $errorBase -is [IO.InvalidDataException] -and $errorBase.Message.Contains('非预期文件') }
+    }
+    Assert $failed "Reject duplicate or unexpected Windows ZIP entry $extra during extraction"
+    Assert-OriginalBundle
+}
+$localFeedPath = [string](Join-Path $BuildRoot 'practice-updates')
+Invoke-TestReplacement $parsedLiveOffer
+$cleanup = $installerType.GetMethod('CleanupReplacedConsoleFiles', $static)
+$cleanup.Invoke($null, @($rollbackRoot.psobject.BaseObject))
+Assert ((Get-FileHash -LiteralPath $lockedExe).Hash -eq $parsedLiveOffer.consoleHash -and
+    [IO.File]::ReadAllText($userFile) -ceq 'keep' -and [IO.File]::ReadAllText($userBackup) -ceq 'keep' -and
+    @(Get-ChildItem -LiteralPath $rollbackRoot -Force -Filter '.moniqi-update*').Count -eq 0) 'An unlocked retry replaces the desktop and retains user files and unrelated backups'
+
 $olderBootFolder = (New-Item -ItemType Directory -Path (Join-Path $profileDir 'installedPlugins/tataruhelper/0.8.0.0')).FullName
 $olderManifestPath = Join-Path $olderBootFolder 'tataruhelper.json'
 $olderDllPath = Join-Path $olderBootFolder 'tataruhelper.dll'
@@ -310,6 +394,29 @@ function Confirm-FixtureMessage($box, $item, [bool]$auto, [long]$now, [long]$lat
 }
 function Get-FixtureHistory($box) { $inboxType.GetProperty('History', $instance).GetValue($box, $null) }
 $local = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
+$fullDownload = $inspectionType.GetMethod('RequiresFullDownload', $static)
+function New-PatchOffer([string]$first, [string]$last, [string]$target='1.0.3.5') {
+    $fixture = $feedText | ConvertFrom-Json
+    $fixture.version = $target
+    $fixture.roomBuilds.version = $target
+    $fixture.previousConsoleVersion = $first
+    $fixture | Add-Member -Force -NotePropertyName latestSourceConsoleVersion -NotePropertyValue $last
+    $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @([string]($fixture | ConvertTo-Json -Depth 8)))
+}
+$patch = New-PatchOffer '1.0.3.2' '1.0.3.4'
+foreach ($source in '1.0.3.2','1.0.3.3','1.0.3.4') {
+    Assert (!$fullDownload.Invoke($null, @($source, $patch.psobject.BaseObject))) "Compatible patch $source can jump straight to the offered desktop"
+}
+foreach ($source in '1.0.2.9','1.0.3.0','1.0.3.1') {
+    Assert ($fullDownload.Invoke($null, @($source, $patch.psobject.BaseObject))) "Unsafe or unrelated source $source remains manual"
+}
+$narrower = New-PatchOffer '1.0.3.2' '1.0.3.3'
+Assert ($fullDownload.Invoke($null, @('1.0.3.4', $narrower.psobject.BaseObject)) -and !$sameOffer.Invoke($null, @($patch.psobject.BaseObject, $narrower.psobject.BaseObject))) 'A new upper bound invalidates a previously confirmed update'
+foreach ($bounds in @(@('1.0.3.1','1.0.3.3'),@('1.0.3.3','1.0.3.2'),@('1.0.3.2','1.0.3.5'),@('1.0.3.2','1.0.3.04'),@('1.0.3.2','1.0.3'),@('1.0.3.2','1.0.3.4','1.0.4.0'))) {
+    $failed = $false
+    try { $null = New-PatchOffer @bounds } catch { $failed = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+    Assert $failed "Reject incompatible desktop range $bounds"
+}
 $notesFile = Join-Path $PSScriptRoot "PracticeConsole/ReleaseNotes/$($local.version).txt"
 if (Test-Path -LiteralPath $notesFile) {
     $notes = [IO.File]::ReadAllText($notesFile).Replace("`r", "").Trim()
@@ -319,6 +426,8 @@ if (Test-Path -LiteralPath $notesFile) {
 $future = $releaseType.GetMethod('Read', $static).Invoke($null, $null)
 $future.version = '9.0.2.0'
 $future.previousConsoleVersion = $local.version
+# Windows PowerShell casts a direct $null assignment on a string property to "".
+$releaseType.GetProperty('latestSourceConsoleVersion').SetValue($future, $null, $null)
 if ($future.roomBuilds) { $future.roomBuilds.version = $future.version }
 $future.updateNotes = $null
 $future.revision++
@@ -393,6 +502,7 @@ Assert ($history.Count -eq 8 -and $history[0].Version -eq '9.0.12.0' -and !$newe
 # Use the real feed resolver on a local dummy game image. A changed package must stop before any installer writes.
 [IO.File]::WriteAllText($ver, $local.gameVersion)
 $published = $liveOffer
+$published.PSObject.Properties.Remove('latestSourceConsoleVersion')
 $published.gameHash = (Get-FileHash -LiteralPath $game).Hash
 $published.keepaliveReferenceHash = $published.gameHash
 $published.version = $future.version
@@ -421,6 +531,17 @@ try {
 Assert ($blocked -and (FileState $record) -eq $beforeReceipt -and !(Test-Path (Join-Path $profileDir ('installedPlugins/tataruhelper/' + $future.version)))) 'A changed Windows package stops the confirmed action before installation'
 $published.consoleZipHash = $expected.consoleZipHash
 $checkAndUpdate = $installerType.GetMethod('CheckAndUpdate', $instance)
+$newVersion = $published.version
+$published.version = '1.0.3.1'
+$published.previousConsoleVersion = '1.0.3.0'
+if ($published.roomBuilds) { $published.roomBuilds.version = $published.version }
+Offer
+$blocked = $false
+try { $checkAndUpdate.Invoke($probe, @($game.psobject.BaseObject,'','',$false,[Progress[string]]::new(),$null)).GetAwaiter().GetResult() | Out-Null }
+catch { $blocked = $_.Exception.GetBaseException().Message.Contains('不能安装较旧') }
+Assert ($blocked -and (FileState $record) -eq $beforeReceipt) 'A higher revision cannot install an older patch through one-click repair'
+$published.version = $newVersion
+if ($published.roomBuilds) { $published.roomBuilds.version = $published.version }
 $latestLink = $githubType.GetField('LatestWindows', $static).GetRawConstantValue()
 Assert ($latestLink -ceq 'https://github.com/florence130/Moniqi.Practice/releases/latest/download/Moniqi-Practice-Windows.zip') 'The manual action always uses the official latest Windows link'
 foreach ($predecessor in '9.0.1.0',$null) {

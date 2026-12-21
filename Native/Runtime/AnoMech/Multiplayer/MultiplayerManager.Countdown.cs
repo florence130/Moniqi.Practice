@@ -7,7 +7,7 @@ public sealed partial class MultiplayerManager
     internal static float? CountdownDeadline(RunClockState clock, float poseLead)
     {
         if (clock.CountdownDue is not > 0 || !float.IsFinite(clock.EventClock) ||
-            clock.CountdownDue > clock.EventClock + PullCountdown.Seconds + .25f ||
+            !float.IsFinite(clock.CountdownDue.Value) || clock.CountdownDue > clock.EventClock + PullCountdown.Maximum + .25f ||
             clock.CountdownDue <= clock.EventClock) return null;
         return clock.CountdownDue + poseLead;
     }
@@ -23,6 +23,6 @@ public sealed partial class MultiplayerManager
     {
         if (!PeerInRun || !peerRunStarted || peerRunStartPending || !eventClockSynced ||
             Plugin.Game.LastRun is not { Ended: false, OpeningCountdownDue: float due }) return null;
-        return System.Math.Min(PullCountdown.Seconds, due - Plugin.Game.Events.Elapsed);
+        return System.Math.Min(PullCountdown.Maximum, due - Plugin.Game.Events.Elapsed);
     }
 }

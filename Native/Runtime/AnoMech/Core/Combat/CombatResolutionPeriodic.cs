@@ -137,7 +137,7 @@ public sealed class CombatPeriodicResolutionService(ICombatPeriodicTransport tra
                 AnimationTarget: id, Targets: [new(id, list)], SourceSequence: r.SourceSequence));
             if (sequence == 0) { issued = false; return Finish("failed", "No response sequence; no status or HP mutation."); }
             if (plan.InitialAmount > 0) delta = CombatDamageAdmission.Apply(transport,admission!,plan.InitialAmount,r.ExecutionId);
-            var expected = target.PracticeProtected ? 0 : Math.Min(plan.InitialAmount, target.Health);
+            var expected = target.BoundedDamage(plan.InitialAmount);
             if (delta != expected || !transport.TryRead(r.Target, out var after, out _) || after == null || after.Health != target.Health - expected)
                 return Finish("partial", "Initial HP readback failed; never replay application.");
             if (!after.Alive) { transport.Confirm(r.Target, sequence, 0, after.Health); return Finish("applied", "Initial component killed target; no periodic status attached."); }
@@ -197,7 +197,7 @@ public sealed class CombatPeriodicResolutionService(ICombatPeriodicTransport tra
                 if(admission is{} blocked&&blocked.Decision.State!=CombatDamageAdmissionState.Allowed)
                 {Notify(Outcome(blocked.Decision.State==CombatDamageAdmissionState.Denied?"denied":"unsupported",blocked.Decision.Reason,before,before));continue;}
                 delta = healing ? transport.ApplyHealing(r.Target, plan.Tick.Amount) : CombatDamageAdmission.Apply(transport,admission!,plan.Tick.Amount,execution);
-                var expected = healing ? Math.Min(plan.Tick.Amount, target.MaxHealth - before) : target.PracticeProtected ? 0 : Math.Min(plan.Tick.Amount, before);
+                var expected = healing ? Math.Min(plan.Tick.Amount, target.MaxHealth - before) : target.BoundedDamage(plan.Tick.Amount);
                 var expectedHp = healing ? before + expected : before - expected;
                 CombatActorState? after = null;
                 if (delta != expected || !transport.TryRead(r.Target, out after, out _) || after == null || after.Health != expectedHp)

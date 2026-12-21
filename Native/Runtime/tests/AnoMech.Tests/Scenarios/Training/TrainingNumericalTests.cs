@@ -11,6 +11,41 @@ namespace AnoMech.Tests;
 public sealed class TrainingNumericalTests
 {
     [Test]
+    public void EveryLayoutOffersAnExplicitLevel90ProfileAndRejectsSilentFallback()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        var duty = new TrainingControlDuty(game);
+        var phases = duty.Describe().phases;
+        var originals = new[] { "dummies1", "dummies3", "dummies5", "close1", "movement1" };
+        Assert.That(phases.Where(p => !TrainingControlDuty.RequiresLevel90(p.id)).Select(p => p.id), Is.EqualTo(originals));
+        Assert.That(phases.Where(p => TrainingControlDuty.RequiresLevel90(p.id) && p.available && p.name.Contains("605"))
+            .Select(p => p.id), Is.EqualTo(originals.Select(id => "lv90." + id)));
+        Assert.That(TrainingControlDuty.RequiresLevel90("dummies1"), Is.False);
+        Assert.That(TrainingControlDuty.RequiresLevel90(null), Is.False);
+        game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
+        fake.Frame(1f / 60, game.Tick);
+        bool? accepted = null;
+        duty.Start("lv90.dummies1", 123, result => accepted = result.Succeeded);
+        Assert.That(accepted, Is.False);
+        Assert.That(game.ActiveScenario, Is.Null);
+        game.Leave();
+        fake.Frame(1f / 60, game.Tick);
+    }
+
+    [TestCase("", "lv90.dummies1", false, true)]
+    [TestCase("lv90.dummies1", "lv90.dummies1", true, true)]
+    [TestCase("lv90.dummies1", "lv90.movement1", true, true)]
+    [TestCase("lv90.dummies1", "dummies1", true, false)]
+    [TestCase("dummies1", "movement1", true, true)]
+    [TestCase("close1", "dummies5", false, false)]
+    public void LayoutSwitchPreservesAnExplicitlySelectedProfile(string current, string next, bool selected, bool expected)
+        => Assert.That(GameRuntimeControlAdapter.KeepTrainingLevel90(current, next, selected), Is.EqualTo(expected));
+
+    [Test]
     public void CapturedPreviewReportsActualSynchronizedAttributesWithoutActivatingTheProfile()
     {
         FakeGame.Install(); using var game = new Game();

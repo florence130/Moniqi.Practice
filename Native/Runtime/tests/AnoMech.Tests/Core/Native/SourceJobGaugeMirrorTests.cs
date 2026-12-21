@@ -31,12 +31,26 @@ public sealed unsafe class SourceJobGaugeMirrorTests
             SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
             Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth), Is.EqualTo((200u, (byte)6, 70u, 100u)));
             Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.True);
+            member.DataId = 0;
+            order = stance = 0;
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 65, 100, fairy);
+            Assert.That((member.EntityId, member.DataId, member.CurrentHealth, order, stance), Is.EqualTo((200u, (byte)6, 65u, (byte)2, (byte)5)));
+            member.EntityId = 0xE0000000;
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 60, 100, fairy);
+            Assert.That(member.EntityId, Is.EqualTo(200u));
             SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, seraph, 90, 100, angel);
             Assert.That((member.EntityId, member.DataId), Is.EqualTo((201u, (byte)15)));
             Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.False);
             SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, null, 0, 0, null);
             Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth, member.Synced, order, stance),
                 Is.EqualTo((0xE0000000u, (byte)0, 0u, 0u, (byte)1, (byte)0, (byte)0)));
+            member.EntityId = eos.EntityId;
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            Assert.That(member.DataId, Is.EqualTo(6));
+            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, seraph, 90, 100, angel);
+            Assert.That((member.EntityId, member.DataId), Is.EqualTo((201u, (byte)15)));
+            SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null);
+            Assert.That((member.EntityId, member.DataId), Is.EqualTo((0xE0000000u, (byte)0)));
             SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
             member.EntityId = 333;
             member.DataId = 23;

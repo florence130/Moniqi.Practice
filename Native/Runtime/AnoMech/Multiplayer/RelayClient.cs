@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -74,7 +75,10 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
     public event Action<IReadOnlyList<Guid>>? PeersRemoved;
     public event Action<Exception?>? Disconnected;
 
-    public bool IsConnected => socket.State == WebSocketState.Open;
+    // WebSocket.Open can precede a greeting by several seconds. No send pump
+    // exists in that interval, including for a leave while joining.
+    private volatile bool greeted;
+    public bool IsConnected => greeted && socket.State == WebSocketState.Open;
 
     // The scheme actually dialed; the relay can't say (wss:// terminates in a reverse proxy).
     public bool IsEncrypted { get; private set; }
@@ -183,6 +187,36 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
     // handshake timeout, and a port that silently drops packets holds it until the OS gives up.
     // Far above a normal connect, and leaves most of MultiplayerManager's 15 s join deadline.
     internal TimeSpan FallbackAfter { get; init; } = TimeSpan.FromSeconds(5);
+    internal TimeSpan? ConnectTimeout { get; init; }
+
+    // SslStream reports an interrupted read during negotiation as a secure connection
+    // error too. Only a transport failure may retry the same encrypted room endpoint.
+    private static bool InterruptedHandshake(Exception? cause)
+    {
+        while (cause is IOException { InnerException: { } inner }) cause = inner;
+        return cause is EndOfStreamException or TimeoutException
+            or SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted
+                or SocketError.NetworkReset or SocketError.TimedOut }
+            || cause?.GetType() == typeof(IOException);
+    }
+
+    internal static bool IsTransientConnectFailure(Exception? failure)
+    {
+        // ClientWebSocket can wrap a TLS failure in both HTTP and socket exceptions.
+        for (var e = failure; e != null; e = e.InnerException)
+        {
+            if (e is RelaySessionRejectedException or System.Security.Authentication.AuthenticationException
+                or HttpRequestException { StatusCode: not null }
+                or HttpRequestException { HttpRequestError: HttpRequestError.UserAuthenticationError }
+                or WebSocketException { WebSocketErrorCode: WebSocketError.NotAWebSocket or WebSocketError.UnsupportedVersion
+                    or WebSocketError.UnsupportedProtocol or WebSocketError.HeaderError or WebSocketError.InvalidMessageType })
+                return false;
+            if (e is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } &&
+                !InterruptedHandshake(e.InnerException)) return false;
+        }
+        return failure is null or TimeoutException or OperationCanceledException or IOException or SocketException
+            or WebSocketException or HttpRequestException;
+    }
 
     private async Task<string?> ConnectCoreAsync(string relayUrl, string path, string? accessToken)
     {
@@ -218,10 +252,11 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
             var uri = candidates[i];
             IsEncrypted = uri.Scheme == "wss";
             var fallbackLeft = i < candidates.Count - 1;
+            var attemptTimeout = fallbackLeft ? FallbackAfter : ConnectTimeout;
             try
             {
                 using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
-                if (fallbackLeft) attempt.CancelAfter(FallbackAfter);
+                if (attemptTimeout is { } limit) attempt.CancelAfter(limit);
                 await socket.ConnectAsync(uri, Transport, attempt.Token).ConfigureAwait(false);
                 DiagnosticLog.Info($"[RelayClient] Connected to {uri}.");
                 if (i > 0)
@@ -234,9 +269,8 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
             }
             catch (Exception e)
             {
-                // Only the fallback cap cancels while this client is still alive.
-                lastFailure = e is OperationCanceledException && !cts.IsCancellationRequested
-                    ? new TimeoutException($"No answer within {FallbackAfter.TotalSeconds:0.#}s.")
+                lastFailure = e is OperationCanceledException && !cts.IsCancellationRequested && attemptTimeout is { } expired
+                    ? new TimeoutException($"No answer within {expired.TotalSeconds:0.#}s.", e)
                     : e;
                 DiagnosticLog.Info($"[RelayClient] {uri} failed: {lastFailure.Message}"
                     + (fallbackLeft ? " -- trying the next candidate." : ""));
@@ -251,6 +285,7 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
                 var assignedCode = await ReadGreetingAsync(path == "host").ConfigureAwait(false);
                 _ = Task.Run(ReceiveLoopAsync);
                 _ = Task.Run(SendLoopAsync);
+                greeted = true;
                 return assignedCode;
             }
             catch (Exception e)

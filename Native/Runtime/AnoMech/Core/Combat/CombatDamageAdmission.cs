@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Combat;
@@ -10,6 +11,20 @@ public sealed record CombatDamageAdmissionDecision(CombatDamageAdmissionState St
     string PolicyKey = "unrestricted", object? PermitInstance = null, long PermitRevision = 0)
 {
     public static readonly CombatDamageAdmissionDecision Allowed = new(CombatDamageAdmissionState.Allowed, "No encounter damage restriction.");
+    public uint DamageDivisor { get; init; } = 1;
+
+    public uint Adjust(uint amount) => DamageDivisor == 1 || amount == 0 ? amount : Math.Max(1u, amount / DamageDivisor);
+
+    public CombatHitResult Adjust(CombatHitResult hit)
+    {
+        if (DamageDivisor == 1) return hit;
+        var steps = new Dictionary<string, decimal>(hit.Steps)
+        {
+            ["beforeDutyReduction"] = hit.Amount,
+            ["dutyDamageDivisor"] = DamageDivisor
+        };
+        return hit with { Amount = Adjust(hit.Amount), Steps = steps };
+    }
 }
 public sealed record CombatDamageAdmissionQuote(CombatActorToken Source, CombatActorToken Target, uint ActionId,
     CombatDamageCategory Category, CombatDamageAdmissionDecision Decision);

@@ -23,6 +23,7 @@ namespace Moniqi.Control.Protocol
         public const string RoomSelectionFeature = "desktopRoomSelection.v1";
         public const string RoomPortMappingFeature = "desktopRoomPortMapping.v1";
         public const string RoomIPv6Feature = "desktopRoomIPv6.v1";
+        public const string RoomRelayFeature = "desktopRoomRelay.v1";
         public const string DesktopRoomsFeature = "desktopRooms.v1";
         public const string DiagnosticsFeature = "desktopDiagnostics.v1";
         public const string LimitBreakControlFeature = "desktopLimitBreak.v1";
@@ -263,6 +264,8 @@ namespace Moniqi.Control.Protocol
 
     [Serializable] public sealed class RoomOptions
     {
+        // A transport selection, never a user-supplied relay URL.
+        public const string BuiltInRelay = "relay";
         public string address, invite, scenario;
         public int port;
 #if NET5_0_OR_GREATER

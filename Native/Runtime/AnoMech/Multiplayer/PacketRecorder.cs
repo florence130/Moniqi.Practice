@@ -627,11 +627,16 @@ internal sealed class PacketRecorder
     {
         public bool ProcessDirectorUpdate(uint category, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0, uint arg5 = 0, uint arg6 = 0)
         {
+            // A captured battle-talk ID can belong to no actor in this pull.
+            // Use the director's unbound speaker on both clients in that case.
+            var wireSpeaker = arg4;
+            if (recorder.Recording && category == 0x80000027 && arg4 is not (0 or NoTarget))
+            {
+                wireSpeaker = recorder.ActorOf(arg4);
+                if (wireSpeaker == PacketActor.None) arg4 = wireSpeaker = NoTarget;
+            }
             if (!recorder.realDirector.ProcessDirectorUpdate(category, arg1, arg2, arg3, arg4, arg5, arg6)) return false;
-            // BattleTalk arg4 is the speaker's entity, never a portable client ID.
-            if (category == 0x80000027 && arg4 is not (0 or NoTarget))
-                arg4 = recorder.ActorOf(arg4) is > 0 and var speaker ? speaker : NoTarget;
-            recorder.RecordWorld(new DirectorUpdatePacket(category, arg1, arg2, arg3, arg4, arg5, arg6));
+            recorder.RecordWorld(new DirectorUpdatePacket(category, arg1, arg2, arg3, wireSpeaker, arg5, arg6));
             return true;
         }
 

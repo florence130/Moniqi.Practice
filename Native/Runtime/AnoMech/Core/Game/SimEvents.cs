@@ -93,9 +93,11 @@ public sealed class SimEvents
     public DamageEventContext DamageContext { get; private set; } = new(Guid.NewGuid(), 0, "");
     internal RaidbossLog? Raidboss { get; set; }
     internal PracticeDamageMeter Meter { get; } = new();
+    internal PartyThreat Threat { get; } = new();
     internal void SetDamageContext(string phase, string? meterPhase = null)
     {
         DamageContext = new(DamageContext.RunEpoch, DamageContext.Generation + 1, phase);
+        Threat.BeginPhase(meterPhase ?? phase);
         if (phase.Length > 0) Meter.BeginPhase(meterPhase ?? phase);
     }
     internal void Raise(DamageApplied e) => Enqueue(l => l.OnDamageApplied(e));
@@ -128,6 +130,7 @@ public sealed class SimEvents
     internal void Clear()
     {
         Listener = null;
+        Threat.Clear();
         pending.Clear();
         DamageContext = new(Guid.NewGuid(), 0, "");
     }

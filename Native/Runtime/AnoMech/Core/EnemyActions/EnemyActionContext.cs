@@ -80,7 +80,7 @@ public sealed class EnemyActionContext
     // The largest hit is the one shown.
     public void ShowDamage(SimCharacter who, uint amount, DamageKind kind)
     {
-        if (who.PracticeProtected) amount = 0;
+        if (who.PracticeProtected || who.ResurrectionActionLocked) amount = 0;
         var outcome = Outcome(who);
         if (outcome.Damage is not { } shown || amount > shown.Amount) outcome.Damage = (amount, kind);
     }
@@ -113,7 +113,7 @@ public sealed class EnemyActionContext
     // action's hits. Kills when it empties the HP (SimCharacter.ApplyDamage).
     public void TakeHealth(SimCharacter who, uint amount, DamageKind? kind = null, bool requireOriginalRelease = false)
     {
-        if (who.PracticeProtected || amount == 0) return;
+        if (who.PracticeProtected || who.ResurrectionActionLocked || amount == 0) return;
         var outcome = Outcome(who);
         outcome.HealthDamageKind = outcome.HealthDamage == 0 ? kind : outcome.HealthDamageKind == kind ? kind : null;
         outcome.HealthDamage += amount;

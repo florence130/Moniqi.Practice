@@ -25,10 +25,10 @@ public sealed partial class DragonsongPartyCombat
         {
             if (swiftRaise != null && swiftRaise.Spell.Target != target) continue;
             if (runtime.PrepareDragonsongRaise(world, source, preset, target, swiftRaise) is not { } prepared) continue;
-            if (prepared.Plan.ActionId == PartyHealerRaise.Swiftcast)
+            if (prepared.Plan.ActionId is PartyHealerRaise.Swiftcast or PartyHealerRaise.Vercure)
             {
                 if (!Begin(world, source, source, preset, prepared.Plan, support: true)) return false;
-                swiftRaise = prepared.Spell.Reserve(world);
+                swiftRaise = prepared.Spell.Reserve(world, prepared.Plan.ActionId, prepared.Plan.CastSeconds);
                 return true;
             }
             var raise = new PlayerRaise(fight, fight.PhaseGeneration, prepared.Spell);

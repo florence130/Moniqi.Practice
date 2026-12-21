@@ -3,6 +3,7 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
@@ -14,6 +15,114 @@ namespace AnoMech.Tests;
 
 public sealed class DragonsongP1IncomingTests
 {
+    [Test]
+    public void ManualSwapDiscardsOldProvokeAndKeepsHeelUntilSnapshot()
+    {
+        using var f = new Fixture(mainTankJob: 19, party: new LocalPartyProvider { RoleOverride = PartyRole.OffTank });
+        var world = f.Game.World;
+        var fight = (DragonsongFight)DragonsongNumbers.For("P2")!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var boss = f.Sword;
+        var main = (SimPartyNpc)world.Party.Get(PartyRole.MainTank)!;
+        main.AiEnabled = true;
+        DragonsongFight.Plan(world, .1f, PartyRole.MainTank, DragonsongFight.Move.Provoke, () => boss);
+        fight.OnPlayerAction(new(PlayerActionStep.Resolved,
+            FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 7533, boss.GameObjectId.Id), world);
+        Assert.That(fight.Holder(boss), Is.SameAs(f.Game.Player));
+        DragonsongFight.PlanHeel(world, 0, () => boss, true);
+        var pressed = new List<float>();
+        var start = world.Events.Elapsed;
+        for (int i = 0; i < 125; ++i)
+        {
+            world.Events.Tick(.05f);
+            fight.PressDue(world, _ => true, (actor, move, enemy, _) =>
+            {
+                if (move == DragonsongFight.Move.Provoke) pressed.Add(world.Events.Elapsed - start);
+                fight.ConfirmPlannedAction(actor, move, enemy, world.Events.Elapsed);
+                return true;
+            });
+            if (world.Events.Elapsed - start < 3.7f) Assert.That(fight.Holder(boss), Is.SameAs(f.Game.Player));
+        }
+        Assert.That(pressed, Has.Count.EqualTo(1));
+        Assert.That(pressed[0], Is.InRange(4f, 6f));
+        Assert.That(fight.Holder(boss), Is.SameAs(main));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void P2StagesMainNorthAndRequestsOneOpeningProvoke(bool fullOpening)
+    {
+        using var f = new Fixture();
+        var world = f.Game.World;
+        var fight = (DragonsongFight)DragonsongNumbers.For("P2")!;
+        world.Numbers = fight;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        var main = (SimPartyNpc)world.Party.Get(PartyRole.MainTank)!;
+        var off = (SimPartyNpc)world.Party.Get(PartyRole.OffTank)!;
+        main.AiEnabled = off.AiEnabled = true;
+        main.StopMoving();
+        off.StopMoving();
+        main.SetPosition(new System.Numerics.Vector3(0, 0, 2.7f));
+        off.SetPosition(new System.Numerics.Vector3(0, 0, -3));
+        var phase = new DragonsongP2StrengthOfTheWardScenario { FromIntermission = fullOpening };
+        phase.Run(world, 0);
+        var requests = new List<SimPartyNpc>();
+        for (int i = 0; i < 60; ++i)
+        {
+            world.Events.Tick(.05f);
+            world.Tick(.05f);
+            phase.StageOpening(0);
+            fight.PressDue(world, _ => true, (actor, move, enemy, _) =>
+            {
+                if (move != DragonsongFight.Move.Provoke) return false;
+                Assert.That(enemy?.BNpcBaseId, Is.EqualTo(BNpcBaseId.KingThordan));
+                requests.Add(actor);
+                fight.ConfirmPlannedAction(actor, move, enemy, world.Events.Elapsed);
+                return true;
+            });
+        }
+        Assert.That(requests, Is.EqualTo(new[] { main }));
+        Assert.That(main.Position.Z, Is.LessThan(-2.5f));
+        Assert.That(off.Position.Z, Is.GreaterThan(2.5f));
+    }
+
+    [Test]
+    public void ShirkTransfersEachKnightsOwnBalanceAndCannotForceALargeLeadToSwap()
+    {
+        using var f = new Fixture(mainTankJob: 19);
+        var world = f.Game.World;
+        var axe = world.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.SerGrinnaux);
+        var sword = f.Sword;
+        var main = f.Game.Player!;
+        var off = world.Party.Get(PartyRole.OffTank)!;
+        var threat = world.SimEvents.Threat;
+        world.SetDamageContext("opening", "knights");
+        main.AddStatus(79, 0, sourceObject: main.GameObjectId);
+        sword.ApplyDamage(1000, 9, source: main);
+        axe.ApplyDamage(1000, 9, source: main);
+        sword.ApplyDamage(900, 9, source: off);
+        axe.ApplyDamage(100, 9, source: off);
+        var original = threat.Amount(sword, main);
+        Assert.That(original, Is.Positive);
+        world.SetDamageContext("next block", "knights");
+        Assert.That(threat.Amount(sword, main), Is.EqualTo(original));
+        threat.Shirk(world, main, main);
+        threat.Shirk(world, main, sword);
+        Assert.That(threat.Amount(sword, main), Is.EqualTo(original));
+        threat.Shirk(world, main, off);
+        Assert.That(threat.Amount(sword, main), Is.EqualTo(original * .75m));
+        Assert.That(PartyEnmity.Seats(world, sword)[0], Is.EqualTo((byte)PartyRole.OffTank));
+        Assert.That(PartyEnmity.Seats(world, axe)[0], Is.EqualTo((byte)PartyRole.MainTank));
+        DragonsongFight.Of(world)!.Provoke(sword, main);
+        Assert.That(threat.Amount(sword, main), Is.GreaterThan(threat.Amount(sword, off)));
+        Assert.That(PartyEnmity.Seats(world, sword)[0], Is.EqualTo((byte)PartyRole.MainTank));
+        main.Die(0);
+        Assert.That(threat.Amount(sword, main), Is.Zero);
+        world.SetDamageContext("next");
+        Assert.That(threat.Amount(sword, off), Is.Zero);
+    }
+
     [Test]
     public void PartyEnmityFollowsEachKnightAndNeverAssignsATank()
     {

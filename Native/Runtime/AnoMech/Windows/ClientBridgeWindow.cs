@@ -258,7 +258,15 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         else if (opening != null || inRoom)
         {
             var canPull = owner && (inRoom ? mp.CanBeginCountdown : game.CanPull);
-            var label = !owner ? "等待房主开始倒计时" : canPull ? $"开始倒计时   ·   {PullCountdown.Seconds} 秒" :
+            var seconds = PullCountdown.Clamp(Plugin.Config.PracticeCountdownSeconds);
+            if (owner)
+            {
+                ImGui.SetNextItemWidth(Width);
+                if (ImGui.SliderInt("##pullSeconds", ref seconds, PullCountdown.Minimum, PullCountdown.Maximum, "倒计时  %d 秒"))
+                    Plugin.Config.PracticeCountdownSeconds = seconds = PullCountdown.Clamp(seconds);
+                if (ImGui.IsItemDeactivatedAfterEdit()) Plugin.Config.Save();
+            }
+            var label = !owner ? "等待房主开始倒计时" : canPull ? $"开始倒计时   ·   {seconds} 秒" :
                 mp.WaitingForEntry > 0 ? $"等待 {mp.WaitingForEntry} 名队员入场" : "等待队伍就位";
             if (Button("pull", PracticeIcon.Countdown, label, Width,
                 canPull ? "倒数结束时开战。倒数期间可取消。" : "全员进入场地并同步后，由房主发起。", !canPull, Primary, large: true)) Send("pull");
@@ -269,8 +277,8 @@ public sealed class ClientBridgeWindow : Window, IDisposable
                 "按上方起点安排队伍。就位后可开始倒计时。", color: Primary, large: true))
                 SelectEntry(toConfirm);
         }
-        if (!inRoom && ready && waiting && opening == null && controls.NeedsDragonsongPracticeJob)
-            ImGui.TextWrapped("未取得可用的龙诗装备属性。请在桌面控制台选择 90 级练习职业并点击「切换职业」。");
+        if (!inRoom && ready && waiting && opening == null && controls.DragonsongEquipmentNotice is { } notice)
+            ImGui.TextWrapped(notice);
         if (ready && confirm == null) DrawTools(game, controls, mp, active != null);
         ImGui.EndDisabled();
         if (active != null && game.World.UnconfirmedHits > 0 && !compact)

@@ -48,8 +48,8 @@ public sealed class RoomOverlayTests
         Assert.That(remaining, Is.InRange(.01f, 15f));
         Assert.That(damage, Is.GreaterThanOrEqualTo(333));
         Assert.That(swordOrder, Has.Length.EqualTo(8));
-        Assert.That(swordOrder![0], Is.EqualTo(0));
-        Assert.That(axeOrder![0], Is.EqualTo(1));
+        Assert.That(swordOrder![0], Is.EqualTo((byte)PartyRole.OffTank));
+        Assert.That(axeOrder![0], Is.EqualTo((byte)PartyRole.MainTank));
         Assert.That(feed, Is.Not.Null);
         Assert.That(feed!.Count(s => s.StartsWith("27|") && s.Contains($"|{localId}||||FFAB|")), Is.EqualTo(1), string.Join("\n",feed!));
         Assert.That(feed!.Any(s => s.StartsWith("20|") && s.Contains($"|ABCD|test|{localId}||")), Is.True);

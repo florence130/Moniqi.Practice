@@ -266,7 +266,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     internal void Knockback(Vector3 source, uint knockbackRow, bool keepInPractice)
     {
-        if (Natives.Data.Knockback(knockbackRow) is { } row) Force(new ForcedMove.Knockback(source, row), keepInPractice);
+        if (Natives.Data.Knockback(knockbackRow) is { } row)
+            Force(new ForcedMove.Knockback(source, row) { KeepInPractice = keepInPractice });
     }
 
     // Replay: ActorControlSelf 0xE1 to the pushed player with no Knockback entry in the
@@ -274,10 +275,13 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // an EnemyAction's Push(distance, speed) effect (UMAD Vacuum Wave).
     // Sim: player - 0xE1; bot - ActorMove slide with flag 0x08; NPC - the NPC knockback packet.
     public void Push(float heading, float distance, float durationSeconds)
-        => Force(new ForcedMove.Push(heading, distance, durationSeconds));
+        => Push(heading, distance, durationSeconds, keepInPractice: false);
+
+    internal void Push(float heading, float distance, float durationSeconds, bool keepInPractice)
+        => Force(new ForcedMove.Push(heading, distance, durationSeconds) { KeepInPractice = keepInPractice });
 
     public void Push(Vector3 source, float distance, float durationSeconds, bool keepInPractice = false)
-        => Force(new ForcedMove.PushAway(source, distance, durationSeconds), keepInPractice);
+        => Force(new ForcedMove.PushAway(source, distance, durationSeconds) { KeepInPractice = keepInPractice });
 
     // Replay: ActorControl 0xF1 on the carried character, p1/p2 the quantized destination (UMAD P1
     // arrows); chained carries ~1s apart, each after the first following 0xE5 WarpEnd.
@@ -285,7 +289,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public void CarryTo(Vector3 destination, ushort? timeline = null) => Force(new ForcedMove.Carry(destination, timeline));
 
     internal void RewindTo(Vector3 destination, ushort timeline)
-        => Force(new ForcedMove.Carry(destination, timeline), keepInPractice: true);
+        => Force(new ForcedMove.Carry(destination, timeline) { KeepInPractice = true });
 
     // The local client receives the attract entry on the action; bots also need their simulated trajectory.
     internal void ApplyAttract(Vector3 destination, float speed) => Force(new ForcedMove.Attract(destination, speed));
@@ -302,7 +306,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal void MoveBySkill(Placement landing, uint action)
     {
         if (ForcedMove.Skill.Frames(action).Length > 0)
-            Force(new ForcedMove.Skill(landing, action), keepInPractice: true);
+            Force(new ForcedMove.Skill(landing, action) { KeepInPractice = true });
     }
 
     // Replay (UMAD P1 Confusion): the confused player's own movement, nothing that names the
@@ -317,9 +321,9 @@ public abstract class SimCharacter : ISimObject, IPositioned
             Motion.Force(new ForcedMove.Follow(target.IsAlive() ? target : null, speed));
     }
 
-    private void Force(ForcedMove move, bool keepInPractice = false)
+    private void Force(ForcedMove move)
     {
-        if (this.IsAlive() && (!PracticeProtected || keepInPractice || PlacesIntoMechanic(move))) Motion.Force(move);
+        if (this.IsAlive() && (!PracticeProtected || move.KeepInPractice || PlacesIntoMechanic(move))) Motion.Force(move);
     }
 
     // Practice protection (invincibility) still blocks pushes, which can throw a character off the
@@ -574,9 +578,16 @@ public abstract class SimCharacter : ISimObject, IPositioned
         // This confirms the synchronous HP write/readback, not a later EffectResult acknowledgement.
         if (this is SimEnemy { SpawnConfig.IsHostile: true } hostile && source is ISimPartyMember partySource && source.Proxy is { } partyProxy)
         {
-            hostile.ObservePartyDamage(context, world.Events.Elapsed, before, remaining);
+            // A party limit break cannot recur at the cadence of ordinary hits.
+            // Its HP discontinuity starts a fresh rate sample on the next hit.
+            var limitBreak = AnoMech.Core.UserActions.LimitBreakHandler.IsDamageLimitBreak(actionId);
+            if (!limitBreak)
+            {
+                hostile.ObservePartyDamage(context, world.Events.Elapsed, before, remaining);
+                world.SimEvents.Threat.Damage(world, hostile, source, taken);
+            }
             world.SimEvents.Meter.Add((int)partySource.Role, partyProxy.ClassJob, source is SimPlayer,
-                AnoMech.Core.UserActions.LimitBreakHandler.IsDamageLimitBreak(actionId),
+                limitBreak,
                 taken, world.Events.Elapsed, actionId, chara.EntityId);
         }
         SimEvents?.Raise(new DamageApplied(executionId, actionId, sourceIdentity, identity, before, remaining, taken, statuses, context));

@@ -103,8 +103,9 @@ public sealed partial class CombatJobModelBridge
     private void ClearGroundFields()
     {
         foreach (var p in groundPlacements.Values) p.Presentation?.Dispose();
-        lastBell = detonatingStar = null;
-        detonationOrigin = null;
+        lastBell = null;
+        pendingStarView = null;
+        ClearDetonation();
         foreach (var p in pendingGroundPlacements.Values.Where(p => p.Rule.Kind == "periodic")) RetireGroundField(p);
         pendingGroundPlacements.Clear();
         foreach (var p in groundPlacements.Values.ToArray()) RetirePlacement(p);

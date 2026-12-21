@@ -507,6 +507,9 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
         if (obj == null) return;
         if (PreserveNativeStatuses(obj))
         {
+            // A model-owned status packet replaces the inn's timed effects. A
+            // maximum-only update copies the current list and owns no effects.
+            if (maximum == null || vitalLease.Active) ZoneControl.Current?.EntryConsumables?.Project(obj->EntityId);
             StatusSlot[]? current = null;
             var index = 0;
             foreach (var s in obj->StatusManager.Status)

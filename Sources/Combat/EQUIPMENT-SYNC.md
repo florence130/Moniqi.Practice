@@ -2,6 +2,28 @@
 
 ## Equipped weapon attributes (2026-12-20 JST)
 
+### Entry follow-up (2026-12-21 JST)
+
+The live level-sync path now uses the validated `CombatEquipmentSlotReader` for Manderville
+main-hand and off-hand rows. It no longer relies on the legacy materia-ID switch, so selected
+attributes and item-level caps follow the same source as pre-entry profile capture. i615, i630,
+i645 and i665 Manderville weapons use the same slot and speed rules, while replica i1 rows remain
+outside the custom-weapon contract.
+
+If a Manderville allocation or active meal or medicine cannot be reconciled with the panel,
+local Dragonsong can start with the same job's reviewed i605 preset. The ready panel announces
+that selection. The adapter rechecks the original actor, job and equipped-item identity and
+uses the existing asynchronous practice-job preparation. The fallback never certifies an
+incomplete allocation as actual gear. Explicit actual-gear selection still requires full coverage.
+
+Pre-entry attribute capture accepts a reviewed food and medicine status when the current panel
+matches the observed equipment. The captured `Current` snapshot retains the real bonuses for
+diagnostics. Its DSR90 practice snapshot excludes those bonuses because the practice medicine
+clock owns the simulated tincture. The inn's original food and medicine rows are saved with their
+slot and remaining time, removed from practice-owned status packets, and restored after the inn
+reload with elapsed time applied. Free Company and squadron effects that do not alter combat
+attributes are retained in the status policy, including the CN city Sprint-duration effect.
+
 The reported `mainHand` failure was item **40950**, the i665 Reaper weapon 曼德维尔盈满扎戈斧镰. The installed CN `2026.11.25.0000.0000` `Item` row supplies 416 STR, 458 VIT, 132 physical damage and a 3,200 ms delay. Its zero meld slots do not describe the player's three choices. [REMOVED] `TryReadAttributes` previously rejected every entry in `MandervilleWeaponEnhance` and `ResistanceWeaponAdjust` before it could resolve those choices.
 
 The [equipped slot reader](../../Native/Runtime/AnoMech/Core/Native/Implementations/CombatEquipmentSlotReader.cs) reads each nonempty `InventoryItem.Materia` ID and its `MateriaGrades` index from the same copied item. The [typed inventory definition](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/InventoryItem.cs) and [XivGearExport](https://github.com/VioletStardustXIV/XivGearExport/blob/main/XivGearExport/XivGearSet.cs) provide independent references for the fields and their use. Installed `Materia.BaseParam` and `Materia.Value[grade]` supply the attribute and amount. Each observation retains the original socket, ID and grade for the second read and marks a weapon choice with `IsRelicStat`. The equipment identity already includes all five ID/grade pairs. A changed allocation on the same weapon invalidates the capture.
@@ -13,7 +35,7 @@ Only a complete, validated allocation contributes to `EquipmentSyncItem.BaseStat
 
 The [installed-sheet tests](../../Native/Runtime/tests/AnoMech.Tests/Core/Native/Implementations/CombatRelicEquipmentTests.cs) use synthetic inventory entries. They cover all 744 allocations across 62 Manderville and Phantom weapons and shields, a full allocation on each of the 36 Resistance items, a twelve-slot Reaper panel fixture, reallocation, invalid input, ordinary melds and slot caps. The i735 check covers the shared item calculator. It does not change the selected Lv.100 gear profile.
 
-On 2026-12-20 JST, the same 375 focused tests passed with zero skips on Blue (Dalamud 15.0.4.2) and Soil (15.0.4.3), including the earlier weapon allocation selection. Both builds' assembly references and the test copies of Dalamud and FFXIVClientStructs matched their respective [CN framework contracts](../../Native/Runtime/AnoMech/Cn/cn-client-build.json). With a separate output root, disable MSBuild candidate assembly lookup (`-p:AssemblySearchPath_UseCandidateAssemblyFiles=false`) to prevent existing local `bin` files from taking precedence over the selected framework. No plugin was installed. Live equipped-item capture and native duty sync still require separate observations.
+On 2026-12-20 JST, the same 375 focused tests passed with zero skips on Blue (Dalamud 15.0.4.2) and Soil (15.0.4.3), including all 11 weapon allocation cases. Both builds' assembly references and the test copies of Dalamud and FFXIVClientStructs matched their respective [CN framework contracts](../../Native/Runtime/AnoMech/Cn/cn-client-build.json). With a separate output root, disable MSBuild candidate assembly lookup (`-p:AssemblySearchPath_UseCandidateAssemblyFiles=false`) to prevent existing local `bin` files from taking precedence over the selected framework. No plugin was installed. Live equipped-item capture and native duty sync still require separate observations.
 
 ## DSR rule and current implementation gap
 

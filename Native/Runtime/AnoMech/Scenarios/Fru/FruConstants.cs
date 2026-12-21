@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Scenarios.Fru;
@@ -8,6 +9,11 @@ namespace AnoMech.Scenarios.Fru;
 public static class FruConstants
 {
     public const byte Level = 100;
+
+    private static readonly string[] SeatNames = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
+    internal static string SeatName(PartyRole role) => SeatNames[(int)role];
+    private static readonly string[] Compass = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
+    internal static string OctantName(int octant) => Compass[octant & 7];
 
     public static IReadOnlyList<Waymark> InnerCircleWaymarks =>
     [
@@ -58,8 +64,12 @@ public static class FruConstants
     public static class MapEffect
     {
         public const byte MirrorFirstSlot = 1;
-        public const uint MirrorShow = 0x00020001;
-        public const uint MirrorHide = 0x00080004;
+        // n4gw mirror SGBs use df/df_a for blue and hnon/hnon_a for red.
+        // Both settle on off (bit 2), via dfoff_a (bit 3) or hnoff_a (bit 10).
+        public const uint BlueMirrorShow = 0x00020001;
+        public const uint BlueMirrorHide = 0x00080004;
+        public const uint RedMirrorShow = 0x02000100;
+        public const uint RedMirrorHide = 0x04000004;
 
         public const byte P2Platform = 23;
         public const uint P2PlatformReveal = 0x00020001;

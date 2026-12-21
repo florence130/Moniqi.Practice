@@ -305,11 +305,13 @@ public sealed class FruP2LightRampantScenario : IScenario
 
     private void HouseOfLight()
     {
-        var i = 0;
-        foreach (var target in world.Party.ActiveMembers().ToList())
+        var living = world.Party.ActiveMembers().ToArray();
+        if (living.Length == 0) return;
+        for (int i = 0; i < helpers.Length; i++)
         {
+            var target = i < living.Length ? living[i] : living[world.Rng.Next(living.Length)];
             helpers[i]?.SetPosition(new Placement(Vector3.Zero, 0f).Face(target.Position));
-            helpers[i++]?.Cast(Actions.HouseOfLight);
+            helpers[i]?.Cast(Actions.HouseOfLight);
         }
     }
 

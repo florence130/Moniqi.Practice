@@ -824,9 +824,11 @@ public sealed partial class FruPartyCombatTests
         Assert.That(FruPartyCombat.AcceptsAlternateRecording(input, 42), Is.True);
         Assert.That(FruPartyCombat.AcceptsAlternateRecording(input with { Action = 7527 }, 42), Is.False);
         var hits = new List<uint>();
-        bool earlyDamage = false;
+        bool earlyDamage = false, healedAfterFog = false;
         driver.ObserveSettlement = hit =>
         {
+            if (hit.ActionId == 16534 && hit.TargetEntityId == player.EntityId && hit.HealthAfter > hit.HealthBefore &&
+                game.Events.Elapsed is > 66 and < 72) healedAfterFog = true;
             if (scenario.PartyPreparation && hit.SourceEntityId == player.EntityId && hit.HealthBefore > hit.HealthAfter) earlyDamage = true;
             if (hit.SourceEntityId == player.EntityId && hit.HealthBefore > hit.HealthAfter &&
                 scenario.DamageTargets.Any(boss => boss.EntityId == hit.TargetEntityId)) hits.Add(hit.ActionId);
@@ -842,6 +844,7 @@ public sealed partial class FruPartyCombatTests
             Assert.That(hits.FirstOrDefault(id => id != 7), Is.EqualTo(34688u), "The countdown Rainbow Drip must land on the original after pull");
             Assert.That(hits.Count(id => id == 34688u), Is.GreaterThanOrEqualTo(2), "The second Rainbow Drip requires five earned Hyperphantasia spends. Hits: " + string.Join(",", hits));
             Assert.That(hits, Does.Contain(34681u), "Star Prism requires an accepted Starry Muse");
+            Assert.That(healedAfterFog, Is.True, "The returning D4 must be in range of Rapture before the image's spread.");
             Assert.That(hits, Does.Contain(34652u), "Water in Blue requires both earlier colours. Hits: " + string.Join(",", hits) + "\n" +
                 string.Join("\n", ((TraceLog)(object)Plugin.Log).Lines.Where(l => l.Contains("[FruParty]") || l.Contains("Kill:") || l.Contains("Fail:")).TakeLast(28)));
         }
@@ -1785,7 +1788,7 @@ public sealed partial class FruPartyCombatTests
         float start = FruTestPull.FinishCountdown(fake, game, scenario);
         var player = game.World.Party.Player!;
         Assert.That(player.Role, Is.EqualTo(PartyRole.MeleeDpsB));
-        player.SetPosition(new System.Numerics.Vector3(-2, 0, 0));
+        player.SetPosition(new System.Numerics.Vector3(0, 0, 2));
         var heals = new List<string>();
         float? rescuedAt = null;
         FruPartyCombat.Of(game)!.ObserveSettlement = hit =>
@@ -1797,15 +1800,18 @@ public sealed partial class FruPartyCombatTests
             }
         };
         var health = new List<string>();
-        while (game.Events.Elapsed - start < 48)
+        while (game.Events.Elapsed - start < (changeRayBait ? 61.9f : 48f))
         {
             float t = game.Events.Elapsed - start;
             if (t >= 20)
             {
                 float leaveFirstBait = takeFirstStorm ? 35.2f : 32.4f;
-                float z = t < leaveFirstBait && takeFirstStorm ? 2.1f :
-                    t < leaveFirstBait || t >= 35.7f && t < 39.6f ? 3.6f : -3.6f;
-                player.SetPosition(changeRayBait && t >= 42f ? System.Numerics.Vector3.Zero : new(-16, 0, z));
+                // D2 baits the southern light. Leave each ray pool after it snapshots.
+                float x = t < leaveFirstBait && takeFirstStorm ? -2.1f :
+                    t < leaveFirstBait || t >= 35.7f && t < 39.6f ? -3.6f : 3.6f;
+                player.SetPosition(changeRayBait && t >= 42f ? System.Numerics.Vector3.Zero :
+                    t >= 46.8f ? new(0, 0, 10) : t >= 44.7f ? new(-4, 0, 15) :
+                    t >= 42.65f ? new(0, 0, 18.8f) : new(x, 0, 16));
             }
             uint before = player.Health;
             fake.Frame(.04f, game.Tick);
@@ -1817,6 +1823,14 @@ public sealed partial class FruPartyCombatTests
         TestContext.Out.WriteLine(evidence);
         Assert.That(hits.Count(line => line.Contains("Hiemal Storm")), Is.EqualTo(takeFirstStorm ? 1 : 0), evidence);
         Assert.That(hits.Count(line => line.Contains("Hiemal Ray")), Is.EqualTo(changeRayBait ? 0 : 3), evidence);
+        if (changeRayBait)
+        {
+            var receiver = game.World.Party.Get(PartyRole.RegenHealer)!;
+            Assert.That(log.Lines.Count(line => line.Contains("[EnemyAction] Resolve: Hiemal Ray") &&
+                line.Contains("target(s): RegenHealer")), Is.EqualTo(3));
+            Assert.That(receiver.IsAlive() && !receiver.HasStatus(2951), Is.True,
+                "A transferred ray takes priority over the old ice return until the pools are clear.");
+        }
         if (takeFirstStorm) Assert.That(rescuedAt, Is.InRange(38.66f, 42.39f), evidence);
         else Assert.That(rescuedAt, Is.Null, evidence);
         Assert.That(player.IsAlive(), Is.True, evidence);

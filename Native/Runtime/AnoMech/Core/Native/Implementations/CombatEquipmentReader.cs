@@ -77,6 +77,11 @@ public sealed unsafe class CombatEquipmentReader
     public bool TryReadAttributes(out CombatEquipmentObservation? result,out string reason,int targetItemLevel=605)
         => ReadCore(out result,out reason,targetItemLevel,true);
 
+    internal static CombatEquipmentSlotReader InstalledSlots() => new(Plugin.DataManager.GetExcelSheet<Item>(),
+        Plugin.DataManager.GetExcelSheet<ItemLevel>(), Plugin.DataManager.GetExcelSheet<BaseParam>(),
+        Plugin.DataManager.GetExcelSheet<Materia>(), Plugin.DataManager.GetExcelSheet<MandervilleWeaponEnhance>(),
+        Plugin.DataManager.GetExcelSheet<ResistanceWeaponAdjust>());
+
     private bool ReadCore(out CombatEquipmentObservation? result,out string reason,int targetItemLevel,bool attributeContract)
     {
         result = null; reason = "";
@@ -95,9 +100,7 @@ public sealed unsafe class CombatEquipmentReader
                 errors.Add(attributeContract?"Attribute capture requires an unchanged actual unsynced90/100 character":"Only unchanged unsynced level90 equipment delta is supported");
             var levels = Plugin.DataManager.GetExcelSheet<ItemLevel>();
             if (!levels.TryGetRow((uint)targetItemLevel,out var target)) { reason="Missing target ItemLevel"; return false; }
-            var reader = new CombatEquipmentSlotReader(Plugin.DataManager.GetExcelSheet<Item>(), levels,
-                Plugin.DataManager.GetExcelSheet<BaseParam>(), Plugin.DataManager.GetExcelSheet<Materia>(),
-                Plugin.DataManager.GetExcelSheet<MandervilleWeaponEnhance>(), Plugin.DataManager.GetExcelSheet<ResistanceWeaponAdjust>());
+            var reader = InstalledSlots();
             foreach (var slot in Slots)
             {
                 var observed = reader.Read(slot, inventory->Items[slot.Index], stats.ClassJobId, target, attributeContract, errors);

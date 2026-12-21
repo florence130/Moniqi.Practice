@@ -98,7 +98,8 @@ public sealed partial class ClientCombatRuntime
         if(liveJobModels.TryGetValue(source,out var retained))return retained;
         if(CurrentNpcPartyPreset(preset) is not { } composed)return null;
         preset=composed;
-        liveJobEngine??=new();liveJobData??=CombatJobNativeData.LoadEmbedded();
+        liveJobEngine ??= Plugin.PracticeEngines?.Take() ?? new();
+        liveJobData ??= CombatJobNativeData.LoadEmbedded();
         var modelEngine = liveJobEngine;
         var id = "npc-" + token!.InstanceId.ToString("N");
         var actor = "npc:" + source.Role;
@@ -140,10 +141,14 @@ public sealed partial class ClientCombatRuntime
             throw;
         }
     }
-    internal bool BuildModelPlan(SimPartyNpc source,SimCharacter target,CombatJobModelBridge model,CombatJobModelAction action,bool healing,out DsrNpcCastPlan? plan,Vector3? groundPosition=null,bool reservedP1Support=false,bool observedGroupRecovery=false)
+    internal bool BuildModelPlan(SimPartyNpc source,SimCharacter target,CombatJobModelBridge model,CombatJobModelAction action,bool healing,out DsrNpcCastPlan? plan,Vector3? groundPosition=null,bool reservedP1Support=false,bool observedGroupRecovery=false,bool rescueDeficit=false)
     {
         plan = null;
         if (activeModelPlans.Contains(source)) return false;
+        if (!rescueDeficit && healing && NpcHealingPolicy.BasicCure(action.ActionId) && DragonsongFight &&
+            !NpcHealingPolicy.NeedsCure(target.Health, target.MaxHealth, modelPlans.Values.Any(other =>
+                other.Target == target && other.Source != source && activeModelPlans.Contains(other.Source) &&
+                other.Source.IsAlive() && NpcHealingPolicy.BasicCure(other.Action.ActionId)))) return false;
         var metadata = source.ClassJob == 35 && action.ActionId is >= 45960 and <= 45962
             ? model.NativeMetadata(action.ActionId) : NpcModelActionMetadata(source, action.ActionId);
         if (metadata == null) return false;
@@ -314,7 +319,8 @@ public sealed partial class ClientCombatRuntime
             .FirstOrDefault(e => e.EntityId == id && e.IsActive && e.Targetable && !e.Dead && e.SpawnConfig.IsHostile);
         var target = enemy != null && transport != null && transport.TryBind(enemy, out var token) ? token : null;
         model.SetAutoTarget(target);
-        model.Advance(elapsed, target != null, remotePlayerAutoInput: true);
+        model.Advance(elapsed, target != null, remotePlayerAutoInput: true,
+            partyEngaged: actor.IsAlive() && DragonsongPartyEngaged);
     }
 
     // The bots saw their GCD come back only at the next shared advance, then waited for the next 0.1s poll: every GCD
@@ -821,6 +827,9 @@ public sealed partial class ClientCombatRuntime
             !CombatDragonsong90ActionPolicy.SourceCanAct(model))return false;
         if (AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.OpeningPrecast == true) return false;
         if(IsP1Preparing)return TryPrepareP1Preparation(source,model,out support);
+        if (preset.Profile.Level == 90 && CombatHealerJobs.Find(source.ClassJob) != null &&
+            Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { SourceOwnsActions: true } recoveryFight &&
+            TryPreparePartyRecovery(source, model, recoveryFight, out support)) return true;
         if (preset.Profile.Level == 90 && source.ClassJob is 25 or 42 && Scenarios.Dragonsong.DragonsongPartyCombat.Target(game.World) == null)
         {
             if (source.ClassJob == 25 && model.DsrLeyLinesProfile != CombatDsrLeyLinesRules.Profile90)
@@ -1043,7 +1052,7 @@ public sealed partial class ClientCombatRuntime
             { support = ModelSupport(tankRecovery!); return true; }
             if (openingTank.Health + (long)openingTank.ConfirmedShieldHp < openingTank.MaxHealth * .75 &&
                 TryPrepareDirectHealerRecovery(source, model, openingTank, out support)) return true;
-            // Time the heal's application between the first two Mights, even if the tank is still healthy.
+            // Time an outstanding deficit between Mights. Basic cures still require missing HP.
             if (openingTime < 15.8f && source.MoveDestination == null &&
                 NpcModelActionMetadata(source, 135) is { CanTargetParty: true } cureRow &&
                 Vector3.Distance(source.Position, openingTank.Position) <= cureRow.EffectiveRange + source.HitboxRadius + openingTank.HitboxRadius &&
@@ -1060,8 +1069,7 @@ public sealed partial class ClientCombatRuntime
             game.World.Party.Get(thordan.MightTank) is { MaxHealth: > 0 } mightTank && mightTank.IsAlive() &&
             mightTank.Health + (long)mightTank.ConfirmedShieldHp < mightTank.MaxHealth * .75 &&
             TryPrepareDirectHealerRecovery(source, model, mightTank, out support)) return true;
-        // The same WAR takes all three Mights, 1.65s apart. A direct heal started between
-        // the Heel and the first Might can land between swings even when WAR starts at full HP.
+        // The same WAR takes all three Mights, 1.65s apart. Recheck HP before each cure.
         if (source.ClassJob is 24 or 28 && preset.Profile.Level == 90 &&
             Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true,
                 HeelMightHolder: Core.Game.Party.PartyRole.MainTank } heel && heel.LogTime(game.World) is >= 155f and < 162f and var heelClock &&

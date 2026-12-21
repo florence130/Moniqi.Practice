@@ -6,8 +6,8 @@ namespace AnoMech.Scenarios.Fru.P5ParadiseRegained;
 
 // Three two-person towers 3.5s apart, the first two resolving with a wing: a cleave on the boss's
 // target and a buster on the nearest (dark) or farthest (light) player. Polarizing Strikes
-// follows on the same clock: four rounds of a light and a dark line stack, one on each of the
-// two players nearest Pandora, split by which of them stands further to each side.
+// follows on the same clock: four rounds of a light and a dark line stack aimed at one player
+// on either side. The nearest player hit by each line receives that colour's resistance down.
 public sealed class FruP5ParadiseRegainedState
 {
     public const float TowerRadius = 3f;

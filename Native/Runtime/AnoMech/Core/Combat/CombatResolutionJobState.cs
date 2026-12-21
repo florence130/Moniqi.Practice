@@ -36,6 +36,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
     private static bool SupportsUntimed(string job, JsonElement resource, CombatJobNativeData data)
         => job switch
         {
+            "PLD" or "WAR" or "DRK" or "GNB" => data.Status(job, resource.GetProperty("key").GetString()!) is 79 or 91 or 743 or 1833,
             "SMN" => data.ProjectSummonerFavors && resource.TryGetProperty("grant", out var origin) &&
                 origin.ValueKind == JsonValueKind.Object && origin.GetProperty("sequence").ValueKind == JsonValueKind.String &&
                 (resource.GetProperty("key").GetString(), CombatJobNativeData.GrantActionId(origin)) is
@@ -78,7 +79,8 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             // Fuka is present for forty seconds with a zero status parameter. Its resource value
             // is one while active, but that value is not a stack on the character.
             bool fuka = job == "SAM" && key == "FUKA" && status == 1299;
-            ushort stacks = parameter ?? (fuka ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue));
+            ushort stacks = parameter ?? (fuka || untimed && status is 79 or 91 or 743 or 1833
+                ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue));
             var expires=untimed?double.MaxValue:now+remaining;
             // A new application can replace a dispelled status even while its old source timer is running.
             if (grant != null && modelStatuses.TryGetValue(identity, out var old) && old.Grant != grant && !old.Status.IsActive)

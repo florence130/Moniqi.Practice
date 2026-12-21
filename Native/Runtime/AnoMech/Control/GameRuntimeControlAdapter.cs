@@ -56,6 +56,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         this.stopRoom = stopRoom;
         this.game = game; this.duties = duties; this.calibration = calibration; this.combat = combat;
         practiceJob = new(() => WorldReady() && game.ActiveScenario == null && (game.Mode == SessionMode.Local || PreparingRoomJob()));
+        game.RunRetired += RetireTrainingEquipment;
         if (startRoom != null) Plugin.Multiplayer.PrepareCombatJob = PrepareRoomJob;
     }
 
@@ -200,7 +201,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         if (command.action is "createRoom" or "joinRoom" or "leaveRoom")
         {
             var mp = Plugin.Multiplayer;
-            if (!CanManageRooms || mp.InSession != (command.action == "leaveRoom"))
+            if (mp == null || !CanManageRooms || mp.InSession != (command.action == "leaveRoom"))
                 throw new InvalidOperationException("房间状态已变化。请在旅馆创建或加入房间。");
             if (command.action == "leaveRoom")
             {
@@ -215,6 +216,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             {
                 if (mp.CreateRoom(options?.address, options?.port ?? 0, options?.portMapping) is { } error) throw new InvalidOperationException(error);
             }
+            else if (RoomInvite.TryRelayCode(options?.invite, out var code)) mp.JoinRelayRoom(code);
             else if (RoomInvite.TryParse(options?.invite ?? "", out var invite)) mp.JoinRoom(invite!);
             else throw new InvalidOperationException(PracticeFault.Invite.Message);
             callback(new(true, "房间连接请求已提交。"));
@@ -327,6 +329,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 {
                     if (combat == null || practiceJob.Active && practiceJob.ConfirmedProfile == null && practiceJob.ConfirmedMnk100 == null)
                         throw new InvalidOperationException("木人战斗配置尚未就绪，请重新选择练习职业。");
+                    if (PrepareTrainingEquipment(command, duty.CurrentPhaseId, entryId, callback)) return;
                     if (!practiceJob.Active && !Scenarios.Training.Training100Scenario.Supports((uint)practiceJob.EffectiveJob, practiceJob.EffectiveLevel))
                         throw new InvalidOperationException("请使用已支持的 100 级战斗职业，或在准备阶段选择 90 级练习配装。");
                 }
@@ -338,6 +341,22 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     {
                         if (game.ActiveScenario != null || !PracticeJobInputIdle())
                             throw new InvalidOperationException("Re-enter Dragonsong in ready state before initializing player damage.");
+                        if (!combat.HasActualDsrCapture && combat.EntryPreset is { } preset)
+                        {
+                            var actor = Natives.BattleCharas.LocalPlayer;
+                            if (!preset.Matches(actor.EntityId, actor.ClassJob, CombatEquipmentReader.ReadIdentity()))
+                                throw new InvalidOperationException("进场后职业或装备已变化，请重新进入场地。");
+                            Begin(new() { action = "setPracticeJob", dutyId = command.dutyId,
+                                playerJob = (int)preset.Job, playerLevel = 90 }, prepared =>
+                            {
+                                if (!prepared.Succeeded) { callback(prepared); return; }
+                                if (practiceJob.ConfirmedProfile?.JobId != preset.Job)
+                                { callback(new(false, "无法确认当前职业的 90 级练习配装。")); return; }
+                                try { Begin(command, callback); }
+                                catch (InvalidOperationException error) { callback(new(false, error.Message)); }
+                            });
+                            return;
+                        }
                         (Core.Native.Interfaces.Natives.UserActions as Core.UserActions.UserActions)?.CancelPendingForPracticeJob();
                         practiceJob.ApplyActualDsr(combat.ActualDsrCapture, combat.ConfiguredAttributeParty);
                         Revision++;
@@ -379,6 +398,12 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     throw new InvalidOperationException("当前没有正在进行的本地练习。");
                 Await(callback, () => WorldReady() && game.ActiveScenario == null && game.Opening == null,
                     done => { game.Reset(); done(new(true, "已结束当前轮次并返回场地准备状态。")); }, timeoutSeconds: 10);
+                break;
+            case "setRetrySeed":
+                if (duty?.OwnsCurrentSession != true || !game.SetRetrySeed(command.seed))
+                    throw new InvalidOperationException("当前没有可更改种子的本地练习。");
+                Revision++;
+                callback(new(true, command.seed == 0 ? "下次重试将随机点名。" : $"下次重试已固定种子 {command.seed}。"));
                 break;
             case "setPracticeOptions":
                 if (command.practiceOptions is not { } opts)
@@ -714,6 +739,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         var capabilities = new List<string> { "command.leave", "command.setInvincible", "command.setCasterMobileCast", "command.setPracticeOptions", "command.setSpeed" };
         if (completed == null && WorldReady() && game.Mode == SessionMode.Local && (game.ActiveScenario != null || game.Opening != null)) capabilities.Add("command.reset");
         if (WorldReady() && game.Mode == SessionMode.Local) capabilities.Add("command.setTeaching");
+        if (completed == null && game.CanSetRetrySeed) capabilities.Add("command.setRetrySeed");
         if (WorldReady() && game.Mode == SessionMode.Local && Plugin.Presentation != null) capabilities.Add("command.setPresentation");
         if (Plugin.Multiplayer?.InSession != true &&
             (combat?.PlayerAiEnabled == true || completed == null && WorldReady() && combat?.CanEnablePlayerAi == true))
@@ -778,6 +804,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             capabilities.Add(ControlContract.RoomAliasFeature);
             capabilities.Add(ControlContract.RoomPortMappingFeature);
             capabilities.Add(ControlContract.RoomIPv6Feature);
+            capabilities.Add(ControlContract.RoomRelayFeature);
             if (mp.InSession)
             {
                 capabilities.Add("command.leaveRoom");
@@ -823,7 +850,10 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 selectedScenario = ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex)?.Id,
                 selectedDuty = ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex)?.Title, roomPhase = mp.Session.RoomPhase,
                 startFailure = mp.StartCheckFailureReason,
-                detail = mp.ConnectionError ?? mp.SessionEndReason ?? mp.StartCheckFailureReason ?? mp.StartWaitingOn ?? mp.RunEndReason ?? "", host = mp.InSession && mp.IsHost,
+                detail = mp.ConnectionError ?? mp.SessionEndReason ??
+                    (mp.InSession && !mp.IsHost && mp.Session.Names.ContainsKey(mp.Session.HostId) && mp.IsVersionMismatched(mp.Session.HostId)
+                        ? "与房主的插件构建不匹配。请全队用同一份安装包更新并重启游戏。"
+                        : mp.StartCheckFailureReason ?? mp.StartWaitingOn ?? mp.RunEndReason ?? ""), host = mp.InSession && mp.IsHost,
                 invite = mp.FullInvite ?? "", address = mp.SuggestedAddress, port = Plugin.Config.EmbeddedRelayPort,
                 mappingDetail = mp.RoomMappingDetail,
                 lobbyLocked = mp.InSession && mp.LobbyLocked, roster = roster,
@@ -855,7 +885,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 openOnInn = Plugin.Config?.OpenSimMenuOnInn ?? true,
                 eventLogging = Plugin.Config?.EnableEventLogging ?? false,
                 edenFullPractice = (Plugin.Config?.EnableEdenDevelopmentPractice ?? false) || Environment.GetEnvironmentVariable("MONIQI_FRU_DEVELOPMENT") == "1",
-                lastSeed = game.LastRun?.ActiveSeed ?? 0,
+                lastSeed = game.Opening?.Parameters.Seed ?? game.LastRun?.ActiveSeed ?? 0,
             },
             partySetup = capabilities.Contains("command.setPartySetup") ? NpcControlService.For(game).PartySetup() : null,
             dancePartnerSeat = NpcControlService.For(game).ConfiguredDancePartner,

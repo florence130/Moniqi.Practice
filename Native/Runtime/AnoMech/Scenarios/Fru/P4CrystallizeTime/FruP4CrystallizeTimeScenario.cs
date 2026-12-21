@@ -62,8 +62,8 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
     private readonly SimEnemy?[] tidalHelpers = new SimEnemy?[8];
     private readonly List<SimTether> speedTethers = [];
     private readonly Dictionary<PartyRole, (float DroppedAt, SimEventObject? Visual)> puddles = new();
-    private readonly List<ActionActorSnapshot> returnCarriers = [];
-    private readonly Dictionary<ActionActorSnapshot, Vector3> returns = new();
+    private FruSpellInWaiting carriers = null!;
+    private readonly Dictionary<PartyRole, Vector3> returns = new();
     private bool fragmentBroken;
 
     private readonly List<SimEventObject> blockVisuals = [];
@@ -91,7 +91,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         Array.Fill(dragonReadyAt, DragonsMoveAt + DragonHitCooldown);
         speedTethers.Clear();
         puddles.Clear();
-        returnCarriers.Clear();
+        carriers = new(world.Party);
         returns.Clear();
         ai = selectedAi is { } idx && idx < AiStrats.Count ? (FruP4CrystallizeTimeAi)AiStrats[idx] : null;
         ai?.Run(state, world, sharedActors);
@@ -287,7 +287,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
     {
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (world.Party.Get(role) is not { } member || ActionActorSnapshot.Capture(member) is not { } carrier) continue;
+            if (carriers.Mark(role) is not { } member) continue;
             var debuff = state.Debuff(role);
             var cleanseBy = debuff == CrystallizeDebuff.RedIce ? RedIceCleanseBy : CleanseBy;
             member.AddStatus(IsRed(debuff) ? StatusId.Wyrmclaw : StatusId.Wyrmfang, cleanseBy - DebuffsAt);
@@ -303,10 +303,9 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
             member.AddStatus(StatusId.CrystallizeReturnWaiting, ReturnSavedAt - DebuffsAt);
             // Status 2459 drives the actor clock through StatusLoopVFX 251 / VFX 1001.
             member.AddStatus(StatusId.RelativityClock, ReturnSavedAt - DebuffsAt);
-            returnCarriers.Add(carrier);
         }
         foreach (var role in state.Quietus)
-            world.Party.Get(role)?.AddStatus(StatusId.QuietusWaiting, 42.9f - DebuffsAt);
+            carriers.Current(role)?.AddStatus(StatusId.QuietusWaiting, 42.9f - DebuffsAt);
     }
 
     // The hourglass itself is scenery in its MapEffect slot; the BNpc only casts and holds tethers.
@@ -376,7 +375,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         var helper = firstHelper;
         foreach (var role in state.Holders(debuff))
         {
-            if (world.Party.Get(role) is not { } holder || !holder.IsAlive()) continue;
+            if (carriers.Current(role) is not { } holder) continue;
             helpers[helper++]?.Cast(action, holder);
         }
     }
@@ -447,7 +446,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         var helper = 0;
         foreach (var role in state.Quietus)
         {
-            if (world.Party.Get(role) is not { } carrier) continue;
+            if (carriers.Current(role) is not { } carrier) continue;
             helpers[helper]?.SetPosition(carrier.Position);
             helpers[helper++]?.Cast(Actions.Quietus);
         }
@@ -455,11 +454,10 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
 
     private void SaveReturns()
     {
-        foreach (var carrier in returnCarriers)
+        foreach (var role in Enum.GetValues<PartyRole>())
         {
-            if (!IsReturnCarrier(carrier)) continue;
-            var member = carrier.Actor;
-            returns[carrier] = member.Position;
+            if (carriers.Current(role) is not { } member) continue;
+            returns[role] = member.Position;
             member.AddStatus(StatusId.Return, StunAt - ReturnSavedAt);
             world.PlaceGroundVfx(VfxId.ReturnMarker, member.Position);
         }
@@ -474,14 +472,10 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         world.Events.Add(0.7f, () => boss.SetPosition(landing));
     }
 
-    private bool IsReturnCarrier(ActionActorSnapshot carrier) => carrier.IsCurrent
-        && carrier.Actor is ISimPartyMember seat && world.Party.Get(seat.Role) == carrier.Actor;
-
     private void Rewind()
     {
-        foreach (var (carrier, position) in returns)
-            if (IsReturnCarrier(carrier))
-                carrier.Actor.RewindTo(position, TimelineId.Rewind);
+        foreach (var (role, position) in returns)
+            carriers.Current(role)?.RewindTo(position, TimelineId.Rewind);
     }
 
     private void AkhMorn()

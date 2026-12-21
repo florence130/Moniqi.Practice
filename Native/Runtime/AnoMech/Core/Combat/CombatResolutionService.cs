@@ -288,7 +288,9 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
             applied = plan.Kind == CombatEffectKind.Damage ? admission!=null?CombatDamageAdmission.Apply(transport,admission,plan.Amount,request.ExecutionId):
                 plan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):transport.ApplyDamage(request.Source, target.Token, plan.Amount, request.ActionId, request.ExecutionId) : transport.ApplyHealing(target.Token, plan.Amount);
             if (!transport.TryRead(target.Token, out var updated, out reason) || updated == null) return Finish(Result("partial", "Response emitted but post-apply actor ownership was lost: " + reason, true, sequence, applied));
-            var expectedDelta = plan.Kind == CombatEffectKind.Damage ? target.PracticeProtected ? 0 : plan.DeathProtection?.AppliedDamage??Math.Min(plan.Amount, target.Health) : Math.Min(plan.Amount, target.MaxHealth - target.Health);
+            var expectedDelta = plan.Kind == CombatEffectKind.Damage
+                ? target.PracticeProtected ? 0 : plan.DeathProtection?.AppliedDamage ?? target.BoundedDamage(plan.Amount)
+                : Math.Min(plan.Amount, target.MaxHealth - target.Health);
             var expectedHealth = plan.Kind == CombatEffectKind.Damage ? target.Health - expectedDelta : target.Health + expectedDelta;
             if (applied != expectedDelta || updated.Health != expectedHealth) return Finish(Result("partial", "Response emitted but HP application did not match the planned bounded delta.", true, sequence, applied, updated.Health));
             transport.Confirm(target.Token, sequence, 0, updated.Health);

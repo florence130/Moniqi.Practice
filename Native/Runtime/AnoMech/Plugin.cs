@@ -27,6 +27,7 @@ namespace AnoMech;
 
 public sealed class Plugin : IDalamudPlugin
 {
+    internal static EmbeddedJobEngine.Preparation? PracticeEngines { get; private set; }
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
@@ -147,9 +148,17 @@ public sealed class Plugin : IDalamudPlugin
             }
             catch (Exception error)
             {
-                runtimeControl!.RecordFault(PracticeFault.Initialize, error);
-                practiceUnavailable = PracticeFault.Initialize.WithDetail(CnClientRelease.DescribeCompatibilityFailure(error.Message));
-                Log.Warning($"[Moniqi] {PracticeFault.Initialize.Summary} {error}");
+                var fault = CnBuildBinding.FailureOf(error) switch
+                {
+                    CnBuildBinding.Mismatch.Game => PracticeFault.GameBuild,
+                    CnBuildBinding.Mismatch.Framework => PracticeFault.FrameworkBuild,
+                    CnBuildBinding.Mismatch.Structs => PracticeFault.StructsBuild,
+                    CnBuildBinding.Mismatch.Plugin => PracticeFault.PluginTarget,
+                    _ => PracticeFault.Initialize,
+                };
+                runtimeControl!.RecordFault(fault, error);
+                practiceUnavailable = fault.WithDetail(CnClientRelease.DescribeCompatibilityFailure(error.Message));
+                Log.Warning($"[Moniqi] {fault.Summary} {error}");
                 try { StopPracticeRuntime(); }
                 finally { runtimeControl!.ReportCompatibilityFailure(practiceUnavailable); }
             }
@@ -165,7 +174,10 @@ public sealed class Plugin : IDalamudPlugin
         if (Config.EnableEventLogging) LogManager.Open();
 
         GameNatives.Install();
-        Game = new Game { ManualPulls = true };
+        PracticeEngines = new();
+        _ = PracticeEngines.Start();
+        Game = new Game { ManualPulls = true, PreparingCombatEngine = () => PracticeEngines?.Preparing == true };
+        Game.OpeningPrepared += () => PracticeEngines?.Start();
         Game.OpeningPrepared += ShowPracticeControls;
         Game.InstanceEntered += (_, _) => ShowPracticeControls();
         Game.ResetRequested += Core.Game.PullCountdown.Stop;
@@ -201,13 +213,10 @@ public sealed class Plugin : IDalamudPlugin
         PacketDispatcherPointers.Initialize();
         ResolvedStringPointers.Initialize();
 
-        var controlledDuties = new DutyRegistry();
+        var controlledDuties = DutyRegistry.Local(Game);
         combatRuntime = new ClientCombatRuntime(Game);
         Multiplayer.AssistedDragonsongInput = combatRuntime.ActForAssistedSeat;
         calibrationControl = new CombatCalibrationControl(PluginInterface.GetPluginConfigDirectory());
-        controlledDuties.Register(new AnoMech.Scenarios.Dragonsong.DragonsongControlDuty(Game));
-        controlledDuties.Register(new AnoMech.Scenarios.Fru.FruControlDuty(Game));
-        controlledDuties.Register(new AnoMech.Scenarios.Training.TrainingControlDuty(Game));
         DiagnosticLog.Info("[Plugin] constructed OK -- all hooks and pointers initialized.");
         Framework.Update += OnFrameworkUpdate;
         Controls = new GameRuntimeControlAdapter(Game, controlledDuties, calibrationControl, combatRuntime, MainWindow.StartDesktopScenario, Runs.Reset);
@@ -258,6 +267,8 @@ public sealed class Plugin : IDalamudPlugin
             Presentation = null;
             calibrationControl?.Dispose();
             combatRuntime?.Dispose();
+            PracticeEngines?.Dispose();
+            PracticeEngines = null;
             TimelineDebug.Shutdown();
             Multiplayer?.Dispose();
             Game?.Dispose();

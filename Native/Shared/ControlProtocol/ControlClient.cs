@@ -145,6 +145,10 @@ namespace Moniqi.Control.Transport
                 if (command == null || !view.Can(command.action) || (command.action == "setPracticeJob" && !view.CanPracticeJob(command.playerJob,command.playerLevel)) || (command.action == "setNpc" && (command.npc == null || !view.CanNpc(command.npc.operation)))) return null;
                 if (command.roomOptions?.portMapping != null && (command.action != "createRoom" ||
                     !view.Snapshot.capabilities.Contains(ControlContract.RoomPortMappingFeature))) return null;
+                var relayHost = command.action == "createRoom" && command.roomOptions?.address == RoomOptions.BuiltInRelay;
+                var relayGuest = command.action == "joinRoom" && command.roomOptions?.invite?.Trim().Length == 6;
+                if ((relayHost || relayGuest) && (command.roomOptions.portMapping != null || command.roomOptions.port != 0 ||
+                    !view.Snapshot.capabilities.Contains(ControlContract.RoomRelayFeature))) return null;
                 var ipv6Host = command.action == "createRoom" && command.roomOptions?.address?.Contains(":") == true;
                 var ipv6Guest = command.action == "joinRoom" &&
                     command.roomOptions?.invite?.TrimStart().StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase) == true;

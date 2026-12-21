@@ -323,8 +323,10 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         foreach (var outcome in ctx.Outcomes.Where(o => o.HealthDamage > 0 && !o.Killed))
         {
             var (who, amount) = (outcome.Target, outcome.HealthDamage);
+            var life = who.LifeRevision;
             Schedule(action.Timing.DamageDelay, () =>
             {
+                if (who.LifeRevision != life || who.ResurrectionActionLocked) return;
                 if (outcome.RequireOriginalRelease &&
                     (delivery.Sequence == 0 || world.DamageContext != delivery.Context || casterSnapshot?.IsCurrent != true ||
                      targetSnapshots?.Any(s => ReferenceEquals(s.Actor, who) && s.IsCurrent) != true ||
@@ -393,7 +395,13 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 });
             }
             if (outcome.Killed)
-                Schedule(action.Timing.DamageDelay, () => who.Die(action.ActionId, Explain(action.DeathExplanation, outcome.Explanation)));
+            {
+                var life = who.LifeRevision;
+                Schedule(action.Timing.DamageDelay, () =>
+                {
+                    if (who.LifeRevision == life) who.Die(action.ActionId, Explain(action.DeathExplanation, outcome.Explanation));
+                });
+            }
         }
     }
 

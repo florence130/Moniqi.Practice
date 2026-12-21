@@ -274,6 +274,7 @@ public sealed class CombatJobNativeData
         switch (job)
         {
             case "PLD":
+                Map("IRON_WILL", 79);
                 Map("CIRCLE_OF_SCORN_DOT", 248);
                 Map("ATONEMENT_READY", 1902);
                 Map("SUPPLICATION_READY", 3827);
@@ -284,6 +285,7 @@ public sealed class CombatJobNativeData
                 if (level == 90) copy.statuses.Remove((job, "BLADE_OF_HONOR_READY"));
                 break;
             case "WAR":
+                Map("DEFIANCE", 91);
                 Map("SURGING_TEMPEST", 2677);
                 Map("NASCENT_CHAOS", 1897);
                 Map("INNER_RELEASE", 1177);
@@ -296,11 +298,13 @@ public sealed class CombatJobNativeData
                 }
                 break;
             case "DRK":
+                Map("GRIT", 743);
                 copy.actions[SaltHelperActionId] = SaltHelper;
                 Map("DELIRIUM", 3836);
                 if (level == 100) Map("SCORN", 3837);
                 break;
             case "GNB":
+                Map("ROYAL_GUARD", 1833);
                 Map("NO_MERCY", 1831);
                 Map("READY_TO_RIP", 1842);
                 Map("READY_TO_TEAR", 1843);

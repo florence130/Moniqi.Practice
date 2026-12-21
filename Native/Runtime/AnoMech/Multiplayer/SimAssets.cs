@@ -98,6 +98,8 @@ internal static class SimAssets
             numbers[SimAssetKind.ModelChara].Add(pet.ModelCharaId);
             foreach (var helper in pet.Helpers) numbers[SimAssetKind.Action].Add(helper.ActionId);
         }
+        foreach (var action in CombatBunshinSettlement.Shadows.Keys)
+            numbers[SimAssetKind.Action].Add(action);
         foreach (var prop in new[] { GroundPresentation.Bell, GroundPresentation.Star })
         {
             numbers[SimAssetKind.BNpcBase].Add(prop.Base);

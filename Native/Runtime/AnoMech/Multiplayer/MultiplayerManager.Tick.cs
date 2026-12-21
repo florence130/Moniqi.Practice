@@ -117,20 +117,51 @@ public sealed partial class MultiplayerManager
         }
     }
 
-    // The run's packets, at most PacketSendsPerSecond messages of them; force sends what's
-    // pending before something the peers must read after it.
+    // Under sustained relay congestion use fewer frames for the same ordered
+    // events. Forced moves, feedback, resets and other ordering barriers still
+    // flush immediately. Local play and mechanics-only sessions are unchanged.
     private const float PacketSendInterval = 1f / 60f;
     private float sincePacketSend = PacketSendInterval;
+    private int roomBatchMs;
+
+    private void RefreshRoomBatchInterval()
+    {
+        roomBatchMs = 0;
+        if (!Session.Started || Plugin.Game.ActiveScenario is not IRoomCombatScenario) return;
+        foreach (var peer in Session.ClaimedBy.Values)
+        {
+            if (peer == MyPeerId) continue;
+            var delay = Math.Max(peerLatencyMs.GetValueOrDefault(peer), PingsBehindMs(peer));
+            if (delay >= 1500) { roomBatchMs = 100; return; }
+            if (delay >= 650) roomBatchMs = 50;
+        }
+    }
 
     private void FlushPackets(bool force = false)
     {
         if (recorder is not { } r) return;
         var log = Plugin.Game.World.Raidboss;
         if (!r.HasPending && !log.HasRoomEvents) return;
-        if (!force && sincePacketSend < PacketSendInterval) return;
+        if (!force && sincePacketSend < Math.Max(PacketSendInterval, roomBatchMs / 1000f)) return;
         sincePacketSend = 0f;
-        _ = Send(new GamePacketsMessage(r.Drain(), log.DrainRoom(Session.PullId, r.ActorOf))
-            { Pull = Session.PullId, HostTime = Plugin.Game.World.Events.Elapsed });
+        var packets = r.Drain();
+        var events = log.DrainRoom(Session.PullId, r.ActorOf);
+        foreach (var batch in PacketBatches(packets, events, Session.PullId, Plugin.Game.World.Events.Elapsed))
+            _ = Send(batch);
+    }
+
+    // A slow frame can contain several waves of effects. Send all actors before
+    // the raid log which refers to them, within the receiver's per-message cap.
+    internal static IEnumerable<GamePacketsMessage> PacketBatches(List<GamePacket> packets, RoomEvents? events, Guid pull, float time)
+    {
+        const int limit = NetGuard.MaxPacketsPerMessage;
+        for (var offset = 0; ; offset += limit)
+        {
+            var last = packets.Count - offset <= limit;
+            var batch = packets.Count <= limit ? packets : packets.GetRange(offset, Math.Min(limit, packets.Count - offset));
+            yield return new GamePacketsMessage(batch, last ? events : null) { Pull = pull, HostTime = time };
+            if (last) yield break;
+        }
     }
 
     // Zone loads take seconds on a slow client; past this the run is called off.
@@ -179,23 +210,19 @@ public sealed partial class MultiplayerManager
         sincePacketSend += deltaSeconds;
         StampEventClock();
         SubscribeGameEventsOnce();
+        if (ExpirePendingJoin()) return;
         DrainPendingMessages();
         TickRoomMapping();
         TickResurrectionOffers();
         if (Plugin.Game.Mode == Core.Game.SessionMode.Local) TickBriefings(false);
         TickReconnect();
 
-        // Before the IsConnected return below: the join may still be connecting or reconnecting.
-        if (IsJoinTimedOut)
+        if (projectRelayRoom && IsHostConnecting)
         {
-            var reason = JoinTimedOutReason();
-            DiagnosticLog.Warn($"[Multiplayer] Gave up joining session {SessionCode} after {JoinDeadlineMs / 1000}s: {reason}");
-            LeaveSession();
-            SessionEndReason = reason;
-            LobbyChanged?.Invoke();
+            if (RelayHostExpired) ExpireRelayHost();
+            else if (relayHostRetryAtMs is { } due && NowMs >= due) StartHostConnection();
             return;
         }
-
         // Before the IsConnected return below: this is the relay-down case.
         if (IsHost && disconnectedSinceMs is { } since && running && Plugin.Game.World.Map.IsInInstance
             && NowMs - since > PeerStaleTimeoutMs)
@@ -208,7 +235,7 @@ public sealed partial class MultiplayerManager
             LobbyChanged?.Invoke();
         }
 
-        if (directRoomGuest && everHeardFromHost && disconnectedSinceMs is { } lost && NowMs - lost > PeerStaleTimeoutMs)
+        if ((directRoomGuest || projectRelayRoom && !IsHost) && everHeardFromHost && disconnectedSinceMs is { } lost && NowMs - lost > PeerStaleTimeoutMs)
         {
             if (Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
             LeaveSessionInternal(notifyOthers: false);
@@ -229,6 +256,7 @@ public sealed partial class MultiplayerManager
 
         if (IsHost)
         {
+            RefreshRoomBatchInterval();
             pingTimer += deltaSeconds;
             if (pingTimer >= (Session.Started && Plugin.Game.ActiveScenario is IRoomCombatScenario ? .5f : PingIntervalSeconds))
             {
@@ -253,8 +281,9 @@ public sealed partial class MultiplayerManager
         }
         else if (IsSessionNotFound)
         {
-            DiagnosticLog.Warn($"[Multiplayer] No host responded within {NoHostFoundTimeoutMs / 1000}s of joining session {SessionCode} -- session not found.");
-            var reason = $"Reached the server, but no host answered in session {SessionCode}. "
+            DiagnosticLog.Warn($"[Multiplayer] No host responded within {NoHostFoundTimeoutMs / 1000}s of joining.");
+            var reason = projectRelayRoom || directRoomGuest ? "房主没有应答，请确认房间仍然开放，再用最新邀请码加入。" :
+                         $"Reached the server, but no host answered in session {SessionCode}. "
                          + "Check the code, or ask the host whether their session is still up.";
             LeaveSession();
             SessionEndReason = reason;
@@ -268,8 +297,9 @@ public sealed partial class MultiplayerManager
             // Leave() assumes it has.
             DiagnosticLog.Warn($"[Multiplayer] Lost contact with the host (no message in {SecondsSinceHostMessage:F1}s, threshold {PeerStaleTimeoutMs / 1000}s) -- leaving.");
             if (running && Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
+            var room = projectRelayRoom || directRoomGuest;
             LeaveSession();
-            SessionEndReason = "Lost contact with the host.";
+            SessionEndReason = room ? Moniqi.Control.Protocol.PracticeFault.Disconnect.Message : "Lost contact with the host.";
             LobbyChanged?.Invoke();
             return false;
         }
@@ -304,6 +334,11 @@ public sealed partial class MultiplayerManager
             }
             else if (!hostScenarioStarted)
             {
+                if (Plugin.Game.Opening is { Ready: true } opening && ReferenceEquals(opening.Parameters, hostRunParams))
+                {
+                    FlushPackets();
+                    BroadcastRoles();
+                }
                 return;
             }
             else

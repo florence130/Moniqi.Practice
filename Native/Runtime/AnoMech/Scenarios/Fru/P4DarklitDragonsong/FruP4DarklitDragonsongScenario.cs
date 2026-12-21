@@ -49,6 +49,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
     private int akhRhaiPuddles;
     private int pathOfLightBaits;
     private readonly List<SimTether> links = [];
+    private FruSpellInWaiting water = null!;
     private bool fragmentBroken;
     private readonly List<MapEffectTower> towers = [];
 
@@ -69,6 +70,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
         fragment = existingFragment;
         blockActors.Clear();
         world = worldParam;
+        water = new(world.Party);
         state = new FruP4DarklitDragonsongState(world.Rng, settingsWindow.Overrides);
         links.Clear();
         fragmentBroken = false;
@@ -264,9 +266,13 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
     }
 
     private List<SimCharacter> Waters()
-        => state.Waters.Select(world.Party.Get).OfType<SimCharacter>().Where(m => m.IsAlive()).ToList();
+        => state.Waters.Select(water.Current).OfType<SimCharacter>().ToList();
 
-    private void MarkWaters(uint lockonId) => Waters().ForEach(m => m.AttachLockonVfx(lockonId, "黑暗之水分摊"));
+    private void MarkWaters(uint lockonId)
+    {
+        foreach (var role in state.Waters)
+            (lockonId == LockonId.Stack ? water.Mark(role) : water.Current(role))?.AttachLockonVfx(lockonId, "黑暗之水分摊");
+    }
 
     private void AkhRhai()
     {

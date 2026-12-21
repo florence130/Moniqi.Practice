@@ -17,25 +17,29 @@ public sealed class FruP2OpeningTests
         internal readonly Game Game = new();
         internal readonly FruEncounterScenario Scenario = FruEncounterScenario.FromStage(EdenPhase.Usurper);
         internal readonly List<EnemyDamageConfirmation> Damage = [];
+        internal readonly TraceLog Log;
         internal SimCharacter Main => Game.World.Party.Get(PartyRole.MainTank)!;
         internal SimCharacter Off => Game.World.Party.Get(PartyRole.OffTank)!;
 
-        internal Pull()
+        internal Pull(byte caster = 0)
         {
-            Fake.BattleCharas.Player.ClassJob = 35;
+            Fake.BattleCharas.Player.ClassJob = caster == 0 ? (byte)35 : (byte)30;
             Fake.BattleCharas.Player.Level = 100;
             Fake.Timeline.Clock = () => Game.Events.Elapsed;
-            DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
+            Log = TraceLog.Create(() => Game.Events.Elapsed);
+            DalamudServices.Install(nameof(Plugin.Log), Log);
             DalamudServices.Install(nameof(Plugin.Game), Game);
             DalamudServices.Install(nameof(Plugin.Config), new Configuration());
             Game.ZoneIn(FruZone.Instance, SessionMode.Local);
-            Game.StartScenario(Scenario.CreateRun(1079));
+            if (caster == 0) Game.StartScenario(Scenario.CreateRun(1079));
+            else Game.StartScenario(new(Scenario, new RescueParty(caster), 0, 0, 1079));
             Game.World.EnemyDamageConfirmed += Damage.AddRange;
         }
 
         internal void Until(float seconds)
         {
-            for (int i = 0; Game.Events.Elapsed < seconds && i < 900; i++) Fake.Frame(.04f, Game.Tick);
+            seconds += PullCountdown.Seconds;
+            for (int i = 0; Game.Events.Elapsed < seconds && i < 1500; i++) Fake.Frame(.04f, Game.Tick);
             Assert.That(Game.Events.Elapsed, Is.GreaterThanOrEqualTo(seconds));
         }
 
@@ -44,6 +48,88 @@ public sealed class FruP2OpeningTests
             Game.World.EnemyDamageConfirmed -= Damage.AddRange;
             Game.Dispose();
         }
+    }
+
+    private sealed class RescueParty(byte job) : IPartyProvider
+    {
+        public IReadOnlyList<PartySlot?> Roster(uint playerJob)
+        {
+            var slots = FruRecordedParty.Create().Roster(playerJob).ToArray();
+            slots[(int)PartyRole.CasterDps] = new BotSlot(FruRecordedParty.RecordedMember(job));
+            return slots;
+        }
+    }
+
+    [TestCase((byte)27, 173u)]
+    [TestCase((byte)35, 7523u)]
+    [TestCase((byte)35, 7523u, true)]
+    public void CasterRescuesHealerWithAnInstantSpell(byte job, uint action, bool coldStart = false)
+    {
+        using var pull = new Pull(job);
+        pull.Until(-3);
+        var party = pull.Game.World.Party;
+        var caster = (SimPartyNpc)party.Get(PartyRole.CasterDps)!;
+        if (coldStart) caster.AiEnabled = false;
+        pull.Until(1);
+        caster.AiEnabled = true;
+        var healer = (SimPartyNpc)party.Get(PartyRole.RegenHealer)!;
+        ((SimPartyNpc)party.Get(PartyRole.ShieldHealer)!).AiEnabled = false;
+        healer.OnKilled(false);
+        var death = healer.LifeRevision;
+        pull.Until(11);
+        var actions = pull.Fake.BattleCharas.ActionEffects.Where(e => e.Source == caster.EntityId)
+            .Select(e => e.Effect.ActionId).ToList();
+        var trace = string.Join(",", actions) + "\n" + string.Join("\n", pull.Log.Lines
+            .Where(l => l.Contains("WARN") || l.Contains("Resurrection") || l.Contains("CasterDps")).TakeLast(15));
+        Assert.That(actions.Count(id => id == action), Is.EqualTo(1), trace);
+        Assert.That(healer.ConfirmedResurrectionLife, Is.EqualTo(death + 1), trace);
+        if (job == 35) Assert.That(actions.Take(actions.IndexOf(action)), Does.Not.Contain(7561u), trace);
+        if (coldStart) Assert.That(actions.Take(actions.IndexOf(action)), Does.Contain(7514u), trace);
+    }
+
+    [Test]
+    public void HealerRespondsToVisibleRaidwideBeforeOrdinaryDamageRotation()
+    {
+        using var pull = new Pull();
+        pull.Until(1);
+        var patient = pull.Game.World.Party.Get(PartyRole.MeleeDpsA)!;
+        var boss = pull.Scenario.DamageTargets.Single();
+        var hp = patient.MaxHealth * 92 / 100;
+        pull.Fake.BattleCharas.ActorAt(patient.Proxy!.Slot)!.Health = hp;
+        boss.Casting.NativeCast(40224, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0, 5f, false);
+        var start = pull.Fake.BattleCharas.ActionEffects.Count;
+        pull.Until(5.9f);
+        var heals = pull.Fake.BattleCharas.ActionEffects.Skip(start).Where(p =>
+            p.Effect.ActionId is 3570 or 16531 or 135 or 120 or 189 or 185 or 190 &&
+            p.Effect.Targets?.Any(t => t.Id.Id == patient.GameObjectId.Id) == true).ToArray();
+        Assert.That(heals, Is.Not.Empty);
+        Assert.That(patient.Health, Is.GreaterThan(hp));
+    }
+
+    [Test]
+    public void HealerRaisesAnActualFallenPartyBotOnce()
+    {
+        using var pull = new Pull();
+        pull.Until(1);
+        var bot = (SimPartyNpc)pull.Game.World.Party.Get(PartyRole.MeleeDpsA)!;
+        bot.OnKilled(false);
+        Assert.That(bot.Dead, Is.True);
+        var death = bot.LifeRevision;
+        pull.Until(11);
+        var raises = pull.Fake.BattleCharas.ActionEffects.Where(p => p.Effect.ActionId is 125 or 173 &&
+            p.Effect.Targets?.Any(t => t.Id.Id == bot.GameObjectId.Id) == true).ToArray();
+        var trace = $"dead={bot.Dead} hp={bot.Health} mp={bot.Proxy?.Mana} pending={bot.ResurrectionPending} " +
+            $"statuses={string.Join(',', bot.ActiveStatuses.Select(s => s.StatusId))}\n" +
+            string.Join('\n', pull.Log.Lines.Where(l => l.Contains("[Resurrection]") || l.Contains("WARN")).TakeLast(12));
+        Assert.That(raises, Has.Length.EqualTo(1), trace);
+        Assert.That(bot.ConfirmedResurrectionLife, Is.EqualTo(death + 1), trace);
+        var healer = pull.Game.World.Party.AllMembers().Single(m => m.EntityId == raises[0].Source);
+        Assert.That(bot.IsAlive() && bot.Health > 0 && bot.FindStatus(43, healer.GameObjectId) != null, Is.True, trace);
+        var afterRise = pull.Fake.BattleCharas.ActionEffects.Count;
+        pull.Until(21);
+        Assert.That(bot.IsAlive() && !bot.ResurrectionActionLocked, Is.True, trace);
+        Assert.That(pull.Fake.BattleCharas.ActionEffects.Skip(afterRise).Any(p =>
+            p.Source == bot.EntityId && p.Effect.ActionId > 7), Is.True, "The revived bot must resume job actions.");
     }
 
     [Test]
@@ -57,7 +143,8 @@ public sealed class FruP2OpeningTests
         var rows = pull.Fake.Timeline.Rows;
         Assert.That(rows.Any(r => r["kind"] == "ability" && r["id"] == "40191"), Is.True);
         Assert.That(main.HasStatus(4162), Is.False, "The physical vulnerability starts on impact, after the first release.");
-        Assert.That(Vector3.Distance(main.Position, new(.05f, 0, 4.26f)), Is.LessThan(.3f));
+        Assert.That(Vector3.Distance(main.Position, FruPositioning.TankLane(PartyRole.MainTank, 4.25f)), Is.LessThan(.3f));
+        Assert.That(off.Position.Z, Is.Negative);
         pull.Until(12.15f);
         Assert.That(main.FindStatus(4162, boss.GameObjectId), Is.Not.Null);
         Assert.That(off.HasStatus(4162), Is.False);

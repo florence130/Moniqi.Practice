@@ -3,6 +3,7 @@ using System;
 using System.Numerics;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Core.Combat;
 
@@ -42,11 +43,15 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
     private bool disposed;
     internal bool Disposed => disposed;
     private Guid roomId;
+    internal const ushort StellarBurstActionId = 7440;
+    internal const ushort StellarExplosionActionId = 7441;
+    private ushort detonation;
+    private bool detonationEmitted;
 
     internal RoomGroundView RoomView()
     {
         if (roomId == Guid.Empty) roomId = Guid.NewGuid();
-        return new(roomId, rule.PlacementAction, point.X, point.Y, point.Z, 0);
+        return new(roomId, rule.PlacementAction, point.X, point.Y, point.Z, 0) { Detonation = detonation };
     }
 
     // CN VFX sheet rows for sustained effects. The action timeline owns the cast and impact.
@@ -98,9 +103,40 @@ internal sealed class GroundPresentation(SimWorld world, SimCharacter owner, Com
 
     internal void CheckModel()
     {
-        if (pawn is not { PacketSpawnFailed: true }) return;
-        pawn = null;
-        report($"{rule.PlacementKey} model did not arrive.");
+        if (pawn is { PacketSpawnFailed: true })
+        {
+            pawn = null;
+            report($"{rule.PlacementKey} model did not arrive.");
+            return;
+        }
+        if (detonation != 0 && !detonationEmitted)
+            Detonate(detonation == StellarExplosionActionId);
+    }
+
+    // The star (BNpcBase 7245) casts Stellar Burst / Explosion. It has no
+    // player request sequence, cast bar, action lock or numerical authority.
+    internal (uint Sequence, uint Emitter) Detonate(bool mature)
+    {
+        if (disposed || rule.Kind != "star" || detonationEmitted) return default;
+        if (detonation == 0) detonation = mature ? StellarExplosionActionId : StellarBurstActionId;
+        if (pawn is not { IsActive: true, PacketSpawnPending: false,
+            Proxy: { Exists: true } proxy } || proxy.EntityId != pawn.ExpectedPacketEntityId) return default;
+        var action = detonation;
+        try
+        {
+            var id = proxy.GameObjectId;
+            detonationEmitted = true;
+            var sequence = proxy.ReceiveActionEffect(new(action, ActionType.Action, 0, action, 0, 0,
+                proxy.Rotation, point, AnimationTarget: id, Targets: [new(id, [ActionEffectEntry.ActionMarker(action)])]));
+            if (sequence == 0) return default;
+            proxy.ReceiveEffectResult(sequence, 0, proxy.Health);
+            return (sequence, proxy.EntityId);
+        }
+        catch (Exception error)
+        {
+            report($"Stellar effect unavailable: {error.Message}");
+            return default;
+        }
     }
 
     public void Dispose()

@@ -67,6 +67,18 @@ public sealed class DragonsongP1KnightsMoguAi : IScenarioAi<DragonsongP1KnightsS
     private static bool AtOpeningPosition(SimCharacter member, Vector3 position)
         => Vector3.DistanceSquared(member.Position, position) <= .01f;
 
+    internal static void StageCountdown(SimWorld world)
+    {
+        foreach (var (seat, member) in world.Party.FilledSlots())
+        {
+            if (!MeleeApproach.CloseRange(member)) continue;
+            var jobSeat = world.Party.SwapJobSeat(seat);
+            if (!jobSeat.IsTank() && jobSeat is not (PartyRole.MeleeDpsA or PartyRole.MeleeDpsB))
+                jobSeat = (int)seat % 2 == 0 ? PartyRole.MeleeDpsA : PartyRole.MeleeDpsB;
+            if (Uptime(jobSeat, selected: true) is { } point) MeleeApproach.Stage(world, member, point);
+        }
+    }
+
     public void Run(DragonsongP1KnightsState stateParam, SimWorld world)
     {
         state = stateParam;

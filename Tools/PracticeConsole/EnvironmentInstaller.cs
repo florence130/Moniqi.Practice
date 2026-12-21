@@ -71,7 +71,8 @@ namespace Moniqi.Desktop
         internal Task Install(string game, string url, bool looks, IProgress<string> progress) =>
             InstallForTarget(game, url, progress, null);
 
-        private async Task InstallForTarget(string game, string url, IProgress<string> progress, SoilTarget soilTarget)
+        private async Task InstallForTarget(string game, string url, IProgress<string> progress, SoilTarget soilTarget,
+            string pluginDirectory = null)
         {
             var version = ReadGameVersion(game);
             if (release.IsLegacy || IsSoil != release.IsSoilPackage || !release.AcceptsGame(version, Hash(game)))
@@ -80,7 +81,9 @@ namespace Moniqi.Desktop
             using (var gate = new FileStream(Path.Combine(cache,"installation.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
             {
                 var previous = InstalledRelease();
-                if (previous != null && !previous.IsLegacy && (previous.gameVersion == release.gameVersion || previous.AcceptsGame(version, release.gameHash)) && (previous.revision > release.revision || (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
+                if (previous != null && !previous.IsLegacy && (previous.gameVersion == release.gameVersion || previous.AcceptsGame(version, release.gameHash)) &&
+                    (UpdateInspection.Number(previous.version) > UpdateInspection.Number(release.version) || previous.revision > release.revision ||
+                    (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
                     throw new IOException("已有更新的练习版本，请重新检查更新。");
                 if (IsSoil)
                 {
@@ -89,7 +92,7 @@ namespace Moniqi.Desktop
                     await EnsureSoilComponents(progress, soilTarget).ConfigureAwait(false);
                 }
                 else await EnsureBlueComponents(progress).ConfigureAwait(false);
-                await InstallPlugin(url, progress);
+                await InstallPluginFrom(pluginDirectory ?? bundle, url, progress);
                 if (IsSoil) EnsureSoilConfig(profile, game);
                 else EnsureLauncherConfig(profile, game);
                 SaveInstalledRelease(profile, release);
@@ -247,7 +250,9 @@ namespace Moniqi.Desktop
             }
             return true;
         }
-        internal async Task InstallPlugin(string url, IProgress<string> progress)
+        internal Task InstallPlugin(string url, IProgress<string> progress) => InstallPluginFrom(bundle, url, progress);
+
+        private async Task InstallPluginFrom(string directory, string url, IProgress<string> progress)
         {
             if (release.IsLegacy) throw new InvalidDataException("请使用塔塔露帮手 1.0 或更新的插件包。");
             if (IsSoil != release.IsSoilPackage || (IsSoil && !SupportsSoil(release)))
@@ -268,7 +273,7 @@ namespace Moniqi.Desktop
                 return;
             }
             progress.Report("正在校验练习插件…");
-            var zip = Path.Combine(bundle,release.ArchiveName);
+            var zip = Path.Combine(directory,release.ArchiveName);
             if (!Matches(zip, release.pluginHash))
             {
                 var customOverride = !string.IsNullOrWhiteSpace(url) && !string.Equals(url.Trim(), release.pluginUrl, StringComparison.OrdinalIgnoreCase);

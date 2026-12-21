@@ -20,9 +20,18 @@ public sealed class FruP5FulgentBladeAi : IScenarioAi<FruP5FulgentBladeState>
     {
         state = stateParam;
         var ai = new AiManager(world);
-        world.Teaching.Explain(13.2f, 18.7f, "光尘之剑 · 连续直线", "八人一起躲避，随后分成两组。", _ => "等首条直线判定，穿过已炸区。");
-        world.Teaching.Explain(31.9f, 4f, "死亡轮回 · 四四分摊", "按小队位置分成两组，各四人。", _ => "直线结束后随组四人分摊。", LightPartyStack);
-        ai.Move(0f, () => ByRole(role => role == PartyRole.MainTank ? MainTankNorthOfBoss : null));
+        var pocket = state.Origin switch { { X: > 0 } => "东", { X: < 0 } => "西", { Z: > 0 } => "南", _ => "北" };
+        world.Teaching.Explain(13.2f, 18.7f, "光尘之剑 · 连续直线", "八人一起躲避，随后分成两组。", _ =>
+            $"先在场中偏{pocket}集合。直线从剑痕向两边推进，每轮等身边的直线炸过，再穿进已炸区。");
+        world.Teaching.Explain(31.9f, 4f, "死亡轮回 · 四四分摊", "首领左右各点一人。", role =>
+            "首领左右各点一人。面向场中，" + (FruPositioning.FirstLightParty(role)
+                ? "你在左组（MT、H1、D1、D3），靠左四人分摊。"
+                : "你在右组（ST、H2、D2、D4），靠右四人分摊。"), LightPartyStack);
+        ai.Move(0f, () =>
+        {
+            var tank = (FruP5FulgentBladeScenario.ActiveTank(world) as ISimPartyMember)?.Role;
+            return ByRole(role => role == tank ? TankNorthOfBoss : null);
+        });
         ai.Move(13.2f, () => ByRole(_ => state.Origin), jitter: 0f, arrivalTime: 17.2f);
         for (var step = 0; step < 6; step++)
         {
@@ -49,7 +58,7 @@ public sealed class FruP5FulgentBladeAi : IScenarioAi<FruP5FulgentBladeState>
         return FruP5FulgentBladeState.HitAt(group, wave - 2 * group);
     }
 
-    private static readonly Vector3 MainTankNorthOfBoss = new(0f, 0f, -6f);
+    private static readonly Vector3 TankNorthOfBoss = new(0f, 0f, -6f);
 
     private Vector3 Dodge(int step)
     {
@@ -67,7 +76,7 @@ public sealed class FruP5FulgentBladeAi : IScenarioAi<FruP5FulgentBladeState>
     {
         var outward = Vector3.Normalize(state.Origin);
         var bossLeft = new Vector3(outward.Z, 0f, -outward.X);
-        var side = (int)role % 2 == 0 ? -1f : 1f;
+        var side = FruPositioning.FirstLightParty(role) ? -1f : 1f;
         return outward * (14.6f * FruSimUnitsToYalms) + bossLeft * (side * 9.6f * FruSimUnitsToYalms);
     }
 

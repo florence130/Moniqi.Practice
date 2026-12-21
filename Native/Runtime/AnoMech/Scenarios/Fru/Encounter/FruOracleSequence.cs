@@ -56,6 +56,7 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
     private Guid? memorysEndExecution;
     private bool memoriesReleased, originalWindowClosed;
     internal float JointEntryAt { get; private set; }
+    internal float? DepartureZ { get; private set; }
     private bool disposed;
 
     internal FruOracleSequence(SimWorld world, SimEnemy oracle, FruEncounterRules rules, Func<SimCharacter?> currentAggro, int? ai)
@@ -170,6 +171,7 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
                 JointEntryAt = released.WorldTime + 8.969f;
                 actors.At(released.WorldTime + 3.574f - world.Events.Elapsed, () =>
                 {
+                    DepartureZ = oracle.Position.Z;
                     oracle.SetTargetable(false);
                     originalWindowClosed = true;
                     oracle.PlayActionTimeline(TimelineId.OracleHide);

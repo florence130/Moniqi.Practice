@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace AnoMech.Control;
 
@@ -45,14 +46,76 @@ public sealed class EmbeddedJobEngine : IDisposable
     private MethodInfo? dispatch;
     private MethodInfo? dispose;
 
-    public EmbeddedJobEngine()
+    // One unused interpreter per live plugin. Each pull still gets a fresh
+    // collectible context. Only the embedded script runs on the worker.
+    internal sealed class Preparation : IDisposable
     {
-        context = new();
+        private Task<(Context Context, IDisposable Bootstrap)>? pending;
+        internal bool Preparing => pending is { IsCompleted: false };
+
+        internal Task Start()
+        {
+            return pending ??= Task.Run(() =>
+            {
+                var loader = new Context();
+                try
+                {
+                    var type = SessionType(loader).GetNestedType("Bootstrap")!;
+                    return (loader, (IDisposable)Activator.CreateInstance(type)!);
+                }
+                catch { loader.Unload(); throw; }
+            });
+        }
+
+        internal EmbeddedJobEngine Take()
+        {
+            if (pending is not { } task) return new();
+            pending = null;
+            (Context loader, IDisposable bootstrap) ready;
+            // If a run starts immediately after loading, finish the one bootstrap
+            // already in flight instead of compiling the bundle twice.
+            try { ready = task.GetAwaiter().GetResult(); }
+            catch (Exception error)
+            {
+                Core.DiagnosticLog.Warn("[Combat] Job engine preparation failed: " + error.GetBaseException().Message);
+                return new();
+            }
+            using (ready.bootstrap)
+            {
+                var engine = new EmbeddedJobEngine(ready.loader, ready.bootstrap);
+                _ = Start(); // Prepare the next retry while this session is running.
+                return engine;
+            }
+        }
+
+        public void Dispose()
+        {
+            var task = pending;
+            pending = null;
+            if (task == null) return;
+            _ = task.ContinueWith(completed =>
+            {
+                if (!completed.IsCompletedSuccessfully) { _ = completed.Exception; return; }
+                var (loader, bootstrap) = completed.Result;
+                try { bootstrap.Dispose(); }
+                finally { loader.Unload(); }
+            }, TaskScheduler.Default);
+        }
+    }
+
+    private static Type SessionType(Context loader) => loader.LoadFromAssemblyName(new("Moniqi.JobEngine"))
+        .GetType("Moniqi.JobEngine.EngineSession", throwOnError: true)!;
+
+    public EmbeddedJobEngine() : this(new Context(), null) { }
+
+    private EmbeddedJobEngine(Context loader, IDisposable? bootstrap)
+    {
+        context = loader;
         try
         {
-            var assembly = context.LoadFromAssemblyName(new("Moniqi.JobEngine"));
-            var type = assembly.GetType("Moniqi.JobEngine.EngineSession", throwOnError: true)!;
-            session = Activator.CreateInstance(type)!;
+            var type = SessionType(loader);
+            session = bootstrap == null ? Activator.CreateInstance(type)! :
+                bootstrap.GetType().GetMethod("Claim")!.Invoke(bootstrap, null)!;
             dispatch = type.GetMethod("Dispatch")!;
             dispose = type.GetMethod("Dispose")!;
         }

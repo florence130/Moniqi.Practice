@@ -51,12 +51,20 @@ namespace Moniqi.Desktop
             }
         }
 
+        internal static string RaidbossDirectory(Dictionary<string, object> response)
+        {
+            var detail = response.TryGetValue("detail", out var details) && details is Dictionary<string, object> nested
+                ? nested : response;
+            if (!detail.TryGetValue("userLocation", out var location) || !(location is string path) ||
+                !Uri.TryCreate(path, UriKind.Absolute, out var uri) || !uri.IsFile || uri.IsUnc || uri.Host.Length != 0 ||
+                uri.Query.Length != 0 || uri.Fragment.Length != 0 || !Directory.Exists(uri.LocalPath))
+                throw new IOException("ACT 未返回可用的本机 cactbot 用户目录，请在 ACT 中启用 cactbot 并检查用户目录");
+            return Path.Combine(uri.LocalPath, "raidboss");
+        }
+
         internal static bool InstallRaidboss(Dictionary<string, object> response)
         {
-            if (!(response.TryGetValue("detail", out var details) && details is Dictionary<string, object> detail &&
-                detail.TryGetValue("userLocation", out var location) && location is string path && Path.IsPathRooted(path) && Directory.Exists(path)))
-                throw new IOException("ACT 未返回 cactbot 用户目录");
-            var folder = Path.Combine(path, "raidboss");
+            var folder = RaidbossDirectory(response);
             Directory.CreateDirectory(folder);
             return WritePage(Path.Combine(folder, "MoniqiTimeline.js"), File.ReadAllText(Path.Combine(DirectoryPath, "MoniqiTimeline.js")));
         }

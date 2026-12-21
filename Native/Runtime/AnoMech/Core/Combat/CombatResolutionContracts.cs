@@ -11,6 +11,11 @@ public sealed record CombatActorState(CombatActorToken Token, bool LocalPlayer, 
     bool Targetable, bool PracticeProtected, uint Health, uint MaxHealth, Vector3 Position, float Rotation, float HitboxRadius)
 {
     public uint HealthFloor { get; init; }
+
+    // Mirror SimCharacter.ApplyDamage on this exact actor snapshot. A phase
+    // label or rotation window has no bearing on the target's HP floor.
+    internal uint BoundedDamage(uint amount) =>
+        PracticeProtected ? 0 : Math.Min(amount, Health - Math.Min(Health, HealthFloor));
 }
 public enum CombatResolutionFormula { PhysicalDamage, CasterDamage, Level90DirectHealing, HistoricalDirectHealing, IncomingDamage }
 public enum CombatComboMarker { None, Starter, Continuation }

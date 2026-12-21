@@ -61,14 +61,20 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         world.Events.Elapsed < blockStart + FruP4CrystallizeTimeScenario.OriginalsReturnAt
         ? blockStart + FruP4CrystallizeTimeScenario.OriginalsReturnAt - world.Events.Elapsed : null;
 
-    internal static EnemySpawnConfig OpeningConfig(SimWorld world, bool engaged)
+    internal static EnemySpawnConfig OpeningConfig(SimWorld world, bool engaged, float? previousOracleZ = null)
     {
-        float openingZ = world.Stream("eden.joint.materialization").NextBool() ? 10f : -10f;
+        // Ryne materializes at the farther of A and C. A direct P4 start has no previous Oracle.
+        float openingZ = previousOracleZ switch
+        {
+            > 0 => -10f,
+            < 0 => 10f,
+            _ => world.Stream("eden.joint.materialization").NextBool() ? 10f : -10f
+        };
         return new((uint)EdenActor.JointUsurper, NameId: BNpcNameId.Usurper, Level: 100, Targetable: true, Engaged: engaged,
             LayoutId: LayoutId.UsurperP4, InitialModeAttributeFlags: 0xFC, Placement: new(new(0, 0, openingZ), openingZ < 0 ? 0 : MathF.PI), MaxHealth: FruEncounterRules.Maximum(EdenActor.JointUsurper));
     }
 
-    internal FruJointSequence(SimWorld world, FruEncounterRules rules, int? ai, SimEnemy? opening = null)
+    internal FruJointSequence(SimWorld world, FruEncounterRules rules, int? ai, SimEnemy? opening = null, float? previousOracleZ = null)
     {
         this.world = world;
         jointStart = world.Events.Elapsed;
@@ -79,7 +85,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         oracleTank = world.Party.Get(PartyRole.OffTank);
         actors = new(world);
         Receipts = new(world, rules);
-        usurper = opening ?? actors.Spawn(OpeningConfig(world, true));
+        usurper = opening ?? actors.Spawn(OpeningConfig(world, true, previousOracleZ));
         if (opening != null) actors.Adopt(opening);
         float openingZ = usurper.SpawnConfig.Placement.Position.Z;
         oracle = actors.Spawn(new((uint)EdenActor.JointOracle, NameId: BNpcNameId.Oracle, Level: 100,
@@ -101,11 +107,15 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
         {
             var positioning = new FruPositioning(world);
             movement = positioning;
-            // 6MaK/6: six west and two melee east at the +19.378 ground snapshots.
-            actors.At(0f, () => positioning.Move(role => new(role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB ? 7.5f : -7.4f,
-                0, openingZ * .7f), arriveBy: world.Events.Elapsed + 19.3f));
+            // MMW Akh Rhai: party at 1/3, tanks at 2/4. Rotate both groups with the opening.
+            float orientation = openingZ < 0 ? 1f : -1f;
+            world.Teaching.Explain(0, DarklitAt + 6.6f, "天光轮回 · 集合引导", "人群去 1 或 3，双坦去 2 或 4。", role =>
+                $"琳在 {(openingZ < 0 ? "A" : "C")} 点，{(role.IsTank() ? "双坦" : "人群")}去 {(openingZ < 0 ? 1 : 3) + (role.IsTank() ? 1 : 0)} 点集合，落圈后回中。");
+            world.Teaching.Explain(DarklitAt + 6.6f, 3.8f, "天光轮回 · 回中", "离开连续落圈。", _ => "立刻回场中，避开原地的连续伤害。");
+            actors.At(0f, () => positioning.Move(role => new((role.IsTank() ? 7.07f : -7.07f) * orientation,
+                0, -7.07f * orientation), arriveBy: world.Events.Elapsed + 19.3f));
             // MT crosses center after the puddles. At +24.377 the northern pull has MT at (98.90,104.93).
-            actors.At(23.35f, () => positioning.Move(_ => new(-1.1f, 0, -openingZ * .493f), role => role == PartyRole.MainTank));
+            actors.At(23.35f, () => positioning.Move(_ => new(-1.1f * orientation, 0, -openingZ * .493f), role => role == PartyRole.MainTank));
         }
         FruZone.BattleTalk(world, 28, BNpcNameId.Usurper, usurper);
         actors.At(5.22f, () => { FruZone.BattleTalk(world, 29, BNpcNameId.Usurper, usurper); usurper.Cast(40246); });

@@ -15,6 +15,8 @@ public interface ICombatEncounter100
     // A room mirror binds only the local player. The host advances party-wide state.
     bool LocalSeatOnly => false;
     bool PartyPreparation => false;
+    // A training target being present does not put the party into combat.
+    bool PartyEngaged => false;
     SimEnemy? CountdownTarget => null;
     bool CanPrecast(SimCharacter source, SimEnemy target, uint action, float castSeconds) => false;
     internal CombatParty100 CreateCombat(SimWorld world, Func<bool> current) => new(world, this, current);

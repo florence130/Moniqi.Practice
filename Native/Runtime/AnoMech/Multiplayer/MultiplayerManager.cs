@@ -36,7 +36,10 @@ public sealed partial class MultiplayerManager : IDisposable
     // The relay link, the clock and the seed source: the game's own, or a test's.
     internal Func<string, IRelayConnection>? RelayFactory { get; init; }
     private IRelayConnection CreateRelay() => RelayFactory?.Invoke(peerSecret) ??
-        (directRoomGuest || Embedded.IsRunning ? RelayClient.ForRoom(peerSecret) : new RelayClient(peerSecret));
+        (directRoomGuest || Embedded.IsRunning ? RelayClient.ForRoom(peerSecret) : new RelayClient(peerSecret)
+        {
+            ConnectTimeout = projectRelayRoom ? TimeSpan.FromSeconds(6) : null
+        });
     internal TimeProvider Time { get; init; } = TimeProvider.System;
     internal Func<int> NextSeed { get; init; } = () => Random.Shared.Next();
     private long NowMs => Time.GetTimestamp() * 1000 / Time.TimestampFrequency;
@@ -75,6 +78,10 @@ public sealed partial class MultiplayerManager : IDisposable
     private RunClockState? hostClockAtStart;
     private long hostClockReceivedAt;
     private bool eventClockSynced;
+    private readonly Queue<float> clockRoundTrips = new();
+    private float pullMinimumOneWay = float.PositiveInfinity;
+    private readonly RoomPingFilter roomPingFilter = new();
+    private long lastClockPingMs = long.MinValue;
     // Smoothed frame time, sent in RunClockState; load hitches are left out.
     private float averageFrameSeconds = 1f / 60f;
     private const float MaxFrameSampleSeconds = 0.1f;
@@ -111,8 +118,8 @@ public sealed partial class MultiplayerManager : IDisposable
     private readonly Dictionary<Guid, PeerStatusEntry> peerStatuses = new();
     // Peer-only: the host never pings itself, so its liveness is the time since any host broadcast.
     private long lastHostMessageMs;
-    // lastHostMessageMs is seeded to "now" on join, so it alone can't tell "never heard" from
-    // "went silent".
+    // The built-in relay broadcasts pings before a guest has joined the roster.
+    // Only a lobby naming the guest completes that join, even if the link is alive.
     private bool everHeardFromHost;
     // When the current connection's Hello left; 0 until it has. Written off the framework thread.
     private long helloSentMs;
@@ -193,9 +200,8 @@ public sealed partial class MultiplayerManager : IDisposable
     // peer's role, so rejoining resumes where it left off.
     private static readonly TimeSpan[] ReconnectBackoff =
         { TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(15) };
-    private CancellationTokenSource? reconnectCts;
+    private IRelayConnection? reconnectClient;
     private bool reconnecting;
-    private bool reconnectAttemptInFlight;
     private long reconnectDueMs;
     public bool IsReconnecting => reconnecting;
     // Host-only; lets Tick() end a run whose peers have all given up (IsHostStale) while the
@@ -215,7 +221,7 @@ public sealed partial class MultiplayerManager : IDisposable
     public bool IsRunning => running;
     public string? SessionCode { get; private set; }
     // The host has no SessionCode until the relay assigns one.
-    public bool IsHostConnecting => IsHost && relay != null && SessionCode == null;
+    public bool IsHostConnecting => IsHost && SessionCode == null && (relay != null || relayHostRetryAtMs != null);
     public bool InSession => SessionCode != null || IsHostConnecting;
     public EmbeddedRelay Embedded { get; } = new();
     public string? RelayUrl { get; private set; }
@@ -252,6 +258,11 @@ public sealed partial class MultiplayerManager : IDisposable
     // Already sent on by a relay once (RelayWire.MovedTo); a second time, the group's relays disagree.
     private bool joinRedirected;
     private bool directRoomGuest;
+    private bool projectRelayRoom;
+    private long relayHostStartedMs;
+    private long? relayHostRetryAtMs;
+    private int relayHostRetries;
+    private bool RelayHostExpired => projectRelayRoom && IsHost && SessionCode == null && NowMs - relayHostStartedMs >= JoinDeadlineMs;
     // Why the session ended, when it wasn't this client's own Leave.
     public string? SessionEndReason { get; private set; }
 
@@ -266,7 +277,7 @@ public sealed partial class MultiplayerManager : IDisposable
     }
 
     private ProjectRoomDuty? ChoiceDuty(IScenario scenario) => roomChoices.FirstOrDefault(kv => ReferenceEquals(kv.Value, scenario)).Key;
-    internal bool CanHost(IScenario scenario) => ChoiceDuty(scenario) != null || !Embedded.IsRunning && scenario.SupportsMultiplayer;
+    internal bool CanHost(IScenario scenario) => ChoiceDuty(scenario) != null || !projectRelayRoom && !Embedded.IsRunning && scenario.SupportsMultiplayer;
     private int WireIndex(IScenario scenario) => ChoiceDuty(scenario)?.WireId ?? Plugin.Game.Catalog.Scenarios.ToList().IndexOf(scenario);
     private IScenario? currentRoomRun;
     private int currentRoomWireId = -1;
@@ -283,7 +294,7 @@ public sealed partial class MultiplayerManager : IDisposable
             if (Session.Started && currentRoomWireId == duty.WireId && currentRoomRun != null) return currentRoomRun;
             return RoomChoice(duty);
         }
-        if (Session.ScenarioIndex < 0 || directRoomGuest || Embedded.IsRunning) return null; // Invite rooms only resolve project duties.
+        if (Session.ScenarioIndex < 0 || directRoomGuest || projectRelayRoom || Embedded.IsRunning) return null; // Invite rooms only resolve project duties.
         if (NetGuard.InRange(Session.ScenarioIndex, scenarios.Count)) return scenarios[Session.ScenarioIndex];
         if (warnedBadScenarioIndex == Session.ScenarioIndex) return null;
         warnedBadScenarioIndex = Session.ScenarioIndex;
@@ -306,10 +317,10 @@ public sealed partial class MultiplayerManager : IDisposable
         get
         {
             var helloSent = Interlocked.Read(ref helloSentMs);
-            return !IsHost && !everHeardFromHost && helloSent != 0 && NowMs - helloSent > NoHostFoundTimeoutMs;
+            return !projectRelayRoom && !IsHost && !everHeardFromHost && helloSent != 0 && NowMs - helloSent > NoHostFoundTimeoutMs;
         }
     }
-    public bool IsJoinTimedOut => !IsHost && SessionCode != null && !everHeardFromHost && NowMs - joinStartedMs > JoinDeadlineMs;
+    public bool IsJoinTimedOut => !IsHost && SessionCode != null && !everHeardFromHost && NowMs - joinStartedMs >= JoinDeadlineMs;
     public float JoinElapsedSeconds => (NowMs - joinStartedMs) / 1000f;
     public static float JoinDeadlineSeconds => JoinDeadlineMs / 1000f;
     public bool IsWaitingForHost => IsConnected && Interlocked.Read(ref helloSentMs) != 0;
@@ -340,16 +351,18 @@ public sealed partial class MultiplayerManager : IDisposable
         return null;
     }
 
-    private void HostSessionCore(string relayUrl)
+    private void HostSessionCore(string relayUrl, bool projectRoom = false)
     {
+        projectRelayRoom = projectRoom;
+        relayHostStartedMs = NowMs;
         ConnectionError = null;
         peerSecret = RelayWire.RelayCredential(Plugin.Config.EnsurePeerSecret(), relayUrl);
         MyPeerId = RelayWire.PeerId(peerSecret);
         IsHost = true;
         RelayUrl = relayUrl;
-        relayAccessToken = Embedded.IsRunning ? null : Plugin.Config.TokenForRelay(relayUrl);
+        relayAccessToken = Embedded.IsRunning || projectRoom ? null : Plugin.Config.TokenForRelay(relayUrl);
         localCombatClients.Clear();
-        Session = new MultiplayerSession { HostId = MyPeerId, ScenarioIndex = Embedded.IsRunning ? ProjectRoomDuty.All[0].WireId : -1 };
+        Session = new MultiplayerSession { HostId = MyPeerId, ScenarioIndex = Embedded.IsRunning || projectRoom ? ProjectRoomDuty.All[0].WireId : -1 };
         OpenStream(host: true);
         Session.Names[MyPeerId] = DisplayName;
         Session.Jobs[MyPeerId] = LocalClassJob;
@@ -357,7 +370,13 @@ public sealed partial class MultiplayerManager : IDisposable
         // Toggled while an earlier server was tried (hostFallbacks).
         SetDebugBot(MyPeerId, debugBotControlled);
 
-        DiagnosticLog.Info($"[Multiplayer] Hosting a new session at {relayUrl} as {MyPeerId} ({DisplayName}), build {PluginBuildInfo.ShortChecksum}.");
+        DiagnosticLog.Info($"[Multiplayer] Hosting a new session (desktop relay={projectRoom}), build {PluginBuildInfo.ShortChecksum}.");
+        StartHostConnection();
+    }
+
+    private void StartHostConnection()
+    {
+        relayHostRetryAtMs = null;
         var client = CreateRelay();
         WireRelay(client);
         relay = client;
@@ -365,15 +384,52 @@ public sealed partial class MultiplayerManager : IDisposable
         LobbyChanged?.Invoke();
     }
 
+    // Before the first code there is no room to reconnect to. Keep the lobby, identity
+    // and original deadline while replacing only the failed transport.
+    private bool RetryRelayHost(Exception? failure)
+    {
+        if (relayHostRetries >= 2 || !RelayClient.IsTransientConnectFailure(failure)) return false;
+        var delayMs = relayHostRetries == 0 ? 750 : 1500;
+        var retryAt = NowMs + delayMs;
+        if (retryAt - relayHostStartedMs >= JoinDeadlineMs) return false;
+        relayHostRetryAtMs = retryAt;
+        ++relayHostRetries;
+        DiagnosticLog.Warn($"[Multiplayer] Room creation interrupted ({failure?.GetBaseException().GetType().Name ?? "closed"}), retry {relayHostRetries} in {delayMs} ms.");
+        LobbyChanged?.Invoke();
+        return true;
+    }
+
+    private void ExpireRelayHost()
+    {
+        LeaveSessionInternal(notifyOthers: false);
+        ConnectionError = PracticeFault.Host.WithDetail("创建房间超时，请稍后重试，或在高级选项中使用直连。");
+        LobbyChanged?.Invoke();
+    }
+
     // The ReferenceEquals check keeps a late-arriving code from resurrecting a session that was
     // left mid-connect.
     private async Task FinishHostConnectAsync(IRelayConnection client)
     {
-        var code = await client.ConnectAndHostAsync(RelayUrl!, relayAccessToken);
+        var connect = client.ConnectAndHostAsync(RelayUrl!, relayAccessToken);
+        if (connect.IsCompletedSuccessfully) { AcceptHostCode(client, connect.Result); return; }
+        var code = await connect;
+        if (code != null) _ = Plugin.Framework.Run(() => AcceptHostCode(client, code));
+    }
+
+    private void AcceptHostCode(IRelayConnection client, string? code)
+    {
         if (!ReferenceEquals(relay, client)) return;
         if (code is null) return; // Disconnected already fired
+        if (RelayHostExpired) { ExpireRelayHost(); return; }
+        if (projectRelayRoom && !RelayWire.IsValidCode(code))
+        {
+            LeaveSessionInternal(notifyOthers: false);
+            ConnectionError = PracticeFault.Host.WithDetail("房间服务没有返回有效邀请码，请重新创建房间。");
+            LobbyChanged?.Invoke();
+            return;
+        }
         SessionCode = code;
-        DiagnosticLog.Info($"[Multiplayer] Relay assigned session code {code}.");
+        DiagnosticLog.Info("[Multiplayer] Relay assigned a session code.");
         LobbyChanged?.Invoke();
     }
 
@@ -381,7 +437,13 @@ public sealed partial class MultiplayerManager : IDisposable
 
     internal void JoinRoom(RoomInvite invite) => JoinSessionCore(invite.RelayUrl, invite.Code, redirected: false, directRoom: true);
 
-    private void JoinSessionCore(string relayUrl, string code, bool redirected, bool directRoom = false)
+    internal void JoinRelayRoom(string code)
+    {
+        if (!RoomInvite.TryRelayCode(code, out var normalized)) throw new InvalidOperationException(PracticeFault.Invite.Message);
+        JoinSessionCore(DefaultRelay.Url, normalized, redirected: false, projectRoom: true);
+    }
+
+    private void JoinSessionCore(string relayUrl, string code, bool redirected, bool directRoom = false, bool projectRoom = false)
     {
         var normalized = code.Trim().ToUpperInvariant();
         // Rejoining the session we are already on must not announce a leave first: that message
@@ -391,12 +453,13 @@ public sealed partial class MultiplayerManager : IDisposable
         LeaveSessionInternal(notifyOthers: !rejoining);
         joinRedirected = redirected;
         directRoomGuest = directRoom;
+        projectRelayRoom = projectRoom;
         ConnectionError = null;
         peerSecret = RelayWire.RelayCredential(Plugin.Config.EnsurePeerSecret(), relayUrl);
         MyPeerId = RelayWire.PeerId(peerSecret);
         IsHost = false;
         RelayUrl = relayUrl;
-        relayAccessToken = directRoom ? null : Plugin.Config.TokenForRelay(relayUrl);
+        relayAccessToken = directRoom || projectRoom ? null : Plugin.Config.TokenForRelay(relayUrl);
         SessionCode = normalized;
         Session = new MultiplayerSession();
         OpenStream(host: false);
@@ -407,7 +470,7 @@ public sealed partial class MultiplayerManager : IDisposable
         joinStartedMs = NowMs;
         joinReachedRelay = false;
 
-        DiagnosticLog.Info($"[Multiplayer] Joining session {SessionCode} at {relayUrl} as {MyPeerId} ({DisplayName}), build {PluginBuildInfo.ShortChecksum}.");
+        DiagnosticLog.Info($"[Multiplayer] Joining session (desktop relay={projectRoom}), build {PluginBuildInfo.ShortChecksum}.");
         relay = CreateRelay();
         WireRelay(relay);
         helloAcknowledged = false;
@@ -418,18 +481,19 @@ public sealed partial class MultiplayerManager : IDisposable
     private async Task ConnectAndHelloAsync(string relayUrl, string code)
     {
         var client = relay!;
+        var hello = NewHello(LocalClassJob);
         await client.ConnectAsync(relayUrl, code, relayAccessToken);
         // A failed connect is reported through Disconnected, and the reconnect loop takes over.
-        if (!client.IsConnected) return;
+        if (!ReferenceEquals(client, relay) || !client.IsConnected || IsJoinTimedOut) return;
         DiagnosticLog.Info($"[Multiplayer] Connected to relay, socket ready -- sending Hello.");
-        await SendHelloAsync(client);
+        await SendHelloAsync(client, hello);
     }
 
     // Starts the no-host clock only once the Hello has left on the live connection: a superseded
     // or dropped one mustn't start it.
-    private async Task SendHelloAsync(IRelayConnection client)
+    private async Task SendHelloAsync(IRelayConnection client, HelloMessage hello)
     {
-        await client.SendAsync(NewHello(LocalClassJob));
+        await client.SendAsync(hello);
         if (client != relay || !client.IsConnected) return;
         Interlocked.Exchange(ref helloSentMs, NowMs);
         joinReachedRelay = true;
@@ -437,6 +501,9 @@ public sealed partial class MultiplayerManager : IDisposable
 
     private string JoinTimedOutReason()
     {
+        if (projectRelayRoom) return joinReachedRelay
+            ? PracticeFault.HostSilent.WithDetail("房主没有应答，请确认房间仍然开放，再用最新邀请码加入。")
+            : PracticeFault.Relay.Message;
         var seconds = JoinDeadlineMs / 1000;
         if (directRoomGuest && joinReachedRelay)
             return PracticeFault.HostSilent.WithDetail($"已经连到房间服务器，但房主在 {seconds} 秒内没有应答。请确认房主仍在线，并重新粘贴最新邀请码。");
@@ -454,11 +521,41 @@ public sealed partial class MultiplayerManager : IDisposable
                + "Check the address, and that the server is running and reachable.";
     }
 
+    private bool ExpirePendingJoin()
+    {
+        if (!IsJoinTimedOut) return false;
+        var reason = JoinTimedOutReason();
+        DiagnosticLog.Warn($"[Multiplayer] Gave up joining after {JoinDeadlineMs / 1000}s (reached relay={joinReachedRelay}).");
+        LeaveSession();
+        SessionEndReason = reason;
+        LobbyChanged?.Invoke();
+        return true;
+    }
+
+    private void EndFailedRoomConnection(Exception? failure)
+    {
+        if (running && Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
+        LeaveSessionInternal(notifyOthers: false);
+        SessionEndReason = failure is RelaySessionRejectedException refused
+            ? PracticeFault.Refused.WithDetail(refused.Message switch
+            {
+                "session full" => "房间已满，请等待空位。",
+                "banned from room" => "房主已禁止本次加入，请联系房主确认。",
+                "session not found" => "房间不存在或已关闭，请向房主索取新邀请码。",
+                _ => "无法加入该房间，请向房主确认最新的六位邀请码。"
+            })
+            : PracticeFault.Relay.Message;
+        LobbyChanged?.Invoke();
+    }
+
     // Disconnected captures the instance so an event from a replaced client can be told apart.
     private void WireRelay(IRelayConnection client)
     {
-        client.MessageReceived += OnMessageReceivedOffThread;
-        client.PeersRemoved += removed => OnPeersRemovedOffThread(client, removed);
+        // Reconnects share a session. A leave and a new join must retire even
+        // callbacks already queued by the previous connection.
+        var session = Session;
+        client.MessageReceived += (message, host, id, peer) => OnMessageReceivedOffThread(session, message, host, id, peer);
+        client.PeersRemoved += removed => OnMessageReceivedOffThread(session, new RelayRemovedPeers(removed), false, 0, Guid.Empty);
         client.Disconnected += failure => OnDisconnectedOffThread(client, failure);
     }
 
@@ -468,17 +565,19 @@ public sealed partial class MultiplayerManager : IDisposable
     {
         ClearResurrectionOffers(endPull: true);
         if (SessionCode != null)
-            DiagnosticLog.Info($"[Multiplayer] Leaving session {SessionCode} (was {(IsHost ? "host" : "peer")}, notifyOthers={notifyOthers}).");
-        reconnectCts?.Cancel();
-        reconnectCts?.Dispose();
-        reconnectCts = null;
+            DiagnosticLog.Info($"[Multiplayer] Leaving session (was {(IsHost ? "host" : "peer")}, notifyOthers={notifyOthers}).");
+        var pending = reconnectClient;
+        reconnectClient = null;
+        pending?.Dispose();
         reconnecting = false;
-        reconnectAttemptInFlight = false;
         ReconnectAttempt = 0;
         disconnectedSinceMs = null;
         hostFallbacks.Clear();
+        relayHostRetryAtMs = null;
+        relayHostRetries = 0;
         joinRedirected = false;
         directRoomGuest = false;
+        projectRelayRoom = false;
         SettleHostBeforeExit();
         if (IsHost) Plugin.Game.PartyMemberKilled -= OnPartyMemberKilledHost;
 
@@ -503,6 +602,7 @@ public sealed partial class MultiplayerManager : IDisposable
         endAfterPeerEntry = null;
         SessionCode = null;
         RelayUrl = null;
+        everHeardFromHost = false;
         ConnectionError = null;
         SessionEndReason = null;
         RunEndReason = null;
@@ -535,6 +635,10 @@ public sealed partial class MultiplayerManager : IDisposable
         peerEnteredInstance = false;
         peerRunStarted = false;
         peerRunStartPending = false;
+        hostClockAtStart = null;
+        pingClock = null;
+        eventClockSynced = false;
+        clockRoundTrips.Clear();
         earlyPackets.Clear();
         peerLastSeenMs.Clear();
         peerLastHelloMs.Clear();
@@ -582,84 +686,78 @@ public sealed partial class MultiplayerManager : IDisposable
     private void BeginReconnect()
     {
         if (SessionCode == null || RelayUrl == null || reconnecting) return;
-        DiagnosticLog.Info($"[Multiplayer] Connection to {RelayUrl} lost -- beginning reconnect loop for session {SessionCode}.");
+        DiagnosticLog.Info("[Multiplayer] Connection lost, beginning reconnect loop.");
         reconnecting = true;
         ReconnectAttempt = 0;
-        reconnectCts = new CancellationTokenSource();
         reconnectDueMs = NowMs + (long)ReconnectBackoff[0].TotalMilliseconds;
     }
 
     // On Time rather than a timer task, so a test's virtual clock paces it too.
     private void TickReconnect()
     {
-        if (!reconnecting || reconnectAttemptInFlight || NowMs < reconnectDueMs) return;
-        if (reconnectCts is not { } cts || SessionCode is not { } code || RelayUrl is not { } url) return;
-        reconnectAttemptInFlight = true;
+        if (!reconnecting || reconnectClient != null || NowMs < reconnectDueMs) return;
+        if (SessionCode is not { } code || RelayUrl is not { } url) return;
+        reconnectClient = CreateRelay();
         DiagnosticLog.Info($"[Multiplayer] Reconnect attempt {ReconnectAttempt + 1}.");
-        _ = AttemptReconnectAsync(url, code, cts.Token);
+        _ = AttemptReconnectAsync(reconnectClient, url, code);
     }
 
-    private async Task AttemptReconnectAsync(string relayUrl, string sessionCode, CancellationToken token)
+    private async Task AttemptReconnectAsync(IRelayConnection client, string relayUrl, string sessionCode)
     {
-        var client = CreateRelay();
         WireRelay(client);
         // OnDisconnectedOffThread ignores a client not yet installed as `relay`, so the
         // failure is captured here.
         Exception? failure = null;
         client.Disconnected += e => failure = e;
         await client.ConnectAsync(relayUrl, sessionCode, relayAccessToken).ConfigureAwait(false);
+        _ = Plugin.Framework.Run(() => FinishReconnectAttempt(client, sessionCode, failure));
+    }
+
+    private void FinishReconnectAttempt(IRelayConnection client, string sessionCode, Exception? failure)
+    {
+        // Leaving disposes the pending socket immediately. Its completion may still
+        // be queued after the next room has already begun its own reconnect.
+        if (!ReferenceEquals(reconnectClient, client) || ExpirePendingJoin()) return;
+        reconnectClient = null;
         var connected = client.IsConnected;
         DiagnosticLog.Info($"[Multiplayer] Reconnect attempt {ReconnectAttempt + 1}: {(connected ? "succeeded" : "failed")}.");
 
+        if (!connected && projectRelayRoom && !RelayClient.IsTransientConnectFailure(failure))
+        {
+            client.Dispose();
+            EndFailedRoomConnection(failure);
+            return;
+        }
         if (!connected && failure is RelaySessionRejectedException rejected)
         {
             // The relay says the session doesn't exist (it most likely restarted); retrying
             // the same code can never succeed.
             client.Dispose();
-            DiagnosticLog.Warn($"[Multiplayer] Giving up on session {sessionCode} -- relay says: {rejected.Message}.");
+            DiagnosticLog.Warn("[Multiplayer] Relay rejected reconnection.");
             var wasHost = IsHost;
             var wasJoining = !IsHost && !everHeardFromHost;
-            var room = directRoomGuest || Embedded.IsRunning;
-            _ = Plugin.Framework.Run(() =>
-            {
-                if (token.IsCancellationRequested) return;
-                // Refused mid-run (a ban, a lost room), this client would otherwise stay in the
-                // fake instance; every other way a session ends leaves it too.
-                if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
-                LeaveSessionInternal(notifyOthers: false);
-                SessionEndReason = room ? PracticeFault.Refused.WithDetail(rejected.Message switch
-                {
-                    "banned from room" => "房主已禁止本次加入，请联系房主确认。",
-                    "session not found" => "房间不存在或已关闭，请向房主索取新邀请码。",
-                    "session full" => "房间已满，请等待空位。",
-                    _ => "房间已拒绝连接，请确认房主与房间状态。"
-                }) : rejected.Message == "banned from room"
-                    ? "You were banned from the session by the host."
-                    : wasJoining
-                        ? rejected.Message switch
-                        {
-                            "session not found" => $"There's no session {sessionCode} on this server. Check the code, or ask the host for a new one.",
-                            "session full" => $"Session {sessionCode} is full.",
-                            _ => $"The server refused to join session {sessionCode} ({rejected.Message}).",
-                        }
-                        : wasHost
-                            ? $"The relay lost this session ({rejected.Message}) -- start a new one."
-                            : $"The relay lost this session ({rejected.Message}) -- ask the host to start a new one.";
-                LobbyChanged?.Invoke();
-            });
+            if (directRoomGuest || Embedded.IsRunning) { EndFailedRoomConnection(rejected); return; }
+            if (running && Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
+            LeaveSessionInternal(notifyOthers: false);
+            SessionEndReason = rejected.Message == "banned from room"
+                ? "You were banned from the session by the host."
+                : wasJoining
+                    ? rejected.Message switch
+                    {
+                        "session not found" => $"There's no session {sessionCode} on this server. Check the code, or ask the host for a new one.",
+                        "session full" => $"Session {sessionCode} is full.",
+                        _ => $"The server refused to join session {sessionCode} ({rejected.Message}).",
+                    }
+                    : wasHost
+                        ? $"The relay lost this session ({rejected.Message}) -- start a new one."
+                        : $"The relay lost this session ({rejected.Message}) -- ask the host to start a new one.";
+            LobbyChanged?.Invoke();
             return;
         }
 
-        _ = Plugin.Framework.Run(() => FinishReconnectAttempt(client, connected, token));
-    }
-
-    private void FinishReconnectAttempt(IRelayConnection client, bool connected, CancellationToken token)
-    {
-        reconnectAttemptInFlight = false;
-        if (token.IsCancellationRequested || !connected)
+        if (!connected)
         {
             client.Dispose();
-            if (token.IsCancellationRequested) return;
             ReconnectAttempt++;
             reconnectDueMs = NowMs + (long)ReconnectBackoff[Math.Min(ReconnectAttempt, ReconnectBackoff.Length - 1)].TotalMilliseconds;
             return;
@@ -668,14 +766,19 @@ public sealed partial class MultiplayerManager : IDisposable
         reconnecting = false;
         ReconnectAttempt = 0;
         disconnectedSinceMs = null;
-        DiagnosticLog.Info($"[Multiplayer] Reconnected to session {SessionCode}.");
+        DiagnosticLog.Info("[Multiplayer] Reconnected to session.");
         lastHostMessageMs = NowMs;
         ConnectionError = null;
         // The poses sent meanwhile went with the link.
         lastSelfPose = null;
         lastRoles = null;
         // Re-registering with the host resumes a running scenario the same way a late join does.
-        if (!IsHost) _ = SendHelloAsync(relay);
+        if (!IsHost)
+        {
+            helloAcknowledged = false;
+            helloRetryTimer = 0;
+            _ = SendHelloAsync(relay, NewHello(LocalClassJob));
+        }
         else
         {
             foreach (var peerId in pendingRelayUnbans) _ = relay.ModerateAsync("unban", peerId);
@@ -963,7 +1066,7 @@ public sealed partial class MultiplayerManager : IDisposable
         helloRetryTimer += deltaSeconds;
         if (helloRetryTimer < HelloRetrySeconds) return;
         helloRetryTimer = 0f;
-        DiagnosticLog.Info($"[Multiplayer] No lobby state with our Hello yet -- re-sending Hello to session {SessionCode}.");
+        DiagnosticLog.Info("[Multiplayer] No lobby state with our Hello yet, re-sending Hello.");
         Transmit(NewHello(LocalClassJob));
     }
 
@@ -1351,6 +1454,9 @@ public sealed partial class MultiplayerManager : IDisposable
     {
         if (hostClockAtStart is not { } clock || eventClockSynced) return;
         eventClockSynced = true;
+        roomPingFilter.Reset();
+        pullMinimumOneWay = float.PositiveInfinity;
+        lastClockPingMs = long.MinValue;
         var game = Plugin.Game;
         var (target, oneWay, poseLead) = HostClockTarget(clock, hostClockReceivedAt);
         ApplyCountdown(clock, poseLead);
@@ -1359,21 +1465,67 @@ public sealed partial class MultiplayerManager : IDisposable
         DiagnosticLog.Info($"[Multiplayer] Peer: run clock {(advance > 0f ? $"moved up {advance * 1000f:F0} ms" : "left as is")}: the host's time plus a {poseLead * 1000f:F0} ms lead (Start sent {clock.EventClock:F3}s into the host's run, {oneWay * 1000f:F0} ms one-way, {clock.FrameSeconds * 1000f:F1} ms host frame).");
     }
 
-    // A Start that came late, sent again after a link drop, left this run behind the host's;
-    // each ping's clock catches it up. Never back, and never for less than jitter, which would
-    // only creep it forward.
+    // Queued pongs include time spent waiting behind other packets. Use a recent
+    // low RTT for the clock only. Room details still show the actual last sample.
+    private void ObserveClockLatency(float? milliseconds)
+    {
+        if (milliseconds is not (>= 0 and <= 4000)) return;
+        clockRoundTrips.Enqueue(milliseconds.Value);
+        if (clockRoundTrips.Count > 12) clockRoundTrips.Dequeue();
+    }
+
+    private float ClockOneWay(bool combat) => combat && clockRoundTrips.Count > 0
+        ? clockRoundTrips.Min() / 2000f
+        : NetGuard.Clamp(peerStatuses.GetValueOrDefault(MyPeerId)?.LatencyMs ?? 0f, 0f, 4000f) / 2000f;
+
+    // A long frame can drain a newer ping against the previous frame's time.
+    // Confirm a new lower delay and either direction of clock correction twice.
+    internal sealed class RoomPingFilter
+    {
+        private double previousOffset = double.PositiveInfinity;
+        private double confirmedOffset = double.PositiveInfinity;
+        private float previousError;
+
+        internal void Reset()
+        {
+            previousOffset = confirmedOffset = double.PositiveInfinity;
+            previousError = 0;
+        }
+
+        internal float Correction(double offset, float error)
+        {
+            // The two monotonic clocks have unrelated origins. Only a change
+            // in their offset measures extra time in the host-to-guest queue.
+            confirmedOffset = Math.Min(confirmedOffset, Math.Max(previousOffset, offset));
+            previousOffset = offset;
+            error += (float)Math.Clamp(offset - confirmedOffset, 0, MaxBehindMs / 1000d);
+            var confirmed = error > 0 ? Math.Max(0, Math.Min(error, previousError))
+                : Math.Min(0, Math.Max(error, previousError));
+            previousError = error;
+            return confirmed;
+        }
+    }
+
     private const float ClockCatchUpSeconds = 0.1f;
-    private (RunClockState Clock, long ReceivedAt)? pingClock;
+    private (RunClockState Clock, long ReceivedAt, long SentAtMs)? pingClock;
 
     private void CatchUpClockToHost()
     {
         if (pingClock is not { } ping || !eventClockSynced) return;
         pingClock = null;
         var game = Plugin.Game;
-        if (ping.Clock.RunId != hostClockAtStart?.RunId) return;
+        if (ping.Clock.RunId != hostClockAtStart?.RunId || !float.IsFinite(ping.Clock.EventClock)) return;
+        if (ping.SentAtMs <= lastClockPingMs) return;
+        lastClockPingMs = ping.SentAtMs;
         var (target, _, lead) = HostClockTarget(ping.Clock, ping.ReceivedAt);
         ApplyCountdown(ping.Clock, lead);
         var advance = target - game.Events.Elapsed;
+        if (game.ActiveScenario is IRoomCombatScenario)
+        {
+            var offset = Time.GetElapsedTime(0, ping.ReceivedAt).TotalSeconds - ping.SentAtMs / 1000d;
+            advance = roomPingFilter.Correction(offset, advance);
+            game.PeerClockDelay = advance < -ClockCatchUpSeconds ? -advance : 0;
+        }
         if (advance < ClockCatchUpSeconds) return;
         game.Events.Advance(advance);
         DiagnosticLog.Info($"[Multiplayer] Peer: run clock caught up {advance * 1000f:F0} ms to the host's.");
@@ -1383,9 +1535,19 @@ public sealed partial class MultiplayerManager : IDisposable
     private (float Target, float OneWay, float PoseLead) HostClockTarget(RunClockState clock, long receivedAt)
     {
         var hostClock = NetGuard.Clamp(clock.EventClock, 0f, 3600f);
-        var oneWay = NetGuard.Clamp(peerStatuses.GetValueOrDefault(MyPeerId)?.LatencyMs ?? 0f, 0f, 4000f) / 2000f;
+        var combat = Plugin.Game.ActiveScenario is IRoomCombatScenario;
+        var oneWay = ClockOneWay(combat);
+        if (combat && clockRoundTrips.Count > 0)
+        {
+            // A long backlog can occupy the entire rolling window. It should
+            // never count a second time as network transit or pose lead.
+            oneWay = pullMinimumOneWay = Math.Min(pullMinimumOneWay, oneWay);
+        }
         var hostFrame = NetGuard.Clamp(clock.FrameSeconds, 0f, MaxFrameSampleSeconds);
         var poseLead = oneWay + (hostFrame > 0f ? hostFrame : 1f / 60f);
+        // A remote pose benefits from a small lead. An entire long network
+        // round trip must not move countdowns and personal actions seconds ahead.
+        if (combat) poseLead = Math.Min(.2f, poseLead);
         var target = hostClock + oneWay + poseLead + (float)Time.GetElapsedTime(receivedAt, eventClockStampedAt).TotalSeconds;
         return (target, oneWay, poseLead);
     }

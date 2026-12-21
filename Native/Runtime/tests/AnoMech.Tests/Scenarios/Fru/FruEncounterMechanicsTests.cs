@@ -75,6 +75,183 @@ public sealed class FruEncounterMechanicsTests
         public void Dispose() { Probe.Oracle?.Dispose(); Probe.Pandora?.Dispose(); Game.Dispose(); }
     }
 
+    [Test]
+    public void CyclonicBriefNamesTheSeatSharingEachGapAndTheActualSpreadLane([Values] bool image, [Values] bool pairs)
+    {
+        using var f = new Fixture(protect: true);
+        var saved = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            var boss = f.Spawn(EdenActor.Fatebreaker);
+            using var opening = new FruFatebreakerOpening(f.World, boss, () => f.World.Party.Player, new FruPositioning(f.World));
+            opening.Cyclonic(boss, image, pairs);
+            var instructions = new Dictionary<PartyRole, string>();
+            f.World.Teaching.DrainBriefings((_, _, title, text) =>
+            {
+                Assert.That(title, Is.EqualTo("气旋破 · 连续扇形"));
+                foreach (var seat in Enum.GetValues<PartyRole>()) instructions.Add(seat, text(seat));
+            });
+            Assert.That(instructions, Has.Count.EqualTo(8));
+            Vector3 At(PartyRole role) => f.World.Party.Get(role)!.Position;
+            f.Step((image ? 7f : 6.5f) + .62f);
+            int[] clocks = [0, 2, 6, 4, 5, 3, 7, 1];
+            int[] partners = [6, 7, 4, 5, 2, 3, 0, 1];
+            foreach (var role in instructions.Keys)
+            {
+                int i = (int)role;
+                float r = pairs ? 6.75f : i is 0 or 1 or 4 or 5 ? 6 : 13.5f;
+                Assert.That(Vector3.Distance(At(role), FruPositioning.Clock(clocks[i], r)), Is.LessThan(.15f), $"{role}, first cone");
+            }
+            f.Step(1.99f);
+            foreach (var (role, text) in instructions)
+            {
+                var partner = instructions.Keys.Single(other => other != role &&
+                    Vector3.Dot(Vector3.Normalize(At(role)), Vector3.Normalize(At(other))) > .995f);
+                Assert.That((int)partner, Is.EqualTo(partners[(int)role]));
+                Assert.That(text, Does.Contain(FruConstants.SeatName(partner)));
+                if (pairs) Assert.That(Vector3.Distance(At(role), At(partner)), Is.LessThan(.25f));
+                else Assert.That(text, Does.Contain(At(role).Length() < 10 ? "内圈" : "外圈"));
+            }
+        }
+        finally { DebugBotControl.Enabled = saved; }
+    }
+
+    [Test]
+    public void FruP1CyclonicStillCastsEightConesWhenOneBaitIsDead()
+    {
+        using var f = new Fixture();
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        using var opening = new FruFatebreakerOpening(f.World, boss, () => f.World.Party.Player);
+        var dead = f.World.Party.ActiveMembers().OfType<SimPartyNpc>().First();
+        dead.ApplyDamage(dead.Health, 40171);
+        f.Game.GodMode = true;
+        Assert.That(f.World.Party.ActiveMembers().Count(), Is.EqualTo(7));
+        opening.Cyclonic(boss, false, true);
+        f.Step(13.7f);
+        Assert.That(f.Probe.Resolved.Count(e => e.Action.ActionId == 40145), Is.EqualTo(8));
+        Assert.That(f.Probe.Resolved.Count(e => e.Action.ActionId == 40146), Is.EqualTo(24));
+    }
+
+    [Test]
+    public void FruP1FogKeepsMtOnNorthAndWestArcsAndStOpposite()
+    {
+        int[] mt = [0, 5, 6, 7];
+        for (int axis = 0; axis < 4; axis++)
+        foreach (var role in Enum.GetValues<PartyRole>())
+        {
+            bool groupOne = (int)role is 0 or 2 or 4 or 6;
+            Assert.That(FruPositioning.FogExit(axis, role), Is.EqualTo((mt[axis] + (groupOne ? 0 : 4)) % 8));
+        }
+    }
+
+    [Test]
+    public void FruP1BoundLinesSortBySeatAndOnlyMtOrD1FillsTheOtherGroup()
+    {
+        var seats = Enum.GetValues<PartyRole>();
+        foreach (var first in seats)
+        foreach (var second in seats.Where(s => s != first))
+        {
+            var north = seats.Where(s => FruFatebreakerSequence.BoundNorth(s, first, second)).ToArray();
+            var priority = new[] { first, second }.OrderBy(s => s).ToArray();
+            Assert.That(north, Has.Length.EqualTo(4));
+            Assert.That(north, Does.Contain(priority[0]).And.Not.Contain(priority[1]));
+            var flex = seats.Except(priority).Where(s => north.Contains(s) == s.IsDps());
+            PartyRole[] expected = first.IsDps() != second.IsDps() ? [] :
+                first.IsDps() ? [PartyRole.MainTank] : [PartyRole.MeleeDpsA];
+            Assert.That(flex, Is.EquivalentTo(expected));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FruP1BoundStackMarksOnlyAShortGroupAndKillsOnASecondShortStack(bool leave)
+    {
+        using var f = new Fixture();
+        var numbers = new FruEncounterNumbers(f.World);
+        f.World.Numbers = numbers;
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        using var actors = new FruMechanicActors(f.World);
+        var party = f.World.Party.ActiveMembers().OrderBy(m => m is SimPlayer).ToArray();
+        foreach (var member in party)
+        {
+            var native = f.Fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
+            native.Health = native.MaxHealth = 1_000_000;
+            member.StopMoving();
+        }
+        void Stack(params int[] seats)
+        {
+            for (int i = 0; i < party.Length; ++i)
+                party[i].SetPosition(seats.Contains(i) ? Vector3.Zero : new Vector3(12, 0, 0));
+            var source = actors.Helper(new(Vector3.Zero, 0), 9708);
+            source.Cast(FruFatebreakerSequence.BoundStack, party[seats[0]]);
+            f.Step(2.2f);
+            Assert.That(f.Probe.Resolved.Last(e => e.Action.ActionId == 40167).Hits,
+                Is.EquivalentTo(seats.Select(i => party[i])));
+        }
+        Stack(0, 1, 2);
+        Assert.That(party.All(m => m.IsAlive()), Is.True);
+        foreach (var member in party.Take(3))
+        {
+            Assert.That(member.FindStatus(4372)?.Stacks, Is.EqualTo(1));
+            Assert.That(member.FindStatus(4372)?.RemainingTime, Is.InRange(177f, 179f));
+            Assert.That(numbers.PartyDamageDivisor(member, boss, 9), Is.EqualTo(10));
+            var fourShare = member is ISimPartyMember seat && seat.Role.IsTank() ? 74_050 : 117_019;
+            Assert.That(1_000_000 - member.Health, Is.InRange(fourShare * 1.25, fourShare * 1.41));
+        }
+        Assert.That(party.Skip(3).Any(m => m.HasStatus(4372)), Is.False);
+        Stack(0, 1, 2, 3);
+        Assert.That(party.All(m => m.IsAlive()), Is.True);
+        Assert.That(party[3].HasStatus(4372), Is.False);
+        Assert.That(numbers.PartyDamageDivisor(party[3], boss, 9), Is.EqualTo(1));
+        Assert.That(party[0].FindStatus(4372)?.RemainingTime, Is.LessThan(177));
+        Stack(0, 1, 3);
+        Assert.That(party.Where(m => m.Dead), Is.EquivalentTo(party.Take(2)));
+        Assert.That(party.Take(2).Any(m => m.HasStatus(4372)), Is.False);
+        Assert.That(numbers.PartyDamageDivisor(party[0], boss, 9), Is.EqualTo(1));
+        Assert.That(party.Where(m => m.HasStatus(4372)), Is.EquivalentTo(party.Skip(2).Take(2)));
+        if (leave) f.Game.Leave();
+        else f.Game.Reset();
+        f.Step(.1f);
+        Assert.That(party.Any(m => m.HasStatus(4372)), Is.False);
+    }
+
+    [TestCase(1077)]
+    [TestCase(1079)]
+    public void FruP1ActualFireSwordPushesProtectedBotsBetweenTheHalosBeforeTwoStacks(int seed)
+    {
+        using var f = new Fixture(protect: true, seed);
+        var boss = f.Spawn(EdenActor.Fatebreaker);
+        var saved = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => f.World.Party.Player, moveParty: true);
+            f.Probe.Mechanic = sequence;
+            f.Step(72.6f);
+            var bots = f.World.Party.ActiveMembers().OfType<SimPartyNpc>().ToDictionary(p => p, p => p.Position);
+            Assert.That(bots, Has.Count.EqualTo(7));
+            f.Step(2f);
+            var blast = f.Probe.Resolved.Single(e => e.Action.ActionId == 40162);
+            Assert.That(blast.Hits, Has.Count.EqualTo(8));
+            foreach (var (npc, before) in bots)
+            {
+                Assert.That(MathF.Abs(before.X), Is.EqualTo(2).Within(.12f));
+                Assert.That(npc.Position.X - before.X, Is.EqualTo(MathF.Sign(before.X) * 15).Within(.12f));
+                Assert.That(npc.Position.Z, Is.EqualTo(before.Z).Within(.12f));
+            }
+            f.Step(5f);
+            var hazards = f.Probe.Resolved.Where(e => e.Action.ActionId is 40152 or 40153 or 40161 or 40163 or 40164).ToArray();
+            Assert.That(hazards, Has.Length.EqualTo(11));
+            foreach (var hazard in hazards)
+                Assert.That(hazard.Hits.OfType<SimPartyNpc>(), Is.Empty, $"sword or halo {hazard.Action.ActionId}");
+            var stacks = f.Probe.Resolved.Where(e => e.Action.ActionId == 40167).ToArray();
+            Assert.That(stacks, Has.Length.EqualTo(2));
+            Assert.That(stacks.SelectMany(s => s.Hits).OfType<SimPartyNpc>(), Is.EquivalentTo(bots.Keys));
+        }
+        finally { DebugBotControl.Enabled = saved; }
+    }
+
     [TestCase(1079)]
     [TestCase(10)]
     [TestCase(57)]
@@ -91,7 +268,21 @@ public sealed class FruEncounterMechanicsTests
             PartyRole[] order = [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
                 PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
             var party = order.Select(r => f.World.Party.Get(r)!).ToArray();
-            f.Step(93.3f);
+            f.Step(66f);
+            var bound = new Dictionary<PartyRole, string>();
+            f.World.Teaching.DrainBriefings((_, _, title, text) =>
+            {
+                if (title == "束缚之囚")
+                    foreach (var role in order) bound.Add(role, text(role));
+            });
+            Assert.That(bound, Has.Count.EqualTo(8));
+            Assert.That(bound.Values.Count(text => text.Contains("分身")), Is.EqualTo(2));
+            Assert.That(bound.Values.Count(text => text.Contains("留在原组") || text.Contains("换组补位")), Is.EqualTo(6));
+            Assert.That(bound.Values.Count(text => text.Contains("去北组")), Is.EqualTo(4));
+            f.Step(8.5f);
+            foreach (var (role, text) in bound)
+                Assert.That(text, Does.Contain(f.World.Party.Get(role)!.Position.Z < 0 ? "去北组" : "去南组"));
+            f.Step(18.8f);
             for (int i = 0; i < 8; i++)
             {
                 Assert.That(party[i].Position.X, Is.EqualTo(i < 4 ? -6 : 6).Within(.15f));
@@ -308,11 +499,13 @@ public sealed class FruEncounterMechanicsTests
         Assert.That(party.Any(m => m.HasStatus(1051)), Is.False);
     }
 
-    [TestCase(40162u)]
-    [TestCase(40130u)]
-    public void BlastburnEndsTheApproachWhenItDisplacesThePlayer(uint action)
+    [TestCase(40162u, false)]
+    [TestCase(40130u, false)]
+    [TestCase(40162u, true)]
+    [TestCase(40130u, true)]
+    public void BlastburnEndsTheApproachWhenItDisplacesThePlayer(uint action, bool protect)
     {
-        using var f = new Fixture();
+        using var f = new Fixture(protect);
         var boss = f.Spawn(EdenActor.Fatebreaker);
         var player = f.World.Party.Player!;
         using var sequence = new FruFatebreakerSequence(f.World, boss, new(), () => player);

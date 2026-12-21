@@ -283,6 +283,10 @@ public sealed partial class MultiplayerManager
             }
         }
         else return;
+        // A peer-owned release skips the host's job model. Delegated inputs already
+        // transferred threat in ReleaseManual and must not be applied again here.
+        if (acted is { OwnerSettled: true, Step: PlayerActionStep.Resolved, ActionId: 7537 } && target != null)
+            Plugin.Game.World.SimEvents.Threat.Shirk(Plugin.Game.World, member, target, acted.Input);
         // Job models own their release, even if the first effect lands several frames later.
         if (acted.Step != PlayerActionStep.Resolved || acted.OwnerSettled || Plugin.Game.ActiveScenario is not IRoomCombatScenario || !IsJobButton(acted.ActionId))
             ShowAction(seat, acted.Step, acted.ActionId, HostObjectOf(acted.Target),

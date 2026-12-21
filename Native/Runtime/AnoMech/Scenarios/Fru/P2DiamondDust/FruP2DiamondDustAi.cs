@@ -11,8 +11,8 @@ namespace AnoMech.Scenarios.Fru.P2DiamondDust;
 
 public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
 {
-    public string Name => "NA · Partner Swap";
-    public string Group => "NA";
+    public string Name => "国服 · 冰花换位，双组同向跑圈";
+    public string Group => "CN";
 
     private static readonly int[] Clocks = [0, 2, 6, 4, 5, 3, 7, 1];
     private const float SlideDistance = 32f;
@@ -38,20 +38,29 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
         puddles.Clear();
         var ai = new AiManager(world);
         world.Teaching.Explain(15.3f, 8f, "钻石星尘 · 踢击与冰石", "本轮点名整组 T/H 或整组 DPS。", role =>
-            (state.Axe ? "先远离斧踢。" : "先靠近镰踢。") + (state.Marked(role) ? "你有冰石，向外放圈。" : "你无冰石，留在内侧。"));
-        world.Teaching.Explain(23.35f, 8f, "钻石星尘 · 击退", "按机制位分成两组。", role => GroupOne(role) ? "去第一组起点，等击退后沿边移动。" : "去第二组起点，等击退后沿边移动。");
+            (state.Axe ? "斧踢打近处，先远离。" : "镰踢是月环，先靠近。") +
+            (state.Marked(role) ? "你有冰石，避开首轮冰柱方向，" : "你无冰石，沿首轮冰柱方向，") +
+            $"去{FruConstants.OctantName(Clock(role))}侧{(state.Marked(role) ? "向外放圈" : "留在内侧")}。");
+        world.Teaching.Explain(23.35f, 8f, "钻石星尘 · 击退", "按机制位分成两组。", role =>
+            $"你在第 {(GroupOne(role) ? 1 : 2)} 组，靠中朝{FruConstants.OctantName(KnockbackOctant(role))}侧吃击退，落点避开冰石十字。");
+        world.Teaching.Explain(30.1f, 9.9f, "钻石星尘 · 连续分摊", "每次分摊后留地火。", role =>
+            $"{(MirrorOffset == 0 ? "冰花判定后立即沿内圈" : "第一轮分摊后沿场边")}{(RunDegrees > 0 ? "顺" : "逆")}时针跑 {Math.Abs(RunDegrees)}°，" +
+            $"到{FruConstants.OctantName(FinishOctant(role))}侧，结冰前背对场边的首领。");
+        world.Teaching.Explain(43f, 6.5f, "钻石星尘 · 滑冰", "两次攻击的安全侧相反。", _ =>
+            $"以{FruConstants.OctantName(state.MirrorOctant)}侧镜像的朝向为准，" +
+            (state.Stillness ? "先打身前，躲到背后，第一击后滑到身前。" : "先打背后，留在身前，第一击后滑到背后。"));
         ai.Move(15.3f, () => ByRole(KickSpot), arrivalTime: 20.6f);
         ai.Move(20.7f, () => ByRole(StoneSpot), arrivalTime: 23.3f);
         ai.Move(23.35f, () => ByRole(KnockbackSpot), jitter: 0f, arrivalTime: 27.4f);
         ai.Move(29.05f, () => ByRole(NeedleSafeEdgeSpot), jitter: 0f, arrivalTime: 30.05f);
-        ai.Move(30.1f, () => ByRole(role => HolySpot(role, 0)), arrivalTime: 31.4f);
+        ai.Move(30.1f, () => ByRole(role => HolySpot(role, 0)), jitter: 0, arrivalTime: HolyAt(0) - FruHolyPuddles.SnapshotBeforeHit, precise: true);
         for (var wave = 0; wave < HolyWaves; wave++)
         {
             var w = wave;
             world.Events.Add(HolyAt(w) - FruHolyPuddles.SnapshotBeforeHit, () => RememberHolyPuddles(w));
-            ai.Move(HolyAt(w), () => ByRole(role => HolySpot(role, w + 1)), arrivalTime: HolyAt(w + 1));
+            ai.Move(HolyAt(w), () => ByRole(role => HolySpot(role, w + 1)), jitter: 0, arrivalTime: HolyAt(w + 1) - FruHolyPuddles.SnapshotBeforeHit, precise: true);
         }
-        ai.Move(HolyAt(HolyWaves), () => ByRole(IceSpot), arrivalTime: 39.9f);
+        ai.Move(HolyAt(HolyWaves), () => ByRole(role => Point(FinishOctant(role), 17)), jitter: 0, arrivalTime: 39.85f, precise: true);
         world.Events.Add(39.9f, FaceAwayFromGaze);
         world.Events.Add(IceStart + 0.2f, () => SlideBots(behind: false, recovery: true));
         world.Events.Add(45.05f, () => SlideBots(behind: state.Stillness));
@@ -60,7 +69,9 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
         ai.Move(IceEnd + 0.3f, () => ByRole(_ => new Vector3(0, 0, 4)));
     }
 
-    private bool Cursed => (state.MirrorOctant - state.FirstIcicle + 8) % 4 == 0;
+    private int MirrorOffset => (state.MirrorOctant - KnockbackOctant(PartyRole.MainTank) + 8) % 4;
+    private int RunDegrees => MirrorOffset switch { 0 => 180, 1 => -135, 2 => 90, _ => 135 };
+    private int FinishOctant(PartyRole role) => (KnockbackOctant(role) + RunDegrees / 45 + 8) % 8;
 
     private static bool GroupOne(PartyRole role) => ((int)role & 1) == 0;
 
@@ -88,7 +99,7 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
 
     private float NeedleSafeEdgeOctant(PartyRole role)
     {
-        var holyOctant = KnockbackOctant(role) + (Cursed ? 1f / 3 : 0);
+        var holyOctant = KnockbackOctant(role);
         var stars = Enum.GetValues<PartyRole>().Where(state.Marked).Select(r => StoneSpot(r)!.Value).ToList();
         return Enumerable.Range(-50, 101)
             .Select(step => holyOctant + step / 50f * EdgeSearchOctants)
@@ -114,17 +125,17 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
         return clearance;
     }
 
-    private int RotationAroundRim(PartyRole role)
-    {
-        if (Cursed) return 1;
-        var clockwiseDestination = Point(KnockbackOctant(role) + 2, 1);
-        return Vector3.Dot(clockwiseDestination, state.MirrorPosition) < 0 ? 1 : -1;
-    }
-
     private Vector3 HolySpot(PartyRole role, int step)
-        => Point(KnockbackOctant(role) + (Cursed ? 1f / 3 : 0) + RotationAroundRim(role) * step * 0.5f, 18);
-
-    private Vector3? IceSpot(PartyRole role) => HolySpot(role, Cursed ? 5 : 4) * (17f / 18);
+    {
+        var start = KnockbackOctant(role);
+        if (MirrorOffset == 0)
+        {
+            var angle = step switch { 0 => 25, 1 => 54, 2 => 83, 3 => 112, _ => 146 };
+            return Point(start + angle / 45f, step is 1 or 2 ? 15.5f : 17);
+        }
+        var stride = MirrorOffset == 2 ? 22.5f : 26f * Math.Sign(RunDegrees);
+        return Point(start + step * stride / 45f, 18);
+    }
 
     private void RememberHolyPuddles(int wave)
     {
@@ -153,7 +164,7 @@ public sealed class FruP2DiamondDustAi : IScenarioAi<FruP2DiamondDustState>
         foreach (var bot in Bots())
         {
             var skip = recovery
-                ? !Cursed || Vector3.Dot(bot.Position, state.MirrorPosition) <= 0
+                ? BehindMirror(bot.Position) || Vector3.Dot(bot.Position, state.MirrorPosition) <= 0
                 : BehindMirror(bot.Position) == behind;
             var start = bot.Position;
             if (skip || SlideDestination(start, behind, live, prepareNextSlide: recovery) is not { } destination) continue;

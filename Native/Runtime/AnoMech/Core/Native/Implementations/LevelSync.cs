@@ -314,7 +314,19 @@ internal sealed unsafe class LevelSync
             }
 
             var item = itemSheet[itemId];
-            var itemLevel = item.LevelItem.RowId;
+            // Custom choices are not Item.BaseParam entries. Use the same validated
+            // slot and cap calculation as the pre-entry equipment capture.
+            if (i is 0 or 1 && Plugin.DataManager.GetExcelSheet<MandervilleWeaponEnhance>().TryGetRow(itemId, out _))
+            {
+                var reader = CombatEquipmentReader.InstalledSlots();
+                var target = Plugin.DataManager.GetExcelSheet<ItemLevel>().GetRow(ilvl);
+                var errors = new List<string>();
+                var weapon = reader.Read(CombatEquipmentSheet.Slots[i], inventoryItem, Plugin.PlayerState.ClassJob.RowId,
+                    target, true, errors);
+                if (weapon != null && errors.Count == 0) ApplyWeaponStats(stats, weapon, ilvl);
+                else DiagnosticLog.Warn($"[LevelSync] Unresolved weapon {itemId}: {string.Join(", ", errors)}");
+                continue;
+            }
 
             if (item.LevelItem.RowId <= ilvl) // Add it as is if the ilvl is the same or less than sync
             {
@@ -335,7 +347,6 @@ internal sealed unsafe class LevelSync
 
                 // Add extra stats
                 ApplyExtraStats(stats, GetMateriaStats(inventoryItem));
-                ApplyExtraStats(stats, GetMandervilleWeaponStats(inventoryItem));
             }
             else // Calculate the sync value
             {
@@ -346,8 +357,6 @@ internal sealed unsafe class LevelSync
                 {
                     resistanceStats = GetMateriaStats(inventoryItem);
                 }
-
-                var mandervilleStats = GetMandervilleWeaponStats(inventoryItem);
 
                 // Doing this instead of calling ExdModule.GetItemRowById because it's not guaranteed to always return on this frame
                 var dummyItem = new byte[0xA0];
@@ -372,11 +381,6 @@ internal sealed unsafe class LevelSync
                         if (resistanceStats.TryGetValue(baseParamId, out var resistanceStat))
                         {
                             statValue += (short)resistanceStat;
-                        }
-
-                        if (mandervilleStats.TryGetValue(baseParamId, out var mandervilleStat))
-                        {
-                            statValue += (short)mandervilleStat;
                         }
 
                         var statMaxValue = (int)InventoryItem.GetParameterMaxValue((uint)baseParamId, dummyItemPtr);
@@ -445,6 +449,14 @@ internal sealed unsafe class LevelSync
         return stats;
     }
 
+    internal static void ApplyWeaponStats(Dictionary<int, int> stats, EquipmentSlotObservation weapon, int cap)
+    {
+        var sync = EquipmentSyncCalculator.Calculate(cap, [weapon.Item], [weapon.Slot]);
+        if (!sync.Supported) return;
+        foreach (var (stat, value) in sync.SyncedItems[weapon.Slot])
+            if (CombatEquipmentSheet.StatFields.ContainsKey(stat) && stats.ContainsKey((int)stat)) stats[(int)stat] += value;
+    }
+
     // This also works for Resistance Weapons
     private static Dictionary<int, int> GetMateriaStats(InventoryItem inventoryItem)
     {
@@ -464,60 +476,6 @@ internal sealed unsafe class LevelSync
             var statValue = materiaRow.Value[index];
             var stat = materiaRow.BaseParam.RowId;
             stats[(int)stat] = statValue;
-        }
-
-        return stats;
-    }
-
-    // https://github.com/VioletStardustXIV/XivGearExport/blob/main/XivGearExport/XivGearSet.cs#L447
-    private static Dictionary<int, int> GetMandervilleWeaponStats(InventoryItem inventoryItem)
-    {
-        var stats = new Dictionary<int, int>();
-
-        var statsSheet = Plugin.DataManager.GetExcelSheet<MandervilleWeaponEnhance>();
-        var materiaSheet = Plugin.DataManager.GetExcelSheet<Materia>();
-
-        if (!statsSheet.TryGetRow(inventoryItem.ItemId, out var _))
-        {
-            return stats;
-        }
-
-        for (int i = 0; i < inventoryItem.Materia.Length; i++)
-        {
-            var materiaId = inventoryItem.Materia[i];
-
-            if (materiaId == 0 || !materiaSheet.TryGetRow(materiaId, out var materiaRow))
-            {
-                continue;
-            }
-
-            var index = inventoryItem.MateriaGrades[i];
-            var statValue = materiaRow.Value[index];
-
-            switch (materiaId)
-            {
-                case 1403:
-                    stats[(int)PlayerAttribute.CriticalHit] = statValue;
-                    break;
-                case 1404:
-                    stats[(int)PlayerAttribute.DirectHitRate] = statValue;
-                    break;
-                case 1405:
-                    stats[(int)PlayerAttribute.Determination] = statValue;
-                    break;
-                case 1406:
-                    stats[(int)PlayerAttribute.SkillSpeed] = statValue;
-                    break;
-                case 1407:
-                    stats[(int)PlayerAttribute.SpellSpeed] = statValue;
-                    break;
-                case 1408:
-                    stats[(int)PlayerAttribute.Tenacity] = statValue;
-                    break;
-                case 1409:
-                    stats[(int)PlayerAttribute.Piety] = statValue;
-                    break;
-            }
         }
 
         return stats;

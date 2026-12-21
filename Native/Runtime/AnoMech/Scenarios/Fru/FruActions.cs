@@ -236,14 +236,14 @@ public static class FruActions
     public static readonly EnemyAction UnholyDarkness = new(ActionId.UnholyDarkness)
     {
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
-        Effects = [Damage(VulnToMagic, split: Stack(5)), ApplyStatus(StatusId.MagicVulnerabilityUp, 0.95f)],
+        Effects = [new Encounter.FruMortalityStack(5, VulnToMagic), ApplyStatus(StatusId.MagicVulnerabilityUp, 0.95f)],
         Timing = new() { DamageDelay = 0.76f },
     };
 
     public static readonly EnemyAction DarkWater = new(ActionId.DarkWater)
     {
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
-        Effects = [Damage(VulnToMagic, split: Stack(4)), ApplyStatus(StatusId.MagicVulnerabilityUp, 0.96f)],
+        Effects = [new Encounter.FruMortalityStack(4, VulnToMagic), ApplyStatus(StatusId.MagicVulnerabilityUp, 0.96f)],
         Timing = new() { DamageDelay = 0.51f },
     };
 
@@ -254,11 +254,11 @@ public static class FruActions
         Timing = new() { DamageDelay = 0.65f },
     };
 
-    // Cast from a helper on its holder's spot, so the holder is the one excluded.
-    public static readonly EnemyAction Shadoweye = new(ActionId.Shadoweye)
+    // Multiple Return markers can coincide. Only this gaze's own holder is exempt.
+    public static EnemyAction Shadoweye(SimCharacter holder) => new(ActionId.Shadoweye)
     {
         Cast = new() { AnimationLock = 1.1f },
-        Area = new() { ExcludeCaster = true },
+        Area = new() { AdjustTargets = (_, hits) => hits.Where(member => member != holder).ToArray() },
         Effects = [Gaze(lookAway: true)],
     };
 
@@ -295,6 +295,7 @@ public static class FruActions
     public static readonly EnemyAction SpiritTaker = new(ActionId.SpiritTaker)
     {
         Cast = new() { AnimationLock = 2.8f },
+        KeepPracticeKnockback = true,
         Effects = [Damage(), OnOthers(Knockback(KnockbackId.SpiritTaker))],
         Timing = new() { DamageDelay = 0.88f },
     };
@@ -309,6 +310,7 @@ public static class FruActions
     public static readonly EnemyAction DarkestDanceKnockback = new(ActionId.DarkestDanceKnockback)
     {
         Cast = new() { AnimationLock = 3.3f },
+        KeepPracticeKnockback = true,
         Effects = [Damage(), Knockback(KnockbackId.DarkestDance)],
         Timing = new() { DamageDelay = 0.82f },
     };
@@ -344,7 +346,9 @@ public static class FruActions
     public static readonly EnemyAction PathOfLight = new(ActionId.PathOfLight)
     {
         Cast = new() { AnimationLock = 2.1f },
-        Effects = [Damage(), ApplyStatus(StatusId.MagicVulnerabilityUp, 1.96f), ApplyStatus(StatusId.Lightsteeped, 12f, delayToEffectResult: true)],
+        // A double cone can both reach five stacks and kill the clipped player.
+        // Status effects after lethal damage skip the target, so count the stack first.
+        Effects = [ApplyStatus(StatusId.Lightsteeped, 12f, delayToEffectResult: true), Damage(VulnToMagic), ApplyStatus(StatusId.MagicVulnerabilityUp, 1.96f)],
         Timing = new() { DamageDelay = 0.67f },
     };
 
@@ -437,7 +441,7 @@ public static class FruActions
     public static readonly EnemyAction DarkAero = new(ActionId.DarkAero)
     {
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
-        Effects = [Damage(), ApplyStatus(StatusId.MagicVulnerabilityUp, 0.95f), OnOthers(Knockback(KnockbackId.DarkAero, 0.81f))],
+        Effects = [Damage(VulnToMagic), ApplyStatus(StatusId.MagicVulnerabilityUp, 0.95f), OnOthers(Knockback(KnockbackId.DarkAero, 0.81f))],
         Timing = new() { DamageDelay = 0.61f },
     };
 

@@ -8,6 +8,69 @@ namespace AnoMech.Tests;
 
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(3, true)]
+    public void PureOfHeartDepartureTopsOffEvenSmallDeficits(int count, bool intoOpening = false)
+    {
+        StartPrisonRecovery(41f);
+        if (intoOpening)
+        {
+            DragonsongNumbers.For("P2", DragonsongFight.Of(game.World));
+            SetP6Clock(1f);
+        }
+        var patients = game.World.Party.ActiveMembers().Where(m => m != source).Take(count).ToArray();
+        foreach (var patient in patients) fake.BattleCharas.ActorAt(patient.Proxy!.Slot)!.Health -= 1000;
+        var plan = PrepareP6Support();
+        Assert.That(plan, Is.Not.Null, bridge.Failure);
+        if (count == 1) Assert.That(plan!.Target, Is.SameAs(patients[0]));
+        else Assert.That(plan!.Cast.ActionId, Is.AnyOf(124u, 16534u));
+        Assert.That(BeginP6Support(plan!), Is.True);
+        AdvanceP6Pet(plan!.Cast.CastSeconds);
+        Assert.That(ReleaseP6Support(plan), Is.True);
+        AdvanceP6Pet(1);
+        foreach (var patient in patients) Assert.That(patient.Health, Is.EqualTo(patient.MaxHealth));
+        if (intoOpening)
+        {
+            var fight = DragonsongFight.Of(game.World)!;
+            Assert.That(fight.NeedsTransitionRecovery(game.World), Is.False);
+            fake.BattleCharas.ActorAt(patients[0].Proxy!.Slot)!.Health -= 1000;
+            Assert.That(fight.NeedsTransitionRecovery(game.World), Is.False);
+        }
+    }
+
+    [Test]
+    public void PureOfHeartPrioritizesLethalHitOverLowerHpRatio()
+    {
+        StartPrisonRecovery(35f);
+        var party = game.World.Party;
+        var tank = party.Get(PartyRole.OffTank)!;
+        var caster = party.Get(PartyRole.CasterDps)!;
+        fake.BattleCharas.ActorAt(tank.Proxy!.Slot)!.Health = tank.MaxHealth * 8 / 10;
+        fake.BattleCharas.ActorAt(caster.Proxy!.Slot)!.Health = caster.MaxHealth * 92 / 100;
+        boss.Casting.NativeCast(DragonsongConstants.ActionId.PureOfHeart, ActionType.Action, 0, 4f, false);
+        var plan = PrepareP6Support();
+        Assert.That(plan?.Target, Is.SameAs(caster), $"action={plan?.Cast.ActionId} {bridge.Failure}");
+        Assert.That(BeginP6Support(plan!), Is.True);
+        AdvanceP6Pet(plan!.Cast.CastSeconds);
+        Assert.That(ReleaseP6Support(plan), Is.True);
+        AdvanceP6Pet(1);
+        Assert.That(caster.Health, Is.EqualTo(caster.MaxHealth));
+    }
+
+    private void StartPrisonRecovery(float time)
+    {
+        Start("WHM", sourceRole: PartyRole.RegenHealer, scenarioOverride: new DragonsongPlannedActionsTests.Probe(
+            DragonsongZone.PureOfHeart, bossBaseId: DragonsongConstants.BNpcBaseId.SerCharibert));
+        var world = game.World;
+        world.Numbers = DragonsongNumbers.For("P1.5");
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        SetP6Clock(time);
+        foreach (var member in world.Party.ActiveMembers())
+            fake.BattleCharas.ActorAt(member.Proxy!.Slot)!.Health = member.MaxHealth;
+    }
+
     [Test]
     public void Brightwing4025RecoversBothBaitPairsWithRealMedicaBeforeDeparture()
     {

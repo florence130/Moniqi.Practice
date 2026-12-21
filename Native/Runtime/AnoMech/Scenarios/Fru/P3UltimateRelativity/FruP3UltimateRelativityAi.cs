@@ -25,8 +25,33 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
     {
         state = stateParam;
         var ai = new AiManager(world);
-        world.Teaching.Explain(AssignAt, 39.2f, "时间压缩 · 绝", "短、中、长计时，另有冰点名。", role => role == state.IceHolder
-            ? "冰点名，处理冰和沙漏，回溯前朝外。" : $"第 {FireWave(state.Debuff(role)) + 1} 轮放火，其余轮引沙漏，回溯前朝外。");
+        world.Teaching.Explain(AssignAt, 15f - AssignAt, "时间压缩 · 绝", "按黄灯基准和火冰计时分配沙漏。", role =>
+            role == state.IceHolder ? "你有冰点名，不用出人群放火。等沙漏连线确定方向。" :
+            $"你是第 {FireWave(state.Debuff(role)) + 1} 轮火，计时结束前要离开人群。先看沙漏连线。");
+        const float returnToCenter = 49.1f;
+        world.Teaching.Explain(15f, returnToCenter - 15f, "时间压缩 · 沙漏", "单独的黄线沙漏当 12 点，各自引导最近的激光。", role =>
+        {
+            int clock = Clock(role);
+            int wave = FireWave(state.Debuff(role));
+            string timer = wave switch { 0 => "短", 1 => "中", _ => "长" };
+            string duty = role == state.IceHolder ? $"你是冰点名，按{timer}火位处理" : $"你是{timer}火，第 {wave + 1} 轮向外放火";
+            var local = (clock + 4) % 8;
+            string[] bearings = ["正上", "右上", "正右", "右下", "正下", "左下", "正左", "左上"];
+            var save = state.DarkEruption(role) ? "第一次激光前在灯下偏内记录分散圈" :
+                state.DarkWater(role) ? "第一次激光前在中间记录水分摊" : "第二次激光前在中间记录眼睛";
+            return $"单黄灯在{FruConstants.OctantName(state.North + 4)}，当 12 点。{duty}，站{bearings[local]}（{FruConstants.OctantName(clock + state.North)}）。" +
+                $"第 {Wave(clock) + 1} 轮贴沙漏引激光。{save}。";
+        });
+        world.Teaching.Explain(returnToCenter, StunAt - returnToCenter, "时间压缩 · 回中背对",
+            "第三轮激光锁定后回中，眩晕前朝外。", role =>
+                $"回中后面向{FruConstants.OctantName(Clock(role) + state.North)}，保持朝外，等待回返。");
+        // A distinct lesson retires the center waypoint during Return. A live marker here
+        // would direct the four spread holders back into the party before their circles hit.
+        world.Teaching.Explain(StunAt, StunEndAt - StunAt, "时间压缩 · 回返判定",
+            "回到各自记录点后，四人分散，另四人分摊水。", role =>
+                state.DarkEruption(role) ? "回到外侧记录点单独放分散圈，炸完再集合。" :
+                state.DarkWater(role) ? "回到场中记录点，和三个眼睛点名一起分摊水。" :
+                "回到场中记录点，保持朝外，和水点名一起分摊。");
         ai.Move(1f, () => ByRole(CenterSpot), arrivalTime: AssignAt,
             useArrivalTime: member => FruPositioning.CanTimeRecordedCast(world, member),
             castWindowEnd: member => FruPositioning.CanTimeRecordedCast(world, member) ? AssignAt : null);
@@ -37,7 +62,7 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
         MoveAfterFire(ai, 1, 34f, ReturnAt(earlyReturn: false));
         LeaveLaserNowOthersArriveBy(ai, 38.7f, 1, role => FireSpot(role, 2), arrivalTime: FireAt(2));
         MoveAfterFire(ai, 2, 45f, LaserHitAt(2, 0));
-        LeaveLaserNowOthersArriveBy(ai, 49.1f, 2, CenterSpot, arrivalTime: 51f);
+        LeaveLaserNowOthersArriveBy(ai, returnToCenter, 2, CenterSpot, arrivalTime: 51f);
         const float faceAt = 51f;
         const float turnLead = 1f;
         world.Events.Add(faceAt - turnLead, () =>
@@ -73,10 +98,12 @@ public sealed class FruP3UltimateRelativityAi : IScenarioAi<FruP3UltimateRelativ
         ai.Move(setupAt, () => ByRole(role => ReturnNow(role) ? null : BaitSpot(role, wave)), jitter: 0f, precise: true, arrivalTime: arriveBy);
     }
 
-    private void LeaveLaserNowOthersArriveBy(AiManager ai, float time, int laserWave, Func<PartyRole, Vector3?> at, float arrivalTime)
+    private void LeaveLaserNowOthersArriveBy(AiManager ai, float othersAt, int laserWave, Func<PartyRole, Vector3?> at, float arrivalTime)
     {
-        ai.Move(time, () => ByRole(role => BaitedLaser(role, laserWave) ? at(role) : null), jitter: 0f, precise: true);
-        ai.Move(time, () => ByRole(role => BaitedLaser(role, laserWave) ? null : at(role)), jitter: 0f, precise: true, arrivalTime: arrivalTime);
+        // The first shot locks its direction and victims before damage is applied.
+        // Give the baiter the full escape window, including the round trip for a remote seat.
+        ai.Move(LaserHitAt(laserWave, 0) + .1f, () => ByRole(role => BaitedLaser(role, laserWave) ? at(role) : null), jitter: 0f, precise: true);
+        ai.Move(othersAt, () => ByRole(role => BaitedLaser(role, laserWave) ? null : at(role)), jitter: 0f, precise: true, arrivalTime: arrivalTime);
     }
 
     private bool BaitedLaser(PartyRole role, int wave) => Wave(Clock(role)) == wave;

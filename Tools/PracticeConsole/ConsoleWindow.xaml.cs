@@ -75,6 +75,7 @@ namespace Moniqi.Desktop
     public partial class ConsoleWindow : Window
     {
         private readonly Random practiceSeeds = new Random();
+        private readonly PracticeSeedSelection seedSelection = new PracticeSeedSelection();
 
         private sealed class Option
         {
@@ -538,7 +539,7 @@ namespace Moniqi.Desktop
             {
                 if (DutyBannerCategory != null) DutyBannerCategory.Text = "TRAINING GROUND · 木人演练";
                 DutyBannerTitle.Text = "木人练习场";
-                DutySyncBadge.Text = "1 / 3 / 5 目标木人 · 循环与数值校验";
+                DutySyncBadge.Text = "90 级 · 装等 605 / 100 级 · 装等 735";
             }
             else
             {
@@ -601,13 +602,52 @@ namespace Moniqi.Desktop
         {
             if (SeedInput == null || syncingOptions) return;
             SeedInput.Opacity = FixedSeedCheck.IsChecked == true ? 1.0 : 0.78;
+            seedSelection.Edit(false);
+            RenderSeed();
             Save();
+            if (FixedSeedCheck.IsChecked != true) UpdateRetrySeed(0);
+            else if (int.TryParse(SeedInput.Text, out int value) && value > 0) UpdateRetrySeed(value);
+        }
+
+        private ControlCommand pendingRetrySeed;
+
+        private void UpdateRetrySeed(int seed)
+        {
+            if (current?.capabilities?.Contains("command.setRetrySeed") != true) return;
+            pendingRetrySeed = new ControlCommand { action = "setRetrySeed", dutyId = current.dutyId,
+                runtimeId = current.runtimeId, seed = seed };
+            FlushRetrySeed(client.View);
+        }
+
+        private void FlushRetrySeed(ControlClientView view)
+        {
+            if (pendingRetrySeed == null) return;
+            if (view.State != "connected" || current?.runtimeId != pendingRetrySeed.runtimeId ||
+                current?.dutyId != pendingRetrySeed.dutyId) pendingRetrySeed = null;
+            else if (!view.CommandPending && !current.busy)
+            {
+                if (view.Can("setRetrySeed")) client.Submit(pendingRetrySeed);
+                pendingRetrySeed = null;
+            }
         }
 
         private void SeedInputChanged(object sender, TextChangedEventArgs e)
         {
             if (!initialized || syncingOptions) return;
-            if (int.TryParse(SeedInput.Text.Trim(), out var v) && v > 0) settings.fixedSeed = v;
+            seedSelection.Edit(true);
+            RenderSeed();
+        }
+
+        private void RenderSeed()
+        {
+            int live = current?.practiceOptions?.lastSeed ?? 0;
+            var selection = seedSelection.Resolve(live, FixedSeedCheck.IsChecked == true, SeedInput.Text);
+            LockLastSeedBtn.Content = selection.Pending ? "锁定新值" : "锁定本轮";
+            LockLastSeedBtn.IsEnabled = selection.Value > 0 && !seedSelection.Waiting;
+            LiveSeedText.Text = selection.Pending
+                ? selection.Value > 0 ? "待用种子 " + selection.Value : "请输入正整数种子"
+                : live > 0 ? "本轮种子 " + live + (FixedSeedCheck.IsChecked == true ? " · 已固定" : " · 随机")
+                : "随机点名模式";
         }
 
         private int NextFreshSeed()
@@ -624,9 +664,8 @@ namespace Moniqi.Desktop
             return candidate;
         }
 
-        private void RollSeedClicked(object sender, RoutedEventArgs e)
+        private void SetFixedSeed(int next)
         {
-            int next = NextFreshSeed();
             syncingOptions = true;
             try
             {
@@ -635,12 +674,17 @@ namespace Moniqi.Desktop
                 SeedInput.Opacity = 1.0;
             }
             finally { syncingOptions = false; }
-            settings.fixedSeed = next;
+            seedSelection.Edit(false);
+            RenderSeed();
             Save();
-            bool inRun = current?.state == "running" || current?.state == "paused";
-            Notice.Text = inRun
-                ? "已切换固定种子为 " + next + "，点击「重开」或「换点名」即可在当前阶段立即生效。"
-                : "已生成固定种子 " + next + "，开场后按此种子生成点名。";
+        }
+
+        private void RollSeedClicked(object sender, RoutedEventArgs e)
+        {
+            int next = NextFreshSeed();
+            SetFixedSeed(next);
+            UpdateRetrySeed(next);
+            Notice.Text = "已固定新种子 " + next + "，下次开始或重开时生效。";
         }
 
         private void SeedInputKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -652,15 +696,7 @@ namespace Moniqi.Desktop
                 return;
             }
             e.Handled = true;
-            syncingOptions = true;
-            try
-            {
-                FixedSeedCheck.IsChecked = true;
-                SeedInput.Opacity = 1.0;
-            }
-            finally { syncingOptions = false; }
-            settings.fixedSeed = typed;
-            Save();
+            SetFixedSeed(typed);
             if (current != null && (current.state == "running" || current.state == "paused" || current.state == "ready"))
                 SubmitStageWithSeed(typed, "已按指定种子 " + typed + " 重开当前阶段。");
             else
@@ -669,23 +705,12 @@ namespace Moniqi.Desktop
 
         private void LockLastSeedClicked(object sender, RoutedEventArgs e)
         {
-            int last = current?.practiceOptions?.lastSeed ?? 0;
-            if (last <= 0)
-            {
-                Notice.Text = "暂无可锁定的实战种子，请先开始一轮练习。";
-                return;
-            }
-            syncingOptions = true;
-            try
-            {
-                SeedInput.Text = last.ToString(CultureInfo.InvariantCulture);
-                FixedSeedCheck.IsChecked = true;
-                SeedInput.Opacity = 1.0;
-            }
-            finally { syncingOptions = false; }
-            settings.fixedSeed = last;
-            Save();
-            Notice.Text = "已锁定本轮种子 " + last + "。";
+            var selection = seedSelection.Resolve(current?.practiceOptions?.lastSeed ?? 0, FixedSeedCheck.IsChecked == true, SeedInput.Text);
+            if (selection.Value <= 0 || seedSelection.Waiting) return;
+            SetFixedSeed(selection.Value);
+            UpdateRetrySeed(selection.Value);
+            Notice.Text = selection.Pending ? "已固定新种子 " + selection.Value + "，下次开始或重开时生效。"
+                : "已锁定本轮种子 " + selection.Value + "。";
         }
 
         private string ResolveResumeConcretePhaseId(string dutyId, string phaseId)
@@ -699,7 +724,7 @@ namespace Moniqi.Desktop
             return !string.IsNullOrEmpty(activePhaseId) ? activePhaseId : (Id(Phase) ?? "");
         }
 
-        private void SubmitStageWithSeed(int seed, string pendingNotice)
+        private void SubmitStageWithSeed(int seed, string pendingNotice, bool reroll = false)
         {
             var view = client.View;
             var dutyId = Id(Duty) ?? current?.dutyId ?? "";
@@ -760,36 +785,21 @@ namespace Moniqi.Desktop
                 return;
             }
             if (!PrepareDragonsongTargets(cmd)) return;
-            if (client.Submit(cmd) == null)
+            var request = client.Submit(cmd);
+            if (request == null)
                 Notice.Text = "状态变化中，请稍后重试。";
             else
+            {
+                if (reroll) seedSelection.Submitted(request, seed, FixedSeedCheck.IsChecked == true);
                 Notice.Text = pendingNotice;
+            }
             Refresh();
         }
 
         private void RerollRestartClicked(object sender, RoutedEventArgs e)
         {
             int next = NextFreshSeed();
-            if (FixedSeedCheck.IsChecked == true)
-            {
-                syncingOptions = true;
-                try
-                {
-                    SeedInput.Text = next.ToString(CultureInfo.InvariantCulture);
-                    SeedInput.Opacity = 1.0;
-                }
-                finally { syncingOptions = false; }
-                settings.fixedSeed = next;
-                Save();
-            }
-            SubmitStageWithSeed(next, "已切换新种子 " + next + " 重开当前阶段。");
-        }
-
-        private int ResolveCommandSeed()
-        {
-            if (FixedSeedCheck.IsChecked == true && int.TryParse(SeedInput.Text.Trim(), out var fixedVal) && fixedVal > 0)
-                return fixedVal;
-            return NextFreshSeed();
+            SubmitStageWithSeed(next, "正在换点名并重开当前阶段。", reroll: true);
         }
 
         private static bool SameGame(GameConnection.Instance a, GameConnection.Instance b) =>
@@ -838,6 +848,8 @@ namespace Moniqi.Desktop
 
         private void ResetClient()
         {
+            seedSelection.CancelRequest();
+            pendingRetrySeed = null;
             var game = boundGame;
             client = new ControlClient(Encode, s => json.Deserialize<ControlResponse>(s),
                 scopedPipe ? ControlContract.ProcessPipe(game.Id) : ControlContract.PipeName,
@@ -1112,14 +1124,13 @@ namespace Moniqi.Desktop
             EventLoggingCheck.IsEnabled = canOpts;
             EdenFullCheck.IsEnabled = canOpts;
 
-            int lastSeed = opts?.lastSeed ?? 0;
-            LockLastSeedBtn.IsEnabled = lastSeed > 0;
-            if (LiveSeedText != null)
+            if (seedSelection.Waiting)
             {
-                LiveSeedText.Text = lastSeed > 0
-                    ? "本轮种子 " + lastSeed + (FixedSeedCheck.IsChecked == true ? " · 已固定" : " · 随机")
-                    : (FixedSeedCheck.IsChecked == true ? "固定种子就绪" : "随机点名模式");
+                var reply = view.Receipts?.LastOrDefault(r => r.commandId == seedSelection.Request);
+                if (seedSelection.Observe(reply?.status, opts?.lastSeed ?? 0, view.StatusResponses) is int seed) SetFixedSeed(seed);
             }
+            FlushRetrySeed(view);
+            RenderSeed();
 
             AdvancedOptionsHint.Text = canOpts ? "修改后即时生效" : current != null ? "重载插件后可用" : "连接游戏后可用";
 
@@ -1396,7 +1407,15 @@ namespace Moniqi.Desktop
             if (action == "setTeaching") command.enabled = current?.teachingEnabled != true;
             if (action == "setBriefing") command.enabled = current?.briefingEnabled != true;
             if (action == "start" || action == "jump" || action == "restart")
-                command.seed = ResolveCommandSeed();
+            {
+                if (FixedSeedCheck.IsChecked != true) command.seed = NextFreshSeed();
+                else if (int.TryParse(SeedInput.Text.Trim(), out var seed) && seed > 0)
+                {
+                    command.seed = seed;
+                    SetFixedSeed(seed);
+                }
+                else { Notice.Text = "请输入大于 0 的正整数种子。"; return; }
+            }
             if (action == "setPracticeJob")
             {
                 var j = Id(Job)?.Split('/');
@@ -1608,6 +1627,7 @@ namespace Moniqi.Desktop
                 roomRuntime = runtime;
                 RoomAddress.Text = room?.address ?? "";
                 RoomPort.Text = room?.port.ToString(CultureInfo.InvariantCulture) ?? "";
+                RoomAdvanced.IsExpanded = false;
                 RoomNetwork.SelectedIndex = 0;
                 RoomIPv6Address.ItemsSource = null;
                 RoomWanAddress.Clear();
@@ -1637,7 +1657,10 @@ namespace Moniqi.Desktop
             if (wasInRoom && (!inRoom || runtimeChanged)) RoomAliasBox.Clear();
             wasInRoom = inRoom;
             bool supported = SupportsRoomAlias;
-            CreateRoom.IsEnabled = supported && view.Can("createRoom") && (MappingMode != "ipv6" || RoomIPv6Address.SelectedItem != null);
+            CreateRoom.IsEnabled = supported && view.Can("createRoom") && SupportsRoomRelay;
+            RoomCreateHint.Text = !SupportsRoomRelay && view.Can("createRoom") ? UpdateRoomsHint :
+                "创建后，把 6 位邀请码发给队友。副本和阶段由房主选择。";
+            CreateDirectRoom.IsEnabled = supported && view.Can("createRoom") && (MappingMode != "ipv6" || RoomIPv6Address.SelectedItem != null);
             JoinRoom.IsEnabled = supported && view.Can("joinRoom");
             ApplyRoomAlias.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             ApplyRoomAlias.IsEnabled = supported && OpenLobby(room) && view.Can("roomAlias");
@@ -1649,6 +1672,8 @@ namespace Moniqi.Desktop
                 : "创建或加入时使用此名，留空随机生成。队友可见，请勿填写真实游戏 ID。";
             var invite = room?.invite ?? "";
             if (FullInvite.Text != invite) FullInvite.Text = invite;
+            RoomInviteHint.Text = invite.Length == 6 ? "请把这 6 位邀请码私发给可信队友，重建房间后请使用新码。" :
+                "邀请码包含房主的网络地址和端口，房间直连未加密。请只私发给可信队友。";
             HostInvitation.Visibility = invite.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             LeaveRoom.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             LeaveRoom.Content = room?.state == "joining" || room?.state == "creating" ? "取消" : room?.host == true ? "解散房间" : "离开房间";
@@ -1693,15 +1718,22 @@ namespace Moniqi.Desktop
 
         private bool TrySubmitRoomCommand(string action)
         {
+            bool direct = action == "createDirectRoom";
+            if (direct) action = "createRoom";
             var command = new ControlCommand { action = action };
             if (UsesRoomAlias(action))
             {
                 if (!SupportsRoomAlias) { Notice.Text = "请先更新并重载支持联机角色名的插件。"; return false; }
                 command.playerAlias = RoomAliasBox.Text.Trim();
             }
-            if (action == "createRoom")
+            if (direct)
             {
-                if (!TryReadHostOptions(out command.roomOptions)) return false;
+                if (!RoomAdvanced.IsExpanded || !TryReadHostOptions(out command.roomOptions)) return false;
+            }
+            else if (action == "createRoom")
+            {
+                if (!SupportsRoomRelay) { Notice.Text = UpdateRoomsHint; return false; }
+                command.roomOptions = new RoomOptions { address = RoomOptions.BuiltInRelay };
             }
             if (action == "setPlayerAi") return TrySubmitPlayerAi(true);
             if (action == "roomJob" && int.TryParse(Id(RoomJob), out var job)) command.playerJob = job;
@@ -1721,6 +1753,13 @@ namespace Moniqi.Desktop
             if (action == "joinRoom")
             {
                 var invite = PeerInvite.Text.Trim();
+                if (invite.Length == 6 && !SupportsRoomRelay) { Notice.Text = UpdateRoomsHint; return false; }
+                if (invite.Length != 6 && !invite.StartsWith("MQ1-", StringComparison.OrdinalIgnoreCase) &&
+                    !invite.StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase))
+                {
+                    Notice.Text = "请输入房主发来的 6 位邀请码或完整直连邀请码。";
+                    return false;
+                }
                 if (invite.StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase) && !SupportsRoomIPv6)
                 {
                     Notice.Text = "这是 IPv6 邀请码，请先更新并重载支持 IPv6 直连的练习插件。";

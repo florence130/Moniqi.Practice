@@ -60,7 +60,7 @@ public sealed class FruJointEntryTests
 
     [TestCase(1079, -10f)]
     [TestCase(1082, 10f)]
-    public void MaterializationAndAkhRhaiUseTheOpeningSideAndRecordedBaitGroups(int seed, float openingZ)
+    public void MaterializationAndAkhRhaiUseTheOpeningSideAndMmwBaitGroups(int seed, float openingZ)
     {
         var previous = DebugBotControl.Enabled;
         try
@@ -70,15 +70,24 @@ public sealed class FruJointEntryTests
             pull.Step(8.04f);
             Assert.That(pull.Usurper.Position, Is.EqualTo(new Vector3(0, 0, openingZ)));
             Assert.That(pull.Scenario.DamageTargets, Is.EqualTo(new[] { pull.Usurper }));
-            pull.Step(20.6f);
+            Assert.That(FruJointSequence.OpeningConfig(pull.World, true, 3f).Placement.Position.Z, Is.EqualTo(-10f));
+            Assert.That(FruJointSequence.OpeningConfig(pull.World, true, -3f).Placement.Position.Z, Is.EqualTo(10f));
+            pull.Step(11.2f);
+            foreach (var (role, member) in pull.World.Party.FilledSlots())
+            {
+                var mark = (openingZ < 0 ? 1 : 3) + (role.IsTank() ? 1 : 0);
+                var point = FruConstants.InnerCircleWaymarks[mark + 3].Offset;
+                Assert.That(Vector3.Distance(member.Position, point), Is.LessThan(.8f), $"{role} mark {mark}");
+            }
+            pull.Step(9.4f);
             var rows = pull.Fake.Timeline.Rows;
             var puddles = rows.Where(r => r["kind"] == "cast" && r["id"] == "40237").ToArray();
             Assert.That(puddles, Has.Length.EqualTo(8));
             foreach (var row in puddles)
                 Assert.That(float.Parse(row["z"], CultureInfo.InvariantCulture), Is.EqualTo(100 + .7f * openingZ).Within(.8));
             var xs = puddles.Select(r => float.Parse(r["x"], CultureInfo.InvariantCulture)).ToArray();
-            Assert.That(xs.Count(x => Math.Abs(x - 92.6f) < .8f), Is.EqualTo(6));
-            Assert.That(xs.Count(x => Math.Abs(x - 107.5f) < .8f), Is.EqualTo(2));
+            Assert.That(xs.Count(x => Math.Abs(x - (100 + .707f * openingZ)) < .8f), Is.EqualTo(6));
+            Assert.That(xs.Count(x => Math.Abs(x - (100 - .707f * openingZ)) < .8f), Is.EqualTo(2));
             var swings = rows.Where(r => r["kind"] == "ability" && r["id"] is "40177" or "40178").ToArray();
             Assert.That(swings.Select(r => r["id"]), Is.EqualTo(new[] { "40177", "40178", "40177", "40178", "40177", "40178" }));
             // Ability x/z is the designated tank's position. The handler logs each caster's
@@ -241,6 +250,32 @@ public sealed class FruJointEntryTests
                 .Where(row => row["kind"] == "ac_target" && row["id"] == "0x32" && row["target"] == packet["actor"]).ToArray();
             Assert.That(targetChanges.Select(row => row["actor"]), Is.EqualTo(new[] { packet["target"] }));
         }
+    }
+
+    [Test]
+    public void ShirkTransfersBothBossBalancesOnceAndOnlyChangesTheCloseRace()
+    {
+        using var pull = new Pull(recordedInputs: false);
+        pull.Step(26.2f);
+        var first = pull.Usurper;
+        var second = pull.Oracle;
+        var main = pull.World.Party.Get(PartyRole.MainTank)!;
+        var off = pull.World.Party.Get(PartyRole.OffTank)!;
+        var threat = pull.World.SimEvents.Threat;
+        first.ApplyDamage(1000, 9, source: main);
+        first.ApplyDamage(900, 9, source: off);
+        second.ApplyDamage(400, 9, source: main);
+        second.ApplyDamage(1000, 9, source: off);
+        threat.Shirk(pull.World, main, off, peerInput: 7);
+        Assert.That(PartyEnmity.Seats(pull.World, first)[0], Is.EqualTo((byte)PartyRole.OffTank));
+        Assert.That(PartyEnmity.Seats(pull.World, second)[0], Is.EqualTo((byte)PartyRole.OffTank));
+        var one = threat.Amount(first, main);
+        var two = threat.Amount(second, main);
+        Assert.That(one, Is.Positive);
+        Assert.That(two, Is.EqualTo(one * .4m));
+        threat.Shirk(pull.World, main, off, peerInput: 7);
+        Assert.That(threat.Amount(first, main), Is.EqualTo(one));
+        Assert.That(threat.Amount(second, main), Is.EqualTo(two));
     }
 
     [Test]

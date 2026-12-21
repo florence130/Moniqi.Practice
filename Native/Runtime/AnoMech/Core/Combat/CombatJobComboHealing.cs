@@ -101,7 +101,8 @@ public sealed partial class CombatJobModelBridge
                     throw new InvalidOperationException("Missing the configured tank's direct damage snapshot.");
                 hit = CombatHitSettlement.Direct(numericProfile, damageFormula, input, hitSettlement!.Roll(), MedicineAt(input), primaryPercent);
             }
-            var amount = hit?.Amount ?? Amount(damage.Amount, entry.GetProperty("potency").GetDecimal(), damageBase);
+            if (hit != null) hit = admission.Decision.Adjust(hit);
+            var amount = hit?.Amount ?? admission.Decision.Adjust(Amount(damage.Amount, entry.GetProperty("potency").GetDecimal(), damageBase));
             selected.Add((target, enemy, admission, amount, hit));
         }
         if(selected.Count==0)return false;
@@ -135,7 +136,7 @@ public sealed partial class CombatJobModelBridge
                 var item=selected[index];var damageExecution=Guid.NewGuid();var permitted=item.Admission.Decision.State==CombatDamageAdmissionState.Allowed;
                 if(!CombatDamageAdmission.Current(transport,item.Admission))throw new InvalidOperationException("Composite damage admission changed after emission.");
                 var damageDelta=permitted?CombatDamageAdmission.Apply(transport,item.Admission,item.Amount,damageExecution):0;
-                var expectedDamage=!permitted?0:BoundedSourceDamage(item.Actor,item.Amount);var enemyAfter=item.Actor.Health-expectedDamage;
+                var expectedDamage=!permitted?0:item.Actor.BoundedDamage(item.Amount);var enemyAfter=item.Actor.Health-expectedDamage;
                 if(damageDelta!=expectedDamage)throw new InvalidOperationException("Composite damage delta differs from its native receipt.");
                 if (!impactOnly) transport.Confirm(item.Target,sequence,index,enemyAfter);
                 else if (permitted && !item.Actor.PracticeProtected)

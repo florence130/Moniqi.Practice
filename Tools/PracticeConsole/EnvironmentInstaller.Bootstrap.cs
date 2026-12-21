@@ -279,12 +279,16 @@ namespace Moniqi.Desktop
             }
         }
 
-        private static void ExtractZipSafely(string zipPath, string destinationRoot, bool overwrite)
+        private static void ExtractZipSafely(string zipPath, string destinationRoot, bool overwrite, bool consoleBundle = false)
         {
             using (var z = ZipFile.OpenRead(zipPath))
             {
                 foreach (var entry in z.Entries)
                 {
+                    // The Windows distribution is flat. Never unpack a user profile, a
+                    // transaction marker, or a second file over a staged rollback copy.
+                    if (consoleBundle && (entry.FullName != entry.Name || !IsConsoleFile(entry.Name)))
+                        throw new InvalidDataException("控制台发布包包含非预期文件。");
                     if (string.IsNullOrEmpty(entry.Name) && (entry.FullName.EndsWith("/") || entry.FullName.EndsWith("\\")))
                         continue;
                     var normalized = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
@@ -498,7 +502,8 @@ namespace Moniqi.Desktop
 
         internal static bool ConsoleUpdateAvailable(string executablePath, ReleaseInfo selected)
         {
-            if (UpdateInspection.RequiresFullDownload(typeof(EnvironmentInstaller).Assembly.GetName().Version.ToString(), selected))
+            var running = typeof(EnvironmentInstaller).Assembly.GetName().Version;
+            if (UpdateInspection.Number(selected?.version) < running || UpdateInspection.RequiresFullDownload(running.ToString(), selected))
                 return false;
             if (selected == null || string.IsNullOrWhiteSpace(selected.consoleHash) || string.IsNullOrWhiteSpace(selected.consoleZipHash))
                 return false;
@@ -509,27 +514,78 @@ namespace Moniqi.Desktop
             return !Matches(executablePath, selected.consoleHash);
         }
 
+        // Also bounds startup cleanup of old backups. A System.* prefix alone does
+        // not establish that an assembly belongs to this Windows distribution.
+        private static readonly HashSet<string> ConsoleFiles = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "MoniqiConsole.exe", "MoniqiConsole.exe.config", "首次使用.txt", "THIRD-PARTY-NOTICES.txt",
+            "tataruhelper.zip", "tataruhelper-soil.zip", "Microsoft.Bcl.AsyncInterfaces.dll", "SharpCompress.dll",
+            "System.Buffers.dll", "System.Memory.dll", "System.Numerics.Vectors.dll",
+            "System.Runtime.CompilerServices.Unsafe.dll", "System.Text.Encoding.CodePages.dll", "System.Threading.Tasks.Extensions.dll"
+        };
+        private static bool IsConsoleFile(string name) => ConsoleFiles.Contains(name);
+
         internal static void CleanupReplacedConsoleFiles(string directory)
         {
             if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) return;
             try
             {
+                // 1.0.3.2 leaves loaded binaries beside the new EXE until the old process exits.
                 foreach (var bak in Directory.GetFiles(directory, "*.old.bak"))
                 {
+                    var match = Regex.Match(Path.GetFileName(bak), @"\A(.+)\.[0-9]{18}\.old\.bak\z", RegexOptions.IgnoreCase);
+                    if (!match.Success || !IsConsoleFile(match.Groups[1].Value) ||
+                        !File.Exists(Path.Combine(directory, match.Groups[1].Value))) continue;
                     try { File.Delete(bak); }
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }
+                }
+                foreach (var folder in Directory.GetDirectories(directory, ".moniqi-update-*"))
+                {
+                    if (!Regex.IsMatch(Path.GetFileName(folder), @"\A\.moniqi-update-[a-f0-9]{32}\z") ||
+                        (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0 ||
+                        !File.Exists(Path.Combine(folder, ".committed"))) continue;
+                    CleanupConsoleStage(folder);
                 }
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
 
-        internal async Task ApplyConsoleUpdateToDirectory(string targetDirectory, ReleaseInfo selected, string localFeedRoot, IProgress<string> progress)
+        private static void CleanupConsoleStage(string folder)
+        {
+            // Leave the marker in place while an older process still has a backup mapped.
+            try
+            {
+                foreach (var file in Directory.GetFiles(folder))
+                {
+                    var name = Path.GetFileName(file);
+                    if (name == ".committed") continue;
+                    if (name.EndsWith(".previous", StringComparison.Ordinal)) name = name.Substring(0, name.Length - ".previous".Length);
+                    if (IsConsoleFile(name)) File.Delete(file);
+                }
+                File.Delete(Path.Combine(folder, ".committed"));
+                Directory.Delete(folder);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        internal Task ApplyConsoleUpdateToDirectory(string targetDirectory, ReleaseInfo selected, string localFeedRoot,
+            IProgress<string> progress) => StageAndApplyConsoleUpdate(targetDirectory, selected, localFeedRoot, progress, null);
+
+        private async Task StageAndApplyConsoleUpdate(string targetDirectory, ReleaseInfo selected, string localFeedRoot,
+            IProgress<string> progress, Func<string, Task> installComponents)
         {
             UpdateInspection.RequireSupportedUpdate(selected);
             if (selected == null || string.IsNullOrWhiteSpace(selected.consoleHash) || string.IsNullOrWhiteSpace(selected.consoleZipHash))
                 return;
+            var running = typeof(EnvironmentInstaller).Assembly.GetName().Version;
+            Directory.CreateDirectory(targetDirectory);
+            using var gate = new FileStream(Child(targetDirectory, ".moniqi-update.lock"), FileMode.CreateNew,
+                FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            if (installComponents != null && AssemblyName.GetAssemblyName(CurrentConsoleExecutablePath()).Version != running)
+                throw new IOException("另一个控制台已经更新了程序，请重新打开帮手。");
             progress?.Report("正在下载新版塔塔露帮手控制台…");
             string zipPath = null;
             if (!string.IsNullOrWhiteSpace(localFeedRoot))
@@ -547,56 +603,67 @@ namespace Moniqi.Desktop
                 zipPath = await Fetch("帮手控制台", primary, selected.consoleZipHash, progress, fallback).ConfigureAwait(false);
             }
 
-            Directory.CreateDirectory(cache);
-            var stageRoot = Path.Combine(cache, "console-stage-" + Guid.NewGuid().ToString("N"));
+            // Stage on the destination volume for atomic per-file replacement, even when
+            // the download cache is on another drive. Publish the EXE last.
+            var stageRoot = Child(targetDirectory, ".moniqi-update-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(stageRoot);
-            var movedBackups = new List<KeyValuePair<string, string>>();
+            var changed = new Stack<(string destination, string backup)>();
+            bool keepBackups = false;
             try
             {
-                ExtractZipSafely(zipPath, stageRoot, overwrite: true);
+                using (File.OpenRead(zipPath))
+                {
+                    if (!Matches(zipPath, selected.consoleZipHash))
+                        throw new InvalidDataException("控制台发布包校验失败。");
+                    ExtractZipSafely(zipPath, stageRoot, overwrite: false, consoleBundle: true);
+                }
                 var stagedExe = Path.Combine(stageRoot, "MoniqiConsole.exe");
-                if (!Matches(stagedExe, selected.consoleHash))
+                if (!Matches(stagedExe, selected.consoleHash) ||
+                    AssemblyName.GetAssemblyName(stagedExe).Version.ToString() != selected.version)
                     throw new InvalidDataException("新版控制台主程序校验失败。");
+                if (!Matches(Path.Combine(stageRoot, selected.ArchiveName), selected.pluginHash) ||
+                    (selected.soilPlugin != null && !Matches(Path.Combine(stageRoot, "tataruhelper-soil.zip"), selected.soilPlugin.pluginHash)))
+                    throw new InvalidDataException("控制台发布包与练习插件清单不匹配。");
 
-                Directory.CreateDirectory(targetDirectory);
-                CleanupReplacedConsoleFiles(targetDirectory);
-                var stamp = DateTime.UtcNow.Ticks.ToString();
-                foreach (var file in Directory.GetFiles(stageRoot))
+                var files = Directory.GetFiles(stageRoot)
+                    .OrderBy(path => string.Equals(path, stagedExe, StringComparison.OrdinalIgnoreCase)).ToArray();
+                foreach (var file in files) RequireOrdinaryPath(Child(targetDirectory, Path.GetFileName(file)));
+                if (installComponents != null) await installComponents(stageRoot).ConfigureAwait(false);
+                progress?.Report("正在替换控制台文件，完成后将自动重启…");
+                foreach (var file in files)
                 {
                     var name = Path.GetFileName(file);
                     var dest = Child(targetDirectory, name);
+                    string backup = null;
                     if (File.Exists(dest))
                     {
-                        var bak = dest + "." + stamp + ".old.bak";
-                        if (File.Exists(bak)) File.Delete(bak);
-                        File.Move(dest, bak);
-                        movedBackups.Add(new KeyValuePair<string, string>(dest, bak));
+                        if (Matches(dest, Hash(file))) continue;
+                        backup = Path.Combine(stageRoot, name + ".previous");
+                        File.Replace(file, dest, backup);
                     }
-                    File.Copy(file, dest, overwrite: true);
+                    else File.Move(file, dest);
+                    changed.Push((dest, backup));
                 }
-                CleanupReplacedConsoleFiles(targetDirectory);
+                File.WriteAllText(Path.Combine(stageRoot, ".committed"), "");
             }
             catch
             {
-                foreach (var pair in movedBackups)
+                foreach (var pair in changed)
                 {
                     try
                     {
-                        if (!File.Exists(pair.Key) && File.Exists(pair.Value))
-                            File.Move(pair.Value, pair.Key);
+                        if (pair.backup == null) File.Delete(pair.destination);
+                        else if (File.Exists(pair.destination)) File.Replace(pair.backup, pair.destination, null);
+                        else File.Move(pair.backup, pair.destination);
                     }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    catch (IOException) { keepBackups = true; }
+                    catch (UnauthorizedAccessException) { keepBackups = true; }
                 }
                 throw;
             }
             finally
             {
-                if (Directory.Exists(stageRoot))
-                {
-                    try { Directory.Delete(stageRoot, true); }
-                    catch (IOException) { }
-                }
+                if (!keepBackups) CleanupConsoleStage(stageRoot);
             }
         }
 

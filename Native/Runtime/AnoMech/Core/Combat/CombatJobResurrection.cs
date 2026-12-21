@@ -13,7 +13,12 @@ public sealed partial class OwnedWorldCombatTransport
 public sealed partial class CombatJobModelBridge
 {
  private bool ResurrectionActionLocked => transport is OwnedWorldCombatTransport world&&world.SourceResurrectionActionLocked(source);
- private readonly Dictionary<string,(CombatResurrectionRule Rule,CombatActorToken Target,long DeathRevision)> resurrectionInputs=[];
+ private readonly Dictionary<string,(CombatResurrectionRule Rule,CombatActorToken Target,long DeathRevision,Vector3? Position)> resurrectionInputs=[];
+ private void CaptureRaisePosition(string sequence)
+ {
+  if(resurrectionInputs.TryGetValue(sequence,out var input)&&transport is OwnedWorldCombatTransport world)
+   resurrectionInputs[sequence]=input with {Position=world.RaisePosition(source)};
+ }
  private readonly Dictionary<CombatActorToken,(CombatResurrectionPlan Plan,uint Global,CombatResurrectionOffer? Offer)> submittedResurrections=[];
  private readonly Dictionary<Guid,CombatConfirmedResurrection> observedResurrections=[];
  private bool resurrectionInputUncertain;
@@ -141,7 +146,7 @@ public sealed partial class CombatJobModelBridge
      transport is not ICombatResurrectionTransport corpse||corpse.ReadResurrectionDeathRevision(targets[0]) is not{} revision||revision<=0)
    throw new InvalidOperationException("Resurrection requires one exact owned dead party member, a current death revision and native dead-target permission.");
   ResurrectionPresentation.Preload(rule.ActionId);
-  resurrectionInputs.Add(sequence,(rule,targets[0],revision));
+  resurrectionInputs.Add(sequence,(rule,targets[0],revision,null));
  }
  private void CancelResurrectionResponse(string origin,CombatResurrectionRule rule,CombatActorToken target,CombatActorState? current,string reason)
  {
@@ -196,7 +201,10 @@ public sealed partial class CombatJobModelBridge
      metadata(rule.ActionId) is not{HasTargetPermissions:true,CanTargetParty:true} action||action.ActionId!=rule.ActionId||
      action.DeadTargetBehaviour!=rule.DeadTargetBehaviour||!(Vector3.Distance(caster.Position,recipient.Position)<=action.EffectiveRange+caster.HitboxRadius+recipient.HitboxRadius))
   {CancelResurrectionResponse(origin,rule,input.Target,recipient,"The original corpse changed death revision, became alive, disappeared or moved outside native range; no revival, refund or retarget.");return false;}
-  var plan=resurrection.PrepareResurrection(source,input.Target,rule,out var reason);ResurrectionReason=reason;
+  var plan=resurrection is OwnedWorldCombatTransport owned
+   ?owned.PrepareResurrection(source,input.Target,rule,Guid.NewGuid(),out var reason,input.Position)
+   :resurrection.PrepareResurrection(source,input.Target,rule,out reason);
+  ResurrectionReason=reason;
   if(plan==null){CancelResurrectionResponse(origin,rule,input.Target,recipient,reason);return false;}
   uint global=0;var started=false;
   try{

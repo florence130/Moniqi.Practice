@@ -31,19 +31,25 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
             "西侧上排 H1 MT，下排 H2 ST。东侧上排 D2 D4，下排 D1 D3。", role => Setup(role, adjusted: false));
         world.Teaching.Explain(WaterAppliedAt, 12f, "启示录 · 黑暗之水", "同水或同无水，靠后者换组。", role =>
         {
-            string[] names = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
-            var swap = Slot(role) == (int)role ? "留在原位" : $"与 {names[Slot(role)]} 换位，之后按该位处理";
+            var same = state.WaterHolders(state.WaterDuration(role)).Single(r => r != role);
+            var swap = Slot(role) != (int)role ? $"和 {SeatName(same)} 同组同类，你排在后面，与 {SeatName((PartyRole)Slot(role))} 换位" :
+                same.IsDps() == role.IsDps() ? $"和 {SeatName(same)} 同组同类，你排在前面，留原位" : "两组各一人，无需换位";
             var water = state.WaterDuration(role) is > 0 and var duration ? $"第 {duration} 轮水" : "无水";
             return $"{water}，{swap}。去{(SupportGroup(role) ? "西" : "东")}组分摊，随后按方阵向外散开。";
         });
         world.Teaching.Explain(24.85f, 11.2f, "启示录 · 人群车头", "人群站地火起点的前一格，MT、D1 再逆地火方向走一格。", role =>
         {
-            string[] compass = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
-            var position = (Slot(role) % 4) switch { 0 => "单独引圈", 1 => "人群内侧", 2 => "外侧顺时针偏", _ => "外侧逆时针偏" };
-            return $"去{compass[SpreadSpoke(role)]}，{position}。红圈结束后回人群分摊。";
+            var position = (Slot(role) % 4) switch
+            {
+                0 => $"再逆地火走一格，去{OctantName(SpreadSpoke(role))}单独引圈，第二下地火后立刻沿本方向回内环",
+                1 => "站人群内侧，等红圈判定后再回内环",
+                2 => "站人群外侧偏顺时针，红圈判定后先横移到安全区中轴，再直走回内环",
+                _ => "站人群外侧偏逆时针，红圈判定后先横移到安全区中轴，再直走回内环"
+            };
+            return $"地火{(state.Clockwise ? "顺" : "逆")}时针转，逆着地火走一格是人群位（{OctantName(CrowdSpoke(role))}）。按 {SeatName((PartyRole)Slot(role))} 位{position}。";
         });
         world.Teaching.Explain(36.05f, 14.75f, "启示录 · 引跳与击退", "二水后 MT 引最远跳，其他人回中。", role =>
-            $"{(role == PartyRole.MainTank ? "二水后沿单独引圈方向拉远" : "二水后回场中")}。面向落地的首领，站{(SupportGroup(role) ? "左" : "右")}侧吃击退和三水。");
+            $"跳跃点最远的人，二水后{(role == PartyRole.MainTank ? $"你去{OctantName(SpreadSpoke(role))}侧拉远" : "回场中让 MT 引跳")}。面向落地的首领，按换位后的{(SupportGroup(role) ? "西组站左" : "东组站右")}，吃击退和三水。");
         static bool Frontline(PartyRole role) => role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
         ai.Move(0f, () => ByRole(role => Frontline(role) ? Setup(role, adjusted: false) : null));
         ai.Move(2.2f, () => ByRole(role => Frontline(role) ? null : Setup(role, adjusted: false)), arrivalTime: 12.3f,
@@ -54,8 +60,13 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
         ai.Move(22.85f, () => ByRole(role => Setup(role, spread: true)), arrivalTime: 24.8f);
         ai.Move(28f, () => ByRole(Spread), jitter: 0, precise: true, arrivalTime: WaveAt(0),
             castWindowEnd: member => FruPositioning.CanTimeRecordedCast(world, member) ? WaveAt(0) : null);
+        // The two solo seats can run straight in after the last central explosion.
+        // Everyone else holds the spread until Eruption snapshots. The outer pair
+        // must clear the lateral offset before running down the safe spoke.
+        ai.Move(WaveAt(1) + .05f, () => ByRole(role => Slot(role) % 4 == 0
+            ? FruPositioning.Clock(SpreadSpoke(role), 4.2f) : null), jitter: 0, precise: true);
         ai.Move(36.05f, () => ByRole(PostEruption), jitter: 0, precise: true);
-        ai.Move(37f, () => ByRole(SecondStack), jitter: 0, precise: true, arrivalTime: WaveAt(3));
+        ai.Move(36.7f, () => ByRole(SecondStack), jitter: 0, precise: true, arrivalTime: WaveAt(3));
         ai.Move(WaterAt(2) + .05f, () => ByRole(role =>
             role == PartyRole.MainTank ? FruPositioning.Clock(SpreadSpoke(role), 17.5f) : Vector3.Zero), jitter: 0, precise: true);
         ai.Move(45.15f, () => ByRole(KnockbackStack), jitter: 0f);
@@ -117,7 +128,7 @@ public sealed class FruP3ApocalypseAi : IScenarioAi<FruP3ApocalypseState>
 
     private Vector3? PostEruption(PartyRole role)
     {
-        return Slot(role) % 4 < 2 ? SecondStack(role) : FruPositioning.Clock(CrowdSpoke(role), 14);
+        return Slot(role) % 4 < 2 ? SecondStack(role) : FruPositioning.Clock(CrowdSpoke(role), 18.6f);
     }
 
     private Vector3? SecondStack(PartyRole role) =>

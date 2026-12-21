@@ -11,7 +11,7 @@ namespace AnoMech.Scenarios.Fru;
 public sealed class FruControlDuty : IControlDuty
 {
     private const string MechanicValidation = "从所选机制开始，仅练习这一段。";
-    private const string DevelopmentValidation = "开发验证中：15 秒准备后从 P1 连续开战。五阶段实跑、双首领收尾和最终击杀／狂暴待验收。";
+    private const string DevelopmentValidation = "开发验证中：准备倒数可选 5～30 秒，默认 15 秒，从 P1 连续开战。五阶段实跑、双首领收尾和最终击杀／狂暴待验收。";
     private const string DevelopmentId = nameof(FruEncounterScenario);
     private const string ResumeId = DevelopmentId + ".ResumePractice";
     private const string StageValidation = "阶段开发验证。固定队从本阶段开场，最终击杀只记为阶段练习完成。";
@@ -120,7 +120,7 @@ public sealed class FruControlDuty : IControlDuty
                 _ => FruEncounterScenario.FromStage(entry.Phase)
             };
             if (scenario is FruEncounterScenario { StartingPhase: EdenPhase.Fatebreaker } continuous && persistCheckpoint != null)
-                continuous.PhaseEntered += phase => { if (!game.GodMode) RecordProgress(phase, seed); };
+                continuous.PhaseEntered += phase => { if (!game.GodMode) RecordProgress(phase, game.World.Rng.Seed); };
             var party = entry == null ? controls.CreateLocalParty() : controls.CreateEncounterParty();
             return new(scenario, party, 0, 0, seed);
         }

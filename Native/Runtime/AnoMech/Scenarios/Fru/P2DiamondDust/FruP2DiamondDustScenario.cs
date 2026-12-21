@@ -79,7 +79,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
         world.Events.Add(25.46f, () => usurper?.PlayActionTimeline(ActionTimelineId.WarpEnd));
         world.Events.Add(25.6f, () => mirror?.Face(Vector3.Zero));
         world.Events.Add(25.8f, () => mirror?.Cast(ActionId.SinboundHolyCast, animationLock: 3.1f));
-        world.Events.Add(27.6f, () => usurper?.Cast(Actions.HeavenlyStrike));
+        world.Events.Add(27.6f, () => usurper?.Cast(Actions.HeavenlyStrike with { KeepPracticeKnockback = true }));
         world.Events.Add(30.65f, () => usurper?.PlayActionTimeline(TimelineId.UsurperHide));
         for (var wave = 0; wave < HolyWaves; wave++)
         {

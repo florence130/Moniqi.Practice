@@ -56,6 +56,10 @@ public sealed partial class ClientCombatRuntime
         finally { incomingModelWorldTimes.Remove(playerModel); }
     }
 
+    private bool DragonsongPartyEngaged => PlayerDragonsong &&
+        Scenarios.Dragonsong.DragonsongFight.Of(game.World) is
+            { P1Preparing: false, P2Preparing: false, OpeningPrecast: false } fight && fight.LogTime(game.World) is >= 0;
+
     private void AdvancePlayerModel(double seconds) => AdvancePlayerTime(seconds, SynchronizePlayerModel);
 
     private void AdvancePlayerTime(double seconds, Action? synchronize)
@@ -84,7 +88,8 @@ public sealed partial class ClientCombatRuntime
             (ulong)e.GameObjectId == targetId);
         playerModel.SetAutoTarget(target != null && transport!.TryBind(target, out var token) ? token : null);
         playerModel.Advance(seconds, !actor.Dead && !actor.ResurrectionActionLocked && autoEnabled &&
-            !(PlayerAiEnabled && Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World)));
+            !(PlayerAiEnabled && Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World)),
+            partyEngaged: !actor.Dead && DragonsongPartyEngaged);
         if (!actor.Dead) synchronize?.Invoke();
     }
 }

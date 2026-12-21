@@ -69,6 +69,7 @@ namespace Moniqi.Desktop
         public string frameworkMetadata { get; set; }
         public string updateBaseUrl { get; set; }
         public string previousConsoleVersion { get; set; }
+        public string latestSourceConsoleVersion { get; set; }
         public string updateNotes { get; set; }
         public string pluginRepository { get; set; }
         public string consoleHash { get; set; }
@@ -107,9 +108,15 @@ namespace Moniqi.Desktop
                 !files.Values.Concat(new[]{pluginHash,gameHash,frameworkArchive,frameworkHashList,frameworkDll,structsDll}).All(s => Regex.IsMatch(s ?? "", @"\A[0-9a-fA-F]{64}\z")) ||
                 string.IsNullOrWhiteSpace(frameworkMetadata) || !FrameworkMatches(frameworkMetadata))
                 throw new InvalidDataException("发布清单不完整，或其中的组件版本不一致。");
-            if (previousConsoleVersion != null && (!Version.TryParse(previousConsoleVersion, out var previous) ||
+            Version previous = null;
+            if (previousConsoleVersion != null && (!Version.TryParse(previousConsoleVersion, out previous) ||
                 previous.Revision < 0 || previous.ToString() != previousConsoleVersion || previous >= numeric))
                 throw new InvalidDataException("发布清单中的上一版控制台版本无效。");
+            if (latestSourceConsoleVersion != null && (previous == null || previous < new Version(1, 0, 3, 2) ||
+                !Version.TryParse(latestSourceConsoleVersion, out var latest) || latest.Revision < 0 ||
+                latest.ToString() != latestSourceConsoleVersion || latest < previous || latest >= numeric ||
+                previous.ToString(3) != numeric.ToString(3) || latest.ToString(3) != numeric.ToString(3)))
+                throw new InvalidDataException("发布清单中的控制台补丁升级范围无效。");
             if (keepaliveReferenceHash != null && !Regex.IsMatch(keepaliveReferenceHash, @"\A[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("心跳配置的游戏校验值无效。");
             if ((soilRelease == null) != (soilPlugin == null) ||
@@ -482,11 +489,12 @@ namespace Moniqi.Desktop
         {
             if (!IsSoil || !IsLiveConsoleBundle || !SupportsSoil(selected) ||
                 selected.version != release.version || selected.revision != release.revision ||
-                selected.previousConsoleVersion == null || selected.previousConsoleVersion != release.previousConsoleVersion ||
+                selected.previousConsoleVersion != release.previousConsoleVersion ||
+                selected.latestSourceConsoleVersion != release.latestSourceConsoleVersion ||
                 selected.pluginHash != release.pluginHash || selected.consoleZipHash == null || selected.consoleHash == null)
                 return false;
             var before = InstalledRelease();
-            if (before == null || before.IsLegacy || before.version != release.previousConsoleVersion ||
+            if (before == null || before.IsLegacy || !UpdateInspection.SupportsUpdateFrom(before.version, selected) ||
                 before.revision >= release.revision || !Matches(CurrentConsoleExecutablePath(), selected.consoleHash) ||
                 !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash) ||
                 !Matches(Path.Combine(cache, selected.consoleZipHash + ".package"), selected.consoleZipHash))
@@ -510,32 +518,39 @@ namespace Moniqi.Desktop
                 return false;
             }
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,selected.ArchiveName), selected.pluginHash)) packageDir = bundle;
-            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
-            var updateConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
-            if (!IsSoil || !updateConsole)
+            if (!IsLiveConsoleBundle || !ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected))
+            {
+                var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
                 await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
-            else if (SupportsSoil(selected))
+                return true;
+            }
+
+            // The verified Windows bundle already contains both plugin archives. Keep the
+            // original bundle path for optional launcher files supplied by the player.
+            async Task InstallComponents(string staged)
             {
-                // A newer desktop can extend the verified host list without changing its
-                // build label. Only a preflight failure may defer this part of the update.
                 SoilTarget target = null;
-                try { target = await CheckSoilDistribution(progress).ConfigureAwait(false); }
-                catch (Exception ex) when ((ex is InvalidDataException || ex is IOException) &&
-                    GitHubReleaseNews.IsOfficial(updateSource, release))
+                if (IsSoil)
                 {
-                    progress.Report("当前帮手无法核对橙月组件，将先更新控制台，重启后再检查。");
+                    if (!SupportsSoil(selected)) return;
+                    // A newer desktop can extend the verified host list without changing its
+                    // build label. Only a preflight failure may defer this part of the update.
+                    try { target = await CheckSoilDistribution(progress).ConfigureAwait(false); }
+                    catch (Exception ex) when ((ex is InvalidDataException || ex is IOException) &&
+                        GitHubReleaseNews.IsOfficial(updateSource, release))
+                    {
+                        progress.Report("当前帮手无法核对橙月组件，将先更新控制台，重启后再检查。");
+                        return;
+                    }
                 }
-                if (target != null)
-                    await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, target).ConfigureAwait(false);
+                var installer = new EnvironmentInstaller(profile, cache, bundle, selected, channel);
+                await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, target, staged).ConfigureAwait(false);
             }
-            if (updateConsole)
-            {
-                var feedRoot = string.IsNullOrWhiteSpace(updateSource)
-                    ? Path.GetFullPath(Path.Combine(bundle, "..", "practice-updates"))
-                    : null;
-                await ApplyConsoleUpdateToDirectory(bundle, selected, feedRoot, progress).ConfigureAwait(false);
-                ConsoleUpdatedPendingRestart = true;
-            }
+            var feedRoot = string.IsNullOrWhiteSpace(updateSource)
+                ? Path.GetFullPath(Path.Combine(bundle, "..", "practice-updates"))
+                : null;
+            await StageAndApplyConsoleUpdate(bundle, selected, feedRoot, progress, InstallComponents).ConfigureAwait(false);
+            ConsoleUpdatedPendingRestart = true;
             return true;
         }
     }

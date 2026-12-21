@@ -5,6 +5,22 @@ namespace AnoMech.Tests;
 
 public sealed class ZoneEntryConditionTests
 {
+    [Test]
+    public void DisconnectExplainsTheSafetyStopAndKeepsTheDiagnosticPath()
+    {
+        var message = ZoneControl.SafetyStopMessage("logout", "fatal.txt", 90002);
+        Assert.That(message, Does.Contain("连接已中断（90002）").And.Contain("重新登录").And.Contain("关闭游戏").And.Contain("fatal.txt"));
+    }
+
+    [TestCase(null)]
+    [TestCase(0)]
+    [TestCase(90001)]
+    public void OtherStopsKeepTheSpecificReasonWithoutDiagnosingANetworkFailure(int? code)
+    {
+        var message = ZoneControl.SafetyStopMessage("test reason", null, code);
+        Assert.That(message, Does.Contain("test reason").And.Contain("dalamud.log").And.Not.Contain("90002"));
+    }
+
     [TestCase(ConditionFlag.Casting)]
     [TestCase(ConditionFlag.Casting87)]
     [TestCase(ConditionFlag.Occupied)]

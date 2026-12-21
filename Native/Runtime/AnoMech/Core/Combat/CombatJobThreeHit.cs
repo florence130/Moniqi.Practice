@@ -91,6 +91,8 @@ public sealed partial class CombatJobModelBridge
                 {
                     plan.Hits=dream?CombatDreamSettlement.Calculate(numeric,input,hitSettlement!.DreamRoll!,MedicineAt(input),primaryPercent):
                         CombatBarrageSettlement.Calculate(numeric,input,hitSettlement!.BarrageRoll!,MedicineAt(input),primaryPercent);
+                    for (int i = 0; i < plan.Hits.Length; i++)
+                        plan.Hits[i] = admission.Decision.Adjust(plan.Hits[i]);
                     effects=plan.Hits.Select(hit=>WithHitFlags(ActionEffectEntry.Damage(target.PracticeProtected?0:hit.Amount,action.AttackType),hit))
                         .Append(ActionEffectEntry.ActionMarker(actionId)).ToArray();
                 }
@@ -116,7 +118,7 @@ public sealed partial class CombatJobModelBridge
                 throw new InvalidOperationException("Three-hit target changed during response emission.");
             var hit=plan.Hits[index];
             var delta=CombatDamageAdmission.Apply(transport,admission,hit.Amount,execution);
-            var expected=target.PracticeProtected?0:Math.Min(hit.Amount,target.Health);
+            var expected=target.BoundedDamage(hit.Amount);
             var health=target.Health-expected;
             if(delta!=expected||!transport.TryRead(plan.Target,out var after,out _)||after?.Health!=health)
                 throw new InvalidOperationException("Three-hit HP application did not match its bounded per-hit delta.");

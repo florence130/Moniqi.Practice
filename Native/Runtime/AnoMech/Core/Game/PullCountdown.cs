@@ -8,6 +8,10 @@ namespace AnoMech.Core.Game;
 internal static class PullCountdown
 {
     internal const int Seconds = 15;
+    internal const int Minimum = 5, Maximum = 30;
+    internal static int Clamp(int seconds) => Math.Clamp(seconds, Minimum, Maximum);
+    internal static int Duration(SimWorld world) => world != null && Plugin.Game?.World == world &&
+        Plugin.Game.LastRun is { Interactive: true, Ended: false } run ? run.OpeningSeconds : Seconds;
 
     internal static float FrameStep(Game game, float frame, float cap) =>
         game.Mode == SessionMode.Local && !game.Paused && game.ActiveScenario != null &&
@@ -21,7 +25,7 @@ internal static class PullCountdown
             ? Math.Min(frame, Math.Max(cap, remaining / speed)) : Math.Min(frame, cap);
 
     internal static int DisplaySeconds(float remaining) =>
-        remaining > 0 && remaining <= Seconds ? (int)MathF.Ceiling(remaining) : 0;
+        remaining > 0 && remaining <= Maximum ? (int)MathF.Ceiling(remaining) : 0;
 
     internal sealed class Cues
     {
@@ -32,15 +36,15 @@ internal static class PullCountdown
             if (!ReferenceEquals(run, session) || remaining == null)
             {
                 run = session;
-                last = Seconds + 1;
+                last = Maximum + 1;
             }
-            if (session == null || !remaining.HasValue || !float.IsFinite(remaining.Value) || remaining > Seconds) return -1;
+            if (session == null || !remaining.HasValue || !float.IsFinite(remaining.Value) || remaining > Maximum) return -1;
             int value = DisplaySeconds(remaining.Value);
             if (value >= last) return -1;
-            bool observed = last <= Seconds;
+            bool observed = last <= Maximum;
             last = value;
             if (value == 0 && (!observed || remaining < -1.5f)) return -1;
-            return value is Seconds or 10 or <= 5 ? value : -1;
+            return !observed || value is 10 or <= 5 ? value : -1;
         }
     }
 
@@ -75,7 +79,8 @@ internal static class PullCountdown
 
     internal static float Start(SimWorld world, Action<float, Action> schedule)
     {
-        var due = world.Events.Elapsed + Seconds;
+        var seconds = Duration(world);
+        var due = world.Events.Elapsed + seconds;
         var game = Plugin.Game;
         var live = game?.World == world &&
             game.ActiveScenario is DragonsongRun or Multiplayer.RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario &&
@@ -87,9 +92,9 @@ internal static class PullCountdown
             world.Announce(message);
             if (!live) Plugin.ToastGui.ShowNormal(message);
         }
-        Announce(Seconds);
+        Announce(seconds);
         foreach (int remaining in new[] { 10, 5, 4, 3, 2, 1 })
-            schedule(Seconds - remaining, () => Announce(remaining));
+            if (remaining < seconds) schedule(seconds - remaining, () => Announce(remaining));
         return due;
     }
 }

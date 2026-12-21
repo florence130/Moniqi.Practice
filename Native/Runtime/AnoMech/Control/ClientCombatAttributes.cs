@@ -12,7 +12,15 @@ public sealed partial class ClientCombatRuntime
     private CombatAttributeObservation? attributeCapture;
     private string attributeCaptureReason="Not captured.";
     public object AttributeSnapshot => new {Capture=attributeCapture,Reason=attributeCaptureReason};
-    private void CaptureAttributeProfile() => new CombatAttributeReader().TryRead(out attributeCapture,out attributeCaptureReason);
+    internal PracticeEquipmentAlternative? EntryPreset { get; private set; }
+    private void CaptureAttributeProfile()
+    {
+        var reader = new CombatAttributeReader();
+        if (reader.TryRead(out attributeCapture, out attributeCaptureReason)) return;
+        EntryPreset = reader.Alternative;
+        if (EntryPreset != null)
+            Core.DiagnosticLog.Warn($"[PracticeEquipment] Job {EntryPreset.Job} can use the i605 preset. {attributeCaptureReason}");
+    }
     internal ControlOutcome CapturedProfileOutcome => attributeCapture!=null
         ? new(true,"Current equipment attributes captured and checked against the native panel; the90/i605 preview is not an active combat profile.")
         : mnk100Capture!=null ? new(true,"Current MNK100 attributes captured; explicit profile selection is still required.")
@@ -24,7 +32,8 @@ public sealed partial class ClientCombatRuntime
         return CapturedProfileOutcome;
     }
     internal CombatAttributeObservation ActualDsrCapture => attributeCapture??throw new System.InvalidOperationException(attributeCaptureReason);
-    internal bool HasActualDsrCapture => attributeCapture is{Current.Food:null,Current.Medicine:null,EquipmentIdentity.Length:64};
+    internal bool HasActualDsrCapture => attributeCapture is { Dsr90.Food: null, Dsr90.Medicine: null,
+        Dsr90.FoodBonuses.Count: 0, Dsr90.MedicineBonuses.Count: 0, EquipmentIdentity.Length: 64 };
     internal bool IsDsrAttributeWorld => game.Zone==AnoMech.Scenarios.Dsr.DsrZone.Instance||game.Zone==AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance||game.Zone==AnoMech.Scenarios.Training.TrainingZone.Instance;
     private bool ActualDsrRun => IsDsrAttributeWorld&&PracticeJobOverride.Current?.OwnsActualDsr==true&&game.ActiveScenario!=null;
     public static byte NumericalTrainingLevel => PracticeJobOverride.Current?.ConfirmedProfile is { Level: 90 } ? (byte)90 : (byte)100;

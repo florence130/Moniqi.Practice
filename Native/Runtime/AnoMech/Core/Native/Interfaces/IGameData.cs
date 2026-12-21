@@ -4,7 +4,6 @@ namespace AnoMech.Core.Native.Interfaces;
 public interface IGameData
 {
     ActionRow? Action(uint actionId);
-    internal MovementTrack? Movement(uint actionId) => null;
     KnockbackRow? Knockback(uint knockbackId);
     ClassJobRow? ClassJob(uint classJobId);
     BNpcBaseRow? BNpcBase(uint bnpcBaseId);
@@ -22,8 +21,18 @@ public interface IGameData
     bool FileExists(string path);
 }
 
+// Timeline data is optional. A sheet-only provider or a public IGameData
+// proxy cannot implement methods whose return type is internal to the client.
+internal interface IMovementData
+{
+    MovementTrack? Movement(uint actionId);
+}
+
 public static class GameDataExtensions
 {
+    internal static MovementTrack? Movement(this IGameData data, uint actionId) =>
+        (data as IMovementData)?.Movement(actionId);
+
     // Falls back to the raw id so a message naming the row never goes blank.
     public static string ActionName(this IGameData data, uint actionId)
         => data.Action(actionId) is { Name.Length: > 0 } row ? row.Name : actionId.ToString();

@@ -83,12 +83,10 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
         FruZone.BattleTalk(world, 3, FruConstants.UsurperBattleTalk, boss);
         if (ai != null)
         {
-            // Recorded party (6MaK/6), positions relative to arena center. The tank seats walk
-            // independently of enmity: only the actual target and Provoke releases select victims.
-            WalkTank(0, .94f, PartyRole.MainTank, .05f, 4.26f);
-            WalkTank(0, .94f, PartyRole.OffTank, -.28f, 4.69f);
-            WalkTank(7.7f, 8f, PartyRole.OffTank, -.01f, 3.44f);
-            WalkTank(18.05f, 18.27f, PartyRole.OffTank, -.01f, 4.48f);
+            // Keep both Slaps and the first autos facing away from the rear group.
+            // Resume the recorded dash and Mirror Image routes after the last swing.
+            WalkTank(0, .94f, PartyRole.MainTank, .5f, -4.25f);
+            WalkTank(0, .94f, PartyRole.OffTank, -.5f, -4.25f);
             WalkTank(21.50f, 24.20f, PartyRole.MainTank, .18f, 1.34f);
             WalkTank(24.95f, 25.98f, PartyRole.OffTank, -.25f, 2.01f);
             WalkTank(31.54f, 31.92f, PartyRole.OffTank, -.29f, 1.52f);
@@ -130,6 +128,7 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
             actors.At(6f, () => FruZone.BattleTalk(world, 17, FruConstants.RyneBattleTalk));
             boss.Cast(new EnemyAction(40224) { OnNativeRelease = _ => boss.SetTargetable(false) });
             movement?.CloseOnCastingBoss(boss);
+            if (movement != null) actors.At(5f, () => FruIceSequence.StageFrost(world, world.Events.Elapsed + 5f));
         });
         foreach (float time in new[] { 18.39f, 21.43f, 74.17f, 82.24f, 85.28f, 91.34f, 94.38f,
                     103.42f, 106.45f, 109.48f, 112.51f, 120.56f, 128.64f, 160.58f, 168.63f, 171.66f })
@@ -140,7 +139,7 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
     {
         actors.At(start, () =>
         {
-            if (world.Party.Get(seat) is not { } tank || !world.Party.IsBotDriven(tank)) return;
+            if (world.Party.Get(seat) is not { } tank || !MeleeApproach.Driven(world, tank)) return;
             var spot = new Vector3(x, 0, z);
             var distance = Vector3.Distance(tank.Position, spot);
             if (distance > .05f) tank.MovePreciselyTo(spot, MathF.Min(AiManager.RunSpeed, distance / (arrive - start)));

@@ -30,6 +30,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
     private FruP3ApocalypseState state = null!;
     private SimEnemy? oracle;
     private readonly SimEnemy?[] waterHelpers = new SimEnemy?[2];
+    private FruSpellInWaiting water = null!;
     private readonly SimEnemy?[] eruptionHelpers = new SimEnemy?[8];
     private readonly SimEnemy?[] apocalypseHelpers = new SimEnemy?[6];
     private readonly List<SimEventObject?> centerLights = [];
@@ -51,12 +52,14 @@ public sealed class FruP3ApocalypseScenario : IScenario
     internal void Start(SimWorld worldParam, int? selectedAi, SimEnemy? existingBoss)
     {
         world = worldParam;
+        water = new(world.Party);
         state = new FruP3ApocalypseState(world.Rng, settingsWindow.Overrides);
         if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<FruP3ApocalypseState>)AiStrats[idx]).Run(state, world);
 
         world.Events.Add(0f, () => SpawnActors(existingBoss));
-        world.Events.Add(1f, () => oracle?.SetTarget(world.Party.Get(PartyRole.MainTank), follow: false));
+        world.Events.Add(1f, () => oracle?.SetTarget(existingBoss != null && world.SimEvents.Listener is IPartyEnmitySource source
+            ? source.EnmityHolder(existingBoss) : world.Party.Get(PartyRole.MainTank), follow: false));
         world.Events.Add(2.1f, () => oracle?.VoiceLine(VoiceLineId.SpellInWaitingRefrain));
         world.Events.Add(2.1f, () => oracle?.Cast(ActionId.SpellInWaitingRefrain));
         world.Events.Add(4.9f, () => oracle?.AddStatus(StatusId.SpellInWaitingRefrain, sourceObject: oracle.GameObjectId));
@@ -147,12 +150,12 @@ public sealed class FruP3ApocalypseScenario : IScenario
     {
         foreach (var duration in durations)
             foreach (var role in state.WaterHolders(duration))
-                if (world.Party.Get(role) is { } member && member.IsAlive()) member.AttachLockonVfx(lockonId, $"第{duration}轮黑暗之水分摊");
+                (lockonId == LockonId.Stack ? water.Mark(role) : water.Current(role))?.AttachLockonVfx(lockonId, $"第{duration}轮黑暗之水分摊");
     }
 
     private void TargetWaterHolders()
     {
-        var holders = Enumerable.Range(1, 3).SelectMany(state.WaterHolders).Select(world.Party.Get).ToList();
+        var holders = Enumerable.Range(1, 3).SelectMany(state.WaterHolders).Select(water.Current).ToList();
         for (var i = 0; i < holders.Count; i++)
             if (holders[i] is { } holder && holder.IsAlive())
             {
@@ -164,7 +167,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
     private void ApplyDarkWater()
     {
         foreach (var role in Enum.GetValues<PartyRole>())
-            if (state.WaterDuration(role) is > 0 and var duration && world.Party.Get(role) is { } member && member.IsAlive())
+            if (state.WaterDuration(role) is > 0 and var duration && water.Current(role) is { } member)
             {
                 member.AddStatus(StatusId.DarkWaterWaiting, WaterAt(duration) - WaterAppliedAt);
                 member.AddStatus(StatusId.DarkWaterMarkerDelay, WaterMarkerAt(duration) - WaterAppliedAt);
@@ -222,7 +225,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
 
     private void DarkWater(int duration)
     {
-        var holders = state.WaterHolders(duration).Select(world.Party.Get).ToList();
+        var holders = state.WaterHolders(duration).Select(water.Current).ToList();
         for (var i = 0; i < holders.Count; i++)
             if (holders[i] is { } holder && holder.IsAlive())
             {

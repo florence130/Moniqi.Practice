@@ -206,7 +206,10 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
 
     private void WingCleave(int wing)
     {
-        wingBait = wingTether?.B is { } bait ? ActionActorSnapshot.Capture(bait) : null;
+        // Scheduled casts run before the tether's next tick. Sample its distance rule now,
+        // then keep that life for the delayed helper even if the party moves afterwards.
+        wingBait = pandora != null && world.Party.Find.Extreme(pandora.Position, closest: state.IsDark(wing)) is { } bait
+            ? ActionActorSnapshot.Capture(bait) : null;
         var action = state.IsDark(wing) ? Actions.WingsCleaveDark : Actions.WingsCleaveLight;
         if (!encounterWings)
         {
@@ -232,12 +235,19 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
     private void AimLines(int round)
     {
         if (pandora is not { } boss) return;
-        var nearest = world.Party.ActiveMembers().OrderBy(m => Vector3.DistanceSquared(m.Position, boss.Position)).Take(2).ToList();
-        if (nearest.Count < 2) return;
-        var right = new Vector3(MathF.Cos(boss.Rotation), 0f, -MathF.Sin(boss.Rotation));
-        var (light, dark) = Vector3.Dot(nearest[0].Position - nearest[1].Position, right) > 0f
-            ? (nearest[0], nearest[1])
-            : (nearest[1], nearest[0]);
+        // MMW: each half supplies a random aim. CruelPath separately checks the front
+        // recipient of the resulting line for resistance down, regardless of its aim.
+        var side = new Vector3(MathF.Cos(boss.Rotation), 0f, -MathF.Sin(boss.Rotation));
+        float Offset(SimCharacter player) => Vector3.Dot(player.Position - boss.Position, side);
+        var players = world.Party.ActiveMembers().OrderByDescending(Offset).ToArray();
+        if (players.Length < 2) return;
+        int split = players.Count(player => Offset(player) > 0f);
+        // No clean split on the centreline or with one side empty. Preserve two
+        // distinct aims using the same lateral ordering as the paired Akh Morns.
+        if (split == 0 || split == players.Length) split = players.Length / 2;
+        var rng = world.Stream("eden.pandora.polarizing");
+        var light = players[rng.Next(split)];
+        var dark = players[split + rng.Next(players.Length - split)];
         linesAimed[round] = true;
         TurnTo(lineHelpers[round, 0], light);
         TurnTo(lineHelpers[round, 1], dark);

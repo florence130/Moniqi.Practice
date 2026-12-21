@@ -1,6 +1,6 @@
 # Engineering evidence, 21-job BiS tables and handoff
 
-2026-12-21 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+2026-12-22 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
 
 - For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
 - For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
@@ -8,7 +8,54 @@
 
 ---
 
-## 1. Local CN field review and frozen builds (2026-12-17 JST)
+## 1. Local CN field review and frozen builds (2026-12-22 JST)
+
+### Tataru Helper 1.0.4.0 (2026-12-22 JST)
+
+**Release.** The console displays `v1.0.4`. The tag is `v1.0.4.0`, CN `2026.11.25.0000.0000`, API 15, revision `639334766378205197`. Blue build `b3a8ed43-da30-482f-8fe6-a36fadeffd29` targets `15.0.4.2`. Orange build `ad1577cb-10aa-471a-be03-b42fc10b0082` targets `26-12-21-01` and retains `26-12-18-02` compatibility. Both packaged registries expose Dragonsong, Eden and ten training layouts. The fifteen room choices belong to Dragonsong and Eden.
+
+**Freeze.** The input tree was `35a56ad243059ccb65ca67f91cb33dc8c1bcbf88` with 3247 source records, SHA-256 `B9737F30AAF17BD4C55819A9136E830935B15731C7C24803C224314EB13B0C8E`. The 824-entry inventory has SHA-256 `2D450794449F210826CAF3B3CFC01170AE6305D0EFCED9DB3C8D7799CAD72074`. Each runtime test directory used the DLLs extracted from the corresponding plugin archive. The release commit adds only this ledger to the frozen tree. The earlier candidates were superseded. One reported four failures in the first channel. The final source adds the mist regroup, updates the D2 route and handles a transferred ice tether. It also suppresses the second Provoke marker observed on the relay. A later candidate exposed missing Ninja shadow cues on the host. The final build forwards those cues without replaying damage.
+
+**Serial verification.** The bridge ran without a filter. Both runtime channels ran the same focused filter and the same `Tools/encounter-validation/test-encounter-core.ps1` selection, including its manual case audit. The focused filter was `FullyQualifiedName~DesktopRoomTests|FullyQualifiedName~RoomClockTests|FullyQualifiedName~FruRoomMovementTests|FullyQualifiedName~SeatDispatchRegressionTests|FullyQualifiedName~ScholarPullInputTests|FullyQualifiedName~ProvokePresentationTests|FullyQualifiedName~BunshinReplaysOnceForOwnerHostAndObserverWithoutASecondDamageResult`. Rows can overlap.
+
+| Check | Executed | Passed | Failed | Skipped | Filter SHA-256 or scope | TRX SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| ControlBridgeTests | 147 | 147 | 0 | 0 | `unfiltered` | `4F73403D657C49322C434B4250B5C751DA1D0410356404095CD7263B3241DB0F` |
+| Blue room and action checks | 52 | 52 | 0 | 0 | `041CC8340B90EA04F747C9FD1D94FDF8BBF47D1C596005DA42438085CC1E5AE4` | `97B44BDEE45F1B1A2A2303E5DECEA0001B6EE7224BDAE8657C381B12E278C052` |
+| Orange room and action checks | 52 | 52 | 0 | 0 | `041CC8340B90EA04F747C9FD1D94FDF8BBF47D1C596005DA42438085CC1E5AE4` | `925984108C2DE56B9C32FD91C00195502A3F6C9CF07B8F7185998B41ED3CDBD3` |
+| Blue encounter core | 922 | 922 | 0 | 0 | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` | `25F25198E4BDB1A790E9F61FC82B23261B3F0BD10345397BEEEBA39EDA9F0A36` |
+| Orange encounter core | 922 | 922 | 0 | 0 | `C5E69183EA3E131EFE183241E3EA51EF3F6041D787B38C0DA1A410378D378CE2` | `946322DDAB5ACBEE39028095BBB9CF03E8CC898AB5B9ABFE2F49840B077080AD` |
+
+**Installation and compatibility.** The Windows archive contained 14 files, and each plugin archive contained nine. The update and login scripts passed 164 and 96 checks respectively. The released 1.0.3.2 updater applied the new bundle on both channels in an isolated path with spaces and Chinese characters. The first Orange check could not reach the official version service. Retrying with the same profile succeeded. Reopening in a new process retained the plugin identity, disabled state, settings and Dragonsong progress. Framework checks resolved both packaged plugins on the stated bindings. No account login, running client upgrade, native rendering or third-party plugin compatibility is certified.
+
+**Room and input evidence.** Two headless processes used the default public WSS relay with one packaged channel on each end, then exchanged host roles. Both Eden runs matched the phase, pull, 10-second countdown, seven fire events, one D1 return, four separate single-target eruptions and reset. The two Eden streams matched the ordered actor, sequence, action and target lists for 506 and 508 effects through the fourth eruption. The largest sampled countdown difference was 0.233 s. Return detection differed by 0.351 s and 0.447 s. All five Ninja shadow strikes per run matched the owner views, damage receipts and room playback with no duplicate cues. Both Dragonsong P2 openings matched the ordered streams through the second auto. Each showed one MT Provoke, then two MT-only autos. The tests used simulated clients and a public relay. Latency and disconnects remain network dependent. The invulnerable Eden simulations recorded 0 issues and did not test a full clear. Controlled tests covered transport interruptions and terminal authentication, protocol and HTTP failures. The Scholar checks exercised Recitation, Adloquium and Deployment with a staged boss selected, including a cast spanning the pull, and party engagement before personal damage for Aetherflow. Both processes claimed a prepared engine in all four runs. The largest measured tick from nine seconds before the pull to three seconds after was 221.4 ms in Eden P3 and 487 ms in Dragonsong P2. The 1.2-second round-trip regression checks bait selection and escape before the sweep. The timing samples include headless simulation and exclude native rendering.
+
+| Artifact or receipt | SHA-256 |
+| --- | --- |
+| core-blue regression.json | `AB66D17140221E99711BBE01D89CB54FA9A9625F8A4CFDC473323041D7479316` |
+| core-soil regression.json | `DF6EEA9753D569C36C78E947689DDBDB5D801742E1A382304896556B869F3686` |
+| Windows ZIP | `03B91EA91D015AEFE97D98FDA5E6127B289B61BDD2923178BDE5F5C664C098C0` |
+| Console EXE | `E7CCD2628E1CCE37A91EF7E29194718566FF7EEAB04CB332F024862973E1AD5D` |
+| Blue plugin ZIP | `FECBB8795307552201EB53942BE23C2927079168D00B719E6021FF3CC1595A9B` |
+| Orange plugin ZIP | `950F57DECBED7CAECAF03393E0DDF45B0BCBCFB5124BBF097198489E9479DAC9` |
+| Blue plugin DLL | `07C87727012DA56F6942139B5017027A31E054BB696543648D2419042D037025` |
+| Orange plugin DLL | `00CDABE8B83405E8FB41BD0726D2CF429F819CF563F4981A3A130A515E331B27` |
+| Blue test DLL | `7FEEAB317FF4376920DA206AA471285C67356B52AE4418F6D66F8C4FB2B2BC65` |
+| Orange test DLL | `4C0EF526AE8202E5565BD5668D99CAC9637123E70D2242456EC986DD10E072E3` |
+| ControlBridgeTests DLL | `C4F6EEA1BBE6463B6280A6E0A9ACACBF567AB5A12A925E73D9016EE1101FD9C9` |
+| Encounter core selector | `A7154768E6C2B7A127C6304FC4AC1B6F2CAF17F5A1945DA3850E55ED129D9542` |
+| Update check script | `75FFA65FD17540055F483471792D632F89A747B9129F86FA20FFDDC359255A20` |
+| Login check script | `604F4DB78E7C892F279CB126D3DD927109DD4DC8AC7A5C3DBCC2F80E87E8B953` |
+| Desktop offer | `801F2055953565BFBE839114A4E4D709814242E114A2EE412BC5E9C2DB25FDEC` |
+| Blue repository | `429F5C96B4C0869AE095CB17453CB26023230B2A81F984B2B3E1E63D7C36D36A` |
+| Orange repository | `F079151141D9F961F7254FD1A358844AADB537B7451D551E78326B6EF5EED928` |
+| update-verified/results.json | `61D5763213AD09CD945D40123AE03C13FCB1A96983332DF51044F53375FAA39E` |
+| login-verified/results.json | `C44928172D82CE56E23FA57520FAA766554C26459065E91F1C1A3CA91D8D5843` |
+| upgrade-ok.json | `DC71705E4023E91CC2BAD06BFA14F6B4816BACD7FC6971983AA2D3CC5897B9FF` |
+| room-results.json | `57CBC6AF3F01BC9A9C6F785474FDCD5EABE7D93C4E96933E2C889253453465F1` |
+| room-performance.json | `735081642041592A44437A60A9C8D2D94AA33D874250B5A9A6529BEC90CD62FA` |
+| entry-blue.json | `AD339B6037689FB6231D73CACC748660C6AF943F6FD121474B1A68971C9261DF` |
+| entry-soil.json | `D409D054563D83C2F75FB85F5BA6A870A4A76E975A88ABE9A99F0D5E770B61D6` |
 
 ### Tataru Helper 1.0.3.2 (2026-12-21 JST)
 

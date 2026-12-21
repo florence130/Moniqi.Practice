@@ -12,6 +12,22 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 // evaluated by the attack. IncomingDamage samples variance and applies current defensive effects.
 internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
 {
+    private readonly HashSet<SimEnemy> blizzardShields = [];
+    internal bool MarkBlizzardShield(SimEnemy target) => blizzardShields.Add(target);
+    internal bool BlizzardShielded(SimEnemy target) => blizzardShields.Contains(target);
+    internal void ClearBlizzardShields() => blizzardShields.Clear();
+
+    public uint PartyDamageDivisor(SimCharacter source, SimEnemy target, uint actionId)
+    {
+        if (world == null || actionId == 40121 || AnoMech.Core.UserActions.LimitBreakHandler.IsDamageLimitBreak(actionId))
+            return 1;
+        if (source is SimEnemy { SpawnConfig.PetOwnership: { } pet })
+            source = world.Party.AllMembers().FirstOrDefault(m => m.Proxy?.EntityId == pet.OwnerEntityId) ?? source;
+        if (source is not ISimPartyMember seat || world.Party.Get(seat.Role) != source) return 1;
+        // One Mark of Mortality and the intermission crystal shield each reduce damage by 90%.
+        return (source.HasStatus(FruMortalityStack.Mark) ? 10u : 1u) * (BlizzardShielded(target) ? 10u : 1u);
+    }
+
     // Fixed i735 group, report 6MaK/6. Both Chimatsuri damage packets retain their
     // original pre-overkill value; the live target supplies its own remaining HP.
     public uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) =>
@@ -93,7 +109,7 @@ internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
         40164 => Raw(91_096, 139_774),
         40143 => Raw(78_925, 119_394),
         40156 => Raw(78_786, 112_167),
-        40167 => Raw(74_050, 117_019),
+        40167 => Raw(74_050, 117_019, 4),
         // The two tank busters have unshielded tank samples only.
         40168 => Raw(681_539, 681_539),
         40169 => Raw(264_201, 264_201),
@@ -115,7 +131,7 @@ internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
         40262 => Raw(90_352, 90_352),
         40264 => Raw(60_514, 60_514),
         40266 => Raw(119_256, 189_334),
-        40271 => Raw(46_938, 74_199),
+        40271 => Raw(46_938, 74_199, 4),
         40281 => Raw(13_595, 19_576),
         40290 => Raw(677_051, 677_051),
         40298 => Raw(123_432, 185_638),

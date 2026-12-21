@@ -9018,10 +9018,10 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   }
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\ColorTheme
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/ColorTheme
   var MarkerColor = new Proxy({}, { get: (_, key) => String(key) });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Localization
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Localization
   function localize(value) {
     return typeof value === "string" ? value : value?.en ?? "";
   }
@@ -15302,7 +15302,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   }
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\StatusDisplay
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/StatusDisplay
   var StatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: StatusPropsGenerator");
@@ -17033,7 +17033,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   };
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\BLM
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/BLM
   var BLMStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: BLMStatusPropsGenerator");
@@ -17856,7 +17856,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     basePotency: 100
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\BRD
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/BRD
   var BRDStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: BRDStatusPropsGenerator");
@@ -18537,7 +18537,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     applicationDelay: 0
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\DNC
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/DNC
   var DNCStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: DNCStatusPropsGenerator");
@@ -19373,7 +19373,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\DRG
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/DRG
   var DRGStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: DRGStatusPropsGenerator");
@@ -20120,7 +20120,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     maxCharges: 2
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\GNB
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/GNB
   var GNBStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: GNBStatusPropsGenerator");
@@ -20836,7 +20836,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\MCH
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/MCH
   var MCHStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: MCHStatusPropsGenerator");
@@ -21588,7 +21588,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     applicationDelay: 0.62
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\PCT
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/PCT
   var PCTStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: PCTStatusPropsGenerator");
@@ -22548,7 +22548,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     animationLock: MOVEMENT_SKILL_ANIMATION_LOCK
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\RDM
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/RDM
   var RDMStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: RDMStatusPropsGenerator");
@@ -23397,7 +23397,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     highlightIf: (state2) => state2.hasResourceAvailable("PREFULGENCE_READY")
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\RPR
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/RPR
   var RPRStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: RPRStatusPropsGenerator");
@@ -24378,7 +24378,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     onConfirm: (state2) => state2.resources.get("SOUL").gain(10)
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\SAM
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/SAM
   var SAMStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: SAMStatusPropsGenerator");
@@ -25244,7 +25244,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     onApplication: (state2) => state2.startMeditateTimer()
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\SMN
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/SMN
   var SMNStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: SMNStatusPropsGenerator");
@@ -26432,7 +26432,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     basePotency: 0
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\SGE
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/SGE
   var SGEStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: SGEStatusPropsGenerator");
@@ -27370,7 +27370,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     animationLock: MOVEMENT_SKILL_ANIMATION_LOCK
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\WAR
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/WAR
   var WARStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: WARStatusPropsGenerator");
@@ -27959,7 +27959,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     onConfirm: (state2) => state2.tryConsumeResource("DEFIANCE")
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\PLD
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/PLD
   var PLDStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: PLDStatusPropsGenerator");
@@ -28782,7 +28782,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     applicationDelay: 0.45
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\DRK
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/DRK
   var DRKStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: DRKStatusPropsGenerator");
@@ -29415,7 +29415,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     ],
     applicationDelay: 0,
     cooldown: 1,
-    validateAttempt: (state2) => !state2.hasResourceAvailable("GRIT"),
+    validateAttempt: (state2) => state2.ownedTankStance ? state2.hasResourceAvailable("GRIT") : !state2.hasResourceAvailable("GRIT"),
     onConfirm: (state2) => state2.tryConsumeResource("GRIT"),
     secondaryCooldown: {
       cdName: "cd_GRIT",
@@ -29424,7 +29424,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\AST
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/AST
   var ASTStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: ASTStatusPropsGenerator");
@@ -30241,7 +30241,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     onConfirm: (state2) => state2.tryConsumeResource("SUNTOUCHED")
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\SCH
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/SCH
   var SCHStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: SCHStatusPropsGenerator");
@@ -31123,7 +31123,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     onConfirm: (state2) => !state2.tryConsumeResource("EMERGENCY_TACTICS") && state2.gainStatus("GALVANIZE")
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\WHM
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/WHM
   var WHMStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: WHMStatusPropsGenerator");
@@ -31783,7 +31783,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\NIN
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/NIN
   var NINStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: NINStatusPropsGenerator");
@@ -32821,7 +32821,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     cooldown: 120
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\MNK
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/MNK
   var MNKStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: MNKStatusPropsGenerator");
@@ -33679,7 +33679,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   });
 
-  // display-only:E:\moniqi\Sources\Combat\External\xivintheshell\src\Components\Jobs\VPR
+  // display-only:Sources/Combat/External/xivintheshell/src/Components/Jobs/VPR
   var VPRStatusPropsGenerator = class {
     constructor() {
       throw new Error("Display-only API invoked: VPRStatusPropsGenerator");
@@ -36913,6 +36913,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       session2.ownedHitRecovery = request.ownedHitRecovery === true;
       session2.resolveConditionalHealing = (p) => controller.resolveHealingPotency(p);
       session2.game.nativePartyOwned = request.ownedParty === true;
+      session2.game.ownedTankStance = request.ownedTankStance === true && [90, 100].includes(session2.game.config.level);
       if (request.autoAttackSeconds != null) {
         if (!Number.isFinite(request.autoAttackSeconds) || request.autoAttackSeconds < 1 || request.autoAttackSeconds > 10) throw new Error("Invalid native weapon delay");
         session2.game.nativeWeaponDelay = request.autoAttackSeconds;
@@ -37039,6 +37040,8 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       if (!Number.isFinite(request.seconds) || request.seconds < 0 || request.seconds > 30) throw new Error("Invalid advance interval");
       if (request.autoAvailable != null) session.autoAvailable = request.autoAvailable === true;
       if (session.autoApplicationProfile) session.autoTarget = request.autoTarget ?? null;
+      if (request.partyEngaged === true && ownedNumericSession(session) && !session.game.isInCombat())
+        session.game.resources.get("IN_COMBAT").gain(1);
       if (request.autoEnabled != null) {
         const enabled2 = session.game.resources.get("AUTOS_ENGAGED").availableAmount() > 0;
         if (request.autoEnabled !== enabled2) session.game.toggleAutosEngaged();

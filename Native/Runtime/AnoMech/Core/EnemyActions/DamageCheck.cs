@@ -14,6 +14,7 @@ internal static class DamageCheck
     // mitigation fraction.
     public static string? LethalCause(SimCharacter target, VulnSpec spec, Severity severity, DamageKind kind, SimParty party, bool checkMitigation = true)
     {
+        if (target.ResurrectionActionLocked) return null;
         if (spec.Protections.Any(id => target.FindStatus(id) != null)) return null;
         if (severity.Kind == SeverityKind.Lethal) return MissingProtection(spec) ?? "";
         var vuln = CarriedVulnerability(target, spec);

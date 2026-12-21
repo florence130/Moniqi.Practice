@@ -40,7 +40,9 @@ public class ResultMarkTests
     private static MultiplayerRun Play(Type scenarioType, bool bots)
     {
         var seats = Seats.Select(s => s with { BotControlled = bots }).ToArray();
-        var run = MultiplayerRun.Play(scenarioType, 0, 1, seats[0], seats[1..], immortal: true,
+        // The successful route needs ordinary debuffs such as Confused to trigger
+        // required movement. Keep the stationary failure probe alive to the end.
+        var run = MultiplayerRun.Play(scenarioType, 0, 1, seats[0], seats[1..], immortal: !bots,
             configure: client => client.Config.EnableMechanicResultMarks = true);
         Assert.That(run.Failure, Is.Null);
         return run;

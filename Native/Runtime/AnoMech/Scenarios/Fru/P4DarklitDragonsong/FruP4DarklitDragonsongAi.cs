@@ -41,13 +41,26 @@ public sealed class FruP4DarklitDragonsongAi(bool playerBaitsSomberDance) : ISce
             var index = Index(role);
             var half = North(role) ? "北" : "南";
             var side = index % 4 is 0 or 3 ? "左" : "右";
-            var change = initial[index] == role ? "不换" : index >= 4 ? "与同列无线换位" :
-                initial[0] != swapped[0] ? "矩形，左列上下换" : "沙漏，右上左下换";
-            return index < 4 ? $"有线，{change}，去{half}塔{side}侧。" : $"无线，{change}，在{half}半场{side}侧近中引扇形。";
+            if (index < 4)
+            {
+                string shape = initial[0] != swapped[0] ? "矩形，左列上下换" :
+                    initial[1] != swapped[1] ? "沙漏，右上左下换" : "蝴蝶结，有线位不换";
+                string swap = initial[index] == role ? "你留原位" : $"你与 {SeatName(initial[index])} 换位";
+                return $"有线是{shape}。{swap}，踩{half}塔{side}侧。";
+            }
+            string balance = initial[index] != role ? $"两水同侧，你与同列的 {SeatName(initial[index])} 换位，让南北各一水" :
+                Array.IndexOf(initial, state.FreeWater) != Index(state.FreeWater) ? "两水同侧，由带水的无线列换位，你留原位" : "南北各一水，无需换位";
+            return $"无线，{balance}。在{half}半场{side}侧靠中引扇形。";
         });
         world.Teaching.Explain(33.1f, 2.55f, "光与暗的龙诗 · 碎灵一击", "两塔散开，无线向外。", role =>
             $"向{(North(role) ? "北" : "南")}{(Index(role) % 4 is 0 or 3 ? "偏西" : "偏东")}散开，避开北侧水晶。");
-        world.Teaching.Explain(35.65f, 4.5f, "光与暗的龙诗 · 黑暗之水", "两组各一人带水。", role => (state.Waters.Contains(role) ? "你带水，" : "你参加分摊，") + (North(role) ? "与北组集合。" : "与南组集合。"));
+        world.Teaching.Explain(35.65f, 4.5f, "光与暗的龙诗 · 黑暗之水", "两组各一人带水。", role =>
+            (state.Waters.Contains(role) ? "你带水，" : "你参加分摊，") +
+            $"{(state.EastWing ? "东" : "西")}侧有翼击，随{(North(role) ? "北" : "南")}组去{(state.EastWing ? "西" : "东")}侧四人分摊。");
+        world.Teaching.Explain(40.55f, 6.5f, "光与暗的龙诗 · 真夜舞踏", "先点最远，再点最近，两跳都有范围伤害。", role =>
+            role == somberTank
+                ? $"去{(baitEast ? "东" : "西")}侧场边引最远，第一跳后贴到首领外侧引最近，提前安排无敌。"
+                : $"随{(North(role) ? "北" : "南")}组靠中线，避开 {SeatName(somberTank)} 的两次范围死刑。");
         world.Teaching.Explain(50.15f, 10.9f, "死亡轮回 · 四四分摊", "本轮两边各四人，时间结晶后再用一七分摊。", role =>
             FruPositioning.AkhMornLightParty(role).X < 0 ? "西侧与 MT、H1、D1、D3 一组。" : "东侧与 ST、H2、D2、D4 一组。");
         if (encounterOpening)

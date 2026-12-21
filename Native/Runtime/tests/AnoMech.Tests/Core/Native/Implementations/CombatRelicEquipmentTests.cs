@@ -41,6 +41,68 @@ public sealed class CombatRelicEquipmentTests
     }
 
     [Test]
+    public void EveryMandervilleStageUsesTheSameSlotAndSpeedRulesAtEntry()
+    {
+        var items = data.GetExcelSheet<Item>()!;
+        var all = items.Where(i => i.LevelEquip == 90 && i.LevelItem.RowId > 1 &&
+            i.EquipSlotCategory.RowId != 0 && i.Name.ExtractText().Contains("曼德维尔")).ToArray();
+        Assert.That(all, Has.Length.EqualTo(80));
+        foreach (var item in all)
+        {
+            Assert.That(PracticeEquipmentAlternative.Manderville(item.RowId), Is.True);
+            var job = CombatJobCatalog.Jobs.Single(j => typeof(ClassJobCategory).GetProperty(j.Key)!
+                .GetValue(item.ClassJobCategory.Value) is true).JobId;
+            var raw = Weapon(item.RowId);
+            raw.Slot = (short)(item.EquipSlotCategory.Value.OffHand > 0 ? 1 : 0);
+            if (data.GetExcelSheet<MandervilleWeaponEnhance>()!.TryGetRow(item.RowId, out var weapon))
+            {
+                var choices = weapon.Materias.OrderByDescending(m => m.Materia.Value.BaseParam.RowId is 45 or 46).Take(3).ToArray();
+                for (var i = 0; i < 3; i++)
+                {
+                    raw.Materia[i] = (ushort)choices[i].Materia.RowId;
+                    raw.MateriaGrades[i] = (byte)(i == 2 ? choices[i].MateriaSmallValueIndex : choices[i].MateriaBigValueIndex);
+                }
+            }
+            foreach (var cap in new[] { 605, 735 })
+            {
+                var observed = Capture(raw, job, (uint)cap);
+                var stats = new Dictionary<int, int> { [1] = 400, [2] = 400, [3] = 400, [4] = 400, [5] = 400, [45] = 400, [46] = 400 };
+                LevelSync.ApplyWeaponStats(stats, observed, cap);
+                foreach (var stat in new uint[] { 45, 46 })
+                {
+                    var expected = observed.Item.BaseStats.GetValueOrDefault(stat);
+                    if (item.LevelItem.RowId > cap && expected > 0) expected = Math.Min(expected, observed.Item.TargetCaps[stat]);
+                    Assert.That(stats[(int)stat], Is.EqualTo(400 + expected), $"weapon {item.RowId}, cap {cap}, stat {stat}");
+                }
+                Assert.That(observed.Item.BaseStats.Keys.Where(stat => stat is 1 or 2 or 4 or 5)
+                    .Any(stat => stats.TryGetValue((int)stat, out var value) && value > 400),
+                    Is.True, $"weapon {item.RowId}, cap {cap}, primary stat");
+                if (observed.Item.BaseStats.ContainsKey(3))
+                    Assert.That(stats[3], Is.GreaterThan(400), $"weapon {item.RowId}, cap {cap}, vitality");
+            }
+        }
+        Assert.That(PracticeEquipmentAlternative.Manderville(39329), Is.False);
+    }
+
+    [Test]
+    public void InstalledCompanyActionsAreCoveredAtCombatLevels()
+    {
+        var ids = data.GetExcelSheet<Lumina.Excel.Sheets.Status>()!
+            .Where(s => s.Name.ExtractText().StartsWith("部队特效：")).Select(s => s.RowId).ToArray();
+        Assert.That(ids, Has.Length.EqualTo(17));
+        foreach (var id in ids)
+        {
+            ushort[] parameters = id switch
+            {
+                353 => [5, 10], 361 => [1, 2, 3], 362 or 364 => [20, 30],
+                366 => [10, 15, 20], 2932 => [25, 50], _ => [5, 10, 15]
+            };
+            foreach (var param in parameters)
+                Assert.That(CombatAttributeReader.NonCombatStatus((ushort)id, param), Is.True, $"{id}/{param}");
+        }
+    }
+
+    [Test]
     public void FullReaperLoadoutMatchesThePanelAndCarriesTheThirdStatIntoPractice()
     {
         // Ten NQ non-weapon pieces for Reaper and the reported i665 weapon.
@@ -65,6 +127,19 @@ public sealed class CombatRelicEquipmentTests
         var panel = new CombatStatsSnapshot(1, 1, 39, 100, 0, false, 100, 4673, 439, 4875, 355, 175, 440,
             1998, 1817, 1968, 420, 656, 420, 4673, 355, 175, 1, 4673, 132, 66, 3200, null, default, []);
         Assert.That(CombatAttributeReader.MatchesCurrent(panel, current), Is.True);
+        var fed = request with { Food = CombatAttributeReader.DecodeConsumable(48, 10702),
+            Medicine = CombatAttributeReader.DecodeConsumable(49, 10603) };
+        var buffed = CombatAttributeProfile.Compose(fed);
+        Assert.That(buffed.Attributes[1], Is.GreaterThan(current.Attributes[1]));
+        Assert.That(buffed.Attributes[3], Is.GreaterThan(current.Attributes[3]));
+        var projected = CombatAttributeReader.PracticeProjection(fed);
+        var profile = CombatActualDsrProfile.CreateForParty(projected, [19, 21, 24, 28, 39, 22, 23, 25]);
+        Assert.That(profile.Attributes.FoodBonuses, Is.Empty);
+        Assert.That(profile.Attributes.MedicineBonuses, Is.Empty);
+        Assert.That(profile.Attributes.Attributes[27], Is.EqualTo(
+            CombatAttributeProfile.Compose(request with { Profile = CombatAttributeProfile.Dsr90 }).Attributes[27]));
+        Assert.That(CombatMedicineProfile.FromSnapshot(profile.Attributes).BoostedNumeric.MainStat,
+            Is.GreaterThan(profile.Attributes.Numeric.MainStat));
         Assert.That(CombatAttributeReader.MatchesCurrent(panel with { Determination = 1926 }, current), Is.False);
         Assert.That(CombatAttributeReader.MatchesCurrent(panel with { CriticalHit = 1816 }, current), Is.False);
         var dsr = CombatAttributeProfile.Compose(request with { Profile = CombatAttributeProfile.Dsr90 });

@@ -11,6 +11,20 @@ namespace AnoMech.Scenarios.Dragonsong;
 
 public sealed partial class DragonsongFight
 {
+    private bool thordanPartyRecovered;
+
+    internal bool NeedsTransitionRecovery(SimWorld world)
+    {
+        if (Phase == "P1.5")
+            return LogTime(world) >= DragonsongP1PureOfHeartState.ReleaseAt &&
+                !world.Children.OfType<SimEnemy>().Any(e => e.IsAlive() && e.IsCasting && e.Casting.ActionId == ActionId.PureOfHeart);
+        // Only the continuous opening has the 8.6s lead-in. Stop once the party
+        // is topped off so new tank swings use the ordinary opening plan.
+        if (Phase != "P2" || !crossedThordan || thordanPartyRecovered || LogTime(world) is not (>= 0 and < 8.6f)) return false;
+        thordanPartyRecovered = !world.Party.ActiveMembers().Any(m => m.Health > 0 && m.Health < m.MaxHealth);
+        return !thordanPartyRecovered;
+    }
+
     internal void PlanPrisonRecovery(SimWorld world, SimEnemy? boss)
     {
         if (Phase != "P1.5" || !SourceOwnsActions || !SourceOwnsP1Support ||

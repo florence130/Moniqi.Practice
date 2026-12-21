@@ -24,12 +24,25 @@ public sealed partial class MultiplayerManager
         if (replay == null || Plugin.Game.Player is not { } player || player.GameObjectId.Id != owner.GameObjectId ||
             player.EntityId != owner.EntityId || effect.ActionType != ActionType.Action) return;
         var target = effect.AnimationTarget ?? effect.Targets?.FirstOrDefault().Id;
-        ReportPeerViews(summon, effect.ActionId, replay.HostActorOfObject(target?.Id ?? 0));
+        RoomShadowTarget[]? shadows = null;
+        if (summon == Guid.Empty)
+        {
+            if (player.Proxy?.ClassJob != 30 || !CombatBunshinSettlement.Shadows.ContainsKey(effect.ActionId) ||
+                effect.Targets is not { Count: > 0 and <= 16 } hits) return;
+            shadows = new RoomShadowTarget[hits.Count];
+            for (var i = 0; i < hits.Count; i++)
+            {
+                var actor = replay.HostActorOfObject(hits[i].Id.Id);
+                if (!PacketActor.IsSpawned(actor) || replay.MirrorOfHost(actor) is not SimEnemy enemy) return;
+                shadows[i] = new(actor, enemy.LifeRevision);
+            }
+        }
+        ReportPeerViews(summon, effect.ActionId, replay.HostActorOfObject(target?.Id ?? 0), shadows);
     }
 
     // Send a new view only on a lifetime change, a real helper release or
     // visible pet movement. Nothing here can spend a resource or apply HP.
-    internal void ReportPeerViews(Guid emitter = default, uint action = 0, uint target = 0)
+    internal void ReportPeerViews(Guid emitter = default, uint action = 0, uint target = 0, RoomShadowTarget[]? shadows = null)
     {
         if (!PeerOwnsLocalCombat || !peerRunStarted || Session.PullId == Guid.Empty ||
             peerNatives?.Combat is not { Ready: true } transport || Plugin.Game.Player is not { } player ||
@@ -39,14 +52,15 @@ public sealed partial class MultiplayerManager
         localFields.Clear();
         model.CollectRoomFields(localFields);
         var pet = transport.RoomSummon(model.SourceActor);
-        if (action != 0 && (pet == null || pet.Value.Instance != emitter)) return;
+        if (action != 0 && shadows == null && (pet == null || pet.Value.Instance != emitter)) return;
         var now = Plugin.Game.World.Events.Elapsed;
         var last = publishedViews;
-        if (last == null && pet == null && localFields.Count == 0) return;
+        if (last == null && pet == null && localFields.Count == 0 && shadows == null) return;
         if (action == 0 && last != null && last.Life == player.LifeRevision && last.Fields.SequenceEqual(localFields) &&
             (last.Summon == pet || last.Summon?.Instance == pet?.Instance && now < nextPetPose)) return;
         nextPetPose = now + .1;
-        publishedViews = new((last?.Revision ?? 0) + 1, player.LifeRevision, [.. localFields], pet, action, target);
+        publishedViews = new((last?.Revision ?? 0) + 1, player.LifeRevision, [.. localFields], pet, action, target)
+            { ShadowTargets = shadows };
         _ = Send(new PeerStatusResultMessage(MyPeerId, Session.PullId, []) { Views = publishedViews });
     }
 
@@ -56,7 +70,7 @@ public sealed partial class MultiplayerManager
             Plugin.Game.World.Party.Get(role) is not { Proxy: { Exists: true, Level: 90 or 100 } proxy } source ||
             !source.IsAlive() || !RemoteCombatSeat(source) || source.LifeRevision != packet.Life ||
             CombatJobCatalog.Find(proxy.ClassJob) is not { } job) return;
-        var fields = new Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point)>();
+        var fields = new Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point, ushort Detonation)>();
         foreach (var field in packet.Fields)
         {
             // Retire the legacy shadow overlay without dropping other fields in the same snapshot.
@@ -64,11 +78,29 @@ public sealed partial class MultiplayerManager
             if (field.Instance == Guid.Empty || !NetGuard.TryPosition(field.X, field.Y, field.Z, out var point) ||
                 CombatJobModelBridge.RoomGroundRule(job.Key, field.Action, proxy.Level) is not { } rule ||
                 field.Charges != 0 ||
+                field.Detonation != 0 && (rule.Kind != "star" || field.Detonation is not
+                    (GroundPresentation.StellarBurstActionId or GroundPresentation.StellarExplosionActionId)) ||
                 fields.Values.Any(v => v.Rule.Resource == rule.Resource) ||
-                !fields.TryAdd(field.Instance, (rule, point))) return;
+                !fields.TryAdd(field.Instance, (rule, point, field.Detonation))) return;
         }
         CombatTimedSummonRule? summon = null;
-        if (packet.Summon is { } pet)
+        List<ActionEffectTarget>? shadowHits = null;
+        if (packet.ShadowTargets is { } targets)
+        {
+            if (job.Key != "NIN" || packet.Summon != null || targets.Length is < 1 or > 16 ||
+                !CombatBunshinSettlement.Shadows.TryGetValue(packet.PetAction, out var rule) ||
+                !rule.Area && targets.Length != 1 ||
+                packet.Target != (rule.Area ? PacketActor.Seat(role) : targets[0].Actor)) return;
+            shadowHits = [];
+            foreach (var hit in targets)
+            {
+                if (!PacketActor.IsSpawned(hit.Actor) ||
+                    HostActor(hit.Actor) is not SimEnemy { IsActive: true, SpawnConfig.IsHostile: true } enemy ||
+                    enemy.LifeRevision != hit.Life || shadowHits.Any(t => t.Id.Id == enemy.GameObjectId.Id)) return;
+                shadowHits.Add(new(enemy.GameObjectId));
+            }
+        }
+        else if (packet.Summon is { } pet)
         {
             if (pet.Instance == Guid.Empty || !float.IsFinite(pet.Rotation) || pet.PetRow == 46 && proxy.Level < 100 ||
                 !NetGuard.TryPosition(pet.X, pet.Y, pet.Z, out _)) return;
@@ -83,7 +115,7 @@ public sealed partial class MultiplayerManager
         }
         if (!seatViews.TryGetValue(role, out var view))
             seatViews.Add(role, view = new(recorder, role, source, proxy.Level));
-        view.Apply(packet, fields, summon);
+        view.Apply(packet, fields, summon, shadowHits);
     }
 
     private void TickSeatViews()
@@ -124,7 +156,8 @@ public sealed partial class MultiplayerManager
         internal bool Current(SimCharacter actor) => ReferenceEquals(owner, actor) && owner.IsAlive() && owner.LifeRevision == life;
 
         internal void Apply(RoomSeatViews packet,
-            Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point)> desired, CombatTimedSummonRule? summon)
+            Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point, ushort Detonation)> desired, CombatTimedSummonRule? summon,
+            List<ActionEffectTarget>? shadowHits)
         {
             if (packet.Revision <= revision) return;
             revision = packet.Revision;
@@ -141,8 +174,18 @@ public sealed partial class MultiplayerManager
                         fields.Add(id, view);
                         view.Start(level);
                     }
+                    if (entry.Detonation != 0)
+                        view.Detonate(entry.Detonation == GroundPresentation.StellarExplosionActionId);
                 }
                 if (lastPet?.Instance != packet.Summon?.Instance) RetirePet();
+                if (shadowHits != null)
+                {
+                    // One native cue per owner emission. Damage arrives in the existing result receipts.
+                    owner.Casting.NativeActionEffect(packet.PetAction, 0, (ushort)packet.PetAction, 0, ActionType.Action, 0,
+                        position: owner.Position, animationTargetId: packet.Target == PacketActor.Seat(role)
+                            ? owner.GameObjectId : shadowHits[0].Id, targets: shadowHits);
+                    return;
+                }
                 if (packet.Summon is not { } pet || summon == null) return;
                 var placement = world.Coordinates.ToLocal(new Placement(new(pet.X, pet.Y, pet.Z), pet.Rotation));
                 if (lastPet == null)
@@ -164,6 +207,11 @@ public sealed partial class MultiplayerManager
 
         internal void Tick()
         {
+            if (fields.Count != 0)
+                recording.ShownBy(role, () =>
+                {
+                    foreach (var view in fields.Values) view.CheckModel();
+                });
             if (pending.Count == 0 || pawn is not { IsActive: true, PacketSpawnPending: false,
                     Proxy: { Exists: true, IsModelReady: true } proxy } || proxy.EntityId != pawn.ExpectedPacketEntityId) return;
             recording.ShownBy(role, () =>

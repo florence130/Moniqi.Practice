@@ -11,6 +11,22 @@ public sealed class CnBuildBindingTests
     private static readonly CnClientRelease Build = CnClientRelease.Current;
 
     [Test]
+    public void InitializationCanDistinguishBindingFailuresWithoutCopyingExceptionText()
+    {
+        var bad = new string('0', 64);
+        static CnBuildBinding.Mismatch? Failure(TestDelegate validate) =>
+            CnBuildBinding.FailureOf(Assert.Throws<InvalidOperationException>(validate)!);
+        Assert.That(Failure(() => CnBuildBinding.Validate("ffxiv_dx11.exe", bad, Build.FfcsSha256, Build.DalamudSha256)),
+            Is.EqualTo(CnBuildBinding.Mismatch.Game));
+        Assert.That(Failure(() => CnBuildBinding.Validate("ffxiv_dx11.exe", Build.ExecutableSha256, Build.FfcsSha256, bad)),
+            Is.EqualTo(CnBuildBinding.Mismatch.Framework));
+        Assert.That(Failure(() => CnBuildBinding.Validate("ffxiv_dx11.exe", Build.ExecutableSha256, bad, Build.DalamudSha256)),
+            Is.EqualTo(CnBuildBinding.Mismatch.Structs));
+        Assert.That(Failure(() => CnBuildBinding.ValidatePluginTarget("blue", null)), Is.EqualTo(CnBuildBinding.Mismatch.Plugin));
+        Assert.That(CnBuildBinding.FailureOf(new InvalidOperationException("Other failure")), Is.Null);
+    }
+
+    [Test]
     public void RecognizesBothCompleteFrameworks()
     {
         var soil = Build.Soil!;

@@ -12,6 +12,12 @@ namespace AnoMech.Multiplayer;
 
 internal sealed record RoomInvite(IPAddress Address, ushort Port, string Code)
 {
+    internal static bool TryRelayCode(string? value, out string code)
+    {
+        code = value?.Trim().ToUpperInvariant() ?? "";
+        return RelayWire.IsValidCode(code);
+    }
+
     internal string RelayUrl => $"ws://{new IPEndPoint(Address, Port)}";
     public override string ToString() =>
         $"{(Address.AddressFamily == AddressFamily.InterNetworkV6 ? "MQ6" : "MQ1")}-{Convert.ToHexString(Address.GetAddressBytes())}-{Port:X4}-{Code}";

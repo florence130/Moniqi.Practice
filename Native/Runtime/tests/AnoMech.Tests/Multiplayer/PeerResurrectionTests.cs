@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
@@ -27,6 +28,7 @@ public sealed class PeerResurrectionTests
         var duty = ProjectRoomDuty.All.Single(d => d.Id == (eden ? "fru.full" : "dragonsong.combat90"));
         var rules = CombatResurrectionRules.Embedded.Data;
         long death = -1;
+        Vector3 castPosition = default;
         Guid execution = default;
         void Cast(TestClient c, PlayerActionStep step, float cast = 0) =>
             c.Fake.UserActions.Act(new(step, ActionType.Action, 125, Body(c).GameObjectId.Id, cast, 121));
@@ -43,7 +45,8 @@ public sealed class PeerResurrectionTests
                 Assert.That(c.Multiplayer.PeerOwnsLocalCombat, Is.True);
                 Assert.That(Body(c).Dead, Is.True);
                 Assert.That(Body(c).LifeRevision, Is.EqualTo(death));
-                c.Game.Player!.SetPosition(Body(c).Position);
+                castPosition = Body(c).Position + new Vector3(3, 0, 0);
+                c.Game.Player!.SetPosition(castPosition);
                 var raise = Model(c).SelectManualAction(125, allowQueue: false);
                 Assert.That(raise, Is.Not.Null);
                 Assert.That(raise!.CastSeconds, Is.Positive);
@@ -62,6 +65,7 @@ public sealed class PeerResurrectionTests
                 Assert.That(releases[0].Resurrection!.Death, Is.EqualTo(death));
                 Assert.That(Body(c).ResurrectionPending, Is.False);
                 Assert.That(Body(c).Dead, Is.True);
+                c.Game.Player!.SetPosition(castPosition + new Vector3(4, 0, 0));
                 Assert.That(c.Fake.BattleCharas.ActionEffects.Count(e => e.Source == c.Game.Player!.EntityId &&
                     e.Effect.ActionId == 125), Is.EqualTo(1));
             }),
@@ -99,6 +103,7 @@ public sealed class PeerResurrectionTests
                 Assert.That(player.LifeRevision, Is.EqualTo(death + (accept ? 1 : 0)));
                 Assert.That(player.ResurrectionActionLocked, Is.EqualTo(accept));
                 if (!accept) return;
+                Assert.That(Vector3.Distance(player.Position, castPosition), Is.LessThan(.15f));
                 Assert.That(player.Health, Is.EqualTo((uint)((ulong)player.MaxHealth * (uint)rules.HealthPercent / 100)));
                 Assert.That(player.Proxy!.Mana, Is.EqualTo((uint)((ulong)player.Proxy.MaxMana * (uint)rules.ManaPercent / 100)));
                 Assert.That(Model(c).SourceDeathStateReason, Is.Null);

@@ -16,10 +16,10 @@ public sealed class FruIceStormSteeringTests
         Assert.That(FruPartyCombat.HoldIceDive(EdenPhase.Usurper, time, key), Is.False);
     }
 
-    [TestCase(PartyRole.MainTank, 15, 0)]
-    [TestCase(PartyRole.OffTank, 0, -15)]
-    [TestCase(PartyRole.MeleeDpsA, 0, 15)]
-    [TestCase(PartyRole.MeleeDpsB, -15, 0)]
+    [TestCase(PartyRole.MainTank, 0, -15)]
+    [TestCase(PartyRole.OffTank, 15, 0)]
+    [TestCase(PartyRole.MeleeDpsA, -15, 0)]
+    [TestCase(PartyRole.MeleeDpsB, 0, 15)]
     public void BothBaitsStayInMeleeAndClearStormWithClientDrift(PartyRole role, int x, int z)
     {
         var crystal = new Vector3(x, 0, z);
@@ -36,7 +36,7 @@ public sealed class FruIceStormSteeringTests
     public void WestBaitClearsRecordedReaperStormCenters(float z)
     {
         var center = new Vector3(-16f, 0, z);
-        var destination = FruIceSequence.SteeredLightSpot(PartyRole.MeleeDpsB, true);
+        var destination = FruIceSequence.SteeredLightSpot(PartyRole.MeleeDpsA, false);
         Assert.That(Vector3.Distance(center, destination) - .4f, Is.GreaterThan(7f));
     }
 }

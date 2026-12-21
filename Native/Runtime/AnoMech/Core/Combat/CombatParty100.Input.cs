@@ -76,6 +76,10 @@ internal partial class CombatParty100
             arena.CanPrecast(player, opener, skill.ActionId, skill.CastSeconds) ? opener : null;
         var candidates = world.Party.AllMembers().Concat(arena.DamageTargets)
             .Concat(world.Children.OfType<SimEnemy>().Where(e => !e.SpawnConfig.IsHostile));
+        // A staged boss can be the hard target of a friendly spell. Recognition
+        // never adds it to EligibleTargets or grants an offensive precast.
+        if (arena.PartyPreparation && arena.CountdownTarget is { IsActive: true } staged)
+            candidates = candidates.Append(staged);
         if (manualQueue.Prepare(world, transport, player, model, action, retry, id => Metadata(player, id), candidates,
             skill => arena.EligibleTargets(world, player, skill.ActionId), Opener,
             (next, release) =>
@@ -221,11 +225,16 @@ internal partial class CombatParty100
         foreach (var input in pendingPlayer.Values.ToArray()) InterruptPlayer(input.Action);
     }
 
+    // At the pull boundary a friendly cast keeps the same recipient and damage
+    // context. Only explicitly permitted offensive openers may cross with it.
+    protected bool ContinuesOnPull(string key, SimCharacter target) =>
+        target is ISimPartyMember || countdownCasts.Contains(key);
+
     protected void CancelPeerCasts(bool keepOpeners)
     {
         foreach (var (puppet, cast) in peerCasts.ToArray())
         {
-            if (keepOpeners && countdownCasts.Contains(cast.Key)) continue;
+            if (keepOpeners && ContinuesOnPull(cast.Key, cast.Target)) continue;
             peerCasts.Remove(puppet);
             if (models.TryGetValue(puppet, out var model)) Withdraw(model, cast.Key);
         }

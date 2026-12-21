@@ -16,7 +16,7 @@ using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
-public class DragonsongRun : IScenario, IPartyEnmitySource
+public class DragonsongRun : IScenario, IPartyEnmityControl
 {
     private readonly string label;
     private readonly IReadOnlyList<IScenario> blocks;
@@ -45,6 +45,9 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
     internal void ConfigureTargets(DragonsongTarget[]? pins) =>
         targetPins = pins?.Select(pin => pin.Copy()).ToArray();
 
+    void IPartyEnmityControl.SetEnmityHolder(SimEnemy enemy, SimCharacter member)
+        => DragonsongFight.Of(world)?.SetHolder(enemy, member);
+
     SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
     {
         if (ended || transitioning || DragonsongFight.Of(world) is not
@@ -66,6 +69,26 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
             ? held : assigned;
     }
     internal IScenario Opening => blocks[0];
+
+    // Direct phase entries have a seated party but no actors or combat clock yet.
+    // Use only known opening geometry. No encounter RNG or damage admission runs here.
+    internal void StageCountdown(SimWorld arena)
+    {
+        foreach (var (role, member) in arena.Party.FilledSlots())
+        {
+            if (!MeleeApproach.CloseRange(member)) continue;
+            System.Numerics.Vector3? point = Opening switch
+            {
+                DragonsongP3DiveFromGraceScenario => new(0, 0, role == PartyRole.MainTank ? -6.5f : 4f),
+                DragonsongP6WyrmsbreathScenario => DragonsongP6MoguAi.WyrmsbreathHoldingSpot(arena.Party.SwapJobSeat(role), true),
+                P5WrathOfTheHeavens.DragonsongP5WrathOfTheHeavensScenario => System.Numerics.Vector3.Zero,
+                P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario =>
+                    P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardMoguAi.OpeningSpot(role, PartyRole.MainTank),
+                _ => null
+            };
+            if (point.HasValue) MeleeApproach.Stage(arena, member, point.Value);
+        }
+    }
     // The peer receives actors and director updates from the host. Only its presentation cursor advances here.
     internal bool FollowPhase(string phase, SimWorld presentation)
     {
@@ -103,7 +126,7 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
         or P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario { CountdownEnabled: true };
     public string Name => $"连续练习 {label} · " + Current.Name;
     public IPhase Phase => Current.Phase;
-    public float BgmSecondsAtStart => HasOpeningCountdown ? -DragonsongPullCountdown.Seconds : Opening.BgmSecondsAtStart;
+    public float BgmSecondsAtStart => HasOpeningCountdown ? -PullCountdown.Duration(world) : Opening.BgmSecondsAtStart;
     public bool SupportsSolo => true;
     public IReadOnlyList<IScenarioAi> AiStrats => Current.AiStrats;
     public int BlockIndex => index;
@@ -245,6 +268,9 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
         if (ended) return;
         if (Current is P1Knights.DragonsongP1KnightsScenario opening)
         {
+            if (opening.PreparationPending && opening.CountdownEnabled && selectedAi == 0 &&
+                DragonsongFight.Of(world) is { SourceOwnsActions: true })
+                P1Knights.DragonsongP1KnightsMoguAi.StageCountdown(world);
             if (opening.PreparationPending || opening.PreparationFailed) return;
             if (opening.StartedAt is { } pulled && pulled > blockStarted)
             {
@@ -254,6 +280,7 @@ public class DragonsongRun : IScenario, IPartyEnmitySource
         }
         if (Current is P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario thordanOpening)
         {
+            thordanOpening.StageOpening(selectedAi);
             if (thordanOpening.CountdownEnabled && thordanOpening.PulledAt == null) return;
             if (DragonsongFight.Of(world) is { OpeningPrecast: true } or { P2Preparing: true }) return;
             if (thordanOpening.PulledAt is { } at && at > blockStarted) { blockStarted = at; phaseStarted = at - Current.BgmSecondsAtStart; }

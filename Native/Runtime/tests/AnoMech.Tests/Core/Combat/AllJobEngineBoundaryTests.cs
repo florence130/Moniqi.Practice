@@ -5,6 +5,67 @@ namespace AnoMech.Tests;
 public sealed class AllJobEngineBoundaryTests
 {
     [Test]
+    public void ReleaseGritCorrectionIsLimitedToOwnedLevel90And100Sessions()
+    {
+        using var engine = new EmbeddedJobEngine();
+        foreach (var level in new[] { 70, 80, 90, 100 })
+        foreach (var ownedTankStance in new[] { false, true })
+        {
+            var id = $"grit-{level}-{ownedTankStance}";
+            engine.Dispatch(new { op = "create", id, job = "DRK", level, ownedTankStance });
+            bool Press(string action) => engine.Dispatch(new { op = "press", id, action, sequence = action })
+                .GetProperty("accepted").GetBoolean();
+            Assert.That(Press("GRIT"), Is.True, id);
+            engine.Dispatch(new { op = "advance", id, seconds = 3 });
+            Assert.That(Press("RELEASE_GRIT"), Is.EqualTo(ownedTankStance && level >= 90), id);
+        }
+    }
+
+    [TestCase(90)]
+    [TestCase(100)]
+    public void ProvokeIsThirtySecondsPerCaster(int level)
+    {
+        using var engine = new EmbeddedJobEngine();
+        foreach (var id in new[] { "mt", "ot" })
+            engine.Dispatch(new { op = "create", id, job = "WAR", level });
+        bool Press(string id, string sequence) => engine.Dispatch(new { op = "press", id, action = "PROVOKE", sequence })
+            .GetProperty("accepted").GetBoolean();
+        Assert.That(Press("mt", "first"), Is.True);
+        Assert.That(Press("ot", "swap"), Is.True);
+        engine.Dispatch(new { op = "advance", id = "mt", seconds = 29.9 });
+        Assert.That(Press("mt", "early"), Is.False);
+        engine.Dispatch(new { op = "advance", id = "mt", seconds = .2 });
+        Assert.That(Press("mt", "ready"), Is.True);
+    }
+
+    [Test]
+    public void PreparedInterpreterStartsFreshAndOnlyDispatchesOnClaimingThread()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        using (var cold = new EmbeddedJobEngine())
+            cold.Dispatch(new { op = "create", id = "mt", job = "WAR", level = 90 });
+        var synchronous = clock.Elapsed.TotalMilliseconds;
+        using var preparation = new EmbeddedJobEngine.Preparation();
+        var task = preparation.Start();
+        Assert.That(preparation.Start(), Is.SameAs(task));
+        task.GetAwaiter().GetResult();
+        clock.Restart();
+        using var engine = preparation.Take();
+        var claim = clock.Elapsed.TotalMilliseconds;
+        Assert.That(engine.DispatchRevision, Is.Zero);
+        engine.Dispatch(new { op = "create", id = "mt", job = "WAR", level = 90 });
+        TestContext.Progress.WriteLine($"Cold create {synchronous:F1} ms, prepared claim {claim:F1} ms, including create {clock.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.Throws<InvalidOperationException>(() => Task.Run(() => engine.Dispatch(new { op = "catalog" })).GetAwaiter().GetResult());
+        Assert.That(engine.Dispatch(new { op = "snapshot", id = "mt" }).GetProperty("time").GetDouble(), Is.Zero);
+        engine.Dispatch(new { op = "advance", id = "mt", seconds = 3 });
+        using var retry = preparation.Take();
+        Assert.That(retry.DispatchRevision, Is.Zero);
+        retry.Dispatch(new { op = "create", id = "mt", job = "WAR", level = 90 });
+        Assert.That(retry.Dispatch(new { op = "snapshot", id = "mt" }).GetProperty("time").GetDouble(), Is.Zero);
+        Assert.That(engine.Dispatch(new { op = "snapshot", id = "mt" }).GetProperty("time").GetDouble(), Is.EqualTo(3));
+    }
+
+    [Test]
     public void SourceRevisionCannotMakeDisposedOrForeignThreadQueriesUsable()
     {
         using var engine = new EmbeddedJobEngine();

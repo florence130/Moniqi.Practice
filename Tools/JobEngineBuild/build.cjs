@@ -31,16 +31,16 @@ const plugin = {name:'headless-boundary', setup(build) {
     build.onLoad({filter:/[\\/]src[\\/]Controller[\\/]Record\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Jobs[\\/]index\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Data[\\/](Jobs[\\/](BRD|DRK)|Shared[\\/]LimitBreak)\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
-    build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Jobs[\\/](WHM|SCH|AST|SGE|PCT|MNK|DNC|RPR|SMN|BLM|SAM|RoleActions)\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
+    build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Jobs[\\/](WHM|SCH|AST|SGE|PCT|MNK|DNC|RPR|SMN|BLM|SAM|DRK|RoleActions)\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]utilities\.ts$/}, args => ({contents:fs.readFileSync(args.path,'utf8').replace(/export const ensureRecord =[\s\S]*?\n\s*values;/,
         'export function ensureRecord<TData>() { return <TInput extends Record<string, TData>>(values: TInput): TInput => values; }'),loader:'ts'}));
     build.onResolve({filter:/(^|\/)Controller$/}, () => ({path:path.join(__dirname,'headless/controller.ts')}));
     build.onResolve({filter:/(^|\/)KeybindManager$/}, () => ({path:'keybinds',namespace:'headless'}));
-    build.onResolve({filter:/Components\//}, args => ({path:path.resolve(path.dirname(args.importer),args.path),namespace:'display-only'}));
+    build.onResolve({filter:/Components\//}, args => ({path:path.relative(root,path.resolve(path.dirname(args.importer),args.path)).replaceAll('\\','/'),namespace:'display-only'}));
     build.onResolve({filter:/^seedrandom$/}, () => ({path:path.join(__dirname,'vendor/seedrandom/index.js')}));
     build.onLoad({filter:/.*/,namespace:'headless'}, () => ({contents:'export const MAX_HOTBAR_SLOTS=12, MAX_NUM_HOTBARS=10; export function getActiveHotbarLayout(){return undefined;}'}));
     build.onLoad({filter:/.*/,namespace:'display-only'}, args => {
-        const names=exportsByPath.get(args.path) ?? new Set();
+        const names=exportsByPath.get(path.resolve(root,args.path)) ?? new Set();
         return {contents:[...names].map(name => {
             if (name==='localize') return 'export function localize(value){return typeof value==="string"?value:(value?.en??"");}';
             if (name.startsWith('localize')) return `export function ${name}(value){return String(value);}`;

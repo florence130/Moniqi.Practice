@@ -73,6 +73,12 @@ $previous = [string]$project.Project.PropertyGroup.PreviousConsoleVersion
 if ($previous -notmatch '^\d+\.\d+\.\d+\.\d+$' -or ([version]$previous).ToString() -cne $previous -or [version]$previous -ge [version]$manifest.AssemblyVersion) {
     throw 'Set PreviousConsoleVersion to the immediately preceding published desktop version.'
 }
+$baseline = [string]$project.Project.PropertyGroup.ConsolePatchBaseline
+$targetVersion = [version]$manifest.AssemblyVersion
+if ($baseline -and ($baseline -notmatch '^\d+\.\d+\.\d+\.\d+$' -or ([version]$baseline).ToString() -cne $baseline -or
+    [version]$baseline -lt [version]'1.0.3.2' -or [version]$baseline -gt $targetVersion)) {
+    throw 'ConsolePatchBaseline must name a supported four-part desktop version no newer than the target.'
+}
 if (!$clientBuild.GameVersion -or $manifest.ApplicableVersion -notin 'any',$clientBuild.GameVersion) { throw 'The plugin manifest and the desktop installer target different game builds.' }
 $identity = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'AnoMechReuse/integration/tataruhelper.json') | ConvertFrom-Json
 foreach ($field in @('Name','Author','RepoUrl','Description','Punchline','Tags')) {
@@ -167,6 +173,13 @@ $details = [ordered]@{pluginGameVersion=$manifest.ApplicableVersion;keepaliveRef
 foreach ($key in $blue.Keys) { $details[$key] = $blue[$key] }
 $details.roomBuilds = $roomBuilds
 $details.previousConsoleVersion = $previous
+# The shipped 1.0.3.2 reader understands only an exact previousConsoleVersion.
+# Keep that entry point stable and let newer readers accept the intervening patches.
+if ($baseline -and [version]$baseline -lt $targetVersion -and ([version]$baseline).ToString(3) -ceq $targetVersion.ToString(3)) {
+    if ([version]$previous -lt [version]$baseline) { throw 'The patch baseline cannot follow the preceding desktop.' }
+    $details.previousConsoleVersion = $baseline
+    $details.latestSourceConsoleVersion = $previous
+}
 # The bundled descriptor and the modern feed share the exact notes for this version.
 $notesFile = Join-Path $PSScriptRoot "PracticeConsole/ReleaseNotes/$($manifest.AssemblyVersion).txt"
 if (Test-Path -LiteralPath $notesFile) {
@@ -182,7 +195,9 @@ if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $desktop 'MoniqiConsol
 $firstUseName = [string]::new([char[]]@(0x9996,0x6B21,0x4F7F,0x7528)) + '.txt'
 $desktopFiles=@(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in '.dll','.exe','.config' })
 foreach($file in $desktopFiles){Copy-Item -LiteralPath $file.FullName -Destination $release -Force}
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('PracticeConsole/' + $firstUseName)) -Destination $release -Force
+$guide = [IO.File]::ReadAllText((Join-Path $PSScriptRoot ('PracticeConsole/' + $firstUseName)))
+$guide = [regex]::Replace($guide, '\A(\S+\s+)\d+(?:\.\d+){3}(?=\s+\|)', '${1}' + $manifest.AssemblyVersion)
+[IO.File]::WriteAllText((Join-Path $release $firstUseName), $guide, [Text.UTF8Encoding]::new($false))
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/THIRD-PARTY-NOTICES.txt') -Destination $release -Force
 $distribution=@($desktopFiles | ForEach-Object {Join-Path $release $_.Name})+@($payload,$soilPayload,(Join-Path $release $firstUseName),(Join-Path $release 'THIRD-PARTY-NOTICES.txt'))
 $zip=Join-Path $BuildRoot 'Moniqi-Practice-Windows.zip'

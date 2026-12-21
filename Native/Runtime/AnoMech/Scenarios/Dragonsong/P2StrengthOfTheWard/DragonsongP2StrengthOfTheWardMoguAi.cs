@@ -57,7 +57,9 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
 
         ai.Move(0f, () => ByRole(OpeningMercyBaitSpot), arrivalTime: 2.8f);
         ai.Move(3.1f, () => ByRole(OpeningMercyDodgeSpot), jitter: 0.2f, arrivalTime: 4.4f);
-        ai.Move(4.7f, () => Single(PartyRole.MainTank, new Vector3(0, 0, -3)), arrivalTime: 6.0f);
+        ai.Move(4.7f, () => ByRole(role => role == PartyRole.MainTank ? OpeningMercyBaitSpot(role) :
+            DragonsongFight.Of(world) is { SourceOwnsActions: true } && world.Party.Get(role) is { } actor &&
+            MeleeApproach.CloseRange(actor) ? OpeningMercyBaitSpot(role) : null), arrivalTime: 6.0f);
 
         ai.Move(KnightsLandAt, () => ByRole(GapSpot), jitter: 0, sprint: true, precise: true, casterArrivalTime: SpiralThrustAt - .6f);
         ai.Move(SpiralThrustAt + .25f, () => ByRole(OuterMercyBaitWaitingSpot), jitter: 0, precise: true);
@@ -97,8 +99,10 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
                 ? new Vector3(0, 0, -3) : new Vector3(4, 0, -1) : null), arrivalTime: 74.0f);
     }
 
-    private static Vector3? OpeningMercyBaitSpot(PartyRole role)
-        => role == PartyRole.MainTank ? new Vector3(0, 0, -3) : new Vector3(0, 0, 3);
+    internal static Vector3 OpeningSpot(PartyRole role, PartyRole holder)
+        => new(0, 0, role == holder ? -3 : 3);
+
+    private static Vector3? OpeningMercyBaitSpot(PartyRole role) => OpeningSpot(role, PartyRole.MainTank);
 
     private static Vector3? OpeningMercyDodgeSpot(PartyRole role)
         => role == PartyRole.MainTank ? new Vector3(5, 0, -3) : new Vector3((int)role % 2 == 0 ? -6 : 6, 0, 4);

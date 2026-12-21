@@ -35,6 +35,28 @@ public sealed class ClientCombatProfileCaptureTests
     }
 
     [Test]
+    public void VerifiedInnFoodAndMedicineDoNotDisableTheEquipmentOnlyPracticeProfile()
+    {
+        FakeGame.Install(); using var game = new Game(); using var runtime = new ClientCombatRuntime(game);
+        var request = CombatAttributeProfileTests.Request(39) with { Profile = CombatAttributeProfile.Unsynced100,
+            Food = CombatAttributeReader.DecodeConsumable(48, 10702), Medicine = CombatAttributeReader.DecodeConsumable(49, 10603) };
+        var current = CombatAttributeProfile.Compose(request);
+        var capture = new CombatAttributeObservation(1, 2, DateTimeOffset.UtcNow, current,
+            CombatAttributeReader.PracticeProjection(request), "test", new string('a', 64));
+        Set(runtime, "attributeCapture", capture);
+        Assert.That(runtime.HasActualDsrCapture, Is.True);
+        Assert.That(CombatActualDsrProfile.Create(runtime.ActualDsrCapture.Dsr90).Attributes.Attributes,
+            Is.EqualTo(CombatAttributeProfile.Compose(CombatAttributeProfileTests.Request(39)).Attributes));
+        Set(runtime, "attributeCapture", capture with { Dsr90 = CombatAttributeProfile.Compose(request with { Profile = CombatAttributeProfile.Dsr90 }) });
+        Assert.That(runtime.HasActualDsrCapture, Is.False);
+        var alternative = new PracticeEquipmentAlternative(1, 39, capture.EquipmentIdentity);
+        Assert.That(alternative.Matches(1, 39, capture.EquipmentIdentity), Is.True);
+        Assert.That(alternative.Matches(1, 39, new string('b', 64)), Is.False);
+        Assert.That(alternative.Matches(1, 19, capture.EquipmentIdentity), Is.False);
+        Assert.That(alternative.Matches(2, 39, capture.EquipmentIdentity), Is.False);
+    }
+
+    [Test]
     public void RefreshInsidePracticeClearsOldCaptureAndCannotReportItAsFresh()
     {
         var fake=FakeGame.Install();using var game=new Game();

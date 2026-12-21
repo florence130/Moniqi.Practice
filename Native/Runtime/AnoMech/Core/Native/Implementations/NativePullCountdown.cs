@@ -27,7 +27,7 @@ internal sealed unsafe class NativePullCountdown : IPullCountdownDisplay
             previous = default;
             if (agent.Active || agent.ShowingCountdown || agent.ConfirmAddonId != 0 || agent.CountdownAddonId != 0 ||
                 agent.AddonId != 0 || agent.TimeRemaining > 0 || player is 0 or 0xE0000000 ||
-                !float.IsFinite(seconds) || seconds is <= 0 or > PullCountdown.Seconds) return false;
+                !float.IsFinite(seconds) || seconds is <= 0 or > PullCountdown.Maximum) return false;
             previous = new(agent.TimeRemaining, agent.PrevTimeRemaining, agent.InitiatorId);
             agent.InitiatorId = player;
             agent.PrevTimeRemaining = MathF.Ceiling(seconds);
@@ -50,7 +50,7 @@ internal sealed unsafe class NativePullCountdown : IPullCountdownDisplay
     {
         if (!ReferenceEquals(owner, pull)) Stop();
         if (owner == null || remaining is not { } seconds || !float.IsFinite(seconds) ||
-            seconds is > PullCountdown.Seconds or < -1.5f || ZoneControl.Current?.IsContained != true)
+            seconds is > PullCountdown.Maximum or < -1.5f || ZoneControl.Current?.IsContained != true)
         {
             Stop();
             return;
@@ -106,13 +106,18 @@ internal sealed unsafe class NativePullCountdown : IPullCountdownDisplay
                 lastTime = agent->TimeRemaining;
             }
         }
-        if (fallback && !announced && cue < 0 && seconds > 0) cue = PullCountdown.DisplaySeconds(seconds);
-        if (fallback && !unavailable && cue >= 0)
+        // Borrowing the running timer skips the client's start notification.
+        // Leave all later numerals and sounds to the timer unless it stalls.
+        if (!announced && seconds > 0) cue = PullCountdown.DisplaySeconds(seconds);
+        if (!unavailable && (fallback || !announced) && cue >= 0)
         {
-            announced = true;
-            var text = cue == 0 ? "战斗开始！" : cue <= 5 ? cue.ToString() : $"距离战斗开始还有 {cue} 秒！";
+            var text = cue == 0 ? "战斗开始！" : announced && cue <= 5 ? cue.ToString() : $"距离战斗开始还有 {cue} 秒！";
             var ui = UIModule.Instance();
-            if (ui != null) ui->ShowText(0, text, playSound: true);
+            if (ui != null)
+            {
+                announced = true;
+                ui->ShowText(0, text, playSound: true);
+            }
         }
     }
 

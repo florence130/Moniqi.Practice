@@ -13,12 +13,12 @@ public sealed partial class MultiplayerManager
         ReferenceEquals(hostRunParams, Plugin.Game.Opening?.Parameters) &&
         !Session.ClaimedBy.Values.Any(peer => peer != MyPeerId && IsPeerStale(peer));
 
-    internal bool BeginCountdown()
+    internal bool BeginCountdown(int seconds = PullCountdown.Seconds)
     {
         if (!CanBeginCountdown || recorder == null) return false;
         FlushPackets(force: true);
         recorder.Recording = true;
-        if (!Plugin.Game.BeginCountdown(OnHostStartResolved)) return false;
+        if (!Plugin.Game.BeginCountdown(OnHostStartResolved, seconds)) return false;
         // Only entries without their own pre-cast timeline have a pre-run clock.
         // Scripted openers use StartMessage and RunClockState as before.
         if (Plugin.Game.Opening?.Remaining > 0) BroadcastLobbyState();
@@ -29,8 +29,8 @@ public sealed partial class MultiplayerManager
     {
         if (!running || peerRunStarted || !peerEnteredInstance || !lobby.Started ||
             lobby.PullId != Session.PullId || lobby.OpeningSeconds is not { } remaining ||
-            !float.IsFinite(remaining) || remaining is <= 0 or > PullCountdown.Seconds) return;
-        var oneWay = NetGuard.Clamp(peerStatuses.GetValueOrDefault(MyPeerId)?.LatencyMs ?? 0f, 0f, 4000f) / 2000f;
+            !float.IsFinite(remaining) || remaining is <= 0 or > PullCountdown.Maximum) return;
+        var oneWay = ClockOneWay(peerRunParams?.Scenario is IRoomCombatScenario);
         Plugin.Game.FollowOpeningCountdown(Math.Max(.001f, remaining - oneWay));
     }
 

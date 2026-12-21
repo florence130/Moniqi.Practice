@@ -169,7 +169,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         {
             var packet = new UpdateClassInfoPacket { ClassJobId = checked((byte)jobId), CurrentLevel = 90, ClassJobLevel = 90 };
             PacketDispatcherPointers.HandleUpdateClassInfoPacket(0, &packet);
-            SendCharacter(player, packet.ClassJobId, 90, player->Health, player->MaxHealth, player->Mana, player->MaxMana);
+            SendCharacter(player, packet.ClassJobId, 90, player->Health, player->MaxHealth, player->Mana, player->MaxMana,
+                ZoneControl.Current?.EntryConsumables);
             var gauge = new ActorGaugePacket { ClassJobId = packet.ClassJobId };
             PacketDispatcherPointers.HandleActorGaugePacket(JobGaugeManager.Instance(), &gauge);
             if (!PracticeJobProfile.TryGet(jobId, level, out var profile) || profile == null)
@@ -470,7 +471,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         return result;
     }
 
-    private static void SendCharacter(BattleChara* player, byte job, byte level, uint health, uint maximum, uint mana, uint maxMana)
+    private static void SendCharacter(BattleChara* player, byte job, byte level, uint health, uint maximum, uint mana, uint maxMana,
+        InnConsumables? inn = null)
     {
         var packet = new StatusEffectListDoublePacket { ClassJob = job, Level = level, Level_2 = level,
             CurrentHP = health, MaxHP = maximum, CurrentMP = checked((ushort)mana), MaxMP = checked((ushort)maxMana), DamageShield = player->ShieldValue };
@@ -480,8 +482,10 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
             var offset = i < 30 ? StatusEffectListDoublePacket.StatusesOffset : StatusEffectListDoublePacket.ExtraStatusesOffset;
             var slot = (StatusEffectListStatus*)((byte*)&packet + offset) + i % 30;
             var status = statuses[i];
+            if (inn?.Matches(player->EntityId, status.StatusId, status.Param, status.SourceObject.ObjectId) == true) continue;
             *slot = new() { StatusId = status.StatusId, Param = status.Param, RemainingTime = status.RemainingTime, SourceEntityId = status.SourceObject.ObjectId };
         }
+        inn?.Project(player->EntityId);
         PacketDispatcherPointers.HandleStatusEffectListDoublePacket(player->EntityId, &packet, 0);
     }
 }

@@ -6,6 +6,36 @@ namespace AnoMech.Tests.Core.Native.Implementations;
 public class CombatNativeStatusPreservationTests
 {
     private static readonly StatusSlot Recruitment=new(1086,0,0,272315764);
+    [TestCase(0, 1200, 20)]
+    [TestCase(7, 1193, 13)]
+    [TestCase(20, 1180, 0)]
+    [TestCase(1300, 0, 0)]
+    public void InnConsumablesUseElapsedTimeAcrossRetriesAndNeverAdoptPracticeMedicine(int elapsed, int food, int medicine)
+    {
+        var original = new StatusSlot[60];
+        original[1] = new(48, 10702, 1200, 7);
+        original[33] = new(49, 10603, 20, 7);
+        var inn = new InnConsumables(7, 0, original);
+        Assert.That(inn.Restore(7, original, elapsed), Is.Null, "Unowned stays keep their own status list");
+        Assert.That(inn.Matches(7, 49, 10603, 7), Is.True);
+        Assert.That(inn.Matches(7, 49, 10604, 7), Is.False);
+        Assert.That(inn.Matches(7, 49, 10603, 8), Is.False);
+        inn.Project(7);
+        inn.Project(7);
+        Assert.That(inn.Matches(7, 49, 10603, 7), Is.False);
+        var current = new StatusSlot[60];
+        current[1] = new(2932, 50, 60, 7);
+        current[2] = new(49, 10603, 29, 7);
+        Assert.That(inn.Restore(8, current, elapsed), Is.Null);
+        var result = inn.Restore(7, current, elapsed)!;
+        Assert.That(result[1], Is.EqualTo(current[1]));
+        Assert.That(result.Count(s => s.StatusId == 48), Is.EqualTo(food > 0 ? 1 : 0));
+        Assert.That(result.Count(s => s.StatusId == 49), Is.EqualTo(medicine > 0 ? 1 : 0));
+        if (food > 0) Assert.That(result.Single(s => s.StatusId == 48), Is.EqualTo(original[1] with { RemainingTime = food }));
+        if (medicine > 0) Assert.That(result[33], Is.EqualTo(original[33] with { RemainingTime = medicine }));
+        Assert.That(original[33].RemainingTime, Is.EqualTo(20));
+    }
+
     [Test] public void OriginalUnownedPathsKeepTheirExistingPacket()
     {
         var requested=new StatusSlot[60];

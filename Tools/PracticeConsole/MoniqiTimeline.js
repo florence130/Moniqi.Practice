@@ -2,8 +2,12 @@
 (() => {
   if (window.__moniqiPracticeTimeline) return;
   const options = new URL(location.href).searchParams;
-  const timelineEnabled = options.get('timeline') !== '0';
-  const alertsEnabled = options.get('alerts') !== '0';
+  const config = typeof Options === 'object' && Options || {};
+  const enabled = (key, setting) => options.has(key) ? !!parseInt(options.get(key), 10) : setting !== false;
+  const timelineEnabled = enabled('timeline', config.TimelineEnabled);
+  const alertsEnabled = enabled('alerts', config.AlertsEnabled);
+  const muted = !enabled('audio', config.AudioAllowed) ||
+    (config.SpokenAlertsEnabled === false && !parseInt(options.get('forceTTS'), 10));
   window.__moniqiPracticeTimeline = true;
   let panel, missing, expiry, lastVerification;
   const style = document.createElement('style');
@@ -41,7 +45,7 @@
   let ownEvent = false, session, identity, partyKey, paused, latest, correcting = false;
   const dispatch = event => {
     ownEvent = true;
-    try { window.dispatchOverlayEvent(event); } finally { ownEvent = false; }
+    try { (window.dispatchOverlayEvent || window.__OverlayCallback).call(window, event); } finally { ownEvent = false; }
   };
   const combat = value => dispatch({type:'onInCombatChangedEvent',detail:{inGameCombat:value,inACTCombat:value}});
   // OnChangeZone ignores the same ID even when the old name was missing.
@@ -103,6 +107,8 @@
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return;
     const msg = {id,kind:'raidboss',version:2,timeline:timelineEnabled,alerts:alertsEnabled,
       lines:stopped ? 0 : (cursors.get(currentRun)?.lines ?? 0)};
+    if (alertsEnabled && muted) msg.muted = true;
+    if (typeof (window.dispatchOverlayEvent || window.__OverlayCallback) !== 'function') msg.noDispatch = true;
     Promise.resolve(window.callOverlayHandler({call:'broadcast',source:'Moniqi.Practice.Receipt.v1',msg})).catch(() => {});
   }
   function processAlerts(feed) {
@@ -129,6 +135,13 @@
       const at = Date.parse(line[1]);
       if (paused || !Number.isFinite(at) || Date.now() - at > 4000) continue;
       for (const [id,name] of nameFields[line[0]] || []) if (names.has(line[id])) line[name] = names.get(line[id]);
+      // Current cactbot capture regexes read Ability through rotationHex (53).
+      // The room format ends at targetCount (46). Keep unknown fields empty and
+      // expand only after room anonymization, preserving the final separator.
+      if ((line[0] === '21' || line[0] === '22') && line.length === 48 && line[47] === '') {
+        while (line.length < 55) line.push('');
+        line[50] = line[4];
+      }
       dispatch({type:'LogLine',line,rawLine:line.join('|')});
       ++state.lines;
     }
@@ -136,8 +149,12 @@
   }
   window.addOverlayListener('BroadcastMessage', data => {
     if (data.source !== 'Moniqi.Practice.v1') return;
+    if (typeof data.msg === 'string') {
+      try { data = {...data,msg:JSON.parse(data.msg)}; } catch { return; }
+    }
     if (!data.msg) return;
     const msg = data.msg;
+    if (typeof (window.dispatchOverlayEvent || window.__OverlayCallback) !== 'function') { receipt(msg.probe); return; }
     if (typeof msg.active !== 'boolean') { receipt(msg.probe); return; }
     const feed = msg.active && msg.raidboss;
     if (feed?.session) {

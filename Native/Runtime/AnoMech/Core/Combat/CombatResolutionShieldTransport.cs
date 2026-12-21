@@ -390,9 +390,9 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         return deployed;
     }
 
-    internal bool DeployGalvanize100(CombatActorToken scholar, CombatActorToken shielded, float radius)
+    internal bool DeployGalvanize(CombatActorToken scholar, CombatActorToken shielded, float radius)
     {
-        if (!UsesLevel100Rules || !float.IsFinite(radius) || radius <= 0 || !ShieldReady(out _) ||
+        if (!(UsesLevel90Rules || UsesLevel100Rules) || !float.IsFinite(radius) || radius <= 0 || !ShieldReady(out _) ||
             !TryRead(scholar, out var source, out _) || source is not { Alive: true, PartyMember: true } ||
             Get(scholar).Proxy.ClassJob != 28 || !HasConfirmedShield(scholar, shielded, 297, 0)) return false;
         var donor = shieldOwners[shielded].Single(s => s.Source == scholar && s.Key.StatusId == 297);

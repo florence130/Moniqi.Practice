@@ -15,7 +15,7 @@ using static AnoMech.Scenarios.Fru.FruConstants;
 namespace AnoMech.Scenarios.Fru.Encounter;
 
 // A single local ScenarioSession owns the roster, random streams, world and HP for the pull.
-internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySource, IFruCombatTimeline, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
+internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmityControl, IFruCombatTimeline, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
 {
     public byte RequiredLevel => 100;
     public bool AllowsJobOverride => false;
@@ -123,6 +123,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
         selectedAi = ai;
         rules = new(StartingPhase);
         tank = null;
+        manualProvokes.Clear();
         defeatedPandora = null;
         terminal = changing = gaugeStarted = false;
         previousNumbers = world.Numbers;
@@ -138,6 +139,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
             ApplyArena(FruZone.P2);
             world.SetDamageContext("Eden Oracle practice preparation");
             AnnouncePull("暗之巫女即将登场，请在转场期间做好准备。");
+            At(FruPartyProfile.OraclePreparationMs / 1000f - PullCountdown.Duration(world), StartPullCountdown);
             At(FruPartyProfile.OraclePracticeLeadMs / 1000f, () => BeginOracleTransition(null));
             return;
         }
@@ -172,7 +174,8 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
     {
         pullAt = PullCountdown.Start(world, At);
         if (StartingPhase == EdenPhase.Fatebreaker && selectedAi != null) At(1, () => new FruPositioning(world).PrepareFatebreaker(pullAt));
-        At(PullCountdown.Seconds, () =>
+        if (StartingPhase == EdenPhase.Ice && selectedAi != null) At(1, () => FruIceSequence.StageFrost(world, pullAt));
+        At(pullAt - world.Events.Elapsed, () =>
         {
             PartyPreparation = false;
             if (StartingPhase != EdenPhase.Fatebreaker && CountdownTarget is { } opening)
@@ -212,11 +215,27 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
         if (world?.Party.Player is { } player) OnMemberAction(player, action);
     }
 
+    private readonly Dictionary<SimEnemy, float> manualProvokes = [];
+
+    internal bool YieldRecordedProvoke(SimEnemy boss, float plannedAt)
+    {
+        if (!manualProvokes.TryGetValue(boss, out var manual) ||
+            ((IPartyEnmitySource)this).EnmityHolder(boss) is not { } holder || world.Party.IsBotDriven(holder)) return false;
+        // The first recorded claims at +0.851/+0.940 are openers. A human who
+        // has already pulled takes precedence even when that input is still ahead.
+        var opening = CombatPhase is EdenPhase.Fatebreaker or EdenPhase.Usurper && plannedAt <= entered + 1f;
+        return opening || manual >= plannedAt || boss.IsCasting;
+    }
+
     internal void OnMemberAction(SimCharacter caster, PlayerAction action)
     {
         if (action.Step == PlayerActionStep.Resolved && action.ActionId == 7533 &&
             DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId) is { } target &&
-            caster.IsAlive()) Provoke(target, caster);
+            caster.IsAlive())
+        {
+            if (!world.Party.IsBotDriven(caster)) manualProvokes[target] = world.Events.Elapsed;
+            Provoke(target, caster);
+        }
     }
 
     // Called by the recorded driver after its original 7533 response receives a global sequence.
@@ -234,6 +253,14 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
     }
 
     private void Provoke(SimEnemy target, SimCharacter source)
+    {
+        world.SimEvents.Threat.Provoke(target, source);
+        SetHolder(target, source);
+    }
+
+    void IPartyEnmityControl.SetEnmityHolder(SimEnemy target, SimCharacter source) => SetHolder(target, source);
+
+    private void SetHolder(SimEnemy target, SimCharacter source)
     {
         if (sequence is FruJointSequence joint) joint.Provoke(target, source);
         else
@@ -269,6 +296,9 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
             }
             return;
         }
+        if (PartyPreparation && selectedAi != null && CountdownTarget is { IsActive: true } stagedBoss &&
+            StartingPhase is EdenPhase.Fatebreaker or EdenPhase.Usurper or EdenPhase.Both or EdenPhase.Pandora)
+            FruPositioning.StageOpening(world, stagedBoss, StartingPhase);
         if (!gaugeStarted && !PartyPreparation) StartGauge();
         if (gaugeStarted) world.Party.LimitBreak.AdvanceReferencePassive(world.Events.Elapsed, !changing && !PartyPreparation);
         if (!world.Party.ActiveMembers().Any()) { rules.Wipe(0); Finish(); return; }
@@ -276,6 +306,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
         {
             case FruFatebreakerSequence p1: p1.TrackTank(world.Events.Elapsed - entered, Aggro()); break;
             case FruUsurperSequence p2: p2.Tick(delta); break;
+            case FruIceSequence ice: ice.Tick(); break;
             case FruOracleSequence p3:
                 p3.AfterDamageDispatch();
                 ObserveResult();
@@ -402,7 +433,6 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
         var duration = FruPartyProfile.OracleTransitionMs / 1000f;
         if (PartyPreparation)
         {
-            At(duration - PullCountdown.Seconds, StartPullCountdown);
             // The transition actors have already faded when long opening casts become legal.
             At(duration - 6f, () =>
             {
@@ -433,6 +463,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
 
     private void Begin(EdenPhase phase, float sinceZeroRelease = 0f)
     {
+        var previousOracleZ = phase == EdenPhase.Both && sequence is FruOracleSequence departing ? departing.DepartureZ : null;
         var arrivingPandora = phase == EdenPhase.Pandora && sequence is FruJointSequence joint ? joint.TakePandora() : null;
         var frozenOriginal = phase == EdenPhase.Ice && sequence is FruUsurperSequence p2 ? p2.Original : null;
         if (frozenOriginal != null) stageActors!.Release(frozenOriginal);
@@ -493,7 +524,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmitySour
                 }
                 FruZone.PlayMusic(world, BgmId.OracleAndUsurper);
                 if (CountdownTarget != null) stageActors.Release(CountdownTarget);
-                var both = new FruJointSequence(world, rules, selectedAi, CountdownTarget);
+                var both = new FruJointSequence(world, rules, selectedAi, CountdownTarget, previousOracleZ);
                 sequence = both; receipts = both.Receipts;
                 break;
             case EdenPhase.Pandora:

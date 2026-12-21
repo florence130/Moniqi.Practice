@@ -8,6 +8,32 @@ namespace AnoMech.Tests;
 public sealed class FruSupportWindowsTests
 {
     [Test]
+    public void CarriedOffensiveCooldownsKeepTheirFollowUpAndNextRecast()
+    {
+        var ground = CombatRaidBurstPlanner.CarryLevel100Recasts(32,
+            [(3639, 23485), (25755, 24381), (7535, 28794), (3639, 116318), (25755, 118732)],
+            action => action == 3639 ? (25.967, 90) : null);
+        Assert.That(ground, Is.EqualTo(new[] { 25967, 26863, 28794, 116318, 118732 }));
+        var red = CombatRaidBurstPlanner.CarryLevel100Recasts(35,
+            [(7517, 940), (7519, 1608), (7528, 1519), (7517, 26207), (7517, 74222)],
+            action => action switch { 7517 => (3.21, 25), 7519 => (29.32, 35), _ => null });
+        Assert.That(red, Is.EqualTo(new[] { 3210, 29320, 1519, 28210, 74222 }));
+    }
+
+    [Test]
+    public void UsurperKeepsThePaidLightRampantDanceAcrossOneGcdOfDrift()
+    {
+        var dance = FruPartyProfile.Instance.Inputs(EdenPhase.Usurper)
+            .Where(i => i.Seat == PartyRole.PhysRangedDps && i.TimeMs is >= 123740 and <= 128782).ToArray();
+        Assert.That(dance.Select(i => i.Action), Is.EqualTo(new uint[] { 15997, 15999, 16002, 16192, 36983 }));
+        // In a carried pull the second step became ready just after +128.74 s.
+        // Leave the opener on its normal deadline and allow the chain to finish in order.
+        Assert.That(FruPartyCombat.SupportRetryMs(EdenPhase.Usurper, dance[0]), Is.EqualTo(2500));
+        foreach (var step in dance.Skip(1))
+            Assert.That(FruPartyCombat.SupportRetryMs(EdenPhase.Usurper, step), Is.InRange(2600, 5500));
+    }
+
+    [Test]
     public void ReturnUsesEachSeatsOwnRoleActionForTheFirstWingOnly()
     {
         var inputs = FruPartyProfile.Instance.Inputs(EdenPhase.Both).Where(r => r.Action is 7548 or 7559 &&

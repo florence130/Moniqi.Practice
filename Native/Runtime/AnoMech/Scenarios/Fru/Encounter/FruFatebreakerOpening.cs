@@ -76,9 +76,8 @@ internal sealed class FruFatebreakerOpening : IDisposable
         caster.Cast(image ? (pairs ? 40329u : 40330u) : (pairs ? 40144u : 40148u));
         float first = (image ? 7f : 6.5f) + .62f;
         bool onDps = rng.NextBool();
-        world.Teaching.Explain(0, first + 6.2f, "转轮召 · 连续扇形", "双人分摊或八人分散。", role => !pairs
-            ? "八方引扇，进相邻空隙分散。" :
-            (role.IsDps() == onDps ? "你有分摊圈。" : "你加入搭档的分摊圈。") + "先引扇，再与搭档进入同一空隙。");
+        world.Teaching.Explain(0, first + 6.2f, "气旋破 · 连续扇形", pairs ? "火属性双人分摊。" : "雷属性八人分散。", role =>
+            FruPositioning.CyclonicInstruction(role, pairs, image, onDps));
         float firstSnapshot = world.Events.Elapsed + first;
         void Assign(int wave, float deadline)
         {
@@ -94,12 +93,22 @@ internal sealed class FruFatebreakerOpening : IDisposable
             }
             actors.At(.15f, Retry);
         }
-        actors.At(image ? 1.9f : .1f, () => Assign(0, firstSnapshot));
+        if (image && !pairs)
+        {
+            // The fog groups are still split. Meet on the assigned bearings for Rapture
+            // before the ranged seats leave its radius for the spread.
+            actors.At(1.9f, () => movement?.RegroupForImage(firstSnapshot - 3f));
+            actors.At(first - 3f, () => Assign(0, firstSnapshot));
+        }
+        else actors.At(image ? 1.9f : .1f, () => Assign(0, firstSnapshot));
         actors.At(first, () =>
         {
             bearings.Clear();
-            foreach (var target in world.Party.ActiveMembers())
+            // The caster fires eight cones even when there are fewer than eight live baits.
+            var live = world.Party.ActiveMembers().ToArray();
+            for (int i = 0; live.Length != 0 && i < 8; i++)
             {
+                var target = i < live.Length ? live[i] : rng.NextObj(live);
                 var aim = new Placement(caster.Position, caster.Rotation).Face(target.Position);
                 if (cones.Count <= bearings.Count) cones.Add(actors.Helper(aim, FatebreakerName));
                 var cone = cones[bearings.Count];
@@ -165,7 +174,8 @@ internal sealed class FruFatebreakerOpening : IDisposable
         // The job driver determines when the heal actually lands. Hold its recorded formation
         // through the later simulated release, then reach the two separated baits before 40169.
         actors.At(7.05f, () => movement?.BaitFirstBurn(start + 9.48f));
-        actors.At(10.4f, () => movement?.Utopian(safeAxis, stacks));
+        actors.At(10.4f, () => movement?.ShowFogAxes(safeAxis));
+        actors.At(12.3f, () => movement?.Utopian(safeAxis, stacks));
         var blades = new List<SimEnemy>(3);
         actors.At(9.2f, () =>
         {

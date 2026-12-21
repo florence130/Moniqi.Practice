@@ -15,9 +15,20 @@ public sealed record CombatAttributeObservation(uint EntityId, ulong ContentId, 
 
 public sealed record CombatAttributeStatus(ushort Id,ushort Parameter,string Name,bool NonCombat);
 
+internal sealed record PracticeEquipmentAlternative(uint Entity, uint Job, string EquipmentIdentity)
+{
+    // Installed CN combat weapons and shields, excluding the i1 replicas.
+    internal static bool Manderville(uint item) => item is >= 38400 and <= 38419 or >= 39144 and <= 39163
+        or >= 39920 and <= 39939 or >= 40932 and <= 40951;
+
+    internal bool Matches(uint entity, uint job, string equipment) =>
+        Entity == entity && Job == job && EquipmentIdentity.Length == 64 && EquipmentIdentity == equipment;
+}
+
 public sealed unsafe class CombatAttributeReader
 {
-    internal const string StatusPolicy = "cn-2026.10.06-attribute-status-v2";
+    internal PracticeEquipmentAlternative? Alternative { get; private set; }
+    internal const string StatusPolicy = "cn-2026.10.06-attribute-status-v3";
     // 4209 (慢跑, Jog; parameter 20) is the client's walk/jog movement-speed status: it appeared on the real player after
     // a protected run was left (game run 2026-11-14 22:51, duration 0, never removed) and every scenario start was then
     // refused as "Unresolved active status context", with no way for the control CLI to clear it.
@@ -25,6 +36,11 @@ public sealed unsafe class CombatAttributeReader
     {
         // Commercial Engineering / Survival Manuals
         45 or 46 => parameter is 0 or 50 or 100 or 150,
+        // CN CompanyAction: Brave New World ends at level 49. The other actions
+        // affect gathering, crafting or the duration of Sprint in cities only.
+        353 => parameter is 0 or 5 or 10,
+        354 or 355 or 356 or 357 => parameter is 0 or 5 or 10 or 15,
+        2932 => parameter is 0 or 25 or 50,
         // Free Company Actions (I / II / III / IV): food duration, spiritbond, gear wear,
         // teleport rates, battle/companion/gathering/crafting EXP, Wolf Marks, seals, MGP.
         360 => parameter is 5 or 10 or 15 or 20,
@@ -78,8 +94,12 @@ public sealed unsafe class CombatAttributeReader
             .SequenceEqual(new uint[]{1,2,3,4,5,6,19,22,27,44,45,46}.Select(s=>a[s]));
     }
 
+    internal static CombatAttributeSnapshot PracticeProjection(CombatAttributeRequest request) =>
+        CombatAttributeProfile.Compose(request with { Profile = CombatAttributeProfile.Dsr90, Food = null, Medicine = null });
+
     public bool TryRead(out CombatAttributeObservation? observation,out string reason)
     {
+        Alternative = null;
         observation=null;reason="Capture attributes outside the local world before practice.";
         if(Plugin.Game.Zone!=null||ZoneControl.Current?.IsContained==true)return false;
         if(!new CombatStatsReader().TryRead(out var actual,out reason)||actual==null)return false;
@@ -99,9 +119,20 @@ public sealed unsafe class CombatAttributeReader
             var partyJobs=Plugin.PartyList.Select(p=>p.ClassJob.RowId).ToArray();
             var party=PartyPercent(partyJobs);
             var equipmentIdentity=CombatEquipmentReader.ReadIdentity();
-            if(!new CombatEquipmentReader().TryReadAttributes(out var equipment,out reason)||equipment?.FullCoverage!=true)
-                throw new InvalidOperationException(string.Join("; ",equipment?.Unsupported??[reason]));
+            // A reviewed job preset is independent of the player's allocations. Never pass
+            // an incomplete or mismatched equipment snapshot to the actual-gear model.
+            var manderville = PracticeEquipmentAlternative.Manderville(weapon.ItemId);
+            var consumable = statuses.Any(s => s.Id is 48 or 49);
+            if(!new CombatEquipmentReader().TryReadAttributes(out var equipment,out reason)||equipment==null)
+                throw new InvalidOperationException(reason);
             if(equipment.EntityId!=actual.EntityId)throw new InvalidOperationException("Equipment and attribute identities differ.");
+            if (weapon.Condition > 0 && (manderville || consumable) && equipment.Slots.Length == CombatEquipmentSheet.Slots.Length &&
+                equipment.Slots.All(s => s.ItemId == 0 || s.Condition > 0 && (s.Item.ResolvedQualityAndRelicStats ||
+                    manderville && s.Index is 0 or 1 && PracticeEquipmentAlternative.Manderville(s.ItemId) && !s.HighQuality)) &&
+                CombatEquipmentReader.ReadIdentity() == equipmentIdentity)
+                Alternative = new(actual.EntityId, actual.ClassJobId, equipmentIdentity);
+            if(!equipment.FullCoverage)
+                throw new InvalidOperationException(string.Join("; ",equipment?.Unsupported??[reason]));
             var source=$"actual entity{actual.EntityId} content{actual.ContentId}; equipment at {equipment.CapturedAt:O}; current panel cross-check; consumables identified by status/ItemFood rule; {StatusPolicy}";
             var request=new CombatAttributeRequest(actual.CurrentLevel==90?CombatAttributeProfile.Unsynced90:CombatAttributeProfile.Unsynced100,
                 CombatAttributeRules.Embedded.GameVersion,actual.ClassJobId,tribe,party,equipment.Slots.Select(s=>s.Item).ToArray(),
@@ -110,7 +141,9 @@ public sealed unsafe class CombatAttributeReader
                 Consumable(48),Consumable(49),source);
             var current=CombatAttributeProfile.Compose(request);
             if(!MatchesCurrent(actual,current))throw new InvalidOperationException("Reconstructed attributes differ from the actual panel; no inferred correction is applied.");
-            var dsr=CombatAttributeProfile.Compose(request with{Profile=CombatAttributeProfile.Dsr90});
+            // Verify the real panel with its buffs, but the practice clock owns all combat consumables.
+            var dsr=PracticeProjection(request);
+            Alternative = null;
             if(!new CombatStatsReader().TryRead(out var final,out _)||final==null||final.EntityId!=actual.EntityId||final.ContentId!=actual.ContentId||
                 final.EquippedWeapon!=actual.EquippedWeapon||!MatchesCurrent(final,current)||ui->PlayerState.Tribe!=tribe||
                 Plugin.ObjectTable.LocalPlayer?.Address!=local.Address||!Statuses((BattleChara*)local.Address).SequenceEqual(statuses)||

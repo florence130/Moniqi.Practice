@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net.WebSockets;
 using System.Text;
@@ -27,7 +28,7 @@ namespace Moniqi.Desktop
             internal string MeterStyle;
             internal bool Streaming, Rendered, Timeline, Alerts;
             internal int Rows, Lines;
-            internal bool HasRaidboss;
+            internal bool HasRaidboss, Muted, NoDispatch;
             // Timeline and alerts can be hosted in different raidboss windows.
             internal bool Complete => (!WantMeter || MeterStyle != null) && (!WantTimeline || Timeline) && (!WantAlerts || Alerts);
 
@@ -35,7 +36,15 @@ namespace Moniqi.Desktop
             {
                 if (!packet.TryGetValue("type", out var type) || !Equals(type, "BroadcastMessage") ||
                     !packet.TryGetValue("source", out var source) || !Equals(source, "Moniqi.Practice.Receipt.v1") ||
-                    !packet.TryGetValue("msg", out var raw) || !(raw is Dictionary<string, object> msg) ||
+                    !packet.TryGetValue("msg", out var raw)) return;
+                if (raw is string text)
+                {
+                    if (text.Length > 4096) return;
+                    try { raw = new JavaScriptSerializer { RecursionLimit = 8 }.DeserializeObject(text); }
+                    catch (ArgumentException) { return; }
+                    catch (InvalidOperationException) { return; }
+                }
+                if (!(raw is Dictionary<string, object> msg) ||
                     !msg.TryGetValue("id", out var id) || !Equals(id, Id) ||
                     !msg.TryGetValue("version", out var version) || !Equals(version, 2) ||
                     !msg.TryGetValue("kind", out var kind)) return;
@@ -52,7 +61,13 @@ namespace Moniqi.Desktop
                     msg.TryGetValue("lines", out var total) && total is int lines && lines >= 0)
                 {
                     HasRaidboss = true;
+                    if (msg.TryGetValue("noDispatch", out var missing) && Equals(missing, true))
+                    {
+                        NoDispatch = true;
+                        return;
+                    }
                     Timeline |= timeline;
+                    if (alerts) Muted = (!Alerts || Muted) && msg.TryGetValue("muted", out var muted) && Equals(muted, true);
                     Alerts |= alerts;
                     if (alerts) Lines = Math.Max(Lines, lines);
                 }
@@ -96,7 +111,8 @@ namespace Moniqi.Desktop
                     var response = serializer.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
                     message.SetLength(0);
                     if (response == null) continue;
-                    if (response.TryGetValue("rseq", out var received) && Equals(received, id))
+                    if (response.TryGetValue("rseq", out var received) &&
+                        (Equals(received, id) || Equals(received, id.ToString(CultureInfo.InvariantCulture))))
                     {
                         if (response.TryGetValue("$error", out var error) && !Equals(error, false))
                             throw new IOException("OverlayPlugin 拒绝请求，请检查插件和接口是否可用");

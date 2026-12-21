@@ -53,7 +53,7 @@ public sealed partial class OwnedWorldCombatTransport
         if (!TryGetScholarFairy(owner, out var pawn, out var ability) || ability != action || pawn != fairy ||
             !TryRead(target, out var to, out _) || to is not { Alive: true, PartyMember: true, Hostile: false } || to.Health >= to.MaxHealth ||
             !TryBind(fairy, out var pet) || pet == null || !TryRead(pet, out var from, out _) || from == null ||
-            Vector3.DistanceSquared(from.Position, to.Position) > 30 * 30 || fairy.HasStatus(1222) ||
+            Vector3.DistanceSquared(from.Position, to.Position) > 30 * 30 || fairy.FindStatus(1222, Get(owner).Actor.GameObjectId) != null ||
             ActionActorSnapshot.Capture(Get(owner).Actor) is not { } ownerLife ||
             ActionActorSnapshot.Capture(Get(target).Actor) is not { } targetLife || ActionActorSnapshot.Capture(fairy) is not { } petLife) return null;
         var lease = summonedPawns[owner].Key;

@@ -8,6 +8,7 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 // a room. The host alone owns sequences, aggro, target registration and HP.
 internal interface IFruCombatTimeline : IFruPartyCombatEncounter
 {
+    bool AnoMech.Core.Combat.ICombatEncounter100.PartyEngaged => !PartyPreparation && PhaseStartedAt.HasValue;
     EdenPhase StartingPhase { get; }
     float? PhaseStartedAt { get; }
     float? CountdownRemaining { get; }

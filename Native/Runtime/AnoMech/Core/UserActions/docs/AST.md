@@ -27,8 +27,8 @@ _✅ works · ⚠️ partial · ❌ not simulated · ➖ nothing to simulate (pu
 | Malefic II | 3598 | ➖ | |
 | Collective Unconscious | 3613 | ❌ | Wheel of Fortune (956/1206) self-buff icons not granted; no gate. |
 | Celestial Opposition | 16553 | ➖ | |
-| Earthly Star | 7439 | ✅ | Grants Earthly Dominance (1224), enabling Stellar Detonation. |
-| Stellar Detonation | 8324 | ✅ | Consumes Earthly Dominance (1224). |
+| Earthly Star | 7439 | ✅ | In selected Lv.90/100 practice the placed field grants Earthly Dominance (1224), then Giant Dominance (1248) at 10 seconds. |
+| Stellar Detonation | 8324 | ✅ | Press the active field button again to detonate. The source expires a mature field automatically at 20 seconds. |
 | Malefic III | 7442 | ➖ | |
 | Minor Arcana | 37022 | ✅ | Clears arcana slot (base + swapped Lord/Lady of Crowns 7444/7445). |
 | Combust III | 16554 | ➖ | |
@@ -54,7 +54,10 @@ _✅ works · ⚠️ partial · ❌ not simulated · ➖ nothing to simulate (pu
 ## Role actions
 Repose, Esuna, Rescue, Surecast, Lucid Dreaming — ➖. Swiftcast ✅ (167 → next spell instant).
 
+## Earthly Star in owned practice (2026-12-21 JST)
+
+[DEPRECATED] The single-stage description for selected Lv.90 i605 and Lv.100 i735. Manual use reads the stage before resource consumption. The field sends one 7440 (early) or 7441 (mature) effect from BNpcBase 7245. Expiry must leave another player cast and its request sequence alone. Headless checks cover the release packets and the next spell. The actual client button, sound and visible effect require a live check.
+
 ## Not simulated
-- **Earthly Star post-10s stage unverified** — Earthly Star grants Earthly Dominance (1224) to gate Stellar Detonation, but the Giant Dominance (1248) transition after 10s and the exact gating mechanic aren't verified in-game.
 - **Card deck encoding unconfirmed in-game** — the handler packs `AstrologianGauge.Cards` + `CurrentDraw`, but the exact card set each draw grants and the `CurrentDraw` direction are not verified against the live game.
 - **Minor self-buff icons** (no follow-up gate): Synastry (845), Collective Unconscious Wheel of Fortune (956/1206), Horoscope (1890/1891).

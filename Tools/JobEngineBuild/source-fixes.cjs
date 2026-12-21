@@ -99,6 +99,13 @@ function transform(file,input){
   edit('addOverTimePotency(p: Potency, r: ResourceKey, kind: PotencyKind) {','addOverTimePotency(p: Potency, r: ResourceKey, kind: PotencyKind) {\n        (p as any).nativeOrigin=(this as any).nativeSequence;\n        (p as any).nativeOverTime=r;\n        controller.nativePotency?.(p);','bridge-tags-periodic-origin');
  }
  if(file.endsWith('/Game/Potency.ts')){
+  // The owned healing bridge also reads Mantra on a clean checkout of the pin.
+  // Preserve the existing modifier identity before Scathe on both source layouts.
+  const mantraEnum='\tMANTRA,\n';
+  const mantraModifier='\tMantra: {\n\t\tkind: "multiplier",\n\t\tsource: PotencyModifierType.MANTRA,\n\t\tpotencyFactor: 1.1,\n\t} as PotencyMultiplier,\n';
+  const withMantra=text.includes(mantraEnum);
+  edit((withMantra?mantraEnum:'')+'\tSCATHE,\n',mantraEnum+'\tSCATHE,\n','bridge-mantra-modifier-identity');
+  edit((withMantra?mantraModifier:'')+'\tScathe: {\n',mantraModifier+'\tScathe: {\n','bridge-mantra-received-healing');
   edit('\tfalloff?: number;\n\tsnapshotTime?: number;\n\tapplicationTime?: number;',
    '\tfalloff?: number;\n    #nativeSnapshotTime?: number;\n    get snapshotTime() { return this.#nativeSnapshotTime; }\n    set snapshotTime(value: number | undefined) {\n        this.#nativeSnapshotTime=value;\n        if(value!==undefined)controller.nativeAttributeSnapshot?.(this);\n    }\n\tapplicationTime?: number;','bridge-versioned-attribute-snapshot-clock');
   edit('\tgetAmount(props: {',`    getNativeNumericTargets(includePartyBuffs: boolean) {
@@ -140,6 +147,12 @@ function transform(file,input){
  }
  if(file.endsWith('/Data/Jobs/BRD.ts')){
   edit('WIDE_VOLLEY: { id: 111,','WIDE_VOLLEY: { id: 36974,','BRD-wide-volley-uses-current-action-id');
+ }
+ if(file.endsWith('/Game/Jobs/DRK.ts')){
+  // Only a currently active Grit can be released. Keep standalone source validation unchanged.
+  edit('validateAttempt: (state) => !state.hasResourceAvailable("GRIT"),\n\tonConfirm: (state) => state.tryConsumeResource("GRIT")',
+       'validateAttempt: (state) => state.ownedTankStance ? state.hasResourceAvailable("GRIT") : !state.hasResourceAvailable("GRIT"),\n\tonConfirm: (state) => state.tryConsumeResource("GRIT")',
+       'owned-tanks-release-active-grit');
  }
  if(file.endsWith('/Data/Jobs/DRK.ts')){
   edit('CARVE_AND_SPIT_PET: { name:','CARVE_AND_SPIT_PET: { id:17915, name:','DRK-carve-pet-uses-installed-native-action-id');

@@ -850,7 +850,7 @@
           <UniformGrid Columns="5" Margin="-2,0,-2,8">
            <Button x:Name="Jump" Content="切阶段" Padding="3,5" Margin="2,0" Tag="jump" Click="Command" ToolTip="切换到上方所选阶段，保留当前种子模式。"/>
            <Button x:Name="Restart" Content="重开" Padding="3,5" Margin="2,0" Tag="restart" Click="Command" ToolTip="重开练习。固定种子可复现同一点名。"/>
-           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="换一个随机种子，立即重开当前阶段。已指定的龙诗点名会保留。"/>
+           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="立即用随机新种子重开。勾选固定种子后会记住新值。已指定的龙诗点名会保留。"/>
            <Button x:Name="ResetRun" Content="重置" Padding="3,5" Margin="2,0" Tag="reset" Click="Command" ToolTip="结束本轮并返回场地准备状态。"/>
            <Button x:Name="Leave" Style="{StaticResource DangerButton}" Content="退出" Padding="3,5" Margin="2,0" Tag="leave" Click="Command" ToolTip="退出模拟场地并返回旅馆。"/>
           </UniformGrid>
@@ -871,8 +871,8 @@
               <ColumnDefinition Width="Auto"/>
              </Grid.ColumnDefinitions>
              <TextBox x:Name="SeedInput" FontFamily="Consolas, Microsoft YaHei UI" MaxLength="10" Text="2026" TextChanged="SeedInputChanged" KeyDown="SeedInputKeyDown" ToolTip="输入正整数种子；局内按回车键可立即用该种子重开当前阶段"/>
-             <Button x:Name="RollSeedBtn" Grid.Column="2" Padding="10,5" Content="换一个" Click="RollSeedClicked" ToolTip="随机生成一个新种子填入输入框"/>
-             <Button x:Name="LockLastSeedBtn" Grid.Column="4" Padding="10,5" Content="锁定本轮" Click="LockLastSeedClicked" ToolTip="锁定当前轮次的随机种子以便反复复现该点名"/>
+             <Button x:Name="RollSeedBtn" Grid.Column="2" Padding="10,5" Content="换一个" Click="RollSeedClicked" ToolTip="生成并固定新种子，下次开始或重开时生效。"/>
+             <Button x:Name="LockLastSeedBtn" Grid.Column="4" Padding="10,5" Content="锁定本轮" Click="LockLastSeedClicked" ToolTip="优先固定输入框中的新值。没有待用新值时锁定本轮点名。"/>
             </Grid>
            </StackPanel>
           </Border>
@@ -1086,7 +1086,7 @@
        <Border Style="{StaticResource PanelCard}">
         <StackPanel>
          <TextBlock x:Name="RoomStatus" Style="{StaticResource Head}" FontSize="16" Margin="0,0,0,4"/>
-         <TextBlock x:Name="RoomDetail" Style="{StaticResource Caption}"/>
+         <TextBlock x:Name="RoomDetail" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
          <TextBlock x:Name="RoomMappingStatus" Style="{StaticResource Caption}" Visibility="Collapsed" Margin="0,4,0,2"/>
 
          <Border Style="{StaticResource SubtleCard}" Margin="0,8,0,8" Padding="12,9">
@@ -1108,7 +1108,7 @@
          <Border Style="{StaticResource SubtleCard}" Margin="0,0,0,10" Padding="12,10">
           <StackPanel>
            <WrapPanel>
-            <TextBlock Text="联机角色名" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock Text="联机昵称（可选）" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBox x:Name="RoomAliasBox" Width="180" MaxLength="31" ToolTip="限 31 个 UTF-8 字节，可用汉字、字母、数字、空格、短横线、撇号和间隔号"/>
             <Button x:Name="ApplyRoomAlias" Content="修改名字" Tag="roomAlias" Click="RoomCommand" Margin="8,0,0,0"/>
             <TextBlock x:Name="RoomAliasCurrent" VerticalAlignment="Center" Margin="10,0,0,0"/>
@@ -1117,7 +1117,9 @@
           </StackPanel>
          </Border>
 
-         <Grid x:Name="RoomSetup" Margin="0,2,0,4">
+         <StackPanel x:Name="RoomSetup" Margin="0,2,0,4">
+          <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10" TextWrapping="Wrap" Text="请全队使用同一份安装包。普通房间的通信经过内置第三方中继，邀请码只私发给可信队友。"/>
+          <Grid>
           <Grid.ColumnDefinitions>
            <ColumnDefinition Width="*"/>
            <ColumnDefinition Width="12"/>
@@ -1126,6 +1128,10 @@
           <Border Style="{StaticResource SubtleCard}" Padding="15,13">
            <StackPanel>
             <TextBlock Text="创建房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,10"/>
+            <TextBlock x:Name="RoomCreateHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12" Text="创建后，把 6 位邀请码发给队友。副本和阶段由房主选择。"/>
+            <Button x:Name="CreateRoom" Style="{StaticResource PrimaryButton}" Content="创建房间" Tag="createRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+            <Expander x:Name="RoomAdvanced" Header="高级选项 · 直连建房" Margin="0,14,0,0" IsExpanded="False">
+             <StackPanel Margin="0,10,0,0">
             <TextBlock Text="联机方式" Style="{StaticResource FieldLabel}"/>
             <ComboBox x:Name="RoomNetwork" SelectedIndex="0" Margin="0,0,0,10" SelectionChanged="RoomNetworkChanged">
              <ComboBoxItem>局域网 / 虚拟局域网</ComboBoxItem>
@@ -1174,21 +1180,23 @@
              </StackPanel>
             </Grid>
             <TextBlock x:Name="RoomNetworkHint" Style="{StaticResource Caption}" Margin="0,0,0,10" LineHeight="18"/>
-            <Button x:Name="CreateRoom" Style="{StaticResource PrimaryButton}" Content="创建房间" Tag="createRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+            <Button x:Name="CreateDirectRoom" Content="创建直连房间" Tag="createDirectRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+             </StackPanel>
+            </Expander>
            </StackPanel>
           </Border>
 
           <Border Grid.Column="2" Style="{StaticResource SubtleCard}" Padding="15,13">
            <StackPanel>
             <TextBlock Text="加入房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,10"/>
-            <TextBlock Text="房间邀请码" Style="{StaticResource FieldLabel}"/>
+            <TextBlock Text="输入 6 位邀请码，或粘贴完整直连邀请码" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
             <TextBox x:Name="PeerInvite" MaxLength="96" Margin="0,0,0,12"/>
             <Button x:Name="JoinRoom" Content="加入房间" Tag="joinRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
-            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="队友无需做端口映射。房主重建房间或公网地址变更后，请粘贴新的邀请码。"/>
-            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="异地可用公网 IPv4 映射，或在双方都有 IPv6 时选择 IPv6 直连。房主需要允许 TCP 入站。双方也可使用已连通的虚拟局域网。"/>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="入房后选好职业并锁定站位，等待房主带队入场。"/>
            </StackPanel>
           </Border>
-         </Grid>
+          </Grid>
+         </StackPanel>
 
          <StackPanel x:Name="HostInvitation" Margin="0,10,0,0">
           <TextBlock Text="房间邀请码" Style="{StaticResource FieldLabel}"/>
@@ -1196,7 +1204,7 @@
            <Button DockPanel.Dock="Right" x:Name="CopyInvite" Style="{StaticResource PrimaryButton}" Content="复制邀请码" Click="CopyRoomInvite" Margin="8,0,0,0"/>
            <TextBox x:Name="FullInvite" IsReadOnly="True" FontFamily="Consolas, Microsoft YaHei UI"/>
           </DockPanel>
-          <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" Text="邀请码包含房主的网络地址和端口，房间直连未加密。请只私发给可信队友。"/>
+          <TextBlock x:Name="RoomInviteHint" Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"/>
          </StackPanel>
 
          <TextBlock x:Name="RoomMemberSummary" Margin="0,10,0,2" FontWeight="SemiBold"/>
@@ -1216,7 +1224,7 @@
           <WrapPanel x:Name="RoomHostActions" Margin="0,6,0,4">
            <TextBlock Text="副本 / 阶段" Style="{StaticResource FieldLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
            <ComboBox x:Name="RoomScenario" SelectionChanged="RoomScenarioChanged" MinWidth="230" MaxWidth="390" Margin="0,0,8,0"/>
-           <Button x:Name="RoomStart" Style="{StaticResource PrimaryButton}" Content="▶ 开始" Tag="roomStart" Click="RoomCommand"/>
+           <Button x:Name="RoomStart" Style="{StaticResource PrimaryButton}" Content="全队入场" Tag="roomStart" Click="RoomCommand" ToolTip="全队入场后，由房主在游戏内开始倒计时。"/>
            <Button x:Name="RoomStop" Content="停止" Tag="roomStop" Click="RoomCommand"/>
           </WrapPanel>
           <TextBlock x:Name="RoomStartFailure" Foreground="#E47756" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,4" Visibility="Collapsed"/>
@@ -1445,10 +1453,10 @@
        <Border Style="{StaticResource PanelCard}">
         <StackPanel>
          <DockPanel Margin="0,0,0,4">
-          <Button x:Name="ReloadCactbotButton" DockPanel.Dock="Right" Content="重载 cactbot" Click="ReloadCactbot" Padding="10,4.5" Margin="8,0,0,0" FontSize="12"/>
+          <Button x:Name="ReloadCactbotButton" DockPanel.Dock="Right" Content="检查并重载 cactbot" Click="ReloadCactbot" Padding="10,4.5" Margin="8,0,0,0" FontSize="12"/>
           <TextBlock Text="ACT / Cactbot 联动" Style="{StaticResource Head}" VerticalAlignment="Center"/>
          </DockPanel>
-         <TextBlock Text="安装后请重载 cactbot，并在 raidboss 开启音频和语音。" Style="{StaticResource Caption}"/>
+         <TextBlock Text="咖啡 ACT 和呆萌 ACT 均使用本机 OverlayPlugin。启用 WebSocket 和 raidboss 音频、语音后，点击「检查并重载 cactbot」。" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
          <TextBlock x:Name="ReloadCactbotStatus" Style="{StaticResource Caption}" Foreground="{DynamicResource Gold}" Visibility="Collapsed"/>
 
          <WrapPanel Margin="0,6,0,10">

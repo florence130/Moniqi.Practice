@@ -14,12 +14,15 @@ public sealed partial class ClientCombatRuntime
         SimPartyNpc source, NpcCombatPreset preset, SimCharacter target, PartyHealerRaise.SwiftWindow? reserved)
     {
         if (!ReferenceEquals(world, game.World) || !DragonsongFight || !EnsureOwner() || IsP1Preparing ||
-            source.ClassJob is not (24 or 28) || source.ClassJob != preset.JobId || preset.Profile.Level != 90 ||
+            PartyHealerRaise.RaiseId(source) == 0 || source.ClassJob != preset.JobId || preset.Profile.Level != 90 ||
             source.ResurrectionActionLocked || source.ManualActionUntil > world.Events.Elapsed ||
             activeModelPlans.Contains(source) || source.Proxy is not { MaxMana: 10000 } || HoldingP3JumpFacing(source) ||
             transport is not { } owner || Model(source, preset) is not { Faulted: false } healer) return null;
 
         CatchUpNpcModel(source, healer);
+        if (reserved == null && CombatHealerJobs.Find(source.ClassJob) != null &&
+            PartyRecovery.Forecast(world, owner, Scenarios.Dragonsong.DragonsongFight.ForecastRaidwide).Length != 0)
+            return null;
         if (healer.Faulted || healer.Snapshot.GetProperty("level").GetInt32() != 90 ||
             !CombatDragonsong90ActionPolicy.SourceCanAct(healer)) return null;
         var id = PartyHealerRaise.RaiseId(source);
@@ -30,15 +33,15 @@ public sealed partial class ClientCombatRuntime
             PartyHealerRaise.Prepare(world, owner, source, target, healer, raise) is not { } spell) return null;
 
         // A different healer can have an instant raise even when this seat's Swiftcast is cooling down.
-        if (action.CastSeconds > 0 && liveJobModels.Any(pair => pair.Key != source &&
+        if (action.Resurrection && action.CastSeconds > 0 && liveJobModels.Any(pair => pair.Key != source &&
             CanQuickRaise(pair.Key, pair.Value))) return null;
-        var recipient = action.ActionId == PartyHealerRaise.Swiftcast ? source : target;
+        var recipient = action.Resurrection ? target : source;
         if (!BuildModelPlan(source, recipient, healer, action, true, out var plan) || plan == null) return null;
         return (plan, spell);
 
         bool CanQuickRaise(SimPartyNpc other, CombatJobModelBridge model)
         {
-            if (other.ClassJob is not (24 or 28) || !other.IsAlive() || !other.AiEnabled || other.ActionsLocked ||
+            if (PartyHealerRaise.RaiseId(other) == 0 || !other.IsAlive() || !other.AiEnabled || other.ActionsLocked ||
                 !world.Party.IsBotDriven(other) || world.Party.Get(other.Role) != other || other.Casting.IsBusy ||
                 other.ManualActionUntil > world.Events.Elapsed || activeModelPlans.Contains(other) || model.Faulted ||
                 HoldingP3JumpFacing(other) || !CombatDragonsong90ActionPolicy.SourceCanAct(model)) return false;

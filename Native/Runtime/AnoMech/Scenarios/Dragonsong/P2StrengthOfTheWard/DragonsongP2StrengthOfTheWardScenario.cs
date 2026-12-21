@@ -32,6 +32,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
     internal bool UsePrecast { get; set; }
     internal Func<SimWorld, bool>? PrepareFreshParty { get; set; }
     internal float? PulledAt { get; private set; }
+    private float openingEndsAt;
     internal bool FromIntermission { get; set; }
     internal PartyRole MightTank => world != null && DragonsongFight.Of(world)?.HeelMightHolder is { } holder ? holder : PartyRole.OffTank;
     public float BgmSecondsAtStart => FromIntermission ? 0 : 8.6f - IntroLead;
@@ -72,6 +73,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         bashTethers.Clear();
         leftKnight = rightKnight = guerrique = hermenost = grinnaux = null;
         PulledAt = null;
+        openingEndsAt = float.PositiveInfinity;
         float? earliestPull = CountdownEnabled ? DragonsongPullCountdown.Start(world) : null;
         var manualCountdown = earliestPull.HasValue && PullCountdown.PlayerInitiated(world);
         void Pull()
@@ -85,7 +87,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             var prepare = PrepareFreshParty;
             PrepareFreshParty = null;
             var generation = fight.PhaseGeneration;
-            var deadline = world.Events.Elapsed + P1Knights.DragonsongP1KnightsScenario.PreparationTimeout;
+            var deadline = MathF.Max(world.Events.Elapsed + P1Knights.DragonsongP1KnightsScenario.PreparationTimeout, earliestPull ?? 0);
             fight.P2Preparing = prepare != null;
             if (prepare != null) SpawnThordanActor(false);
             var staged = prepare != null ? thordan : null;
@@ -113,7 +115,6 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
                     P1Knights.DragonsongP1KnightsScenario.ActivateOpeningBoss(staged);
                     SpawnOpeningHelpers();
                 }
-                StageOpeningMelee(selectedAi);
                 fight.WaitForOpeningCast(world, Pull, earliestPull, fixedTime: manualCountdown);
             }
             world.Events.Add(0f, StartPrecast);
@@ -128,24 +129,31 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         }
     }
 
-    private void StageOpeningMelee(int? selectedAi)
+    internal void StageOpening(int? selectedAi)
     {
-        if (selectedAi is not >= 0 || selectedAi >= AiStrats.Count) return;
-        new AiManager(world).Move(.15f, () => AiMove.Create(Enum.GetValues<PartyRole>().Select(role =>
-            (world.Party.SwapJobSeat(role) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB || UsePrecast && role is PartyRole.MainTank or PartyRole.OffTank) &&
-            DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
-            world.Party.Get(role) is { } member && thordan != null &&
-            Vector3.Distance(DragonsongHelpers.Flat(member.Position), DragonsongHelpers.Flat(thordan.Position)) >
-                thordan.HitboxRadius + member.HitboxRadius + 3f ? (Vector2?)new Vector2(0, 3) : null).ToArray()).NaturalOrder(), jitter: 0f);
+        if (selectedAi != 0 || world.Events.Elapsed >= openingEndsAt || thordan is not { IsActive: true } ||
+            DragonsongFight.Of(world) is not { SourceOwnsActions: true, SourceOwnsP1Support: true } fight) return;
+        var current = fight.Holder(thordan);
+        var holder = current is ISimPartyMember tank && current.IsAlive()
+            ? tank.Role : PartyRole.MainTank;
+        foreach (var (seat, member) in world.Party.FilledSlots())
+        {
+            if (!MeleeApproach.CloseRange(member) && member.Position.Z > 0) continue;
+            MeleeApproach.Stage(world, member, thordan.Position + DragonsongP2StrengthOfTheWardMoguAi.OpeningSpot(seat, holder));
+        }
     }
 
     private void StartOpening(int? selectedAi)
     {
+        var intro = FromIntermission ? 8.6f : IntroLead;
+        openingEndsAt = world.Events.Elapsed + intro;
+        if (selectedAi == 0 && DragonsongFight.Of(world) is { SourceOwnsActions: true })
+            DragonsongFight.Plan(world, 0, PartyRole.MainTank, DragonsongFight.Move.Provoke, () => thordan, patience: 3f);
         if (FromIntermission)
         {
             DragonsongFight.Clock(world, 0f);
             if (UsePrecast) DragonsongFight.ReserveSoil(world, 60f);
-            if (!UsePrecast) StageOpeningMelee(selectedAi);
+            PulledAt ??= world.Events.Elapsed;
             if (UsePrecast && selectedAi is >= 0 && selectedAi < AiStrats.Count &&
                 DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
                 world.Party.GetByJobSeat(PartyRole.CasterDps) is SimPartyNpc { ClassJob: 25, NavigationEnabled: true })
@@ -155,9 +163,14 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
                 PartyRole.MainTank, DragonsongAutoAttack.Times.P2Thordan, to: 8f);
             DragonsongFight.Plan(world, 5.5f, PartyRole.MainTank, DragonsongFight.Move.Rampart, () => thordan);
         }
-        else world.Events.Add(0.1f, PlacePlayerBehindThordan);
+        else world.Events.Add(0.1f, () =>
+        {
+            if (selectedAi == 0 && DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } &&
+                world.Party.Player is { } player && world.Party.IsBotDriven(player)) return;
+            PlacePlayerBehindThordan();
+        });
         world.Events.Add(FromIntermission ? 5.75f : .15f, () => DragonsongZone.Talk(world, thordan, BattleTalkLine.WarriorsOfLight, BNpcNameId.KingThordan));
-        world.Events.Add(FromIntermission ? 8.6f : IntroLead, () => Main(selectedAi));
+        world.Events.Add(intro, () => Main(selectedAi));
     }
 
     // A direct start leaves the real player at the duty entrance, 18 y south of Thordan, while the bots already stand

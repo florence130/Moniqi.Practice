@@ -18,6 +18,7 @@ public sealed partial class CombatJobModelBridge
         internal int LastInsideMask = -1;
         internal int LastProjectedCount = -1;
         internal GroundPresentation? Presentation;
+        internal (uint Sequence, uint Emitter)? Explosion;
         internal bool Started;
         internal double ConfirmedAt;
         internal double? RetiredAt;
@@ -26,11 +27,15 @@ public sealed partial class CombatJobModelBridge
 
     private readonly Dictionary<string, GroundPlacement> pendingGroundPlacements = [];
     private readonly Dictionary<string, GroundPlacement> groundPlacements = [];
-    // A source callback can resolve after the final charge was consumed. Retain only the
-    // completed placement, never its visual, resource or permission to trigger again.
+    // A callback can arrive after consumption. Only the star needs its visual
+    // actor for that callback. Neither retired placement authorizes another press.
     private GroundPlacement? lastBell;
     private GroundPlacement? detonatingStar;
     private string? detonationOrigin;
+    private bool matureOnDetonation;
+    private RoomGroundView? pendingStarView;
+    internal bool CanDetonateStar => !disposed && !Faulted && job == "AST" && (selectedJob90 || UsesLevel100JobRules) &&
+        TryGetGroundCenter(CombatGroundEffectRules.Star.Resource, out _);
     public string? GroundEffectReason { get; private set; }
     public CombatJobActionMetadata? NativeMetadata(uint actionId) => nativeData?.Action(actionId) ?? metadata(actionId);
 
@@ -38,10 +43,13 @@ public sealed partial class CombatJobModelBridge
     {
         if ((job == "AST" && skill.ActionId is 7439 or 8324 || job == "DRK" && skill.ActionId == 3639) &&
             !selectedJob90 && !UsesLevel100JobRules) return null;
-        if (job == "AST" && skill.ActionId == 8324 && groundPlacements.TryGetValue("EARTHLY_DOMINANCE", out var star) && GroundOwnerCurrent(star))
+        if (job == "AST" && skill.ActionId == 8324)
         {
+            if (!CanDetonateStar || !groundPlacements.TryGetValue("EARTHLY_DOMINANCE", out var star))
+                throw new InvalidOperationException("Stellar Detonation requires a current Earthly Star.");
             detonationOrigin = sequence;
             detonatingStar = star;
+            matureOnDetonation = Resource("GIANT_DOMINANCE") > 0;
             return null;
         }
         var rule = CombatGroundEffectRules.Embedded.Placement(job, skill.ActionId, profile.Level);
@@ -115,7 +123,11 @@ public sealed partial class CombatJobModelBridge
                 throw new InvalidOperationException("The ground instance was not confirmed by its source resource.");
         }
         if (placement.Rule.Kind == "bell") lastBell = null;
-        if (placement.Rule.Kind == "star") { detonatingStar = null; detonationOrigin = null; }
+        if (placement.Rule.Kind == "star")
+        {
+            pendingStarView = null;
+            ClearDetonation();
+        }
         placement.ConfirmedAt = snapshot.GetProperty("time").GetDouble();
         groundPlacements[placement.Rule.Resource] = placement;
         GroundEffectReason = $"{placement.Rule.PlacementKey} confirmed at its accepted world position.";
@@ -124,20 +136,46 @@ public sealed partial class CombatJobModelBridge
 
     private void RetirePlacement(GroundPlacement placement)
     {
-        placement.Presentation?.Dispose();
-        placement.Presentation = null;
         groundPlacements.Remove(placement.Rule.Resource);
         // Resource expiry can precede either half of an automatic detonation. Both
         // callbacks share one immutable center, even when the source omits the origin.
         if (!disposed && placement.Rule.Kind is ("star" or "bell") && GroundOwnerCurrent(placement))
         {
             placement.RetiredAt = snapshot.GetProperty("time").GetDouble();
-            if (placement.Rule.Kind == "star") detonatingStar = placement;
+            if (placement.Rule.Kind == "star")
+            {
+                detonatingStar = placement;
+                return; // The visual actor must survive until the source potency callback.
+            }
             else lastBell = placement;
         }
+        placement.Presentation?.Dispose();
+        placement.Presentation = null;
         if (placement.Rule.Kind == "periodic") RetireGroundField(placement);
         if (placement.UsesSourceInstance)
             dispatch(new { op = "retireGroundEffect", id, resource = placement.Rule.Resource, instance = placement.Instance });
+    }
+
+    private void ClearDetonation()
+    {
+        if (detonatingStar?.RetiredAt != null) detonatingStar.Presentation?.Dispose();
+        detonatingStar = null;
+        detonationOrigin = null;
+    }
+
+    private GroundPlacement? PresentDetonation()
+    {
+        var star = groundPlacements.GetValueOrDefault(CombatGroundEffectRules.Star.Resource) ?? detonatingStar;
+        if (star == null || star.Explosion.HasValue || transport is not OwnedWorldCombatTransport) return star;
+        // Manual use consumes dominance at press. Automatic expiry is always
+        // mature. Neither callback may read the now-empty resource as an early pop.
+        var mature = detonationOrigin == null || matureOnDetonation;
+        star.Explosion = star.Presentation?.Detonate(mature) ?? default;
+        // The damage and healing callbacks can retire the field within one owner
+        // tick. Publish its existing room identity on the next collection.
+        pendingStarView = star.Presentation?.RoomView();
+        if (star.Explosion.Value.Sequence == 0) GroundEffectReason = "Stellar visual actor unavailable at detonation.";
+        return star;
     }
 
     private ImmutableArray<CombatActorToken> GroundRecipients(GroundPlacement placement) => friendlyParty.Where(token =>
@@ -168,9 +206,10 @@ public sealed partial class CombatJobModelBridge
             if (p.Rule.Kind == "periodic") RetireGroundField(p);
         }
         if (lastBell != null && !RetainGroundCallback(lastBell, .71)) lastBell = null;
+        detonatingStar?.Presentation?.CheckModel();
         if (detonatingStar != null && (!RetainGroundCallback(detonatingStar, .53) || detonationOrigin != null &&
             (cancelledInputs.Contains(detonationOrigin) || sequences.TryGetValue(detonationOrigin, out var pop) && !pop.Accepted)))
-        { detonatingStar = null; detonationOrigin = null; }
+            ClearDetonation();
         foreach (var placement in groundPlacements.Values.ToArray())
         {
             if (!GroundOwnerCurrent(placement)) { RetirePlacement(placement); continue; }

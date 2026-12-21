@@ -219,6 +219,7 @@ public sealed record StartAbortMessage(Guid PeerId, string Reason, Guid Pull = d
 // between poses and know when they stopped. Jumping: their own client has them in a jump.
 public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping, Guid Pull = default, uint AutoTarget = 0) : MpMessage, IPeerMessage, IUnsequencedMessage
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Preparing { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SteeringManually { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Frame { get; init; }
@@ -258,7 +259,10 @@ internal sealed record ResurrectionOfferMessage(Guid Owner, PartyRole Role, Guid
 public sealed record AttractMessage(PartyRole Role, float X, float Y, float Z, float Speed) : MpMessage, IHostOnlyMessage;
 
 // Knockback sheet row, whose ActionEffect entry that seat's own client applies itself.
-public sealed record KnockbackMessage(PartyRole Role, float SourceX, float SourceY, float SourceZ, uint Row) : MpMessage, IHostOnlyMessage;
+public sealed record KnockbackMessage(PartyRole Role, float SourceX, float SourceY, float SourceZ, uint Row) : MpMessage, IHostOnlyMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid PracticePull { get; init; }
+}
 
 // The other forced movements a scenario applies to a party member, each from the matching
 // ForcedMove on a SimNetworkPuppet. Push takes DurationSeconds when > 0, else Distance / Speed;
@@ -266,8 +270,16 @@ public sealed record KnockbackMessage(PartyRole Role, float SourceX, float Sourc
 public sealed record SkillMoveMessage(PartyRole Role, float X, float Y, float Z, float Rotation, uint Action) : MpMessage, IHostOnlyMessage;
 public sealed record TeleportMessage(PartyRole Role, float X, float Y, float Z, float Rotation) : MpMessage, IHostOnlyMessage;
 public sealed record IceSlideMessage(PartyRole Role, float X, float Y, float Z, float DurationSeconds) : MpMessage, IHostOnlyMessage;
-public sealed record PushMessage(PartyRole Role, float Heading, float Distance, float Speed, float DurationSeconds) : MpMessage, IHostOnlyMessage;
-public sealed record CarryMessage(PartyRole Role, float X, float Y, float Z) : MpMessage, IHostOnlyMessage;
+public sealed record PushMessage(PartyRole Role, float Heading, float Distance, float Speed, float DurationSeconds) : MpMessage, IHostOnlyMessage
+{
+    // Only a scripted push allowed through practice protection names its pull.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid PracticePull { get; init; }
+}
+public sealed record CarryMessage(PartyRole Role, float X, float Y, float Z) : MpMessage, IHostOnlyMessage
+{
+    // Only Eden's Return bypasses practice protection. Ordinary carries keep their wire format.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid EdenRewindPull { get; init; }
+}
 public sealed record FollowMessage(PartyRole Role, PartyRole? TargetRole, uint TargetEnemy, float Speed) : MpMessage, IHostOnlyMessage;
 
 // ReturnedToInn distinguishes Reset() (stays in-zone) from Leave() (unloads); both clear
@@ -515,8 +527,12 @@ public sealed record PeerStatusResultMessage(Guid PeerId, Guid Pull, List<PeerSt
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomSeatViews? Views { get; init; }
 }
 
+public readonly record struct RoomShadowTarget(uint Actor, long Life);
 public sealed record RoomSeatViews(long Revision, long Life, RoomGroundView[] Fields, RoomSummonView? Summon,
-    uint PetAction = 0, uint Target = 0);
+    uint PetAction = 0, uint Target = 0)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomShadowTarget[]? ShadowTargets { get; init; }
+}
 
 // The owner publishes grants and withdrawals. Only the host may confirm
 // consumption. Both messages use the ordered stream, including on reconnect.

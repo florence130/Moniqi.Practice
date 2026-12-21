@@ -20,9 +20,9 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
     };
     private static readonly EnemyAction Fetters = new(40171) { Effects = [ApplyStatus(2304, 4f, entryParam: 200)] };
     private static readonly EnemyAction FailedMark = new(40331) { Effects = [Damage(Severity.Lethal)] };
-    private static readonly EnemyAction BoundStack = new(40167)
+    internal static readonly EnemyAction BoundStack = new(40167)
     {
-        Effects = [Damage(VulnerableTo(StatusId.MagicVulnerabilityUp), split: Distribution.Stack(4)), ApplyStatus(StatusId.MagicVulnerabilityUp, 1.96f)]
+        Effects = [new FruMortalityStack(4, VulnerableTo(StatusId.MagicVulnerabilityUp)), ApplyStatus(StatusId.MagicVulnerabilityUp, 1.96f)]
     };
     private static readonly EnemyAction FireCone = new(40156)
     {
@@ -166,7 +166,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         {
             for (int octant = 0; octant < 8; octant++)
             {
-                bool large = (octant < 4) != eastSmall;
+                bool large = (octant is >= 1 and <= 4) != eastSmall;
                 var position = FruMirrorLayout.Position(octant) * .75f;
                 var halo = actors.Spawn(new(large == largeFire ? 17821u : 17822u, Level: 100,
                     EnemyList: EnemyListMode.Never, Placement: new Placement(position, 0).Face(Vector3.Zero)));
@@ -198,13 +198,34 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         }
     }
 
+    internal static bool BoundNorth(PartyRole role, PartyRole first, PartyRole second)
+    {
+        // The earlier seat goes north, irrespective of which clone supplied the line.
+        // With both lines in one row, the opposite row's first seat fills the vacated spot.
+        if (role == first || role == second) return (int)role == Math.Min((int)first, (int)second);
+        if (first.IsDps() && second.IsDps() && role == PartyRole.MainTank) return false;
+        if (!first.IsDps() && !second.IsDps() && role == PartyRole.MeleeDpsA) return true;
+        return !role.IsDps();
+    }
+
     private void BoundOfFaith(int safeSide)
     {
         var marked = rng.Shuffle(world.Party.ActiveMembers()).Take(2).ToArray();
-        world.Teaching.Explain(0, 13f, "束缚之囚", "两人被连线，其余人分组分摊。", role => marked.Contains(world.Party.Get(role))
-            ? "你被连线，去本组标点等待分摊。" : "你无线，去分组标点帮助分摊。");
-        actors.At(1.95f, () => movement?.Bound(marked, safeSide, 6, 5.4f));
-        actors.At(6.15f, () => movement?.Bound(marked, safeSide, 2, 5.4f));
+        if (marked.Length == 2 && marked[0] is ISimPartyMember first && marked[1] is ISimPartyMember second)
+        {
+            bool North(PartyRole role) => BoundNorth(role, first.Role, second.Role);
+            world.Teaching.Explain(0, 13f, "束缚之囚", "TH 北，DPS 南。连线按 MT 至 D4 优先级分上下。", role =>
+            {
+                bool north = North(role);
+                string why = role == first.Role || role == second.Role
+                    ? $"你连到{(role == first.Role ? "西南" : "东南")}分身，按 MT、ST、H1、H2、D1 至 D4 排序，你是第 {(north ? 1 : 2)} 人"
+                    : north == role.IsDps() ? "另一组两人连线，你换组补位" : "你没连线，留在原组";
+                return $"{why}，去{(north ? "北" : "南")}组。躲开火剑后贴中线偏{(safeSide > 0 ? "东" : "西")}，被击退到小圈之间四人分摊。";
+            });
+            void Stack(float x) => movement?.Move(role => new(safeSide * x, 0, North(role) ? -5.4f : 5.4f));
+            actors.At(1.95f, () => Stack(6));
+            actors.At(6.15f, () => Stack(2));
+        }
         for (int i = 0; i < marked.Length; i++)
         {
             var target = marked[i];
@@ -305,9 +326,12 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         boss.SetRotation(MathF.PI);
         world.Teaching.Explain(0, 11.8f, "爆印 · 人数塔", "双坦在对面引导，其余人按塔人数补位。", role =>
         {
-            if (role.IsTank()) return "你引导坦克攻击，在塔对侧等待判定。";
+            if (role.IsTank()) return $"双坦要把爆印引离踩塔人。去塔对侧的{(role == PartyRole.MainTank ? "北" : "南")}点，和另一坦拉开。";
             int tower = Array.IndexOf(towers, assigned[(int)role]);
-            return $"你去{(tower == 0 ? "北" : tower == 1 ? "中" : "南")}塔，共需 {counts[tower]} 人。先躲剑，再踩塔。";
+            int home = Array.IndexOf(flexSeats, role);
+            string reason = home < 0 ? "你是固定踩塔位" : home == tower
+                ? "本位塔需要多人，你留在本位" : $"本位是单人塔，留给 {SeatName(fixedSeats[home])}，你去补人";
+            return $"{reason}。先躲剑，再踩{(tower == 0 ? "北" : tower == 1 ? "中" : "南")}塔，共需 {counts[tower]} 人。";
         });
         // Both first sword lanes are 5y wide on each side. Stay at the inner safe edge
         // until the first snapshot, then take the knockback or move out for lightning.
@@ -344,9 +368,9 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
                 {
                     if (!target.IsAlive()) return;
                     // Blastburn carries the group from its approach point to its assigned stack.
-                    if (!target.PracticeProtected && target.MoveDestination != null && world.Party.IsBotDriven(target))
+                    if (target.MoveDestination != null && world.Party.IsBotDriven(target))
                         target.StopMoving();
-                    target.Push(heading, 15f, .5f);
+                    target.Push(heading, 15f, .5f, keepInPractice: true);
                 });
             }
         }

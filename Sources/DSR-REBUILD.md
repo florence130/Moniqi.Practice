@@ -4,6 +4,8 @@ Current assignment (2026-10-29, user decision): Codex may inspect and fix P2-P7/
 
 ### Mogu strategy review (2026-12-21 JST)
 
+**Opening and recovery, 2026-12-21 JST.** P1 uses the selected knight positions during preparation. At the full Thordan opening, the active tank moves three yalms north of Thordan before the first two frontal swings. Other assisted melee take the rear. The MT requests Provoke through ordinary job admission at engagement. A later manual claim invalidates older requests against that boss. When a player takes Heavenly Heel, the planned handoff can follow the +3.7 s snapshot before the Mights. The P6 fallback checks melee range only in gaps between assignments. These distances and retry windows are practice choices. Later tank mechanics still require live review.
+
 Use [Mogu's guide](DSR/Mogu/notes.md#source-mapping) for P1 through the rescue transition, P6 and P7. Use Zi Yan's guide for all of P5. For Death of the Heavens use only the horizontal queue shown from 22:17 to 23:50. The earlier pair-swap variant is retained in the source archive for reference. Apply this selection to AI movement, practice hints and route diagrams. Combat records and supplementary mechanic references can inform targeting and timing without changing the selected party strategy.
 
 The following assignments use the diagrams, demonstrations and subtitles in the archived Mogu videos (BV1cr4y1j7cN, parts 1, 2 and 4). The distances, fallback priorities and movement deadlines below are simulator choices where the guide gives no exact value.

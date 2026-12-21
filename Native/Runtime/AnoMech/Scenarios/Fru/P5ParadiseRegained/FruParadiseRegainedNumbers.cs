@@ -64,6 +64,7 @@ internal sealed class FruParadiseRegainedNumbers : IDutyNumbers
     public bool TracksLethalDamageForLimitBreak => Encounter.TracksLethalDamageForLimitBreak;
     public bool ConfirmsIncomingDamage => Encounter.ConfirmsIncomingDamage;
     public float? PartyDamageReduction(ushort status) => Encounter.PartyDamageReduction(status);
+    public uint PartyDamageDivisor(SimCharacter source, SimEnemy target, uint actionId) => Encounter.PartyDamageDivisor(source, target, actionId);
     public float HpScale(SimCharacter target) => Encounter.HpScale(target);
     public uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) => Encounter.MeleeLimitBreakDamage(user, target, actionId);
     public uint? MaxHealth(uint bnpcBaseId) => Encounter.MaxHealth(bnpcBaseId);

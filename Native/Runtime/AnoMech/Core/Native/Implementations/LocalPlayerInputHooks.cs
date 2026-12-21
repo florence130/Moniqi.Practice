@@ -331,6 +331,15 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         RecordRecentAction(actionId, actionType);
         var before = self->LastUsedActionSequence;
         var adjusted = CaptureAction(self, actionType, actionId);
+        // A placed star replaces the cursor spell before native admission. The
+        // client still owns queueing, action lock and the issued sequence.
+        if (actionType == ActionType.Action && actionId == 7439 && ZoneControl.Current?.IsContained == true &&
+            Plugin.Framework.IsInFrameworkUpdateThread && Natives.UserActions is UserActions.UserActions actions &&
+            actions.HasActiveEarthlyStar())
+        {
+            actionId = adjusted = Combat.CombatGroundEffectRules.Star.PopInputAction;
+            targetId = Plugin.Game.Player!.GameObjectId.Id;
+        }
         var result = useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
         if (result)
         {
@@ -352,12 +361,22 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
                 _ => 0
             };
             Core.DiagnosticLog.Info($"[PracticeButton] button={actionId} adjusted={adjusted} state={state} sequence={self->LastUsedActionSequence} route={route}");
+            if (!result && actionId is 16537 or 16538 or 16543 or 7437 or 7869 or 16545 or 16546 &&
+                Plugin.Framework.IsInFrameworkUpdateThread && Plugin.Game.Player is { } owner &&
+                Natives.BattleCharas is ICombatPetCommandContext reader)
+            {
+                var pet = reader.ReadPetCommandContext(owner.EntityId);
+                Core.DiagnosticLog.Info($"[ScholarCommand] button={actionId} model={pet.LookupPet?.ModelCharaId} " +
+                    $"row={pet.BuddyPetRow} matches={pet.LookupPet != null && pet.BuddyEntityId == pet.LookupPet.EntityId} " +
+                    $"order={pet.Order} stance={pet.Stance} gauge={(gauge == null ? 0 : gauge->Scholar.FairyGauge)}");
+            }
         }
         return result;
     }
 
     private static bool TrackedButton(uint action) => action is 16459 or 25748 or 25749 or 25750 or 36921 or 36922
-        or 7390 or 7392 or 36928 or 36929 or 36930 or 3606 or 25871 or 17215 or 16537 or 16538 or 16545 or 16546;
+        or 7390 or 7392 or 36928 or 36929 or 36930 or 3606 or 25871 or 7439 or 8324 or 17215 or 16537 or 16538 or 16545 or 16546
+        or 16543 or 7437 or 7869 or 3585 or 3586 or 37037 or 7537 or 28 or 48 or 3629 or 16142 or 32065 or 32066 or 32067 or 32068;
 
     private bool UseActionLocationDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {

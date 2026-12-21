@@ -18,6 +18,7 @@ public class Configuration : IPluginConfiguration
     public bool OpenSimMenuOnSupportedInstanceSolo { get; set; } = false;
     public bool EnableEventLogging { get; set; } = false;
     public bool SuppressBgm { get; set; } = false;
+    public int PracticeCountdownSeconds { get; set; } = Core.Game.PullCountdown.Seconds;
     public bool EnableMechanicResultMarks { get; set; } = false;
     public bool AutoCollapseWhileRunning { get; set; } = false;
     // Debug: the strat's AI walks the local character too, from load (the "Bot controls player" box).

@@ -86,6 +86,7 @@ public sealed class ScenarioSession
     public SessionMode Mode { get; }
     public float ElapsedSeconds => elapsed;
     internal float? OpeningCountdownDue { get; set; }
+    internal int OpeningSeconds { get; set; } = PullCountdown.Seconds;
     internal bool Interactive { get; set; }
     internal bool ReturnToOpening => Interactive && Paused && !Ended && (wipedAt.HasValue || forceFreeze);
     public int ActiveSeed { get; private set; }

@@ -266,6 +266,28 @@ public class ControlBridgeTests
         Assert.That(legacyStatus.snapshot.casterMobileCast, Is.Null);
     }
 
+    [TestCase("dragonsong", 987654)]
+    [TestCase("fru", 0)]
+    public void RetrySeedCommandPreservesTheRequestedDutyAndValue(string duty, int seed)
+    {
+        adapter.Capabilities = ["command.setRetrySeed"];
+        adapter.CompleteImmediately = true;
+        runtime.Tick();
+        var snapshot = connection.Process(new() { requestId = Guid.NewGuid().ToString(),
+            operation = "status", session = hello.session }).snapshot;
+        var request = Command("setRetrySeed");
+        request.command.expectedGeneration = snapshot.generation;
+        request.command.dutyId = duty;
+        request.command.seed = seed;
+        Assert.That(connection.Process(request).receipt.status, Is.EqualTo("queued"));
+        request.command.seed = 123;
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.action, Is.EqualTo("setRetrySeed"));
+        Assert.That((adapter.LastCommand.dutyId, adapter.LastCommand.seed), Is.EqualTo((duty, seed)));
+        runtime.Tick();
+        Assert.That(Query(request.requestId).status, Is.EqualTo("completed"));
+    }
+
     [Test]
     public void PracticeOptionsNegotiationAndCommandRoundTripOnlyOnNegotiatedConnection()
     {

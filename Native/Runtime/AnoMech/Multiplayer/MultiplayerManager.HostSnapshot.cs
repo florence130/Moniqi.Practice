@@ -24,13 +24,18 @@ public sealed partial class MultiplayerManager
             case ForcedMove.Attract attract:
                 return new AttractMessage(role, attract.To.X, attract.To.Y, attract.To.Z, attract.Speed);
             case ForcedMove.Knockback kb:
-                return new KnockbackMessage(role, kb.From.X, kb.From.Y, kb.From.Z, kb.Row.Id);
+                return new KnockbackMessage(role, kb.From.X, kb.From.Y, kb.From.Z, kb.Row.Id)
+                    { PracticePull = kb.KeepInPractice ? Session.PullId : Guid.Empty };
             case ForcedMove.IceSlide slide:
                 return new IceSlideMessage(role, slide.To.X, slide.To.Y, slide.To.Z, slide.DurationSeconds);
             case ForcedMove.Push push:
-                return new PushMessage(role, push.Heading, push.Distance, 0f, push.DurationSeconds);
+                return new PushMessage(role, push.Heading, push.Distance, 0f, push.DurationSeconds)
+                    { PracticePull = push.KeepInPractice ? Session.PullId : Guid.Empty };
             case ForcedMove.Carry carry:
-                return new CarryMessage(role, carry.To.X, carry.To.Y, carry.To.Z);
+                return new CarryMessage(role, carry.To.X, carry.To.Y, carry.To.Z)
+                {
+                    EdenRewindPull = carry.Timeline == Scenarios.Fru.FruConstants.TimelineId.Rewind ? Session.PullId : Guid.Empty
+                };
             case ForcedMove.Skill skill:
                 return new SkillMoveMessage(role, skill.To.Position.X, skill.To.Position.Y, skill.To.Position.Z, skill.To.Rotation, skill.Action);
             case ForcedMove.Teleport teleport:
@@ -51,7 +56,10 @@ public sealed partial class MultiplayerManager
         {
             if (world.Party.Get(role) is not SimNetworkPuppet puppet) continue;
             foreach (var move in puppet.DrainForcedMoves())
+            {
+                FlushPackets(force: true);
                 _ = Send(ForcedMoveMessage(world, role, move));
+            }
         }
     }
 
@@ -70,8 +78,8 @@ public sealed partial class MultiplayerManager
         else if (move is ForcedMove.Attract or ForcedMove.Carry or ForcedMove.IceSlide)
             forcedSeatFollows.Remove(bot.Role);
         if (move is ForcedMove.PushAway away)
-            move = new ForcedMove.Push(MathF.Atan2(bot.Position.X - away.From.X, bot.Position.Z - away.From.Z), away.Distance, away.DurationSeconds);
-        if (move is ForcedMove.Teleport && OwnerCombat(owner)) FlushPackets(force: true);
+            move = away.Along(MathF.Atan2(bot.Position.X - away.From.X, bot.Position.Z - away.From.Z));
+        if (roomBatchMs > 0 || move is ForcedMove.Teleport && OwnerCombat(owner)) FlushPackets(force: true);
         _ = Send(ForcedMoveMessage(world, bot.Role, move));
     }
 
@@ -129,12 +137,31 @@ public sealed partial class MultiplayerManager
         var world = Plugin.Game.World;
         var plan = currentRoomRun is RoomDragonsongCombatRun && ownerCombatPeers.Count != 0
             ? DragonsongFight.Of(world)?.RoomPlan(world) : null;
-        if (lastRoles != null && roles.SequenceEqual(lastRoles) && NowMs - lastRolesMs < PoseRefreshMs &&
-            (plan == null ? lastDragonsongPlan == null : plan.SameAs(lastDragonsongPlan))) return;
+        if (lastRoles != null && NowMs - lastRolesMs < PoseRefreshMs &&
+            (plan == null ? lastDragonsongPlan == null : plan.SameAs(lastDragonsongPlan)))
+        {
+            if (roles.SequenceEqual(lastRoles)) return;
+            // Only replace continuous poses. Stops, jumps and AI assignments
+            // must reach the seat without waiting for the next sample.
+            if (roomBatchMs > 0 && NowMs - lastRolesMs < roomBatchMs && ContinuousPoses(lastRoles, roles)) return;
+        }
         lastDragonsongPlan = plan;
         lastRoles = roles;
         lastRolesMs = NowMs;
         pendingRolesSend = Send(new RolesSnapshotMessage(roles, Session.PullId) { Frame = ++rolesFrame, Dragonsong = plan });
+    }
+
+    private static bool ContinuousPoses(List<RoleState> previous, List<RoleState> current)
+    {
+        if (previous.Count != current.Count) return false;
+        for (var i = 0; i < current.Count; ++i)
+        {
+            var a = previous[i];
+            var b = current[i];
+            if (a.Role != b.Role || a.Jumping != b.Jumping || a.SeatRevision != b.SeatRevision || a.Navigation != b.Navigation ||
+                (a.VX == 0 && a.VZ == 0) != (b.VX == 0 && b.VZ == 0)) return false;
+        }
+        return true;
     }
 
     // An enemy goes by its entity id on the host, as its packets name it.

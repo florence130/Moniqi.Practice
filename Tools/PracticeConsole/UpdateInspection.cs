@@ -35,15 +35,26 @@ namespace Moniqi.Desktop
             return version.ToString(version.Revision == 0 ? 3 : 4);
         }
 
-        // Only the running desktop determines the update path. A newly extracted desktop
-        // can still install its own plugin into an older or empty profile.
+        // Older feeds authorize one exact source. A patch range is explicitly bounded
+        // by the oldest compatible updater and the most recent published predecessor.
+        internal static bool SupportsUpdateFrom(string running, ReleaseInfo selected)
+        {
+            if (string.IsNullOrEmpty(selected?.previousConsoleVersion)) return false;
+            var source = Number(running);
+            return source >= Number(selected.previousConsoleVersion) &&
+                source <= Number(selected.latestSourceConsoleVersion ?? selected.previousConsoleVersion);
+        }
+
+        // A newly extracted desktop can still install its own plugin into an older or empty profile.
         internal static bool RequiresFullDownload(string running, ReleaseInfo selected) =>
             selected != null && Number(selected.version) > Number(running) &&
-            (string.IsNullOrEmpty(selected.previousConsoleVersion) || Number(selected.previousConsoleVersion) != Number(running));
+            !SupportsUpdateFrom(running, selected);
 
         internal static string DownloadMessage(ReleaseInfo selected) =>
             (string.IsNullOrEmpty(selected.previousConsoleVersion)
                 ? "此版本没有可用的自动升级路径。"
+                : selected.latestSourceConsoleVersion != null && selected.latestSourceConsoleVersion != selected.previousConsoleVersion
+                ? "当前控制台不在 v" + Display(selected.previousConsoleVersion) + " 至 v" + Display(selected.latestSourceConsoleVersion) + " 的自动升级范围内。"
                 : "仅 v" + Display(selected.previousConsoleVersion) + " 可直接更新到 v" + Display(selected.version) + "。") +
             "请下载最新版 Windows 完整包，解压到新目录后运行 MoniqiConsole.exe。";
 
@@ -52,7 +63,10 @@ namespace Moniqi.Desktop
 
         internal static void RequireSupportedUpdate(ReleaseInfo selected)
         {
-            if (RequiresFullDownload(typeof(UpdateInspection).Assembly.GetName().Version.ToString(), selected))
+            var running = typeof(UpdateInspection).Assembly.GetName().Version;
+            if (selected != null && Number(selected.version) < running)
+                throw new System.IO.InvalidDataException("不能安装较旧的帮手。请重新检查更新。");
+            if (RequiresFullDownload(running.ToString(), selected))
                 throw new FullDownloadRequiredException(selected);
         }
 
@@ -78,6 +92,7 @@ namespace Moniqi.Desktop
         internal static bool SameOffer(ReleaseInfo expected, ReleaseInfo selected) =>
             expected != null && selected != null && expected.version == selected.version && expected.revision == selected.revision &&
             expected.previousConsoleVersion == selected.previousConsoleVersion &&
+            expected.latestSourceConsoleVersion == selected.latestSourceConsoleVersion &&
             expected.gameHash == selected.gameHash && expected.gameVersion == selected.gameVersion &&
             expected.soilRelease == selected.soilRelease &&
             expected.frameworkArchive == selected.frameworkArchive && expected.frameworkHashList == selected.frameworkHashList &&

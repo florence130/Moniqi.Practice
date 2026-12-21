@@ -107,7 +107,7 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
     {
         if (original?.IsCurrent != true || disposed) return;
         var holder = provokedTarget?.Invoke();
-        var targets = PartyEnmity.Ordered(world, holder).Take(2).OrderBy(slot => slot.role).ToArray();
+        var targets = PartyEnmity.Ordered(world, holder, pandora).Take(2).OrderBy(slot => slot.role).ToArray();
         foreach (var (_, member) in targets)
         {
             var helper = actors.Helper(pandora.Placement(), BNpcNameId.Pandora);
@@ -167,6 +167,7 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
     internal void Tick(float delta, float elapsed)
     {
         if (!disposed && (elapsed is >= .22f and < 3.78f || enrageCaster != null)) movement?.RecoverMelee(pandora);
+        blades?.TrackTankFacing();
         wings?.Tick(delta, elapsed);
     }
 

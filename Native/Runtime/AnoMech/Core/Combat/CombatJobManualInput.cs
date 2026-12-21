@@ -85,6 +85,8 @@ public sealed partial class CombatJobModelBridge
         pendingManual.Remove(key);
         releasedManualWindows.Add(key, held.Origin.Context);
         if (!CompletePendingInput(key) || Faulted) return false;
+        if (ManualTargeting && inputActions.GetValueOrDefault(key) == "SHIRK" && TryGetConfirmedStatusSequence(key, out _))
+            held.Origin.World.SimEvents.Threat.Shirk(held.Origin.World, actor, held.Origin.Target.Actor);
         // The client can inspect the next replacement or cast time before the next
         // character tick. Publish the committed local status list in this same release.
         if (localPlayer && ManualTargeting) actor.FlushPendingStatuses();

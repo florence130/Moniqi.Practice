@@ -297,7 +297,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             foreach (var (npc, cast) in casting.ToArray())
                 if (!engaging || !countdownCasts.Contains(cast.Key)) Cancel(npc);
             foreach (var cast in pendingPlayer.Values.ToArray())
-                if (!engaging || !countdownCasts.Contains(cast.Key)) InterruptPlayer(cast.Action);
+                if (!engaging || !ContinuesOnPull(cast.Key, cast.Target)) InterruptPlayer(cast.Action);
             CancelPeerCasts(engaging);
             foreach (var model in models.Values) model.SetAutoTarget(null);
             if (phase == EdenPhase.Fatebreaker && !preparing && encounter.CombatPhase == EdenPhase.Usurper)
@@ -332,6 +332,13 @@ internal sealed partial class FruPartyCombat : CombatParty100
             if (!bot.AiEnabled || !bot.IsAlive() || bot.ActionsLocked || pending.Context != world.DamageContext ||
                 pending.Target.IsAlive() == pending.Resurrection || now > pending.BarEnd + 1.5f ||
                 pending.Resurrection && !CurrentRaise(bot, pending.Target, pending.Key)) Cancel(bot);
+            else if (NpcHealingPolicy.BasicCure(pending.Input.Action) && pending.Target.Health >= pending.Target.MaxHealth &&
+                now < pending.BarEnd - Plugin.Config.CastInterruptThreshold && !model.HasConfirmedPlannedInput(pending.Key))
+            {
+                Cancel(bot);
+                bot.CastMovePauseRemaining = 0;
+                world.Party.CancelAction(bot, CastCancelReason.Interrupted);
+            }
             else if (!CombatCastMovement.CanWalkDuringCast(bot) && bot.MoveDestination != null && bot.CastMovePauseRemaining <= 0 && now < pending.BarEnd - Plugin.Config.CastInterruptThreshold &&
                 !bot.TryPauseNavigationForCast(now, pending.BarEnd - now))
             {
@@ -372,6 +379,14 @@ internal sealed partial class FruPartyCombat : CombatParty100
             : preparing ? Preparation : CombatInputs();
         if (preparing) inputs = RoutePlan(inputs);
         var elapsedMs = (now - entered) * 1000;
+        // P1 preparation inputs use a 15-second recording. Keep each lead relative
+        // to the pull and discard missed setup when the player chooses a short timer.
+        if (preparing && phase == EdenPhase.Fatebreaker && encounter is IFruCombatTimeline { CountdownRemaining: { } countdown })
+        {
+            elapsedMs = (PullCountdown.Seconds - countdown) * 1000;
+            var missed = elapsedMs - (now - entered) * 1000;
+            while (cursor < inputs.Count && inputs[cursor].TimeMs < missed - 1) cursor++;
+        }
         if ((!preparing || phase != EdenPhase.Fatebreaker) &&
             (now >= nextDancePartnerCheck || !preparing && !preparedPandora && phase == EdenPhase.Pandora) &&
             world.Party.Get(Owner(PartyRole.PhysRangedDps)) is { Proxy.ClassJob: 38 } dancer && AutomaticPartyInput(dancer) && Model(dancer) is { Faulted: false } dance)
@@ -473,9 +488,16 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (HoldUsurperBurst) due.RemoveAll(input => !KeepUsurperAssignment(input));
         var used = usedSeats;
         used.Clear();
+        // Alternate caster rotations otherwise spend every available GCD before rescue is queried.
+        if (!preparing && raiseClock.Due(now))
+        {
+            RecoverBeforeImpact(now);
+            TryRaisePlayer(now);
+        }
         foreach (var (seat, clock) in alternateInputs)
         {
             if (HoldUsurperBurst) break;
+            if (used.Contains(seat) || swiftRaise?.Spell.Caster.Role == seat) continue;
             int dose = due.FindIndex(input => input.Seat == seat && input.MedicineItem != 0 && elapsedMs - input.TimeMs <= 7500);
             if (dose >= 0 && world.Party.Get(seat) is { } owner && UsesAlternateRotation(owner) && TryInput(due[dose], now))
             {
@@ -509,7 +531,6 @@ internal sealed partial class FruPartyCombat : CombatParty100
             due.Add(sow with { TimeMs = (int)elapsedMs });
         }
         if (now < nextAttempt) return;
-        if (!preparing && raiseClock.Due(now)) TryRaisePlayer(now);
         // Once the recorded player has stopped attacking, a living original can still be
         // casting its HP check. Use the job's normal single-target GCD in a free slot.
         var finalTarget = phase == EdenPhase.Ice ? openTargets.FirstOrDefault(e => e.BNpcBaseId == (uint)EdenActor.Veil && e.Casting.ActionId == 40259) :
@@ -748,6 +769,11 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 openTargets.Any(CombatAttackTarget.Available))
                 maxDelayMs += (int)Math.Ceiling(usurperEarlyEntryMs);
             bool expired = elapsedMs - input.TimeMs > maxDelayMs;
+            if (input.Action == 7533 && encounter is FruEncounterScenario duty &&
+                encounter.DamageTargets.FirstOrDefault(b => b.BNpcBaseId == input.Target) is { } provoked &&
+                duty.YieldRecordedProvoke(provoked, entered + input.TimeMs / 1000f)) expired = true;
+            if (NpcHealingPolicy.BasicCure(input.Action) && input.Target < 0 &&
+                world.Party.Get(-input.Target - 1) is { } cureTarget && !NeedsCure(cureTarget)) expired = true;
             // A late ordinary attack must yield its GCD to a scheduled heal, dance, mudra or limit break.
             if (!expired && phase == EdenPhase.Pandora && elapsedMs - input.TimeMs > 500 && IsPandoraFiller(input) &&
                 inputs.Skip(cursor).TakeWhile(next => next.TimeMs < elapsedMs + 650).Any(next => next.Seat == input.Seat &&
@@ -1219,9 +1245,15 @@ internal sealed partial class FruPartyCombat : CombatParty100
         queue.Add(input);
     }
 
-    // The ice slide outlasts the ordinary retry. Keep one stationary cast on landing.
-    internal static int SupportRetryMs(EdenPhase? phase, FruPartyProfile.Input input) =>
-        phase == EdenPhase.Usurper && input is { Action: 37010, Target: 0, TimeMs: 59239 } ? 4500 : 2500;
+    internal static int SupportRetryMs(EdenPhase? phase, FruPartyProfile.Input input) => (phase, input) switch
+    {
+        // The ice slide outlasts the ordinary retry. Keep one stationary cast on landing.
+        (EdenPhase.Usurper, { Action: 37010, Target: 0, TimeMs: 59239 }) => 4500,
+        // Carried recasts can shift the last step past the ordinary retry by a frame.
+        // Keep the paid sequence together. TryInput still checks the live steps and proc.
+        (EdenPhase.Usurper, { Action: >= 15999 and <= 16002 or 16192 or 16196 or 36983 }) => 5500,
+        _ => 2500
+    };
 
     internal static bool NeedsSettledCast(EdenPhase? phase, FruPartyProfile.Input input) =>
         phase == EdenPhase.Both && input is { Action: 37013, TimeMs: 76303 or 126396 } ||
@@ -1282,6 +1314,9 @@ internal sealed partial class FruPartyCombat : CombatParty100
     }
 
     private static uint EquippedMedicine(SimCharacter actor) => CombatGear100.Find(actor.Proxy!.ClassJob, 100)!.MedicineItem;
+
+    private bool NeedsCure(SimCharacter target) => NpcHealingPolicy.NeedsCure(target.Health, target.MaxHealth,
+        casting.Values.Any(c => c.Target == target && NpcHealingPolicy.BasicCure(c.Input.Action)));
 
     private bool TryInput(FruPartyProfile.Input input, float now)
     {
@@ -1363,7 +1398,8 @@ internal sealed partial class FruPartyCombat : CombatParty100
             if (input.Target == (int)EdenActor.Light || targets.All(t => t.BNpcBaseId != (uint)EdenActor.Veil))
             {
                 assignedLight = FruIceSequence.LightForSeat(input.Seat, targets);
-                if (assignedLight != null && input.Seat is PartyRole.RegenHealer or PartyRole.ShieldHealer or PartyRole.PhysRangedDps &&
+                if (assignedLight != null && !FruIceSequence.OwnLight(input.Seat, assignedLight) &&
+                    input.Seat is PartyRole.RegenHealer or PartyRole.ShieldHealer or PartyRole.PhysRangedDps or PartyRole.CasterDps &&
                     Metadata(member, input.Action) is { CanTargetHostile: true, EffectiveRange: >= 15 } reach)
                     assignedLight = targets.Where(light => light.BNpcBaseId == (uint)EdenActor.Light &&
                         Vector3.Distance(member.Position, light.Position) <= reach.EffectiveRange + member.HitboxRadius + light.HitboxRadius)
@@ -1826,6 +1862,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         if (target == null || target.IsAlive() == action.Resurrection || (target != npc && Vector3.Distance(npc.Position, target.Position) >
             row.EffectiveRange + npc.HitboxRadius + target.HitboxRadius) || !transport.TryBind(target, out var token)) return false;
+        if (NpcHealingPolicy.BasicCure(action.ActionId) && !NeedsCure(target)) return false;
         if (model.JobRotationProfile == CombatReaperActionPolicy.Level100 && target is SimEnemy chosenEnemy &&
             action.Kind == "weaponskill" && input.Target > 0 && token != null &&
             CombatReaperActionPolicy.MarkWeaponskill(model, action.ActionId, token,
@@ -1923,12 +1960,9 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (action.Resurrection)
         {
             if (RaiseBusy() || action.CastSeconds > 0 && !PartyHealerRaise.Stationary(actor, now, action.CastSeconds)) return false;
-            if (target is SimPlayer or SimNetworkPuppet)
-            {
-                if (actor.ClassJob is 24 or 28 && action.CastSeconds > 0 && model.Actions(PartyHealerRaise.Swiftcast).Any(a => a.Ready)) return false;
-                raise = PartyHealerRaise.Prepare(world, transport, actor, target, model, action);
-                if (raise == null) return false;
-            }
+            if (actor.ClassJob is 24 or 28 && action.CastSeconds > 0 && model.Actions(PartyHealerRaise.Swiftcast).Any(a => a.Ready)) return false;
+            raise = PartyHealerRaise.Prepare(world, transport, actor, target, model, action);
+            if (raise == null) return false;
         }
         // A displayed NPC can still be interpolating for a packet after its route has completed.
         if (action.CastSeconds > 0 &&

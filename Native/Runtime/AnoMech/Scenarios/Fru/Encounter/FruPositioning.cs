@@ -69,17 +69,34 @@ internal sealed class FruPositioning(SimWorld world)
         new(.87f, 0, 1.64f), new(.24f, 0, -3.79f), new(.02f, 0, 4.78f), new(.14f, 0, 11.04f)
     ];
 
-    private bool OpeningReaper(PartyRole role) => role == PartyRole.MeleeDpsB && world.Party.Get(role) is SimPartyNpc { ClassJob: 39, AiEnabled: true };
-
     private bool OpeningPainter(PartyRole role) => role == PartyRole.CasterDps &&
         world.Party.Get(role) is (SimPlayer or SimPartyNpc { SimulatedWalk.AssignToOwner: true }) and { Proxy: { ClassJob: 42, Level: 100 } };
 
     internal void PrepareFatebreaker(float pullAt) => Move(role =>
-        OpeningReaper(role) ? new Vector3(.05f, 0, 11.23f) :
-        OpeningPainter(role) ? new Vector3(8.14f, 0, 3.96f) : FatebreakerOpeningPositions[(int)role], arriveBy: pullAt);
+        OpeningPainter(role) ? new Vector3(8.14f, 0, 3.96f) : FatebreakerOpeningPositions[(int)role],
+        role => world.Party.Get(role) is { } member && !MeleeApproach.CloseRange(member), arriveBy: pullAt);
 
-    internal void ApproachFatebreaker() => Move(role => OpeningPainter(role) ? new Vector3(6.43f, 0, -5.87f) : FatebreakerOpeningPositions[(int)role],
-        included: role => OpeningReaper(role) || OpeningPainter(role));
+    internal void ApproachFatebreaker() => Move(_ => new Vector3(6.43f, 0, -5.87f), included: OpeningPainter);
+
+    // Either tank can acquire the first swings. Keep both in the north lane
+    // until Cyclonic or Mirror Image gives them separate mechanic assignments.
+    internal static Vector3 TankLane(PartyRole role, float depth) =>
+        new(role == PartyRole.MainTank ? .5f : -.5f, 0, -depth);
+
+    internal static void StageOpening(SimWorld world, SimEnemy boss, EdenPhase phase)
+    {
+        foreach (var (role, member) in world.Party.FilledSlots())
+        {
+            if (!MeleeApproach.CloseRange(member) || MechanicOwnsMovement(member)) continue;
+            if (phase is EdenPhase.Fatebreaker or EdenPhase.Usurper)
+            {
+                var reach = MathF.Min(4.25f, boss.HitboxRadius + member.HitboxRadius + 2.2f);
+                var offset = role.IsTank() ? TankLane(role, reach) : new Vector3((int)role % 2 == 0 ? -1 : 1, 0, reach);
+                MeleeApproach.Stage(world, member, boss.Position + offset);
+            }
+            else MeleeApproach.Recover(world, member, boss);
+        }
+    }
 
     internal void HoldDiamondDustFacing(Vector3 gaze, float elapsed)
     {
@@ -117,61 +134,60 @@ internal sealed class FruPositioning(SimWorld world)
             alternate = null;
         }
         foreach (var (_, member) in world.Party.FilledSlots())
-        {
-            if (member is not (SimPartyNpc { NavigationEnabled: true } or SimPlayer) || !world.Party.IsBotDriven(member) ||
-                !member.IsAlive() || MechanicOwnsMovement(member) ||
-                HasActiveRoute(member) ||
-                world.Party.IsUsingLimitBreak(member) || member.PlannedDepartureAt > world.Events.Elapsed ||
-                member.Proxy is not { Exists: true } actor || CombatJobCatalog.Find(actor.ClassJob)?.Role != "melee" ||
-                CombatAttackTarget.InRange(member, boss, 3f) || world.Party.CastRemainingForNavigation(member) > 0) continue;
-            var target = boss;
-            if (alternate != null)
-            {
-                if (CombatAttackTarget.InRange(member, alternate, 3f)) continue;
-                if (Vector3.Distance(member.Position, alternate.Position) - alternate.HitboxRadius <
-                    Vector3.Distance(member.Position, boss.Position) - boss.HitboxRadius) target = alternate;
-            }
-            var offset = member.Position - target.Position;
-            offset.Y = 0;
-            if (offset.LengthSquared() < .01f) continue;
-            var reach = target.HitboxRadius + member.HitboxRadius + 2.25f;
-            member.MovePreciselyTo(target.Position + Vector3.Normalize(offset) * reach, AiManager.RunSpeed);
-        }
+            if (!MechanicOwnsMovement(member)) MeleeApproach.Recover(world, member, boss, alternate);
     }
 
     internal void EngagePandora() => Move(role => PandoraOpeningPositions[(int)role], arriveBy: world.Events.Elapsed + 3.8f);
 
-    // The recorded roster baits E/N/W/S and SE/SW/NW/NE. Each tank or melee shares
-    // a gap with a ranged seat. On spread they use two radii more than six yalms apart.
-    private static readonly int[] CyclonicClock = [2, 0, 6, 4, 3, 5, 7, 1];
-    private static readonly float[] CyclonicGap = [1.5f, 7.5f, 5.5f, 3.5f, 3.5f, 5.5f, 7.5f, 1.5f];
+    // MMW/Moogle Part 1, 04:30 and 11:00. Both casters use the same eight clock spots.
+    private static readonly int[] CyclonicClock = [0, 2, 6, 4, 5, 3, 7, 1];
+    private static float CyclonicGap(PartyRole role) =>
+        (CyclonicClock[(int)role] + (role.IsDps() ? .5f : -.5f) + 8) % 8;
+
+    private static bool CyclonicInner(PartyRole role) =>
+        role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
+
+    internal static string CyclonicInstruction(PartyRole role, bool pairs, bool image, bool onDps)
+    {
+        int clock = CyclonicClock[(int)role];
+        var partner = FruConstants.SeatName(Enum.GetValues<PartyRole>().Single(other =>
+            other != role && CyclonicGap(other) == CyclonicGap(role)));
+        var turn = role.IsDps() ? "顺" : "逆";
+        string start = $"先在{(image ? "分身" : "首领")}{FruConstants.OctantName(clock)}侧引扇，锁定后{turn}时针挪半格。后两轮各顺时针转半格。";
+        if (!pairs) return start + $"雷属性八人分散，和 {partner} 错开内外，你走{(CyclonicInner(role) ? "内" : "外")}圈。";
+        return start + (role.IsDps() == onDps ? $"你有分摊圈，和 {partner} 进同一空隙。" : $"{partner} 有分摊圈，去同一空隙帮忙分摊。");
+    }
+
+    internal void RegroupForImage(float deadline) =>
+        Move(role => Clock(CyclonicClock[(int)role], CyclonicInner(role) ? 6 : 7.5f), arriveBy: deadline);
 
     internal void Cyclonic(bool pairs, int wave, float? arriveBy = null, bool image = false, bool retry = false)
     {
         Move(role =>
         {
-            bool close = role.IsTank() || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
-            // The image is untargetable. On spread, each healer takes the inner lane of
-            // their melee pair so both twenty-yalm heals can reach the opposite outer lane.
-            if (image && !pairs) close = role.IsTank() || role is PartyRole.RegenHealer or PartyRole.ShieldHealer;
-            float radius = pairs ? 6.75f : close ? 6 : 13.5f;
-            float octant = wave == 0 ? CyclonicClock[(int)role] : CyclonicGap[(int)role] + (wave - 1) * .5f;
+            float radius = pairs ? 6.75f : CyclonicInner(role) ? 6 : 13.5f;
+            float octant = wave == 0 ? CyclonicClock[(int)role] : CyclonicGap(role) + (wave - 1) * .5f;
             return Clock(octant, radius);
         }, arriveBy: arriveBy, retry: retry);
     }
 
     // First Powder Mark, 6MaK1w4hXbt3cZvQ/6. The first two waypoints are the
     // positions approaching Utopian Sky and at the eight-target Concitation release.
-    // The last uses both Burn Mark targets and the last sampled positions of the other six.
     private static readonly Vector3[] AfterCyclonic = [
         new(-.07f, 0, -5.96f), new(-.04f, 0, -3.18f), new(-3.28f, 0, .57f), new(.02f, 0, 6.10f),
         new(-2.64f, 0, 3.14f), new(-1.41f, 0, 2.37f), new(-3.73f, 0, -2.51f), new(5.11f, 0, -.05f) ];
     private static readonly Vector3[] Concitation = [
         new(7.45f, 0, -8.46f), new(1.24f, 0, -13.34f), new(-2.02f, 0, 1.08f), new(-.07f, 0, 3.01f),
-        new(8.21f, 0, 8.23f), new(-9.47f, 0, 9.94f), new(-3.70f, 0, -3.47f), new(10.31f, 0, -.01f) ];
-    private static readonly Vector3[] BurnMark = [
-        new(12.05f, 0, -13.41f), new(1.03f, 0, -18.23f), new(-13.64f, 0, 2.94f), new(.32f, 0, 15.39f),
-        new(11.96f, 0, 12.10f), new(-11.09f, 0, 11.59f), new(-12.05f, 0, -11.57f), new(10.60f, 0, 0) ];
+        new(-9.47f, 0, 9.94f), new(8.21f, 0, 8.23f), new(-3.70f, 0, -3.47f), new(10.31f, 0, -.01f) ];
+    // ST exchanges clock spots with D4. A small inward adjustment towards the other
+    // tank keeps the two tanks nearest each other but outside the 10y explosions.
+    private static readonly int[] FogClock = [0, 1, 6, 4, 5, 3, 7, 2];
+    private static Vector3 FogSpot(PartyRole role) => role switch
+    {
+        PartyRole.MainTank => new(1.03f, 0, -18.23f),
+        PartyRole.OffTank => new(12.05f, 0, -13.41f),
+        _ => Clock(FogClock[(int)role], 18)
+    };
 
     // Nearest position samples to the +85.363 Passage of Arms party application in 6MaK/6.
     private static readonly Vector3[] AfterBound = [
@@ -193,7 +209,20 @@ internal sealed class FruPositioning(SimWorld world)
             actors.At(delay, () => Move(_ => spot, role => role == seat, deadline));
         }
     }
-    internal void BaitFirstBurn(float deadline) => Move(role => BurnMark[(int)role], arriveBy: deadline);
+    internal void BaitFirstBurn(float deadline)
+    {
+        world.Teaching.Explain(0, 3.3f, "乐园绝技 · 雾龙", "ST 与 D4 临时换位，双坦引导爆印。", role =>
+            $"去{FruConstants.OctantName(FogClock[(int)role])}场边观察分身。" +
+            (role.IsTank() ? "双坦互为最近，保持十米以上间隔。" : "远离双坦，避免引到爆印。"));
+        Move(FogSpot, arriveBy: deadline);
+    }
+
+    internal void ShowFogAxes(int safeAxis)
+    {
+        world.Teaching.Explain(0, 1.9f, "乐园绝技 · 找安全轴", "有举剑分身的一轴向内走，安全轴留在场边。", role =>
+            FogClock[(int)role] % 4 == safeAxis ? "你和对侧都安全，留在场边。" : "你或对侧有举剑分身，向内移动到标点。");
+        Move(role => Clock(FogClock[(int)role], 10), role => FogClock[(int)role] % 4 != safeAxis);
+    }
 
     // After the second Burn Mark, 6MaK/6 at +152 s. Mirror across X for the opposite tower side.
     private static readonly Vector3[] AfterTowers = [
@@ -221,29 +250,36 @@ internal sealed class FruPositioning(SimWorld world)
         }, arriveBy: world.Events.Elapsed + 5f);
     }
 
+    internal static int FogExit(int safeAxis, PartyRole role)
+    {
+        // MT takes A, 1, D or 4 (N through SW counterclockwise). ST takes the opposite.
+        int mt = safeAxis == 0 ? 0 : safeAxis + 4;
+        return FirstLightParty(role) ? mt : (mt + 4) % 8;
+    }
+
     internal void Utopian(int safeAxis, bool stacks)
     {
-        world.Teaching.Explain(0, 6f, "乐园绝技", "四四分摊或组内分散。", _ => stacks ? "去安全轴，与本组四人集合。" : "沿安全轴到自己的分散点。");
+        world.Teaching.Explain(0, 6f, "乐园绝技", "四四分摊或组内分散。", role =>
+        {
+            var side = FruConstants.OctantName(FogExit(safeAxis, role));
+            string position = role switch
+            {
+                PartyRole.MainTank or PartyRole.OffTank => "贴外沿",
+                PartyRole.RegenHealer or PartyRole.ShieldHealer => "站内侧",
+                PartyRole.MeleeDpsA or PartyRole.MeleeDpsB => "偏顺时针",
+                _ => "偏逆时针"
+            };
+            return $"你在{(FirstLightParty(role) ? "MT" : "ST")}组，走{side}侧安全轴。" +
+                (stacks ? "火属性四人分摊，和本组集合。" : $"雷属性八人分散，你{position}。");
+        });
         Move(role =>
         {
             int index = (int)role;
             int within = index / 2;
-            float octant = safeAxis + (index % 2) * 4;
+            float octant = FogExit(safeAxis, role);
             if (stacks) return Clock(octant, 15);
-            float offset = within switch { 2 => -.4f, 3 => .4f, _ => 0 };
-            return Clock(octant + offset, within == 0 ? 13 : 19);
-        });
-    }
-
-    internal void Bound(SimCharacter[] marks, int safeSide, float x, float z)
-    {
-        if (marks.Length != 2) return;
-        var rest = world.Party.AllMembers().Where(p => !marks.Contains(p)).ToList();
-        Move(role =>
-        {
-            var member = world.Party.Get(role)!;
-            int group = ReferenceEquals(member, marks[0]) ? 0 : ReferenceEquals(member, marks[1]) ? 1 : rest.IndexOf(member) % 2;
-            return new(safeSide * x, 0, group == 0 ? -z : z);
+            float offset = within switch { 2 => .4f, 3 => -.4f, _ => 0 };
+            return Clock(octant + offset, within == 1 ? 13 : 19);
         });
     }
 
@@ -252,9 +288,11 @@ internal sealed class FruPositioning(SimWorld world)
         [PartyRole.RegenHealer, PartyRole.ShieldHealer, PartyRole.MainTank, PartyRole.OffTank,
          PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps];
 
+    internal static bool FirstLightParty(PartyRole role) =>
+        role is PartyRole.MainTank or PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps;
+
     internal static Vector3 AkhMornLightParty(PartyRole role) =>
-        role is PartyRole.MainTank or PartyRole.RegenHealer or PartyRole.MeleeDpsA or PartyRole.PhysRangedDps
-            ? new(-4.6f, 0, 0) : new(4.6f, 0, 0);
+        FirstLightParty(role) ? new(-4.6f, 0, 0) : new(4.6f, 0, 0);
 
     private static Vector3 FallColumn(PartyRole role)
     {
@@ -298,10 +336,10 @@ internal sealed class FruPositioning(SimWorld world)
             world.Teaching.Explain(0, 14f, "堕罪之囚 · 双竖排", "同侧第一根判定后，持线人交换内外。", role =>
             {
                 int half = Half(role);
-                string duty = Mark(role) is >= 0 and var mark ? $"第 {mark + 1} 根，先站{(mark < 2 ? "内" : "外")}侧" :
-                    $"无线，面对场中站{(Helper(role) % 2 == 0 ? "左" : "右")}边";
-                string Bait(int i) => fire[i] ? "火集合" : "雷分开";
-                return $"{(half == 0 ? "北" : "南")}组，{duty}。{Bait(half)}，换位后{Bait(half + 2)}。";
+                string duty = Mark(role) is >= 0 and var mark ? $"你持第 {mark + 1} 根线，单数北、双数南，先站{(mark < 2 ? "内" : "外")}侧" :
+                    $"没连线的先数西列再数东列，各列从北往南。前两人去北、后两人去南。你排第 {Helper(role) + 1}，面向场中站{(Helper(role) % 2 == 0 ? "左" : "右")}边";
+                string Bait(int i) => fire[i] ? "火线集合" : "雷线分开";
+                return $"{duty}。去{(half == 0 ? "北" : "南")}组，{Bait(half)}，持线人换内外后{Bait(half + 2)}。";
             });
         Move(role =>
         {

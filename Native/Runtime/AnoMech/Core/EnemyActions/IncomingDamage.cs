@@ -17,6 +17,8 @@ public interface IDutyNumbers
     bool OwnsHealingStatusExpiry => false;
     bool TracksLethalDamageForLimitBreak => false;
     uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) => null;
+    // Duty penalties on an admitted job hit, before its effect and HP delta are published.
+    uint PartyDamageDivisor(SimCharacter source, SimEnemy target, uint actionId) => 1;
     bool ResolvesProtectionAtImpact(uint actionId) => false;
     // Null when the action has no number.
     IncomingHit? Hit(EnemyAction action, SimCharacter caster);
@@ -78,6 +80,18 @@ public static class IncomingDamage
     internal static bool HasSelfImmunity(SimCharacter target) => Invulnerable.Any(id => target.FindStatus(id, target.GameObjectId) != null);
     internal static bool HasSelfFloor(SimCharacter target) => Undying.Any(id => target.FindStatus(id, target.GameObjectId) != null);
     internal static bool GivesHpFloor(ushort statusId) => Undying.Contains(statusId);
+
+    // A planning estimate. Never roll combat RNG, spend a shield or assume a later cooldown.
+    internal static float UpperEstimate(SimCharacter target, SimEnemy caster, IncomingHit hit, DamageKind kind,
+        float seconds, IDutyNumbers numbers)
+    {
+        var active = target.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId).ToArray();
+        if (active.Any(id => Invulnerable.Contains(id) || GivesHpFloor(id)) ||
+            target.ResurrectionProtection is { IsActive: true } protection && protection.RemainingTime > seconds) return 0;
+        var debuffs = caster.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId);
+        var amount = hit.TankDirect && DamageCheck.IsTank(target) ? hit.Tank : hit.LostFor(target) / MathF.Max(.05f, hit.RetailThrough);
+        return MathF.Round(Through(target, active.Concat(debuffs), amount * numbers.HpScale(target) * (1 + Variance), kind, false, numbers));
+    }
 
     // HP the hit takes from `target`, varied. `enemyDebuffs`: the statuses on the enemy side that
     // count against it (IDutyNumbers.EnemyDebuffs).

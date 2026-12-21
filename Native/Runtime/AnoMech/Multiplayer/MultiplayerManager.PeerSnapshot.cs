@@ -65,17 +65,19 @@ public sealed partial class MultiplayerManager
         var player = Plugin.Game.World.Party.Player;
         if (player == null) return;
         var combat = currentRoomRun is IRoomCombatScenario && peerRunStarted;
+        var preparing = !peerRunStarted && Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters, peerRunParams);
         var pose = new SelfPoseMessage(MyPeerId, player.Position.X, player.Position.Y, player.Position.Z, player.Rotation,
-            ownVelocity.X, ownVelocity.Z, Natives.PlayerInput.IsJumping, combat || liveSeatAi ? Session.PullId : default,
+            ownVelocity.X, ownVelocity.Z, Natives.PlayerInput.IsJumping, combat || liveSeatAi || preparing ? Session.PullId : default,
             combat ? (peerNatives?.LocalOwnsCombat == true ? 0u : LocalSwingTarget(player)) : 0)
         {
+            Preparing = preparing,
             SteeringManually = manualSteering > 0, SeatRevision = ownSeatRevision,
-            Life = localSeatReserved ? player.LifeRevision : 0,
+            Life = localSeatReserved || preparing ? player.LifeRevision : 0,
         };
         if (pose == lastSelfPose && NowMs - lastSelfPoseMs < PoseRefreshMs) return;
         lastSelfPose = pose;
         lastSelfPoseMs = NowMs;
-        pendingSelfPoseSend = Send(combat && PeerOwnsLocalCombat ? pose with { Frame = ++sentPoseFrame } : pose);
+        pendingSelfPoseSend = Send(preparing || combat && PeerOwnsLocalCombat ? pose with { Frame = ++sentPoseFrame } : pose);
     }
 
     public void ReportAppliedEnemyStatus(IReadOnlyList<SimEnemy> enemies, ushort statusId, float duration, ushort param)
@@ -110,6 +112,23 @@ public sealed partial class MultiplayerManager
             return;
         }
         if (!NetGuard.TryPosition(msg.X, msg.Y, msg.Z, out var pose)) return;
+        // Before Start the local job model is deliberately inactive. A manual
+        // seat may still walk, but must not start swinging or override an AI seat.
+        if (msg.Preparing)
+        {
+            if (!running || hostScenarioStarted || msg.Pull == Guid.Empty || msg.Pull != Session.PullId ||
+                Plugin.Game.Opening is not { Ready: true } opening || !ReferenceEquals(opening.Parameters, hostRunParams) ||
+                DelegatedSeat(msg.PeerId) || msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) ||
+                msg.Frame <= receivedPoseFrames.GetValueOrDefault(msg.PeerId) ||
+                Plugin.Game.World.Party.Get(role) is not { } member || !member.IsAlive() || member.LifeRevision != msg.Life ||
+                member.IsForcedMoving || member.MovementLocked || member.ActorControl.Confused || Plugin.Game.Paused) return;
+            receivedPoseFrames[msg.PeerId] = msg.Frame;
+            if (member is SimNetworkPuppet remote)
+                remote.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping);
+            else if (member is SimPartyNpc manual && IsManualRoomSeat(manual))
+                manual.SetPosition(new Placement(pose, NetGuard.Rotation(msg.Rotation)));
+            return;
+        }
         if (OwnerCombat(msg.PeerId))
         {
             if (!running || !hostScenarioStarted || msg.Pull != Session.PullId ||
@@ -336,12 +355,20 @@ public sealed partial class MultiplayerManager
 
     private void OnGamePacketsReceived(GamePacketsMessage msg)
     {
-        if (IsHost || !running || replay is null || msg.Pull != Guid.Empty && msg.Pull != Session.PullId) return;
+        if (IsHost || !running || replay is null || !MatchesPull(msg.Pull)) return;
+        if (msg.Packets is { Count: > NetGuard.MaxPacketsPerMessage } ||
+            !peerEnteredInstance && earlyPackets.Count + (msg.Packets?.Count ?? 0) > NetGuard.MaxQueuedMessages)
+        {
+            const string reason = "入场或技能数据超出同步上限，请房主重新带队入场。";
+            AbortStart(reason);
+            OnEndReceived(new EndMessage(ReturnedToInn: true, reason, Session.PullId));
+            return;
+        }
         replay.ObserveHostTime(msg.HostTime);
         var packets = NetGuard.Cap(msg.Packets, NetGuard.MaxPacketsPerMessage);
         if (!peerEnteredInstance)
         {
-            if (earlyPackets.Count + packets.Count <= NetGuard.MaxQueuedMessages) earlyPackets.AddRange(packets);
+            earlyPackets.AddRange(packets);
             return;
         }
         if (!Plugin.Game.World.Map.IsInInstance) return;
@@ -529,19 +556,26 @@ public sealed partial class MultiplayerManager
     {
         if (!PeerInRun) return;
         if (!NetGuard.TryPosition(msg.X, msg.Y, msg.Z, out var destination)) return;
-        OwnMember(msg.Role, "Carry")?.CarryTo(destination);
+        if (OwnMember(msg.Role, "Carry") is not { } member) return;
+        if (msg.EdenRewindPull == Guid.Empty)
+            member.CarryTo(destination);
+        else if (peerRunStarted && msg.EdenRewindPull == Session.PullId && Plugin.Game.ActiveScenario?.Phase.Zone == Scenarios.Fru.FruZone.Instance)
+            member.RewindTo(destination, Scenarios.Fru.FruConstants.TimelineId.Rewind);
     }
+
+    private bool AcceptPracticeMove(Guid pull) => PeerInRun &&
+        (pull == Guid.Empty || (peerRunStarted && pull == Session.PullId));
 
     private void OnPushReceived(PushMessage msg)
     {
-        if (!PeerInRun) return;
+        if (!AcceptPracticeMove(msg.PracticePull)) return;
         if (OwnMember(msg.Role, "Push") is not { } member) return;
         var heading = NetGuard.Rotation(msg.Heading);
         var distance = NetGuard.Clamp(msg.Distance, 0f, 200f);
         if (msg.DurationSeconds > 0f)
-            member.Push(heading, distance, NetGuard.Clamp(msg.DurationSeconds, 0.01f, 60f));
+            member.Push(heading, distance, NetGuard.Clamp(msg.DurationSeconds, 0.01f, 60f), msg.PracticePull != Guid.Empty);
         else if (msg.Speed > 0f)
-            member.Push(heading, distance, distance / NetGuard.Clamp(msg.Speed, 0.01f, 500f));
+            member.Push(heading, distance, distance / NetGuard.Clamp(msg.Speed, 0.01f, 500f), msg.PracticePull != Guid.Empty);
     }
 
     private void OnFollowReceived(FollowMessage msg)
@@ -570,9 +604,9 @@ public sealed partial class MultiplayerManager
     // leaves to the server.
     private void OnKnockbackReceived(KnockbackMessage msg)
     {
-        if (!PeerInRun) return;
+        if (!AcceptPracticeMove(msg.PracticePull)) return;
         if (!NetGuard.TryPosition(msg.SourceX, msg.SourceY, msg.SourceZ, out var source)) return;
-        OwnMember(msg.Role, "Knockback")?.Knockback(source, msg.Row);
+        OwnMember(msg.Role, "Knockback")?.Knockback(source, msg.Row, msg.PracticePull != Guid.Empty);
     }
 
     private void OnEndReceived(EndMessage msg)

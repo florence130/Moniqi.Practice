@@ -19,6 +19,8 @@ public static class CombatBunshinSettlement
     private sealed record Rules(string GameVersion, Dictionary<string, string> Profiles, double CalculationDelaySeconds,
         int NinkiOnConfirmedHit, CombatBunshinAction[] Actions);
     private static readonly Rules rules = Load();
+    internal static IReadOnlyDictionary<uint, CombatBunshinAction> Shadows { get; } =
+        rules.Actions.ToDictionary(action => action.PetAction);
     public static double CalculationDelaySeconds => rules.CalculationDelaySeconds;
     public static CombatBunshinAction? Action(string key) => rules.Actions.SingleOrDefault(a => a.Key == key);
 

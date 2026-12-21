@@ -91,7 +91,6 @@ public sealed partial class OwnedWorldCombatTransport
             return null;
         }
         var caster = Get(plan.Source);
-        var position = caster.Actor.Position;
         var job = caster.Proxy.ClassJob switch
         {
             24 => "白魔法师", 28 => "学者", 27 => "召唤师", 33 => "占星术士", 40 => "贤者", 35 => "赤魔法师", _ => "队友"
@@ -101,7 +100,7 @@ public sealed partial class OwnedWorldCombatTransport
         {
             if (CorpseCurrent(plan, delivered: true))
             {
-                var receipt = FinishResurrection(plan, globalSequence, position);
+                var receipt = FinishResurrection(plan, globalSequence);
                 var actor = Get(plan.Target).Actor;
                 Plugin.Log?.Information($"[Resurrection] Revived at={receipt.WorldTime:F3} hp={receipt.Health}/{receipt.MaxHealth} mp={receipt.Mana}/{receipt.MaxMana} penalty={receipt.WeaknessStatusId} protected={actor.ResurrectionActionLocked} movementLocked={actor.MovementLocked}");
             }

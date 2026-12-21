@@ -31,6 +31,7 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     private AiManager ai = null!;
     private SimWorld world = null!;
     private bool interludeGathered;
+    private float nextApproach;
     private float[] handoffs = [];
 
     private static readonly PartyRole[] All = Enum.GetValues<PartyRole>();
@@ -42,6 +43,7 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         this.world = world;
         ai = new AiManager(world);
         interludeGathered = false;
+        nextApproach = 0;
         handoffs = [.. PassAt];
         if (state.Vows.CarriedPassAt is { } due)
         {
@@ -56,6 +58,16 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
 
     public void Tick(DragonsongP6State state, SimWorld world, float delta)
     {
+        if (SourceMeleeUptime && world.Events.Elapsed >= nextApproach && DragonsongFight.Of(world)?.LogTime(world) is { } now &&
+            (now < Tethers1At || now > AkhAfah1At + .3f && now < Wings1CastAt ||
+             now > AkhAfah2At + .3f && now < Wings2CastAt || now > handoffs[3] + .5f && now < HraesvelgrFallsAt))
+        {
+            nextApproach = world.Events.Elapsed + .2f;
+            foreach (var member in world.Party.ActiveMembers())
+                if (MeleeApproach.CloseRange(member) && !member.NeedsCastTravel &&
+                    DragonsongPartyCombat.Target(world, member) is { } dragon)
+                    MeleeApproach.Recover(world, member, dragon);
+        }
         if (interludeGathered || offset < 107f || DragonsongFight.Of(world)?.Progression is not { Defeated: true }) return;
         interludeGathered = true;
         ai.Move(0, () => ByRole(role => new Vector3(((int)role - 3.5f) * 1.2f, 0, 9f)));

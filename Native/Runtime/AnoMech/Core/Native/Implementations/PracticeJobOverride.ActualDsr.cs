@@ -40,15 +40,21 @@ internal sealed unsafe partial class PracticeJobOverride
             player->EntityId!=capture.EntityId||ui->PlayerState.ContentId!=capture.ContentId||ui->PlayerState.EntityId!=capture.EntityId||
             player->ClassJob!=value.Practice.JobId||ui->PlayerState.CurrentClassJobId!=value.Practice.JobId||gauge->ClassJobId!=value.Practice.JobId||
             ui->PlayerState.CurrentLevel!=capture.Current.Level||!TryIndex(value.Practice.JobId,ui->PlayerState.ClassJobLevels.Length,out var index)||
-            ui->PlayerState.ClassJobLevels[index]!=capture.Current.Level||!NoAttributeConsumables(player)||
+            ui->PlayerState.ClassJobLevels[index]!=capture.Current.Level||
             capture.EquipmentIdentity.Length!=64||CombatEquipmentReader.ReadIdentity()!=capture.EquipmentIdentity)
             throw new InvalidOperationException("Actual captured job, equipment, recorded level or consumable state changed before activation.");
         if(PendingInputRejection(player->CastInfo.IsCasting,manager->ActionQueued,manager->AnimationLock,
             manager->CastActionId!=0&&manager->CastTimeTotal>manager->CastTimeElapsed,manager->AreaTargetingActionId!=0,
             manager->LastUsedActionSequence,manager->LastHandledActionSequence) is{} pending)throw new InvalidOperationException(pending);
+        var inn = ZoneControl.Current.EntryConsumables;
         foreach(var status in player->StatusManager.Status)
-            if(status.StatusId!=0&&!CombatAttributeReader.NonCombatStatus(status.StatusId,status.Param))
-                throw new InvalidOperationException($"Resolve active status {status.StatusId} (parameter={status.Param}) before selecting actual DSR attributes.");
+        {
+            if(status.StatusId==0 || CombatAttributeReader.NonCombatStatus(status.StatusId,status.Param)) continue;
+            if (status.StatusId is 48 or 49 &&
+                inn?.Matches(player->EntityId, status.StatusId, status.Param, status.SourceObject.ObjectId) == true &&
+                capture.ObservedStatuses?.Any(s => s.Id == status.StatusId && s.Parameter == status.Param) == true) continue;
+            throw new InvalidOperationException($"Resolve active status {status.StatusId} (parameter={status.Param}) before selecting actual DSR attributes.");
+        }
         if(PacketDispatcherPointers.HandleActorGaugePacket==null||PacketDispatcherPointers.HandlePlayerStatsPacket==null||
             PacketDispatcherPointers.HandleUpdateClassInfoPacket==null||PacketDispatcherPointers.HandleStatusEffectListDoublePacket==null||PacketDispatcherPointers.HandleUpdateRecastTimesPacket==null)
             throw new InvalidOperationException("Actual DSR projection/restoration packet entries are unavailable.");
@@ -70,7 +76,7 @@ internal sealed unsafe partial class PracticeJobOverride
             var levelPacket=original.ClassInfo;levelPacket.SyncedLevel=(ushort)(capture.Current.Level>90?90:0);
             PacketDispatcherPointers.HandleUpdateClassInfoPacket(0,&levelPacket);
             PacketDispatcherPointers.HandlePlayerStatsPacket(0,&stats);
-            SendCharacter(player,checked((byte)selectedJob),90,value.Practice.MaxHealth,value.Practice.MaxHealth,10000,10000);
+            SendCharacter(player,checked((byte)selectedJob),90,value.Practice.MaxHealth,value.Practice.MaxHealth,10000,10000,inn);
             var gaugePacket=new ActorGaugePacket{ClassJobId=checked((byte)selectedJob)};
             PacketDispatcherPointers.HandleActorGaugePacket(gauge,&gaugePacket);RecastTimes.ClearAll();
             if(!ui->PlayerState.ClassJobLevels.SequenceEqual(saved.Levels)||!ui->PlayerState.ClassJobExperience.SequenceEqual(saved.Experience))
@@ -84,12 +90,6 @@ internal sealed unsafe partial class PracticeJobOverride
             throw new InvalidOperationException(lastRejection+"; original ready state restored.",error);
         }
     }
-    private static bool NoAttributeConsumables(BattleChara* player)
-    {
-        foreach(var status in player->StatusManager.Status)if(status.StatusId is 48 or 49)return false;
-        return true;
-    }
-
     internal string? ValidatePracticeConsumables(SimPlayer? owner, uint entity, ReadOnlySpan<Status> statuses, float frameSeconds)
     {
         var previous = lastDsrMedicine;

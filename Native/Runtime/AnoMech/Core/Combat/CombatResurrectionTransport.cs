@@ -1,7 +1,10 @@
 #nullable enable
 using System;using System.Collections.Generic;using System.Linq;using System.Text.Json;using FFXIVClientStructs.FFXIV.Client.Game.Character;using AnoMech.Core.Native.Interfaces;using AnoMech.Core.SimObjects;
 namespace AnoMech.Core.Combat;
-public sealed record CombatResurrectionPlan(Guid ExecutionId,CombatActorToken Source,CombatActorToken Target,uint ActionId,long DeathRevision,uint Health,uint Mana,uint MaxHealth,uint MaxMana,ushort WeaknessStatusId,string Profile);
+public sealed record CombatResurrectionPlan(Guid ExecutionId,CombatActorToken Source,CombatActorToken Target,uint ActionId,long DeathRevision,uint Health,uint Mana,uint MaxHealth,uint MaxMana,ushort WeaknessStatusId,string Profile)
+{
+ internal System.Numerics.Vector3 ReleasePosition { get; init; }
+}
 public sealed record CombatConfirmedResurrection(Guid ExecutionId,CombatActorToken Source,CombatActorToken Target,uint ActionId,uint GlobalSequence,long DeathRevision,long LifeRevision,uint Health,uint Mana,uint MaxHealth,uint MaxMana,ushort WeaknessStatusId,double WorldTime,string Profile);
 public interface ICombatResurrectionTransport
 {
@@ -34,7 +37,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatResurrectionTranspo
  {if(!TryRead(plan.Source,out var source,out _)||source is not{Hostile:false}||(!delivered&&!source.Alive)||!TryRead(plan.Target,out var target,out _)||target is not{Alive:false,Health:0,Hostile:false,PartyMember:true}||target.MaxHealth!=plan.MaxHealth)return false;var b=Get(plan.Target);return b.Actor is (SimPartyNpc or SimPlayer or SimNetworkPuppet)&&!b.Actor.ResurrectionPending&&b.Actor.Dead&&b.Actor.LifeRevision==plan.DeathRevision&&b.Proxy.Mana==0&&b.Proxy.MaxMana==plan.MaxMana&&b.Proxy is ICombatLifeReadback read&&read.TryReadCombatLife(out var life)&&life.Mode==(byte)CharacterModes.Dead&&life.Health==0&&b.Proxy is ICombatStatusReadback statuses&&statuses.ReadCombatStatuses() is{Count:0}&&!b.Actor.ActiveStatuses.Any()&&Census(plan.Target,null,out _,true);}
  public CombatResurrectionPlan? PrepareResurrection(CombatActorToken source,CombatActorToken target,CombatResurrectionRule rule,out string reason)
   =>PrepareResurrection(source,target,rule,Guid.NewGuid(),out reason);
- internal CombatResurrectionPlan? PrepareResurrection(CombatActorToken source,CombatActorToken target,CombatResurrectionRule rule,Guid execution,out string reason)
+ internal System.Numerics.Vector3 RaisePosition(CombatActorToken source) => Get(source).Actor.Position;
+ internal CombatResurrectionPlan? PrepareResurrection(CombatActorToken source,CombatActorToken target,CombatResurrectionRule rule,Guid execution,out string reason,System.Numerics.Vector3? releasedAt=null)
  {
   reason="Resurrection requires the selected dead party member without a pending offer.";
   if(execution==Guid.Empty||resurrectionPlans.ContainsKey(execution)||resurrectionReceipts.ContainsKey(execution))return null;
@@ -48,7 +52,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatResurrectionTranspo
   var casterJob=CombatJobCatalog.Find(Get(source).Proxy.ClassJob)?.Key;
   if(casterJob==null||CombatResurrectionRules.Embedded.Find(casterJob,rule.ActionId,Get(source).Proxy.Level)!=rule){reason="Resurrection source action/job/level does not match its reviewed rule.";return null;}
   var penalty=b.Actor.LastDeathStatuses.Any(s=>s==d.WeaknessStatus||s==d.BrinkStatus)?d.BrinkStatus:d.WeaknessStatus;
-  var plan=new CombatResurrectionPlan(execution,source,target,rule.ActionId,b.Actor.LifeRevision,Math.Max(1,(uint)((ulong)b.Proxy.MaxHealth*(uint)d.HealthPercent/100)),(uint)((ulong)b.Proxy.MaxMana*(uint)d.ManaPercent/100),b.Proxy.MaxHealth,b.Proxy.MaxMana,penalty,d.Profile);
+  var plan=new CombatResurrectionPlan(execution,source,target,rule.ActionId,b.Actor.LifeRevision,Math.Max(1,(uint)((ulong)b.Proxy.MaxHealth*(uint)d.HealthPercent/100)),(uint)((ulong)b.Proxy.MaxMana*(uint)d.ManaPercent/100),b.Proxy.MaxHealth,b.Proxy.MaxMana,penalty,d.Profile)
+   {ReleasePosition=releasedAt??RaisePosition(source)};
   if(resurrectionPlans.Values.Any(p=>p.Target==target&&p.DeathRevision==plan.DeathRevision)){reason="This exact corpse already has a pending application.";return null;}
   resurrectionPlans.Add(plan.ExecutionId,plan);reason="Owned party member ready for a resurrection offer.";return plan;
  }
@@ -57,9 +62,9 @@ public sealed partial class OwnedWorldCombatTransport:ICombatResurrectionTranspo
   if(ForwardRoomResurrection!=null)throw new InvalidOperationException("Only the host can confirm a shared revival.");
   if(globalSequence==0||!resurrectionPlans.Remove(plan.ExecutionId,out var stored)||!ReferenceEquals(plan,stored)||!CorpseCurrent(plan))throw new InvalidOperationException("Resurrection confirmation lost its exact corpse/revision/maximum; no mutation or replay");
   if(Get(plan.Target).Actor is not SimPartyNpc)throw new InvalidOperationException("Player resurrection requires explicit acceptance");
-  return FinishResurrection(plan,globalSequence,null);
+  return FinishResurrection(plan,globalSequence);
  }
- private CombatConfirmedResurrection FinishResurrection(CombatResurrectionPlan plan,uint globalSequence,System.Numerics.Vector3? location)
+ private CombatConfirmedResurrection FinishResurrection(CombatResurrectionPlan plan,uint globalSequence)
  {
   var b=Get(plan.Target);var native=(ICombatEffectOwnership)b.Proxy;var lease=new CombatEffectLeaseIdentity(worldId,generation(),plan.Target.InstanceId,plan.ExecutionId,plan.Target.EntityId,plan.Target.GameObjectId,"source-resurrection-reference");
   if(!native.AcquireEffectOwnership(lease,globalSequence,out var reason))throw new InvalidOperationException(reason);
@@ -67,10 +72,9 @@ public sealed partial class OwnedWorldCombatTransport:ICombatResurrectionTranspo
   owned.ActionObserver=action=>{try{ValidateResurrection(plan.Target,owned);ObserveResurrectedAction(plan.Target,action);}catch(Exception error){MarkResurrectionUncertain(plan.Target,error.Message);throw;}};b.Actor.ActionBegan+=owned.ActionObserver;
   try{
    if(!native.BeginEffectMutation(lease,out reason))throw new InvalidOperationException(reason);
-   var remote=b.Actor is SimNetworkPuppet||Plugin.Multiplayer?.RemoteCombatSeat(b.Actor)==true;
-   if(location.HasValue && !remote)b.Actor.SetPosition(location.Value);
    b.Actor.AcceptOwnedResurrection(plan.DeathRevision,plan.Health,plan.Mana);owned.LifeRevision=b.Actor.LifeRevision;
-   if(location.HasValue && remote)b.Actor.TeleportTo(new(location.Value,b.Actor.Rotation));
+   // SetPos on a corpse can be discarded. Place the live actor through its motion owner.
+   b.Actor.TeleportTo(new(plan.ReleasePosition,b.Actor.Rotation));
    var d=CombatResurrectionRules.Embedded.Data;var provider=Get(plan.Source).Actor.GameObjectId;
    owned.Penalty=b.Actor.AddStatus(plan.WeaknessStatusId,d.WeaknessSeconds,1,true,provider,broadcastAddEvent:false)??throw new InvalidOperationException("Resurrection penalty status could not attach");
    owned.Immunity=b.Actor.AddStatus(d.TranscendentStatus,d.TranscendentSeconds,1,true,provider,broadcastAddEvent:false)??throw new InvalidOperationException("Resurrection immunity status could not attach");

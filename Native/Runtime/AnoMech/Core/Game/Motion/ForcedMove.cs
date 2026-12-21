@@ -9,6 +9,10 @@ namespace AnoMech.Core.Game.Motion;
 // shows it: each CharacterMotion picks the delivery retail uses for its kind of character.
 internal abstract record ForcedMove
 {
+    // Retain the originating mechanic's decision when a room forwards the move
+    // to its owner. Protection can differ between the host and that owner.
+    internal bool KeepInPractice { get; init; }
+
     // Away from `From`, by a Knockback sheet row an ActionEffect carried. The client applies it to
     // its own player itself, except for a row the server sends as the push packet.
     public sealed record Knockback(Vector3 From, KnockbackRow Row) : ForcedMove;
@@ -20,7 +24,10 @@ internal abstract record ForcedMove
     public sealed record Push(float Heading, float Distance, float DurationSeconds) : ForcedMove;
 
     // ...or away from a point.
-    public sealed record PushAway(Vector3 From, float Distance, float DurationSeconds) : ForcedMove;
+    public sealed record PushAway(Vector3 From, float Distance, float DurationSeconds) : ForcedMove
+    {
+        internal Push Along(float heading) => new(heading, Distance, DurationSeconds) { KeepInPractice = KeepInPractice };
+    }
 
     // The server carry (ActorControl 0xF1), UMAD P1's arrows.
     public sealed record Carry(Vector3 To, ushort? Timeline = null) : ForcedMove;

@@ -85,8 +85,11 @@ public sealed class CombatResurrectionBridgeTests
   Assert.That(Decide(true)?.ActionId,Is.EqualTo(raiseId));
   Assert.That(healer.Press(Key(job),"raise",[local!],true,true,[local!]),Is.True);
   Assert.That(healer.CompleteInput("raise"),Is.True);
+  caster.SetPosition(new Vector3(4,0,0));
   Step(1.5);
   Assert.That(player.ResurrectionPending,Is.True,healer.ResurrectionReason);
+  Assert.That(AnoMech.Scenarios.PartyHealerRaise.Candidates(game.World), Is.EqualTo(new[] { corpse }),
+   "A pending human invitation must not prevent the party from rescuing a different NPC.");
   Assert.That(player.Dead,Is.True);
   Assert.That(raises,Is.Empty);
   caster.SetPosition(new Vector3(8,0,0));
@@ -96,6 +99,18 @@ public sealed class CombatResurrectionBridgeTests
   Assert.That(player.Position.X,Is.EqualTo(1).Within(.01));
   Assert.That(player.ResurrectionActionLocked,Is.True);
   Assert.That(player.MovementLocked,Is.False);
+ }
+
+ [Test]
+ public void RaisedMemberIgnoresOrdinaryVulnerabilityButNotAnExecution()
+ {
+  Raise();
+  var spec=VulnSpec.None.VulnerableTo(43) with {MatchAnySource=true};
+  string? Cause(Severity severity)=>DamageCheck.LethalCause(corpse,spec,severity,DamageKind.Magic,game.World.Party);
+  Assert.That(Cause(Severity.Normal),Is.Null);
+  Assert.That(Cause(Severity.Lethal),Is.Not.Null);
+  Step(5.1);
+  Assert.That(Cause(Severity.Normal),Is.Not.Null);
  }
 
  private int LocalRises()=>fake.Timeline.Rows.Count(row=>row["kind"]=="ac_self"&&row["id"]=="0x197"&&row["p"]=="0x4D");
