@@ -1,14 +1,14 @@
 [
   {
     "InternalName": "tataruhelper",
-    "DalamudApiLevel": 15,
-    "LoadRequiredState": 0,
-    "AssemblyVersion": "1.0.5.0",
-    "ApplicableVersion": "any",
-    "LoadSync": false,
-    "AcceptsFeedback": false,
     "CanUnloadAsync": false,
+    "AcceptsFeedback": false,
+    "DalamudApiLevel": 15,
     "LoadPriority": 0,
+    "ApplicableVersion": "any",
+    "LoadRequiredState": 0,
+    "AssemblyVersion": "1.0.5.1",
+    "LoadSync": false,
     "Name": "塔塔露帮手",
     "Author": "塔塔露帮手",
     "RepoUrl": "https://github.com/florence130/Moniqi.Practice",
@@ -20,12 +20,12 @@
       "simulator"
     ],
     "roomBuilds": {
-      "version": "1.0.5.0",
-      "blue": "1C657105EDF0A91511AB609788DC76F3AADB21B01EFC6090521020D69DDE8C12",
-      "soil": "AA36976570D9746966D37BE18EC15FAD070CC925D9EEC00910FB5858162CE811"
+      "version": "1.0.5.1",
+      "blue": "0B50E2693B952B3B6392C174E25F9E8810EE5FDDA7AB0075E26997DD08ED4BEB",
+      "soil": "BB3C6BE43EDFFF6C170981BF6743EFB922B2DBE7CFDAE358E7594CBC3373AAEE"
     },
     "MinimumDalamudVersion": "15.0.3.5",
-    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.0/tataruhelper-soil.zip",
-    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.0/tataruhelper-soil.zip"
+    "DownloadLinkInstall": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.1/tataruhelper-soil.zip",
+    "DownloadLinkUpdate": "https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.1/tataruhelper-soil.zip"
   }
 ]
