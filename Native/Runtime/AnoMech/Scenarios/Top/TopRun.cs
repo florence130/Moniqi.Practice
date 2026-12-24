@@ -7,7 +7,6 @@ using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
-using AnoMech.Core.Map;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Top.P1;
 using AnoMech.Scenarios.Top.P2PartySynergy;
@@ -220,7 +219,7 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
     bool ICombatEncounter90.HoldsPosition(SimCharacter source) =>
         moveParty && (Monitors is { Elapsed: < TopMonitors.FireAt } ||
             Twins is { Elapsed: < TopP2Twins.FirewallActiveAt } ||
-            Twins?.Limitless is { PassageStarted: true, MemoryResolved: false } ||
+            Twins is { Elapsed: >= TopP2Twins.LimitlessAt + 5.3f, Limitless.MemoryResolved: false } ||
             HelloWorld is { Elapsed: >= TopHelloWorldState.Application and < TopHelloWorldState.Application + 97 }) && Member(source) != null &&
         currentWorld?.Party.IsBotDriven(source) == true;
 
@@ -314,7 +313,7 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
         }
         if (checkpoint is TopCheckpoint.HelloWorld or TopCheckpoint.Monitors or TopCheckpoint.P4)
         {
-            BeginPhase(world, Phase, false);
+            BeginPhase(world, Phase);
             phaseEvents!.Run(() =>
             {
                 TopIntermission.ApplyFloorEffects(world);
@@ -421,7 +420,11 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
         Twins?.Tick();
         Intermission?.Tick();
         HelloWorld?.Tick();
-        if (currentWorld != null && currentWorld.Events.Elapsed >= PullAt) TickGauge(currentWorld);
+        if (currentWorld != null && currentWorld.Events.Elapsed >= PullAt)
+        {
+            TickGauge(currentWorld);
+            UpdateOffense(currentWorld);
+        }
     }
 
     public void OnDamageApplied(DamageApplied damage)
@@ -456,42 +459,54 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
         if (Phase != TopZone.P1 || route == null || enemy != Boss) return;
         RetireFirstPhase(world, displayFloor: true);
         BeginTwins(world, transition: true);
-        // Keep the confirmed final HP visible before the twins spawn. The encounter has
-        // already changed, and a target at its floor cannot accept another action.
-        phaseEvents!.Run(() => world.Events.Add(.9f, RetireBeetleDisplay));
     }
 
-    private void BeginPhase(SimWorld world, IPhase phase, bool transition)
+    private void BeginPhase(SimWorld world, IPhase phase)
     {
+        ResetOffense();
         Phase = phase;
         nextTargetAt = null;
         world.SetDamageContext(phase.Name);
-        if (transition)
-        {
-            world.Map.CancelPendingDirectorUpdates();
-            world.Map.SetPhaseWeather(phase.Weather, false);
-            world.Map.SetEffectSnapshot(InstanceSession.ArenaMapEffects(phase), false);
-            phase.Run(world);
-            if (phase.Bgm != 0 && !Plugin.Config.SuppressBgm) world.PlayPhaseBgm(phase.Bgm);
-        }
         phaseEvents = world.Events.CreateScope();
     }
 
     private void BeginTwins(SimWorld world, bool transition)
     {
-        BeginPhase(world, TopZone.P2, transition);
+        BeginPhase(world, TopZone.P2);
         Twins = new(world, openingHealth is > 0, moveParty, departure =>
         {
             phaseEvents!.Dispose();
             Twins = null;
             BeginIntermission(world, departure);
         });
-        phaseEvents!.Run(Twins.Schedule);
+        phaseEvents!.Run(() =>
+        {
+            if (transition && departingBeetle is { } beetle)
+            {
+                // Keep the confirmed floor visible, then let the 80-frame
+                // m0110 exit finish independently of the twins' target window.
+                beetle.SetTarget(null);
+                world.Events.Add(.09f, () => beetle.PlayActionTimeline(TimelineId.BeetleExit));
+                world.Events.Add(.9f, () =>
+                {
+                    beetle.SetTargetable(false);
+                    beetle.SetEnemyListMode(EnemyListMode.Never);
+                });
+                world.Events.Add(1.16f, () =>
+                {
+                    world.Map.SetPhaseWeather(TopZone.P2.Weather, false);
+                    world.Map.AddEffect(0x00020001, 0x0A);
+                    if (!Plugin.Config.SuppressBgm) world.PlayPhaseBgm(BgmId.TopP2);
+                });
+                world.Events.Add(2.85f, RetireBeetleDisplay);
+            }
+            Twins.Schedule(transition);
+        });
     }
 
     private void BeginIntermission(SimWorld world, TopTwinDeparture departure)
     {
-        BeginPhase(world, checkpoint == TopCheckpoint.Intermission ? TopZone.Intermission : TopZone.P3, transition: false);
+        BeginPhase(world, checkpoint == TopCheckpoint.Intermission ? TopZone.Intermission : TopZone.P3);
         nextTargetAt = world.Events.Elapsed + TopIntermission.ReturnAt;
         Intermission = new(world, departure);
         phaseEvents!.Run(() =>
@@ -576,11 +591,16 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
         Monitors = null;
         // Keep the live floor through the transition. A snapshot would skip
         // the observed opening animation on slot 0x14.
-        BeginPhase(world, TopZone.P4, transition: false);
+        BeginPhase(world, TopZone.P4);
         nextTargetAt = world.Events.Elapsed + TopP4.RebootAt;
         phaseEvents!.Run(() =>
         {
-            boss.Cast(ActionId.FinalCollapse);
+            boss.SetTarget(null);
+            world.Events.Add(.09f, () =>
+            {
+                boss.Cast(new EnemyAction(ActionId.FinalCollapse) { Cast = new() { ListSelf = true } }, boss);
+                boss.SetModelState(0x04);
+            });
             world.Events.Add(2, () =>
             {
                 world.Map.SetPhaseWeather(TopZone.P4.Weather, false);
@@ -615,7 +635,7 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
         P4?.Retire();
         P4 = null;
         // The Blue Screen exit owns the continuous arena and music cues.
-        BeginPhase(world, TopZone.P5, transition: false);
+        BeginPhase(world, TopZone.P5);
         if (transition) nextTargetAt = world.Events.Elapsed + TopP5.Transition;
         Boss = TopP5.Spawn(world, openingHealth is > 0, transition, P5Practice);
         if (Boss == null)
@@ -635,7 +655,7 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
         P5?.Retire();
         P5 = null;
         // The linked scene owns the live floor, weather and music until combat resumes.
-        BeginPhase(world, TopZone.P6, transition: false);
+        BeginPhase(world, TopZone.P6);
         Boss = scene == null ? TopP6.Spawn(world, openingHealth is > 0) : scene.Boss;
         if (Boss == null || scene is { BossReady: false })
         {
@@ -683,6 +703,7 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
 
     public void OnRunEnd(SimWorld world)
     {
+        ResetOffense();
         phaseEvents?.Dispose();
         RetireBeetleDisplay();
         if (Phase == TopZone.P1 && Boss != null) RetireFirstPhase(world);

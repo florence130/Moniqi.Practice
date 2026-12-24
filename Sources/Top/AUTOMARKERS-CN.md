@@ -26,6 +26,14 @@ On 2026-12-19 JST the project owner selected **fixed monitors** for the automate
 | 莫灵喵, Sigma spread | After the six targets appear, read clockwise from NNE facing M. The signs are Attack4, Attack3, Attack2, Attack1, Bind1, Bind2, Bind3 and Circle. Circle denotes the fourth bind position. The same assignment determines the knockback and the towers. |
 | 莫灵喵, Sigma after towers and both Omega passes | Bind1 is Distant and Bind2 is Near. Ignore1–2 bait hands, monitors or tethers respectively. Attack3 then Attack4 take the Near jumps. Distant goes to Attack1 then Attack2 in Sigma and Attack2 then Attack1 in both Omega passes. The actual distance decides jump order. The assignments change at 43.9 s in Sigma and 28 and 47 s in Omega. |
 
+### P5 movement timing
+
+2026-12-24 JST · Both formation presets use the following segment clocks in progression and the corresponding duty openings. The original standalone exercises retain their own timing. Signs, tether thresholds, attack geometry and manual control are unchanged.
+
+- **Delta** · After Swivel Cannon reveals its side, the first local pair starts moving at 43.85 s and waits about 12–13 yalms apart. The crossing member takes the last step at 48.35 s, after the monitor and Pile Pitch stacks expire. The second pair closes at 61 s after the world jumps. [DEPRECATED] The first pair used to wait until 50 s to start crossing.
+- **Sigma** · The rotation cue appears at 47.88 s. The lane call and movement start at 48.2 s. Hold the lane through the first rotating shot at 58.59 s. The legs adjustment starts at 58.8 s and aims to finish by 60.5 s. Each member leaves for the 67 s Hello World positions according to travel distance. [DEPRECATED] Forcing a simultaneous departure at 62 s put short routes into the final shots.
+- **Omega** · The first safe spot is assigned at 18.5 s with a 22.8 s arrival deadline. A cast may finish within the available travel budget. The second move starts after the first attack, at 24.7 s in numerical play or 24 s in the mechanics simulation. The two transfer assignments still follow the monitor and Blaster cues.
+
 2026-12-23 JST · [Position and transfer tests](../../Native/Runtime/tests/AnoMech.Tests/Scenarios/Top/P5/TopMlmTests.cs) check the actual closest and farthest recipients. The Delta snapshot preserves an automated holder's facing. The two Omega transfers use precise arrival positions to keep Attack4 from taking the first Near jump.
 
 These assignments use `SimParty.TryMarkUnassigned` and `ClearOwnedMarks`. An existing manual icon or occupied seat takes precedence. The assignment owner clears only its remaining icons at resolution or teardown. An icon cannot transfer a world status or force a jump.

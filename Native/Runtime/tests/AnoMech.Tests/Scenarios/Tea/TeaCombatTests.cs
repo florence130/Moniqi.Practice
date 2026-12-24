@@ -241,9 +241,15 @@ public sealed class TeaCombatTests
         var failures = new Dictionary<string, string>();
         var readings = new List<string>();
         var coverage = new HashSet<PartyRole>();
+        var healerDots = new HashSet<uint>();
         for (var tick = 0; tick < 6900 && session.Deaths.Count == 0 && session.Game.Status == SessionStatus.Running; tick++)
         {
             session.Frames(1);
+            if (run.Elapsed is >= 198 and < 224 && run.Justice is { Targetable: true } justice && tick % 4 == 0)
+                foreach (var hit in session.Runtime.Results)
+                    if (hit.ActionId is 16532 or 16540 && hit.TargetEntityId == justice.EntityId &&
+                        hit.HealthAfter < hit.HealthBefore && run.LastState?.Objects.CruiseChaser is { Targetable: true })
+                        healerDots.Add(hit.ActionId);
             if (run.JudgmentAt is { } snap && run.Elapsed - snap is >= 15.35f and < 15.4f)
             {
                 readings.Add("Judgment snapshot " + string.Join("; ", world.Party.ActiveMembers().Select(m =>
@@ -265,6 +271,8 @@ public sealed class TeaCombatTests
         var summary = $"P3 t={run.Elapsed:F2} judgment={run.JudgmentAt:F2} LB3={coverage.Count} completed={run.CanComplete} status={session.Game.Status}\n" +
             string.Join(" ", session.Runtime.RotationTrace.GroupBy(r => r.Job).Select(g => $"{g.Key} GCD={g.Count(r => r.Gcd)}"));
         TestContext.Out.WriteLine(summary);
+        if (group == "default")
+            Assert.That(healerDots, Is.EquivalentTo(new uint[] { 16532, 16540 }), "Both healers should dot Justice while Chaser is still active.");
         var trace = session.Trace() + "\n" + summary + "\n" + string.Join("\n", failures.Values) + "\n" + string.Join("\n", readings) + "\n" +
             string.Join("\n", session.Log.Lines.Where(s => !s.Contains("[Combat]") && !s.Contains("VERB") &&
                 (s.Contains("Tank") || s.Contains("failed") || s.Contains("declined") || s.Contains("WARN"))).TakeLast(36));

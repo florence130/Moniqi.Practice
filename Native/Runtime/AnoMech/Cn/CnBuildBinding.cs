@@ -6,18 +6,19 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace AnoMech.Cn;
 
 internal static class CnBuildBinding
 {
     internal static string VerifiedFramework { get; private set; } = "";
-    internal enum Mismatch { Game, Framework, Structs, Plugin }
+    internal enum Mismatch { Game, Framework, Structs, Plugin, Dependency, Version }
     private static readonly object MismatchKey = new();
     internal static Mismatch? FailureOf(Exception error) => error.Data[MismatchKey] as Mismatch?;
-    private static InvalidOperationException Rejected(Mismatch component, string message)
+    private static InvalidOperationException Rejected(Mismatch component, string message, Exception? cause = null)
     {
-        var error = new InvalidOperationException(message);
+        var error = new InvalidOperationException(message, cause);
         error.Data[MismatchKey] = component;
         return error;
     }
@@ -91,20 +92,59 @@ internal static class CnBuildBinding
         catch (InvalidOperationException ex) when (FailureOf(ex) is Mismatch.Framework or Mismatch.Structs)
         {
             channel = PluginChannel;
-            ValidatePatch(channel, gameHash, structsHash, hostHash, framework, structs);
             ValidatePluginTarget(channel, version);
+            ValidatePatch(channel, gameHash, structsHash, hostHash, framework, structs);
             return channel;
         }
         ValidatePluginTarget(channel, version);
         var build = CnClientRelease.Current;
-        if (hostHash != (channel == "soil" ? build.Soil!.DalamudSha256 : build.DalamudSha256))
-        {
-            var legacy = build.SoilBuilds.FirstOrDefault(b => b.DalamudSha256 == hostHash);
-            if (legacy?.LuminaSha256 is { } expected && CnFrameworkPatch.Digest(Path.Combine(root, "Lumina.dll")) != expected)
-                throw Rejected(Mismatch.Framework, "橙月数据组件与已核对的发行包不一致，请从橙月登录入口修复。");
+        var soil = build.SoilBuilds.FirstOrDefault(b => b.DalamudSha256 == hostHash);
+        var list = soil?.HashListSha256 ?? (hostHash == build.DalamudSha256 ? build.HashListSha256 :
+            build.PreviousBlue?.FirstOrDefault(b => b.DalamudSha256 == hostHash)?.HashListSha256);
+        if (!ReviewedDependencies(root, list, soil?.LuminaSha256))
             CheckReferences(typeof(CnBuildBinding).Assembly);
-        }
         return channel;
+    }
+
+    // These exact sets are exercised with the publisher's loader before inclusion.
+    // Avoid resolving every optional member during plugin initialization on those hosts.
+    internal static bool ReviewedDependencies(string root, string? list, string? lumina)
+    {
+        try
+        {
+            if (lumina != null && CnFrameworkPatch.Digest(Path.Combine(root, "Lumina.dll")) != lumina)
+                throw Rejected(Mismatch.Dependency, "橙月数据组件与已核对的发行包不一致，请从橙月登录入口修复。");
+            if (list == null) return false;
+            byte[] bytes;
+            try
+            {
+                using var file = File.OpenRead(Path.Combine(root, "hashes.json"));
+                if (file.Length > 1048576) return false;
+                bytes = new byte[file.Length];
+                file.ReadExactly(bytes);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Only the shortcut is unavailable. Resolve the actual host interfaces instead.
+                return false;
+            }
+            if (Convert.ToHexString(SHA256.HashData(bytes)) != list) return false;
+            // Blue ships UTF-16 with a BOM, Soil ships UTF-8. Parse the bytes we hashed.
+            using var reader = new StreamReader(new MemoryStream(bytes));
+            using var manifest = JsonDocument.Parse(reader.ReadToEnd());
+            foreach (var name in new[] { "Lumina.dll", "Lumina.Excel.dll", "Dalamud.Bindings.ImGui.dll", "InteropGenerator.Runtime.dll" })
+            {
+                if (!manifest.RootElement.TryGetProperty(name, out var digest)) return false;
+                using var input = File.OpenRead(Path.Combine(root, name));
+                if (!string.Equals(Convert.ToHexString(MD5.HashData(input)), digest.GetString(), StringComparison.OrdinalIgnoreCase))
+                    throw Rejected(Mismatch.Dependency, $"卫月组件 {name} 与官方清单不符。请从对应登录入口修复。");
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw Rejected(Mismatch.Dependency, "卫月依赖文件缺失或无法读取。请从对应登录入口修复。", ex);
+        }
     }
 
     internal static void ValidatePatch(string channel, string gameHash, string structsHash, string hostHash,
@@ -147,7 +187,7 @@ internal static class CnBuildBinding
         catch (Exception ex) when (ex is MissingMemberException or TypeLoadException or BadImageFormatException
             or IOException or ArgumentException or NotSupportedException)
         {
-            throw Rejected(Mismatch.Plugin, "卫月更新后无法解析练习插件依赖的接口。请在帮手中检查适配更新。");
+            throw Rejected(Mismatch.Dependency, "卫月依赖文件缺失或接口不兼容。请从对应登录入口修复，仍失败时请检查帮手更新。", ex);
         }
     }
 
@@ -157,7 +197,7 @@ internal static class CnBuildBinding
         if (channel == PluginChannel && reference.Version?.Major == host?.Major && CnFrameworkPatch.AcceptsDalamud(host)) return;
         var name = channel == "soil" ? "橙月" : "蓝月";
         if (channel == PluginChannel)
-            throw Rejected(Mismatch.Plugin, $"{name}卫月 {host} 超出支持范围。当前插件支持 API {reference.Version?.Major}，最低版本 {CnClientRelease.Current.MinimumDalamudVersion}。请检查卫月或帮手更新。");
+            throw Rejected(Mismatch.Version, $"{name}卫月 {host} 超出支持范围。当前插件支持 API {reference.Version?.Major}，最低版本 {CnClientRelease.Current.MinimumDalamudVersion}。请检查卫月或帮手更新。");
         throw Rejected(Mismatch.Plugin, $"当前插件与{name}卫月不配套。请从帮手选择「{name}登录」重新安装对应插件。");
     }
 }

@@ -2400,7 +2400,7 @@ namespace Moniqi.Desktop
                 EnvironmentInstaller.MakeShortcut(profile, desktop, true, channel);
                 if (installer.ConsoleUpdatedPendingRestart)
                 {
-                    InstallStatus.Text = "塔塔露帮手与练习组件已升级至最新版，正在自动重启…";
+                    InstallStatus.Text = "控制台已更新，正在自动重启。重启后将继续核对练习组件…";
                     var updatedExe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MoniqiConsole.exe");
                     if (File.Exists(updatedExe))
                     {

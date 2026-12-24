@@ -52,8 +52,8 @@ public sealed partial class ClientCombatRuntime
     // P2-P7: also the party's fixed cooldown plan for the player's seat (DragonsongFight.PartyPlan).
     private bool HoldPlayerPlannedResource(CombatJobModelAction action)
         => LocalEncounter90?.NextBurstIn != null && playerModel != null && CombatRaidBurstPlanner.ReserveForReturn(action, playerModel) ||
-            action.Key == "ENERGY_DRAIN" && playerModelActor != null && playerModel != null &&
-            ReserveEncounterFlow(playerModelActor, playerModel) ||
+            playerModelJob == 28 && playerModelActor != null && playerModel != null && LocalEncounter90 != null &&
+            HoldScholarFlow(playerModelActor, playerModel, action) ||
             LocalEncounter90 != null && playerModel?.BossModWindow is { DowntimeIn: <= 15 } &&
             ShortLivedDot(action, playerModelActor?.IsMoving == true) ||
             playerModelActor != null && Fight.Of(game.World)?.PartyPlanHolds(game.World, playerModelActor, (byte)playerModelJob, action, playerModel!) == true ||

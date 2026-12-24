@@ -81,7 +81,8 @@ public sealed partial class ClientCombatRuntime
                 autoEnabled = available.Count > 0;
             }
             else if (autoEnabled) targetId = Core.Native.Interfaces.Natives.PlayerInput.AutoAttackTargetId;
-            if (!available.Any(enemy => enemy.GameObjectId.Id == targetId))
+            if (PlayerAiEnabled && encounter.HoldsOffense(actor) ||
+                !available.Any(enemy => enemy.GameObjectId.Id == targetId))
             {
                 autoEnabled = false;
                 targetId = 0;

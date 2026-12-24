@@ -1,5 +1,7 @@
 # Confirmed damage observation events
 
+2026-12-24 JST · Protected practice evaluates a tank's own active immunity or HP floor when an incoming action explicitly allows it to cover vulnerability. A covered hit displays zero damage and creates no HP transaction. [DEPRECATED] The protected branch used to report a mechanic death even for a covered second Solar Ray. Missing or foreign protection still fails the check. See the [Solar Ray regression](../../Native/Runtime/tests/AnoMech.Tests/Scenarios/Top/P5/TopSolarRayProtectionTests.cs).
+
 `SimCharacter.ApplyDamage` now publishes `DamageApplied` through the existing `SimEvents` queue only after an owned target's synchronous HP write and immediate readback match. This is not proof of a later EffectResult acknowledgement. No event is emitted for protected damage, zero damage, missing/unowned actors, stale source identity or mismatched readback.
 
 Each event freezes action ID, optional execution ID, nullable source identity, target identity, HP before/after, actual delta, active target status IDs and damage context. The status collection is read-only. Legacy calls without source remain explicitly unknown; they do not invent self-source. Single-target and incoming-batch combat services pass the real source/execution through the existing transport. No second numerical resolver is introduced.

@@ -1,5 +1,9 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using AnoMech.Cn;
 using NUnit.Framework;
 
@@ -22,7 +26,11 @@ public sealed class CnBuildBindingTests
             Is.EqualTo(CnBuildBinding.Mismatch.Framework));
         Assert.That(Failure(() => CnBuildBinding.Validate("ffxiv_dx11.exe", Build.ExecutableSha256, bad, Build.DalamudSha256)),
             Is.EqualTo(CnBuildBinding.Mismatch.Structs));
-        Assert.That(Failure(() => CnBuildBinding.ValidatePluginTarget("blue", null)), Is.EqualTo(CnBuildBinding.Mismatch.Plugin));
+        var channel = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "FFXIVClientStructs")
+            .Version?.ToString() == Build.Soil!.FfcsVersion ? "soil" : "blue";
+        Assert.That(Failure(() => CnBuildBinding.ValidatePluginTarget(channel, null)), Is.EqualTo(CnBuildBinding.Mismatch.Version));
+        Assert.That(Failure(() => CnBuildBinding.ValidatePluginTarget(channel == "blue" ? "soil" : "blue", null)),
+            Is.EqualTo(CnBuildBinding.Mismatch.Plugin));
         Assert.That(CnBuildBinding.FailureOf(new InvalidOperationException("Other failure")), Is.Null);
     }
 
@@ -46,6 +54,7 @@ public sealed class CnBuildBindingTests
     {
         var builds = Build.SoilBuilds.ToArray();
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-01"));
+        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-02").And.Contain("26-12-24-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-18-02").And.Contain("26-12-21-01"));
         foreach (var previous in Build.PreviousSoil ?? [])
             Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
@@ -65,6 +74,39 @@ public sealed class CnBuildBindingTests
                 Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
                     Build.ExecutableSha256, other.FfcsSha256, build.DalamudSha256, host, structs));
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ReviewedHostsUseExactDependencyListsAndDistinguishMissingFiles(bool blue)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var names = new[] { "Lumina.dll", "Lumina.Excel.dll", "Dalamud.Bindings.ImGui.dll", "InteropGenerator.Runtime.dll" };
+            var files = names.ToDictionary(name => name, name => Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(name))));
+            foreach (var name in names) File.WriteAllText(Path.Combine(root.FullName, name), name);
+            var list = Path.Combine(root.FullName, "hashes.json");
+            File.WriteAllText(list, JsonSerializer.Serialize(files), blue ? Encoding.Unicode : new UTF8Encoding(false));
+            var digest = CnFrameworkPatch.Digest(list);
+            Assert.That(CnBuildBinding.ReviewedDependencies(root.FullName, digest, null), Is.True);
+            Assert.That(CnBuildBinding.ReviewedDependencies(root.FullName, new string('0', 64), null), Is.False);
+            using (File.Open(list, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.That(CnBuildBinding.ReviewedDependencies(root.FullName, digest, null), Is.False);
+            var interop = Path.Combine(root.FullName, names[^1]);
+            File.Delete(interop);
+            var error = Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ReviewedDependencies(root.FullName, digest, null));
+            Assert.That(CnBuildBinding.FailureOf(error!), Is.EqualTo(CnBuildBinding.Mismatch.Dependency));
+            Assert.That(error!.GetBaseException(), Is.TypeOf<FileNotFoundException>());
+            File.WriteAllText(interop, "damaged");
+            error = Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ReviewedDependencies(root.FullName, digest, null));
+            Assert.That(CnBuildBinding.FailureOf(error!), Is.EqualTo(CnBuildBinding.Mismatch.Dependency));
+            File.Delete(list);
+            Assert.That(CnBuildBinding.ReviewedDependencies(root.FullName, digest, null), Is.False);
+            error = Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ReviewedDependencies(root.FullName, digest, new string('0', 64)));
+            Assert.That(CnBuildBinding.FailureOf(error!), Is.EqualTo(CnBuildBinding.Mismatch.Dependency));
+        }
+        finally { root.Delete(true); }
     }
 
     [TestCase(false)]

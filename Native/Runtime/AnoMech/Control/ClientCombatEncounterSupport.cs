@@ -13,6 +13,7 @@ namespace AnoMech.Control;
 public sealed partial class ClientCombatRuntime
 {
     private readonly Dictionary<(SimCharacter Source, uint Action), (CombatJobModelBridge Model, string Sequence, float At)> releasedHeals = [];
+    private readonly Dictionary<(SimCharacter Source, SimCharacter Patient), float> scholarRecoveryAt = [];
 
     private void ObserveReleasedHeal(SimCharacter source, uint action, CombatJobModelBridge model, string sequence)
     {
@@ -22,13 +23,14 @@ public sealed partial class ClientCombatRuntime
         releasedHeals[(source, action)] = (model, sequence, game.World.Events.Elapsed);
     }
 
-    private bool HasReleasedHeal(SimCharacter recipient, uint? action = null)
+    private bool HasReleasedHeal(SimCharacter recipient, uint? action = null, bool directOnly = false)
     {
         if (releasedHeals.Count == 0 || transport == null || !transport.TryBind(recipient, out var target)) return false;
         foreach (var (key, release) in releasedHeals)
         {
             // One short overlap between release and application. Never credit predicted HP or shields.
             if ((action == null || key.Action == action) && game.World.Events.Elapsed - release.At is >= 0 and < 1.25f && key.Source.IsAlive() &&
+                (!directOnly || key.Action == 140 || key.Source.Proxy is { } caster && PartyRecovery.Direct(caster.ClassJob).Contains(key.Action)) &&
                 release.Model.AwaitingFriendlyApplication(release.Sequence, target!)) return true;
         }
         return false;
@@ -36,6 +38,15 @@ public sealed partial class ClientCombatRuntime
 
     private bool HoldEncounterLustrate(SimCharacter source, CombatJobModelBridge model, float deadline) =>
         deadline > 1.5f && ReserveEncounterFlow(source, model);
+
+    private bool HoldScholarFlow(SimCharacter source, CombatJobModelBridge model, CombatJobModelAction action)
+    {
+        // Spend Dissipation's stacks before refilling. The normal reserve still applies
+        // once the refill is on cooldown, including during the rest of Dissipation.
+        if (action.Key == "AETHERFLOW") return model.Resource("DISSIPATION") > 0 && model.Resource("AETHERFLOW") > 0;
+        return action.Key == "ENERGY_DRAIN" && ReserveEncounterFlow(source, model) &&
+            !(model.Resource("DISSIPATION") > 0 && model.SecondsToNextCharge("cd_AETHERFLOW") <= 0);
+    }
 
     private CombatJobModelAction? HealerThinAir(CombatJobModelBridge model)
     {
@@ -86,6 +97,36 @@ public sealed partial class ClientCombatRuntime
         return false;
     }
 
+    private bool RoutineHealCovered(SimCharacter healer, SimCharacter patient, ICombatEncounter90 encounter)
+    {
+        if (DirectHealArriving(patient, encounter)) return true;
+        var effective = patient.Health + (long)patient.ConfirmedShieldHp;
+        if (effective <= .45m * patient.MaxHealth) return false;
+        if (HasPendingHeal(healer, patient)) return true;
+        if (effective < .55m * patient.MaxHealth || encounter.AssignedHit(patient) is { In: <= 5 } ||
+            encounter.PreferredTarget(healer) == null) return false;
+        var now = game.World.Events.Elapsed;
+        return encounterFairies.Values.Any(fairy => fairy.ExpectedStackHealth(patient, now + 1.1f) >= .70m * patient.MaxHealth) ||
+            patient.ActiveStatusSnapshot.Any(s => s.StatusId is 150 or 158 && s.RemainingTime > 3);
+    }
+
+    private bool DirectHealArriving(SimCharacter patient, ICombatEncounter90 encounter) =>
+        HasReleasedHeal(patient, 140) ||
+        encounter.AssignedHit(patient) is not { In: <= 3 } && HasReleasedHeal(patient, directOnly: true);
+
+    // Give a reachable co-healer one GCD for a stable injury. Repeated polls must never
+    // extend this grace period. Forecasts and instant heals bypass it entirely.
+    private bool DeferScholarSpell(SimCharacter source, SimCharacter patient, uint action)
+    {
+        if (action is not (185 or 190) || LocalEncounter90 is not { } encounter ||
+            patient.Health + (long)patient.ConfirmedShieldHp <= .45m * patient.MaxHealth ||
+            encounter.AssignedHit(patient) is { In: <= 5 } || encounter.PreferredTarget(source) == null ||
+            !game.World.Party.ActiveMembers().Any(m => m != source && m.Proxy?.ClassJob is 24 or 33 or 40 &&
+                game.World.Party.IsBotDriven(m) && !m.ActionsLocked && CombatAttackTarget.InRange(m, patient, 30))) return false;
+        var now = game.World.Events.Elapsed;
+        return scholarRecoveryAt.TryAdd((source, patient), now) || now - scholarRecoveryAt[(source, patient)] < 2.5f;
+    }
+
     private bool UsefulPlannedGroupSpell(SimCharacter actor, CombatJobModelAction action, CombatJobActionMetadata row)
     {
         if (action.ActionId is not (124 or 133 or 186)) return true;
@@ -108,9 +149,16 @@ public sealed partial class ClientCombatRuntime
         if (LocalEncounter90 is not { } encounter || !game.World.Party.IsBotDriven(actor) ||
             !actor.IsAlive() || actor.ActionsLocked || model.Faulted || !model.SourceCanAct || model.AwaitingInputResponse ||
             actor.Proxy is not { Exists: true } native) yield break;
+        if (native.ClassJob == 28 && scholarRecoveryAt.Count != 0)
+            foreach (var patient in game.World.Party.AllMembers())
+                if (!patient.IsAlive() || patient.Health + (long)patient.ConfirmedShieldHp >= .70m * patient.MaxHealth)
+                    scholarRecoveryAt.Remove((actor, patient));
         foreach (var request in encounter.SupportFor(actor))
         {
             var id = request.Action;
+            if (id == 3587 && (model.Resource("AETHERFLOW") != 0 ||
+                !model.Summons.Any(p => p.PetRow == 6 && p.State == "ready") ||
+                game.World.Party.ActiveMembers().Any(PartyRecovery.Critical))) continue;
             if (id is 16543 or 16545 && !model.Summons.Any(p => p.PetRow == 6 && p.State == "ready") ||
                 id == 16546 && (!model.Summons.Any(p => p.PetRow == 15 && p.State == "ready") ||
                     game.World.Party.ActiveMembers().Count(p => p.FindStatus(1917, actor.GameObjectId) == null) < 3)) continue;
@@ -157,7 +205,7 @@ public sealed partial class ClientCombatRuntime
             var encounter = LocalEncounter90;
             modelPlans[plan!] = modelPlans[plan!] with
             {
-                ConfirmAtRelease = action.ActionId is 16543 or 16545 or 16546,
+                ConfirmAtRelease = action.ActionId is 3587 or 16543 or 16545 or 16546,
                 Valid = () => ReferenceEquals(LocalEncounter90, encounter) && game.World.DamageContext == context &&
                     source.IsAlive() && game.World.Party.IsBotDriven(source) && recipient.IsAlive() &&
                     (source == recipient || game.World.Party.ActiveMembers().Contains(recipient))
@@ -211,12 +259,13 @@ public sealed partial class ClientCombatRuntime
             var wounded = world.Party.ActiveMembers()
                 .Where(p => p.Health > 0 && p.Health + (long)p.ConfirmedShieldHp < threshold * p.MaxHealth &&
                     encounter?.RecoveryCanWait(p) != true && !CanSpendBloodLilyBeforeRoutineHeal(player, model, p, encounter?.PreferredTarget(player)) &&
-                    (p.Health + (long)p.ConfirmedShieldHp <= .45m * p.MaxHealth ||
-                        !HasPendingHeal(player, p)));
+                    (encounter != null ? !RoutineHealCovered(player, p, encounter) :
+                        p.Health + (long)p.ConfirmedShieldHp <= .45m * p.MaxHealth || !HasPendingHeal(player, p)));
             if (!finish && rescue is { UnderFire: true, Ally: var ally } &&
                 ally.Health < .90m * ally.MaxHealth && !HasPendingHeal(player, ally)) wounded = wounded.Append(ally);
             patients = wounded
-                .OrderBy(p => (p.Health + (decimal)p.ConfirmedShieldHp) / p.MaxHealth)
+                .OrderBy(p => encounter != null && PartyRecovery.Critical(p) && HasDirectHealPlanned(player, p)
+                    ? .30m : (p.Health + (decimal)p.ConfirmedShieldHp) / p.MaxHealth)
                 .Select(p => new PartyRecovery.Risk(p, float.PositiveInfinity, 0)).ToArray();
         }
         foreach (var (action, patient) in RecoveryActions(player, model, patients, reason, rescue?.ReserveBenediction == true, ModelActionMetadata))

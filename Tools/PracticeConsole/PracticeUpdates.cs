@@ -243,8 +243,9 @@ namespace Moniqi.Desktop
             return null;
         }
         private bool bundleOnly, distributionOffline;
+        private string loginNotice;
         internal string UpdateNotice => (bundleOnly ? "帮手更新源暂时不可用。" : "") +
-            (distributionOffline ? "暂时无法核对" + (IsSoil ? "橙月" : "蓝月") + "官方版本。" : "");
+            (loginNotice ?? (distributionOffline ? "暂时无法核对" + (IsSoil ? "橙月" : "蓝月") + "官方版本。" : ""));
         internal string CurrentStatus => UpdateNotice.Length == 0 ? UpdateInspection.CurrentMessage :
             (bundleOnly ? "已安装的插件与随包版本一致。" : "帮手插件已是最新版本。") + UpdateNotice;
 
@@ -399,6 +400,7 @@ namespace Moniqi.Desktop
             string zipOverride, IProgress<string> progress)
         {
             bundleOnly = distributionOffline = false;
+            loginNotice = null;
             var game = PracticeGamePath(configuredGame);
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
@@ -461,8 +463,11 @@ namespace Moniqi.Desktop
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, selected.ArchiveName), selected.pluginHash))
                 packageDir = bundle;
             var installer = ForSelection(selected);
-            await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soilTarget, packageDir).ConfigureAwait(false);
-            blueFolder = installer.blueFolder;
+            soilTarget = await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soilTarget, packageDir,
+                forLogin: true).ConfigureAwait(false);
+            officialLauncher = installer.officialLauncher;
+            blueTarget = installer.blueTarget;
+            loginNotice = installer.loginNotice;
 
             game = PracticeGamePath(configuredGame);
             if (!AcceptsPracticeLogin(selected, ReadGameVersion(game), Hash(game)))
@@ -477,7 +482,8 @@ namespace Moniqi.Desktop
 
         private EnvironmentInstaller ForSelection(ReleaseInfo selected) =>
             new EnvironmentInstaller(profile, cache, bundle, selected, channel)
-                { officialLauncher = this.officialLauncher, blueTarget = this.blueTarget, PreviousLauncher = this.PreviousLauncher };
+                { officialLauncher = this.officialLauncher, blueTarget = this.blueTarget, PreviousLauncher = this.PreviousLauncher,
+                    PackageHandler = this.PackageHandler };
 
         private bool PracticePluginReady(ReleaseInfo selected, ReleaseInfo installed)
         {
@@ -502,6 +508,7 @@ namespace Moniqi.Desktop
             CancellationToken cancellation = default, string zipOverride = null)
         {
             distributionOffline = false;
+            loginNotice = null;
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
             var offer = await ResolveRelease(version, imageHash, updateSource, cancellation: cancellation,
@@ -604,6 +611,7 @@ namespace Moniqi.Desktop
             var version = ReadGameVersion(game);
             AlreadyCurrent = false;
             distributionOffline = false;
+            loginNotice = null;
             progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
             var imageHash = Hash(game);
             var (selected, packageDir, packageUrl) = await ResolveRelease(version, imageHash, updateSource,

@@ -651,7 +651,7 @@ public sealed partial class TopPlayerCombatTests
     [TestCase(TopControlDuty.StackChasesFire, 635)]
     [TestCase(TopControlDuty.FireChasesStack, 71)]
     [Explicit("Carry real job recasts and the earned LB gauge through both P3 burst windows.")]
-    public void DefaultPartyReopensTwiceAndKeepsLimitBreakForBlueScreen(string opening, int seed) =>
+    public void DefaultPartyReopensTwiceAndReservesLimitBreakUnlessTheTwinsNeedIt(string opening, int seed) =>
         Playback(opening, seed, 470, run => run.Phase == TopZone.P4, checkP2Effects: true, checkReopeners: true);
 
     [Test, Explicit("One party, no target or job state resets between phases.")]
@@ -880,6 +880,10 @@ public sealed partial class TopPlayerCombatTests
             if (transitioned || second % 15 == 0 || reached(run) || game.Paused || issues.Count != 0)
                 TestContext.Progress.WriteLine($"{game.Events.Elapsed:F1}s {run.Phase.Name} HP {run.Boss?.Health} " +
                     $"{run.Twins?.FirstM?.Health}/{run.Twins?.FirstF?.Health} LB={party.LimitBreak.CurrentUnits}×{run.P6?.Breaks.Count}");
+            if (run.Twins is { FirstM: { } female, FirstF.Targetable: false, EnrageIn: < 15 } twins)
+                TestContext.Progress.WriteLine($"Laser Shower in {twins.EnrageIn:F2}s, F {female.Health} HP, " +
+                    $"estimate {female.EstimatedTargetableSeconds(game.World.DamageContext, game.Events.Elapsed):F2}s, " +
+                    $"LB {party.LimitBreak.CurrentUnits}, casting {party.AllMembers().Any(party.IsUsingLimitBreak)}");
         }
         var models = session.Runtime.Capture().jobModels;
         var meter = game.World.SimEvents.Meter;

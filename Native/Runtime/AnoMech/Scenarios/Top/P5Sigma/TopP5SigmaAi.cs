@@ -11,6 +11,7 @@ namespace AnoMech.Scenarios.Top.P5Sigma;
 
 public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
 {
+    internal const float LaserLaneAt = 48.2f;
     public string Name => "Standard";
 
     private TopP5SigmaState state = null!;
@@ -43,9 +44,10 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
         }
         ai.Automarker(mlm ? 43.9f : 43.5f, MarkerMapping, owner: continuous ? state : null);
         ai.Move(44f, InitialPositions, jitter: 3f);
-        ai.Move(50f, RearLasersPrePosition, _ => continuous ? 56.5f : null, arrivalTime: 56.5f);
-        ai.Move(58f, AdjustForLegs, _ => continuous ? 60.5f : null, arrivalTime: 60.5f);
-        ai.Move(62f, HelloWorldPositions, _ => continuous ? 67f : null, jitter: mlm ? .1f : .3f, arrivalTime: 67f, precise: mlm);
+        // The rotation cue appears at 47.88. Take the lane as soon as it is known.
+        ai.Move(continuous ? LaserLaneAt : 50f, RearLasersPrePosition, _ => continuous ? 56.5f : null, arrivalTime: 56.5f);
+        ai.Move(continuous ? 58.8f : 58f, AdjustForLegs, _ => continuous ? 60.5f : null, arrivalTime: 60.5f);
+        ai.Move(62f, HelloWorldPositions, jitter: mlm ? .1f : .3f, arrivalTime: 67f, precise: mlm);
         // The final pair snapshots at 69.8. Regroup for the 72.46 return
         // after that hit, keeping the standalone exercise's original ending.
         ai.Move(continuous ? 70.05f : 73f, InitialPositions, _ => TopP5SigmaScenario.TargetableAgainAt,

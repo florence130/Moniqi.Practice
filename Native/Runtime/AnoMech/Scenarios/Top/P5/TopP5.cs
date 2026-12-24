@@ -79,6 +79,7 @@ internal sealed class TopP5(SimWorld world, SimEnemy boss, bool numerical, bool 
     private SimCharacter? initialTank;
     private int rayIndex;
     internal SimCharacter? FirstRayTarget => initialTank ?? Holder;
+    internal bool FinalRaysComplete => practice == null && rayIndex == RayTimes.Length - 1 && initialTank == null;
     private SimEnemy? helper, formerBoss, partner;
     private TopP6Transition? transition;
     private EventScheduler.Scope? segment;
@@ -353,7 +354,7 @@ internal sealed class TopP5(SimWorld world, SimEnemy boss, bool numerical, bool 
                 Call(22.2f, "二运 · 波动炮", role => sigma.WaveCannonTargets.List.Contains(role)
                     ? "你有炮，注意连线距离" : "你没炮，注意连线距离");
                 Call(36, "二运 · 击退", _ => "对准塔，准备击退");
-                Call(50, "二运 · 尾巴", _ => "看尾巴转向，跟进安全区");
+                Call(TopP5SigmaAi.LaserLaneAt, "二运 · 尾巴", _ => "看尾巴转向，跟进安全区");
                 Call(62, "二运 · 二传", role => Transfer(role, sigma.HelloWorldTargets, 0, "二传，按标记站位"));
                 break;
             case TopP5OmegaScenario { LastState: { } omega }:

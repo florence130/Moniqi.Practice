@@ -63,7 +63,9 @@ internal static class TopP2TwinsAi
 
     internal static void Limitless(AiManager ai, TopP2LimitlessState state)
     {
-        ai.Move(5.3f, () => AiMove.All(new(0, -7.5f)), _ => 9.45f, jitter: 0, arrivalTime: 9.45f, precise: true);
+        var bait = Direction.N.RotateRad(MathF.PI / 8);
+        ai.Move(5.3f, () => AiMove.All(new(0, -7.5f)).ApplyPositions(bait.Apply),
+            _ => 9.45f, jitter: 0, arrivalTime: 9.45f, precise: true);
         ai.Move(10.6f, () => Collect(state, true), jitter: 0, precise: true);
         ai.Move(11.2f, () => Collect(state, false), jitter: 0, precise: true);
         // Get both receivers clear before moving the six players across the
@@ -108,29 +110,29 @@ internal static class TopP2TwinsAi
             return new AoeQuery(TopConstants.ActionId.BladedanceHit, facing, size: MathF.PI / 4)
                 .SignedDistance(new(other.X, 0, other.Y)) > .65f;
         }
-        // A/C first. Slide along the outer ring towards the corresponding
-        // emitter only when the observed arrow or the 90-degree fans require it.
-        var north = new Vector2(side * 6.5f, -18.4f);
-        var group = Vector2.Zero;
-        foreach (var offset in new[] { 0f, 6.5f, -6.5f, 8f, -8f })
+        Vector2 Ring(float x) => new(side * x, -MathF.Sqrt(19 * 19 - x * x));
+        ReadOnlySpan<float> offsets = [0f, 3.25f, 6.5f, 8.5f, 10.5f, 12f];
+        ReadOnlySpan<Vector2> groups = [Vector2.Zero, new(-4.5f, 0), new(4.5f, 0),
+            new(-5, 5), new(5, -5), new(-6.5f, 0), new(6.5f, 0), new(-5, -5), new(5, 5)];
+        foreach (var spot in groups)
         {
-            var spot = new Vector2(side * offset, 0);
             if (!Clear(spot)) continue;
-            var found = false;
-            foreach (var x in new[] { 0f, 3.25f, 6.5f, 8.5f, 10.5f, 12f })
+            foreach (var x in offsets)
             {
-                var tank = new Vector2(side * x, -MathF.Sqrt(19 * 19 - x * x));
-                if (!Clear(tank) || !Clear(-tank) || !OutsideFan(state.North, tank, spot) ||
-                    !OutsideFan(state.South, -tank, spot) || !OutsideFan(state.North, tank, -tank) ||
-                    !OutsideFan(state.South, -tank, tank)) continue;
-                (north, group, found) = (tank, spot, true);
-                break;
+                var north = Ring(x);
+                if (!Clear(north) || !OutsideFan(state.North, north, spot)) continue;
+                foreach (var y in offsets)
+                {
+                    var south = -Ring(y);
+                    if (!Clear(south) || !OutsideFan(state.South, south, spot) ||
+                        !OutsideFan(state.North, north, south) || !OutsideFan(state.South, south, north)) continue;
+                    if (!tanks) Array.Fill(seats, spot);
+                    seats[(int)MainTank] = tanks ? north : null;
+                    seats[(int)OffTank] = tanks ? south : null;
+                    return AiMove.Create(seats).NaturalOrder();
+                }
             }
-            if (found) break;
         }
-        if (!tanks) Array.Fill(seats, group);
-        seats[(int)MainTank] = tanks ? north : null;
-        seats[(int)OffTank] = tanks ? -north : null;
         return AiMove.Create(seats).NaturalOrder();
     }
 

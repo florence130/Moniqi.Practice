@@ -10,6 +10,23 @@ public sealed class PracticeMetadataFixture
     public int FeedCalls, HostCalls;
     public bool HostTimeout;
     public Func<bool, HttpMessageHandler> Factory { get { return redirect => new Handler(this); } }
+    public string PackageFailure;
+    public int PackageCalls;
+    public Func<HttpMessageHandler> PackageFactory { get { return () => new PackageHandler(this); } }
+    private sealed class PackageHandler : HttpMessageHandler
+    {
+        private readonly PracticeMetadataFixture data;
+        public PackageHandler(PracticeMetadataFixture data) { this.data = data; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            int call = Interlocked.Increment(ref data.PackageCalls);
+            if (data.PackageFailure == "timeout") throw new TaskCanceledException("Download timeout");
+            if (data.PackageFailure == "corrupt" || data.PackageFailure == "mixed" && call == 1)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    { RequestMessage = request, Content = new StringContent("wrong archive") });
+            throw new HttpRequestException("Download interrupted");
+        }
+    }
     private sealed class Handler : HttpMessageHandler
     {
         private readonly PracticeMetadataFixture data;

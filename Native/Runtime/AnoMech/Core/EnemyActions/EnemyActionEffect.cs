@@ -159,12 +159,19 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
             var number = hitSeverity.Kind != SeverityKind.Harmless ? rankedHit?.Invoke(i, target) ?? numbers : null;
             var spec = hit?.Vulns ?? vulns;
             var cause = DamageCheck.LethalCause(target, spec, hitSeverity, kind, ctx.Party, checkMitigation: number == null);
-            if (!target.PracticeProtected && cause != null && number != null && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null &&
+            if (cause != null && number != null && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null &&
                 hitSeverity.Kind != SeverityKind.Lethal && !number.Value.PiercesTankProtection &&
                 spec.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
                 spec.Vulnerabilities.Any(v => target.HasStatus(v.StatusId)) &&
                 (IncomingDamage.HasSelfImmunity(target) || IncomingDamage.HasSelfFloor(target)))
             {
+                // Protected practice still reports mechanic failures. A tank's own
+                // immunity or HP floor covers this vulnerability in either mode.
+                if (target.PracticeProtected)
+                {
+                    ctx.ShowDamage(target, 0, kind);
+                    continue;
+                }
                 // Preserve the lethal point for Living Dead. The post-shield quote applies the floor.
                 var damage = IncomingDamage.HasSelfImmunity(target) ? 0u : checked(target.Health + target.ConfirmedShieldHp);
                 ctx.TakeConfirmedHealth(ctx.World, target, damage, kind, beforePartyDefense: 0);

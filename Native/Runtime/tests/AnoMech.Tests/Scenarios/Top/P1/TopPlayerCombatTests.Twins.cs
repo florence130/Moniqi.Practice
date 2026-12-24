@@ -1,6 +1,7 @@
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.UserActions;
 using AnoMech.Scenarios.Top;
 using AnoMech.Scenarios.Top.P2PartySynergy;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -16,6 +17,7 @@ public sealed partial class TopPlayerCombatTests
         private int observed;
         private float? twinsAt, finalAt;
         private int previousGauge;
+        private bool rescued;
         private bool checkedStacks;
 
         internal void Observe(Session session)
@@ -48,7 +50,19 @@ public sealed partial class TopPlayerCombatTests
             }
             if (!twinsAt.HasValue) return;
             var gauge = session.Game.World.Party.LimitBreak.CurrentUnits;
-            if (gauge < previousGauge) Assert.Fail($"Limit break spent at {now:F2}s");
+            if (gauge < previousGauge)
+            {
+                Assert.That(rescued, Is.False, $"Second limit break at {now:F2}s");
+                Assert.That(run.Twins, Is.Not.Null, $"Limit break outside P2 at {now:F2}s");
+                var twins = run.Twins!;
+                Assert.That(twins.Limitless?.MemoryResolved, Is.True);
+                Assert.That(twins.FirstF!.Targetable, Is.False);
+                Assert.That(twins.EnrageIn, Is.InRange(2.23f, 11.5f));
+                var release = effects.Single(e => LimitBreakHandler.IsMeleeDamage(e.Effect.ActionId));
+                Assert.That(release.Effect.Targets!.Single().Id.ObjectId, Is.EqualTo(twins.FirstM!.EntityId));
+                Assert.That(gauge, Is.LessThan(10_000));
+                rescued = true;
+            }
             previousGauge = gauge;
         }
 
@@ -68,7 +82,7 @@ public sealed partial class TopPlayerCombatTests
             var potions = releases.Where(r => r.Action == 846 && r.At > twinsAt!.Value).ToArray();
             Assert.That(potions.Select(p => p.Source), Is.EquivalentTo(session.Game.World.Party.AllMembers().Select(m => m.EntityId)));
             Assert.That(potions.Select(p => p.At - start), Is.All.InRange(-3f, 0f));
-            Assert.That(session.Game.World.Party.LimitBreak.FilledBars, Is.EqualTo(3));
+            Assert.That(session.Game.World.Party.LimitBreak.FilledBars, Is.EqualTo(rescued ? 1 : 3));
         }
     }
 
@@ -101,6 +115,8 @@ public sealed partial class TopPlayerCombatTests
     private static void CheckTwinEffects(Session session)
     {
         var releases = session.Fake.BattleCharas.ActionEffects;
+        Assert.That(releases.Count(e => LimitBreakHandler.IsMeleeDamage(e.Effect.ActionId)), Is.AtMost(1),
+            "The delegated party can spend in P2 or P4 only once before Blind Faith.");
         foreach (var id in new[] { ActionId.BladedanceM, ActionId.BladedanceF, ActionId.CosmoMemoryM, ActionId.CosmoMemoryF })
         {
             var cast = releases.Single(r => r.Effect.ActionId == id);

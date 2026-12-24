@@ -105,7 +105,9 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
                         MonitorStepDirection * state.EyeSpawn.Mul * MathF.PI / 2, .25f);
             });
             ai.Move(43.85f, SwivelDodge, jitter: 0, precise: true);
-            ai.Move(50f, RescueUnsafe, jitter: 0, precise: true);
+            // Stage outside the 10y break radius while the monitor and Pile
+            // Pitch ruin stacks expire. Only the short closing step waits.
+            ai.Move(48.35f, RescueUnsafe, jitter: 0, precise: true);
         }
         else
         {
@@ -167,14 +169,6 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
         // make safe side plant consistent for Swivel Cannon
         if (state.SwivelCannonSide.Mul * state.EyeSpawn.Mul > 0)
             s.ByPosition(6, 7);
-    }
-
-    private void SwivelCannonAdjust(IAiPositions move)
-    {
-        var cannonMul = state.SwivelCannonSide.Mul * state.EyeSpawn.Mul;
-        // 4/5 should not be adjusted by swivel side, so pre-unadjust it
-        move.MultiplyY(4, cannonMul);
-        move.MultiplyY(5, cannonMul);
     }
 
     private void AdjustEyePosition(IAiPositions move)
@@ -307,10 +301,12 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
 
     private IAiMove SwivelDodge()
     {
+        // Mirror the crossing member and partner together. Leave 12–13y
+        // between them, even when the first pair swapped fists.
+        var crossing = mlm ? new Vector2(-10, 2) : new Vector2(-9.5f, continuous ? -2.5f : -9.5f);
+        var waiting = mlm ? new Vector2(-12.6f, 14.4f) : new Vector2(-9.5f, 9.5f);
         if (mlm)
         {
-            var crossing = new Vector2(-10, -9.5f);
-            var waiting = new Vector2(-12.6f, 14.4f);
             return SwivelRoles(AiMove.Create(
                 new(0, 18.4f), new(0, 6.6f), new(10.5f, 15.4f), new(10.5f, 15.4f),
                 FirstNear == 4 ? crossing : waiting, FirstNear == 5 ? crossing : waiting,
@@ -322,12 +318,12 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
             new(0f, 6f),  // near
             new(9.5f, 17f),
             new(9.5f, 17f),
-            new(-9.5f, -9.5f),
-            new(-9.5f, 9.5f),
+            FirstNear == 4 ? crossing : waiting,
+            FirstNear == 5 ? crossing : waiting,
             new(16f, 10f),
             new(-19f, 1f)
         ))
-        .ApplyPositions(SwivelCannonAdjust, SwivelSafeSide, AdjustEyePosition);
+        .ApplyPositions(SwivelSafeSide, AdjustEyePosition);
     }
 
     private IAiMove RescueUnsafe()

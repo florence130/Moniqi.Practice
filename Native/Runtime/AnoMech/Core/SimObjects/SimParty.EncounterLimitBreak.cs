@@ -10,7 +10,10 @@ using AnoMech.Core.UserActions;
 namespace AnoMech.Core.SimObjects;
 
 // Coordinates here are arena-local. Only the input boundary uses client coordinates.
-internal readonly record struct LimitBreakAim(SimEnemy? Enemy = null, Vector3? Ground = null);
+internal readonly record struct LimitBreakAim(SimEnemy? Enemy = null, Vector3? Ground = null, int? RequiredBars = null)
+{
+    internal int Level => RequiredBars ?? 3;
+}
 
 internal interface IEncounterLimitBreak
 {
@@ -23,16 +26,18 @@ internal interface IEncounterLimitBreak
 
 public sealed partial class SimParty
 {
+    internal const float MeleeLimitBreakDelay = 2.23f;
+
     internal IEncounterLimitBreak? LimitBreakEncounter =>
         world?.SimEvents.Listener is IEncounterLimitBreak { OwnsLimitBreak: true } encounter ? encounter : null;
 
     internal bool TryAssignedLimitBreak(SimCharacter user, LimitBreakAim aim)
     {
-        if (LimitBreak.BotUsageDisabled || LimitBreak.FilledBars != 3 || pendingLimitBreak != null ||
+        if (LimitBreak.BotUsageDisabled || aim.Level is < 1 or > 3 || LimitBreak.FilledBars != aim.Level || pendingLimitBreak != null ||
             !IsBotDriven(user) || user is SimPartyNpc { AiEnabled: false } || user.Casting.IsBusy ||
             user.HasTravelToDestination || user.Proxy is not { } actor ||
             Player?.Proxy is { IsCasting: true } player && LimitBreakHandler.IsLimitBreak(player.CastActionId)) return false;
-        return TryEncounterLimitBreak(user, LimitBreakHandler.ActionId(actor.ClassJob, 3), aim, 0);
+        return TryEncounterLimitBreak(user, LimitBreakHandler.ActionId(actor.ClassJob, aim.Level), aim, 0);
     }
 
     internal bool ReleaseEncounterLimitBreak(SimPlayer player, PlayerAction action)
@@ -108,7 +113,7 @@ public sealed partial class SimParty
                         .Where(e => shape.SignedDistance(e.Position) <= e.HitboxRadius).Cast<SimCharacter>().ToArray();
                 } },
                 Effects = [new DamageLimitBreakHit(enemy => encounter.LimitBreakDamage(id, enemy))],
-                Timing = new() { DamageDelay = releaseOffset + (ranged.Delay > 0 ? ranged.Delay : caster ? 3.16f : 2.23f) }
+                Timing = new() { DamageDelay = releaseOffset + (ranged.Delay > 0 ? ranged.Delay : caster ? 3.16f : MeleeLimitBreakDelay) }
             };
         }
         else

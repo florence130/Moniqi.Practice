@@ -36,7 +36,7 @@ namespace Moniqi.Desktop
         }
 
         internal async Task Save(string component, IReadOnlyList<string> urls, string destination,
-            Func<string, bool> verify, long limit = PackageLimit, bool binary = false)
+            Func<string, bool> verify, long limit = PackageLimit, bool binary = false, Func<bool> canDeferAfterTimeout = null)
         {
             if (urls.Count == 0) throw new ArgumentException("缺少下载地址。");
             var failures = new List<string>();
@@ -61,7 +61,12 @@ namespace Moniqi.Desktop
                 catch (RouteFailure ex)
                 {
                     failures.Add(ex.Message);
-                    problem = problem == null || problem == ex.Problem ? ex.Problem : RouteProblem.Network;
+                    // A later outage must not turn a rejected payload into an offline login.
+                    if (problem != RouteProblem.Integrity)
+                        problem = ex.Problem == RouteProblem.Integrity || problem == null || problem == ex.Problem
+                            ? ex.Problem : RouteProblem.Network;
+                    if (ex.Problem == RouteProblem.Timeout && problem != RouteProblem.Integrity &&
+                        index + 1 < urls.Count && canDeferAfterTimeout?.Invoke() == true) break;
                 }
                 finally { if (File.Exists(part)) File.Delete(part); }
             }
@@ -129,9 +134,9 @@ namespace Moniqi.Desktop
                 {
                     if (!response.IsSuccessStatusCode) throw new RouteFailure("HTTP " + (int)response.StatusCode);
                     if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
-                        throw new RouteFailure("重定向未使用 HTTPS");
+                        throw new RouteFailure("重定向未使用 HTTPS", RouteProblem.Integrity);
                     length = response.Content.Headers.ContentLength;
-                    if (length > limit) throw new RouteFailure("文件超过大小上限");
+                    if (length > limit) throw new RouteFailure("文件超过大小上限", RouteProblem.Integrity);
                     connecting = false;
                     lastData = clock.Elapsed;
                     using (var input = await Receive(response.Content.ReadAsStreamAsync).ConfigureAwait(false))
@@ -142,7 +147,7 @@ namespace Moniqi.Desktop
                         {
                             var n = await Receive(() => input.ReadAsync(buffer, 0, buffer.Length, stop.Token)).ConfigureAwait(false);
                             if (n == 0) break;
-                            if (n > limit - received) throw new RouteFailure("文件超过大小上限");
+                            if (n > limit - received) throw new RouteFailure("文件超过大小上限", RouteProblem.Integrity);
                             lastData = clock.Elapsed;
                             if (received == 0) nextReport = TimeSpan.Zero;
                             received += n;

@@ -19,6 +19,9 @@ internal interface ICombatEncounter90
     // Stop new delegated inputs during settlement. Existing casts and impacts
     // retain their original scheduling and ownership.
     bool CombatComplete => false;
+    // A tactical pause only affects new delegated attacks. Manual admission,
+    // support, and hits already in flight still use the live target list.
+    bool HoldsOffense(SimCharacter source) => false;
     CombatEquipment90 Equipment(uint job, IReadOnlyList<uint> party);
     // Ordered for AI. A manual attack can choose any eligible target without
     // being redirected to another actor when its original target goes away.
@@ -78,7 +81,7 @@ internal interface ICombatEncounter90
     void ConfirmAbility(SimCharacter source, SimEnemy target, uint action, uint global) { }
 
     SimEnemy? PreferredTarget(SimCharacter source) =>
-        TargetsFor(source) is [var first, ..] ? first : null;
+        !HoldsOffense(source) && TargetsFor(source) is [var first, ..] ? first : null;
 
     CombatDamageAdmissionDecision QuoteDamage(SimCharacter source, SimCharacter target)
     {

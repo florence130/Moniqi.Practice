@@ -1,6 +1,6 @@
 # 塔塔露帮手 — FFXIV Client-Side Ultimate Raid Simulator & Practice Console
 
-2026-12-24 JST · **[Download 塔塔露帮手 1.0.5 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.0/Moniqi-Practice-Windows.zip)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.5.0) · [Player guide](Tools/PracticeConsole/首次使用.txt). The console and both plugins identify as `1.0.5.0`. This release adds local [Omega](Sources/Top/INTEGRATION.md) and [Alexander P3](Sources/Tea/INTEGRATION.md) practice, revises [healing decisions](Sources/Combat/NPC-HEALING-POLICY.md) and supports both DieMoe and Cafe ACT.
+2026-12-24 JST · **[Download 塔塔露帮手 1.0.5.1 for Windows](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.1/Moniqi-Practice-Windows.zip)** · [Release notes](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.5.1) · [Player guide](Tools/PracticeConsole/首次使用.txt). The console and both plugins identify as `1.0.5.1`. This patch improves Blue and Orange compatibility, recovery from interrupted component downloads, [Omega](Sources/Top/INTEGRATION.md) timing and mitigation, [Alexander P3](Sources/Tea/INTEGRATION.md) assignments and [healing decisions](Sources/Combat/NPC-HEALING-POLICY.md).
 
 塔塔露帮手 pairs a CN Final Fantasy XIV practice plugin (`tataruhelper.dll`, Dalamud API 15) with a Windows desktop console (`MoniqiConsole.exe`, WPF .NET Framework 4.8). It supports local practice in an inn, AI teammates and multiplayer rooms.
 
@@ -12,7 +12,7 @@
 - **Rooms.** The host selects the duty and phase. Use matching plugin and console builds on each machine. Configure personal controls and local ACT on each client.
 - **Presentation.** Keep the Eden ice and fusion transitions, final defeat and victory music. [REMOVED] The Eden post-clear movie no longer plays.
 - **Practice modes and level sync**
-  - **The Omega Protocol (`top`, Lv.90 i635)** supports local P1–P6 progression and fifteen openings. P2 resource management preserves the P3 opener and monitor burst. AI reserves the limit break for P4. Hello World checks contact between living party members. The 1.5-yalm threshold is an estimate.
+  - **The Omega Protocol (`top`, Lv.90 i635)** supports local P1–P6 progression and fifteen openings. P2 resource management preserves the P3 opener and monitor burst. AI normally reserves the limit break for P4. If it needs a melee limit break to defeat Omega-F in P2, automatic use stays off in P3 and P4. Hello World checks contact between living party members. The 1.5-yalm threshold is an estimate.
   - **The Epic of Alexander (`tea`, Lv.80 i475)** supports local P3 practice with separate CN and NA strategies. P1, P2 and P4 currently open the arena only.
   - **Dragonsong's Reprise (`dragonsong`, Lv.90 / i605 Sync)**: Continuous `P1 -> P7` (`DragonsongRun`) and individual `P1`–`P7` phase entries with CN Mogu strategy AI, all 21 jobs calibrated to fed + full Grade X materia BiS stats (`~62.1k / ~68.4k / ~98.4k` HP), retail skyward Dragon's Eye `MapEffect`s, P3 tower-impact clone landing & `WarpStart` standing departure, and P6→P7 transformation choreography. Supports multiplayer rooms (`dragonsong.combat90` & `P2–P7`) with automatic AI bot filling for unclaimed seats.
   - **Futures Rewritten (`fru` / Eden, Lv.100 / i735 Sync)**: Continuous `P1 Fatebreaker -> P2 Usurper -> P2.5 Ice -> P3 Oracle -> P4 Joint -> P5 Pandora` (`FruEncounterScenario`) and stage entries, all 21 jobs calibrated to fed + full Grade XII materia BiS stats (`~149.1k / ~164.3k / ~234.1k–236.3k` HP) and Grade 4 Gemdraughts, retail P1 `Utopian Sky` fog concealment (`Weather 4` + `4577` cloud shroud + `Status 1621`), all phase transitions, and calibrated P4→P5 fusion & `20099` BGM drop. Supports multiplayer rooms (`fru.full` & `P2–P5`) with automatic Lv.100 AI bot filling for unclaimed seats.
@@ -32,7 +32,7 @@
 
 ### 2.1 End-User / Local Practice Launch
 
-**Updates (2026-12-24 JST).** Leave the room and practice session. From 1.0.4, open **消息中心 → 检查更新 → 立即更新**. Let the console restart and finish verifying the selected channel. Earlier versions require the [Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.0/Moniqi-Practice-Windows.zip). Extract it to a new directory and run `MoniqiConsole.exe`. Keep the existing settings and Dragonsong progress. Restart the game before forming a party.
+**Updates (2026-12-24 JST).** Leave the room and practice session. From 1.0.5, open **消息中心 → 检查更新 → 立即更新**. Let the console restart and finish verifying the selected channel. Earlier versions require the [Windows bundle](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.5.1/Moniqi-Practice-Windows.zip). Extract it to a new directory and run `MoniqiConsole.exe`. Keep the existing settings and Dragonsong progress. Restart the game before forming a party.
 
 1. Launch `塔塔露帮手.cmd` (or `启动模拟器.cmd`) from the repository root, or extract `Builds/Moniqi-Practice-Windows.zip` and run `MoniqiConsole.exe` (**塔塔露帮手**).
 2. Open **环境设置**, confirm or select your CN `ffxiv_dx11.exe` installation (auto-detected on startup when installed in standard paths), and click **一键检查更新** to verify executable compatibility and automatically deploy the selected compatible `tataruhelper` and Dalamud versions, the portable x64 `.NET 10` runtime, and any newer console bundle.
@@ -148,7 +148,7 @@ $soil = Join-Path $env:LOCALAPPDATA 'Moniqi/Console/PracticeClient-Soil/addon/Ho
 & ./Tools/build-practice-console.ps1 -FrameworkDirectory $framework -SoilFrameworkDirectory $soil
 ```
 
-**Patch packaging (2026-12-24 JST).** Use `PreviousConsoleVersion=1.0.4.0` and `ConsolePatchBaseline=1.0.5.0` for `v1.0.5.0`. The first release of this series offers an exact upgrade from 1.0.4.0. Stage three immutable package directories on `updates`, verify the three GitHub release assets, then advance both plugin indexes and `desktop/<gameVersion>.json`. Preserve the 1.0.3.1 root descriptor. See the [release workflow](Sources/DEVELOPMENT.md#desktop-release-notifications-2026-12-22-jst).
+**Patch packaging (2026-12-24 JST).** Use `PreviousConsoleVersion=1.0.5.0` and `ConsolePatchBaseline=1.0.5.0` for `v1.0.5.1`. Stage three immutable package directories on `updates`, verify the three GitHub release assets, then advance both plugin indexes and `desktop/<gameVersion>.json`. Preserve the 1.0.3.1 root descriptor. See the [release workflow](Sources/DEVELOPMENT.md#desktop-release-notifications-2026-12-22-jst).
 
 ### 4.2 Run Named Pipe & Control Protocol Suite (development build)
 ```powershell

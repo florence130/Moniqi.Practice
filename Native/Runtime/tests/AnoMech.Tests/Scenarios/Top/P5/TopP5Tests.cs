@@ -513,10 +513,11 @@ public sealed class TopP5Tests
         Assert.That(result.Passed, Is.False);
     }
 
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(true, true)]
-    public void BlindFaithKeepsTheActualGaugeAndStacksThroughDowntime(bool pass, bool loseStack)
+    [TestCase(false, false, false)]
+    [TestCase(true, false, false)]
+    [TestCase(true, true, false)]
+    [TestCase(true, false, true)]
+    public void BlindFaithKeepsTheActualGaugeAndStacksThroughDowntime(bool pass, bool loseStack, bool earlyThreshold)
     {
         var run = new TopRun(TopRun.BeetleHealth, checkpoint: TopCheckpoint.P5);
         const float mechanics = TopP5.CheckAt + TopP6Transition.MechanicsAt;
@@ -553,14 +554,24 @@ public sealed class TopP5Tests
                     if (probe.Crossed(TopP5.RayTimes[i] + 1))
                         contract.ConfirmAbility(probe.Member(i % 2 == 0 ? OffTank : MainTank)!, run.Boss!,
                             TopP5.Provoke, (uint)i + 1);
+                if (earlyThreshold && probe.Crossed(TopP5.RayTimes[^1] + 2))
+                {
+                    var boss = run.Boss!;
+                    boss.ApplyDamage(boss.Health - TopP5.Health / 5, 75, source: probe.Game.Player);
+                    Assert.That(contract.HoldsOffense(probe.Member(MeleeDpsB)!), Is.False);
+                }
                 if (probe.Crossed(TopP5.CheckAt - .5f))
                 {
                     previous = run.Boss!;
                     Assert.That(WithStacks(probe.World, 3), Has.Length.EqualTo(8));
                     if (loseStack) probe.Member(ShieldHealer)!.RemoveStatus(StatusId.QuickeningDynamis);
                     var left = TopP5.Health / 5 + (pass ? 0u : 1u);
-                    Assert.That(contract.UntargetableDurationAfterWindow(previous), Is.Zero);
-                    previous.ApplyDamage(previous.Health - left, 75, source: probe.Game.Player);
+                    if (!earlyThreshold)
+                    {
+                        Assert.That(contract.UntargetableDurationAfterWindow(previous), Is.Zero);
+                        previous.ApplyDamage(previous.Health - left, 75, source: probe.Game.Player);
+                    }
+                    Assert.That(contract.HoldsOffense(probe.Member(MeleeDpsB)!), Is.EqualTo(pass));
                     Assert.That(contract.UntargetableDurationAfterWindow(previous),
                         Is.EqualTo(pass ? 55.96f : 0).Within(.01f));
                     ++checks;

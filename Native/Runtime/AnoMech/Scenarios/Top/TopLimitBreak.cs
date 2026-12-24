@@ -15,6 +15,7 @@ namespace AnoMech.Scenarios.Top;
 internal partial class TopRun : IEncounterLimitBreak
 {
     private readonly HashSet<Guid> creditedCasts = [];
+    private bool spentDuringTwins;
     private bool OwnsGauge => openingHealth is > 0 || Checkpoint == TopCheckpoint.P6;
     bool IEncounterLimitBreak.OwnsLimitBreak => OwnsGauge && currentWorld != null;
 
@@ -23,6 +24,7 @@ internal partial class TopRun : IEncounterLimitBreak
         if (!OwnsGauge) return;
         var gauge = world.Party.LimitBreak;
         creditedCasts.Clear();
+        spentDuringTwins = false;
         SetGaugeRate(world, 220);
         // Standalone entries use the nearest gauge observation. No transition
         // calls Set, including a party arriving at the last phase without LB3.
@@ -100,22 +102,29 @@ internal partial class TopRun : IEncounterLimitBreak
     LimitBreakAim? IEncounterLimitBreak.AssignedLimitBreak(SimCharacter actor) => AssignedLimitBreak(actor);
     private LimitBreakAim? AssignedLimitBreak(SimCharacter actor)
     {
-        if (!moveParty || currentWorld is not { } world || world.Party.LimitBreak is not { FilledBars: 3, BotUsageDisabled: false } ||
+        if (!moveParty || currentWorld is not { } world || world.Party.LimitBreak.BotUsageDisabled ||
             !world.Party.IsBotDriven(actor) || actor is not ISimPartyMember seat || Member(actor) == null ||
-            !actor.IsAlive() || Boss is not { Targetable: true } boss || enraged) return null;
+            !actor.IsAlive() || enraged) return null;
         var role = world.Party.SwapJobSeat(seat.Role);
+        if (Twins != null) return role is MeleeDpsA or MeleeDpsB ? FemaleLimitBreak(world, actor) : null;
+        if (world.Party.LimitBreak.FilledBars != 3 || Boss is not { Targetable: true } boss) return null;
         if (P6 != null) return P6.Assignment(actor, role);
         // Reserve the gauge through monitors. The last P4 stack has regrouped
         // before this window, leaving enough time to finish a melee LB3.
-        if (P4 == null || role != MeleeDpsA || P4.BelowThreshold) return null;
+        if (spentDuringTwins || P4 == null || role != MeleeDpsA || P4.BelowThreshold) return null;
         var remaining = targetWindowEnd - world.Events.Elapsed;
         return remaining is >= 8.5f and <= 11.5f ? new(boss) : null;
     }
 
     void IEncounterLimitBreak.LimitBreakReleased(ActionReleased release, int level)
     {
-        if (level != 3 || release.Sequence == 0 || Member(release.Caster) == null ||
+        if (release.Sequence == 0 || Member(release.Caster) == null ||
             !creditedCasts.Add(release.ExecutionId)) return;
-        phaseEvents?.Run(() => P6?.Released(release));
+        if (Twins != null)
+        {
+            spentDuringTwins = true;
+            heldDamagePerSecond = null;
+        }
+        if (level == 3) phaseEvents?.Run(() => P6?.Released(release));
     }
 }

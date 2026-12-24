@@ -28,6 +28,7 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
     private const float SpawnSettles = 1f;
 
     private const float OrbSpeed = 3.8f;
+    private const float OrbModelTolerance = OrbSpeed * 3 * Core.Game.Motion.ModelSync.SendInterval;
     // UNVERIFIED: every orb went off 0.6-1.0y from its player's centre.
     private const float OrbContact = 1f;
     // Two orbs' blasts, 6y each, overlapping set off the burst.
@@ -124,6 +125,7 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
     private readonly SimEnemy?[] orbs = new SimEnemy?[TeaP3AlexanderPrimeState.Orbs];
     private readonly SimTether?[] orbTethers = new SimTether?[TeaP3AlexanderPrimeState.Orbs];
     private readonly bool[] orbsHoming = new bool[TeaP3AlexanderPrimeState.Orbs];
+    private readonly float[] orbSyncAfter = new float[TeaP3AlexanderPrimeState.Orbs];
     private readonly bool[] orbsPopped = new bool[TeaP3AlexanderPrimeState.Orbs];
     private readonly List<(Vector3 At, SimCharacter SetOffBy)> orbBursts = [];
     private readonly List<(Vector3 At, float Until)> orbZones = [];
@@ -171,6 +173,7 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
         Array.Clear(orbs);
         Array.Clear(orbTethers);
         Array.Clear(orbsHoming);
+        Array.Clear(orbSyncAfter);
         Array.Clear(orbsPopped);
         orbBursts.Clear();
         orbZones.Clear();
@@ -262,9 +265,17 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
         {
             if (heartGold) alexanderPrime?.PlayActionTimeline(ActionTimelineId.WarpEnd);
         });
+        At(79.60f, () =>
+        {
+            if (heartGold) RevealHiddenPrime();
+        });
         At(79.82f, ClearInceptionDebuffs);
         At(79.93f, InceptionPlaints);
-        At(80.23f, () => alexanderPrime?.Cast(heartGold ? TeaActions.SacramentInception : TeaActions.SacramentUnforeseen(WhyTheHeartFailed(), CrystalMistakes())));
+        At(80.23f, () =>
+        {
+            RevealHiddenPrime();
+            alexanderPrime?.Cast(heartGold ? TeaActions.SacramentInception : TeaActions.SacramentUnforeseen(WhyTheHeartFailed(), CrystalMistakes()));
+        });
         At(82.37f, () => alexanderPrime?.PlayActionTimeline(ActionTimelineId.WarpStart));
         At(85.28f, () => bruteJustice?.Cast(TeaActions.SuperJump));
         At(86.11f, TurnToClosestUnslashed);
@@ -541,6 +552,12 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
         boss.PlayActionTimeline(ActionTimelineId.WarpStart);
     }
 
+    private void RevealHiddenPrime()
+    {
+        if (alexanderPrime is { IsActive: true, Dead: false, Proxy: { Exists: true, IsDrawObjectVisible: false } } boss)
+            boss.PlayActionTimeline(ActionTimelineId.WarpEnd);
+    }
+
     private void AutoAttack()
     {
         if (alexanderPrime is not { Targetable: true, IsCasting: false } boss) return;
@@ -639,10 +656,10 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
     {
         for (var k = 0; k < orbs.Length; k++)
         {
-            if (orbs[k] is not { IsActive: true } orb || OrbHolder(k) is not { } holder) continue;
+            if (orbs[k] is not { IsActive: true } orb) continue;
             orbsHoming[k] = true;
             orb.KeepFacing(null);
-            orb.MovePreciselyTo(holder.Position, OrbSpeed);
+            if (OrbHolder(k) is { } holder) orb.MovePreciselyTo(holder.Position, OrbSpeed);
         }
     }
 
@@ -677,6 +694,13 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
         for (var k = 0; k < orbs.Length; k++)
         {
             if (!orbsHoming[k] || orbsPopped[k] || orbs[k] is not { IsActive: true, PacketSpawnPending: false } orb) continue;
+            // Allow three ordinary movement packets of interpolation before correcting a stalled model.
+            if (Elapsed >= orbSyncAfter[k] && orb.ModelDivergence > OrbModelTolerance && orb.ClientPosition is { } displayed &&
+                Vector2.Distance(Flat(displayed), Flat(orb.Position)) > OrbModelTolerance)
+            {
+                orb.SimulatedWalk?.ResendTransform();
+                orbSyncAfter[k] = Elapsed + Core.Game.Motion.ModelSync.SendInterval;
+            }
             var touched = party.ActiveMembers().Where(m => m.IsAlive())
                 .FirstOrDefault(m => Vector2.Distance(Flat(m.Position), Flat(orb.Position)) <= OrbContact);
             if (touched is null)

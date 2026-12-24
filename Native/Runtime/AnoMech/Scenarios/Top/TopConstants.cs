@@ -409,6 +409,7 @@ public static class TopConstants
         public const ushort PacketFilterM = 3499;
         public const ushort PacketFilterF = 3500;
         public const ushort Invincibility = 671;
+        public const ushort PassageOfArms = 2397;
         public const ushort OmegaF = 1675;
         public const ushort OmegaM = 1674;
         public const ushort OmegaM_D7E = 3454;                      // P2 Omega-M form status
@@ -446,6 +447,7 @@ public static class TopConstants
 
     public static class TimelineId
     {
+        public const ushort BeetleExit = 4574;          // m0110/hide/mon_sp002
         public const ushort IntermissionArmA = 0x1E43;
         public const ushort IntermissionArmB = 0x1E44;
         public const ushort RocketPunchSpawn = 1340;

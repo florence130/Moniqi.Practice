@@ -17,6 +17,8 @@ namespace AnoMech.Scenarios.Top.P2PartySynergy;
 internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy female, bool numerical)
 {
     internal const float PassageAt = 9.9f;
+    internal const float PassageLoopDelay = 1.43f;
+    private const ushort PassageLoop = 554;
     internal const float FilterEnd = 5f;
     internal TopP2LimitlessState State { get; } = new(world.Rng);
     private readonly List<SimEnemy> actors = [];
@@ -37,8 +39,8 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
         world.Events.Add(8.09f, () => world.Map.AddEffect(0x00020001, 0x01));
         world.Events.Add(8.15f, () =>
         {
-            male.Cast(ActionId.Teleport7b42, Vector3.Zero);
-            female.Cast(ActionId.Teleport7b43, new Vector3(0, 0, -10));
+            Teleport(male, ActionId.Teleport7b42, Vector3.Zero);
+            Teleport(female, ActionId.Teleport7b43, new Vector3(0, 0, -10));
         });
         world.Events.Add(PassageAt, () =>
         {
@@ -48,8 +50,14 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
             PassageStarted = true;
             if (male.Health > male.HealthFloor)
             {
-                male.Cast(ActionId.PassageOfArms);
+                CastOnSelf(male, ActionId.PassageOfArms);
                 female.AddStatus(StatusId.Invincibility);
+                world.Events.Add(PassageLoopDelay, () =>
+                {
+                    if (!male.IsActive || !male.Targetable || male.Health <= male.HealthFloor) return;
+                    male.SetModelState(0x1F);
+                    male.AddStatusParam(StatusId.PassageOfArms, PassageLoop)?.ShownAsFrom(male);
+                });
             }
             if (numerical) female.Cast(TopActions.LaserShower);
             onPassage();
@@ -73,7 +81,10 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
             Bladedance(State.NorthLine, emitters[0], ActionId.BladedanceSwingF);
             Bladedance(State.SouthLine, emitters[1], ActionId.BladedanceSwingM);
         });
-        world.Events.Add(22, () => { north?.Despawn(); south?.Despawn(); arrow?.Despawn(); });
+        // Both 160-frame sword tracks outlive their damage. The reference
+        // removes the swords 6.82s after the swing and the archer 11.85s after firing.
+        world.Events.Add(25.34f, () => { north?.Despawn(); south?.Despawn(); });
+        world.Events.Add(30.23f, () => arrow?.Despawn());
         world.Events.Add(24.28f, MarkMeteors);
         world.Events.Add(24.37f, () => meteor?.Cast(ActionId.OptimizedMeteor));
         world.Events.Add(24.46f, () => shield?.Cast(ActionId.BeyondDefense));
@@ -109,7 +120,11 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
     private static void Reveal(SimEnemy? clone) =>
         clone?.WhenSpawned(() => clone.PlayActionTimeline(ActionTimelineId.WarpEnd));
 
-    // These four windups have one self entry in the release packet. The
+    private static void Teleport(SimEnemy actor, uint id, Vector3 destination) =>
+        actor.Cast(new EnemyAction(id) { Cast = new() { ListSelf = true } },
+            CastTarget.GroundMovement(actor, destination));
+
+    // These windups have one self entry in the release packet. The
     // subsequent sword swings have no victims. Only the two helpers deal damage.
     private static void CastOnSelf(SimEnemy? clone, uint id) =>
         clone?.WhenSpawned(() => clone.Cast(new EnemyAction(id) { Cast = new() { ListSelf = true } }, clone));
@@ -172,7 +187,9 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
             return;
         }
         line.Despawn();
-        helper.SetPosition(clone.Placement().Face(holder.Position));
+        var aim = clone.Placement().Face(holder.Position);
+        clone.SetRotation(aim.Rotation);
+        helper.SetPosition(aim);
         helper.Cast(TopActions.BladedanceHit, holder);
         world.Events.Add(.05f, () => clone.Cast(swing));
     }

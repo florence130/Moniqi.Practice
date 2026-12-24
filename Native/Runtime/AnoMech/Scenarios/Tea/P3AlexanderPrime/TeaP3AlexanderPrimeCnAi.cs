@@ -115,15 +115,14 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
 
     private void FollowHeart()
     {
-        if (state.Objects.TrueHeart is not { } heart || !heart.ShowsStatus(StatusId.EnigmaCodexHeart)) return;
-        var delta = Flat(heart.Position) - launch;
-        if (delta.LengthSquared() < .01f)
+        if (state.Objects.TrueHeart is not { IsActive: true } heart || !heart.ShowsStatus(StatusId.EnigmaCodexHeart) ||
+            (Flat(heart.Position) - launch).LengthSquared() < .01f)
         {
             if (Elapsed < 75.9f) world.Events.Add(.1f, FollowHeart);
             return;
         }
         // Infer new north from the visible flight, even when the heart left from off-centre.
-        var direction = Vector2.Normalize(delta);
+        var direction = Vector2.Normalize(Flat(heart.Position) - launch);
         var projection = Vector2.Dot(launch, direction);
         var north = Vector2.Normalize(launch + direction * (MathF.Sqrt(projection * projection + 21.5f * 21.5f - launch.LengthSquared()) - projection));
         var right = new Vector2(-north.Y, north.X);
@@ -133,6 +132,7 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
             var offset = role == MainTank ? -.8f : role == OffTank ? .8f : left ? 0f : ((int)role - 4.5f) * .38f;
             Move(role, (left ? -17.6f : 17.6f) * right + offset * north, sprint: true);
         }
+        TeaInceptionAi.ScheduleSentence(world, state, Elapsed, -right, (role, point) => Move(role, point));
     }
 
     private void BaitSwords()

@@ -13,6 +13,9 @@ internal static class PartyRecovery
 {
     internal readonly record struct Risk(SimCharacter Target, float In, float Deficit);
 
+    internal static bool Critical(SimCharacter member) => member.Health > 0 &&
+        member.Health + (long)member.ConfirmedShieldHp <= .30m * member.MaxHealth;
+
     // Only the encounter can identify an isolated party hit with no intervening damage.
     // Do not credit casts in progress, unconfirmed barriers or future damage reductions.
     internal static bool CoveredWithoutMitigation(SimWorld world, OwnedWorldCombatTransport owner,

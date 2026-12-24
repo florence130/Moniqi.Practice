@@ -144,6 +144,9 @@ internal partial class TopRun
         if (member.HasStatus(StatusId.HPPenalty)) return true;
         if (Core.EnemyActions.IncomingDamage.SelfProtectionLasts(member, 2.5f) &&
             !(member is ISimPartyMember covered && P6?.UpcomingDamage(covered.Role) is { Action: ActionId.FlashGale })) return true;
+        if (P6 is { Opened: true, Cleared: false, Expired: false } ending &&
+            (member.HasStatus(StatusId.MagicNumber) || ending.MagicNumbersResolved == 2 || ending.FirstRebirthPending())) return true;
+        if (PartyRecovery.Critical(member)) return false;
         if (Intermission is { Elapsed: >= P3.TopIntermission.SnipersAt }) return true;
         if (HelloWorld is { Elapsed: < 1.4f } && member is ISimPartyMember returning && !returning.Role.IsTank())
             return true;
@@ -235,8 +238,6 @@ internal partial class TopRun
                 member != phase.Holder && effective >= member.MaxHealth * .5f) return true;
         }
         if (P6 is not { Opened: true, Cleared: false, Expired: false } final) return false;
-        if (member.HasStatus(StatusId.MagicNumber) || final.MagicNumbersResolved == 2 ||
-            final.FirstRebirthPending()) return true;
         if (member is not ISimPartyMember finalSeat) return false;
         var upcoming = final.UpcomingDamage(finalSeat.Role);
         var health = member.Health + member.ConfirmedShieldHp;
@@ -633,6 +634,11 @@ internal partial class TopRun
             switch (actor.ClassJob)
             {
                 case 19 or 21 or 32 or 37:
+                    // The ten-second debuff must reach the 88.84 / 122.51 snapshots.
+                    // Retry past the invulnerability weave if the first slot was busy.
+                    if (role == PartyRole.MainTank && clock is >= 79.2f and < 87.7f ||
+                        role == PartyRole.OffTank && clock is >= 113 and < 121.4f)
+                        yield return new(CombatEnemyAreaMitigation.Action);
                     if (clock is >= 25 and < 27 ||
                         role == PartyRole.MainTank && clock is >= 147 and < 151 ||
                         role == PartyRole.OffTank && clock is >= 115 and < 119) yield return new(7531);
@@ -644,11 +650,15 @@ internal partial class TopRun
                     if (clock is >= 80 and < 87) yield return new(Invulnerability(actor.ClassJob));
                     if (clock is >= 90 and < 93 && source.Health < source.MaxHealth * .65f && actor.ClassJob == 21)
                         yield return new(3552);
+                    // A barrier issued before the two proteans is spent before the charge.
+                    if (role == PartyRole.OffTank && actor.ClassJob is 19 or 21 && clock is >= 83.25f and < 87.7f)
+                        yield return new(TankPartyDefense(actor.ClassJob));
                     if (role == PartyRole.MainTank && clock is >= 30 and < 33 or >= 137 and < 140 ||
-                        role == PartyRole.OffTank && clock is >= 73 and < 77 or >= 173 and < 177)
+                        role == PartyRole.OffTank && (clock is >= 173 and < 178 ||
+                            actor.ClassJob is 32 or 37 && clock is >= 75 and < 78))
                         yield return new(TankPartyDefense(actor.ClassJob), WeaveOnly: true);
-                    if (role == PartyRole.MainTank && clock is >= 4 and < 7 or >= 79.2f and < 81 or >= 150 and < 154 ||
-                        role == PartyRole.OffTank && clock is >= 36 and < 40 or >= 113 and < 115 or >= 179 and < 182)
+                    if (role == PartyRole.MainTank && clock is >= 4 and < 7 or >= 150 and < 154 ||
+                        role == PartyRole.OffTank && clock is >= 36 and < 40 or >= 179 and < 182)
                         yield return new(7535, WeaveOnly: true);
                     break;
                 case 24:
@@ -687,6 +697,7 @@ internal partial class TopRun
                         clock is >= 56 and < 60 or >= 193 and < 196)
                         yield return new(186);
                     if (clock is >= 7 and < 11 or >= 109 and < 114 or >= 169 and < 172) yield return new(16542, WeaveOnly: true);
+                    if (clock is >= 71 and < 76) yield return new(16538);
                     if (clock is >= 37 and < 40) yield return new(188, new(-6, 0, 6));
                     if (clock is >= 78 and < 81 or >= 112 and < 115) yield return new(188, new(0, 0, 5));
                     if (clock is >= 150 and < 153)
@@ -720,7 +731,7 @@ internal partial class TopRun
                     if (clock is >= 27 and < 30 or >= 153 and < 156) yield return new(24310);
                     break;
                 case 23 or 31 or 38:
-                    if (clock is >= 74 and < 77 or >= 174 and < 176.4f)
+                    if (clock is >= 75 and < 78 or >= 174 and < 176.4f)
                         yield return new(RangedMitigation(actor.ClassJob));
                     break;
             }
@@ -915,6 +926,8 @@ internal partial class TopRun
             }
             if (actor.ClassJob == 28)
             {
+                // The fairy returns before the first Whispering Dawn at 36s.
+                if (clock is >= .35f and < 2.2f) yield return new(3587, WeaveOnly: true);
                 if (clock is >= 15 and < 17.6f) yield return new(186);
                 if (clock is >= 36 and < 39) yield return new(16537);
                 if (clock is >= 39 and < 42 or >= 48 and < 51) yield return new(3583);

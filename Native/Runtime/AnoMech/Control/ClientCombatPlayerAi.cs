@@ -353,7 +353,8 @@ public sealed partial class ClientCombatRuntime
                 game.World.Party.TryAssignedLimitBreak(local, request);
                 return true;
             }
-            var id = Core.UserActions.LimitBreakHandler.ActionId(playerModelJob, 3);
+            if (game.World.Party.LimitBreak.FilledBars != request.Level) return false;
+            var id = Core.UserActions.LimitBreakHandler.ActionId(playerModelJob, request.Level);
             var target = request.Ground.HasValue ? CombatPlannedNativeInput.GroundTarget :
                 request.Enemy?.GameObjectId.Id ?? local.GameObjectId.Id;
             var manager = ActionManager.Instance();
@@ -862,11 +863,14 @@ public sealed partial class ClientCombatRuntime
         var referenceHealer = !precasting && PlayerOwnsP1Support && UsesP1ReferenceHealer(player, playerModel);
         var recovery = referenceHealer && currentFight?.LogTime(game.World) is { } supportClock
             ? P1RecoveryBeforeImpact(player, playerModel, ModelActionMetadata, supportClock, castMoving) : null;
-        bool SelfCircle(CombatJobActionMetadata meta) => sourceLevel == 90 &&
-            (LocalEncounter90 != null && meta.IsSelfCenteredCircle || DsrSelfCenteredCircle(currentFight, meta));
+        bool SelfCircle(CombatJobActionMetadata meta) => LocalEncounter90 != null && meta.IsSelfCenteredCircle &&
+            (sourceLevel == 90 || sourceLevel == 80 && meta.ActionId == 16539) ||
+            sourceLevel == 90 && DsrSelfCenteredCircle(currentFight, meta);
+        SimEnemy? secondaryDotTarget = null;
         SimCharacter? Recipient(CombatJobModelAction action)
         {
             var metadata = ModelActionMetadata(action.ActionId);
+            if (secondaryDotTarget != null && action.ActionId is 16532 or 16540) return secondaryDotTarget;
             if (ReferenceEquals(action, recovery) && metadata is { CanTargetSelf: true, EffectRange: > 0 } &&
                 action.AoeHeal && (action.CastSeconds == 0 || !castMoving)) return player;
             if(IsPlayerLeyLines(action))return player;
@@ -993,6 +997,13 @@ public sealed partial class ClientCombatRuntime
         if (!precasting && playerModelJob == 27 && sourceLevel == 90 && currentFight is { SourceOwnsActions: true, Phase: not "P3" } &&
             !castMoving && !castTravel && playerModel.MissingPersistentPetSpell() is { } summon && NativeReady(summon))
             selected = summon;
+        if (playerModelJob is 24 or 28 &&
+            SecondHealerDot(player, enemy, playerModel, selected, ModelActionMetadata) is { } dot)
+        {
+            secondaryDotTarget = dot.Target;
+            if (NativeReady(dot.Action)) selected = dot.Action;
+            else secondaryDotTarget = null;
+        }
         if (LocalEncounter90?.AssignedAbility(player, enemy) is { } assignedAbility &&
             playerModel.Actions(assignedAbility).FirstOrDefault(a => a.ActionId == assignedAbility &&
                 CombatPlannedNativeInput.IsOriginalInstantAbility(a) && NativeReady(a)) is { } requested)

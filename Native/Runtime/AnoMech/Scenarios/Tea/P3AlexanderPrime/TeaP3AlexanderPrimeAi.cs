@@ -326,21 +326,18 @@ public sealed class TeaP3AlexanderPrimeAi : IScenarioAi<TeaP3AlexanderPrimeState
 
     private void ReadTheHeartsFlightAndSplit()
     {
-        if (state.Objects.TrueHeart is { IsActive: true } heart && heart.ShowsStatus(StatusId.EnigmaCodexHeart))
+        if (state.Objects.TrueHeart is { IsActive: true } heart && heart.ShowsStatus(StatusId.EnigmaCodexHeart) &&
+            (Flat(heart.Position) - heartLaunch).LengthSquared() > .01f)
         {
-            var flight = Flat(heart.Position) - heartLaunch;
-            if (flight.LengthSquared() <= 0.01f && Elapsed < HeartFlightRead)
-            {
-                world.Events.Add(0.1f, ReadTheHeartsFlightAndSplit);
-                return;
-            }
-            if (flight.LengthSquared() > 0.01f)
-            {
-                var along = Vector2.Normalize(flight);
-                var reach = Vector2.Dot(heartLaunch, along);
-                var ahead = -reach + MathF.Sqrt(reach * reach - heartLaunch.LengthSquared() + HeartLandsAt * HeartLandsAt);
-                sacramentSpotSeen = SpotToward(heartLaunch + along * ahead);
-            }
+            var along = Vector2.Normalize(Flat(heart.Position) - heartLaunch);
+            var reach = Vector2.Dot(heartLaunch, along);
+            var ahead = -reach + MathF.Sqrt(reach * reach - heartLaunch.LengthSquared() + HeartLandsAt * HeartLandsAt);
+            sacramentSpotSeen = SpotToward(heartLaunch + along * ahead);
+        }
+        else if (Elapsed < HeartFlightRead)
+        {
+            world.Events.Add(.1f, ReadTheHeartsFlightAndSplit);
+            return;
         }
         var sacrament = 22.5f + 45f * sacramentSpotSeen;
         var left = sacrament - 90f;
@@ -354,6 +351,7 @@ public sealed class TeaP3AlexanderPrimeAi : IScenarioAi<TeaP3AlexanderPrimeState
         SprintIfFar(assaulted[1], Polar(right + 3.6f, WingRadius));
         SprintIfFar(RegenHealer, Polar(right - 2.2f, WingRadius - 1.6f));
         SprintIfFar(ShieldHealer, Polar(right + 2.2f, WingRadius - 1.6f));
+        TeaInceptionAi.ScheduleSentence(world, state, Elapsed, Polar(left, 1), (role, point) => Go(role, point));
     }
 
     private void TakeSwordAndJumpSpots()

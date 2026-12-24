@@ -160,7 +160,7 @@ namespace Moniqi.Desktop
             }
         }
 
-        private async Task EnsureSoilComponents(IProgress<string> progress, SoilTarget target)
+        private async Task EnsureSoilComponents(IProgress<string> progress, SoilTarget target, bool forLogin)
         {
             target = target ?? await ResolveSoilDistribution(progress).ConfigureAwait(false);
             officialLauncher = target.Launcher;
@@ -170,9 +170,13 @@ namespace Moniqi.Desktop
             if (!target.Ready(framework))
             {
                 var build = target.Build;
+                // The launcher is ready. Avoid waiting for every mirror to time out on
+                // login when we already have a complete local host and its runtime.
+                var local = new Lazy<bool>(() => SupportsSoil(release) && SelectedRuntimeReady(release) && CachedSoilTarget() != null);
                 var archive = await Fetch("橙月卫月 " + target.Release, SoilDistribution + target.Release + "/latest.7z", target.ArchiveDigest, progress,
                     "https://github.com/Dalamud-DailyRoutines/Dalamud/releases/download/" + (build?.Release ?? target.Release) + "/latest.7z",
-                    build?.ArchiveAssetId > 0 ? "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/assets/" + build.ArchiveAssetId : null).ConfigureAwait(false);
+                    build?.ArchiveAssetId > 0 ? "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/assets/" + build.ArchiveAssetId : null,
+                    canDeferAfterTimeout: () => forLogin && local.Value).ConfigureAwait(false);
                 progress.Report("正在解压并校验橙月卫月 " + target.Release + "…");
                 Stage(framework, temp => {
                     ExtractVerifiedArchive(archive, temp);

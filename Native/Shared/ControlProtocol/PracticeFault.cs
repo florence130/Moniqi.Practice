@@ -32,6 +32,8 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault FrameworkBuild = new("P105", "卫月核心文件未通过版本校验", "请从帮手的蓝月或橙月登录入口更新对应环境并重启游戏。");
         public static readonly PracticeFault StructsBuild = new("P106", "FFXIVClientStructs.dll 与卫月不配套", "请通过对应登录入口更新整套卫月组件并重启游戏。");
         public static readonly PracticeFault PluginTarget = new("P107", "插件与当前卫月渠道不配套", "请从实际使用的蓝月或橙月登录入口重新安装对应插件并重启游戏。");
+        public static readonly PracticeFault FrameworkDependency = new("P108", "卫月依赖文件缺失或接口不兼容", "请从原登录入口修复卫月组件并重启游戏。仍失败时请检查帮手更新。");
+        public static readonly PracticeFault FrameworkVersion = new("P109", "当前卫月版本超出插件支持范围", "请在原登录入口检查卫月和帮手更新。");
         public static readonly PracticeFault Run = new("P201", "练习流程更新失败", "请确认队伍和当前阶段。若进度停滞，返回准备后重新选择起点。");
         public static readonly PracticeFault Simulation = new("P202", "战斗模拟更新失败", "本轮判定可能不完整。请先记录阶段和发生时机，再返回准备。");
         public static readonly PracticeFault Presentation = new("P203", "场地表现更新失败", "检查场地载入和演出。若反复出现，请结束本轮并重新入场。");

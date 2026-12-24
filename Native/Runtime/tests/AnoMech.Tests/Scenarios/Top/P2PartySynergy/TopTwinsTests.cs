@@ -2,6 +2,7 @@ using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Top;
 using AnoMech.Scenarios.Top.P1;
@@ -71,6 +72,22 @@ public sealed class TopTwinsTests
                 }
                 ++checks;
             }
+            if (probe.Crossed(at + 1.6f))
+            {
+                var rows = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows;
+                var beetle = old.OfType<SimEnemy>().Single(e => e.BNpcBaseId == BNpcBaseId.OmegaBeetle);
+                Assert.That(beetle.IsActive && !beetle.Targetable, Is.True);
+                Assert.That(rows.Count(r => r["kind"] == "ac" && r["id"] == "0x197" &&
+                    r["actor"] == beetle.EntityId.ToString("X8") && r["p"] == SimTimeline.Params(TimelineId.BeetleExit)), Is.EqualTo(1));
+                Assert.That(rows.Any(r => r["kind"] == "map_effect" && r["id"] == "10" &&
+                    r["detail"].EndsWith("flags=0x20001")), Is.True);
+                foreach (var twin in new[] { run.Twins!.FirstM!, run.Twins.FirstF! })
+                {
+                    Assert.That(twin.SpawnConfig.Visibility, Is.EqualTo(SpawnVisibility.HiddenUntilShown));
+                    Assert.That(twin.Proxy!.IsDrawObjectVisible && !twin.Targetable, Is.True);
+                }
+                ++checks;
+            }
             if (probe.Crossed(at + 4))
             {
                 Assert.That(old.All(c => !c.IsActive), Is.True);
@@ -82,7 +99,7 @@ public sealed class TopTwinsTests
         }, at + 18);
         Assert.That(result.Passed, Is.True, result.ToString());
         Assert.That(result.Warnings.Any(w => w.Contains("threw")), Is.False, result.ToString());
-        Assert.That(checks, Is.EqualTo(3), result.ToString());
+        Assert.That(checks, Is.EqualTo(4), result.ToString());
     }
 
     [Test]

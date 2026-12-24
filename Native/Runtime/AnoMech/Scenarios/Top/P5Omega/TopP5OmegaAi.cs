@@ -28,12 +28,15 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
         helloWorld1 = solveHelloWorld1(world.Party);
         var ai = new AiManager(world);
         ai.Move(0f, InitialPositions);
-        ai.Move(20f, Dodge(0), arrivalTime: 24f);
+        // Weapons and cannon direction are visible by 15.48. Allow an
+        // ongoing cast to finish but take the first safe spot before 23.01.
+        ai.Move(continuous ? 18.5f : 20f, Dodge(0), _ => continuous ? 22.8f : null,
+            arrivalTime: continuous ? 22.8f : 24f);
         if (continuous && world.Numbers is TopEncounterNumbers)
-            ai.Move(24.7f, Dodge(1), arrivalTime: 28f, sprint: true,
+            ai.Move(24.7f, Dodge(1), _ => 28f, arrivalTime: 28f, sprint: true,
                 useArrivalTime: member => member is not SimPlayer || !world.Party.IsBotDriven(member));
         else
-            ai.Move(24f, Dodge(1), arrivalTime: 28f);
+            ai.Move(24f, Dodge(1), _ => continuous ? 28f : null, arrivalTime: 28f);
         ai.Automarker(28f, () => HelloWorldMarkers(helloWorld1?.List), owner: continuous ? state : null);
         ai.Move(32f, HelloWorld1Pos, _ => continuous ? 41f : null, jitter: mlm ? .02f : .1f, arrivalTime: 41f, precise: mlm);
         // state.HelloWorld2 is resolved host-only by TopP5OmegaScenario (see its own doc

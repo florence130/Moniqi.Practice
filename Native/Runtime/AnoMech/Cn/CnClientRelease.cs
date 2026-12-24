@@ -16,6 +16,7 @@ internal sealed class CnClientRelease
     [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
+    [DataMember] public string? HashListSha256 { get; private set; }
     [DataMember(IsRequired = true)] public string DalamudVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string MinimumDalamudVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string LuminaVersion { get; private set; } = string.Empty;

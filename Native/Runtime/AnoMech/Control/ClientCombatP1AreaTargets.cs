@@ -13,6 +13,31 @@ namespace AnoMech.Control;
 
 public sealed partial class ClientCombatRuntime
 {
+    private (CombatJobModelAction Action, SimEnemy Target)? SecondHealerDot(
+        SimCharacter source, SimEnemy primary, CombatJobModelBridge model, CombatJobModelAction? filler,
+        Func<uint, CombatJobActionMetadata?> metadata)
+    {
+        var id = filler?.ActionId switch
+        {
+            16539 or 16541 or 25865 or 17870 => 16540u,
+            16533 or 25859 => 16532u,
+            _ => 0u
+        };
+        if (id == 0 || LocalEncounter90 is not { } encounter || transport == null ||
+            encounter.SecondTargetIn(source) != 0 || encounter.PreferAreaFor(source) > 0 ||
+            encounter.TargetsFor(source) is not [var first, var second] || first != primary && second != primary ||
+            metadata(id) is not { CanTargetHostile: true } row) return null;
+        var other = first == primary ? second : first;
+        var window = Math.Min(encounter.TargetWindowRemaining(other),
+            other.EstimatedTargetableSeconds(game.World.DamageContext, game.World.Events.Elapsed) ?? double.MaxValue);
+        if (window <= 15 || !CombatAttackTarget.InRange(source, other, row.EffectiveRange) ||
+            encounter.QuoteDamage(source, other).State != CombatDamageAdmissionState.Allowed ||
+            !transport.TryBind(other, out var token) ||
+            model.Actions(id).FirstOrDefault(a => a.ActionId == id && a.Ready && a.ComboReady) is not { } dot ||
+            model.HostileEffectRemaining(dot.Key, token!) > 3) return null;
+        return (dot, other);
+    }
+
     private static bool P6AreaShape(CombatJobActionMetadata metadata) => metadata.EffectRange > 0 &&
         (metadata.CastType is 2 or 4 || metadata.CastType == 3 && metadata.ActionId is 25781 or 25782);
 
@@ -94,6 +119,7 @@ public sealed partial class ClientCombatRuntime
         var alternate = chosen?.ActionId switch
         {
             16507 when LocalEncounter90 != null => 7422u, // Foul spends the same Polyglot as Xenoglossy.
+            16541 or 17870 when LocalEncounter90 != null && model.BaseNumericProfile.Level == 80 => 16539u,
             25865 or 17870 => 25866u, // Art of War II
             110 => 117u, // Bloodletter and Rain of Death share charges.
             7409 when model.Resource("BARRAGE") == 0 => 16494u, // Shadowbite spends the same Hawk's Eye.

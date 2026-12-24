@@ -56,8 +56,11 @@ public sealed partial class ClientCombatRuntime
     internal static SimEnemy? EncounterAutoTarget(ICombatEncounter90 encounter, SimCharacter actor, ulong? selected)
     {
         if (selected != null)
+        {
+            if (encounter.HoldsOffense(actor)) return null;
             foreach (var enemy in encounter.TargetsFor(actor))
                 if (enemy.GameObjectId.Id == selected && CombatAttackTarget.Available(enemy)) return enemy;
+        }
         return encounter.PreferredTarget(actor);
     }
 

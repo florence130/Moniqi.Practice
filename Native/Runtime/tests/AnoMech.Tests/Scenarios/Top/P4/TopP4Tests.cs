@@ -2,6 +2,7 @@ using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Top;
@@ -134,6 +135,10 @@ public sealed class TopP4Tests
                     run.Boss!.ApplyDamage(run.Boss.Health - left, 75, source: probe.Game.Player);
                     ++checks;
                 }
+                if (probe.Crossed(TopP4.BlueScreen + 7.8f))
+                {
+                    Assert.That(((ICombatEncounter90)run).HoldsOffense(probe.Member(MeleeDpsB)!), Is.EqualTo(pass));
+                }
                 if (probe.Crossed(TopP4.BlueScreen + 8.25f))
                 {
                     Assert.That(run.P4!.Passed, Is.EqualTo(pass));
@@ -175,6 +180,7 @@ public sealed class TopP4Tests
                     Assert.That(run.Phase, Is.SameAs(TopZone.P4));
                     Assert.That(run.Monitors, Is.Null);
                     Assert.That(run.Boss!.Health, Is.EqualTo(1));
+                    Assert.That(run.Boss.Proxy!.ModelState, Is.EqualTo(4));
                     Assert.That(run.Boss.Targetable, Is.False);
                     Assert.That(((ICombatEncounter90)run).TargetReturnsIn, Is.EqualTo(TopP4.RebootAt - 1).Within(.1));
                     Assert.That(((ICombatEncounter90)run).TargetsFor(probe.Game.Player!), Is.Empty);
@@ -194,9 +200,23 @@ public sealed class TopP4Tests
                     Assert.That(probe.World.Children.OfType<SimEnemy>().Count(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.OmegaFinal), Is.EqualTo(1));
                     ++checks;
                 }
+                if (probe.Crossed(38))
+                {
+                    var fake = (FakeBattleCharas)Natives.BattleCharas;
+                    Assert.That(actor!.Proxy!.ModelState, Is.EqualTo(0x0B));
+                    foreach (var action in new[] { ActionId.FinalCollapse, ActionId.FinalReboot, ActionId.RebootVisual })
+                    {
+                        var release = fake.ActionEffects.Single(e => e.Effect.ActionId == action);
+                        Assert.That(release.Source, Is.EqualTo(actor.EntityId));
+                        Assert.That(release.Effect.Targets!.Single().Id.ObjectId, Is.EqualTo(actor.EntityId));
+                    }
+                    Assert.That(fake.Timeline.Rows.Count(r => r["kind"] == "map_effect" && r["id"] == "20" &&
+                        r["detail"].EndsWith("flags=0x20001")), Is.EqualTo(1));
+                    ++checks;
+                }
             }
         });
         Assert.That(result.Passed, Is.True, result.ToString());
-        Assert.That(checks, Is.EqualTo(3), result.ToString());
+        Assert.That(checks, Is.EqualTo(4), result.ToString());
     }
 }

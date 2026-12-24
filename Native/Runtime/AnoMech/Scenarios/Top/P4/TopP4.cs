@@ -35,6 +35,7 @@ internal sealed class TopP4(SimWorld world, SimEnemy boss, bool numerical, Actio
     {
         boss.SetRotation(MathF.PI);
         boss.Cast(new EnemyAction(ActionId.FinalReboot) { Cast = new() { ListSelf = true } }, boss);
+        boss.WhenSpawned(() => boss.SetModelState(0x0B));
         boss.AddStatus(StatusId.BeyondLimits, 9999);
         boss.SetTargetable(true);
         for (var i = 0; i < 19; ++i)
@@ -46,7 +47,8 @@ internal sealed class TopP4(SimWorld world, SimEnemy boss, bool numerical, Actio
             }
             helpers.Add(helper);
         }
-        world.Events.Add(8.09f, () => boss.Cast(ActionId.RebootVisual, Vector3.Zero));
+        world.Events.Add(8.09f, () => boss.Cast(new EnemyAction(ActionId.RebootVisual)
+            { Cast = new() { ListSelf = true } }, CastTarget.GroundMovement(boss, Vector3.Zero)));
         world.Events.Add(Opening, () => boss.Cast(ActionId.P4Opening));
         for (var i = 0; i < 3; ++i)
         {

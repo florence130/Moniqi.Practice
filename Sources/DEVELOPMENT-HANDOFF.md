@@ -10,6 +10,39 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-24 JST)
 
+### Tataru Helper 1.0.5.1 (2026-12-24 JST)
+
+**Patch.** `v1.0.5.1` targets CN `2026.11.25.0000.0000`, API 15. Desktop revision `639337168558295143` upgrades `1.0.5.0` through the message center. Blue `8a7cfa86-d6b5-4493-8d12-4f49f6aa10a3` uses the `15.0.4.2` baseline. Orange `79b97e15-969d-4c71-baf7-26e868e8111e` uses `26-12-23-01`. [DEPRECATED] The separate compatibility and combat development packages were superseded by this combined release build.
+
+**Freeze.** Input tree `70001caaaa5a39d482a744bbee2d6a04bb9fbc83` was frozen at `2026-12-24T13:50:03Z`. The source manifest covers 3,646 files, SHA-256 `F0B70A2DB01A9914AE0DE1781620204F2AD50ACC43A0E65E1217FB7AFCAA520B`. The 822-entry binary and verification inventory has SHA-256 `745288BB6E3242122B0151CE40C9D688B2FE15F70505AC8B9FA049F6EA8FC8D8`. Only the README, current state and this ledger changed after the freeze. Runtime tests used the two plugin archives extracted into separate test directories.
+
+**Verification scope.** This release has an explicit one-time exception to the two full encounter core runs. The Blue full run was stopped and Orange full was omitted. Neither counts as a pass. The unfiltered bridge, both focused selections and an explicit linked P5–P6 run completed serially. Counts can overlap. The linked Reaper party check exercises both Wave Cannon stacks after carrying cooldowns from P5. The focused selections cover compatibility, TOP timing, emergency LB, P5 movement, P6 mitigation, TEA P3 and healer decisions.
+
+| Suite | Executed | Passed | Failed | Skipped | Filter SHA-256 or scope | TRX SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| bridge | 152 | 152 | 0 | 0 | `unfiltered` | `CDAF7E9DC7A7F5396255C80EE46A1DF589D7FFCFB16DBBCE29681A8A7F17409C` |
+| focused-blue | 230 | 230 | 0 | 0 | `A5168DBC7F28E40100D0B4EAC6F9AF0BDC4913DC0D39276C70448D065027A8AF` | `71AEEC74360B590ACA66525D42B11A43996F6CCDAEEDC1971FAB3651063D3790` |
+| focused-soil | 230 | 230 | 0 | 0 | `A5168DBC7F28E40100D0B4EAC6F9AF0BDC4913DC0D39276C70448D065027A8AF` | `2B40179EEF6099727B0A48D6BC70E430EC7559EFC35458E26DDEEE2E34341344` |
+| routes-soil | 1 | 1 | 0 | 0 | `8758739A6EC6C72941A0332B162BC7937BCC108732CEB216A70FFA0E2CC5F767` | `D303D82254A219BE49BD289102F0B1C36FF46DA3A1A32C3BE20F7AD40E94F015` |
+| rescue-blue | 16 | 16 | 0 | 0 | `DD79A07BF67F46DE1518D68E41292A5B50B7D7B88F2FF607EBB8FB2D8494997B` | `A61162482194F50CBBDDCFB138F7D9782B43857C5901F272FB13EE654C2CE968` |
+| rescue-soil | 16 | 16 | 0 | 0 | `DD79A07BF67F46DE1518D68E41292A5B50B7D7B88F2FF607EBB8FB2D8494997B` | `3E287CB7BFDBC199771FD5E0EBABB95E4F7CC9CD0803261D9007F293A3C04840` |
+
+Both focused runs used `FullyQualifiedName~ReaperPartyCoversBothWaveCannonStacks|FullyQualifiedName~TopOffenseTests|FullyQualifiedName~TopLimitlessTests|FullyQualifiedName~TopTwinsTests|FullyQualifiedName~TopP4Tests|FullyQualifiedName~TopLimitBreakTests|FullyQualifiedName~BlindFaithKeepsTheActualGauge|FullyQualifiedName~TopP2MoogleTests|FullyQualifiedName~TopTargetingTests|FullyQualifiedName~NpcLimitBreak|FullyQualifiedName~LimitBreakGaugeTests|FullyQualifiedName~OpenTwinsAcceptBothVictimsOfOneAreaReleaseUntilFiltersApply|FullyQualifiedName~PendingPlayerHitCannotFollowAReplacedBossAndTheNewTargetUsesTheSameClock|FullyQualifiedName~TopDeltaTimingTests|FullyQualifiedName~TopOmegaTimingTests|FullyQualifiedName~SecondSolarRayRecognizesOnlyTheHitTanksOwnHolmgang|FullyQualifiedName~TopSigmaLaserTests|FullyQualifiedName~TeaInceptionTests|FullyQualifiedName~CriticallyWoundedTeammateReceivesDirectHealingDuringLoopDowntime|FullyQualifiedName~CnBuildBindingTests|FullyQualifiedName~TeaCombatTests|FullyQualifiedName~HealerDecision|FullyQualifiedName~DragonsongRescueHealerTests`. One filter term, `DragonsongRescueHealerTests`, matched no test class. Both channels ran the six relevant rescue methods separately using `FullyQualifiedName~ActualNpcSupportSelectsAndHealsTheRescueAllyOnlyWhenHealingIsAllowed|FullyQualifiedName~CriticalRescueAllyGetsEmergencyHealingBeforeLowerHealthPartyMembers|FullyQualifiedName~ObservedRescueRaidwidePrioritizesPartyRecoveryUnlessTheOriginalAllyIsCritical|FullyQualifiedName~RescueMedicaUsesTheWoundedRangedPairBeforeTheMeleeHit|FullyQualifiedName~RescueAllyBelowTheUpcomingPureHitGetsBenedictionBeforeCurrentHpBecomesCritical|FullyQualifiedName~BenedictionUsesActualRescueActorAndNativeAllyPermission`. The additional Orange run used `FullyQualifiedName=AnoMech.Tests.TopPlayerCombatTests.ReaperPartyCarriesP5CooldownsThroughBothWaveCannonStacks`.
+
+**Compatibility and upgrade.** Two Blue repacks and five Orange releases (`26-12-18-02`, `26-12-21-01`, `26-12-23-01`, `26-12-23-02`, `26-12-24-01`) resolved 5,683 types each under the publisher loaders. Both patch receipt paths, repository and manifest readers, and Orange launcher settings and hooks checks passed. Desktop checks covered 193 automatic update, 104 login preparation, 83 distribution and 49 bundled update cases. The published 1.0.5.0 reader accepted the new local offer and replaced all 14 files in an isolated directory. It preserved an unrelated file and made no repeat offer. Both channel profiles retained plugin identity, enablement, sample settings and unrelated files through a simulated timeout, offline retry and recovery. Only Blue pins a specific runner. The Orange launcher chooses its host. No account login, in-game rendering, DirectX `11000002` reproduction or live user installation was verified.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Windows ZIP | `DC1E6E44938844829999923C2594883A3E59D902651C0F15A3C446EAAA9CDF2A` |
+| Desktop EXE | `DB4AE66BA78623626C597F0CFFC27A974CA1293FFCD07F2F6F6423189DB8B121` |
+| Blue ZIP | `2A4A764154EAC270E5CF3D78B95EE058E2256DE2A408C311353490F0C4EE6105` |
+| Blue DLL | `0B50E2693B952B3B6392C174E25F9E8810EE5FDDA7AB0075E26997DD08ED4BEB` |
+| Orange ZIP | `6DE65A3E46C3BDD312315A198210CE84848B8C061710EAE13A93362532C67975` |
+| Orange DLL | `BB3C6BE43EDFFF6C170981BF6743EFB922B2DBE7CFDAE358E7594CBC3373AAEE` |
+| Desktop offer | `E783C086CC0A26F29B4455BAD1982E0912CF558CCA0C06B2944F209795CD9532` |
+| Blue index | `A062E4FCD008E1BBA858CF7A6283080EC91ACF9DA2CA4C81E7609972A50AB0CA` |
+| Orange index | `041F87A6904C7EF90AEE606085C7942A4B5645CE270F69F9ED013D1CCF6EB652` |
+
 ### Tataru Helper 1.0.5.0 (2026-12-24 JST)
 
 **Release.** The Windows console displays `v1.0.5`. Tag `v1.0.5.0` targets CN `2026.11.25.0000.0000`, API 15, desktop revision `639337059662001038`. Blue build `af8ec8e2-6e70-4ea0-92ad-9b4b20ea2d56` targets `15.0.4.2`. Orange build `181872b3-7c89-456a-bc5b-cf935abd7b57` targets `26-12-23-01`. [DEPRECATED] The earlier 1.0.5 development packages below are superseded.

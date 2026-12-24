@@ -72,7 +72,7 @@ internal sealed class TopP2Twins(SimWorld world, bool numerical, bool moveParty,
         return EnrageIn;
     }
 
-    internal void Schedule()
+    internal void Schedule(bool transition)
     {
         start = world.Events.Elapsed;
         synergyStart = start + SynergyAt;
@@ -82,9 +82,9 @@ internal sealed class TopP2Twins(SimWorld world, bool numerical, bool moveParty,
             role => TopP2TwinsAi.West(role) ? "靠近男性，左侧双目标" : "靠近女性，右侧双目标");
         world.Teaching.Explain(SynergyAt + 1.9f, 3, "协作程序", "先看男女形态", _ => "认准图形，就近找安全区");
         world.Teaching.Explain(LimitlessAt + 8.3f, 3, "协作程序二", "留意连线",
-            role => role.IsTank() ? "准备接线，远离人群" : "集合，让坦克接线");
-        if (staged) Spawn();
-        else world.Events.Add(1.05f, Spawn);
+            role => role.IsTank() ? "A 和 1 之间集合，准备接线" : "A 和 1 之间集合，引导天箭后避开");
+        if (staged) Spawn(false);
+        else world.Events.Add(1.05f, () => Spawn(transition));
         // The same actors trade forms during Party Synergy.
         TopAutoAttacks.Schedule(world, () => FirstM, ActionId.Unknown7bfe, 20.43f, 23.47f, 26.51f);
         TopAutoAttacks.Schedule(world, () => FirstF, ActionId.Unknown7bff, 20.43f, 23.47f, 26.51f);
@@ -153,11 +153,24 @@ internal sealed class TopP2Twins(SimWorld world, bool numerical, bool moveParty,
         FirstF.Follow(holder, 3.1f);
     }
 
-    private void Spawn()
+    private void Spawn(bool entering)
     {
         uint? health = numerical ? TwinHealth : null;
-        FirstM = world.SpawnEnemy(TopP2PartySynergyScenario.Twin(true, false, health));
-        FirstF = world.SpawnEnemy(TopP2PartySynergyScenario.Twin(false, false, health));
+        SimEnemy? Form(bool male)
+        {
+            var config = TopP2PartySynergyScenario.Twin(male, false, health);
+            if (entering) config = config with
+            {
+                Visibility = SpawnVisibility.HiddenUntilShown,
+                Placement = new(config.Placement.Position, 0)
+            };
+            var form = world.SpawnEnemy(config);
+            if (entering && form != null)
+                form.WhenSpawned(() => form.PlayActionTimeline(ActionTimelineId.WarpEnd));
+            return form;
+        }
+        FirstM = Form(true);
+        FirstF = Form(false);
         if (FirstM == null || FirstF == null)
         {
             world.Fail("无法生成欧米茄双体。", freeze: true);
@@ -284,6 +297,7 @@ internal sealed class TopP2Twins(SimWorld world, bool numerical, bool moveParty,
         if (firstFDown && FirstF.Targetable)
         {
             FirstF.SetTargetable(false);
+            FirstF.RemoveStatus(StatusId.PassageOfArms);
             departure = new(world, FirstF, FirstM);
             departure.StartMale();
             FirstM.RemoveStatus(StatusId.Invincibility);
@@ -301,6 +315,7 @@ internal sealed class TopP2Twins(SimWorld world, bool numerical, bool moveParty,
 
     private void EndExercise()
     {
+        FirstF?.RemoveStatus(StatusId.PassageOfArms);
         FirstM?.RemoveStatus(StatusId.Invincibility);
         FirstM?.SetTargetable(false);
         FirstF?.SetTargetable(false);

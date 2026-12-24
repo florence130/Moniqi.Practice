@@ -401,19 +401,36 @@ foreach ($fixture in $primary,$orange) {
     $file = Join-Path $dir $plugin
     $receiptFile = Join-Path $dir 'moniqi-release.json'
     $receipt = Invoke-LoginMember 'ReadInstalledRelease' @($dir)
-    $metadata = [IO.File]::ReadAllText([IO.Path]::ChangeExtension($file, 'json')) | ConvertFrom-Json
-    $repo = [IO.File]::ReadAllText((Join-Path $dir 'dalamudConfig.json')) | ConvertFrom-Json
+    $manifestFile = [IO.Path]::ChangeExtension($file, 'json')
+    $configFile = Join-Path $dir 'dalamudConfig.json'
+    $metadata = [IO.File]::ReadAllText($manifestFile) | ConvertFrom-Json
+    $repo = [IO.File]::ReadAllText($configFile) | ConvertFrom-Json
     $repoKey = if ($isOrange) { 'RepoList' } else { 'ThirdRepoList' }
     Assert-LoginCheck ($receipt.pluginBuildId -eq $expected.pluginBuildId -and $receipt.pluginHash -eq $expected.pluginHash -and
         $metadata.InstalledFromUrl -eq $expected.pluginRepository -and $repo.$repoKey.Url -contains $expected.pluginRepository -and
         $repo.$repoKey.Url -notcontains $other.pluginRepository -and $repo.$repoKey[0].IsEnabled) "Receipt, manifest and enabled repository agree for $($expected.pluginBuildId)"
+    # Simulate a lost index and a legacy ZIP source on an otherwise ready installation.
+    $stamp = [IO.File]::GetLastWriteTimeUtc($file)
+    $metadata.InstalledFromUrl = $expected.pluginUrl
+    $missing = [IO.File]::ReadAllText($configFile) | ConvertFrom-Json
+    $missing.$repoKey = @($missing.$repoKey | Where-Object { $_.Url -ne $expected.pluginRepository })
+    $missing.$repoKey += @([pscustomobject]@{Url='https://example.org/disabled';IsEnabled=$false})
+    Write-FixtureText $manifestFile ($metadata | ConvertTo-Json -Depth 12)
+    Write-FixtureText $configFile ($missing | ConvertTo-Json -Depth 12)
+    $null = Get-LoginDescription $fixture
+    $restored = [IO.File]::ReadAllText($manifestFile) | ConvertFrom-Json
+    $repo = [IO.File]::ReadAllText($configFile) | ConvertFrom-Json
+    $sources = @($repo.$repoKey | Where-Object { $_.Url -ceq $expected.pluginRepository })
+    Assert-LoginCheck ($restored.InstalledFromUrl -ceq $expected.pluginRepository -and $sources.Count -eq 1 -and $sources[0].IsEnabled -and
+        @($repo.$repoKey | Where-Object { $_.Url -ceq 'https://example.org/disabled' -and !$_.IsEnabled }).Count -eq 1) "Ready login restores the missing $repoKey source and corrects the ZIP origin without enabling unrelated sources"
+    Assert-LoginCheck ($restored.WorkingPluginId -eq $metadata.WorkingPluginId -and $restored.Disabled -eq $metadata.Disabled -and
+        [IO.File]::GetLastWriteTimeUtc($file) -eq $stamp -and (Get-FixtureHash $file) -eq $expected.files.'tataruhelper.dll') "Repairing $repoKey preserves plugin identity, enablement and installed DLL"
     Assert-LoginCheck (!(Invoke-LoginMember 'PracticeLoginFilesReady' @($other,$target) $fixture)) 'Opposite-channel release cannot pass login preflight'
     Copy-Item -LiteralPath $otherReceipt -Destination $receiptFile -Force
     $scan = Invoke-LoginMember 'InspectUpdates' @($gameFile,'',$true,[Threading.CancellationToken]::None,'') $fixture
     Assert-LoginCheck ($scan.GetType().GetProperty('NeedsSetup', $instance).GetValue($scan, $null)) 'A misplaced receipt is detected during inspection'
     $wrongFile = if ($isOrange) { $bluePlugin } else { $soilPlugin }
     Copy-Item -LiteralPath $wrongFile -Destination $file -Force
-    $configFile = Join-Path $dir 'dalamudConfig.json'
     $repo.$repoKey += @([pscustomobject]@{Url=$other.pluginRepository;IsEnabled=$true},[pscustomobject]@{Url='https://example.org/keep';IsEnabled=$false})
     if ($isOrange) {
         $repo | Add-Member -Force -NotePropertyName ThirdRepoList -NotePropertyValue @([pscustomobject]@{Url=$other.pluginRepository;IsEnabled=$true})

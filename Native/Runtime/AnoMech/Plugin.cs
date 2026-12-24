@@ -167,6 +167,8 @@ public sealed class Plugin : IDalamudPlugin
                     CnBuildBinding.Mismatch.Framework => PracticeFault.FrameworkBuild,
                     CnBuildBinding.Mismatch.Structs => PracticeFault.StructsBuild,
                     CnBuildBinding.Mismatch.Plugin => PracticeFault.PluginTarget,
+                    CnBuildBinding.Mismatch.Dependency => PracticeFault.FrameworkDependency,
+                    CnBuildBinding.Mismatch.Version => PracticeFault.FrameworkVersion,
                     _ => PracticeFault.Initialize,
                 };
                 runtimeControl!.RecordFault(fault, error);

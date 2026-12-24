@@ -53,6 +53,12 @@ public sealed partial class ClientCombatRuntime
             (a.CastSeconds == 0 || CombatCastMovement.CanWalkDuringCast(source) ||
                 encounter == null || encounter.NextImmediateMoveIn(source) >= a.CastSeconds));
         var first = patients[0];
+        if (reason == RecoveryReason.Injury && encounter != null && job == 24 && !reserveBenediction &&
+            metadata(140) is { } emergency && Ready(140, first.In) is { AbsoluteHealing: true } benediction)
+            foreach (var patient in patients)
+                if (PartyRecovery.Critical(patient.Target) && !HasReleasedHeal(patient.Target, 140) &&
+                    PartyRecovery.Reaches(source, patient.Target, emergency))
+                    yield return (benediction, patient.Target);
         if (first.Target is not SimEnemy && patients.Count(p => p.Target is not SimEnemy) >= (reason == RecoveryReason.Injury ? 3 : 2))
         {
             foreach (var id in PartyRecovery.Area(job, model.BaseNumericProfile.Level))
@@ -78,7 +84,8 @@ public sealed partial class ClientCombatRuntime
                         (reason != RecoveryReason.Injury || patient.Target.Health > .30m * patient.Target.MaxHealth) ||
                     id == 16531 && HoldLastGroupLily(source, model, patient.In) ||
                     metadata(id) is not { } row || !PartyRecovery.Reaches(source, patient.Target, row) ||
-                    Ready(id, patient.In) is not { } action) continue;
+                    Ready(id, patient.In) is not { } action ||
+                    reason == RecoveryReason.Injury && DeferScholarSpell(source, patient.Target, id)) continue;
                 yield return (action, patient.Target);
             }
             // A small heal in flight is not proof of survival. Only wait while a later
@@ -110,10 +117,22 @@ public sealed partial class ClientCombatRuntime
         var reason = RecoveryReason.IncomingHit;
         if (patients.Length == 0)
         {
-            if (fight?.NeedsTransitionRecovery(world) != true) return false;
-            reason = RecoveryReason.Transition;
-            patients = world.Party.ActiveMembers().Where(m => m.Health > 0 && m.Health < m.MaxHealth && !HasPendingHeal(source, m))
-                .OrderBy(m => (double)m.Health / m.MaxHealth).Select(m => new PartyRecovery.Risk(m, float.PositiveInfinity, 0)).ToArray();
+            if (fight?.NeedsTransitionRecovery(world) == true)
+            {
+                reason = RecoveryReason.Transition;
+                patients = world.Party.ActiveMembers().Where(m => m.Health > 0 && m.Health < m.MaxHealth && !HasPendingHeal(source, m))
+                    .OrderBy(m => (double)m.Health / m.MaxHealth).Select(m => new PartyRecovery.Risk(m, float.PositiveInfinity, 0)).ToArray();
+            }
+            else if (LocalEncounter90 is { } local)
+            {
+                reason = RecoveryReason.Injury;
+                patients = world.Party.ActiveMembers().Where(m => PartyRecovery.Critical(m) && !local.RecoveryCanWait(m) &&
+                        !DirectHealArriving(m, local))
+                    .OrderBy(m => HasDirectHealPlanned(source, m))
+                    .ThenBy(m => (m.Health + (decimal)m.ConfirmedShieldHp) / m.MaxHealth)
+                    .Select(m => new PartyRecovery.Risk(m, float.PositiveInfinity, 0)).ToArray();
+            }
+            else return false;
         }
         foreach (var (action, target) in RecoveryActions(source, model, patients, reason, rescue?.ReserveBenediction == true, Metadata))
             if (BuildModelPlan(source, target, model, action, true, out var plan, observedGroupRecovery: true, rescueDeficit: true))

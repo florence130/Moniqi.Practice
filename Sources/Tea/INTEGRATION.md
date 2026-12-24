@@ -18,6 +18,14 @@ The CN references are [鱼子酱 P3](https://www.bilibili.com/video/BV1hT411R7RF
 | Wormhole | Odd numbers take Justice’s side. Four baits the jump and one directs the beam. Soak in pairs 56, 78, 12. Both tanks and the lower-priority-index marked DPS take south. Both healers and the other marked DPS take north. |
 | Waves and Judgment | Kill Cruise Chaser first, then Justice and Prime. Tank AI attempts LB3 on the four-second cue if both tanks are delegated. A manual tank owns the input. The hit checks actual protection at resolution. |
 
+### Inception recovery
+
+2026-12-24 JST · Plasmaspheres acquire their marked players at 42.05 s. A missing holder on that frame no longer disables the chase for the rest of the mechanic. Every active sphere checks its original holder again until contact or expiry. If the displayed actor falls more than three ordinary movement intervals behind the simulated position, the movement owner resends its transform. This 2.28 y tolerance is a practice setting. Contact, speed, decay and the 55.1 s expiry still use the simulated position.
+
+Both strategies can adjust the two delegated tanks to a manual Shared Sentence holder on the assigned wing before the 79.93 s snapshot. The holder must be inside 19 y, at least 15 y toward that wing and at least 31 y from the long-tether DPS. Both controllers retry a late golden-heart cue through the flight window. Prime retries a missed reveal while hidden before the stack and at Sacrament. A failed heart still hides the answer until Sacrament and retains the failure effects. Revealing the actor never reopens its damage window.
+
+`TeaInceptionTests` simulates an interrupted glide, a dropped reveal and an off-centre manual stack. The local combat logs confirmed orb contacts and the stack recipients. They did not establish what the client drew.
+
 ## Combat and verification
 
 `CombatJobSync.Level80Item475V1` selects the shared 21-job model and `equipment-80-i475-v1.json`. The table uses the CN 2026.11.25.0000.0000 data and synchronized unmelded gear. The same contract powers all five training layouts. Stasis holds personal timers while periodic events continue. `Tools/JobEngineBuild/tests/level80-sync.cjs` exercises the last Addersgall spend, recovery, Lucid ticks and isolation from standalone and higher levels.

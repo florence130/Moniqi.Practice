@@ -77,8 +77,8 @@ namespace Moniqi.Desktop
         internal Task Install(string game, string url, bool looks, IProgress<string> progress) =>
             InstallForTarget(game, url, progress, null);
 
-        private async Task InstallForTarget(string game, string url, IProgress<string> progress, SoilTarget soilTarget,
-            string pluginDirectory = null)
+        private async Task<SoilTarget> InstallForTarget(string game, string url, IProgress<string> progress, SoilTarget soilTarget,
+            string pluginDirectory = null, bool forLogin = false)
         {
             var version = ReadGameVersion(game);
             if (release.IsLegacy || IsSoil != release.IsSoilPackage || !release.AcceptsGame(version, Hash(game)))
@@ -91,13 +91,22 @@ namespace Moniqi.Desktop
                     (UpdateInspection.Number(previous.version) > UpdateInspection.Number(release.version) || previous.revision > release.revision ||
                     (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
                     throw new IOException("已有更新的练习版本，请重新检查更新。");
-                if (IsSoil)
+                if (IsSoil) ConfigureSoil(profile, game, false);
+                try
                 {
-                    // Validate the game layout and existing settings before staging any files.
-                    ConfigureSoil(profile, game, false);
-                    await EnsureSoilComponents(progress, soilTarget).ConfigureAwait(false);
+                    if (IsSoil) await EnsureSoilComponents(progress, soilTarget, forLogin).ConfigureAwait(false);
+                    else await EnsureBlueComponents(progress).ConfigureAwait(false);
                 }
-                else await EnsureBlueComponents(progress).ConfigureAwait(false);
+                catch (Exception ex) when (forLogin && CanDeferComponentUpdate(ex))
+                {
+                    if (!TryUseLocalComponents(out soilTarget)) throw;
+                    loginNotice = IsSoil
+                        ? "橙月组件下载中断，本机已核验卫月 " + soilTarget.Release + "。实际版本由橙月启动器选择，下次登录会重试更新。"
+                        : (ex is FrameworkPendingException ? "新版蓝月尚待兼容性核对，" : "蓝月组件更新中断，") +
+                            "本次沿用本机已核验的卫月 " + (blueTarget?.AssemblyVersion ?? release.frameworkVersion) + "，下次登录会重试更新。";
+                    progress.Report(loginNotice);
+                }
+                // Do not treat a failed plugin download as a publisher outage.
                 await InstallPluginFrom(pluginDirectory ?? bundle, url, progress);
                 if (IsSoil) EnsureSoilConfig(profile, game);
                 else EnsureLauncherConfig(profile, game);
@@ -105,7 +114,42 @@ namespace Moniqi.Desktop
                 RememberVerifiedLauncher();
                 TryCleanup(PrunePreviousPlugins);
                 TryCleanup(() => PruneDownloads(cache));
+                return soilTarget;
             }
+        }
+
+        private bool CanDeferComponentUpdate(Exception error)
+        {
+            if (error is ComponentDownload.RouteFailure failure)
+                return failure.Problem == ComponentDownload.RouteProblem.Network || failure.Problem == ComponentDownload.RouteProblem.Timeout;
+            // Only Blue can pin the exact runner when a new layout is still under review.
+            return !IsSoil && (error is FrameworkPendingException || error is HttpRequestException ||
+                error is IOException && (error.InnerException is HttpRequestException || error.InnerException is OperationCanceledException));
+        }
+
+        // Re-select a complete installation under the installation lock. Assembly versions
+        // alone cannot distinguish a repack or establish which runtime the runner needs.
+        private bool TryUseLocalComponents(out SoilTarget soilTarget)
+        {
+            soilTarget = null;
+            if (FindLauncher() == null)
+            {
+                var offered = Launcher;
+                officialLauncher = OfflineLauncher();
+                if (LauncherRelease.Number(Launcher.VersionName) >= LauncherRelease.Number(offered.VersionName)) return false;
+                RejectLauncherRollback();
+                if (FindLauncher() == null) return false;
+            }
+            if (IsSoil)
+            {
+                if (!SupportsSoil(release) || !SelectedRuntimeReady(release)) return false;
+                soilTarget = CachedSoilTarget();
+                return soilTarget != null;
+            }
+            blueTarget = null;
+            if (BlueReady(release) && SelectedRuntimeReady(release)) return true;
+            blueTarget = CachedBlueTarget(release);
+            return blueTarget != null && BlueReady(release) && SelectedRuntimeReady(release);
         }
         private async Task EnsureBlueComponents(IProgress<string> progress)
         {
@@ -225,8 +269,10 @@ namespace Moniqi.Desktop
         static bool FrameworkReady(string root, ReleaseInfo selected)
         {
             var metadataPath = Path.Combine(root, "version.json");
-            return File.Exists(metadataPath) && selected.FrameworkMatches(File.ReadAllText(metadataPath)) &&
-                FrameworkFilesReady(root, selected.frameworkHashList, selected.frameworkDll, selected.structsDll);
+            if (!File.Exists(metadataPath) || new FileInfo(metadataPath).Length > 1048576) return false;
+            try { if (!selected.FrameworkMatches(File.ReadAllText(metadataPath))) return false; }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { return false; }
+            return FrameworkFilesReady(root, selected.frameworkHashList, selected.frameworkDll, selected.structsDll);
         }
         static bool FrameworkFilesReady(string root, string hashList, string dalamud, string structs)
         {
@@ -398,21 +444,23 @@ namespace Moniqi.Desktop
             }
             catch(ArgumentException){return false;} catch(InvalidOperationException){return false;} catch(KeyNotFoundException){return false;}
         }
-        private async Task<string> Fetch(string component, string address, string expected, IProgress<string> progress, params string[] fallbackAddresses)
+        internal Func<HttpMessageHandler> PackageHandler { get; set; }
+        private async Task<string> Fetch(string component, string address, string expected, IProgress<string> progress,
+            string fallback = null, string asset = null, Func<bool> canDeferAfterTimeout = null)
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var firstUri) || firstUri.Scheme != "https" || firstUri.UserInfo.Length != 0)
                 throw new ArgumentException("下载地址必须使用 HTTPS。");
-            var candidates = CandidateDownloadUrls(new[] { address }.Concat(fallbackAddresses ?? Array.Empty<string>()).ToArray());
+            var candidates = CandidateDownloadUrls(address, fallback, asset);
             if (candidates.Count == 0) throw new ArgumentException("下载地址必须使用 HTTPS。");
             Directory.CreateDirectory(cache);
             var cached = Path.Combine(cache, expected + ".package");
             if (Matches(cached, expected)) return cached;
 
-            using (var http = new HttpClient())
+            using (var http = PackageHandler == null ? new HttpClient() : new HttpClient(PackageHandler()))
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
                 await new ComponentDownload(http, progress).Save(component, candidates, cached,
-                    part => Matches(part, expected), binary: true).ConfigureAwait(false);
+                    part => Matches(part, expected), binary: true, canDeferAfterTimeout: canDeferAfterTimeout).ConfigureAwait(false);
             }
             return cached;
         }

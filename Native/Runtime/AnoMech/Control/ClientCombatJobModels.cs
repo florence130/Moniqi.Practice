@@ -404,6 +404,9 @@ public sealed partial class ClientCombatRuntime
                     source.Position, source.HitboxRadius, target.Position, target.HitboxRadius,
                     source.NeedsCastTravel && !CombatCastMovement.CanWalkDuringCast(source)));
         if(p1Weave&&!UsesP1ReferenceHealer(source,model))action=SelectP1Utility(source,target,preset,model,action)??action;
+        if (source.ClassJob is 24 or 28 &&
+            SecondHealerDot(source, target, model, action, id => NpcModelActionMetadata(source, id)) is { } dot)
+            (action, target) = dot;
         if (action is { DamagePotency: > 0 } && LocalEncounter90 is { } current)
             target = AimEncounterArea(current, source, target, NpcModelActionMetadata(source, action.ActionId));
         if (action == null || !BuildModelPlan(source,target,model,action,false,out plan)) return false;
@@ -447,8 +450,8 @@ public sealed partial class ClientCombatRuntime
             fight.PartyPlanHolds(game.World,source,source.ClassJob,a,model) is{} planned?planned:
             (ninja||respectLegacyHold)&&(fight.Holds(game.World,source,a.ResolvedKey??a.Key,a.RecastSeconds)||fight.Holds(game.World,source,a.Key,a.RecastSeconds))||
             a.Key=="ENERGY_DRAIN"&&HoldsFinalSoilStack(source,model)||fight.HoldsP1Axis(game.World,source,model,a);
-        if (ReserveEncounterFlow(source, model))
-            held = static action => action.Key == "ENERGY_DRAIN";
+        if (source.ClassJob == 28 && LocalEncounter90 != null)
+            held = action => HoldScholarFlow(source, model, action);
         var p1PositionClock = P1PositionClock(preset.Profile.Level);
         if (HoldsP1Displacement(true, p1PositionClock))
         {
@@ -1421,7 +1424,7 @@ public sealed partial class ClientCombatRuntime
                     (!imminentRaidwide || activeAkhWindow == null && !currentFight.ObservesRaidwide(game.World, 3f)) &&
                     HasPendingHeal(source, patient))) return true;
             if (LocalEncounter90 is { } local && game.World.Numbers?.ConfirmsIncomingDamage == true)
-                return local.RecoveryCanWait(patient) || RecoveryRatio(patient) > .45m && HasPendingHeal(source, patient) ||
+                return local.RecoveryCanWait(patient) || RoutineHealCovered(source, patient, local) ||
                     !imminentRaidwide && CanSpendBloodLilyBeforeRoutineHeal(source, model, patient, hostile);
             if (finalLead is { } lead)
             {
@@ -1584,6 +1587,11 @@ public sealed partial class ClientCombatRuntime
         var reserveExcog = source.ClassJob == 28 && preset.Profile.Level == 90 &&
             AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is {Phase:"P2",SourceOwnsActions:true} swap &&
             swap.LogTime(game.World) is >= 0f and < 83f;
+        // A routine Excogitation above its trigger threshold spends Recitation
+        // without restoring any HP before the planned group heal.
+        if (source.ClassJob == 28 && LocalEncounter90 is { } recoveryEncounter &&
+            injured[0].Health >= .50m * injured[0].MaxHealth && recoveryEncounter.AssignedHit(injured[0]) is not { In: <= 5 })
+            reserveExcog = true;
         var pendingCure = source.ClassJob == 28 && preset.Profile.Level == 90 &&
             (currentFight is { Phase: "P2", UltimateEndSupportPlanned: true } && currentFight.LogTime(game.World) is >= 148.64f and < 161f ||
              currentFight is { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true } &&
@@ -1639,7 +1647,8 @@ public sealed partial class ClientCombatRuntime
             .Where(key=>!deferOpeningTankCast || key is not ("PHYSICK" or "CURE_II" or "CURE"))
             .Where(key=>!pendingCure||key!="PHYSICK")
             .Where(key => !otherDiveHeal || key is not ("CURE" or "CURE_II" or "PHYSICK"))
-            .Where(key=>!reserveFlow||key is not("EXCOGITATION" or "LUSTRATE" or "INDOMITABILITY"))
+            .Where(key => !reserveFlow || key is not ("EXCOGITATION" or "LUSTRATE" or "INDOMITABILITY") ||
+                LocalEncounter90 != null && key != "LUSTRATE" && model.Resource("RECITATION") > 0)
             .Where(key => key is not ("SUCCOR" or "INDOMITABILITY" or "AFFLATUS_RAPTURE") ||
                 LocalEncounter90?.DeferAreaRecovery(source, key switch { "SUCCOR" => 186u, "INDOMITABILITY" => 3583u, _ => 16534u },
                     float.PositiveInfinity) != true)
@@ -1664,6 +1673,7 @@ public sealed partial class ClientCombatRuntime
                 }
                 else if (!candidate.AoeHeal && !PartyRecovery.Reaches(source, injured[0], row)) continue;
             }
+            if (DeferScholarSpell(source, injured[0], candidate.ActionId)) continue;
             if (BuildModelPlan(source, injured[0], model, candidate, true, out var cast, observedGroupRecovery: p7ObservedRecovery))
             {
                 support = ModelSupport(cast!);
@@ -2194,6 +2204,7 @@ public sealed partial class ClientCombatRuntime
     {
         encounterFairies.Clear();
         releasedHeals.Clear();
+        scholarRecoveryAt.Clear();
         transport?.RetireEncounterHealthCaps();
         if (RoomCombatHost) transport?.RetireRoomVitals();
         ClearP1Preparation();
