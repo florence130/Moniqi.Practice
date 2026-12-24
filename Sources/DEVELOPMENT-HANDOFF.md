@@ -1,6 +1,6 @@
 # Engineering evidence, 21-job BiS tables and handoff
 
-2026-12-22 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+2026-12-24 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
 
 - For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
 - For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
@@ -8,7 +8,126 @@
 
 ---
 
-## 1. Local CN field review and frozen builds (2026-12-22 JST)
+## 1. Local CN field review and frozen builds (2026-12-24 JST)
+
+### Tataru Helper 1.0.5.0 (2026-12-24 JST)
+
+**Release.** The Windows console displays `v1.0.5`. Tag `v1.0.5.0` targets CN `2026.11.25.0000.0000`, API 15, desktop revision `639337059662001038`. Blue build `af8ec8e2-6e70-4ea0-92ad-9b4b20ea2d56` targets `15.0.4.2`. Orange build `181872b3-7c89-456a-bc5b-cf935abd7b57` targets `26-12-23-01`. [DEPRECATED] The earlier 1.0.5 development packages below are superseded.
+
+**Freeze.** At `2026-12-24T10:48:59Z` the input tree was `e5aa6457e1563aed6223e07581ac394c258c341c`. The 2349 source records have SHA-256 `F42CDED65D96A38B8015B187C8076F9F804FCFBE24BE9FD923EA227A36A3D5BC` and the 822 inventory entries have SHA-256 `38F72D8D48359EF4B68EEFB8F72CB1BB43B9D85D8F4C39FD4C3BED9A0621E0AD`. The release tree adds only this ledger entry to that snapshot. Both runtime checks used DLLs extracted from the packaged plugin archives. The job engine rebuilt from the pinned upstream revision and the project transforms matched both archived bundles byte for byte.
+
+**Serial verification.** The bridge ran unfiltered. The full [encounter core](../Tools/encounter-validation/test-encounter-core.ps1) was incomplete at publication. The Blue run was interrupted and Orange did not run. This release proceeded before the full regression under an explicit exception. No core pass is claimed. Both channels used the focused filter `FullyQualifiedName~OpeningMightTimesCureBetweenHitsOnlyForAnOutstandingDeficit|FullyQualifiedName~SelectedTowerMoveStartsLocalSteeringAtTheCastAfterTrinity|FullyQualifiedName~AiCastMovementTests|FullyQualifiedName~PartyCureTests|FullyQualifiedName~HealerDecisionFinishesGlareWhenTheReferenceSpearWouldAlreadyBeDown|FullyQualifiedName~HelloWorldAllowsAStationaryDive|FullyQualifiedName~DelegatedPlayerReceivesTheOpeningMonitorOrder|FullyQualifiedName~EncounterDragoonPreparesTheShortBuff|FullyQualifiedName~TopHelloWorldTests|FullyQualifiedName~TopMonitorTests|FullyQualifiedName~HealerDecision|FullyQualifiedName~DragonsongRescueHealerTests|FullyQualifiedName~TopIntermissionTests|FullyQualifiedName~DefaultPartyReopensTwiceAndKeepsLimitBreakForBlueScreen`. Counts can overlap. The mixed selection did not execute the explicit `DefaultPartyReopensTwiceAndKeepsLimitBreakForBlueScreen` case. No earlier run is counted here.
+
+| Check | Executed | Passed | Failed | Skipped | Filter SHA-256 or scope | TRX SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| ControlBridgeTests | 152 | 152 | 0 | 0 | `unfiltered` | `70AA800872DF49109A1D33C0E63EEEE43AD9666F9366164ED406FDA2A7A5C2D9` |
+| Blue mechanics and healing | 107 | 107 | 0 | 0 | `1FEB6494A448ECF64BEB4BD6966E0BB26CC581BADD7BEF3780881E908F80A9B6` | `9BD3ACEE6B5C1298D713396B1B3A8F9F8B51DD7446FA376DABB394C7C3449047` |
+| Orange mechanics and healing | 107 | 107 | 0 | 0 | `1FEB6494A448ECF64BEB4BD6966E0BB26CC581BADD7BEF3780881E908F80A9B6` | `1FFCCB2862A8B4BC36CA80CFF838C689605F9131FEF118B0AA6F12311022A67B` |
+
+**Combat scope.** [TOP](Top/INTEGRATION.md) reserves resources during the twins for the P3 opener and monitors, leaving LB for P4. Hello World samples actual positions, including early contact with an unintended player and further contact after a reported error. The 1.5-yalm distance is an estimate. Both focused runs checked line movement, spread across successive samples, healing reach, pending casts, useful group healing and Haurchefant surviving all rescue shockwaves at 20 and 30 simulation steps per second. These checks do not certify a full clear, live DPS, native movement or every party composition.
+
+**Console and Game Hall.** An isolated WPF session exercised first launch, persistence across five themes, two window sizes and the Game Hall. [REMOVED] The right-side pink wreath and the Game Hall action practice entry. The small left wreath and the original tree remain. Foreground snowfall ignores pointer input and crosses controls. Three sizes covered 3,351 animation frames. Separate motion checks covered minimization, hidden windows, motion preferences and cleanup. The in-game menu uses the shared feature switch. Live rendering and interaction in the game remain unverified.
+
+**Install and upgrade.** The Windows archive has 14 files and each plugin archive has nine. The desktop passed 204 update, 100 login preparation, 69 distribution and 49 bundled update checks. The released 1.0.4.0 updater used an isolated local offer and a verified cached archive. Blue updated directly. Orange resumed after restart across the default cache volume change. Both retained identity, disabled state, settings and Dragonsong progress and found no further upgrade on recheck. Local installation verified a backup, the desktop, three shortcuts and both plugin identities. The selected Blue `15.0.4.2` and Orange `26-12-24-01` hosts each resolved 5,672 plugin types. Existing client sessions remained open. This evidence does not establish a new account login or a live plugin reload.
+
+| Artifact or receipt | SHA-256 |
+| --- | --- |
+| Windows ZIP | `6B4E60BC01D9040D4369C24452FAA30895511AD0F99AF38318FEAD1530562BCA` |
+| Console EXE | `3E0CBB226A326FE8F2A00B1B6C6A3C9FA42A1108691E28A1C3AEC89F7CF1F63C` |
+| Blue plugin ZIP | `BA171B43CA2A2872366C7EE83792F0A02623753864CF8D212B42AC98D34FB0A1` |
+| Orange plugin ZIP | `45159FC046964243792855468AC527CFC4E03BBC85F65BF8E3B11D7B160B2BF9` |
+| Blue plugin DLL | `1C657105EDF0A91511AB609788DC76F3AADB21B01EFC6090521020D69DDE8C12` |
+| Orange plugin DLL | `AA36976570D9746966D37BE18EC15FAD070CC925D9EEC00910FB5858162CE811` |
+| Blue test DLL | `DC090E460785E8E9AD9DE712DF84A6CA5F0B57DE404C4574C546D48452696348` |
+| Orange test DLL | `15AF9A75E454CF77D0B3CE4651F99459DB0897B5437CE58A5BD486955A0573C7` |
+| ControlBridgeTests DLL | `A0204B8508F2266BB44977AD3A042D84E31431325498958173D1BDA9EC6BD0FE` |
+| Encounter core selector | `A7154768E6C2B7A127C6304FC4AC1B6F2CAF17F5A1945DA3850E55ED129D9542` |
+| Update check script | `FBDE475457DF65C3B14297B8B3C4ABDBC32275E204B67EA2FCDA7BA364AF46F5` |
+| Login check script | `5273CED723244FA387A5AC655BD3420E159CD88B41CCB4321314F0538885C11F` |
+| Desktop offer | `C2A4B926EE271439DC147419C423EE2A5C0280FC96B1C826D06F175A2EC24151` |
+| Blue repository | `E98B0B7D5A8C13963ED2FB467482790AB4B44E33B15E02C4F7355D50E9F50A2D` |
+| Orange repository | `B46930F26BB542C2936F45CD6088D38E237EF39E35DEE341D8216F1F5942B1FA` |
+| update-verified/results.json | `04E172240C1416A4E3B7693894BF1E71AC7EBD748C0CE60F8D2934C31A58589A` |
+| login-current/results.json | `BA2161230561DEAE772570FBB66E39FD38DEEE4A76FE06D080DC3DB7634D4EB9` |
+| upgrade-ok.json | `A1A1A87C701A68236800B0D055A49B9B8B4FA1266188691236010CCE71D83C7A` |
+| preview.log | `55143CE9B457A45F1EA882F49824CFE142277E058165D6A337AD02A43710691C` |
+| motion.log | `0CA4884E5EA4416FFCCA55D3A3DC0922F3C2C364BEFB4EEB470CCA1C627D1F8C` |
+| snow.log | `1503F231EB0D2D6F3ACB441480D28514455849190F51164598936271F3E69DF2` |
+| engine-clean-check.json | `D97AB9ED22E4DAACFB7D0794C10FFE8CCE492DAC797E378C8DCEBF8993F89A3B` |
+
+### Blue and Orange host compatibility (2026-12-24 JST)
+
+`Builds/Tataru-Dev-1.0.5-HostCompat-1224/Moniqi-Practice-Windows.zip` is the local `1.0.5.0` candidate, desktop revision `639336834043320723`. It supersedes TopField-1224 for local testing. The existing desktop and plugin each need the compatibility update once. Subsequent compatible publisher patches and rollbacks reuse the channel's plugin. A changed, unrecognized native library still requires an exact review on the official feed. The packaging SDKs and the CN game image remain pinned.
+
+| Item | Identity |
+| --- | --- |
+| Windows SHA-256 | `C47FF7B00C231DFC76AEA4AA5CF8BC151A5368E741E1C153E22125F913DBDE2F` |
+| Blue MVID | `25490579-af54-4073-923a-f7531db085f8` |
+| Orange MVID | `924c40c5-4738-40a0-a324-2fa5808019ab` |
+
+The 1,488 packaging inputs remained unchanged. The archive, channel ZIPs and both indexes agree on a `15.0.3.5` candidate floor for API 15. `Builds/HostCompat-1224` contains 10 passing binding tests, 69 distribution checks and 100 isolated login checks. The Orange fixture switched from `26-12-23-01` to `26-12-18-02` and back without changing the installed plugin timestamp. Offline recovery found the verified previous release. Blue accepted simulated `15.0.4.1` and `15.0.5.0` metadata for file verification and refused other API levels, a host below the floor and another game build.
+
+Two Blue builds (`8314`, `8316`) and four Orange host sets (`26-12-18-02`, `26-12-21-01`, `26-12-23-01`, `26-12-23-02`) resolved the same 5,657 plugin types per channel using the host loaders. The December 21 observation used local runtime assemblies only. The December 23 second distribution used an existing verified receipt. The explicit desktop-to-plugin receipt path also passed for both moved fixture profiles. An earlier inspection of the TopField plugin found identical declared sizes, packing, fields, offsets and constants in 5,323 records across 275 directly referenced native types between the two Orange native revisions. This comparison covers only the observed metadata. It cannot establish native behavior or compatibility with every API 15 release. No account login, live game, installation or publication was performed.
+
+### Lv.80 action and ACT reader package (2026-12-24 JST)
+
+`Builds/Tataru-Dev-1.0.5-Party80-1224/Moniqi-Practice-Windows.zip` is the current local `1.0.5.0` candidate. It keeps Blue and Orange channel compatibility and adds shared Lv.80 action resolution for manual input and AI. Higher-tier buttons now resolve through the owned i475 action graph before checking live combo, resource and conditional replacements. The typical Dragoon case uses Chaos Thrust 88 with status 118 and periodic damage. The desktop detects an older ACT reader reply that lacks `partyNoticeSupported` and asks for an update before reporting the connection as ready.
+
+| Item | Identity |
+| --- | --- |
+| Windows ZIP | `915DF3BC8DC9110C78FA737CC63081098940A8395EA37ADE1A67AAEA812EFB90` |
+| Desktop revision | `639336857421750512` |
+| Blue ZIP | `473cc928-5003-46d8-adbd-943dbb06b71c` |
+| Orange ZIP | `bb97442a-ce8b-4b58-80cc-b3c6f77b92cf` |
+
+The archive passed 14 desktop, two nine-file plugin, both embedded ACT reader, and 12 placement checks. The ACT reader isolation passed for old and new capability replies and the temporary overlay lifecycle. Focused combat checks passed 73/73, the final 15 high-tier and native-damage checks passed 15/15, and the 21-job graph found 57 distinct higher-tier buttons with live Eukrasia and standalone isolation. The final focused run was not a full duty clear and did not replace the user's running ACT or game files.
+
+### TOP and ACT development package (2026-12-24 JST)
+
+`Builds/Tataru-Dev-1.0.5-TopAct-1224/Moniqi-Practice-Windows.zip` supersedes the Merged-1224 candidate for local testing. Run `PracticeConsole/MoniqiConsole.exe` beside the two packaged plugin archives. The desktop compares revisions even when the displayed version remains 1.0.5. A previously requested ACT connection can finish once that ACT process exits. Wait for the reader-ready status before reopening ACT.
+
+| Component | Build or host API | SHA-256 |
+| --- | --- | --- |
+| Windows ZIP | `1.0.5.0` | `E0FA9C4488083E040B8F9650A921B9CD059C4CE8AF7A24F0A2DEC07148F58CFB` |
+| Desktop EXE | `639336509061950835` | `C765054D0E2C9DB388C9BCFD7D4E6CE70FF01077EE75787DDA88326BFEE602EB` |
+| Blue ZIP | `9fd47d31-a423-4e4a-9fb0-fad4db0dd03d` | `45E1E45B140FFD64446C6051BAC29BD130B278E0189D85BCE1D59F5E67682EC7` |
+| Orange ZIP | `ac295dd3-8616-4bc6-9690-2f1018eb95a4` | `A51AEF62633B8E8D73EA5161C76CD1E15B074795FD801F6AECB71E105653F3EC` |
+| DieMoe reader | `3.8.4.287` | `3C0D1AE20018FD93031986B189736F1C3B8EDD10B15532E5B6BFB30F4E0F4E8A` |
+| Cafe reader | `3.6.2.279` | `77DDCEC96E3DDCA1412CD7F90A4C98855962905DB267794C4960FF54794BC175` |
+
+**Scope and evidence.** The two `SinglePath.targets` builds include the inn panel, P2 opening and Firewall handling, immune area recipients, twin movement, P2.5 transition, Hello World and limit break scheduling. The ACT readers temporarily unlock the matched DPS window during practice. `verification.json` records all 14 Windows entries, nine entries per channel, distinct assembly IDs, room fingerprints and the embedded reader hashes. Both readers differ from the preceding package and match the staged host-specific outputs. `build.log` records zero compile errors, three Blue warnings and 22 Orange warnings.
+
+**Verification limits.** `Builds/Top-Fixes-20261224/validation/focused-once.trx` records 11 passes and one failure on an earlier source build. Samurai hit both actors but did not use action 25781 in the observed window. The follow-up Samurai and transition edits were compiled only. No repeat encounter run, live login, visual or audio check, ACT interaction, installation over a running copy or remote publication was performed for this package.
+
+### Merged development package (2026-12-24 JST)
+
+`Builds/Tataru-Dev-1.0.5-Merged-1224/Moniqi-Practice-Windows.zip` combines the local TOP P5 to P6 transition, MLM strategy, Dragonsong P2 threat and interception, P4 orb growth, P5 Wrath, early pulls, Scholar Embrace, host-controlled AI bonuses and both ACT readers. Both plugins were compiled from the shared working tree with `SinglePath.targets`. None of the 1,352 monitored input files changed during the build and checks. All 14 Windows archive entries matched the staged files. Each plugin archive contained nine verified entries.
+
+| Component | Build | SHA-256 |
+| --- | --- | --- |
+| Windows ZIP | `1.0.5.0` | `223E0FFDA17B9FA415ACBA05A6EF534CC9B550617F0B93A8C2D766ED3B192E66` |
+| Desktop EXE | `639336434757170059` | `CAAF4A206D86734C1DB3DEFB1DADD37CC4B68E8BAA5B648521B7BA97D30B6D8B` |
+| Blue ZIP | `5e89885c-69c1-466d-b5e5-52e4145dae03` | `78CBF1CAABA2007AEF76E1B4A8F22AA9BF6F3152F8E88700A162E64944B51622` |
+| Orange ZIP | `2ac21c4a-f615-46de-a4d9-b4d208ffd3d0` | `708512A47675838DFC6DFC4F25651352A94938880E7F4EEBC98F9C2C9EA89BFB` |
+
+**Runtime and desktop.** Both test directories used the corresponding archived DLLs. Blue passed 206/206 in `checks/blue/focus.trx`. Orange passed 198/198 in `checks/soil/focus.trx` and 8/8 in `checks/soil/bonus.trx`. The latter eight cases exercise six methods in the partial `TopPlayerCombatTests` class. The two channels have identical case lists with zero failures or skips, including 12 transition cases. See `checks/verified-cases.txt` and `verification.json`. Both loaders resolved 5,492 types. The desktop passed 11 party bonus UI checks, 28 ACT setup checks and 40 JavaScript checks. Both embedded ACT readers, the meter, timeline and practice XML matched the prior ACT package byte for byte.
+
+**Upgrade checks.** The bundle passed 92 login preparation, 188 automatic version and 61 distribution checks. `Tools/verify-bundled-update.ps1` now checks the original DLL in place during same-version upgrades and recognizes the three-part displayed version when the revision component is zero. The 49 checks passed separately from 1.0.4.1, 1.0.5 UpdateFix and 1.0.5 ActDpsTts. An isolated 3.1.2 Orange launcher with framework `26-12-23-02` also selected the new plugin during direct login preparation from UpdateFix, reused it on retry and passed the native settings and loader checks. See `checks/upgrade-*.log`, `checks/soil-patch-direct.log` and `checks/patch-soil*.log`. No user installation, client session or ACT configuration was changed. The camera, audio, combat and actual account login still need in-game observation.
+
+### Tataru Helper 1.0.5.0 (2026-12-23 JST)
+
+**[DEPRECATED] Local development package.** `Builds/Tataru-Dev-1.0.5-UpdateFix/Moniqi-Practice-Windows.zip` contains desktop revision `639336284871598848` for CN `2026.11.25.0000.0000`. [DEPRECATED] Desktop revision `639336245732293974` could lose the available plugin action on a network timeout. Both plugin archives are byte-identical to that candidate. All 14 ZIP entries matched the packaged directory.
+
+| Component | Build | SHA-256 |
+| --- | --- | --- |
+| Windows ZIP | `1.0.5.0` | `A1E1C245E37621E9F82BD9A2F08CC3A98CB6EB1F12C291ADDC88D88A5D281C60` |
+| Desktop EXE | `639336284871598848` | `40F3C03D19173840AF4CB7CE8251CDAEB380DA67DA5B71363D5570D94621D51D` |
+| Blue ZIP | `d94315f2-30b5-4026-8a26-379d65b2184c` | `E9C895E1D223810C577C0AF37BF9AFB095E30EB6C8967E2E7B8E676D17B92D51` |
+| Orange ZIP | `c8a3212d-626e-4745-87ac-f16469faa92b` | `9E0D81C674AAC21666DF0351A7EB7335EB63CF1A7FB0FF2BF7B3FA76D0FB8545` |
+
+**Checks.** The packaged desktop passed 188 update checks, 61 distribution checks, 92 login preparation checks and 49 bundled update and WPF checks. Suites overlap. The timeout fixtures started from the actual 1.0.4.1 archives, kept inspection read-only, exercised the confirmed upgrade, verified repeat behavior and rendered the message center before and after the upgrade. The Blue and Orange loaders each discovered `AnoMech.Plugin` and resolved 5,478 types. The baseline login suite replays the verified Orange release metadata. In a separate disposable profile, the 3.1.2 launcher and `26-12-23-02` framework passed offline upgrade, subsequent login preparation, current publisher metadata comparison, official configuration checks and plugin loading. See `updates.log`, `distribution.log`, `logins.log`, `offline.log`, `loader-*.log` and `publisher*.log` in the candidate directory.
+
+**Field boundary.** A read-only check found the earlier 1.0.5 desktop, a matching 1.0.5 Orange plugin file and receipt, and a game snapshot from Orange `1.0.4.1` build `70eda868-f591-43da-97bb-fd38fb2080be`. With the helper feed unavailable, the revised desktop identified only the Orange framework `26-12-23-02` as pending and left the installation receipt unchanged (`inspection.log`). The original screenshot alone does not identify which online service timed out. No game session was closed, no user installation was replaced and no release was published. Account login and live game behavior after restart remain unverified.
 
 ### Tataru Helper 1.0.4.0 (2026-12-22 JST)
 
@@ -304,7 +423,7 @@ The exact core `filter.txt` SHA-256 was `FB08558E10A480510E585CCA0E4DE2FE39BF5D0
 
 **Single-client smoke check, 2026-12-19 JST.** A restart replaced the old live build. The default control endpoint reported `1.0.1.0` and the expected MVID throughout a single logged-in session. At normal speed with invincibility off, the Lv.100 Ninja entered `training/close1`. One local model and one 50,000,000 HP dummy were present before and after a restart. The elapsed clock reset. In `dragonsong/DragonsongP1KnightsScenario` the prepared group had seven bots and a Lv.90 Ninja with 62,046 maximum HP. Switching AI off and back on retained the selected opening and roster. In `fru/FruP2DiamondDustScenario` the prepared group had seven bots and the Lv.100 Ninja with the original 128,181 maximum HP. All three exits cleared the simulated actors and returned to the inn. After settling, entry was available, the original job and level were active and no restoration was pending. No sampled runtime issue or faulted model appeared.
 
-The desktop was open and the process-specific status request timed out. The default endpoint supplied the live observations above. No manual hit was observed. Neither duty was pulled. This sample does not establish combat handover, native rendering, eight-client behavior or load performance.
+The desktop was open and the process-specific status request timed out. The default endpoint supplied the live observations above. The client log showed framework stalls of 2.78 s on initial dummy creation and 2.10 s on restart. Older logs contain similar stalls. Their cause remains open. No manual hit was observed. Neither duty was pulled. This sample does not establish combat handover, native rendering, eight-client behavior or load performance.
 
 **Desktop r2 and local deployment, 2026-12-19 JST.** The message center reads stable releases and offers installation only after the CN manifest resolver finds a compatible package. The installed executable read public tag `v1.0.0.0` and found no upgrade. No release or feed was published. The packaged desktop passed 71 checks including a manifest change between inspection and installation, cross-window deduplication and 24-hour reminders. Separate overlapping fixtures passed 27 package and install checks, nine upgrades from 1.0.0.0 and four legacy updater checks. A separate WPF build with an isolated data path passed 16 offscreen checks with synthetic `v1.0.2.0` data. These covered deferred popups, the sidebar, history, long notes, the minimum window size and four palettes. The synthetic tag was never published.
 
