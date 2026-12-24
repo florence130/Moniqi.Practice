@@ -14,8 +14,8 @@ namespace AnoMech.Tests;
 // Dive from the north with Ser Grinnaux there (pocket 9y north). Blue marker D1; tethers H1 (to 5:15)
 // and caster (to 6:45); Thunderstruck off tank and ranged; green marker main tank; Liquid Heaven
 // shield healer; Altar Flare H1. The idle five spread 2 to 4 o'clock in party order: MT, OT, H2, D2,
-// ranged. Protean spokes: MT 6 (green), H2 4:30 (liquid), H1 7:30 (altar), OT 12, D1 1:30, D2 3,
-// ranged 9, caster 10:30.
+// ranged. Fixed spokes are MT 6 (green), H2 4:30 (liquid) and H1 7:30 (altar).
+// The remaining five take nearby free spokes. D2 goes to 1:30 and ranged to 3.
 public class DragonsongP5WrathOfTheHeavensScenarioTests
 {
     // The block opens with the rewind's last IntroLead seconds; the times below are P5 log time.
@@ -50,6 +50,17 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
             greenLightning |= state.Thunderstruck.Contains(state.GreenTarget);
         }
         Assert.That(greenAltar && greenLightning, Is.True);
+    }
+
+    [Test]
+    public void ConflictingFireOverridesCannotRouteLightningPlayersAsFireBaits()
+    {
+        var overrides = new DragonsongP5WrathOfTheHeavensStateOverrides();
+        Fixed(overrides);
+        overrides.Thunderstruck = [overrides.LiquidTarget!.Value, overrides.AltarTarget!.Value];
+        var state = new DragonsongP5WrathOfTheHeavensState(new Rng(18), overrides);
+        Assert.That(state.Thunderstruck, Does.Not.Contain(state.AltarTarget));
+        Assert.That(state.Thunderstruck, Does.Not.Contain(state.LiquidTarget));
     }
 
     [Test]
@@ -117,6 +128,7 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
     public void KillingAFireBaitDoesNotCancelRemainingDrops(PartyRole bait)
     {
         var checkedDrops = false;
+        uint source = 0;
         var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
         {
             PlayerRole = PartyRole.MainTank, StopAt = Lead + 51.9f, WriteArtifactsOnFailure = false,
@@ -125,6 +137,7 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
             {
                 if (p.Crossed(Lead + 47.6f)) p.Member(bait)!.ApplyDamage(uint.MaxValue, 7);
                 if (!p.Crossed(Lead + 51.85f)) return;
+                source = p.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.Vedrfolnir).EntityId;
                 Assert.That(p.Member(bait)!.Dead, Is.True);
                 Assert.That(p.World.Children.OfType<SimEnemy>().Count(e => e.IsCasting && e.Casting.ActionId == ActionId.AltarFlareAoe), Is.EqualTo(3));
                 checkedDrops = true;
@@ -133,7 +146,42 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
         Assert.That(run.Failure, Is.Null, run.ToString);
         Assert.That(checkedDrops, Is.True, run.ToString);
         var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
-        Assert.That(effects.Count(e => e.Effect.ActionId == ActionId.LiquidHeaven), Is.EqualTo(5));
+        // The ground pools reuse 27537. Count only the dragon's five original drops.
+        Assert.That(effects.Count(e => e.Source == source && e.Effect.ActionId == ActionId.LiquidHeaven), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void NeitherFireReassignsToFormerLightningWhenOnlyThoseTwoSurvive()
+    {
+        var checkedDrops = false;
+        uint dragon = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
+        {
+            PlayerRole = PartyRole.OffTank, StopAt = Lead + 50.3f, WriteArtifactsOnFailure = false,
+            Overrides = o => Fixed((DragonsongP5WrathOfTheHeavensStateOverrides)o),
+            Probe = p =>
+            {
+                if (p.Crossed(Lead + 47.6f))
+                {
+                    dragon = p.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == BNpcBaseId.Vedrfolnir).EntityId;
+                    foreach (var role in Enum.GetValues<PartyRole>())
+                    {
+                        var member = p.Member(role)!;
+                        if (role is PartyRole.OffTank or PartyRole.PhysRangedDps) member.RemoveStatus(StatusId.Thunderstruck);
+                        else member.ApplyDamage(uint.MaxValue, 7);
+                    }
+                }
+                if (!p.Crossed(Lead + 50.2f)) return;
+                Assert.That(p.World.Party.ActiveMembers().Count(), Is.EqualTo(2));
+                Assert.That(p.World.Children.OfType<SimEnemy>().Count(e => e.IsCasting && e.Casting.ActionId == ActionId.AltarFlareAoe),
+                    Is.EqualTo(1));
+                checkedDrops = true;
+            }
+        });
+        Assert.That(run.Failure, Is.Null, run.ToString);
+        Assert.That(checkedDrops, Is.True);
+        Assert.That(((FakeBattleCharas)Natives.BattleCharas).ActionEffects.Count(e =>
+            e.Source == dragon && e.Effect.ActionId == ActionId.LiquidHeaven), Is.EqualTo(1));
     }
 
     // The blue marker joins the east group: the 24y leap takes all five and H1 at 5:15 (19y off).
@@ -157,7 +205,7 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
     public void SharingAProteanSpokeKillsBoth()
         => Negative<DragonsongP5WrathOfTheHeavensScenario>(PartyRole.PhysRangedDps)
             .Overrides<DragonsongP5WrathOfTheHeavensStateOverrides>(Fixed)
-            .TeleportAt(Lead + 46.6f, to: new Vector2(14, 0))
+            .TeleportAt(Lead + 46.6f, to: Vector2.Normalize(new Vector2(1, -1)) * 14)
             .ShouldKill(ActionId.AscalonsMercyRevealedAoe, PartyRole.PhysRangedDps, PartyRole.MeleeDpsB);
 
     // D2 waits at the centre, 9y from Ser Grinnaux, clear of every lane and puddle.

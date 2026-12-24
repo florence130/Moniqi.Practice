@@ -42,7 +42,7 @@ internal sealed partial class CombatLevel100Effects(
                 break;
             case 37011:
                 if (model.HasConfirmedPlannedInput(key) && model.NativeMetadata(action) is { } caress &&
-                    !ApplyDivineCaress(source, model, caress.EffectRange))
+                    !ApplyDivineCaress(source, model, caress.EffectRange, model.BonusForInput(key)))
                     report(source, action, "Divine Caress could not confirm its original party shields.");
                 break;
             case 3540:

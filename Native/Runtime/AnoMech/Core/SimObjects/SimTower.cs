@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 
@@ -17,21 +18,23 @@ public sealed class SimTower : SimEventObject
     private readonly float radius;
     private readonly ushort[] states;
     private readonly uint stateUnk;
+    private readonly Func<SimCharacter, bool>? eligible;
     private int lastCount;
 
     private SimTower(IEventObjectProxy obj, Coordinates coordinates, EventObjectSpawnConfig config,
-                     ushort[] states, uint stateUnk, float radius, SimParty party)
+                     ushort[] states, uint stateUnk, float radius, SimParty party, Func<SimCharacter, bool>? eligible)
         : base(obj, coordinates, config)
     {
         this.party = party;
         this.radius = radius;
         this.states = states;
         this.stateUnk = stateUnk;
+        this.eligible = eligible;
     }
 
     internal static SimTower? Spawn(
         EventObjectSpawnConfig config, Coordinates coordinates, EventScheduler events,
-        ushort[] states, uint stateUnk, float radius, SimParty party)
+        ushort[] states, uint stateUnk, float radius, SimParty party, Func<SimCharacter, bool>? eligible = null)
     {
         if (states == null || states.Length == 0)
         {
@@ -46,13 +49,20 @@ public sealed class SimTower : SimEventObject
 
         var worldPos = placement.Position;
 
-        var tower = new SimTower(obj, coordinates, config, states, stateUnk, radius, party);
+        var tower = new SimTower(obj, coordinates, config, states, stateUnk, radius, party, eligible);
 
         Plugin.Log.Info($"SimTower: spawned EObj 0x{config.EObjId:X} at slot {obj.Slot} ({worldPos.X:F2},{worldPos.Y:F2},{worldPos.Z:F2}) radius={radius:F1} states=[{string.Join(",", states)}]");
         return tower;
     }
 
-    public int Occupants => party.Find.InsideCircle(Position, radius).Count;
+    public int Occupants
+    {
+        get
+        {
+            var inside = party.Find.InsideCircle(Position, radius);
+            return eligible == null ? inside.Count : inside.Count(eligible);
+        }
+    }
 
     public override void Tick(float deltaSeconds)
     {

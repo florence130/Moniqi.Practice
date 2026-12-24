@@ -339,11 +339,15 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
         token = new(worldId, generation(), Guid.NewGuid(), proxy.EntityId, proxy.GameObjectId.Id);
         bindings.Add(token.InstanceId, new(token, actor, proxy)); return true;
     }
+    private Binding? CurrentProxyBinding(CombatActorToken token) =>
+        bindings.TryGetValue(token.InstanceId, out var binding) && binding.Token == token &&
+        ReferenceEquals(binding.Actor.Proxy, binding.Proxy) && binding.Proxy.Exists &&
+        binding.Proxy.EntityId == token.EntityId && binding.Proxy.GameObjectId.Id == token.GameObjectId ? binding : null;
+
     private Binding Get(CombatActorToken token)
     {
-        if (!Ready || token.WorldId != worldId || token.Generation != generation() || !bindings.TryGetValue(token.InstanceId, out var binding)
-            || binding.Token != token || !Contains(binding.Actor) || !ReferenceEquals(binding.Actor.Proxy, binding.Proxy)
-            || !binding.Proxy.Exists || binding.Proxy.EntityId != token.EntityId || binding.Proxy.GameObjectId.Id != token.GameObjectId)
+        if (!Ready || token.WorldId != worldId || token.Generation != generation() ||
+            CurrentProxyBinding(token) is not { } binding || !Contains(binding.Actor))
             throw new InvalidOperationException("The combatant no longer belongs to this owned world generation.");
         return binding;
     }
@@ -356,7 +360,8 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
             actor = new(token, who is SimPlayer, who is ISimPartyMember, who is SimEnemy enemy && enemy.SpawnConfig.IsHostile,
                 !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable, who.PracticeProtected,
                 proxy.Health, proxy.MaxHealth, proxy.Position, proxy.Rotation, proxy.HitboxRadius)
-                { HealthFloor = who is SimEnemy bounded ? Math.Min(proxy.Health, bounded.HealthFloor) : 0 };
+                { HealthFloor = who is SimEnemy bounded ? Math.Min(proxy.Health, bounded.HealthFloor) : 0,
+                  TimersHeld = who.TimersHeld };
             reason = ""; return true;
         }
         catch (Exception error) { reason = error.Message; return false; }

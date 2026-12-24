@@ -3,8 +3,8 @@ using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.EnemyActions;
 
-// What a SimEnemy.Cast aims at: a character, a scenario-local ground location, or neither
-// (default, or a null character), which centres the cast on the caster.
+// A cast can aim at a character or a scenario-local ground location. A
+// ground movement can also list the moving character in its release.
 public readonly struct CastTarget
 {
     public SimCharacter? Character { get; }
@@ -18,4 +18,5 @@ public readonly struct CastTarget
 
     public static implicit operator CastTarget(SimCharacter? character) => new(character, null);
     public static implicit operator CastTarget(Vector3 location) => new(null, location);
+    internal static CastTarget GroundMovement(SimCharacter actor, Vector3 destination) => new(actor, destination);
 }

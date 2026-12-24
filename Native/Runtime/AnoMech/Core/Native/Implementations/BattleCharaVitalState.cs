@@ -25,6 +25,8 @@ internal sealed unsafe partial class BattleCharaProxy:ICombatVitalState
         if(!Plugin.Framework.IsInFrameworkUpdateThread||ZoneControl.Current?.IsContained!=true||Plugin.Game?.World.Map.IsInInstance!=true)return false;
         reason="Vital receiver identity, mana or status capacity changed.";
         var actor=Ptr;if(actor==null||actor->EntityId!=write.Identity.EntityId||actor->GetGameObjectId().Id!=write.Identity.GameObjectId||actor->Mana!=mana||statuses.Count!=60)return false;
+        if (write.Cap is { } cap && !statuses.Any(s => s.StatusId == cap.StatusId &&
+            s.SourceEntityId == cap.SourceEntityId && s.RemainingTime > 0)) return false;
         var game=Plugin.Game;var run=game.LastRun;
         reason="Vital lease belongs to another run, job or level.";
         if(vitalLease.Active&&(!ReferenceEquals(vitalWorld,game.World)||!ReferenceEquals(vitalRun,run)||actor->ClassJob!=vitalJob||actor->Level!=vitalLevel))return false;

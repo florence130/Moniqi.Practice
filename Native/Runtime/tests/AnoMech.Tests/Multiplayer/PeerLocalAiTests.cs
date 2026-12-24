@@ -21,6 +21,8 @@ public sealed class PeerLocalAiTests
     [TestCase(100)]
     public void ClaimedSeatUsesEncounterVitalsUntilTheRunActuallyEnds(int level)
     {
+        // The final guest.Do below reactivates its services after Play has restored the caller.
+        using var services = new TestClient.RoomScope();
         var duty = ProjectRoomDuty.All.Single(entry => entry.Id == (level == 90 ? "dragonsong.combat90" : "fru.full"));
         ClientCombatRuntime? runtime = null;
         uint original = 0, expected = 0, atTeardown = 0;
@@ -271,7 +273,23 @@ public sealed class PeerLocalAiTests
             hostBotWasNpc = c.Game.World.Party.Get(PartyRole.MeleeDpsA) is SimPartyNpc;
             hostBotAiEnabled = c.Game.World.Party.Get(PartyRole.MeleeDpsA) is SimPartyNpc { AiEnabled: true };
         }));
-        inputs.Add((25.0, 1, c => peerLocalAi = runtime!.PlayerAiEnabled));
+        inputs.Add((25.0, 1, c =>
+        {
+            peerLocalAi = runtime!.PlayerAiEnabled;
+            Assert.That(runtime.RoomPlayerModel!.BonusForInput(null), Is.EqualTo(new CombatAiBonus(11, 26)));
+            Assert.That(c.Config.AiDamageBonusPercent, Is.EqualTo(88));
+        }));
+        inputs.Add((29.5, 1, c =>
+        {
+            var hits = runtime!.Results.Where(r => r.AppliedDelta > 0 && r.SourceEntityId == c.Game.Player!.EntityId &&
+                r.CalculationSteps?.ContainsKey("variance") == true && r.HealthBefore > r.HealthAfter).ToArray();
+            Assert.That(hits, Is.Not.Empty);
+            foreach (var hit in hits)
+            {
+                Assert.That(hit.CalculationSteps!["aiDamageBonusPercent"], Is.EqualTo(11));
+                Assert.That(hit.NominalAmount, Is.EqualTo(decimal.Floor(hit.CalculationSteps["beforeAiBonus"] * 1.11m)));
+            }
+        }));
         inputs.Add((30.0, 0, c =>
         {
             hostBotDamage = c.Game.World.SimEvents.Meter.Capture(c.Game.Events.Elapsed).rows
@@ -292,6 +310,8 @@ public sealed class PeerLocalAiTests
             immortal: true, publishDuty: true,
             configure: c =>
             {
+                c.Config.SaveAiBonuses(c.IsHost ? new() { damagePercent = 11, healingPercent = 26 }
+                    : new() { damagePercent = 88, healingPercent = 99 });
                 c.Multiplayer.PrepareCombatJob = (selected, ready) => { c.Fake.BattleCharas.Player.ClassJob = selected; ready(null); };
                 if (!c.IsHost) c.Do(() => runtime = new ClientCombatRuntime(c.Game));
             },
@@ -385,6 +405,7 @@ public sealed class PeerLocalAiTests
         {
             model = Current();
             Assert.That(model, Is.Not.Null);
+            Assert.That(model!.BonusForInput(null), Is.EqualTo(default(CombatAiBonus)));
             toggleAccepted = c.Multiplayer.SetDebugBotControlled(true);
         }));
         inputs.Add((26.0, 0, c =>
@@ -398,12 +419,14 @@ public sealed class PeerLocalAiTests
         {
             peerAi = runtime!.PlayerAiEnabled;
             Assert.That(Current(), Is.SameAs(model));
+            Assert.That(model!.BonusForInput(null), Is.EqualTo(new CombatAiBonus(2, 15)));
             Assert.That(c.Multiplayer.SetDebugBotControlled(false), Is.True);
         }));
         inputs.Add((27.9, 1, c =>
         {
             Assert.That(runtime!.PlayerAiEnabled, Is.False);
             Assert.That(Current(), Is.SameAs(model));
+            Assert.That(model!.BonusForInput(null), Is.EqualTo(default(CombatAiBonus)));
             Assert.That(model!.Faulted, Is.False, model.Failure);
         }));
         inputs.Add((28, 0, c =>

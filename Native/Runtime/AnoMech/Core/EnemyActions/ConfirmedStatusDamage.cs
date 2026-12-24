@@ -62,7 +62,8 @@ internal sealed class ConfirmedStatusDamage(DamageEventContext context, uint act
         var hit = new EnemyDamageConfirmation(execution, action, sequence, targetIndex, context, world.Events.Elapsed,
             new(source.Actor, source.EntityId, source.GameObjectId), source.Proxy, source.LifeRevision,
             new(recipient.Actor, recipient.EntityId, recipient.GameObjectId), proxy, recipient.Actor.LifeRevision,
-            before, after, maximum, damage.HealthDamage, false, kind, PeriodicApplication: application);
+            before, after, maximum, damage.HealthDamage, false, kind, PeriodicApplication: application,
+            ShieldAbsorbed: damage.ConfirmedShieldAbsorbed);
         if (hit.IsCurrent(world)) world.ConfirmEnemyDamage([hit]);
     }
 }

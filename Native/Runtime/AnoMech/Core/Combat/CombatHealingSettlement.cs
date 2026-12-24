@@ -12,14 +12,49 @@ public sealed record CombatHealingRolls(decimal Critical, decimal Variance)
 
 public static class CombatHealingSettlement
 {
+    public const string Level80 = "cn-2026.10.06-healing80-v1";
     public const string Level90 = "cn-2026.10.06-healing90-v1";
     public const string Level100 = "cn-2026.10.06-healing100-v1";
     public const string Revision = "cn-direct-healing-reference-v1";
 
+    // Source recovery, healing barriers and visible heals use the same rounding boundaries.
+    private static (decimal Healing, decimal Determination, decimal Tenacity, decimal Weapon, decimal Amount) Baseline(
+        CombatNumericProfile p, decimal potency, decimal speed)
+    {
+        decimal F(decimal n) => decimal.Floor(n);
+        var healing = p.Level switch
+        {
+            80 => (F(100m * (p.MainStat - 340) / 304) + 100) / 100,
+            90 => (decimal.Truncate(569m * (p.MainStat - 390) / 1522) + 100) / 100,
+            100 => (F(207m * (p.MainStat - 440) / 508) + 100) / 100,
+            _ => throw new InvalidOperationException("Unsupported healing level.")
+        };
+        var determination = (1000 + F(140m * (p.Determination - p.BaseMain) / p.LevelDiv)) / 1000;
+        var tenacity = p.TenacityApplies ? (1000 + F(112m * (p.Tenacity - p.BaseSub) / p.LevelDiv)) / 1000 : 1;
+        var weapon = F(p.BaseMain * (decimal)p.WeaponJobModifier / 1000 + p.WeaponDamage) / 100;
+        var amount = F(F(F(F(F(potency * healing * determination) * tenacity) * speed) * weapon) * p.TraitMultiplier);
+        return (healing, determination, tenacity, weapon, amount);
+    }
+
+    internal static HealingCandidateResult Source80(int potency, CombatNumericProfile p)
+    {
+        if (p.Level != 80 || p.BaseMain != 340 || p.BaseSub != 380 || p.LevelDiv != 1300 ||
+            p.MainStat < p.BaseMain || p.HealingPowerMultiplier != null)
+            return new(false, 0, 0, 0, 0, "Expected a level 80 source with constants 340/380/1300.");
+        var check = DirectCombatCalculator.Calculate(new(DirectFormula.CasterDamage, potency, p));
+        if (!check.Supported) return new(false, 0, 0, 0, 0, check.Reason);
+        var basis = Baseline(p, potency, 1);
+        if (basis.Amount <= 0 || basis.Amount * 1.03m > uint.MaxValue)
+            return new(false, 0, 0, 0, 0, "Amount outside native range.");
+        return new(true, (uint)basis.Amount, (uint)decimal.Floor(basis.Amount * .97m),
+            (uint)decimal.Floor(basis.Amount * 1.03m), basis.Healing,
+            "Level 80 HMP reference with current determination and tenacity. Native calibration pending.");
+    }
+
     public static void ValidateProfile(string id, string numericId, CombatNumericProfile p)
     {
-        if (id != (p.Level == 90 ? Level90 : p.Level == 100 ? Level100 : "") ||
-            numericId != (p.Level == 90 ? CombatHitSettlement.Level90 : CombatHitSettlement.Level100))
+        if (id != (p.Level == 80 ? Level80 : p.Level == 90 ? Level90 : p.Level == 100 ? Level100 : "") ||
+            numericId != (p.Level == 80 ? CombatHitSettlement.Level80 : p.Level == 90 ? CombatHitSettlement.Level90 : CombatHitSettlement.Level100))
             throw new InvalidOperationException("Healing requires an independent matching level/version contract.");
         CombatHitSettlement.ValidateProfile(numericId, p);
         if (p.HealingPowerMultiplier != null || p.MainStat < p.BaseMain)
@@ -54,12 +89,7 @@ public static class CombatHealingSettlement
             medicineBonus = boosted.MainStat - p.MainStat; p = boosted;
         }
         decimal F(decimal n) => decimal.Floor(n);
-        var healing = p.Level == 90 ? (decimal.Truncate(569m * (p.MainStat - 390) / 1522) + 100) / 100 :
-            (F(207m * (p.MainStat - 440) / 508) + 100) / 100;
-        var determination = (1000 + F(140m * (p.Determination - p.BaseMain) / p.LevelDiv)) / 1000;
-        var tenacity = p.TenacityApplies ? (1000 + F(112m * (p.Tenacity - p.BaseSub) / p.LevelDiv)) / 1000 : 1;
-        var weapon = F(p.BaseMain * (decimal)p.WeaponJobModifier / 1000 + p.WeaponDamage) / 100;
-        var amount = F(F(F(F(F(input.EffectivePotency * healing * determination) * tenacity) * speed) * weapon) * p.TraitMultiplier);
+        var (healing, determination, tenacity, weapon, amount) = Baseline(p, input.EffectivePotency, speed);
         var baseline = amount;
         var criticalPart = F(200m * (input.Attributes.CriticalHit - p.BaseSub) / p.LevelDiv) / 1000;
         var criticalMultiplier = 1.4m + criticalPart;

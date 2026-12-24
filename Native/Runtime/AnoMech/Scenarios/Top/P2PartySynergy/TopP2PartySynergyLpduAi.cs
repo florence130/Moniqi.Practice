@@ -1,13 +1,83 @@
 using System;
+using System.Numerics;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Scenarios.Top.P2PartySynergy;
 
-public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
+public class TopP2PartySynergyLpduAi : TopP2PartySynergyColumnsAi
 {
-    public string Name => "LPDU";
+    public override string Name => "LPDU";
+
+    private static readonly PartyRole[] WestPriorityOrder =
+    [
+        PartyRole.MainTank,
+        PartyRole.RegenHealer,
+        PartyRole.MeleeDpsA,
+        PartyRole.PhysRangedDps,
+        PartyRole.CasterDps,
+        PartyRole.MeleeDpsB,
+        PartyRole.ShieldHealer,
+        PartyRole.OffTank,
+    ];
+
+    protected override int WestPriority(PartyRole role) => Array.IndexOf(WestPriorityOrder, role);
+}
+
+internal sealed class TopP2PartySynergyMoogleAi : TopP2PartySynergyColumnsAi
+{
+    public override string Name => "莫古力";
+
+    protected override int WestPriority(PartyRole role) => TopMoogleAi.Rank(role);
+
+    protected override IAiMove LightPartyColumns() => AiMove.Create(
+        new(-6.65f, 5.8f), new(-4.75f, 5.8f), new(-2.85f, 5.8f), new(-.95f, 5.8f),
+        new(.95f, 5.8f), new(2.85f, 5.8f), new(4.75f, 5.8f), new(6.65f, 5.8f))
+        .Assignments(TopMoogleAi.Priority);
+
+    protected override void OrderSymbols(IAiRoles roles) => roles.Reorder([2, 3, 6, 7, 0, 1, 4, 5]);
+
+    internal static IAiMove NearestDodge(TopP2PartySynergyState state, SimParty party)
+    {
+        // In the female's frame the legs leave a narrow central strip. The
+        // staff leaves two flanks. Sword pushes the safe point out of the
+        // male's circle, shield keeps it inside. Choose before reading rows.
+        var sword = state.AttackM == OmegaAttack.Sword;
+        var legs = state.AttackF == OmegaAttack.Legs;
+        var flank = legs ? new Vector2(1.65f, sword ? -2 : 2) :
+            sword ? new Vector2(8, -1) : new Vector2(7, 8);
+        var turn = Matrix3x2.CreateRotation(state.AttackDir.RadiansFromNorth);
+        var left = Vector2.Transform(new(-flank.X, flank.Y), turn);
+        var right = Vector2.Transform(flank, turn);
+        var seats = new Vector2?[8];
+        foreach (var (role, member) in party.FilledSlots())
+        {
+            var p = member.Placement().Position2;
+            var delta = Vector2.DistanceSquared(p, left) - Vector2.DistanceSquared(p, right);
+            seats[(int)role] = (MathF.Abs(delta) < .01f ? TopMoogleAi.Rank(role) < 4 : delta < 0) ? left : right;
+        }
+        return AiMove.Create(seats).NaturalOrder();
+    }
+
+    internal void MarkRows(SimParty party, object owner)
+    {
+        Sign[] signs = [Sign.Circle, Sign.Attack1, Sign.Cross, Sign.Attack2, Sign.Triangle, Sign.Attack3, Sign.Square, Sign.Attack4];
+        AssignedRows(AiMove.Create()).ApplySwaps(roles =>
+        {
+            for (var i = 0; i < signs.Length; ++i)
+                if (party.Get(roles.RoleAt(i)) is { } member)
+                    party.TryMarkUnassigned(signs[i], member, owner);
+        });
+    }
+}
+
+public abstract class TopP2PartySynergyColumnsAi : IScenarioAi<TopP2PartySynergyState>
+{
+    public abstract string Name { get; }
+    protected abstract int WestPriority(PartyRole role);
+    protected virtual void OrderSymbols(IAiRoles roles) { }
 
     private TopP2PartySynergyState state = null!;
 
@@ -15,14 +85,22 @@ public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
     {
         state = s;
         var ai = new AiManager(world);
-        ai.Move(1f, LightPartyColumns, jitter: 0.7f);
-        ai.Move(11f, AttackDodge, arrivalTime: 14.8f);
+        if (this is TopP2PartySynergyMoogleAi)
+        {
+            ai.Move(.3f, LightPartyColumns, jitter: 0, precise: true);
+            ai.Move(11f, () => TopP2PartySynergyMoogleAi.NearestDodge(s, world.Party), jitter: 0, precise: true);
+        }
+        else
+        {
+            ai.Move(1f, LightPartyColumns, jitter: .7f);
+            ai.Move(11f, AttackDodge, arrivalTime: 14.8f);
+        }
         ai.Move(16f, SpreadPositions, arrivalTime: 21.5f);
         ai.Move(23f, KnockbackPositions, arrivalTime: 28.4f);
         ai.Move(30f, StackPositions, arrivalTime: 33f);
     }
 
-    private IAiMove LightPartyColumns()
+    protected virtual IAiMove LightPartyColumns()
     {
         return AiMove.Create(
             new(-4, -3.6f),
@@ -45,9 +123,12 @@ public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
                      );
     }
 
+    protected ISwapStep AssignedRows(IAssignStep positions) => positions.Assignments(state.Order.List)
+        .ApplySwaps(SwapForWestPriority, OrderSymbols, FullCrossOnFarGlitch);
+
     private IAiMove SpreadPositions()
     {
-        return AiMove.Create(
+        return AssignedRows(AiMove.Create(
                          new(-11, -16),
                          new(11, -16),
                          new(-11, -5.5f),
@@ -56,9 +137,7 @@ public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
                          new(11, 5.5f),
                          new(-11, 16),
                          new(11, 16)
-                     )
-                     .Assignments(state.Order.List)
-                     .ApplySwaps(SwapForWestPriority, FullCrossOnFarGlitch)
+                     ))
                      .ApplyPositions(GlitchGeometry, state.NewNorthA.Apply);
     }
 
@@ -75,7 +154,7 @@ public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
                          new(2, 0)
                      )
                      .Assignments(state.Order.List)
-                     .ApplySwaps(SwapForWestPriority, FullCrossOnFarGlitch, SplitSameSideStacks)
+                     .ApplySwaps(SwapForWestPriority, OrderSymbols, FullCrossOnFarGlitch, SplitSameSideStacks)
                      .ApplyPositions(AdjustKbForFarGlitch, state.NewNorthB.Apply);
     }
 
@@ -92,7 +171,7 @@ public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
                          new(15, 0)
                      )
                      .Assignments(state.Order.List)
-                     .ApplySwaps(SwapForWestPriority, FullCrossOnFarGlitch, SplitSameSideStacks)
+                     .ApplySwaps(SwapForWestPriority, OrderSymbols, FullCrossOnFarGlitch, SplitSameSideStacks)
                      .ApplyPositions(AdjustKbForFarGlitch, state.NewNorthB.Apply);
     }
 
@@ -166,17 +245,4 @@ public class TopP2PartySynergyLpduAi : IScenarioAi<TopP2PartySynergyState>
             move.Multiply(19f / 15);
     }
 
-    private static readonly PartyRole[] WestPriorityOrder =
-    [
-        PartyRole.MainTank,
-        PartyRole.RegenHealer,
-        PartyRole.MeleeDpsA,
-        PartyRole.PhysRangedDps,
-        PartyRole.CasterDps,
-        PartyRole.MeleeDpsB,
-        PartyRole.ShieldHealer,
-        PartyRole.OffTank,
-    ];
-
-    private static int WestPriority(PartyRole role) => Array.IndexOf(WestPriorityOrder, role);
 }

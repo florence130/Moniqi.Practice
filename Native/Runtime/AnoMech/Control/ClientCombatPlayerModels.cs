@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Combat.Player;
+using AnoMech.Core.Game;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -47,7 +48,7 @@ public sealed partial class ClientCombatRuntime
     private uint playerModelJob;
     private readonly Dictionary<uint,string> playerSourceActions=[];
     internal readonly record struct PlayerSourceRequest(uint Action, ulong Target, string Sequence, SimCharacter Recipient,
-        float? StrengthSlot, int PhaseGeneration, uint ResolvedAction);
+        float? StrengthSlot, int PhaseGeneration, uint ResolvedAction, DamageEventContext? EncounterContext = null);
     private readonly Dictionary<ushort, PlayerSourceRequest> playerSourceInputs = [];
     internal IReadOnlyDictionary<ushort, PlayerSourceRequest> PlayerSourceInputs => playerSourceInputs;
 
@@ -85,12 +86,24 @@ public sealed partial class ClientCombatRuntime
 
     private void InitializePlayerModel()
     {
-        if(playerModel!=null||!(PracticeOverrideActive||DefaultSelectedTraining100||RoomCombatPeer)||game.Player is not{Proxy:{} proxy} player||transport==null||
+        if(playerModel!=null||!(PracticeOverrideActive||DefaultSelectedTraining100||RoomCombatPeer||LocalEncounter90!=null)||game.Player is not{Proxy:{} proxy} player||transport==null||
             !TryPlayerNumericContext(player,out var numeric,out _,out var job,out _)||numeric==null||
             CombatJobCatalog.Find(job) is not{} identity||!NpcCombatPresets.TryGet(job,out var preset)||preset==null||!transport.TryBind(player,out var token))return;
         var mnk100=PracticeJobOverride.Current?.ConfirmedMnk100;
-        var actual=PracticeJobOverride.Current?.ConfirmedActualDsr;
+        var actual = LocalEncounter90 != null ? PlayerEquipment90() : PracticeJobOverride.Current?.ConfirmedActualDsr;
+        if (LocalEncounter90 != null)
+        {
+            if (actual == null || proxy.MaxHealth == 0 || proxy.MaxMana != actual.Practice.MaxMana) return;
+            if (proxy.MaxHealth != actual.Practice.MaxHealth)
+            {
+                var original = proxy.MaxHealth;
+                if (proxy.Health != original ||
+                    !proxy.TrySetDragonsongPlayerMaxHealth(proxy.EntityId, original, actual.Practice.MaxHealth)) return;
+                dragonsongPlayerHealth = (proxy, proxy.EntityId, original, actual.Practice.MaxHealth);
+            }
+        }
         var selectedDsr90=UsesNumericalDsrSupport90(numeric.Level,actual!=null||directHitsEnabled&&(ConfirmedPracticeProfile is {Level:90}||RoomCombatPeer));
+        var selectedEncounter = UsesSynchronizedEncounter(numeric.Level, actual != null || directHitsEnabled);
         if (selectedDsr90 && PlayerDragonsong && directHitsEnabled && (RoomCombatPeer || PracticeOverrideActive) &&
             DragonsongPlayerPreset(preset, actual?.ConfiguredPartyJobs, CurrentPartyJobs()) is { } composedPlayer &&
             CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset, composedPlayer) is > 0 and var fedHp &&
@@ -104,20 +117,22 @@ public sealed partial class ClientCombatRuntime
         }
         if (PlayerDragonsong && directHitsEnabled)
             Core.DiagnosticLog.Info($"[DsrVitals] player initialization job={job} selected={selectedDsr90} configured={actual?.ConfiguredPartyJobs?.Count} visible={string.Join(",", CurrentPartyJobs())} hp={proxy.Health}/{proxy.MaxHealth} encounter={PracticeJobOverride.Current?.EncounterMaxHealth}");
-        playerModel=CreatePlayerModel(token!,identity,preset,numeric,actual,mnk100,selectedDsr90);
+        playerModel=CreatePlayerModel(token!,identity,preset,numeric,actual,mnk100,selectedDsr90,selectedEncounter);
         if (transport.UsesLevel100Rules)
             playerEffects = new(game.World, transport, actor => ManualEnemies(game.World, actor),
                 (_, action, reason) => Core.DiagnosticLog.Warn($"[PlayerCombat] Lv100/i735 action {action}: {reason}"), Retain)
                 { RecoveryOrigin = game.World.Events.Elapsed };
         playerModelActor=player;playerModelJob=job;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelFailure=null;
-        playerModelClock=CombatPlayerModelClock.Select(job,numeric.Level,actual!=null,mnk100!=null,game.World.Events.Elapsed);
+        playerModelClock = actual != null && mnk100 == null
+            ? CombatPlayerModelClock.ForEquipment(actual, job, numeric.Level, game.World.Events.Elapsed)
+            : CombatPlayerModelClock.Select(job, numeric.Level, actual != null, mnk100 != null, game.World.Events.Elapsed);
         SubscribePartyResourceModel(playerModel);
-        RegisterPlayerActions(playerModel.Actions(), selectedDsr90);
+        RegisterPlayerActions(playerModel.Actions(), selectedDsr90 || selectedEncounter);
         SynchronizePlayerModel();
     }
     internal CombatJobModelBridge CreatePlayerModel(CombatActorToken token, CombatJobIdentity identity,
-        NpcCombatPreset preset, CombatNumericProfile numeric, CombatActualDsrProfile? actual,
-        CombatMnk100Context? mnk100, bool selectedDsr90)
+        NpcCombatPreset preset, CombatNumericProfile numeric, CombatEquipment90? actual,
+        CombatMnk100Context? mnk100, bool selectedDsr90, bool selectedEncounter = false)
     {
         var modelEngine = liveJobEngine ??= Plugin.PracticeEngines?.Take() ?? new();
         liveJobData ??= CombatJobNativeData.LoadEmbedded();
@@ -130,10 +145,15 @@ public sealed partial class ClientCombatRuntime
             return synced.Create(modelEngine.Dispatch, transport!, ModelActionMetadata, Retain, id, token, PlayerActionData, true,
                 channel => CombatStream("player", channel), () => modelEngine.SessionRevision(id));
         }
-        if (selectedDsr90)
+        if (selectedDsr90 || selectedEncounter)
         {
-            var synced = actual != null ? CombatSyncedJob.Equipped90(actual, preset.Action.Formula)
-                : CombatSyncedJob.Preset90(preset with { Profile = numeric }, CurrentPartyJobs(), player: true);
+            var synced = actual != null
+                ? actual.Sync.IsLevel80()
+                    ? CombatSyncedJob.Equipped80(actual, preset.Action.Formula)
+                    : CombatSyncedJob.Equipped90(actual, preset.Action.Formula)
+                : numeric.Level == 80
+                    ? CombatSyncedJob.Preset80(identity, CurrentPartyJobs(), player: true)
+                    : CombatSyncedJob.Preset90(preset with { Profile = numeric }, CurrentPartyJobs(), player: true);
             if (synced.Job != identity || synced.Numeric != numeric)
                 throw new InvalidOperationException("Selected job or equipment changed before model creation.");
             var targetProfile = EncounterTargetProfileFor(numeric.Level, selectedDsr90);
@@ -216,7 +236,7 @@ public sealed partial class ClientCombatRuntime
             if(PracticeJobOverride.Current is{OwnsActualDsr:true,ConfirmedActualDsr:null})throw new InvalidOperationException("Actual DSR attributes changed before input.");
             if(action.SourceSequence==0)throw new InvalidOperationException("Source-owned input requires the native request sequence.");
             var level = playerModel.Snapshot.GetProperty("level").GetInt32();
-            var shared = level is 90 or 100 && (SelectedTrainingRun || DragonsongFight || RoomCombatPeer);
+            var shared = level is 80 or 90 or 100 && SharedPlayerRun;
             var fight = AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World);
             PreparedPlayerInput prepared;
             if (shared)
@@ -225,9 +245,10 @@ public sealed partial class ClientCombatRuntime
                 var model = playerModel;
                 var owner = playerModelActor!;
                 var world = game.World;
-                var candidates = world.Party.AllMembers().Concat(world.Children.OfType<SimEnemy>());
+                var candidates = world.Party.AllMembers().Concat(LocalEncounter90 == null
+                    ? world.Children.OfType<SimEnemy>() : ManualEnemies(world, owner));
                 var manual = manualQueue.Prepare(world, transport!, owner, model, action, retry, ModelActionMetadata, candidates,
-                    _ => ManualEnemies(world, owner), null, (next, release) =>
+                    _ => ManualEnemies(world, owner, area: true), null, (next, release) =>
                     {
                         if (!ReferenceEquals(playerModel, model) || !ReferenceEquals(playerModelActor, owner)) return;
                         if (BeginPlayerModelInput(action, selectedP1, synchronize, next) && release != null)
@@ -266,7 +287,8 @@ public sealed partial class ClientCombatRuntime
             }
             admission = null;
             playerSourceInputs.Add(action.SourceSequence, new(action.ActionId, action.TargetId, sequence, target,
-                strengthSlot, fight?.PhaseGeneration ?? -1, releaseAction));
+                strengthSlot, fight?.PhaseGeneration ?? -1, releaseAction,
+                LocalEncounter90 != null ? game.World.DamageContext : null));
             synchronize();
         }
         catch (InvalidOperationException error) when (admission != null && playerModel.CanDeclineInput(admission))
@@ -314,6 +336,7 @@ public sealed partial class ClientCombatRuntime
                     preparation.FirstOrDefault(attempt => attempt.Sequence == input.Sequence) is { } attempt)
                     attempt.Released = true;
                 playerEffects?.OnReleased(player, input.Recipient, playerModel, input.Sequence, input.ResolvedAction);
+                ConfirmEncounterAbility(player, input.Recipient, playerModel, input.Sequence, input.ResolvedAction);
                 Core.UserActions.SprintHandler.ApplyConfirmed(player, action, playerModel, input.Sequence);
                 if (RoomCombatPeer) Plugin.Multiplayer?.ReportPeerOwnedAction(action with { ActionId = input.ResolvedAction });
                 if (input.StrengthSlot is { } at && AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P2" } fight &&
@@ -344,7 +367,9 @@ public sealed partial class ClientCombatRuntime
         {playerModelFailure="Actual MNK100 context changed; input ownership stopped pending restoration.";return;}
         var mana=checked((uint)playerModel.Resource("MANA"));
         if(proxy.Mana<mana)playerModelActor.RestoreMana(mana-proxy.Mana);else if(proxy.Mana>mana)playerModelActor.TrySpendMana(proxy.Mana-mana);
-        var selected90 = UsesNumericalDsrSupport90(playerModel.Snapshot.GetProperty("level").GetInt32(), directHitsEnabled);
+        if (LocalEncounter90 != null && Natives.UserActions is not Core.UserActions.UserActions) return;
+        var selected90 = UsesNumericalDsrSupport90(playerModel.Snapshot.GetProperty("level").GetInt32(), directHitsEnabled) ||
+            UsesSynchronizedEncounter(playerModel.Snapshot.GetProperty("level").GetInt32(), directHitsEnabled);
         var selected100 = DefaultSelectedTraining100 && transport?.JobSync == CombatJobSync.Level100Item735V1;
         var profile = selected100 ? playerModel.LocalGaugeProfile : null;
         var (returnPet, hasOwnedSummon) = SourceJobGaugeMirror.SummonerState(playerModel, playerModelJob, selected90 || selected100);
@@ -371,6 +396,7 @@ public sealed partial class ClientCombatRuntime
         manualQueue.Clear();
         playerEffects?.Dispose();
         playerEffects = null;
+        if (playerModel != null) encounterFairies.Remove(playerModel);
         ResetPlayerAiRunState();
         SourceJobGaugeMirror.RestoreSummonerBuddyPet();
         playerModel?.Dispose();playerModel=null;playerModelActor=null;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelCommitted.Clear();playerModelFailure=null;

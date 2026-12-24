@@ -20,7 +20,7 @@ namespace AnoMech.Core.Native.Implementations;
 //
 // Signatures and detour shapes lifted from FFXIV-RaidsRewritten's PlayerMovementOverride.cs /
 // ActionManagerEx.cs (which credit awgil's vnavmesh + bossmod).
-public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGroundActionReadback
+public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGroundActionReadback, IPracticeHotbar
 {
     public bool CanReadNativeCombo => true;
     public event Action<ActionType, uint, ulong>? ActionExecuted;
@@ -147,6 +147,9 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     private readonly Hook<ActionManager.Delegates.GetAdjustedCastTime> adjustedCastHook;
     private readonly Hook<Hotbar.Delegates.CancelCast> cancelCastHook;
     private readonly PracticeMarkerInput markers;
+    private readonly PracticeActionHotbar practiceHotbar;
+    bool IPracticeHotbar.Available => practiceHotbar.Available && markers.HasHotbar;
+    void IPracticeHotbar.Release(ILocalActionSet run) => practiceHotbar.Release(run);
 
     public LocalPlayerInputHooks(IGameInteropProvider hook)
     {
@@ -169,12 +172,14 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         useActionLocationHook.Enable();
         adjustedCastHook.Enable();
         cancelCastHook.Enable();
-        markers = new PracticeMarkerInput(hook);
+        practiceHotbar = new PracticeActionHotbar(hook);
+        markers = new PracticeMarkerInput(hook, practiceHotbar);
     }
 
     public void Dispose()
     {
         markers.Dispose();
+        practiceHotbar.Dispose();
         groundAction = null;
         Array.Clear(issuedFields);
         rmiWalkHook?.Dispose();
@@ -286,9 +291,16 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     private static bool ResurrectionInputLocked => ZoneControl.Current?.IsContained == true &&
         AnoMech.Core.UserActions.UserActions.ResurrectionInputLocked;
 
+    internal static ILocalActionSet? PracticeActions(ActionType type) =>
+        type == ActionType.Action && ZoneControl.Current?.IsContained == true &&
+        Plugin.Game is { Mode: Game.SessionMode.Local, ActiveScenario: ILocalActionSet actions }
+            ? actions : null;
+
     private void UpdateDetour(ActionManager* self)
     {
-        if (self->ActionQueued && ResurrectionInputLocked) self->ActionQueued = false;
+        if (self->ActionQueued && (ResurrectionInputLocked || PracticeActions(self->QueuedActionType) != null))
+            self->ActionQueued = false;
+        practiceHotbar?.CheckOwner();
         updateHook.Original(self);
         ScanAndLogActiveStatuses();
     }
@@ -327,6 +339,11 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         {
             if (outOptAreaTargeted != null) *outOptAreaTargeted = false;
             return false;
+        }
+        if (PracticeActions(actionType) is { } actionsForRun)
+        {
+            if (outOptAreaTargeted != null) *outOptAreaTargeted = false;
+            return Plugin.Framework.IsInFrameworkUpdateThread && actionsForRun.OfferAction(actionId);
         }
         RecordRecentAction(actionId, actionType);
         var before = self->LastUsedActionSequence;
@@ -380,7 +397,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
 
     private bool UseActionLocationDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {
-        if (ResurrectionInputLocked) return false;
+        if (ResurrectionInputLocked || PracticeActions(actionType) != null) return false;
         var before = self->LastUsedActionSequence;
         var adjusted = CaptureAction(self, actionType, actionId);
         var result = useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);

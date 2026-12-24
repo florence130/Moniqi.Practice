@@ -172,6 +172,9 @@ public sealed record LobbyStateMessage(
     [JsonIgnore] internal bool LocalPreview { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LiveSeatAi { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Dictionary<Guid, Guid>? SeatAiRevisions { get; init; }
+    // Zero is a deliberate setting. Older hosts omit both fields.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiDamageBonusPercent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiHealingBonusPercent { get; init; }
 }
 
 // The host's event clock when the message left. A peer starts its run from it instead of from

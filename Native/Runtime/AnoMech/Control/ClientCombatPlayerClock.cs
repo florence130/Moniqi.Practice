@@ -14,7 +14,7 @@ public sealed partial class ClientCombatRuntime
     {
         if (playerModelClock != null) { AdvanceSelectedPlayerClock(now); return; }
         if (playerModel is not { Faulted: false } model || playerModelFailure != null ||
-            !DragonsongFight && !RoomCombatPeer && !(SelectedTrainingRun &&
+            !PlayerDragonsong && LocalEncounter90 == null && !(SelectedTrainingRun &&
                 (model.Snapshot.GetProperty("level").GetInt32() == 90 || DefaultSelectedTraining100))) return;
         var last = incomingModelWorldTimes.TryGetValue(model, out var advanced) ? advanced : previousModelTime;
         // Reserve elapsed time before callbacks, leaving only the remainder for the next batch.
@@ -72,7 +72,22 @@ public sealed partial class ClientCombatRuntime
             throw new InvalidOperationException("Actual DSR attributes changed; stop source progression before native projection.");
         var targetId = Plugin.TargetManager?.Target?.GameObjectId ?? 0UL;
         var autoEnabled = Core.Native.Interfaces.Natives.PlayerInput.IsAutoAttacking;
-        if (RoomCombatPeer)
+        if (LocalEncounter90 is { } encounter)
+        {
+            var available = encounter.TargetsFor(actor);
+            if (PlayerAiEnabled && ModelAiInput)
+            {
+                targetId = available.FirstOrDefault()?.GameObjectId.Id ?? 0;
+                autoEnabled = available.Count > 0;
+            }
+            else if (autoEnabled) targetId = Core.Native.Interfaces.Natives.PlayerInput.AutoAttackTargetId;
+            if (!available.Any(enemy => enemy.GameObjectId.Id == targetId))
+            {
+                autoEnabled = false;
+                targetId = 0;
+            }
+        }
+        else if (RoomCombatPeer)
         {
             if (PlayerAiEnabled)
             {

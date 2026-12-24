@@ -32,6 +32,12 @@ public sealed class CnBuildBindingTests
         var soil = Build.Soil!;
         Assert.That(soil, Is.Not.Null);
         Assert.That(CnBuildBinding.Validate("ffxiv_dx11.exe", Build.ExecutableSha256, Build.FfcsSha256, Build.DalamudSha256), Is.EqualTo("blue"));
+        foreach (var pair in Build.PreviousBlue!)
+        {
+            Assert.That(CnBuildBinding.Validate("ffxiv_dx11.exe", Build.ExecutableSha256, pair.FfcsSha256, pair.DalamudSha256), Is.EqualTo("blue"));
+            Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+                Build.ExecutableSha256, soil.FfcsSha256, pair.DalamudSha256));
+        }
         Assert.That(CnBuildBinding.Validate("FFXIV_DX11.EXE", Build.ExecutableSha256, soil.FfcsSha256.ToLowerInvariant(), soil.DalamudSha256), Is.EqualTo("soil"));
     }
 
@@ -39,7 +45,11 @@ public sealed class CnBuildBindingTests
     public void AcceptsVerifiedSoilPatchesWithoutTrustingTheAssemblyVersionAlone()
     {
         var builds = Build.SoilBuilds.ToArray();
+        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-18-02").And.Contain("26-12-21-01"));
+        foreach (var previous in Build.PreviousSoil ?? [])
+            Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+                Build.ExecutableSha256, previous.FfcsSha256, previous.DalamudSha256));
         Assert.That(builds.Select(b => b.Release).Distinct().Count(), Is.EqualTo(builds.Length));
         foreach (var build in builds)
         {
@@ -51,6 +61,9 @@ public sealed class CnBuildBindingTests
                 Build.ExecutableSha256, Build.FfcsSha256, build.DalamudSha256, host, structs));
             Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
                 Build.ExecutableSha256, build.FfcsSha256, new string('0', 64), host, structs));
+            foreach (var other in builds.Where(other => other.FfcsSha256 != build.FfcsSha256))
+                Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+                    Build.ExecutableSha256, other.FfcsSha256, build.DalamudSha256, host, structs));
         }
     }
 
@@ -86,8 +99,49 @@ public sealed class CnBuildBindingTests
     public void RejectsAPluginBuiltForTheOtherLoader()
     {
         var target = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud").Version!;
-        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget("blue", target));
+        var channel = target.ToString() == Build.Soil!.DalamudVersion ? "soil" : "blue";
+        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel, target));
+        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel, Version.Parse(Build.MinimumDalamudVersion)));
+        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel,
+            new Version(target.Major, target.Minor, target.Build, target.Revision - 1)));
+        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel,
+            new Version(target.Major, target.Minor, target.Build + 1, 0)));
+        Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ValidatePluginTarget(channel == "blue" ? "soil" : "blue", target));
+        Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ValidatePluginTarget(channel, new Version(16, 0, 0, 0)));
         Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ValidatePluginTarget("soil", new Version(0, 0, 0, 0)));
         Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ValidatePluginTarget("blue", null));
+    }
+
+    [TestCase("blue")]
+    [TestCase("soil")]
+    public void OfficialPatchesMustPreserveTheChannelAndNativeVersionFamily(string channel)
+    {
+        var soil = channel == "soil" ? Build.Soil : null;
+        var baseline = Version.Parse(soil?.DalamudVersion ?? Build.DalamudVersion);
+        var structs = Version.Parse(soil?.FfcsVersion ?? Build.FfcsVersion);
+        var lumina = Version.Parse(soil?.LuminaVersion ?? Build.LuminaVersion);
+        var newer = new Version(baseline.Major, baseline.Minor, baseline.Build + 1, 0);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, baseline, structs, lumina), Is.True);
+        var previous = new Version(baseline.Major, baseline.Minor, baseline.Build, baseline.Revision - 1);
+        var priorStructs = new Version(structs.Major, structs.Minor, structs.Build, structs.Revision - 2);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, previous, priorStructs, lumina), Is.True);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, newer, priorStructs, lumina), Is.True);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, newer, structs, lumina), Is.True);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, new Version(15, 0, 3, 4), structs, lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, previous, new Version(7, 57, 0, 9568), lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, previous, new Version(7, 58, 1), lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, previous, priorStructs, new Version(0, 0, 0, 0)), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions("unknown", previous, priorStructs, lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, new Version(15, 0, 0, 0), structs, lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, new Version(16, 0, 0, 0), structs, lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, newer, new Version(7, 59, 1, 0), lumina), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, newer, structs, new Version(9, 0, 0, 0)), Is.False);
+        Assert.That(CnFrameworkPatch.AcceptsVersions(channel, newer, null, lumina), Is.False);
+    }
+
+    [Test]
+    public void PluginHostMemberReferencesResolveBeforeStartingPractice()
+    {
+        Assert.DoesNotThrow(() => CnBuildBinding.CheckReferences(typeof(CnBuildBinding).Assembly));
     }
 }

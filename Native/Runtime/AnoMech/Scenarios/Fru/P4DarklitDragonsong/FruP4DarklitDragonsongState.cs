@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 
@@ -28,7 +29,8 @@ public sealed class FruP4DarklitDragonsongState
     public PartyRole SpiritTakerTarget { get; }
     public bool EastWing { get; }
 
-    public FruP4DarklitDragonsongState(Rng rng, FruP4DarklitDragonsongStateOverrides overrides)
+    public FruP4DarklitDragonsongState(Rng rng, FruP4DarklitDragonsongStateOverrides overrides,
+        DragonsongTargetPlan? targets = null)
     {
         var tank = rng.NextTankRole();
         var healer = rng.NextHealerRole();
@@ -36,11 +38,18 @@ public sealed class FruP4DarklitDragonsongState
         var shape = rng.Next(3);
         var tetherWaterIndex = rng.Next(4);
         var freeWaterIndex = rng.Next(4);
-        SpiritTakerTarget = rng.NextRole();
+        SpiritTakerTarget = targets.One("fru.spirit4", rng.NextRole());
         EastWing = overrides.EastWing ?? rng.NextBool();
 
-        var pair = LineupDps.Where(r => r == dps[0] || r == dps[1]).ToArray();
-        var free = BaitDps.Where(r => r != dps[0] && r != dps[1]).ToArray();
+        var tied = targets?.Has("fru.links") == true ? targets.Roles("fru.links") : null;
+        if (tied != null)
+        {
+            tank = tied.Single(r => r.IsTank());
+            healer = tied.Single(r => !r.IsTank() && !r.IsDps());
+        }
+        bool Linked(PartyRole r) => tied?.Contains(r) ?? (r == dps[0] || r == dps[1]);
+        var pair = LineupDps.Where(Linked).ToArray();
+        var free = BaitDps.Where(r => !Linked(r)).ToArray();
         links = shape switch
         {
             0 => [healer, pair[1], tank, pair[0]],
@@ -53,6 +62,12 @@ public sealed class FruP4DarklitDragonsongState
         PartyRole[] freePool = [(PartyRole)(5 - (int)healer), (PartyRole)(1 - (int)tank), free[1], free[0]];
         TetherWater = chainedPool[tetherWaterIndex];
         FreeWater = freePool[freeWaterIndex];
+        if (targets?.Has("fru.linkwater") == true)
+        {
+            var water = targets.Roles("fru.linkwater");
+            TetherWater = water.Single(r => links.Contains(r));
+            FreeWater = water.Single(r => !links.Contains(r));
+        }
     }
 
     public PartyRole[] Waters => [TetherWater, FreeWater];

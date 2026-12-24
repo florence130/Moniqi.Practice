@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using AnoMech.Core.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
@@ -88,9 +88,12 @@ public sealed class SimStatus : ISimObject
         Stacks = (ushort)Math.Max(0, Stacks + stacks);
     }
 
+    internal bool HoldsOtherTimers { get; private set; }
+    internal void HoldingOtherTimers() => HoldsOtherTimers = true;
+
     public void Tick(float deltaSeconds)
     {
-        if (!IsActive || duration <= 0f) return;
+        if (!IsActive || duration <= 0f || target.TimersHeld && !HoldsOtherTimers) return;
         elapsed += deltaSeconds;
         if (elapsed >= duration) End(StatusLossReason.Expired);
     }

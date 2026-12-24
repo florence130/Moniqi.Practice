@@ -15,6 +15,9 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 
 internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
 {
+    private const float ApocalypseAt = 87.86f;
+    internal static float DanceKnockbackAt => ApocalypseAt + FruP3ApocalypseScenario.DanceKnockbackAt;
+
     private sealed class ReduceToOne : IEnemyActionEffect
     {
         public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
@@ -101,7 +104,7 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
             }, arriveBy: world.Events.Elapsed + 8f);
         });
         actors.At(77.67f, CastBlackHalo);
-        actors.At(87.86f, StartApocalypse);
+        actors.At(ApocalypseAt, StartApocalypse);
         actors.At(147.72f, () =>
         {
             EndBlock();

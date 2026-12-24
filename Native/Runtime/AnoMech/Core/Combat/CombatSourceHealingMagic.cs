@@ -19,7 +19,7 @@ internal static class HealingStatusRules
 
     internal static bool AllowsRoomGrant(byte sourceJob, CombatJobSync sync, ushort status, ushort stacks, float remaining, bool self)
     {
-        if (sync is not (CombatJobSync.Level90Item605V1 or CombatJobSync.Level100Item735V1)) return false;
+        if (!sync.IsLevel80() && !sync.IsLevel90() && sync != CombatJobSync.Level100Item735V1) return false;
         var level = sync == CombatJobSync.Level100Item735V1 ? 100 : 90;
         var job = CombatJobCatalog.Find(sourceJob)?.Key;
         var mantra = CombatMantraRules.Embedded.Rule;

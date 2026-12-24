@@ -86,6 +86,7 @@ public sealed class ScenarioSession
     public SessionMode Mode { get; }
     public float ElapsedSeconds => elapsed;
     internal float? OpeningCountdownDue { get; set; }
+    internal Action? AttackPull { get; set; }
     internal int OpeningSeconds { get; set; } = PullCountdown.Seconds;
     internal bool Interactive { get; set; }
     internal bool ReturnToOpening => Interactive && Paused && !Ended && (wipedAt.HasValue || forceFreeze);
@@ -180,6 +181,15 @@ public sealed class ScenarioSession
         ActiveSeed = seed;
         world.Reseed(seed);
         if (Scenario is Multiplayer.IRoomCombatScenario) world.Raidboss.RoomMode = Mode;
+        // The new run cleared the log. Already drawn opening actors will not
+        // receive another spawn packet when the scenario adopts them.
+        if (Interactive && world.Raidboss.Enabled)
+            foreach (var enemy in world.Children.OfType<SimEnemy>())
+                if (enemy.IsOpeningTarget && enemy.IsActive && !enemy.PacketSpawnPending)
+                {
+                    world.Raidboss.SceneActor(enemy, true);
+                    world.Raidboss.PositionAndModel(enemy, enemy.SpawnConfig.ModelState);
+                }
         world.Failed += OnMechanicFailed;
         Plugin.Log.Info($"Game: {Scenario.Name} seed {seed}");
         world.Party.ActionLevelCap = run.Party.ActionLevelCap;
@@ -190,9 +200,11 @@ public sealed class ScenarioSession
             foreach (var member in world.Party.AllMembers())
                 if (member is SimPartyNpc { PacketSpawnPending: true } pending)
                     pending.EnterCombatOnSpawn = true;
-        if (Mode != SessionMode.Peer)
+        if (Mode != SessionMode.Peer || Scenario is Multiplayer.IRoomCombatScenario)
         {
-            statistics = new(world.Teaching.RunId, zone.Name, phase.Name);
+            if (Mode != SessionMode.Peer) statistics = new(world.Teaching.RunId, zone.Name, phase.Name);
+            var jobs = new int[8];
+            var self = -1;
             for (var i = 0; i < 8; i++)
             {
                 var actor = world.Party.Get(i);
@@ -202,8 +214,12 @@ public sealed class ScenarioSession
                     SimPartyNpc bot => bot.ClassJob,
                     _ => actor?.Proxy?.ClassJob ?? 0
                 };
-                statistics.Seat(i, job, actor is SimPlayer);
+                statistics?.Seat(i, job, actor is SimPlayer);
+                jobs[i] = job;
+                if (actor is SimPlayer) self = i;
             }
+            world.SimEvents.Meter.Act.Start((int)zone.TerritoryId, jobs, self,
+                Scenario is Multiplayer.IRoomCombatScenario ? Mode : SessionMode.Local);
             world.SimEvents.Meter.Pull = statistics;
         }
         instance.ApplyPhase(phase);
@@ -371,6 +387,7 @@ public sealed class ScenarioSession
         Settle();
         world.SimEvents.Meter.Pull = null;
         Ended = true;
+        AttackPull = null;
         world.Party.ActionLevelCap = null;
         world.Party.DancePartnerSeat = -1;
         world.SimEvents.Meter.Finish();

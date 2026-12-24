@@ -6,6 +6,7 @@ using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Combat.Player;
 using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -17,6 +18,8 @@ internal sealed partial class FruPartyCombat
 {
     private readonly (PartyRole Seat, CombatRotationInput Clock)[] alternateInputs =
         Enum.GetValues<PartyRole>().Select(seat => (seat, new CombatRotationInput())).ToArray();
+    private static readonly string[] DisengagedDragoonPriority = [.. CombatJobActionPolicy.Priority("DRG"), "PIERCING_TALON"];
+    private static readonly string[] DragoonSurgePriority = ["LIFE_SURGE", .. CombatJobActionPolicy.Priority("DRG")];
     private float[] partyBurstWindows = [];
     internal Func<uint, double?>? ReadPlayerGcdRemaining { get; set; }
 
@@ -27,11 +30,23 @@ internal sealed partial class FruPartyCombat
     protected override bool AutomaticPartyInput(SimCharacter actor) => !encounter.LocalSeatOnly && actor is SimPartyNpc { AiEnabled: true } npc && npc.ManualActionUntil <= world.Events.Elapsed && !peerCasts.ContainsKey(actor) ||
         actor is SimPlayer && RequestPlayerInput != null && DebugBotControl.Enabled && world.Party.IsBotDriven(actor);
 
-    private SimEnemy? AimJointAttack(SimCharacter actor, IReadOnlyList<SimEnemy> enemies, SimEnemy? preferred, CombatJobActionMetadata row) =>
-        row.CastType is 3 or 4 or 8 or 12 or 13 && enemies.Count == 2 && Natives.Data.Action(row.ActionId) is { } shape
+    private static bool LandsBeforeJointHide(EdenActor target, double elapsed, CombatJobModelAction action) =>
+        FruJointSequence.JointTargetableFor(target, elapsed) is not { } left ||
+        Math.Max(action.CastSeconds, action.Availability.GetProperty("timeTillDamageApplication").GetDouble()) +
+            CombatAutomaticInput.ModelBatchSeconds < left;
+
+    private SimEnemy? AimJointAttack(SimCharacter actor, IReadOnlyList<SimEnemy> enemies, SimEnemy? preferred,
+        CombatJobActionMetadata row, CombatJobModelAction action)
+    {
+        // A last direct hit such as Raiton can still be in flight when the Usurper
+        // hides. Prefer the extra second on the Oracle if the same attack reaches it.
+        if (enemies.Count == 2 && !LandsBeforeJointHide(EdenActor.JointUsurper, world.Events.Elapsed - entered, action))
+            preferred = enemies.FirstOrDefault(e => e.BNpcBaseId == (uint)EdenActor.JointOracle) ?? preferred;
+        return row.CastType is 3 or 4 or 8 or 12 or 13 && enemies.Count == 2 && Natives.Data.Action(row.ActionId) is { } shape
             ? CombatAttackTarget.AimAtBoth(actor, enemies, preferred, row, shape.XAxisModifier,
                 enemy => encounter.CanApplyPartyDamage(world, actor, enemy, row.ActionId, world.DamageContext))
             : CombatAttackTarget.FirstReachable(actor, enemies, row.EffectiveRange, preferred);
+    }
 
     // Mobile casting does not authorize a gap closer to replace a mechanic route.
     internal static bool HoldSummonerDash(SimCharacter actor, string key) =>
@@ -54,6 +69,30 @@ internal sealed partial class FruPartyCombat
 
     internal static bool CrowdsAddle(float untilMs, CombatJobModelAction attack) =>
         untilMs > 0 && !CombatJobActionPolicy.FitsBeforeAssignment(attack, untilMs / 1000d, false);
+
+    private string[]? DragoonPriority(SimCharacter actor, SimEnemy target, CombatJobModelBridge model, float now)
+    {
+        var distance = FruDragoonPlayer.DistanceToHitbox(actor, target);
+        bool returning = actor.MoveDestination is { } destination &&
+            Vector3.Distance(destination, target.Position) <= target.HitboxRadius + actor.HitboxRadius + 3;
+        if (distance > 3)
+        {
+            // Let a short return finish within one animation lock. A longer route
+            // can spend a ranged GCD without replacing the walk or resetting the combo.
+            if (FruDragoonPlayer.ReachableWeaponskill(distance, 75) != 90 ||
+                returning && distance <= 3 + AiManager.RunSpeed * .7f) return null;
+            return DisengagedDragoonPriority;
+        }
+        // The next weaponskill is Heavens' Thrust or Drakesbane on either branch.
+        // Let the shared selector own charges, weave fit and the actual press.
+        if (actor.MoveDestination.HasValue && !returning || actor.IsForcedMoving || model.Resource("LIFE_SURGE") > 0 ||
+            model.Resource("DRG_HEAVENS_COMBO_TRACKER") is not (2 or 4) && model.Resource("DRG_CHAOS_COMBO_TRACKER") != 4)
+            return null;
+        var gcd = CombatJobActionPolicy.GcdRemaining(model);
+        if (actor.PlannedDepartureAt is { } departure && departure <= now + gcd ||
+            !DragoonWindow(target, actor).CanWeave(83, gcd)) return null;
+        return DragoonSurgePriority;
+    }
 
     private void TickAlternateRotation(float now, PartyRole seat, CombatRotationInput clock)
     {
@@ -97,8 +136,7 @@ internal sealed partial class FruPartyCombat
         var enemies = encounter.DamageTargets;
         bool meleeRole = Rotation(seat).IsTank() || Rotation(seat) is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
         bool preferMelee = meleeRole || CombatJobActionPolicy.RequiresMeleeTarget(model);
-        var target = phase == EdenPhase.Ice ? FruIceSequence.LightForSeat(seat, enemies) ??
-            enemies.FirstOrDefault(enemy => enemy.BNpcBaseId == (uint)EdenActor.Veil) :
+        var target = phase == EdenPhase.Ice ? FruIceSequence.AttackTarget(seat, actor, enemies) :
             (preferMelee ? CombatAttackTarget.FirstReachable(actor, enemies, 3, enemies.MaxBy(enemy => enemy.Health)) : null) ??
             CombatAttackTarget.FirstReachable(actor, enemies, meleeRole ? 20 : 25, enemies.MaxBy(enemy => enemy.Health));
         bool bard = actor.Proxy!.ClassJob == 23;
@@ -118,7 +156,7 @@ internal sealed partial class FruPartyCombat
         bool painter = model.JobRotationProfile == CombatJobActionPolicy.Pictomancer100;
         bool healing = model.JobRotationProfile is CombatJobActionPolicy.Astrologian100 or CombatJobActionPolicy.Sage100;
         if (!bard && !painter && !healing && original == null && returnsIn == null) return;
-        if (CombatJobActionPolicy.GcdRecoveredSinceUpdate(model, now - lastModelUpdate.GetValueOrDefault(model, lastUpdate)))
+        if (CombatJobActionPolicy.InputRecoveryDue(model, now - lastModelUpdate.GetValueOrDefault(model, lastUpdate)))
             AdvanceModel(actor, model, now);
         var burst = CombatRaidBurstPlanner.WindowState(partyBurstWindows, now - entered);
         float liveBurstLeft = 0f;
@@ -238,6 +276,17 @@ internal sealed partial class FruPartyCombat
         var nextIntermission = target != null && encounter.DamageTargets.Count == 1 ? encounter.NextIntermission(target) : null;
         float untilAddle = actor is SimPartyNpc && Rotation(seat) == PartyRole.CasterDps && phase is EdenPhase.Oracle or EdenPhase.Both
             ? UntilAssignedAddle(phase, seat, (now - entered) * 1000, CombatInputs(), cursor) : 0;
+        var dragoonPriority = model.JobRotationProfile == CombatJobActionPolicy.Dragoon100 && target != null
+            ? DragoonPriority(actor, target, model, now) : null;
+        // On the P1 pull the first dive already overlaps the opening buffs.
+        // The return after Diamond Dust can put the entire dive sequence ahead of them.
+        bool alignDragoon = phase == EdenPhase.Usurper && model.JobRotationProfile == CombatJobActionPolicy.Dragoon100 &&
+            FruDragoonPlayer.WaitForPartyBurst(burst, nextIntermission);
+        // Life of the Dragon expires before the next boss. Once the rays end,
+        // a stationary dragoon at the exposed Veil can spend the earned dive.
+        bool HoldIceMovement(CombatJobModelAction candidate) => phase == EdenPhase.Ice &&
+            (candidate.ActionId != 16480 || target?.BNpcBaseId != (uint)EdenActor.Veil || HoldDragoonDive("STARDIVER") ||
+             !DragoonWindow(target, actor).CanWeave(16480, CombatJobActionPolicy.GcdRemaining(model)));
         CombatJobModelAction? ChooseAttack(Func<CombatJobModelAction, bool> held) => painter && original == null
             ? CombatJobActionPolicy.PreparePictomancerCanvas(model, candidate => held(candidate) || CastNeedsMovement(candidate))
             : returnsIn is { } remaining
@@ -253,22 +302,23 @@ internal sealed partial class FruPartyCombat
             : CombatJobActionPolicy.Select(model.Snapshot.GetProperty("job").GetString()!, model, original!, id => Metadata(actor, id),
                 candidate => held(candidate) || CastNeedsMovement(candidate) ||
                     CrowdsAddle(untilAddle, candidate) ||
+                    alignDragoon && candidate.ActionId is 85 or 3555 || HoldIceGeirskogul(phase, now - entered, candidate.ActionId) ||
                     saveIre && candidate.ActionId == 34647 || HoldSummonerDash(actor, candidate.Key) ||
                     target != null && CombatNavigationActions.BlocksTargetedGapCloser(candidate.ActionId, meleeRole,
                         actor.Position, actor.HitboxRadius, target.Position, target.HitboxRadius, actor.MoveDestination,
-                        actor.IsForcedMoving || actor.NeedsCastTravel || FruPositioning.MechanicOwnsMovement(actor) || phase == EdenPhase.Ice,
+                        actor.IsForcedMoving || actor.NeedsCastTravel || FruPositioning.MechanicOwnsMovement(actor) || HoldIceMovement(candidate),
                         actor.PlannedDepartureAt, now, holdRangedPosition: true) ||
                     model.JobRotationProfile == CombatJobActionPolicy.Dragoon100 &&
-                    (candidate.ActionId == 90 || candidate.Key == "PIERCING_TALON" ||
-                     candidate.Key is "HIGH_JUMP" or "DRAGONFIRE_DIVE" or "STARDIVER" &&
-                     (actor.IsForcedMoving || actor.NeedsCastTravel ||
-                      CombatNavigationActions.DragoonJumpCrossesDeparture(candidate.Key, actor.PlannedDepartureAt, now))) ||
+                    candidate.Key is "HIGH_JUMP" or "DRAGONFIRE_DIVE" or "STARDIVER" &&
+                    (actor.IsForcedMoving || actor.NeedsCastTravel ||
+                     CombatNavigationActions.DragoonJumpCrossesDeparture(candidate.Key, actor.PlannedDepartureAt, now)) ||
                     model.JobRotationProfile == CombatRedMageActionPolicy.Level100 && candidate.ActionId == 7527 && target != null &&
                     (actor.MoveDestination is { } rdmDest && Vector3.Distance(rdmDest, target.Position) - actor.HitboxRadius - target.HitboxRadius > 2.92f ||
                      actor.PlannedDepartureAt is { } rdmDep && rdmDep - now < 4.4f) ||
                     model.JobRotationProfile is CombatJobActionPolicy.Dragoon100 or CombatJobActionPolicy.Summoner100 &&
                     Metadata(actor, candidate.ActionId) is { CanTargetHostile: true } attack && target != null &&
                     !CombatAttackTarget.InRange(actor, target, attack.EffectiveRange),
+                priorityOverride: dragoonPriority,
                 actionQueryProfile: model.JobRotationProfile == CombatJobActionPolicy.Machinist100 ? CombatJobModelBridge.RangedPriority100 : model.EnrageQueryProfile100, gcdAware: true, moving: actor.IsForcedMoving || !samuraiModel && !mobileCast && actor.NeedsCastTravel, targetLifetime: policyLifetime,
                 secondTargetIn: (encounter as IFruCombatTimeline)?.TimeUntilSecondOriginal, partyBurst: burst, enrageReleaseIn: terminalEnrageIn,
                 hitsTwoOriginals: phase == EdenPhase.Both ? HitsTwoOriginals : null, stationaryCastWindow: stationaryCastWindow);
@@ -287,7 +337,7 @@ internal sealed partial class FruPartyCombat
             };
             var recipient = healingTarget ?? (cardTarget is { } ally && ally.IsAlive() ? ally : null) ?? (placeField ? actor : row?.CanTargetHostile == true ? (original != null ? (SimCharacter?)target : null) : row?.CanTargetSelf == true ? actor : null);
             if (phase == EdenPhase.Both && recipient is SimEnemy primary && row != null && action.DamagePotency > 0 && !action.OverTime.EnumerateArray().Any())
-                recipient = AimJointAttack(actor, enemies, primary, row);
+                recipient = AimJointAttack(actor, enemies, primary, row, action);
             if (row == null || recipient == null) return false;
             if (actor is SimPlayer player)
             {
@@ -315,7 +365,7 @@ internal sealed partial class FruPartyCombat
             return;
         }
         var seatMedicine = actor is SimPlayer ? PlayerGear?.MedicineItem ?? 0 : EquippedMedicine(actor);
-        if (original != null && seatMedicine > 0 &&
+        if (original != null && seatMedicine > 0 && !ReserveMedicineForIce &&
             (bard || model.JobRotationProfile is (CombatJobActionPolicy.Viper100 or CombatJobActionPolicy.Machinist100 or
                 CombatJobActionPolicy.Samurai100 or CombatJobActionPolicy.Summoner100 or CombatJobActionPolicy.Monk100 or
                 CombatJobActionPolicy.Dragoon100 or CombatJobActionPolicy.BlackMage100 or CombatJobActionPolicy.Pictomancer100)) &&

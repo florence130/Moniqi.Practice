@@ -5,6 +5,7 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatPeriodicSettlement
 {
+    public const string Level80 = "cn-2026.10.06-periodic80-v1";
     public const string Level90 = "cn-2026.10.06-periodic90-v1";
     public const string Level100 = "cn-2026.10.06-periodic100-v1";
     public const string DamageRevision = "cn-periodic-damage-reference-v1";
@@ -12,7 +13,7 @@ public static class CombatPeriodicSettlement
 
     public static void ValidateProfile(string id, string numericId, CombatNumericProfile p)
     {
-        if(id != (p.Level==90 ? Level90 : p.Level==100 ? Level100 : ""))
+        if(id != (p.Level==80 ? Level80 : p.Level==90 ? Level90 : p.Level==100 ? Level100 : ""))
             throw new InvalidOperationException("Periodic settlement requires an independent matching level/version contract.");
         CombatHitSettlement.ValidateProfile(numericId,p);
     }

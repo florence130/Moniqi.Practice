@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Fru.P3UltimateRelativity;
 
@@ -38,7 +39,8 @@ public sealed class FruP3UltimateRelativityState
     public int ClockwiseMask { get; }
     public PartyRole ShellCrusherTarget { get; }
 
-    public FruP3UltimateRelativityState(Rng rng, FruP3UltimateRelativityStateOverrides overrides)
+    public FruP3UltimateRelativityState(Rng rng, FruP3UltimateRelativityStateOverrides overrides,
+        DragonsongTargetPlan? targets = null)
     {
         var dps = rng.Shuffle(PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps);
         var supports = rng.Shuffle(PartyRole.MainTank, PartyRole.OffTank, PartyRole.RegenHealer, PartyRole.ShieldHealer);
@@ -59,7 +61,24 @@ public sealed class FruP3UltimateRelativityState
             var valid = Enum.GetValues<PartyRole>().Where(role => CanTakeDarkness(role, w) && !darkness.Take(w).Contains(role)).ToArray();
             darkness[wave] = valid[rng.Next(valid.Length)];
         }
-        ShellCrusherTarget = rng.NextRole();
+        ShellCrusherTarget = targets.One("fru.shell", rng.NextRole());
+        if (targets?.Has("fru.fire") != true) return;
+        foreach (var role in Enum.GetValues<PartyRole>())
+        {
+            var fire = targets.Choice("fru.fire", (int)role);
+            if (fire == "ice") DpsIce = role.IsDps();
+            debuffs[role] = (role.IsDps(), fire) switch
+            {
+                (true, "short") => RelativityDebuff.ShortDps,
+                (true, "medium") => RelativityDebuff.MediumDps,
+                (true, _) => RelativityDebuff.LongDps,
+                (false, "long") => RelativityDebuff.LongSupport,
+                (false, "medium") => RelativityDebuff.MediumSupport,
+                _ => RelativityDebuff.ShortSupport
+            };
+        }
+        for (var wave = 0; wave < darkness.Length; ++wave)
+            darkness[wave] = targets.Roles("fru.darkness", (wave + 1).ToString()).Single();
     }
 
     public RelativityDebuff Debuff(PartyRole role) => debuffs[role];

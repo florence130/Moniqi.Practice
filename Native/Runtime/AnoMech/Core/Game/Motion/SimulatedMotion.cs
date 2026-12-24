@@ -293,7 +293,8 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
         else
         {
             if (gates.MovementLocked) navigator.DropUnforced();
-            navigator.Tick(deltaSeconds, held: gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed, assignmentOnly: AssignToOwner);
+            navigator.Tick(deltaSeconds, held: gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed,
+                assignmentOnly: AssignToOwner, expedience: gates.Expedience);
         }
 
         model.Flush(deltaSeconds);

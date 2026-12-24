@@ -7,6 +7,12 @@ using System.Text.Json;
 
 // Run in separate processes so the two frameworks cannot share loaded assemblies.
 // Inputs are the isolated profiles created by verify-practice-logins.ps1.
+if (args.Length == 3 && args[0] is "patch-blue" or "patch-soil" or "host-blue" or "host-soil")
+{
+    var mode = args[0].Split('-');
+    CheckHost(mode[1], Path.GetFullPath(args[1]), Path.GetFullPath(args[2]), mode[0] == "patch");
+    return;
+}
 if (args.Length is < 2 or > 3 || args[0] is not ("blue" or "soil" or "soil-config") ||
     args.Length == 3 && (args[0] == "blue" || !System.Text.RegularExpressions.Regex.IsMatch(args[2], @"\A[0-9]{2}(-[0-9]{2}){3}\z")))
     throw new ArgumentException("Expected blue, soil or soil-config, the login fixture directory and an optional Soil release.");
@@ -100,14 +106,7 @@ if (!Equals(ReadMember(manifest, "InternalName"), "tataruhelper") ||
     !Equals(ReadMember(manifest, "AssemblyVersion")?.ToString(), Field("version")))
     throw new InvalidDataException("The native plugin manifest reader returned an unexpected version or repository.");
 Console.WriteLine($"{listName} and the installed plugin manifest agree under the host's own readers.");
-var loaderType = framework.GetType("Dalamud.Plugin.Internal.Loader.PluginLoader", true)!;
-var configType = framework.GetType("Dalamud.Plugin.Internal.Loader.LoaderConfig", true)!;
-var localType = framework.GetType("Dalamud.Plugin.Internal.Types.LocalPlugin", true)!;
-const BindingFlags internalStatic = BindingFlags.NonPublic | BindingFlags.Static;
-var configure = localType.GetMethod("SetupLoaderConfig", internalStatic)!.CreateDelegate(typeof(Action<>).MakeGenericType(configType));
-using var loader = (IDisposable)loaderType.GetMethod("CreateFromAssemblyFile")!.Invoke(null, [pluginPath, configure])!;
-var context = (AssemblyLoadContext)loaderType.GetProperty("LoadContext")!.GetValue(loader)!;
-var plugin = (Assembly)loaderType.GetMethod("LoadDefaultAssembly")!.Invoke(loader, null)!;
+using var loader = OpenPlugin(framework, pluginPath, out var plugin, out var context);
 if (plugin.ManifestModule.ModuleVersionId != Guid.Parse(Field("pluginBuildId")))
     throw new InvalidDataException("Loaded the wrong plugin build.");
 var binding = plugin.GetType("AnoMech.Cn.CnBuildBinding", true)!;
@@ -118,12 +117,12 @@ static string FileHash(string path)
 }
 var structsPath = Path.Combine(host, "FFXIVClientStructs.dll");
 var version = framework.GetName().Version;
-var channel = binding.GetMethod("Validate", anyStatic)!.Invoke(null, ["ffxiv_dx11.exe", Field("gameHash"),
-    FileHash(structsPath), FileHash(frameworkPath), version, AssemblyName.GetAssemblyName(structsPath).Version]);
+var channel = binding.GetMethod("ValidateLoaded", anyStatic)!.Invoke(null, ["ffxiv_dx11.exe", Field("gameHash"),
+    FileHash(structsPath), FileHash(frameworkPath), framework, context.LoadFromAssemblyName(AssemblyName.GetAssemblyName(structsPath))]);
 if (!Equals(channel, args[0])) throw new InvalidDataException("The plugin rejected its host channel.");
 binding.GetMethod("ValidatePluginTarget", anyStatic)!.Invoke(null, [channel, version]);
 Console.WriteLine($"Verified plugin binding for {args[0]} {Path.GetFileName(host)}.");
-if (localType.GetMethod("FindPluginImpl", internalStatic)!.Invoke(null, [plugin]) is not Type entry)
+if (framework.GetType("Dalamud.Plugin.Internal.Types.LocalPlugin", true)!.GetMethod("FindPluginImpl", anyStatic)!.Invoke(null, [plugin]) is not Type entry)
     throw new InvalidDataException("The framework did not recognize a plugin entry point.");
 Console.WriteLine($"Discovered {entry.FullName} using the host's LocalPlugin configuration.");
 var required = new[] { "Dalamud", "FFXIVClientStructs", "Lumina", "Lumina.Excel", "Dalamud.Bindings.ImGui",
@@ -133,8 +132,55 @@ foreach (var name in required)
 {
     var reference = references.Single(x => x.Name == name);
     var resolved = context.LoadFromAssemblyName(reference);
-    if (resolved.GetName().Version != reference.Version)
+    if (resolved.GetName().Version != reference.Version && (name is "AnoMech.Relay" or "NAudio.Core" or "NVorbis" ||
+        resolved.GetName().Version != AssemblyName.GetAssemblyName(Path.Combine(host, name + ".dll")).Version))
         throw new InvalidDataException($"{name} expected {reference.Version}, loaded {resolved.GetName().Version}.");
-    Console.WriteLine($"{name} {reference.Version} resolved.");
+    Console.WriteLine($"{name} {resolved.GetName().Version} resolved.");
 }
 Console.WriteLine($"{args[0]} {plugin.ManifestModule.ModuleVersionId} resolved {plugin.GetTypes().Length} plugin types.");
+
+static IDisposable OpenPlugin(Assembly framework, string path, out Assembly plugin, out AssemblyLoadContext context)
+{
+    var loaderType = framework.GetType("Dalamud.Plugin.Internal.Loader.PluginLoader", true)!;
+    var configType = framework.GetType("Dalamud.Plugin.Internal.Loader.LoaderConfig", true)!;
+    var localType = framework.GetType("Dalamud.Plugin.Internal.Types.LocalPlugin", true)!;
+    var configure = localType.GetMethod("SetupLoaderConfig", BindingFlags.NonPublic | BindingFlags.Static)!
+        .CreateDelegate(typeof(Action<>).MakeGenericType(configType));
+    var loader = (IDisposable)loaderType.GetMethod("CreateFromAssemblyFile")!.Invoke(null, [path, configure])!;
+    context = (AssemblyLoadContext)loaderType.GetProperty("LoadContext")!.GetValue(loader)!;
+    plugin = (Assembly)loaderType.GetMethod("LoadDefaultAssembly")!.Invoke(loader, null)!;
+    return loader;
+}
+
+// Exercise the .NET Framework desktop -> .NET 10 plugin handoff even when the
+// test distribution happens to be one of the embedded, already known pairs.
+static void CheckHost(string channel, string host, string path, bool requireReceipt)
+{
+    var dll = Path.Combine(host, "Dalamud.dll");
+    var resolver = new AssemblyDependencyResolver(dll);
+    AssemblyLoadContext.Default.Resolving += (context, name) =>
+        resolver.ResolveAssemblyToPath(name) is { } file ? context.LoadFromAssemblyPath(file) : null;
+    var framework = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
+    using var loader = OpenPlugin(framework, path, out var plugin, out var context);
+    var binding = plugin.GetType("AnoMech.Cn.CnBuildBinding", true)!;
+    var version = framework.GetName().Version;
+    using var contract = JsonDocument.Parse(plugin.GetManifestResourceStream("Moniqi.CnClientBuild.json")!);
+    var game = contract.RootElement.GetProperty("ExecutableSha256").GetString();
+    var structs = context.LoadFromAssemblyName(AssemblyName.GetAssemblyName(Path.Combine(host, "FFXIVClientStructs.dll")));
+    if (requireReceipt)
+    {
+        binding.GetMethod("ValidatePatch", anyStatic)!.Invoke(null,
+            [channel, game, FileHash(structs.Location), FileHash(dll), framework, structs]);
+        binding.GetMethod("ValidatePluginTarget", anyStatic)!.Invoke(null, [channel, version]);
+    }
+    else
+    {
+        var accepted = binding.GetMethod("ValidateLoaded", anyStatic)!.Invoke(null,
+            ["ffxiv_dx11.exe", game, FileHash(structs.Location), FileHash(dll), framework, structs]);
+        if (!Equals(accepted, channel)) throw new InvalidDataException("Host channel mismatch.");
+        binding.GetMethod("CheckReferences", anyStatic)!.Invoke(null, [plugin]);
+    }
+    if (framework.GetType("Dalamud.Plugin.Internal.Types.LocalPlugin", true)!.GetMethod("FindPluginImpl", anyStatic)!
+        .Invoke(null, [plugin]) is not Type) throw new InvalidDataException("Missing plugin entry point.");
+    Console.WriteLine($"Verified {channel} host {version}, structs {structs.GetName().Version}, receipt required={requireReceipt}, plugin {plugin.ManifestModule.ModuleVersionId}, {plugin.GetTypes().Length} types.");
+}

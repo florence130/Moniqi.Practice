@@ -6,6 +6,24 @@ import { Aspect } from "../../../Sources/Combat/External/xivintheshell/src/Game/
 import { actionData } from "./action-data";
 
 export const edenSheltronProfile = "fru-100-holy-sheltron-v1";
+export const divineVeil90Profile = "cn-2026.10.06-divine-veil90-v1";
+const divineVeil90Rule = {
+    Job: "PLD", ActionKey: "DIVINE_VEIL", ActionId: 3540, MinimumLevel: 90, Target: "party-area",
+    DirectPotency: 400, PartyOnly: true, ExplicitOnly: true, RequiredResources: [], Companions: []
+};
+export function validateDivineVeil90(request:any,level:number,numeric:string|undefined) {
+    if(request.divineVeil90Profile==null)return null;
+    if(request.divineVeil90Profile!==divineVeil90Profile||request.job!=="PLD"||level!==90||
+        numeric!=="cn-2026.10.06-numeric90-v1"||request.ownedHealingPayloads!==true||request.ownedParty!==true)
+        throw Error("Divine Veil requires an owned numerical PLD90 party");
+    return divineVeil90Profile;
+}
+export function divineVeilRegistration(session:any,request:any,action:number) {
+    if(session.divineVeil90Profile!==divineVeil90Profile||request.statusId!==1362||action!==3540)return false;
+    const effect=session.healingPayloads?.get(request.payloadInstance);
+    return effect?.origin===request.origin&&effect.rule===divineVeil90Rule&&effect.applied&&!effect.retired&&
+        request.duration<=30.001&&effect.recipients.some((r:any)=>r.target===request.target);
+}
 const edenSheltronRule = {
     Job: "PLD", ActionKey: "HOLY_SHELTRON", ActionId: 25746, MinimumLevel: 100, Target: "self",
     DirectPotency: 0, PartyOnly: true, ExplicitOnly: true, RequiredResources: [], Companions: [],
@@ -13,12 +31,14 @@ const edenSheltronRule = {
 };
 export function healingPayloadCatalog(profile?:string){
     if(profile === edenSheltronProfile) return {...rules, Rules: [...rules.Rules, edenSheltronRule]};
+    if(profile === divineVeil90Profile) return {...rules, Rules: [...rules.Rules, divineVeil90Rule]};
     if(profile==null)return rules;
     if(profile!=="cn-2026.10.06-dsr-war-shake90-v1")throw Error("Unknown explicit healing catalog");
     return {...rules,Rules:[...rules.Rules,dsrShakeHealingRule]};
 }
 export function healingPayloadRule(game:any,key:string,session?:any){
     if (session?.edenSheltronProfile === edenSheltronProfile && key === edenSheltronRule.ActionKey) return edenSheltronRule;
+    if (session?.divineVeil90Profile === divineVeil90Profile && key === divineVeil90Rule.ActionKey) return divineVeil90Rule;
     return dsrShakeRule(session,key)??rules.Rules.find(r=>r.Job===game.job&&r.ActionKey===key&&game.config.level>=r.MinimumLevel);
 }
 function hotRule(game:any,rule:any){const hot=rule?.Hot;return hot&&game.config.level>=hot.MinimumLevel&&(!hot.Trait||game.hasTraitUnlocked(hot.Trait))?hot:null;}

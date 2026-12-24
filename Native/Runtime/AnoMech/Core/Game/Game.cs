@@ -206,8 +206,23 @@ public sealed partial class Game : IDisposable
         World.Reseed(p.Seed!.Value);
         World.SeatParty(p.Party.Roster(player.ClassJob));
         if (!manual) return;
+        World.ClearStagedEnemies();
         instance!.PrepareOpening(p.Scenario.PreparationPhase);
-        World.Waymarks.Prepare(p.Scenario.PreparationPhase, p.SelectedWaymark);
+        try
+        {
+            foreach (var config in p.Scenario.OpeningEnemies(World))
+            {
+                if (instance.EntranceEnemy?.BNpcBaseId == config.BNpcBaseId) continue;
+                if (Mode == SessionMode.Peer) Multiplayer.PeerNatives.StageOpening(World, config);
+                else World.StageEnemy(config);
+            }
+            World.Waymarks.Prepare(p.Scenario.PreparationPhase, p.SelectedWaymark);
+        }
+        catch
+        {
+            World.ClearStagedEnemies();
+            throw;
+        }
         Opening = new(p) { Ready = Mode == SessionMode.Local };
         OpeningPrepared?.Invoke();
     }
@@ -264,7 +279,12 @@ public sealed partial class Game : IDisposable
 
         next.Interactive = Opening?.Parameters.Scenario == p.Scenario;
         if (next.Interactive) next.OpeningSeconds = Opening!.Seconds;
-        if (next.Interactive) ClearOpening();
+        if (next.Interactive)
+        {
+            Opening = null;
+            // A peer now receives the host's original lives through the replay registry.
+            if (Mode == SessionMode.Peer) World.ClearStagedEnemies();
+        }
         else ForgetOpening();
         CancelStagedStart();
         EndRun();
@@ -403,7 +423,7 @@ public sealed partial class Game : IDisposable
             TickOpening(deltaSeconds);
             return;
         }
-        if (Paused)
+        if (Paused || run is { Mode: SessionMode.Local, Scenario.HoldCombatClock: true })
         {
             if (ReturnDue && Mode == SessionMode.Local) ReturnToLocalOpening();
             lock (playerActionGate) playerActions.Clear();

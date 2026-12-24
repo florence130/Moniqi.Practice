@@ -60,6 +60,23 @@ public sealed class PracticeEntryTests
     }
 
     [Test]
+    public void OmegaKeepsBothPublishedRoutesAndNeverInfersOneFromThePhaseNumber()
+    {
+        const string stack = "TopRun.P1.StackChasesFire";
+        const string fire = "TopRun.P1.FireChasesStack";
+        var duty = Duty("top", "TopRun.P1.ProgramLoop", stack, fire, "TopRun.P6.AlphaOmega", "hidden");
+        duty.phases[1].name = "P1 从头 · 分摊追火";
+        duty.phases[2].name = "P1 从头 · 火追分摊";
+        duty.phases[^1].available = false;
+        var available = PracticeEntry.Available(duty);
+        Assert.That(available.Select(p => p.Id), Is.EqualTo(duty.phases.Take(4).Select(p => p.id)));
+        Assert.That(PracticeEntry.Selected(available, stack)?.Label, Is.EqualTo(duty.phases[1].name));
+        Assert.That(PracticeEntry.Selected(available, fire)?.Label, Is.EqualTo(duty.phases[2].name));
+        Assert.That(PracticeEntry.ForStage("top", "P1"), Is.Null);
+        Assert.That(PracticeEntry.WithCustomSeed(duty, fire), Is.EqualTo(fire));
+    }
+
+    [Test]
     public void RepeatedPollingNeverOverwritesPendingEdits()
     {
         var selection = new PracticeEntrySelection();

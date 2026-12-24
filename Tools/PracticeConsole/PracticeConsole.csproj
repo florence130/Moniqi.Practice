@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType>
-    <Version>1.0.4.0</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
-    <PreviousConsoleVersion>1.0.3.2</PreviousConsoleVersion>
-    <ConsolePatchBaseline>1.0.4.0</ConsolePatchBaseline>
+    <Version>1.0.5.0</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
+    <PreviousConsoleVersion>1.0.4.0</PreviousConsoleVersion>
+    <ConsolePatchBaseline>1.0.5.0</ConsolePatchBaseline>
     <Product>塔塔露帮手</Product><AssemblyTitle>塔塔露帮手</AssemblyTitle>
     <Description>塔塔露帮手 · 最终幻想14国服绝境战本地模拟与实战练习控制台</Description>
     <ApplicationIcon>TataruHelper.ico</ApplicationIcon>
@@ -11,6 +11,7 @@
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DefineConstants Condition="'$(DevelopmentBuild)' == 'true'">$(DefineConstants);DEVELOPMENT_BUILD</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.Memory" Version="4.6.3"/><PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2"/><PackageReference Include="System.Buffers" Version="4.6.1"/>
@@ -20,15 +21,28 @@
     <Resource Include="UiIcons/*.png"/>
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Security" />
+    <Reference Include="System.Speech" />
     <Compile Include="../../Native/Runtime/AnoMech/Cn/CnClientRelease.cs" Link="CnClientRelease.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Cn/CnFrameworkPatch.cs" Link="CnFrameworkPatch.cs" />
     <EmbeddedResource Include="ActMeter.html" LogicalName="ActMeter.html"/><EmbeddedResource Include="MoniqiTimeline.js" LogicalName="MoniqiTimeline.js"/>
+    <EmbeddedResource Include="Moniqi-Practice.xml" LogicalName="Moniqi-Practice.xml"/>
+    <EmbeddedResource Include="$(CafeActPlugin)" LogicalName="Moniqi.Practice.Cafe.ACT.dll" Condition="'$(CafeActPlugin)' != ''"/>
+    <EmbeddedResource Include="$(PracticeActPlugin)" LogicalName="Moniqi.Practice.ACT.dll" Condition="'$(PracticeActPlugin)' != ''"/>
     <EmbeddedResource Include="../../Native/Runtime/AnoMech/Cn/cn-client-build.json" LogicalName="Moniqi.CnClientBuild.json" />
     <Reference Include="Microsoft.CSharp"/><Reference Include="System.Web"/><Reference Include="System.Web.Extensions"/><Reference Include="System.Net.Http"/>
+    <Reference Include="Microsoft.VisualBasic"/><Reference Include="System.Numerics"/>
+    <EmbeddedResource Include="Chair/Expressions/NOTICE.txt" LogicalName="Chair.NOTICE.txt"/>
     <Reference Include="System.IO.Compression"/><Reference Include="System.IO.Compression.FileSystem"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" Link="ControlContract.cs"/>
+    <Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs" Link="PracticeAct.cs"/>
+    <Compile Include="../PracticeAct/CombatData.cs" Link="CombatData.cs"/>
+    <Compile Include="../PracticeAct/ActSkins.cs" Link="ActSkins.cs"/>
+    <Compile Include="../PracticeAct/ActWire.cs" Link="ActWire.cs"/>
+    <Compile Include="../../Native/Shared/GameHall/HallContract.cs" Link="GameHall/HallContract.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeFault.cs" Link="PracticeFault.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/RoomIPv6.cs" Link="RoomIPv6.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/DragonsongTargeting.cs" Link="DragonsongTargeting.cs"/>
+    <Compile Include="../../Native/Shared/ControlProtocol/FruTargeting.cs" Link="FruTargeting.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/FormationRecommendation.cs" Link="FormationRecommendation.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeEntry.cs" Link="PracticeEntry.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlClient.cs" Link="ControlClient.cs"/>

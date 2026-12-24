@@ -22,8 +22,10 @@
     <Compile Include="../../Native/Runtime/AnoMech/Control/DutyRegistry.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/LocalPipeSecurity.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeFault.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/DragonsongTargeting.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/FruTargeting.cs" />
     <Compile Include="DragonsongTargetingTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
     <PackageReference Include="NUnit" Version="4.4.0" />

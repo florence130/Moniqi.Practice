@@ -14,6 +14,8 @@ internal sealed record MechanicFailure(string Reason, float Time);
 
 internal sealed record ScenarioRunOptions
 {
+    public float FrameSeconds { get; init; } = ScenarioRun.FrameSeconds;
+
     // Duty factories can own an opening outside the standalone scenario catalog.
     public Func<IScenario>? CreateScenario { get; init; }
 
@@ -72,6 +74,8 @@ internal sealed record ScenarioRun(
     public static ScenarioRun Execute(Type scenarioType, int strat, int seed, ScenarioRunOptions? options = null)
     {
         options ??= new ScenarioRunOptions();
+        if (!float.IsFinite(options.FrameSeconds) || options.FrameSeconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(options.FrameSeconds));
         var fake = FakeGame.Install();
         fake.BattleCharas.PreloadedActors.Add(AnoMech.Scenarios.Dragonsong.DragonsongConstants.BNpcBaseId.DragonKingThordan);
         fake.UserActions.Enabled = options.UserActionsEnabled;
@@ -133,7 +137,7 @@ internal sealed record ScenarioRun(
                 scenario = new PreparedScenario(scenario, beforeScenario);
             game.ZoneIn(scenario.Phase.Zone, SessionMode.Local);
             game.StartScenario(new RunScenarioParams(scenario, new LocalPartyProvider { RoleOverride = role }, strat, 0, seed));
-            fake.Frame(FrameSeconds, game.Tick);
+            fake.Frame(options.FrameSeconds, game.Tick);
             if (game.Status < SessionStatus.Running)
                 failure = "did not start";
 
@@ -148,8 +152,8 @@ internal sealed record ScenarioRun(
                     break;
                 while (nextTakeover < options.Takeovers.Count && game.World.Events.Elapsed >= options.Takeovers[nextTakeover].At)
                     TakeOver(game.World, options.Takeovers[nextTakeover++], log);
-                fake.Frame(FrameSeconds, game.Tick);
-                elapsed += FrameSeconds;
+                fake.Frame(options.FrameSeconds, game.Tick);
+                elapsed += options.FrameSeconds;
                 if (options.Probe is { } probeAction)
                 {
                     probeAction(probe);

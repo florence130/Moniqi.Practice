@@ -8846,6 +8846,23 @@
       "RecastSeconds": 0
     },
     {
+      "Id": 17907,
+      "Name": "暗影波动",
+      "EnglishName": null,
+      "Range": 10,
+      "CastType": 4,
+      "EffectRange": 10,
+      "AttackType": 5,
+      "CanTargetSelf": false,
+      "CanTargetParty": false,
+      "CanTargetAlly": false,
+      "CanTargetHostile": true,
+      "IsPlayerAction": false,
+      "IsPvP": false,
+      "CastSeconds": 0,
+      "RecastSeconds": 0
+    },
+    {
       "Id": 17908,
       "Name": "暗影锋",
       "EnglishName": null,

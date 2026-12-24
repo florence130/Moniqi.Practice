@@ -7,6 +7,19 @@ namespace AnoMech.Core.Combat;
 public static class CombatBard90SongPolicy
 {
     public const string Profile90 = "cn-2026.10.06-dragonsong-brd90-songs-v2";
+
+    internal static CombatJobModelAction? PrepareReturn(CombatJobModelBridge model, double remaining,
+        Func<uint, CombatJobActionMetadata?> metadata)
+    {
+        // A song needs combat, but has no hostile target. Continue the cycle
+        // through an actual disappearance without clipping a still active song.
+        if (!double.IsFinite(remaining) || remaining < .8 || !model.SourceCanAct ||
+            model.Resource("IN_COMBAT") <= 0 || model.Snapshot.GetProperty("level").GetInt32() != 90 ||
+            !model.Snapshot.GetProperty("job").ValueEquals("BRD") ||
+            model.Resource("ARMYS_PAEON") > 0) return null;
+        return CombatBardSongPolicy.SelectDowntimeSong(model, metadata, null);
+    }
+
     public static CombatJobModelAction? Select(string profile, CombatJobModelBridge model,
         CombatActorToken target, Func<uint, CombatJobActionMetadata?> metadata,
         Func<CombatJobModelAction, bool>? held = null)
@@ -14,9 +27,11 @@ public static class CombatBard90SongPolicy
         if (profile != Profile90) throw new InvalidOperationException("Unknown level 90 BRD song policy.");
         var window = model.BossModWindow;
         return CombatBardSongPolicy.Select(CombatBardSongPolicy.Level90, model, target, metadata, held,
-            useGcdWindows: CombatJobModelBridge.SelectedDsrPhase(window?.Phase),
-            spendBeforeDowntime: window is { Phase: "P3" or "P6", DowntimeIn: > .8f and <= 3f },
-            refreshMissingDots: window is { Phase: "P3" or "P6", DowntimeIn: > 15f });
+            useGcdWindows: window?.HasMovementPlan == true || CombatJobModelBridge.SelectedDsrPhase(window?.Phase),
+            spendBeforeDowntime: window is { Phase: "P3" or "P6", DowntimeIn: > .8f and <= 3f } or
+                { HasMovementPlan: true, DowntimeIn: > .8f and <= 3f },
+            refreshMissingDots: window is { Phase: "P3" or "P6", DowntimeIn: > 15f } or
+                { HasMovementPlan: true, DowntimeIn: > 15f });
     }
 }
 
@@ -77,12 +92,40 @@ internal static class CombatBardSongPolicy
             var key = action.ResolvedKey ?? action.Key;
             if (level100 && partyBurst is { } window && key is ("BATTLE_VOICE" or "RAGING_STRIKES" or "RADIANT_FINALE" or "BARRAGE") &&
                 CombatRaidBurstPlanner.ReserveForWindow(window, action.RecastSeconds)) return true;
-            if (level100 && key is ("RADIANT_FINALE" or "RAGING_STRIKES") && !spendBeforeEnrage && !spendBeforeDowntime &&
-                model.Resource("BATTLE_VOICE") == 0 && HoldForBattleVoice(key, model.SecondsToNextCharge("cd_BATTLE_VOICE"))) return true;
+            if (key is ("RADIANT_FINALE" or "RAGING_STRIKES") && !spendBeforeEnrage && !spendBeforeDowntime &&
+                model.Resource("BATTLE_VOICE") == 0)
+            {
+                var voice = model.SecondsToNextCharge("cd_BATTLE_VOICE");
+                if (level90 && key == "RADIANT_FINALE" && voice is > 0 and <= 20 &&
+                    model.BossModWindow is { HasMovementPlan: true, TargetWillChange: true, DowntimeIn: var left } &&
+                    left > voice && model.Resource("ARMYS_PAEON") > 0) return true;
+                // Finale recovers ten seconds earlier than Voice. A continuous
+                // damage window can use both buffs on the same burst again.
+                if ((level100 || level90 && model.BossModWindow is { HasMovementPlan: true } planned &&
+                    planned.DowntimeIn >= voice + 20) && HoldForBattleVoice(key, voice)) return true;
+            }
             // Blast Arrow Ready lasts ten seconds. If the target will disappear before the next
             // weaponskill and stay away past expiry, keep Soul Voice for the returning target.
             if (level100 && key == "APEX_ARROW" && (model.Resource("SOUL_VOICE") < 80 || intermission is { } gap &&
                 gap.TargetableFor < action.RecastSeconds && gap.TargetableFor + gap.HiddenFor >= 10)) return true;
+            if (level90 && key == "APEX_ARROW" && model.BossModWindow is
+                { HasMovementPlan: true, DowntimeIn: > 0 and var remaining, UntargetableDuration: >= 10 } &&
+                remaining < action.RecastSeconds + .65 && model.Resource("SOUL_VOICE") >= 80) return true;
+            if (level90 && key == "APEX_ARROW" &&
+                model.BossModWindow is { HasMovementPlan: true, SecondTargetIn: > 0 and <= 18 and var opens, DowntimeIn: var until } &&
+                until > opens + action.RecastSeconds + 1.1 && model.Resource("SOUL_VOICE") >= 80) return true;
+            // Bloodletter and Rain of Death spend the same charges. Keep
+            // room for a Ballad proc and let the live area check choose the shot.
+            if (level90 && key == "BLOODLETTER" &&
+                model.BossModWindow is { HasMovementPlan: true, SecondTargetIn: > 0 and <= 6 and var second,
+                    DowntimeIn: var horizon } && horizon > second + 2.5)
+            {
+                var pool = state.GetProperty("cooldowns").EnumerateArray()
+                    .FirstOrDefault(c => c.GetProperty("key").ValueEquals("cd_HEARTBREAK_SHOT"));
+                if (pool.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                    pool.GetProperty("stacks").GetInt32() < pool.GetProperty("maxStacks").GetInt32() - 1)
+                    return true;
+            }
             if (key == "PITCH_PERFECT" && holdPitch) return true;
             return HoldSong(active, key);
         }, shortCircuitAdmission: true, actionQueryProfile: level100 ? CombatJobModelBridge.BardPriority100 : CombatJobModelBridge.PriorityQuery90,
@@ -122,7 +165,7 @@ internal static class CombatBardSongPolicy
         };
     }
 
-    private static CombatJobModelAction? SelectDowntimeSong(CombatJobModelBridge model,
+    internal static CombatJobModelAction? SelectDowntimeSong(CombatJobModelBridge model,
         Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool>? held)
     {
         // Songs target the bard and keep their normal recasts during encounter downtime.

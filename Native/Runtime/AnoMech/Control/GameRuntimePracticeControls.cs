@@ -1,8 +1,11 @@
 using System;
+using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Fru.Encounter;
+using AnoMech.Scenarios.Top;
+using AnoMech.Scenarios.Top.P5;
 using Moniqi.Control.Protocol;
 
 namespace AnoMech.Control;
@@ -16,8 +19,20 @@ public sealed partial class GameRuntimeControlAdapter
     internal bool CanEnableLocalAi => combat?.CanEnablePlayerAi == true;
     internal uint MedicineItem => combat?.QuickMedicineItem ?? 0;
     internal double MedicineCooldown => combat?.QuickMedicineCooldown ?? 0;
+    // Registration is fixed for the runtime. Keep the lobby independent of the live phase and bookmark lists.
+    private (string Id, string Name)[]? panelDuties;
+    internal (string Id, string Name)[] PanelDuties => panelDuties ??= duties.Describe()
+        .Where(d => d.available && d.id is "dragonsong" or "fru" or "top" or "tea" or "training")
+        .OrderBy(d => d.id == "training")
+        .Select(d => (d.id, d.id == "dragonsong" ? "龙诗绝境战" : d.name)).ToArray();
     internal DutyInfo? SelectedDuty() => duties.Active?.Describe();
     internal string SelectedPhase => duties.Active?.CurrentPhaseId ?? "";
+    internal bool SelectTopP5Strategy(TopP5Strategy strategy)
+    {
+        if (Busy || duties.Active is not TopControlDuty top || !top.SelectP5Strategy(strategy)) return false;
+        Revision++;
+        return true;
+    }
     internal string EntryPreview(string duty) => entryPreview is { } entry && entry.Duty == duty ? entry.Phase : "";
     internal string? DragonsongEquipmentNotice => game.Zone == DragonsongZone.Instance && !practiceJob.Active &&
         combat is { HasActualDsrCapture: false } ? combat.EntryPreset != null
@@ -35,7 +50,7 @@ public sealed partial class GameRuntimeControlAdapter
         {
             case "pull":
                 var seconds = PullCountdown.Clamp(Plugin.Config.PracticeCountdownSeconds);
-                if (room.InSession)
+                if (room?.InSession == true)
                 {
                     if (!room.BeginCountdown(seconds)) throw new InvalidOperationException("请等待房主和全体队员就位。");
                     done(new(true, ""));
@@ -44,6 +59,11 @@ public sealed partial class GameRuntimeControlAdapter
                 if (NativePetRetirementState.Capture().BlockReason is { } blocked) throw new InvalidOperationException(blocked);
                 if (game.Mode != SessionMode.Local || !game.CanPull || game.Opening is not { } opening)
                     throw new InvalidOperationException("请先选择练习起点，等待场地就绪。");
+                if (opening.Parameters.Scenario is Scenarios.Top.TopRun &&
+                    duties.Active is Scenarios.Top.TopControlDuty { Numerical: true } &&
+                    PrepareTopEquipment(done, () => BeginFromPanel(command, done))) return;
+                if (duties.Active is Scenarios.Tea.TeaControlDuty &&
+                    PrepareTeaEquipment(done, () => BeginFromPanel(command, done))) return;
                 if (opening.Parameters.Scenario is DragonsongRun)
                 {
                     if (combat == null) throw new InvalidOperationException("战斗配置尚未就绪。");
@@ -56,7 +76,12 @@ public sealed partial class GameRuntimeControlAdapter
                 {
                     if (error != null) { done(new(false, error)); return; }
                     if (selectedStart is { } start)
+                    {
                         victoryReturn.Start(game.LastRun, game.Mode, start.Action, start.Duty, start.Phase);
+                        // A wipe or a return to the opening creates a new TOP pull
+                        // without a new full-duty start command.
+                        if (start.Duty is "top" or "tea") selectedStart = null;
+                    }
                     Revision++;
                     done(new(true, ""));
                 }, seconds)) throw new InvalidOperationException("当前不能发起倒计时。");

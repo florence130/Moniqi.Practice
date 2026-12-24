@@ -12,14 +12,14 @@ public sealed partial class CombatJobModelBridge
         double Expires, uint Tick, double? Triggered = null, int Ticks = 0);
     private RekindleWatch? rekindle;
 
-    private void AttachRekindle(CombatActorToken target, CombatResolutionResult receipt, CombatNumericProfile numeric)
+    private void AttachRekindle(CombatActorToken target, CombatResolutionResult receipt, CombatNumericProfile numeric, CombatAiBonus bonus)
     {
         if (!selectedSummoner || receipt.ActionId != 25830 || transport is not ICombatPeriodicTransport effects) return;
         var tick = CombatSourceHealingCalculator.Calculate(200, numeric);
         if (!tick.Supported) throw new InvalidOperationException(tick.Reason);
         ClearRekindle();
         if (effects.AddPeriodicStatus(source, target, 2704, 30))
-            rekindle = new(target, receipt, snapshot.GetProperty("time").GetDouble() + 30, tick.Baseline);
+            rekindle = new(target, receipt, snapshot.GetProperty("time").GetDouble() + 30, bonus.Healing(tick.Baseline));
     }
 
     private void AdvanceRekindle()

@@ -79,6 +79,12 @@ public static class EnemyActionEffects
     public static IEnemyActionEffect DefeatCaster() => new DefeatCasterEffect();
 
     // `effect` applied to the cast's target alone, when the area caught it.
+    public static IEnemyActionEffect OnOnly(SimCharacter bait, params IEnemyActionEffect[] effect)
+        => new FilteredEffect(effect, (_, hits) => hits.Where(t => ReferenceEquals(t, bait)));
+
+    public static IEnemyActionEffect OnAllBut(SimCharacter bait, params IEnemyActionEffect[] effect)
+        => new FilteredEffect(effect, (_, hits) => hits.Where(t => !ReferenceEquals(t, bait)));
+
     public static IEnemyActionEffect OnTarget(params IEnemyActionEffect[] effect)
         => new FilteredEffect(effect, (ctx, hits) => hits.Where(t => ReferenceEquals(t, ctx.Target)));
 
@@ -154,7 +160,8 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
             var spec = hit?.Vulns ?? vulns;
             var cause = DamageCheck.LethalCause(target, spec, hitSeverity, kind, ctx.Party, checkMitigation: number == null);
             if (!target.PracticeProtected && cause != null && number != null && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null &&
-                hitSeverity.Kind != SeverityKind.Lethal && spec.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
+                hitSeverity.Kind != SeverityKind.Lethal && !number.Value.PiercesTankProtection &&
+                spec.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
                 spec.Vulnerabilities.Any(v => target.HasStatus(v.StatusId)) &&
                 (IncomingDamage.HasSelfImmunity(target) || IncomingDamage.HasSelfFloor(target)))
             {
@@ -166,10 +173,12 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
             if (cause == null && number is { } real)
             {
                 var confirmed = ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null;
-                var taken = IncomingDamage.Taken(target, real, kind, ctx.DamageRng, out var beforeDefense, ownedDebuffs ?? ctx.Numbers?.EnemyDebuffs(ctx.Caster),
+                var taken = IncomingDamage.Taken(target, real, kind, ctx.DamageRng, out var beforeDefense, out var beforeMitigation,
+                    ownedDebuffs ?? ctx.Numbers?.EnemyDebuffs(ctx.Caster),
                     (ctx.Numbers?.HpScale(target) ?? 1f) * real.ShareScale(hits.Count), includeShields: !confirmed, numbers: ctx.Numbers, deferHpFloor: ctx.ResolvesProtectionAtImpact);
                 ctx.ShowDamage(target, taken, kind);
-                if (confirmed && !target.PracticeProtected) ctx.TakeConfirmedHealth(ctx.World!, target, taken, kind, beforeDefense);
+                if (confirmed && !target.PracticeProtected) ctx.TakeConfirmedHealth(ctx.World!, target, taken, kind, beforeDefense,
+                    admitTankProtection: !real.PiercesTankProtection, beforeMitigation: beforeMitigation);
                 else ctx.TakeHealth(target, taken, kind);
                 continue;
             }

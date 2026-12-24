@@ -228,11 +228,14 @@ namespace Moniqi.Control.Protocol
         }
 
         private static bool Assign(Group group, Dictionary<string, string[]> pins, Func<int, int> next, DragonsongTargetPlan plan)
+            => Assign(group.Ids.Select(id => ById[id]).ToArray(), group.Templates, pins, next, plan);
+
+        internal static bool Assign(Row[] rows, string[][][] templates, Dictionary<string, string[]> pins,
+            Func<int, int> next, DragonsongTargetPlan plan, int[] slotMasks = null)
         {
-            var rows = group.Ids.Select(id => ById[id]).ToArray();
             var seats = Shuffled(Enumerable.Range(0, 8).Where(rows[0].Allows), next);
             var types = rows[0].Id == "p2.meteor" ? Shuffled(new[] { Support, Damage }, next) : new[] { All };
-            foreach (var template in Shuffled(group.Templates, next))
+            foreach (var template in Shuffled(templates, next))
             foreach (var type in types)
             {
                 var options = new int[8][];
@@ -241,6 +244,7 @@ namespace Moniqi.Control.Protocol
                     {
                         if (template[0][col] == "yes" && (type & (1 << seat)) == 0) return false;
                         if (rows[0].Id == "p1.shape" && (KnightPairs[col] & (1 << seat)) == 0) return false;
+                        if (slotMasks != null && (slotMasks[col] & (1 << seat)) == 0) return false;
                         for (var i = 0; i < rows.Length; i++)
                         {
                             var choice = template[i][col];

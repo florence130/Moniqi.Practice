@@ -201,6 +201,30 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         TestContext.Out.WriteLine($"{job}: full bar leaves {trace.HardcastWindow:F3}s before the GCD; original caster tax and native bar completion still constrain the legal weave.");
     }
 
+    [TestCase("NIN", "SPINNING_EDGE")]
+    [TestCase("DRG", "TRUE_THRUST")]
+    public void OriginalInstantWeaponskillConfirmsInFrameAndKeepsTheModelGcd(string job, string key)
+    {
+        StartP6WeaveSource(job);
+        var flow = new P6WeaveResolver(this, [key], "no-support");
+        combat = new(flow);
+        combat.Update(game.World);
+        var input = flow.Began.Single();
+        Assert.That(input.Plan.SourceOwnedInstantWeaponskill, Is.True);
+        Assert.That(input.Plan.SourceOwnedAbility, Is.False);
+        Assert.That(flow.Completed, Is.EqualTo(1));
+        var release = flow.Released.Single();
+        Assert.That(release.WorldTime, Is.EqualTo(input.WorldTime));
+        Assert.That(release.GcdAfter, Is.GreaterThan(0));
+        Assert.That(release.GcdBefore, Is.EqualTo(release.GcdAfter).Within(.00001));
+        Assert.That(release.AnimationLock, Is.GreaterThan(0));
+        Assert.That(source.Proxy!.IsCasting, Is.False);
+        fake.Frame(.35f, game.Tick);
+        bridge.Advance(.35);
+        Assert.That(flow.Completed, Is.EqualTo(1));
+        Assert.That(flow.Cancelled, Is.Zero);
+    }
+
     [TestCase(false)] [TestCase(true)]
     public void P6OriginalInstantAndSwiftcastSpellsKeepTheirGcdWrapper(bool swiftcast)
     {

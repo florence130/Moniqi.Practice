@@ -21,14 +21,14 @@ namespace AnoMech.Core.SimObjects;
 // HUD mirroring is owned by SimWorld (not SimParty) — see SimWorld.partyHud —
 // so the addon-lifecycle listener has the same lifespan as the plugin and the
 // SimParty.Empty sentinel doesn't accidentally register one at static init.
-public sealed class SimParty : ISimObject
+public sealed partial class SimParty : ISimObject
 {
     public static readonly SimParty Empty = new();
 
     private readonly SimCharacter?[] slots = new SimCharacter?[8];
     // The local character exists at the entrance before the player has a seat.
     private readonly ActorControl signControl = new(() => Natives.BattleCharas.LocalPlayer);
-    private readonly Dictionary<Sign, (IBattleCharaProxy Target, ulong Id)> signs = new();
+    private readonly Dictionary<Sign, (IBattleCharaProxy Target, ulong Id, object? Owner)> signs = new();
 
     public SimParty()
     {
@@ -48,7 +48,7 @@ public sealed class SimParty : ISimObject
 
     public LimitBreakGauge LimitBreak { get; }
 
-    private sealed record PendingLimitBreak(SimPartyNpc User, int Level, System.Numerics.Vector3 Origin,
+    private sealed record PendingLimitBreak(SimCharacter User, int Level, System.Numerics.Vector3 Origin,
         ActionActorSnapshot Source, long GaugeRevision, uint Job);
     private PendingLimitBreak? pendingLimitBreak;
     public bool IsUsingLimitBreak(SimCharacter member) => ReferenceEquals(pendingLimitBreak?.User, member);
@@ -182,12 +182,16 @@ public sealed class SimParty : ISimObject
         handler.TryResolveAndReleaseNow(DamageLimitBreakAction(world, player, aim, action, 0), aim, 0);
     }
 
-    private sealed class DamageLimitBreakHit(uint damage) : IEnemyActionEffect
+    private sealed class DamageLimitBreakHit(Func<SimEnemy, uint> quote) : IEnemyActionEffect
     {
+        internal DamageLimitBreakHit(uint damage) : this(_ => damage) { }
+
         public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
         {
             foreach (var enemy in hits.OfType<SimEnemy>())
             {
+                var damage = quote(enemy);
+                if (damage == 0) { ctx.MarkHit(enemy); continue; }
                 ctx.ShowDamage(enemy, damage, DamageKind.Unique);
                 ctx.TakeHealth(enemy, damage, DamageKind.Unique, requireOriginalRelease: true);
             }
@@ -195,9 +199,11 @@ public sealed class SimParty : ISimObject
     }
 
     private bool ValidLimitBreak(PendingLimitBreak pending) =>
-        pending.Source.IsCurrent && LimitBreak.CastRevision == pending.GaugeRevision && pending.User.ClassJob == pending.Job &&
+        pending.Source.IsCurrent && LimitBreak.CastRevision == pending.GaugeRevision &&
         pending.Source.Proxy.ClassJob == pending.Job &&
-        ReferenceEquals(Get(pending.User.Role), pending.User) && pending.User.AiEnabled && pending.User.IsAlive() &&
+        pending.User is ISimPartyMember seat && ReferenceEquals(Get(seat.Role), pending.User) &&
+        (pending.User is SimPartyNpc npc ? npc.AiEnabled && npc.ClassJob == pending.Job : IsBotDriven(pending.User)) &&
+        pending.User.IsAlive() &&
         !pending.User.ActionsLocked && LimitBreak.FilledBars == pending.Level &&
         System.Numerics.Vector3.DistanceSquared(pending.User.Position, pending.Origin) <= .01f;
 
@@ -285,7 +291,7 @@ public sealed class SimParty : ISimObject
     {
         if (!AllowsActionLevel(action.ActionId)) return;
         if (pendingLimitBreak is { } lb && ReferenceEquals(lb.User, member) &&
-            action.ActionId != LimitBreakHandler.ActionId(lb.User.ClassJob, lb.Level)) CancelLimitBreak();
+            action.ActionId != LimitBreakHandler.ActionId(lb.Job, lb.Level)) CancelLimitBreak();
         if (!AllMembers().Any(m => ReferenceEquals(m, member))) throw new InvalidOperationException("Only a currently seated party member can act.");
         if (!actionHandlers.TryGetValue(member, out var handler))
         {
@@ -443,7 +449,25 @@ public sealed class SimParty : ISimObject
         if (Player != null && target.Proxy is { } proxy) SetMark(sign, proxy, toggle: false);
     }
 
-    private bool SetMark(Sign sign, IBattleCharaProxy target, bool toggle, uint? placedBy = null)
+    internal bool TryMarkUnassigned(Sign sign, SimCharacter member, object owner)
+    {
+        if (Player == null || !member.IsAlive() || member.Proxy is not { } target ||
+            signs.ContainsKey(sign) || signs.Values.Any(mark => mark.Id == target.GameObjectId.Id)) return false;
+        return SetMark(sign, target, false, owner: owner);
+    }
+
+    internal void ClearOwnedMarks(object owner)
+    {
+        foreach (var (sign, mark) in signs)
+            if (ReferenceEquals(mark.Owner, owner)) ClearMark(sign);
+    }
+
+
+    internal bool HasMark(Sign sign, SimCharacter member) =>
+        signs.TryGetValue(sign, out var mark) && mark.Id == member.GameObjectId.Id &&
+        ReferenceEquals(mark.Target, member.Proxy);
+
+    private bool SetMark(Sign sign, IBattleCharaProxy target, bool toggle, uint? placedBy = null, object? owner = null)
     {
         if (!Enum.IsDefined(sign) || !Natives.BattleCharas.LocalPlayer.Exists || !target.Exists ||
             target.EntityId is 0 or 0xE0000000) return false;
@@ -456,7 +480,7 @@ public sealed class SimParty : ISimObject
         foreach (var (other, marked) in signs)
             if (other != sign && marked.Id == id.Id) ClearMark(other, placedBy);
         signControl.Mark(sign, id, placedBy);
-        signs[sign] = (target, id.Id);
+        signs[sign] = (target, id.Id, owner);
         return true;
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Geometry;
 using AnoMech.Core.SimObjects;
 
@@ -187,7 +188,8 @@ internal sealed class Navigator(INavigated walker)
     }
 
     // held: an animation lock roots the walker in place for now; the order resumes after.
-    public void Tick(float deltaSeconds, bool held, float maxWalkSpeed = float.PositiveInfinity, bool assignmentOnly = false)
+    public void Tick(float deltaSeconds, bool held, float maxWalkSpeed = float.PositiveInfinity, bool assignmentOnly = false,
+        bool expedience = false)
     {
         if (held)
         {
@@ -225,7 +227,8 @@ internal sealed class Navigator(INavigated walker)
             }
             return;
         }
-        var walkSpeed = MathF.Min(speed, maxWalkSpeed);
+        var running = expedience && !moveForced && speed == AiManager.RunSpeed;
+        var walkSpeed = MathF.Min(running ? AiManager.SprintSpeed : speed, maxWalkSpeed);
         var step = walkSpeed * deltaSeconds;
 
         // A client-owned position must enter the arrival range; elapsed frame time is not travel.

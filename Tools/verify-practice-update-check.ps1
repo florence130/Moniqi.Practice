@@ -14,6 +14,20 @@ $embedded.updateBaseUrl = ''
 $method = $installerType.GetMethod('CheckAvailable', $instance)
 $checks = New-Object 'Collections.Generic.List[string]'
 function Assert([bool]$condition, [string]$label) { if (!$condition) { throw $label }; $checks.Add($label) }
+if ($embedded.version -eq '1.0.5.0') {
+    $startupTheme = $assembly.GetType('Moniqi.Desktop.ConsoleWindow', $true).GetMethod('StartupTheme', $static)
+    $preferences = [Activator]::CreateInstance($assembly.GetType('Moniqi.Desktop.Preferences', $true))
+    foreach ($index in 0..3) {
+        $preferences.theme = $index
+        Assert ($startupTheme.Invoke($null, @($preferences)) -eq 4) "Pre-upgrade theme $index receives the Christmas default"
+    }
+    $preferences.christmasThemeApplied = $true
+    foreach ($index in -1..5) {
+        $preferences.theme = $index
+        $expected = [Math]::Max(0, [Math]::Min(4, $index))
+        Assert ($startupTheme.Invoke($null, @($preferences)) -eq $expected) "The next launch honors saved theme $index within bounds"
+    }
+}
 $work = (New-Item -ItemType Directory -Path $WorkRoot).FullName
 $bundle = (New-Item -ItemType Directory -Path (Join-Path $work 'PracticeConsole')).FullName
 $feed = (New-Item -ItemType Directory -Path (Join-Path $work 'practice-updates')).FullName
@@ -30,7 +44,8 @@ $feedText = [IO.File]::ReadAllText($sourceEntry)
 $published = $feedText | ConvertFrom-Json
 $parsed = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
 Assert ($parsed.pluginHash -eq $embedded.pluginHash -and $parsed.pluginGameVersion -eq 'any' -and $parsed.revision -eq $embedded.revision) 'The desktop selects the frozen cross-date package'
-Assert ((Get-Content -LiteralPath (Join-Path $releaseDir '首次使用.txt') -Encoding UTF8 -TotalCount 1).Contains(" $($embedded.version) ")) 'The bundled player guide identifies the same desktop patch'
+$displayVersion = $assembly.GetType('Moniqi.Desktop.UpdateInspection').GetMethod('Display', $static).Invoke($null, @($embedded.version))
+Assert ((Get-Content -LiteralPath (Join-Path $releaseDir '首次使用.txt') -Encoding UTF8 -TotalCount 1).Contains(" $displayVersion ")) 'The bundled player guide identifies the same desktop patch'
 $fullBundleTransition = $embedded.version -eq '1.0.3.2' -and $embedded.previousConsoleVersion -eq '1.0.3.1'
 if ($fullBundleTransition) {
     Assert ($null -eq $parsed.previousConsoleVersion -and $null -eq $published.previousConsoleVersion) 'The old updater must redirect to the complete 1.0.3.2 bundle'
@@ -78,7 +93,7 @@ function Offer { $published | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath
 function Inspect([bool]$looks) { $method.Invoke($probe, @($game.psobject.BaseObject, '', $looks)).GetAwaiter().GetResult() }
 $published.revision++; $published.gameHash = (Get-FileHash -LiteralPath $game).Hash; Offer
 $full = Inspect $true
-Assert ($full.Contains('塔塔露帮手插件 '+$embedded.version) -and $full.Contains('卫月 '+$embedded.frameworkVersion)) 'Reports the practice and framework versions'
+Assert ($full.Contains('塔塔露帮手插件 '+$displayVersion) -and $full.Contains('卫月 '+$embedded.frameworkVersion)) 'Reports the practice and framework versions'
 Assert ($full.Contains('练习暂不可用')) 'A diagnostic package identifies the missing client qualification before installation'
 $referenceHash = $published.keepaliveReferenceHash
 $published.keepaliveReferenceHash = $published.gameHash; Offer
@@ -139,7 +154,7 @@ $configState = FileState $config
 $manifestBefore = FileState $manifest
 $installPlugin.Invoke($fromBundle, @('', [Progress[string]]::new())).GetAwaiter().GetResult() | Out-Null
 Assert (((FileState $config) -eq $configState) -and ((FileState $manifest) -eq $manifestBefore) -and !(Inspect $false).Contains('卫月的塔塔露帮手插件仓库')) 'Repeat repair leaves configuration unchanged and clears the pending update'
-$label = '塔塔露帮手插件 ' + $embedded.version
+$label = '塔塔露帮手插件 ' + $displayVersion
 Assert (!(Inspect $false).Contains($label)) 'Feed revision alone keeps the installed plugin current'
 $originalMetadata = $published.files.'tataruhelper.json'
 $published.files.'tataruhelper.json' = 'F' * 64; Offer
@@ -182,27 +197,149 @@ Assert ((Inspect $false) -eq $alias) 'A mismatched feed preserves a usable cross
 [IO.File]::AppendAllText($game, 'No local match')
 Assert ((Inspect $false).Contains('文件与版本')) 'A conflicting exact-date feed is reported when no installed image matches'
 
-# Zero-setup clean-machine checks: single-drive C: cache fallback, launcher config seeding, mirror fallback URLs, and console self-update.
-$resolveCache = $installerType.GetMethod('ResolveCachePath', $static)
-$localDataFixture = [string](Join-Path $work 'LocalAppData\Moniqi\Console')
-$singleDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'C:\', [string[]]@('C:\'), $localDataFixture.psobject.BaseObject)))
-Assert ($singleDriveCache -eq (Join-Path $localDataFixture 'Cache')) 'Single-drive C: PC falls back cleanly to LocalApplicationData cache without crashing'
-$multiDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'C:\', [string[]]@('C:\', 'D:\'), $localDataFixture.psobject.BaseObject)))
-Assert ($multiDriveCache.StartsWith('D:\MoniqiCache\', [StringComparison]::OrdinalIgnoreCase)) 'Multi-drive PC automatically places cache on a non-OS data drive'
-$fDriveCache = $resolveCache.Invoke($null, @([object[]]@('', 'C:\', 'D:\', [string[]]@('C:\', 'D:\', 'F:\'), $localDataFixture.psobject.BaseObject)))
-Assert ($fDriveCache.StartsWith('F:\MoniqiCache\', [StringComparison]::OrdinalIgnoreCase)) 'F: drive remains preferred when available'
-$writableCache = $installerType.GetMethod('SelectWritableCache', $static)
+# Drive selection is pure. This test never accesses the simulated drive letters.
+function Invoke-StorageCheck([string]$methodName, [object[]]$values) {
+    for ($i=0; $i -lt $values.Length; $i++) {
+        if ($null -ne $values[$i]) { $values[$i]=$values[$i].psobject.BaseObject }
+    }
+    $installerType.GetMethod($methodName,$static).Invoke($null,$values)
+}
+$localSample = 'C:\Users\测试 用户\AppData\Local\Moniqi\Console'
+$singleRoot = Invoke-StorageCheck 'ResolveManagedRoot' @('C:\游戏\塔塔露 1.0.5\',$localSample)
+Assert ($singleRoot -eq $localSample -and (Invoke-StorageCheck 'ResolveCachePath' @('', $singleRoot)) -eq "$localSample\Cache") 'C-only installations keep the existing per-user profile and cache'
+foreach ($drive in 'D:', 'G:', 'Z:') {
+    $first = Invoke-StorageCheck 'ResolveManagedRoot' @("$drive\Apps\1.0.4\",$localSample)
+    $second = Invoke-StorageCheck 'ResolveManagedRoot' @("$drive\新版本 1.0.5\控制台",$localSample)
+    Assert ($first -eq $second -and $first.StartsWith("$drive\MoniqiData\") -and (Invoke-StorageCheck 'ResolveCachePath' @('', $first)) -eq "$first\Cache") "Desktop volume $drive wins across extraction folders"
+}
+Assert ((Invoke-StorageCheck 'ResolveManagedRoot' @('C:\App','R:\Profiles\Console')) -like 'C:\MoniqiData\*\Console') 'Redirected user profile does not redirect the client cache to another volume'
+Assert ((Invoke-StorageCheck 'ResolveCachePath' @('Y:\用户缓存', $singleRoot)) -eq 'Y:\用户缓存') 'An explicit absolute cache location wins'
+foreach ($invalidCache in 'tmp','D:relative','\relative') {
+    $rejected=$false
+    try { Invoke-StorageCheck 'ResolveCachePath' @($invalidCache,$singleRoot) | Out-Null } catch { $rejected=$_.Exception.GetBaseException() -is [IO.IOException] }
+    Assert $rejected 'Drive-relative and process-relative cache overrides are refused'
+}
+$localDataFixture = [IO.Directory]::CreateDirectory((Join-Path $work 'LocalAppData\Moniqi\Console')).FullName
 $primaryCache = [IO.Directory]::CreateDirectory((Join-Path $work 'primary-cache')).FullName
-$backupCache = [string](Join-Path $localDataFixture 'Cache')
+$backupCache = Join-Path $localDataFixture 'Cache'
 [IO.File]::WriteAllText((Join-Path $primaryCache 'downloads'), 'Preserve this file')
-Assert ($writableCache.Invoke($null, @($primaryCache, $backupCache.psobject.BaseObject)) -eq $backupCache) 'Unusable downloads directory selects the per-user cache even when temp works'
-Assert ((Test-Path (Join-Path $backupCache 'downloads') -PathType Container) -and (Test-Path (Join-Path $backupCache 'temp') -PathType Container) -and
-    @(Get-ChildItem -LiteralPath $backupCache -Recurse -File -Force).Count -eq 0) 'Cache probes verify temp and downloads and leave no files'
 $denied = $false
-try { $null = $writableCache.Invoke($null, @($primaryCache, $null)) }
-catch { $denied = $_.Exception.GetBaseException() -is [IO.IOException] }
-Assert ($denied -and [IO.File]::ReadAllText((Join-Path $primaryCache 'downloads')) -eq 'Preserve this file') 'An explicit unavailable cache cannot silently redirect downloads or overwrite a file'
-Assert ($writableCache.Invoke($null, @($backupCache.psobject.BaseObject, $primaryCache)) -eq $backupCache) 'A usable preferred cache is retained'
+try { Invoke-StorageCheck 'SelectWritableCache' @($primaryCache) | Out-Null } catch { $denied = $_.Exception.GetBaseException() -is [IO.IOException] }
+Assert ($denied -and !(Test-Path $backupCache) -and [IO.File]::ReadAllText((Join-Path $primaryCache 'downloads')) -eq 'Preserve this file') 'An unusable downloads path cannot silently redirect to another disk or overwrite a file'
+Assert ((Invoke-StorageCheck 'SelectWritableCache' @($backupCache)) -eq $backupCache -and (Test-Path (Join-Path $backupCache 'downloads') -PathType Container) -and (Test-Path (Join-Path $backupCache 'temp') -PathType Container) -and @(Get-ChildItem -LiteralPath $backupCache -Recurse -File -Force).Count -eq 0) 'Write probes verify temp and downloads and leave no files'
+$oldVolume = Join-Path $work 'previous download volume'
+$oldDownloads = Join-Path $oldVolume ('MoniqiCache\' + [Environment]::UserName + '\downloads')
+$oldZip = Join-Path $BuildRoot 'Moniqi-Practice-Windows.zip'
+$digest = (Get-FileHash -LiteralPath $oldZip).Hash
+function Test-PreviousDownload([string]$hash) {
+    Invoke-StorageCheck 'PreviousConsoleDownload' @($hash, $localDataFixture, [string[]]@($oldVolume))
+}
+Assert (!(Test-PreviousDownload $digest) -and !(Test-Path $oldVolume)) 'Fresh extraction cannot resume Orange or create a legacy cache'
+[void][IO.Directory]::CreateDirectory($oldDownloads)
+$oldPackage = Join-Path $oldDownloads ($digest + '.package')
+[IO.File]::WriteAllText($oldPackage, 'interrupted')
+Assert (!(Test-PreviousDownload $digest)) 'A legacy cache filename alone cannot authorize Orange resume'
+Copy-Item -LiteralPath $oldZip -Destination $oldPackage -Force
+Assert ((Test-PreviousDownload $digest) -and (Get-FileHash -LiteralPath $oldPackage).Hash -eq $digest) 'An intact 1.0.4 download survives the change to console-volume storage'
+Assert (!(Test-PreviousDownload ('..\' + $digest))) 'Only an exact SHA-256 package name is accepted for resume'
+Move-Item -LiteralPath $oldPackage -Destination (Join-Path $backupCache 'downloads')
+Assert (Test-PreviousDownload $digest) 'The 1.0.4 per-user cache fallback also authorizes a verified resume'
+$privateSuffix = 'MoniqiData\' + [Environment]::UserName + '\Console'
+$firstVolume = Invoke-StorageCheck 'OpenPrivateRoot' @((Join-Path $work "盘 A\$privateSuffix"))
+$secondVolume = Invoke-StorageCheck 'OpenPrivateRoot' @((Join-Path $work "盘 B\$privateSuffix"))
+Assert ((Get-Acl -LiteralPath (Split-Path -Parent $firstVolume)).AreAccessRulesProtected) 'New practice data is private to the current Windows user, administrators and system'
+$sharedRoot = [IO.Directory]::CreateDirectory((Join-Path $work "shared\$privateSuffix")).FullName
+$denied=$false
+try { Invoke-StorageCheck 'OpenPrivateRoot' @($sharedRoot) | Out-Null } catch { $denied=$true }
+Assert $denied 'A pre-existing shared tree is never adopted as a private account directory'
+$appFixture = [IO.Directory]::CreateDirectory((Join-Path $work 'restricted-volume\塔塔露')).FullName
+$fallbackRoot = Invoke-StorageCheck 'OpenPrivateRootOrFallback' @($sharedRoot, $appFixture)
+Assert ($fallbackRoot.StartsWith($appFixture + '\MoniqiData\') -and (Get-Acl -LiteralPath (Split-Path -Parent $fallbackRoot)).AreAccessRulesProtected) 'A collision at the preferred root selects a private directory beside the executable on the same drive'
+$emptyLocal = [IO.Directory]::CreateDirectory((Join-Path $work '首次使用')).FullName
+Invoke-StorageCheck 'PrepareManagedProfile' @($emptyLocal,$emptyLocal,'PracticeClient',$null)
+Assert ((Test-Path "$emptyLocal\PracticeClient") -and !(Test-Path "$emptyLocal\PracticeClient-Soil")) 'A clean single-volume user starts with only the selected channel'
+$profileName='PracticeClient'
+$oldTree=Join-Path $localDataFixture $profileName
+$firstTree=Join-Path $firstVolume $profileName
+$secondTree=Join-Path $secondVolume $profileName
+$proofName='framework-' + ('A' * 64) + '.dat'
+foreach ($dir in 'pluginConfigs','moniqi-install','patches','moniqi-launcher') { [void][IO.Directory]::CreateDirectory((Join-Path $oldTree $dir)) }
+foreach ($item in 'pluginConfigs\progress.json','launcherConfigV3.json',"moniqi-install\$proofName",'moniqi-install\temporary.bak','patches\discard.bin','old.log','crash.dmp','moniqi-launcher\fixture.dll') { [IO.File]::WriteAllText((Join-Path $oldTree $item),'original') }
+$outside=[IO.Directory]::CreateDirectory((Join-Path $work 'external-directory')).FullName
+[IO.File]::WriteAllText((Join-Path $outside 'do-not-copy.txt'),'preserve')
+$linked=Join-Path $oldTree 'linked-cache'
+$junction=New-Item -ItemType Junction -Path $linked -Target $outside
+try {
+    Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$firstVolume,$profileName,$null)
+    Assert ((Test-Path "$firstTree\pluginConfigs\progress.json") -and (Test-Path "$firstTree\moniqi-install\$proofName") -and (Test-Path "$firstTree\moniqi-launcher\fixture.dll") -and (Test-Path "$oldTree\launcherConfigV3.json")) 'First upgrade preserves settings, installed components and authenticated patch receipts without deleting the source'
+    Assert (!(Test-Path "$firstTree\linked-cache") -and !(Test-Path "$firstTree\patches") -and !(Test-Path "$firstTree\old.log") -and !(Test-Path "$firstTree\crash.dmp") -and !(Test-Path "$firstTree\moniqi-install\temporary.bak") -and !(Test-Path "$firstVolume\PracticeClient-Soil")) 'Migration skips directory links, dumps, patches and transient backups and does not initialize the other channel'
+} finally {
+    $linkInfo=Get-Item -LiteralPath $linked -Force
+    if ($linkInfo.LinkType -eq 'Junction' -and $linkInfo.FullName -eq $linked -and $linkInfo.Target -contains $outside) { [IO.Directory]::Delete($linked,$false) }
+}
+[IO.File]::WriteAllText("$firstTree\pluginConfigs\progress.json",'latest')
+Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$firstVolume,$profileName,$null)
+Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,$profileName,$null)
+Assert ([IO.File]::ReadAllText("$secondTree\pluginConfigs\progress.json") -eq 'latest' -and [IO.File]::ReadAllText("$oldTree\pluginConfigs\progress.json") -eq 'original') 'Second move uses the last active profile and repeat startup never overwrites local edits'
+$blueChannel = [Enum]::Parse($assembly.GetType('Moniqi.Desktop.PracticeChannel'),'Blue')
+foreach ($tree in $firstTree,$secondTree) {
+    Invoke-StorageCheck 'SaveInstalledRelease' @($tree,$embedded)
+    [void][IO.Directory]::CreateDirectory("$tree\runtime")
+    [IO.File]::WriteAllText("$tree\runtime\core.dll",'aaa')
+}
+[IO.File]::WriteAllText("$secondTree\runtime\core.dll",'bbb')
+$lockedCopy=[IO.File]::Open("$firstTree\moniqi-launcher\fixture.dll",'Open','Read','None')
+try {
+    Assert ((Invoke-StorageCheck 'CleanMigratedComponents' @($localDataFixture,$secondVolume,$blueChannel)) -eq 0) 'A locked component and same-length modified data are both retained'
+} finally { $lockedCopy.Dispose() }
+$oldLink=Join-Path $firstTree 'dalamudAssets'
+$junction=New-Item -ItemType Junction -Path $oldLink -Target $outside
+try {
+    [void][IO.Directory]::CreateDirectory("$secondTree\dalamudAssets")
+    Copy-Item -LiteralPath "$outside\do-not-copy.txt" -Destination "$secondTree\dalamudAssets"
+    $released=Invoke-StorageCheck 'CleanMigratedComponents' @($localDataFixture,$secondVolume,$blueChannel)
+    Assert ($released -eq 8 -and !(Test-Path "$firstTree\moniqi-launcher") -and (Test-Path "$secondTree\moniqi-launcher\fixture.dll") -and (Test-Path "$firstTree\runtime\core.dll") -and (Test-Path "$outside\do-not-copy.txt") -and (Test-Path "$firstTree\pluginConfigs\progress.json") -and (Test-Path "$oldTree\moniqi-launcher\fixture.dll")) 'Cleanup removes only byte-identical components from the most recent import, preserving links, settings, older sources and current files'
+    Assert ((Invoke-StorageCheck 'CleanMigratedComponents' @($localDataFixture,$secondVolume,$blueChannel)) -eq 0) 'Repeated cleanup is idempotent'
+} finally {
+    $linkInfo=Get-Item -LiteralPath $oldLink -Force
+    if ($linkInfo.LinkType -eq 'Junction' -and $linkInfo.FullName -eq $oldLink -and $linkInfo.Target -contains $outside) { [IO.Directory]::Delete($oldLink,$false) }
+}
+$soilSource=[IO.Directory]::CreateDirectory((Join-Path $localDataFixture 'PracticeClient-Soil')).FullName
+$lockedSource=Join-Path $soilSource 'locked.json'
+[IO.File]::WriteAllText($lockedSource,'keep')
+$lockedStream=[IO.File]::Open($lockedSource,'Open','ReadWrite','None')
+$denied=$false
+try { Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,'PracticeClient-Soil',$null) } catch { $denied=$true } finally { $lockedStream.Dispose() }
+Assert ($denied -and !(Test-Path "$secondVolume\PracticeClient-Soil") -and !(Test-Path "$localDataFixture\PracticeClient-Soil.location") -and !(Get-ChildItem -LiteralPath $secondVolume -Filter '.profile-*') -and [IO.File]::ReadAllText($lockedSource) -eq 'keep') 'An interrupted copy leaves neither a partial profile nor a committed location'
+Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,'PracticeClient-Soil',$null)
+Assert ((Test-Path "$secondVolume\PracticeClient-Soil\locked.json") -and !(Test-Path "$secondTree\locked.json")) 'Orange retries independently after a locked file is released'
+$rollbacks=[IO.Directory]::CreateDirectory((Join-Path $work 'retention')).FullName
+foreach ($prefix in 'blue-plugin','soil-plugin','blue-runtime') {
+    foreach ($i in 1..4) {
+        $item=Join-Path $rollbacks ($prefix+'-'+$i.ToString('x32')+'.zip')
+        [IO.File]::WriteAllText($item,'fixture'); [IO.File]::SetLastWriteTimeUtc($item,[datetime]::UtcNow.AddDays($i-6))
+    }
+}
+[IO.File]::WriteAllText("$rollbacks\backup-user.zip",'keep')
+Invoke-StorageCheck 'PruneRollback' @($rollbacks,'blue-plugin')
+Assert (@(Get-ChildItem $rollbacks -Filter 'blue-plugin-*').Count -eq 2 -and (Test-Path (Join-Path $rollbacks ('blue-plugin-'+(4).ToString('x32')+'.zip'))) -and @(Get-ChildItem $rollbacks -File).Count -eq 11) 'Keep the newest two rollbacks per component and channel without touching other backups'
+$downloadCache=[IO.Directory]::CreateDirectory((Join-Path $work 'download-retention')).FullName
+foreach ($i in 1..15) {
+    $item=Join-Path $downloadCache ($i.ToString('x64')+'.package')
+    [IO.File]::WriteAllText($item,'fixture'); [IO.File]::SetLastWriteTimeUtc($item,[datetime]::UtcNow.AddDays($i-60))
+}
+$stale=Join-Path $downloadCache (('A'*64)+'.package.'+('b'*32)+'.part')
+$recent=Join-Path $downloadCache (('C'*64)+'.package.'+('d'*32)+'.part')
+foreach ($item in $stale,$recent,"$downloadCache\custom.part") { [IO.File]::WriteAllText($item,'test') }
+[IO.File]::SetLastWriteTimeUtc($stale,[datetime]::UtcNow.AddDays(-3))
+Invoke-StorageCheck 'PruneDownloads' @($downloadCache)
+Assert (!(Test-Path $stale) -and (Test-Path $recent) -and (Test-Path "$downloadCache\custom.part") -and @(Get-ChildItem $downloadCache -Filter '*.package').Count -eq 12) 'Only old owned downloads and abandoned partial files are pruned'
+$staleStage=[IO.Directory]::CreateDirectory((Join-Path $work ('stage-'+('a'*32)))).FullName
+$recentStage=[IO.Directory]::CreateDirectory((Join-Path $work ('stage-'+('b'*32)))).FullName
+$otherStage=[IO.Directory]::CreateDirectory((Join-Path $work ('backup-'+('c'*32)))).FullName
+foreach ($dir in $staleStage, $otherStage) { [IO.Directory]::SetLastWriteTimeUtc($dir,[datetime]::UtcNow.AddDays(-3)) }
+Invoke-StorageCheck 'PruneStaging' @($work,'stage-')
+Assert (!(Test-Path $staleStage) -and (Test-Path $recentStage) -and (Test-Path $otherStage)) 'Only expired staging directories are removed and recovery copies are retained'
 
 $ensureLauncherCfg = $installerType.GetMethod('EnsureLauncherConfig', $static)
 $cfgProfile = [string](Join-Path $work 'launcher-cfg-profile')
@@ -215,6 +352,19 @@ New-Item -ItemType Directory -Path $cfgProfile -Force | Out-Null
 $ensureLauncherCfg.Invoke($null, @($cfgProfile.psobject.BaseObject, $fakeGameExe.psobject.BaseObject)) | Out-Null
 $seededCfg = Get-Content -Raw -LiteralPath (Join-Path $cfgProfile 'launcherConfigV3.json') -Encoding UTF8 | ConvertFrom-Json
 Assert ($seededCfg.GamePath -eq $fakeGameRoot -and $seededCfg.InGameAddonEnabled -eq $true -and $seededCfg.InGameAddonLoadMethod -eq 'EntryPoint' -and $seededCfg.LauncherLanguage -eq 'SimplifiedChinese' -and $seededCfg.SelectedServer -eq 2) 'Launcher config auto-seeds GamePath and Dalamud EntryPoint while preserving user preferences'
+foreach ($name in 'PracticeClient','PracticeClient-Soil') {
+    $here=Join-Path $secondVolume $name
+    $oldPatch=Join-Path $firstVolume "$name\patches"
+    Assert ((Invoke-StorageCheck 'NeedsManagedPatchPath' @($here,$oldPatch,$name)) -and !(Invoke-StorageCheck 'NeedsManagedPatchPath' @($here,'R:\自定义补丁',$name))) "$name moves a managed patch path and preserves an explicit override"
+}
+$nativeSoil=[IO.Directory]::CreateDirectory((Join-Path $work 'official-XIVLauncherCN')).FullName
+[IO.File]::WriteAllText("$nativeSoil\launcherConfigV3.json",'{}')
+Assert ((Invoke-StorageCheck 'SelectSoilProfile' @($nativeSoil,$soilSource)) -eq $soilSource) 'A Blue V3 profile does not become the Orange login profile'
+[IO.File]::WriteAllText("$nativeSoil\launcherConfig.json",'{"SchemaVersion":4,"Game":{"PatchPath":"R:\\OtherPatches"},"Dalamud":{"Enabled":true},"Existing":123}')
+Assert ((Invoke-StorageCheck 'SelectSoilProfile' @($nativeSoil,$soilSource)) -eq $nativeSoil) 'Schema 4 Orange installations retain their existing profile'
+Invoke-StorageCheck 'EnsureSoilConfig' @($nativeSoil,$fakeGameExe)
+$soilSettings=Get-Content "$nativeSoil\launcherConfig.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+Assert ($soilSettings.Game.PatchPath -eq 'R:\OtherPatches' -and $soilSettings.Existing -eq 123) 'Official Orange login keeps a custom patch directory and unrelated preferences'
 
 $candidateUrlsMethod = $installerType.GetMethod('CandidateDownloadUrls', $static)
 $ghCandidates = @($candidateUrlsMethod.Invoke($null, @(,[string[]]@(
@@ -513,12 +663,12 @@ $published.pluginHash = $future.pluginHash
 Offer
 $inspectUpdates = $installerType.GetMethod('InspectUpdates', $instance)
 $conflict = $false
-try { $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None)).GetAwaiter().GetResult() | Out-Null }
+try { $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None, '')).GetAwaiter().GetResult() | Out-Null }
 catch { $conflict = $_.Exception.GetBaseException().Message.Contains('同一发布编号') }
 Assert $conflict 'The background check refuses a different plugin ZIP under an installed revision'
 $published.revision++
 Offer
-$scan = $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+$scan = $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None, '')).GetAwaiter().GetResult()
 $expected = Get-InspectionField $scan 'Offer'
 Assert ($expected.version -eq $future.version -and (Get-InspectionField $scan 'Plugin')) 'Background inspection resolves a newer compatible feed without installing it'
 $beforeReceipt = FileState $record
@@ -547,7 +697,7 @@ Assert ($latestLink -ceq 'https://github.com/florence130/Moniqi.Practice/release
 foreach ($predecessor in '9.0.1.0',$null) {
     $published.previousConsoleVersion = $predecessor
     Offer
-    $scan = $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+    $scan = $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, [Threading.CancellationToken]::None, '')).GetAwaiter().GetResult()
     $manual = Get-InspectionField $scan 'ManualDownload'
     Assert ($manual.version -eq $future.version -and !(Get-InspectionField $scan 'Offer') -and
         !(Get-InspectionField $scan 'NeedsSetup') -and (Get-InspectionField $scan 'Status').Contains('下载最新版')) 'A skipped or unspecified predecessor offers a full download only'
@@ -578,7 +728,7 @@ Offer
 $cancel = [Threading.CancellationTokenSource]::new()
 $cancel.Cancel()
 $cancelled = $false
-try { $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, $cancel.Token)).GetAwaiter().GetResult() | Out-Null }
+try { $inspectUpdates.Invoke($probe, @($game.psobject.BaseObject, '', $false, $cancel.Token, '')).GetAwaiter().GetResult() | Out-Null }
 catch { $cancelled = $_.Exception.GetBaseException() -is [OperationCanceledException] }
 finally { $cancel.Dispose() }
 Assert $cancelled 'Changing source or closing the console cancels a pending version check'

@@ -25,11 +25,13 @@ namespace Moniqi.Desktop
         private string error;
         private bool supported = true;
         private bool visited;
-        internal string Opening { get; set; }
+        private string opening;
+        internal bool IsFru { get; private set; }
+        private IReadOnlyList<DragonsongTargeting.Row> Rows => IsFru ? FruTargeting.Rows : DragonsongTargeting.Rows;
         internal event Action<DragonsongTarget[]> Changed;
         private string Phase => (Stage.SelectedItem as Item)?.Id;
         private string MechanicId => (Mechanic.SelectedItem as Item)?.Id;
-        private DragonsongTargeting.Row Current => DragonsongTargeting.Rows.FirstOrDefault(row => row.Id == MechanicId);
+        private DragonsongTargeting.Row Current => Rows.FirstOrDefault(row => row.Id == MechanicId);
 
         public DragonsongTargetEditor()
         {
@@ -54,6 +56,20 @@ namespace Moniqi.Desktop
             RefreshEditor();
         }
 
+        internal void Bind(bool fru, DragonsongTarget[] values, string stage, bool available)
+        {
+            var changed = IsFru != fru;
+            IsFru = fru;
+            if (changed || opening != stage)
+            {
+                opening = stage;
+                visited = false;
+            }
+            if (changed) LoadPins(values);
+            SetSupported(available);
+            if (Panel.IsExpanded && !visited) SelectOpening();
+        }
+
         internal void SetSupported(bool value)
         {
             if (supported == value) return;
@@ -73,16 +89,20 @@ namespace Moniqi.Desktop
                 Status.BringIntoView();
                 return false;
             }
-            command.dragonsongTargets = pins.Select(p => p.Copy()).ToArray();
+            var copy = pins.Select(p => p.Copy()).ToArray();
+            if (IsFru) command.fruTargets = copy;
+            else command.dragonsongTargets = copy;
             return true;
         }
 
-        private void PanelExpanded(object sender, RoutedEventArgs e)
+        private void PanelExpanded(object sender, RoutedEventArgs e) => SelectOpening();
+
+        private void SelectOpening()
         {
             if (visited) return;
             visited = true;
-            var opening = Stage.Items.OfType<Item>().FirstOrDefault(s => s.Id == Opening);
-            if (opening != null) Stage.SelectedItem = opening;
+            var item = Stage.Items.OfType<Item>().FirstOrDefault(s => s.Id == opening);
+            if (item != null) Stage.SelectedItem = item;
         }
 
         private void StageChanged(object sender, SelectionChangedEventArgs e)
@@ -106,7 +126,7 @@ namespace Moniqi.Desktop
 
         private void ClearClicked(object sender, RoutedEventArgs e)
         {
-            var remove = new HashSet<string>(DragonsongTargeting.Rows.Where(row =>
+            var remove = new HashSet<string>(Rows.Where(row =>
                 sender == ClearRow ? row.Id == MechanicId : row.Phase == Phase).Select(row => row.Id));
             Apply(pins.Where(p => sender != ClearAll && p != null && !remove.Contains(p.mechanic)));
         }
@@ -129,7 +149,7 @@ namespace Moniqi.Desktop
             rendering = true;
             try
             {
-                var rows = DragonsongTargeting.Rows;
+                var rows = Rows;
                 var id = MechanicId;
                 bool Pinned(string key) => pins.Any(p => p?.mechanic == key);
                 Select(Stage, rows.GroupBy(row => row.Phase).Select(group =>
@@ -156,7 +176,8 @@ namespace Moniqi.Desktop
                 ClearRow.IsEnabled = Pinned(current.Id);
                 ClearStage.IsEnabled = stageRows.Any(row => Pinned(row.Id));
                 ClearAll.IsEnabled = pins.Length > 0;
-                DragonsongTargeting.TryCreate(pins, out _, out error);
+                if (IsFru) FruTargeting.TryCreate(pins, out _, out error);
+                else DragonsongTargeting.TryCreate(pins, out _, out error);
                 UpdateStatus();
             }
             finally { rendering = false; }
@@ -167,7 +188,7 @@ namespace Moniqi.Desktop
             var count = pins.Count(p => p?.mechanic == MechanicId);
             var summary = pins.Length == 0 ? "全部随机" : $"已指定 {pins.Length} 个席位选项";
             var warning = error ?? (!supported && pins.Length > 0 ? "当前插件不支持指定点名，请更新并重载，或恢复全部随机。" : null);
-            Panel.Header = "龙诗点名设置 · " + (warning == null ? summary : "请检查设置");
+            Panel.Header = (IsFru ? "伊甸" : "龙诗") + "点名设置 · " + (warning == null ? summary : "请检查设置");
             Status.Text = warning ?? (count == 0 ? "当前机制未指定" : $"当前机制已指定 {count} 人") + "  ·  " + summary;
             if (warning == null) Status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             else Status.Foreground = System.Windows.Media.Brushes.OrangeRed;

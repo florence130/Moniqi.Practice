@@ -36,7 +36,10 @@ public sealed partial class ClientCombatRuntime
         Dsr90.FoodBonuses.Count: 0, Dsr90.MedicineBonuses.Count: 0, EquipmentIdentity.Length: 64 };
     internal bool IsDsrAttributeWorld => game.Zone==AnoMech.Scenarios.Dsr.DsrZone.Instance||game.Zone==AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance||game.Zone==AnoMech.Scenarios.Training.TrainingZone.Instance;
     private bool ActualDsrRun => IsDsrAttributeWorld&&PracticeJobOverride.Current?.OwnsActualDsr==true&&game.ActiveScenario!=null;
-    public static byte NumericalTrainingLevel => PracticeJobOverride.Current?.ConfirmedProfile is { Level: 90 } ? (byte)90 : (byte)100;
+    public static byte NumericalTrainingLevel => PracticeJobOverride.Current?.ConfirmedProfile?.Level switch
+    {
+        80 => 80, 90 => 90, _ => 100
+    };
 
     private bool SelectedTrainingRun => game.Mode == Core.Game.SessionMode.Local &&
         game.Zone == Scenarios.Training.TrainingZone.Instance && game.ActiveScenario is Scenarios.Training.TrainingScenario { UsesSelectedProfile: true };

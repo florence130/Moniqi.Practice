@@ -85,6 +85,29 @@ public sealed class FruP2MirrorRouteTests
         .Single(i => Vector3.Distance(position, FruMirrorLayout.Position(i)) < .05f);
 
     [Test]
+    public void PracticeFeedReportsMirrorsAndTeleportsInArenaCoordinates()
+    {
+        var log = game.World.Raidboss;
+        log.Request();
+        var scenario = new MirrorPull();
+        game.StartScenario(new(scenario, FruRecordedParty.Create(), null, 0, 1073));
+        Until(4);
+        log.Request();
+        var initial = log.Read("test", 1238)!;
+        Assert.That(initial.scene, Is.EqualTo(1));
+        var appearances = initial.lines.Select(s => s.Split('|')).Where(f => f[0] == "M0" &&
+            f[2] is "00020001" or "02000100" && Convert.ToInt32(f[3], 16) is >= 1 and <= 8).ToArray();
+        Assert.That(appearances.Select(f => f[2]), Is.EquivalentTo(new[] { "00020001", "02000100", "02000100" }));
+        Assert.That(appearances.Select(f => Convert.ToInt32(f[3], 16)), Is.EquivalentTo(MirrorEffects().Select(m => m.Slot)));
+        var boss = scenario.Boss;
+        Assert.That(initial.lines.Count(line => line.StartsWith("M1|") && line.Contains($"|{boss.EntityId:X8}|{boss.BNpcBaseId:X}|")), Is.EqualTo(1));
+        boss.SetPosition(new Vector3(3, 1, -7));
+        var moved = log.Read("test", 1238)!;
+        Assert.That(moved.lines[^1], Does.StartWith("M3|").And.Contain($"|{boss.EntityId:X8}|{boss.BNpcBaseId:X}|103.0000|93.0000|1.0000|"));
+        Assert.That(moved.last, Is.EqualTo(initial.last + 1));
+    }
+
+    [Test]
     public void AbortingBeforeTheKicksClearsEachMirrorOnceWithItsOwnExit()
     {
         var scenario = new MirrorPull();

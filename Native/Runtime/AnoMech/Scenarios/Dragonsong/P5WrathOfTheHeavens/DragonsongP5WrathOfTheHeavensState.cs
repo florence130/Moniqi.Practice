@@ -73,10 +73,11 @@ public sealed class DragonsongP5WrathOfTheHeavensState
         // Moeshen P5A/B. A green bait may carry Thunderstruck. Neither fire
         // chase selects a lightning player. The green bait joins the Altar pool.
         GreenTarget = overrides.GreenTarget ?? idle.First(r => r != overrides.LiquidTarget);
-        LiquidTarget = overrides.LiquidTarget ?? idle.First(r => r != GreenTarget && !Thunderstruck.Contains(r));
+        LiquidTarget = overrides.LiquidTarget is { } liquid && !Thunderstruck.Contains(liquid)
+            ? liquid : idle.First(r => r != GreenTarget && !Thunderstruck.Contains(r));
         var altar = new[] { LeapTarget, SpiralTargets[0], SpiralTargets[1], GreenTarget }
             .Where(r => !Thunderstruck.Contains(r)).ToArray();
-        AltarTarget = overrides.AltarTarget ?? rng.NextObj(altar);
+        AltarTarget = overrides.AltarTarget is { } fire && !Thunderstruck.Contains(fire) ? fire : rng.NextObj(altar);
         if (targets?.Has("p5.wrath") == true)
         {
             LeapTarget = targets.One("p5.wrath", "leap");

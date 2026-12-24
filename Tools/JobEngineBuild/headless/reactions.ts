@@ -2,10 +2,41 @@ import { getAllSkills } from "../../../Sources/Combat/External/xivintheshell/src
 import { Potency } from "../../../Sources/Combat/External/xivintheshell/src/Game/Potency";
 import { Aspect } from "../../../Sources/Combat/External/xivintheshell/src/Game/Common";
 import { controller } from "./controller";
-import { Event } from "../../../Sources/Combat/External/xivintheshell/src/Game/Resources";
+import { Event, OverTimeBuff } from "../../../Sources/Combat/External/xivintheshell/src/Game/Resources";
 import { skillNode } from "../../../Sources/Combat/External/xivintheshell/src/Controller/Record";
 import { tagGroundHealing } from "./ground-effects";
 import { captureGrants } from "./native-grants";
+import { captureReceivedHealing } from "./received-healing";
+
+const foresight = "TENGENTSUS_FORESIGHT";
+
+export function samuraiRecoveryGroups(session:any, game:any) {
+    return session.ownedSamurai90 && game.job === "SAM"
+        ? [{isHealing:true, groupedEffects:[{effectName:foresight, appliedBy:["TENGENTSU"]}]}] : [];
+}
+
+export function initializeSamuraiRecovery(session:any) {
+    if (session.ownedSamurai90) session.game.resources.set(new OverTimeBuff(foresight, 1, 0));
+}
+
+// The pinned SAM reaction already grants the nine-second status and Kenki.
+// Bind its missing regeneration to that same status and the normal party HoT ticks.
+function foresightHealing(session:any, node:any) {
+    const game = session.game;
+    const buff = game.resources.get(foresight);
+    if (!buff.available(1)) return;
+    const action:any = getAllSkills("SAM").get("TENGENTSU");
+    node.setHealTargetCount(1);
+    game.addHoTPotencies({node, skillName:"TENGENTSU", effectName:foresight, speedStat:"sks",
+        tickPotency:200, modifiers:action.jobHealingPotencyModifiers(game)}, 9);
+    for (const potency of node.getHotPotencies(foresight)) {
+        potency.nativeOrigin = node.nativeSequence;
+        potency.nativeReceivedOwnerOnly = true;
+        captureReceivedHealing(session, potency);
+    }
+    buff.node = node;
+    buff.tickCount = 0;
+}
 
 export function confirmedDamage(session:any,request:any) {
     const game=session.game;
@@ -33,6 +64,7 @@ export function confirmedDamage(session:any,request:any) {
         const originSeq=session.nativeGrants?.get(sourceKey+":self")?.sequence??request.sequence;
         const node:any=skillNode(sourceKey);node.nativeSequence=originSeq;
         captureGrants(session,game,node,()=>trigger.onConfirm(game,node));
+        if (session.ownedSamurai90 && sourceKey === "TENGENTSU") foresightHealing(session, node);
         result.triggered=true;
         return result;
     }

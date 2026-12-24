@@ -13,9 +13,15 @@ namespace Moniqi.Control.Protocol
         private static readonly FormationRecommendation Dragonsong = new FormationRecommendation(
             4,
             21, 19, 24, 28, 22, 34, 23, 25);
+        private static readonly FormationRecommendation Omega = new FormationRecommendation(
+            -1,
+            21, 19, 24, 28, 22, 34, 23, 25);
+        private static readonly FormationRecommendation Alexander = new FormationRecommendation(
+            -1,
+            21, 19, 24, 28, 22, 34, 23, 25);
 
         internal static FormationRecommendation? ForDuty(string duty) =>
-            duty == "fru" ? Eden : duty == "dragonsong" ? Dragonsong : null;
+            duty == "fru" ? Eden : duty == "dragonsong" ? Dragonsong : duty == "top" ? Omega : duty == "tea" ? Alexander : null;
 
         internal string Label => "推荐";
         private readonly int playerSeat;
@@ -28,7 +34,8 @@ namespace Moniqi.Control.Protocol
         }
 
         internal string Describe(Func<int, string> jobName) => string.Join(" / ", jobs.Select(jobName)) +
-            "\n实测主控为" + jobName(jobs[playerSeat]) + "（D" + (playerSeat - 3) + "）。";
+            (playerSeat < 0 ? "\n" + (this == Alexander ? "绝亚" : "绝欧") + "练习参考阵容，保留当前主控职业和席位。" :
+                "\n实测主控为" + jobName(jobs[playerSeat]) + "（D" + (playerSeat - 3) + "）。");
 
         internal bool TryFill(PracticePartySeat[] seats, out int[] result, out bool exact)
         {
@@ -59,7 +66,7 @@ namespace Moniqi.Control.Protocol
                 used.Add(job);
                 result[i] = job;
             }
-            exact = seats[playerSeat].player && jobs.SequenceEqual(result);
+            exact = (playerSeat < 0 || seats[playerSeat].player) && jobs.SequenceEqual(result);
             return true;
         }
     }

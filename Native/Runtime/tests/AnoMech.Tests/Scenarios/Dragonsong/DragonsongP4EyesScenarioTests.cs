@@ -10,6 +10,43 @@ namespace AnoMech.Tests;
 
 public class DragonsongP4EyesScenarioTests
 {
+    [Test]
+    public void TheSameOrbsGrowOnTheirOwnClocksBeforeTheSoaks()
+    {
+        FakeBattleChara? yellow = null, blue = null;
+        var samples = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP4EyesScenario), 0, 2026, new()
+        {
+            StopAt = 30f,
+            Probe = p =>
+            {
+                if (p.Crossed(20))
+                {
+                    FakeBattleChara Orb(uint id) => (FakeBattleChara)p.World.Children.OfType<SimEnemy>()
+                        .First(e => e.IsActive && e.BNpcBaseId == id).Proxy!;
+                    yellow = Orb(BNpcBaseId.GildedPrice);
+                    blue = Orb(BNpcBaseId.AzurePrice);
+                    Assert.That(yellow.ModelScale, Is.EqualTo(.5f));
+                    Assert.That(blue.ModelScale, Is.EqualTo(.5f));
+                    samples++;
+                }
+                if (p.Crossed(24.5f))
+                {
+                    Assert.That(yellow!.ModelScale, Is.EqualTo(1.5f));
+                    Assert.That(blue!.ModelScale, Is.EqualTo(.5f));
+                    samples++;
+                }
+                if (p.Crossed(28))
+                {
+                    Assert.That(blue!.ModelScale, Is.EqualTo(1.5f));
+                    samples++;
+                }
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(samples, Is.EqualTo(3));
+    }
+
     // The DPS start red, so nobody swaps before the yellow orbs; the first two dives take the main
     // tank and the off tank, the second the main tank again (if still red) and the regen healer.
     private static void Fixed(DragonsongP4EyesStateOverrides o)

@@ -63,7 +63,7 @@ public sealed class CombatRelicEquipmentTests
                     raw.MateriaGrades[i] = (byte)(i == 2 ? choices[i].MateriaSmallValueIndex : choices[i].MateriaBigValueIndex);
                 }
             }
-            foreach (var cap in new[] { 605, 735 })
+            foreach (var cap in new[] { 605, 635, 735 })
             {
                 var observed = Capture(raw, job, (uint)cap);
                 var stats = new Dictionary<int, int> { [1] = 400, [2] = 400, [3] = 400, [4] = 400, [5] = 400, [45] = 400, [46] = 400 };
@@ -105,7 +105,7 @@ public sealed class CombatRelicEquipmentTests
     [Test]
     public void FullReaperLoadoutMatchesThePanelAndCarriesTheThirdStatIntoPractice()
     {
-        // Ten NQ non-weapon pieces for Reaper and the reported i665 weapon.
+        // The ten NQ non-weapon pieces for job 39 in equipment-90-i635-v1.json, with the reported i665 weapon.
         uint[] ids = [40950, 0, 43128, 43129, 43130, 43131, 43132, 43159, 43164, 43169, 43174, 43097];
         var equipment = new List<EquipmentSyncItem>();
         for (var i = 0; i < ids.Length; i++)
@@ -180,6 +180,7 @@ public sealed class CombatRelicEquipmentTests
     }
 
     [TestCase(605, 269, 120)]
+    [TestCase(635, 287, 126)]
     public void Reaper40950KeepsChosenAttributesAcrossLevelSync(int cap, int major, int damage)
     {
         var raw = Weapon(40950, (1403, 8), (1404, 8), (1405, 2));
@@ -194,7 +195,7 @@ public sealed class CombatRelicEquipmentTests
         var row = data.GetExcelSheet<Item>()!.GetRow(raw.ItemId);
         var request = baseline with
         {
-            Profile = CombatAttributeProfile.Dsr90,
+            Profile = cap == 605 ? CombatAttributeProfile.Dsr90 : CombatAttributeProfile.Level90Item635,
             Equipment = baseline.Equipment.Select(i => i.Slot == "mainHand" ? slot.Item : i).ToArray(),
             Weapon = new(raw.ItemId, (int)slot.ItemLevel, slot.PhysicalDamage, slot.MagicDamage, row.Delayms, slot.Item.Source)
         };
@@ -214,6 +215,7 @@ public sealed class CombatRelicEquipmentTests
             Assert.That(current.Attributes[22] - projected.Attributes[22], Is.EqualTo(306 - major + baseDelta));
             Assert.That(current.Attributes[44] - projected.Attributes[44], Is.EqualTo(baseDelta == 0 ? 0 : 50));
         }
+        if (cap != 605) return;
         var solo = CombatActualDsrProfile.CreateForParty(projected, [39]);
         var party = CombatActualDsrProfile.CreateForParty(projected, [19, 21, 24, 28, 39, 22, 23, 25]);
         Assert.That(solo.Attributes.HitAttributes, Is.EqualTo(party.Attributes.HitAttributes));
@@ -386,13 +388,13 @@ public sealed class CombatRelicEquipmentTests
         var determination = data.GetExcelSheet<Materia>()!.Single(m => m.Item[9].RowId == 33933);
         var socket = (checked((ushort)determination.RowId), (byte)9);
         var raw = Weapon(39169, socket, socket, socket);
-        foreach (var cap in new uint[] { 605, 735 })
+        foreach (var cap in new uint[] { 605, 635 })
         {
             var observed = Capture(raw, 30, cap);
             Assert.That(observed.Materia.All(m => !m.IsRelicStat), Is.True);
             Assert.That(observed.Item.EffectiveMateria[44], Is.EqualTo(108));
             var sync = EquipmentSyncCalculator.Calculate((int)cap, [observed.Item], [observed.Slot]);
-            Assert.That(sync.SyncedItems["mainHand"][44], Is.EqualTo(cap == 735 ? 108 : 0));
+            Assert.That(sync.SyncedItems["mainHand"][44], Is.EqualTo(cap == 635 ? 108 : 0));
         }
     }
 }

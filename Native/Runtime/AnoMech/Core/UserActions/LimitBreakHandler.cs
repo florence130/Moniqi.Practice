@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -45,6 +46,10 @@ internal sealed class LimitBreakHandler : IUserActionHandler
     internal static uint FallbackDamage(SimCharacter user, uint actionId)
     {
         uint baseThree = user.Proxy?.Level >= 100 ? 1_090_000u : MeleeThreeDamage;
+        return DamageAtMeleeReference(actionId, baseThree);
+    }
+    internal static uint DamageAtMeleeReference(uint actionId, uint baseThree)
+    {
         if (IsMeleeThree(actionId)) return baseThree;
         return actionId switch
         {
@@ -63,12 +68,25 @@ internal sealed class LimitBreakHandler : IUserActionHandler
     internal const uint MeleeThreeDamage = 380_000;
 
     private (SimParty Party, SimPlayer Player, uint Action, int Level, long Revision, Game.DamageEventContext Context)? pending;
+    private sealed record AcceptedCast(PlayerAction Input, ActionActorSnapshot Caster, ActionActorSnapshot? Target,
+        long? Targetability);
+    private AcceptedCast? accepted;
+    private (ushort Sequence, uint Action)? lastRelease;
     internal static bool CanUse(SimParty party, SimCharacter user, uint actionId) => user.Health > 0 && !user.ResurrectionActionLocked
         && party.LimitBreak.FilledBars > 0 && ActionId(user.Proxy?.ClassJob ?? 0, party.LimitBreak.FilledBars) == actionId
         && !party.AllMembers().Any(party.IsUsingLimitBreak);
-    public void OnScenarioStart() => pending = null;
+    public void OnScenarioStart()
+    {
+        pending = null;
+        accepted = null;
+        lastRelease = null;
+    }
     public void OnCastInterrupted(ActionType actionType, uint actionId)
-    { if (pending?.Action == actionId) pending = null; }
+    {
+        if (pending?.Action != actionId) return;
+        pending = null;
+        accepted = null;
+    }
 
     public static bool IsLimitBreak(uint actionId)
         => Natives.Data.Action(actionId)?.ActionCategory == LimitBreakCategory;
@@ -117,6 +135,28 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         StartCast(party, player, actionId);
     }
 
+    internal void OnEncounterCastStart(PlayerAction input)
+    {
+        pending = null;
+        accepted = null;
+        if (input is not { Step: PlayerActionStep.CastStarted, ActionType: ActionType.Action, SourceSequence: > 0 } ||
+            Plugin.Game?.World.Party is not { Player: { } player, LimitBreakEncounter: { } encounter } ||
+            ActionActorSnapshot.Capture(player) is not { } source) return;
+        SimEnemy? aim = null;
+        if (IsCasterDamage(input.ActionId))
+        {
+            if (!input.GroundPosition.HasValue) return;
+        }
+        else if (IsDamageLimitBreak(input.ActionId))
+        {
+            aim = encounter.LimitBreakTargets(player).FirstOrDefault(e => e.GameObjectId.Id == input.TargetId);
+            if (aim == null) return;
+        }
+        OnCastStart(input.ActionType, input.ActionId);
+        if (pending != null)
+            accepted = new(input, source, aim == null ? null : ActionActorSnapshot.Capture(aim), aim?.TargetabilityRevision);
+    }
+
     public void OnAction(PlayerAction action)
     {
         var actionType = action.ActionType;
@@ -125,9 +165,27 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         if (Plugin.Game?.World.Party is not { Player: { } player } party) return;
         var cast = pending;
         pending = null;
+        var originalInput = accepted;
+        accepted = null;
         if (!CanUse(party, player, actionId) || cast is { } previous &&
             (!ReferenceEquals(previous.Party, party) || !ReferenceEquals(previous.Player, player)
              || previous.Action != actionId || previous.Level != party.LimitBreak.FilledBars || previous.Revision != party.LimitBreak.CastRevision)) return;
+        if (party.LimitBreakEncounter != null)
+        {
+            if (action.Step != PlayerActionStep.Resolved || action.SourceSequence == 0 ||
+                lastRelease == (action.SourceSequence, actionId)) return;
+            if (Natives.Data.Action(actionId) is { CastSeconds: > 0 })
+            {
+                if (cast == null || cast.Value.Context != Plugin.Game.World.DamageContext ||
+                    originalInput is not { Caster.IsCurrent: true } start || start.Input.SourceSequence != action.SourceSequence ||
+                    start.Input.TargetId != action.TargetId || start.Input.GroundPosition != action.GroundPosition ||
+                    start.Targetability is { } revision && (start.Target is not { IsCurrent: true, Actor: SimEnemy enemy } ||
+                        enemy.TargetabilityRevision != revision)) return;
+            }
+            lastRelease = (action.SourceSequence, actionId);
+            party.ReleaseEncounterLimitBreak(player, action);
+            return;
+        }
         if (IsMeleeThree(actionId) && Plugin.Game.ActiveScenario is Scenarios.Fru.Encounter.FruEncounterScenario eden)
         {
             var arena = Plugin.Game.World;

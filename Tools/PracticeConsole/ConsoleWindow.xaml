@@ -21,6 +21,10 @@
  </shell:WindowChrome.WindowChrome>
 
  <Window.Resources>
+  <ResourceDictionary>
+  <ResourceDictionary.MergedDictionaries>
+   <ResourceDictionary Source="ChristmasArt.xaml"/>
+  </ResourceDictionary.MergedDictionaries>
   <PathGeometry x:Key="NewsBell" Figures="M 3,15 C 5,13 5,12 5,8 A 5,5 0 0 1 15,8 C 15,12 15,13 17,15 Z M 8,18 Q 10,20 12,18 M 10,1 L 10,3"/>
   <PathGeometry x:Key="LoginMoon" Figures="M 14,1 A 11,11 0 1 0 23,15 A 9.5,9.5 0 0 1 14,1 Z"/>
   <!-- Job Option Templates -->
@@ -53,6 +57,11 @@
    <Setter Property="Margin" Value="0,0,0,4"/>
    <Setter Property="TextWrapping" Value="Wrap"/>
   </Style>
+  <Style x:Key="ActCaption" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+   <Style.Triggers>
+    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+   </Style.Triggers>
+  </Style>
   <Style x:Key="FieldLabel" TargetType="TextBlock">
    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
    <Setter Property="FontSize" Value="11.5"/>
@@ -73,12 +82,13 @@
   </Style>
 
   <!-- Containers -->
-  <Style x:Key="PanelCard" TargetType="Border">
-   <Setter Property="Background" Value="{DynamicResource Card}"/>
-   <Setter Property="CornerRadius" Value="12"/>
+  <Style x:Key="PanelCard" TargetType="local:ConsoleCard">
+   <Setter Property="Stationery" Value="{DynamicResource ChristmasEnabled}"/>
+   <Setter Property="Background" Value="{DynamicResource PanelSurface}"/>
+   <Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}"/>
    <Setter Property="Padding" Value="16,15"/>
    <Setter Property="Margin" Value="0,0,0,12"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource PanelRim}"/>
    <Setter Property="BorderThickness" Value="1"/>
   </Style>
 
@@ -583,6 +593,7 @@
     </Setter.Value>
    </Setter>
   </Style>
+  </ResourceDictionary>
  </Window.Resources>
 
  <!-- Outer Window Border -->
@@ -593,9 +604,14 @@
     <ColumnDefinition Width="*"/>
    </Grid.ColumnDefinitions>
 
+   <Grid x:Name="ChristmasScene" Grid.ColumnSpan="2" Visibility="{DynamicResource ChristmasVisibility}"
+         IsHitTestVisible="False" Focusable="False" ClipToBounds="True">
+    <local:ChristmasPattern/>
+   </Grid>
+
    <!-- Left Navigation Sidebar -->
    <Border Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource RailLine}" BorderThickness="0,0,1,0">
-    <DockPanel Margin="14,14,14,14" LastChildFill="False">
+    <DockPanel Margin="14,14,14,14">
      <StackPanel DockPanel.Dock="Top">
       <!-- Brand Identity -->
       <Grid Margin="2,2,0,14">
@@ -609,6 +625,8 @@
           <ImageBrush ImageSource="/MoniqiConsole;component/UiIcons/tataru_avatar.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
          </Border.Background>
         </Border>
+        <Control x:Name="ChristmasHat" Template="{StaticResource HatArt}" Focusable="False" IsHitTestVisible="False" Width="32" Height="22" Margin="6,-6,0,0" HorizontalAlignment="Left"
+               VerticalAlignment="Top" Visibility="{DynamicResource ChristmasVisibility}"/>
         <Ellipse x:Name="TataruOnlineDot" Width="11" Height="11" Fill="#7D8696" Stroke="{DynamicResource RailBg}" StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1"/>
        </Grid>
        <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -623,6 +641,7 @@
       <Button x:Name="PracticeTab" Style="{StaticResource NavButton}" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Navigate" Tag="0"/>
       <Button x:Name="MeterTab" Style="{StaticResource NavButton}" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Navigate" Tag="1"/>
       <Button x:Name="RoomsTab" Style="{StaticResource NavButton}" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Navigate" Tag="3"/>
+      <Button x:Name="gameHallTab" Style="{StaticResource NavButton}" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Navigate" Tag="4" AutomationProperties.Name="游戏大厅"/>
       <Button x:Name="SetupTab" Style="{StaticResource NavButton}" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Navigate" Tag="2"/>
       <Button x:Name="NewsButton" Style="{StaticResource NavButton}" Click="OpenNews" AutomationProperties.Name="消息中心" ToolTip="查看版本消息和更新记录">
        <Grid>
@@ -664,15 +683,22 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="*"/>
        </Grid.ColumnDefinitions>
-       <TextBlock Text="主题" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="2,0,8,0" VerticalAlignment="Center"/>
+       <StackPanel Orientation="Horizontal">
+        <Image x:Name="ChristmasMiniWreath" Style="{StaticResource Stationery}" Visibility="{DynamicResource ChristmasVisibility}" Width="30" Height="30"
+               Margin="0,0,3,0" Source="/MoniqiConsole;component/UiIcons/christmas_wreath.png"/>
+        <TextBlock Text="主题" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="2,0,8,0" VerticalAlignment="Center"/>
+       </StackPanel>
        <ComboBox x:Name="Theme" Grid.Column="1" SelectionChanged="ThemeChanged" MinHeight="30">
         <ComboBoxItem>暗金</ComboBoxItem>
         <ComboBoxItem>星夜</ComboBoxItem>
         <ComboBoxItem>墨玉</ComboBoxItem>
         <ComboBoxItem>浅色</ComboBoxItem>
+        <ComboBoxItem>圣诞</ComboBoxItem>
        </ComboBox>
       </Grid>
      </StackPanel>
+     <Control x:Name="ChristmasTree" Template="{StaticResource TreeArt}" Visibility="{DynamicResource ChristmasVisibility}"
+              Margin="-8,4,-8,6" ClipToBounds="True" IsHitTestVisible="False" Focusable="False"/>
     </DockPanel>
    </Border>
 
@@ -688,8 +714,12 @@
       </Grid.ColumnDefinitions>
 
       <!-- Current Page Title & Live Telemetry Pills -->
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <DockPanel ClipToBounds="True">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
        <Image x:Name="TitleIcon" Width="18" Height="18" Source="/MoniqiConsole;component/UiIcons/nav_cockpit.png" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <Path x:Name="ChristmasTitleIcon" Width="20" Height="20" Margin="0,0,8,0" Stroke="{DynamicResource Accent}"
+             StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+             Visibility="{DynamicResource ChristmasVisibility}" IsHitTestVisible="False"/>
        <TextBlock x:Name="TitleText" Text="副本练习" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
 
        <Border Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="11" Padding="10,2.5" Margin="12,0,0,0" VerticalAlignment="Center">
@@ -712,6 +742,9 @@
         </StackPanel>
        </Button>
       </StackPanel>
+      <Image x:Name="ChristmasLights" Style="{StaticResource Stationery}" Source="/MoniqiConsole;component/UiIcons/christmas_ornaments.png"
+             MaxWidth="260" Margin="8,0" Visibility="{DynamicResource ChristmasVisibility}" VerticalAlignment="Top"/>
+      </DockPanel>
 
       <!-- Game Process Selector & Connection Status -->
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,10,0">
@@ -748,6 +781,7 @@
     <!-- Main Scrollable Page Viewport -->
     <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,15,14,10">
      <Grid Margin="0,0,4,4">
+      <local:GameHallPage x:Name="gameHall" Visibility="Collapsed"/>
 
       <!-- ==================== PAGE 0: Practice Cockpit ==================== -->
       <Grid x:Name="Practice">
@@ -765,14 +799,19 @@
        <StackPanel x:Name="CockpitLeft" Grid.Column="0" Grid.Row="0">
 
         <!-- Card 1: Duty & Stage -->
-        <Border Style="{StaticResource PanelCard}" Padding="16,15">
+        <local:ConsoleCard Style="{StaticResource PanelCard}" Padding="16,15">
          <StackPanel>
           <!-- Cinematic Raid Hero Banner -->
           <Border Height="86" CornerRadius="10" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" Margin="0,0,0,14" ClipToBounds="True">
            <Border.Background>
             <ImageBrush x:Name="DutyBannerBrush" ImageSource="/MoniqiConsole;component/UiIcons/banner_dsr.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
            </Border.Background>
-           <Border CornerRadius="9">
+           <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+           </Grid.ColumnDefinitions>
+           <Border Grid.ColumnSpan="2" CornerRadius="9">
             <Border.Background>
              <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
               <GradientStop Color="#E60C0F16" Offset="0.0"/>
@@ -780,14 +819,19 @@
               <GradientStop Color="#4810141D" Offset="1.0"/>
              </LinearGradientBrush>
             </Border.Background>
-            <StackPanel VerticalAlignment="Center" Margin="16,10">
+           </Border>
+           <Border x:Name="ChristmasBanner" Grid.ColumnSpan="2" CornerRadius="9" Background="{StaticResource ChristmasBanner}"
+                   Visibility="{DynamicResource ChristmasVisibility}" IsHitTestVisible="False"/>
+           <Image Style="{StaticResource Stationery}" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,0,4,0" Visibility="{DynamicResource ChristmasVisibility}" Source="/MoniqiConsole;component/UiIcons/christmas_stockings.png"/>
+            <StackPanel VerticalAlignment="Center" Margin="16,5,0,5">
              <TextBlock x:Name="DutyBannerCategory" Text="ULTIMATE RAID" Foreground="#D8C292" FontSize="10" FontWeight="Bold" Margin="1,0,0,2"/>
              <TextBlock x:Name="DutyBannerTitle" Text="幻想龙诗绝境战" Foreground="#FFFFFF" FontSize="19.5" FontWeight="Bold" Margin="0,0,0,5" TextWrapping="NoWrap"/>
-             <Border Background="#99141822" BorderBrush="#55E6C27A" BorderThickness="1" CornerRadius="5" Padding="8,2" HorizontalAlignment="Left">
+             <Border x:Name="DutySyncPanel" Background="#99141822" BorderBrush="#55E6C27A" BorderThickness="1" CornerRadius="5" Padding="8,2" HorizontalAlignment="Left">
               <TextBlock x:Name="DutySyncBadge" Text="Lv.90 · i605 同步" Foreground="#F0DFBC" FontSize="11" FontWeight="SemiBold" TextWrapping="NoWrap"/>
              </Border>
             </StackPanel>
-           </Border>
+           </Grid>
           </Border>
 
           <!-- Both clients show one list of openings, with a separate resume group when available. -->
@@ -850,7 +894,7 @@
           <UniformGrid Columns="5" Margin="-2,0,-2,8">
            <Button x:Name="Jump" Content="切阶段" Padding="3,5" Margin="2,0" Tag="jump" Click="Command" ToolTip="切换到上方所选阶段，保留当前种子模式。"/>
            <Button x:Name="Restart" Content="重开" Padding="3,5" Margin="2,0" Tag="restart" Click="Command" ToolTip="重开练习。固定种子可复现同一点名。"/>
-           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="立即用随机新种子重开。勾选固定种子后会记住新值。已指定的龙诗点名会保留。"/>
+           <Button x:Name="RerollRestart" Content="换点名" Padding="3,5" Margin="2,0" Click="RerollRestartClicked" ToolTip="立即用随机新种子重开。勾选固定种子后会记住新值。已指定的点名会保留。"/>
            <Button x:Name="ResetRun" Content="重置" Padding="3,5" Margin="2,0" Tag="reset" Click="Command" ToolTip="结束本轮并返回场地准备状态。"/>
            <Button x:Name="Leave" Style="{StaticResource DangerButton}" Content="退出" Padding="3,5" Margin="2,0" Tag="leave" Click="Command" ToolTip="退出模拟场地并返回旅馆。"/>
           </UniformGrid>
@@ -878,16 +922,16 @@
           </Border>
           <local:DragonsongTargetEditor x:Name="LocalTargets" Visibility="Collapsed" Margin="0,8,0,0"/>
          </StackPanel>
-        </Border>
+        </local:ConsoleCard>
 
         <!-- Card 2: Tactical Switches & Speed -->
-        <Border Style="{StaticResource PanelCard}">
+        <local:ConsoleCard Style="{StaticResource PanelCard}">
          <StackPanel>
           <TextBlock Text="辅助开关" Style="{StaticResource Head}" Margin="0,0,0,10"/>
 
           <UniformGrid Columns="2">
            <Button x:Name="Autoplay" Tag="setPlayerAi" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,6" ToolTip="由 AI 接管主控角色走位与输出"/>
-           <Button x:Name="CasterMobileCast" Tag="setCasterMobileCast" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="允许法系 AI 移动期间继续读条施法"/>
+           <Button x:Name="CasterMobileCast" Tag="setCasterMobileCast" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="允许法系和治疗 AI 在正常跑位时继续读条，包括托管角色。手动操作、强制位移和极限技仍按原规则处理。"/>
            <Button x:Name="God" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,6" ToolTip="致死伤害免死"/>
            <Button x:Name="Teaching" Tag="setTeaching" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="场地内显示安全点与机制指引"/>
           </UniformGrid>
@@ -923,14 +967,14 @@
            </WrapPanel>
           </DockPanel>
          </StackPanel>
-        </Border>
+        </local:ConsoleCard>
        </StackPanel>
 
        <!-- Right Column: Player Job/Seat + Party Formation + Live Vitals -->
-       <StackPanel x:Name="CockpitRight" Grid.Column="2" Grid.Row="0">
+       <StackPanel x:Name="CockpitRight" Grid.Column="2" Grid.Row="0" VerticalAlignment="Top">
 
         <!-- Card 3: Player Job & Seat -->
-        <Border Style="{StaticResource PanelCard}">
+        <local:ConsoleCard Style="{StaticResource PanelCard}">
          <StackPanel>
           <TextBlock Text="角色与站位" Style="{StaticResource Head}" Margin="0,0,0,10"/>
 
@@ -1031,10 +1075,10 @@
            </StackPanel>
           </Expander>
          </StackPanel>
-        </Border>
+        </local:ConsoleCard>
 
         <!-- Card 4: 8-Person Party Formation -->
-        <Border x:Name="FormationCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+        <local:ConsoleCard x:Name="FormationCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
          <StackPanel>
           <DockPanel Margin="0,0,0,9">
            <Button x:Name="ApplyFormation" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="保存阵容" Padding="12,5.5" Margin="0" Click="SaveFormation"/>
@@ -1062,10 +1106,40 @@
            <ComboBox x:Name="FormationPartner" Grid.Column="1" VerticalAlignment="Center"/>
           </Grid>
          </StackPanel>
-        </Border>
+        </local:ConsoleCard>
+
+        <Decorator x:Name="LocalAiBonusSlot">
+        <local:ConsoleCard x:Name="AiBonusCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+         <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+           <Button x:Name="SaveAiBonusButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="保存增益" Padding="12,5.5" Margin="6,0,0,0" Click="SaveAiBonuses"/>
+           <Button x:Name="ResetAiBonusButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Content="恢复默认" Margin="0" Click="ResetAiBonuses"/>
+           <TextBlock Text="AI 增益" Style="{StaticResource Head}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="54"/>
+           </Grid.ColumnDefinitions>
+           <Grid.RowDefinitions>
+            <RowDefinition Height="30"/>
+            <RowDefinition Height="30"/>
+           </Grid.RowDefinitions>
+           <TextBlock Text="伤害" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+           <Slider x:Name="AiDamageBonus" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 伤害增益百分比"/>
+           <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=AiDamageBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+           <TextBlock Grid.Row="1" Text="治疗量" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+           <Slider x:Name="AiHealingBonus" Grid.Row="1" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 治疗量增益百分比"/>
+           <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=AiHealingBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+          </Grid>
+          <TextBlock x:Name="AiBonusHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+         </StackPanel>
+        </local:ConsoleCard>
+        </Decorator>
 
         <!-- Card 5: Live Party Vitals & Bot AI -->
-        <Border x:Name="LivePartyCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+        <local:ConsoleCard x:Name="LivePartyCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
          <StackPanel>
           <DockPanel Margin="0,0,0,10">
            <StackPanel x:Name="BotAiActions" DockPanel.Dock="Right" Orientation="Horizontal">
@@ -1076,14 +1150,14 @@
           </DockPanel>
           <StackPanel x:Name="LivePartyRows"/>
          </StackPanel>
-        </Border>
+        </local:ConsoleCard>
        </StackPanel>
       </Grid>
 
 
       <!-- ==================== PAGE 3: Multiplayer Rooms ==================== -->
       <StackPanel x:Name="RoomsPage" Visibility="Collapsed">
-       <Border Style="{StaticResource PanelCard}">
+       <local:ConsoleCard Style="{StaticResource PanelCard}">
         <StackPanel>
          <TextBlock x:Name="RoomStatus" Style="{StaticResource Head}" FontSize="16" Margin="0,0,0,4"/>
          <TextBlock x:Name="RoomDetail" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
@@ -1209,6 +1283,7 @@
 
          <TextBlock x:Name="RoomMemberSummary" Margin="0,10,0,2" FontWeight="SemiBold"/>
          <TextBlock x:Name="RoomMembers" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,6"/>
+         <Decorator x:Name="RoomAiBonusSlot"/>
          <StackPanel x:Name="RoomPartyActions">
           <WrapPanel Margin="0,4">
            <ComboBox x:Name="RoomJob" MinWidth="168" Margin="0,0,8,0"/>
@@ -1235,13 +1310,13 @@
           <Button x:Name="LeaveRoom" Style="{StaticResource DangerButton}" Tag="leaveRoom" Click="RoomCommand"/>
          </WrapPanel>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
       </StackPanel>
 
 
       <!-- ==================== PAGE 1: Pull History, Statistics & Logs ==================== -->
       <StackPanel x:Name="MeterPage" Visibility="Collapsed">
-       <Border x:Name="HistoryPanel" Style="{StaticResource PanelCard}">
+       <local:ConsoleCard x:Name="HistoryPanel" Style="{StaticResource PanelCard}">
         <StackPanel>
          <DockPanel Margin="0,0,0,10">
           <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -1288,9 +1363,9 @@
           <Button x:Name="HistoryNextBtn" Content="下一页 ›" Click="ChangeHistoryPage"/>
          </WrapPanel>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
 
-       <Border Style="{StaticResource PanelCard}">
+       <local:ConsoleCard Style="{StaticResource PanelCard}">
         <StackPanel>
          <DockPanel>
           <Button DockPanel.Dock="Right" x:Name="LogToggle" Content="战斗记录 ›" Click="ToggleRunLogs" Margin="10,0,0,0" VerticalAlignment="Top"/>
@@ -1300,9 +1375,9 @@
          <TextBlock x:Name="RunAdvice" Foreground="{DynamicResource InkSecondary}" Margin="0,5,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
          <TextBlock x:Name="RunTotals" Style="{StaticResource Caption}" FontFamily="Consolas, Microsoft YaHei UI" Margin="0,6,0,0"/>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
 
-       <Border x:Name="RunLogPanel" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+       <local:ConsoleCard x:Name="RunLogPanel" Style="{StaticResource PanelCard}" Visibility="Collapsed">
         <StackPanel>
          <TextBlock Text="本局事件记录" Style="{StaticResource Head}" Margin="0,0,0,4"/>
          <TextBlock x:Name="LogCount" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
@@ -1328,9 +1403,9 @@
           <Button x:Name="LogNext" Content="下一页 ›" Click="ChangeLogPage"/>
          </WrapPanel>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
 
-       <Border x:Name="RunSeatPanel" Style="{StaticResource PanelCard}">
+       <local:ConsoleCard x:Name="RunSeatPanel" Style="{StaticResource PanelCard}">
         <StackPanel>
          <DockPanel Margin="0,0,0,6">
           <TextBlock DockPanel.Dock="Right" Text="本地参考 · 保留最近 256 局同配置对比" Style="{StaticResource StatLabel}" VerticalAlignment="Center"/>
@@ -1338,14 +1413,14 @@
          </DockPanel>
          <StackPanel x:Name="Rows" Margin="0,4,0,0"/>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
       </StackPanel>
 
 
       <!-- ==================== PAGE 2: Environment & Settings ==================== -->
       <StackPanel x:Name="SetupPage" Visibility="Collapsed">
        <!-- Card 1: Client Deployment -->
-       <Border Style="{StaticResource PanelCard}">
+       <local:ConsoleCard Style="{StaticResource PanelCard}">
         <StackPanel>
          <Grid Margin="0,0,0,12">
           <Grid.ColumnDefinitions>
@@ -1373,7 +1448,7 @@
            <ColumnDefinition Width="12"/>
            <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <StackPanel>
+          <StackPanel x:Name="BlueLoginPanel">
            <Button x:Name="BlueLogin" Click="PracticeLogin" Padding="9,8" Margin="0" BorderBrush="#508EDF"
                    AutomationProperties.Name="蓝月登录" ToolTip="使用 OtterCorp 启动器和蓝月卫月框架">
             <StackPanel Orientation="Horizontal">
@@ -1389,7 +1464,7 @@
             <Button Tag="Blue" Content="复制官网" Click="OpenLauncher" Padding="8,3" Margin="0,2" FontSize="11.5" AutomationProperties.Name="复制蓝月官网"/>
            </StackPanel>
           </StackPanel>
-          <StackPanel Grid.Column="2">
+          <StackPanel x:Name="SoilLoginPanel" Grid.Column="2">
            <Button x:Name="OrangeLogin" Click="SoilLogin" Padding="9,8" Margin="0" BorderBrush="#E78C37"
                    AutomationProperties.Name="橙月登录" ToolTip="优先使用本机橙月默认配置，在该配置中安装或更新塔塔露帮手。未检测到时使用独立练习配置。">
             <StackPanel Orientation="Horizontal">
@@ -1429,6 +1504,13 @@
           </Grid>
          </Border>
 
+         <Expander Header="存储位置与旧副本清理" FontSize="12" Margin="0,2,0,6">
+          <StackPanel>
+           <TextBlock x:Name="StorageSummary" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6"/>
+           <Button x:Name="CleanPrevious" Click="CleanPreviousClicked" Content="清理所选环境的旧副本" HorizontalAlignment="Left"
+                   ToolTip="只清理上次迁移后与当前组件完全相同的旧文件。保留个人设置、练习记录和官方配置。"/>
+          </StackPanel>
+         </Expander>
          <Expander Header="自定义更新源（选填）" FontSize="12" Margin="0,2,0,0" IsExpanded="False">
           <Grid>
            <Grid.ColumnDefinitions>
@@ -1442,43 +1524,62 @@
            </StackPanel>
            <StackPanel Grid.Column="2">
             <TextBlock Text="插件包地址（选填）" Style="{StaticResource FieldLabel}"/>
-            <TextBox x:Name="PluginUrl"/>
+            <TextBox x:Name="PluginUrl" TextChanged="NewsSourceChanged"/>
            </StackPanel>
           </Grid>
          </Expander>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
 
        <!-- Card 2: ACT / Cactbot Integration -->
-       <Border Style="{StaticResource PanelCard}">
+       <local:ConsoleCard x:Name="ActCard" Style="{StaticResource PanelCard}">
         <StackPanel>
-         <DockPanel Margin="0,0,0,4">
-          <Button x:Name="ReloadCactbotButton" DockPanel.Dock="Right" Content="检查并重载 cactbot" Click="ReloadCactbot" Padding="10,4.5" Margin="8,0,0,0" FontSize="12"/>
-          <TextBlock Text="ACT / Cactbot 联动" Style="{StaticResource Head}" VerticalAlignment="Center"/>
+         <DockPanel Margin="0,0,0,10">
+          <Button x:Name="CheckActButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="测试联动" Click="CheckAct" Padding="14,6" Margin="8,0,0,0"
+                  ToolTip="首次接入时自动登记随包组件。空闲时试听语音并预览 25 秒，练习中只刷新检测。"/>
+          <TextBlock Text="ACT 联动" Style="{StaticResource Head}" VerticalAlignment="Center"/>
          </DockPanel>
-         <TextBlock Text="咖啡 ACT 和呆萌 ACT 均使用本机 OverlayPlugin。启用 WebSocket 和 raidboss 音频、语音后，点击「检查并重载 cactbot」。" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
-         <TextBlock x:Name="ReloadCactbotStatus" Style="{StaticResource Caption}" Foreground="{DynamicResource Gold}" Visibility="Collapsed"/>
-
-         <WrapPanel Margin="0,6,0,10">
-          <CheckBox x:Name="SpeakLive" Content="Cactbot 语音播报" Click="ActChanged" Margin="0,0,20,4"/>
-          <CheckBox x:Name="ActTimeline" Content="同步时间轴" Click="ActChanged" Margin="0,0,20,4"/>
-          <CheckBox x:Name="ActMeter" Content="同步练习 DPS" Click="ActChanged" Margin="0,0,0,4"/>
+         <WrapPanel Margin="0,0,0,10">
+          <ComboBox x:Name="CalloutChoice" Width="156" SelectionChanged="ActChanged" AutomationProperties.Name="选择 ACT" Margin="0,0,14,4">
+           <ComboBoxItem>呆萌 ACT</ComboBoxItem>
+           <ComboBoxItem>咖啡 ACT</ComboBoxItem>
+          </ComboBox>
+          <CheckBox x:Name="ActMeter" Content="DPS 悬浮窗" Click="ActChanged" VerticalAlignment="Center" Margin="0,0,16,4"/>
+          <CheckBox x:Name="CalloutsEnabled" Content="TTS 播报" Click="ActChanged" VerticalAlignment="Center" Margin="0,0,16,4"/>
+          <CheckBox x:Name="ActTimeline" Content="时间轴" Click="ActChanged" VerticalAlignment="Center" Margin="0,0,0,4"/>
          </WrapPanel>
-
-         <Grid Margin="0,0,0,8">
-          <Grid.ColumnDefinitions>
-           <ColumnDefinition Width="1*"/>
-           <ColumnDefinition Width="10"/>
-           <ColumnDefinition Width="1.45*"/>
-          </Grid.ColumnDefinitions>
-          <StackPanel>
-           <TextBlock Text="ACT WebSocket 地址" Style="{StaticResource FieldLabel}"/>
-           <TextBox x:Name="VoiceAddress" FontFamily="Consolas, Microsoft YaHei UI" LostFocus="ActChanged"/>
-          </StackPanel>
-          <StackPanel Grid.Column="2">
-           <TextBlock Text="独立练习 DPS 悬浮窗样式（不写入 ACT 主表）" Style="{StaticResource FieldLabel}"/>
+         <TextBlock x:Name="PanelStatus" Style="{StaticResource ActCaption}"/>
+         <TextBlock x:Name="OverlayStatus" Style="{StaticResource ActCaption}"/>
+         <TextBlock x:Name="ChairVoiceCount" Style="{StaticResource ActCaption}"/>
+         <TextBlock x:Name="ActNativeStatus" Style="{StaticResource ActCaption}"/>
+         <TextBlock x:Name="ChairRuleStatus" Style="{StaticResource ActCaption}" Foreground="{DynamicResource Gold}"/>
+         <TextBlock x:Name="SpeechReceipt" Style="{StaticResource ActCaption}" Foreground="{DynamicResource Gold}"/>
+         <TextBlock x:Name="VoiceMode" Style="{StaticResource ActCaption}"/>
+         <Button x:Name="ChairImport" Content="选择宝宝椅规则" Click="ImportChairVoices" HorizontalAlignment="Left" Margin="0,2,0,6"/>
+         <Expander x:Name="AdvancedAct" Header="高级设置" FontSize="12" Margin="0,4,0,0">
+         <StackPanel Margin="0,8,0,0">
+         <WrapPanel>
+          <Button x:Name="TestSpeechButton" Content="测试语音" Click="TestSpeech" Margin="0,0,8,4"/>
+          <Button x:Name="AdvancedChairImport" Content="更换宝宝椅规则" Click="ImportChairVoices" Margin="0,0,8,4"/>
+          <Button x:Name="RemoveActReader" Content="移除练习插件" Visibility="Collapsed" Click="ForgetActReader" Margin="0,0,8,4"/>
+         </WrapPanel>
+         <TextBlock x:Name="CalloutHint" Style="{StaticResource ActCaption}"/>
+         <StackPanel x:Name="TriggerOptions" Visibility="Collapsed">
+          <WrapPanel Margin="0,6,0,0">
+           <CheckBox x:Name="ChairRules" Content="只读使用原版宝宝椅" Click="ChairChanged" Margin="0,0,16,4"/>
+           <CheckBox x:Name="ChairBeeps" Content="提示音" Click="ChairChanged" Margin="0,0,0,4"/>
+          </WrapPanel>
+          <WrapPanel Margin="0,4,0,6">
+           <Button x:Name="ChairStrategy" Content="攻略设置" Click="EditChairStrategy" Margin="0,0,8,0"/>
+          </WrapPanel>
+           <TextBlock Text="支持龙诗 U6a 1.2.1，伊甸 U7a 0.10.2、0.15.0。可选 .7z、ACT 主程序或 XML。绝欧使用练习席位播报，无需在 ACT 保存小队。" Style="{StaticResource Caption}"/>
+           <Button Content="重置为基础练习播报" Click="ResetChairVoices" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+         </StackPanel>
+         <CheckBox x:Name="DesktopPanels" Content="只用帮手的本地面板（不使用 ACT 样式）" Click="ActChanged" Margin="0,6,0,10"/>
+         <StackPanel>
+           <TextBlock Text="DPS 样式" Style="{StaticResource FieldLabel}"/>
            <DockPanel>
-            <Button DockPanel.Dock="Right" Content="复制地址" Click="CopyMeterAddress" Margin="6,0,0,0"/>
+            <Button x:Name="CopyMeterLink" DockPanel.Dock="Right" Content="复制地址" Click="CopyMeterAddress" Margin="6,0,0,0"/>
             <Button DockPanel.Dock="Right" Content="预览测试" Click="PreviewMeterStyle" Margin="8,0,0,0"/>
             <ComboBox x:Name="ActStyle" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="440"
                       AutomationProperties.Name="DPS 网页样式或自定义 HTTPS 地址" SelectionChanged="ActStyleSelected"
@@ -1490,10 +1591,10 @@
                  <Style TargetType="TextBlock">
                   <Setter Property="Text" Value="{Binding}"/>
                   <Style.Triggers>
-                   <DataTrigger Binding="{Binding}" Value="ZeffUI"><Setter Property="Text" Value="ZeffUI（监控 · 无 DPS 订阅时回退）"/></DataTrigger>
+                   <DataTrigger Binding="{Binding}" Value="ZeffUI"><Setter Property="Text" Value="ZeffUI（监控）"/></DataTrigger>
                    <DataTrigger Binding="{Binding}" Value="kagerou"><Setter Property="Text" Value="Kagerou（实验 · 仅练习）"/></DataTrigger>
                    <DataTrigger Binding="{Binding}" Value="compact"><Setter Property="Text" Value="compact（紧凑列表 · 本地）"/></DataTrigger>
-                   <DataTrigger Binding="{Binding}" Value="bars"><Setter Property="Text" Value="bars（本地条形 · 默认）"/></DataTrigger>
+                   <DataTrigger Binding="{Binding}" Value="bars"><Setter Property="Text" Value="bars（本地条形）"/></DataTrigger>
                    <DataTrigger Binding="{Binding}" Value="horizoverlay"><Setter Property="Text" Value="horizoverlay（在线）"/></DataTrigger>
                   </Style.Triggers>
                  </Style>
@@ -1504,17 +1605,15 @@
             </ComboBox>
            </DockPanel>
           </StackPanel>
-         </Grid>
-
-         <TextBlock Text="首次使用点「复制地址」粘贴到 ACT 的 DPS 悬浮窗地址栏；切换样式会立即推送 25 秒预览（若 ACT 开启了非游戏窗口隐藏，切回游戏即可看到）。" Style="{StaticResource Caption}"/>
-         <TextBlock x:Name="CopyStatus" Style="{StaticResource Caption}" Foreground="{DynamicResource Gold}"/>
-         <TextBlock x:Name="VoiceMode" Foreground="{DynamicResource Gold}" FontSize="12"/>
-         <TextBlock x:Name="OverlayStatus" Style="{StaticResource Caption}"/>
+         <TextBlock Text="练习时由所选 ACT 临时打开同款 DPS 窗，保留原有窗口设置。已连接的练习专用窗口会继续使用。" Style="{StaticResource Caption}"/>
+         <TextBlock x:Name="CopyStatus" Style="{StaticResource ActCaption}" Foreground="{DynamicResource Gold}"/>
+         </StackPanel>
+         </Expander>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
 
        <!-- Card 3: Advanced Runtime Options -->
-       <Border Style="{StaticResource PanelCard}">
+       <local:ConsoleCard Style="{StaticResource PanelCard}">
         <StackPanel>
          <DockPanel Margin="0,0,0,10">
           <TextBlock x:Name="AdvancedOptionsHint" DockPanel.Dock="Right" FontSize="11.5" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
@@ -1533,12 +1632,16 @@
                     ToolTip="输出机制与战斗结算日志，排查问题时开启"/>
          </StackPanel>
         </StackPanel>
-       </Border>
+       </local:ConsoleCard>
       </StackPanel>
 
      </Grid>
     </ScrollViewer>
    </DockPanel>
+
+   <!-- Float above the two work areas, below blocking dialogs and WPF popups. -->
+   <local:ChristmasSnow x:Name="Snowfall" Grid.ColumnSpan="2" Panel.ZIndex="5" ClipToBounds="True" Opacity="0.76"
+                        Visibility="{DynamicResource ChristmasVisibility}"/>
 
    <Grid x:Name="ErrorOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="21" Background="#8C06090F"
          KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="ErrorsKeyDown" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -1602,7 +1705,8 @@
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
          <TextBlock x:Name="NewsTitle" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Ink}" Text="正在检查版本…"/>
-         <TextBlock x:Name="NewsVersions" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
+         <TextBlock x:Name="NewsVersions" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+         <TextBlock x:Name="NewsLoaded" FontSize="12" Foreground="{DynamicResource InkSecondary}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
         </StackPanel>
        </Grid>
       </Border>

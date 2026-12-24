@@ -92,12 +92,10 @@ internal sealed partial class FruPartyCombat : CombatParty100
         // A fresh Reaper cannot inherit P1's shroud. Plentiful Harvest earns one Enshroud
         // in each targetable window. The second party burst starts as Usurper returns at 160.6s.
         var harvests = burst.Where(r => r.Action == 24385);
-        // Open the fresh caster with swordplay. Reserve the DNC and RDM raid buffs
-        // for the four crystals after thaw, where the actual recasts permit another use.
-        var openingDoses = FruPartyProfile.Instance.Inputs(EdenPhase.Ice).Where(r => r.MedicineItem != 0 &&
-            r.Seat is PartyRole.MainTank or PartyRole.OffTank or PartyRole.ShieldHealer or PartyRole.RegenHealer or PartyRole.CasterDps);
+        // A dose at pull is still on cooldown when Ice Age resolves. Keep the recorded
+        // thaw doses, and use the renewable two-minute buffs and swordplay here.
         var manafication = recorded.Single(r => r.Seat == PartyRole.CasterDps && r.Action == 7521 && r.TimeMs == 85425);
-        return recorded.Except(burst).Where(r => r != manafication).Concat(openingDoses.Select(r => r with { TimeMs = 1800 }))
+        return recorded.Except(burst).Where(r => r != manafication)
             .Concat(burst.Select(r => r with { TimeMs = r.TimeMs - 79500 }))
             .Concat(burst.Where(r => r.Seat is not (PartyRole.PhysRangedDps or PartyRole.CasterDps)).Select(r => r with { TimeMs = r.TimeMs + 79000 }))
             .Append(manafication with { TimeMs = 2500 })
@@ -216,10 +214,15 @@ internal sealed partial class FruPartyCombat : CombatParty100
     private float skipInputsThrough = float.NegativeInfinity;
     private (IBattleCharaProxy Actor, uint Entity, uint Original, uint Encounter)? playerHealth;
 
+    internal Func<bool> PlayerDelegated { set => transport.PlayerDelegated = value; }
+
     internal FruPartyCombat(SimWorld world, IFruPartyCombatEncounter encounter, Func<bool> current)
         : base(world, encounter, current, FruPartyProfile.Version)
     {
         this.encounter = encounter;
+        // NPCs can already act before the client binds its player input on RunStarted.
+        if (Plugin.Game is { } game && ReferenceEquals(game.World, world))
+            transport.PlayerDelegated = static () => false;
         EnterCombatPhase(world.Events.Elapsed);
         if (world.Party.Player?.Proxy is { Exists: true, Level: 100 } actor) TrySyncPlayerEncounterHealth(actor);
     }
@@ -289,6 +292,25 @@ internal sealed partial class FruPartyCombat : CombatParty100
         RefreshPlayerBurstPlan();
     }
 
+    // Self-centered attacks apply their normal splash to every eligible crystal.
+    // Their nearest hit can be a dark crystal. Do not carry that hit into the next swing.
+    private void RetargetIceSwings()
+    {
+        var targets = encounter.DamageTargets;
+        foreach (var (actor, model) in models)
+        {
+            if (model.AutoTarget is not { } current || actor is not ISimPartyMember member || !AutomaticPartyInput(actor) ||
+                actor is SimPartyNpc npc && Plugin.Multiplayer?.IsManualRoomSeat(npc) == true) continue;
+            for (int i = 0; i < targets.Count; ++i)
+            {
+                if (targets[i].EntityId != current.EntityId || targets[i].BNpcBaseId != (uint)EdenActor.Dark) continue;
+                var next = FruIceSequence.AttackTarget(member.Role, actor, targets);
+                model.SetAutoTarget(next != null && transport.TryBind(next, out var bound) ? bound : null);
+                break;
+            }
+        }
+    }
+
     protected override bool PrepareFrame(float now)
     {
         if (phase != encounter.CombatPhase || preparing != encounter.PartyPreparation)
@@ -314,6 +336,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             queuedSinboundBlessing = false;
         }
         if (phase is EdenPhase.Clear or EdenPhase.Wipe or EdenPhase.StagePracticeComplete) return false;
+        if (phase == EdenPhase.Ice && !preparing) RetargetIceSwings();
         if (preparing && playerHealth == null && world.Party.Player?.Proxy is { Exists: true, Level: 100 } pendingActor)
             TrySyncPlayerEncounterHealth(pendingActor);
         if (phase == EdenPhase.Pandora && !preparing && !sampledPandoraEntry && encounter.DamageTargets.Any(CombatAttackTarget.Available))
@@ -668,20 +691,31 @@ internal sealed partial class FruPartyCombat : CombatParty100
             // A delayed burst GCD can push the first sign past the ordinary retry window.
             // Keep the signs and their finisher in order; each still requires its own recast.
             if (Rotation(input.Seat) == PartyRole.MeleeDpsA && IsNinjutsuInput(input.Action)) maxDelayMs = 4500;
-            if (phase == EdenPhase.Oracle && !preparing && hasNinjaRotation && Rotation(input.Seat) == PartyRole.MeleeDpsA)
-                maxDelayMs = NinjaPlans.OracleRetry(input.Action, maxDelayMs);
+            if (phase is EdenPhase.Usurper or EdenPhase.Oracle && !preparing && hasNinjaRotation && Rotation(input.Seat) == PartyRole.MeleeDpsA)
+                maxDelayMs = NinjaPlans.BunshinRetry(input.Action, maxDelayMs);
             // TCJ can be delayed by a previous mudra. Give its actual earned finishers one more
             // GCD to weave; both still require their original resource, target and cooldown.
             if (phase == EdenPhase.Usurper && Rotation(input.Seat) == PartyRole.MeleeDpsA && input.Action is 16489 or 36961) maxDelayMs = 5500;
             if (phase == EdenPhase.Usurper && Rotation(input.Seat) == PartyRole.MeleeDpsA && input.Action == 36960) maxDelayMs = 12000;
+            // Meisui can leave Ninki at cap or one Raiju away while the last
+            // Raiton and Tenri Jindo occupy the recorded weave.
+            if (phase == EdenPhase.Usurper && input.Action == 7402 &&
+                world.Party.Get(input.Seat) is { } spender && models.TryGetValue(spender, out var gauge) &&
+                gauge.JobRotationProfile == CombatNinja90Rotation.Level100 && gauge.Resource("NINKI") >= 95)
+                maxDelayMs = 5500;
             // P2 opens with carried burst resources. A previous GCD can occupy the recorded weave
             // for more than the ordinary retry window, so preserve these high-value buttons long
             // enough for the shared job model to release them after that lock clears.
             if (phase == EdenPhase.Usurper && Rotation(input.Seat) == PartyRole.MeleeDpsB && input.Action is 36969 or 24399 or 24390) maxDelayMs = 5500;
             if (phase == EdenPhase.Usurper && Rotation(input.Seat) == PartyRole.CasterDps && input.Action is 25858 or 25856) maxDelayMs = 5500;
             if (phase == EdenPhase.Usurper && Rotation(input.Seat) == PartyRole.PhysRangedDps && input.Action is 15990 or 16007 or 16009) maxDelayMs = 5500;
-            // The cleared pull sows in untargetable windows in P1, P2, Ice and P4. A different
-            // route can interrupt its five-second cast. Retire the retry when attacks resume.
+            // A delayed Gibbet can occupy Harvest Moon's entire GCD. Give the stored
+            // Soulsow one more slot on the two originals without displacing an earned strike.
+            if (phase == EdenPhase.Both && input.Action == 24388 && elapsedMs - input.TimeMs > maxDelayMs &&
+                openTargets.Count(CombatAttackTarget.Available) == 2 && world.Party.Get(input.Seat) is { } ownerOfMoon &&
+                models.TryGetValue(ownerOfMoon, out var moon) && moon.JobRotationProfile == CombatReaperActionPolicy.Level100 &&
+                moon.Resource("SOULSOW") > 0 && moon.Resource("ENSHROUDED") == 0 && CombatReaperActionPolicy.EarnedStrike(moon) == 0)
+                maxDelayMs = 5000;
             if (phase is EdenPhase.Usurper or EdenPhase.Both or EdenPhase.Pandora && Rotation(input.Seat) == PartyRole.MeleeDpsB && input.Action is 24398 or 24385 or 24394 or 24393)
                 maxDelayMs = 5500;
             if (phase is EdenPhase.Oracle or EdenPhase.Both && Rotation(input.Seat) == PartyRole.MeleeDpsB && input.Action == 24394)
@@ -694,7 +728,9 @@ internal sealed partial class FruPartyCombat : CombatParty100
                     Rotation(input.Seat) == PartyRole.MainTank && input.Action == 36932) maxDelayMs = 5500;
                 if (Rotation(input.Seat) == PartyRole.MeleeDpsB && input.Action == 24385) maxDelayMs = 13000;
             }
-            if (input.Action == 24387 && encounter.DamageTargets.Count == 0) maxDelayMs = int.MaxValue;
+            // Keep the five-second Soulsow cast eligible during downtime. Retire it when attacks resume.
+            if (input.Action == 24387 && (encounter.DamageTargets.Count == 0 || encounter is IFruCombatTimeline { PreparingJoint: true }))
+                maxDelayMs = int.MaxValue;
             // The previous kill determines how much real recast carries into the next burst.
             // Stop retrying when this target window ends, even for self-targeted buffs.
             if (phase == EdenPhase.Usurper && !FreshUsurperPractice && input.TimeMs is >= 80000 and <= 100000 &&
@@ -994,8 +1030,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 var button = new uint[] { 20, 36922, 36921 }.FirstOrDefault(id => model.Actions(id).Any(s => s.Ready));
                 if (button != 0)
                 {
-                    var burstTarget = phase == EdenPhase.Ice ? FruIceSequence.LightForSeat(seat, enemies) ??
-                        enemies.FirstOrDefault(e => e.BNpcBaseId == (uint)EdenActor.Veil) : enemies[0];
+                    var burstTarget = phase == EdenPhase.Ice ? FruIceSequence.AttackTarget(seat, actor, enemies) : enemies[0];
                     if (burstTarget == null) continue;
                     var extra = new FruPartyProfile.Input((int)elapsedMs, seat, button, button == 20 ? -((int)seat + 1) : (int)burstTarget.BNpcBaseId, 0);
                     if (TryInput(extra, now)) { ObserveRecordedInput?.Invoke(extra, model, true); continue; }
@@ -1034,8 +1069,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 28 => [25865],
                 _ => []
             };
-            var enemy = phase == EdenPhase.Ice ? FruIceSequence.LightForSeat(seat, enemies) ??
-                enemies.FirstOrDefault(e => e.BNpcBaseId == (uint)EdenActor.Veil) : phase == EdenPhase.Both
+            var enemy = phase == EdenPhase.Ice ? FruIceSequence.AttackTarget(seat, actor, enemies) : phase == EdenPhase.Both
                 ? enemies.OrderByDescending(e => e.Health).First() : enemies[0];
             if (enemy == null) continue;
             if (phase == EdenPhase.Both && actor.Proxy?.ClassJob == 35 && model.JobRotationProfile == CombatRedMageActionPolicy.Level100)
@@ -1079,7 +1113,8 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (used.Contains(seat) ||
             world.Party.Get(seat) is not { Proxy.ClassJob: 39 } reaper || !AutomaticPartyInput(reaper) || !reaper.IsAlive() || reaper.ActionsLocked ||
             reaper.Casting.IsBusy || !models.TryGetValue(reaper, out var model) || model.Faulted) return false;
-        var enemy = enemies.Where(CombatAttackTarget.Available).MinBy(e => Vector3.DistanceSquared(e.Position, reaper.Position));
+        var enemy = phase == EdenPhase.Ice ? FruIceSequence.AttackTarget(seat, reaper, enemies) :
+            enemies.Where(CombatAttackTarget.Available).MinBy(e => Vector3.DistanceSquared(e.Position, reaper.Position));
         if (enemy == null) return false;
         var upcoming = inputs.Skip(cursor).TakeWhile(r => r.TimeMs < elapsedMs + 22000).Where(r => r.Seat == seat).ToArray();
         // Inside an active Enshroud, the 1.5s weaponskills have their own rhythm.
@@ -1159,7 +1194,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             model.Resource("TEN_CHI_JIN") == 0 && model.Resource("NINKI") >= (CombatPartyBuffCoordinator.HasPhysicalRangedBurst(actor, world.Party.Get(Owner(PartyRole.PhysRangedDps))) ||
                 world.Party.Get(Owner(PartyRole.PhysRangedDps))?.Proxy?.ClassJob == 31 &&
                 enemies.Any(e => e.ActiveStatuses.Any(s => s.IsActive && s.StatusId is 3849 or 1221 && s.RemainingTime > 1.5f)) ? 50 : 85) &&
-            (model.Resource("NINKI") == 100 || !CombatInputs().Skip(cursor).TakeWhile(r => r.TimeMs < elapsedMs + 10000).Any(r => r.Seat == seat && r.Action == 16493)))
+            (model.Resource("NINKI") == 100 || !CombatInputs().Skip(cursor).TakeWhile(r => r.TimeMs < elapsedMs + NinjaPlans.BunshinReserveMs).Any(r => r.Seat == seat && r.Action == 16493)))
             options = [36960, 7402];
         else if (actor.Proxy?.ClassJob == 32 &&
             (model.Resource("DARK_ARTS") > 0 || model.Resource("MANA") >= 8500) &&
@@ -1183,8 +1218,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 !model.Snapshot.GetProperty("cooldowns").EnumerateArray().Any(cd =>
                     cd.GetProperty("key").ValueEquals("cd_INTERVENE") &&
                     cd.GetProperty("stacks").GetInt32() == cd.GetProperty("maxStacks").GetInt32()))) continue;
-            var target = phase == EdenPhase.Ice ? FruIceSequence.LightForSeat(seat, enemies) ??
-                enemies.FirstOrDefault(e => e.BNpcBaseId == (uint)EdenActor.Veil) :
+            var target = phase == EdenPhase.Ice ? FruIceSequence.AttackTarget(seat, actor, enemies, row.EffectiveRange) :
                 enemies.Where(e => CombatAttackTarget.Available(e) && CombatAttackTarget.InRange(actor, e, row.EffectiveRange)).MaxBy(e => e.Health);
             if (target != null && phase == EdenPhase.Ice && (!CombatAttackTarget.Available(target) || !CombatAttackTarget.InRange(actor, target, row.EffectiveRange))) continue;
             if (target == null) continue;
@@ -1287,6 +1321,14 @@ internal sealed partial class FruPartyCombat : CombatParty100
     internal static bool NeedsApocalypseWind(EdenPhase? phase, float elapsedMs, uint hp, uint shield, uint maximum) =>
         phase == EdenPhase.Oracle && elapsedMs is >= 123800 and < 129000 && hp > 0 && hp + (ulong)shield < maximum * .75;
 
+    // Excogitation can already have covered the recorded off-tank target.
+    // Recheck both tanks after Black Halo, before the three following swings.
+    internal static SimCharacter? BlackHaloPatient(SimParty party, SimCharacter healer, float range) =>
+        party.FilledSlots().Where(s => s.role.IsTank() && s.member.IsAlive() && s.member.Health < s.member.MaxHealth &&
+            CombatAttackTarget.InRange(healer, s.member, range))
+            .OrderBy(s => s.member.Health + (ulong)s.member.ConfirmedShieldHp)
+            .ThenByDescending(s => s.role == PartyRole.OffTank).FirstOrDefault().member;
+
     private bool AcceptsEquippedRecording(FruPartyProfile.Input input, uint job) =>
         AcceptsAlternateRecording(movedRotations && input.Action is not (7548 or 7559)
             ? input with { Seat = Rotation(input.Seat) } : input, job);
@@ -1328,6 +1370,10 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (encounter.LocalSeatOnly && !ReferenceEquals(member, world.Party.Player)) return false;
         // Recorded openers and medicine must never consume a human peer's action lock.
         if (member is SimNetworkPuppet { BotDriven: false }) return false;
+        // Once Memory's End has passed, spending Soul on the departing original can
+        // occupy the last GCD that fits Soulsow. Leave Feint and support available.
+        if (triedDowntimeSoulsow && input.Target == (int)EdenActor.Oracle && input.Action != 7549 &&
+            due.Any(next => next.Seat == input.Seat && next.Action == 24387)) return false;
         if (input.Action == 16006 && member is SimPartyNpc && world.Party.DancePartnerSeat != -1)
         {
             if (world.Party.ChosenDancePartner() is not ISimPartyMember partner || partner.Role == input.Seat) return false;
@@ -1391,22 +1437,15 @@ internal sealed partial class FruPartyCombat : CombatParty100
             Metadata(member, input.Action) is { CanTargetHostile: true } && Model(member) is { Faulted: false } attacker &&
             attacker.Actions(input.Action).Any(skill => skill.DamagePotency > 0))
             input = input with { Target = (int)survivors[0].BNpcBaseId };
-        SimEnemy? assignedLight = null;
-        if (phase == EdenPhase.Ice && input.Target is (int)EdenActor.Light or (int)EdenActor.Veil)
+        SimEnemy? iceTarget = null;
+        if (phase == EdenPhase.Ice && input.Target is (int)EdenActor.Light or (int)EdenActor.Dark or (int)EdenActor.Veil)
         {
-            var targets = encounter.DamageTargets;
-            if (input.Target == (int)EdenActor.Light || targets.All(t => t.BNpcBaseId != (uint)EdenActor.Veil))
-            {
-                assignedLight = FruIceSequence.LightForSeat(input.Seat, targets);
-                if (assignedLight != null && !FruIceSequence.OwnLight(input.Seat, assignedLight) &&
-                    input.Seat is PartyRole.RegenHealer or PartyRole.ShieldHealer or PartyRole.PhysRangedDps or PartyRole.CasterDps &&
-                    Metadata(member, input.Action) is { CanTargetHostile: true, EffectiveRange: >= 15 } reach)
-                    assignedLight = targets.Where(light => light.BNpcBaseId == (uint)EdenActor.Light &&
-                        Vector3.Distance(member.Position, light.Position) <= reach.EffectiveRange + member.HitboxRadius + light.HitboxRadius)
-                        .OrderByDescending(light => light.Health).ThenBy(light => Vector3.DistanceSquared(member.Position, light.Position)).FirstOrDefault() ?? assignedLight;
-                if (assignedLight != null) input = input with { Target = (int)EdenActor.Light };
-                else if (targets.Any(enemy => enemy.BNpcBaseId == (uint)EdenActor.Veil)) input = input with { Target = (int)EdenActor.Veil };
-            }
+            // A recorded melee input may still resolve to a legal ranged replacement.
+            float? range = Metadata(member, input.Action) is { CanTargetHostile: true, EffectiveRange: >= 15 } reach
+                ? reach.EffectiveRange : null;
+            iceTarget = FruIceSequence.AttackTarget(input.Seat, member, encounter.DamageTargets, range);
+            if (iceTarget == null) return false;
+            input = input with { Target = (int)iceTarget.BNpcBaseId };
         }
         if (phase == EdenPhase.Pandora && Rotation(input.Seat) == PartyRole.ShieldHealer && input.Action == 25865 &&
             (now - entered) * 1000 - input.TimeMs > 1000 &&
@@ -1484,7 +1523,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (!preparing && input.Target > 0 && input.Action is 25859 or 37009)
             input = input with { Action = CombatWhiteMageActionPolicy.AttackButton(model, input.Action) };
         if (input.Target > 0 && input.Action is 25859 or 16532 or 25865 or 16540 or 17870 &&
-            (assignedLight ?? encounter.DamageTargets.Where(e => e.BNpcBaseId == input.Target && CombatAttackTarget.Available(e))
+            (iceTarget ?? encounter.DamageTargets.Where(e => e.BNpcBaseId == input.Target && CombatAttackTarget.Available(e))
                 .MinBy(e => Vector3.DistanceSquared(npc.Position, e.Position))) is { } spellTarget &&
             transport.TryBind(spellTarget, out var spellToken) && spellToken != null)
         {
@@ -1514,7 +1553,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             DiagnosticLog.Info($"[FruMedicine] {input.Seat} item={input.MedicineItem} phase={phase} time={now - entered:F3}");
             return true;
         }
-        SimEnemy? ReaperTarget() => assignedLight ?? encounter.DamageTargets
+        SimEnemy? ReaperTarget() => iceTarget ?? encounter.DamageTargets
             .Where(enemy => CombatAttackTarget.Available(enemy) && (input.Target <= 0 || enemy.BNpcBaseId == input.Target))
             .MinBy(enemy => Vector3.DistanceSquared(npc.Position, enemy.Position));
 
@@ -1560,9 +1599,14 @@ internal sealed partial class FruPartyCombat : CombatParty100
              due.Any(prior => prior.Seat == input.Seat && prior.TimeMs < input.TimeMs && prior.Action == 24394))) return false;
         if (phase == EdenPhase.Both && input.TimeMs >= NinjaPlans.ReturnMs && input.Action is 2259 or 18805 or 2264 &&
             CombatAttackTarget.FirstReachable(npc, encounter.DamageTargets, 20) == null) return false;
-        // A late Bunshin must earn its proc before ordinary combo recovery can replace the request.
-        if (phase == EdenPhase.Oracle && input.Action == 25774 &&
+        // Protect the proc through a delayed weave. An underfunded P2 return
+        // still needs a weaponskill to build Ninki before Bunshin can release.
+        if (input.Action == 25774 && (phase == EdenPhase.Oracle || phase == EdenPhase.Usurper && model.Resource("NINKI") >= 50) &&
             due.Any(other => other.Seat == input.Seat && other.Action == 16493)) return false;
+        if (phase == EdenPhase.Usurper && input.Action == 7402 && (now - entered) * 1000 - input.TimeMs > SupportRetryMs(phase, input) &&
+            !CombatJobActionPolicy.WeaveFits(CombatJobActionPolicy.GcdRemaining(model), .7)) return false;
+        if (phase == EdenPhase.Both && input.Action == 7402 &&
+            NinjaPlans.CrowdsJointWeaponskill(input, due, CombatJobActionPolicy.GcdRemaining(model))) return false;
         if (model.JobRotationProfile == CombatNinja90Rotation.Level100 && input.Action is 7402 or 36960 && model.Resource("NINKI") < 100)
         {
             var elapsedMs = (now - entered) * 1000;
@@ -1570,7 +1614,10 @@ internal sealed partial class FruPartyCombat : CombatParty100
                 due.Any(other => other.Seat == input.Seat && other.Action == 16493)) return false;
             var plan = CombatInputs();
             bool earnsFive = false;
-            for (int next = cursor; next < plan.Count && plan[next].TimeMs <= elapsedMs + 6000; next++)
+            // A carried P1 cooldown can push Bunshin beyond the ordinary six-second
+            // lookahead. Give planned P2 spenders the same horizon as spare weaves.
+            int reserveMs = phase == EdenPhase.Usurper ? NinjaPlans.BunshinReserveMs : 6000;
+            for (int next = cursor; next < plan.Count && plan[next].TimeMs <= elapsedMs + reserveMs; next++)
             {
                 var button = plan[next];
                 if (button.Seat != input.Seat) continue;
@@ -1640,7 +1687,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             }
         }
         if (model.JobRotationProfile == CombatRedMageActionPolicy.Level100 && input.Target > 0 && CombatRedMageActionPolicy.IsAttackGcd(input.Action) &&
-            (assignedLight ?? encounter.DamageTargets.FirstOrDefault(enemy => enemy.BNpcBaseId == input.Target)) is { } attackTarget)
+            (iceTarget ?? encounter.DamageTargets.FirstOrDefault(enemy => enemy.BNpcBaseId == input.Target)) is { } attackTarget)
         {
             var chosen = RedMageAttack(npc, attackTarget, model, input.Action, now);
             if (chosen == null) return false;
@@ -1744,21 +1791,23 @@ internal sealed partial class FruPartyCombat : CombatParty100
             input = input with { Action = reaper.ActionId };
         }
         if (input.Target > 0 && now - entered >= input.TimeMs / 1000f + .45f &&
-            (assignedLight ?? encounter.DamageTargets.FirstOrDefault(enemy => enemy.BNpcBaseId == input.Target)) is { } originalEnemy &&
+            (iceTarget ?? encounter.DamageTargets.FirstOrDefault(enemy => enemy.BNpcBaseId == input.Target)) is { } originalEnemy &&
             ReplacementWeaponskill(npc, originalEnemy, model, input.Action, action, now) is { } replacement)
         {
             action = replacement;
             input = input with { Action = replacement.ActionId };
         }
         if (model.JobRotationProfile == CombatPaladinActionPolicy.Level100 && input.Target > 0 &&
-            (assignedLight ?? encounter.DamageTargets.FirstOrDefault(e => e.BNpcBaseId == input.Target)) is { } swordTarget &&
+            (iceTarget ?? encounter.DamageTargets.FirstOrDefault(e => e.BNpcBaseId == input.Target)) is { } swordTarget &&
             CombatPaladinActionPolicy.SelectWeaponskill(model, input.Action, action, id =>
-                Metadata(npc, id) is { } weapon && CombatAttackTarget.InRange(npc, swordTarget, weapon.EffectiveRange)) is { } sword)
+                Metadata(npc, id) is { } weapon && InWeaponskillRange(npc, swordTarget, weapon.EffectiveRange)) is { } sword)
         {
             action = sword;
             input = input with { Action = sword.ActionId };
         }
         if (action == null) return false;
+        if (phase == EdenPhase.Both && action.ActionId == 2240 && NinjaPlans.CrowdsFinalRaiton(input.TimeMs, now - entered) &&
+            model.Resource("KASSATSU") > 0) return false;
         // Recorded attacks and ResolveAttack can both select Perfectio independently.
         // Re-enter normal target, range, mark and native checks with the earned strike or combo.
         if (input.Action == 36973 && DeferPerfectio(npc, now))
@@ -1828,9 +1877,11 @@ internal sealed partial class FruPartyCombat : CombatParty100
         bool selfPulse = input.Action == 7535 && row.CanTargetSelf && !row.CanTargetHostile ||
             npc is SimPlayer && input.Target > 0 && row.IsSelfCenteredCircle && !row.CanTargetHostile && !row.CanTargetParty && !row.CanTargetAlly;
         var target = ground.HasValue || selfPulse ? npc : input.Target < 0 ? world.Party.Get(-input.Target - 1) : input.Target == 0 && row.CanTargetSelf ? npc :
-            assignedLight ?? encounter.DamageTargets.Where(e => e.BNpcBaseId == input.Target).OrderBy(e => Vector3.DistanceSquared(npc.Position, e.Position)).FirstOrDefault();
+            iceTarget ?? encounter.DamageTargets.Where(e => e.BNpcBaseId == input.Target).OrderBy(e => Vector3.DistanceSquared(npc.Position, e.Position)).FirstOrDefault();
         if (phase == EdenPhase.Usurper && HammerPatient(world.Party, input.Action, input.TimeMs) is { } hammer)
             target = hammer;
+        if (phase == EdenPhase.Oracle && input is { Action: 3570, TimeMs: 84344 } && npc.Proxy?.ClassJob == 24)
+            target = BlackHaloPatient(world.Party, npc, row.EffectiveRange);
         if (target == null && encounter.CountdownTarget is { } opening && input.Target == opening.BNpcBaseId &&
             encounter.CanPrecast(npc, opening, input.Action, action.CastSeconds)) target = opening;
         // The helper resolves the eight-player hit using the original Usurper's outgoing debuffs.
@@ -1858,7 +1909,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
             var preferred = target as SimEnemy;
             if (bosses.Count == 2 && Math.Abs((long)bosses[0].Health - bosses[1].Health) > bosses[0].MaxHealth / 100)
                 preferred = bosses[0].Health > bosses[1].Health ? bosses[0] : bosses[1];
-            target = AimJointAttack(npc, bosses, preferred, row);
+            target = AimJointAttack(npc, bosses, preferred, row, action);
         }
         if (target == null || target.IsAlive() == action.Resurrection || (target != npc && Vector3.Distance(npc.Position, target.Position) >
             row.EffectiveRange + npc.HitboxRadius + target.HitboxRadius) || !transport.TryBind(target, out var token)) return false;
@@ -1873,6 +1924,21 @@ internal sealed partial class FruPartyCombat : CombatParty100
             input = input with { Action = mark.ActionId };
             action = mark;
             row = markRow;
+        }
+        // Soul and Esprit survive Crystallize Time. Avoid spending them on a hit
+        // that cannot land. A faster combo strike can still fit instead of Soul Slice.
+        if (phase == EdenPhase.Both && target is SimEnemy joint &&
+            action.ActionId is 24380 or 24389 or 24390 or 24391 or 24393 or 16005 or 36985 &&
+            !LandsBeforeJointHide((EdenActor)joint.BNpcBaseId, now - entered, action))
+        {
+            if (action.ActionId != 24380) return false;
+            uint combo = CombatJobActionPolicy.CurrentComboButton(model, 24373);
+            if (model.Actions(combo).FirstOrDefault(a => a.ActionId == combo && a.Ready && (!a.HasCombo || a.ComboReady)) is not { } strike ||
+                !LandsBeforeJointHide((EdenActor)joint.BNpcBaseId, now - entered, strike) ||
+                Metadata(npc, combo) is not { } comboRow || !CombatAttackTarget.InRange(npc, joint, comboRow.EffectiveRange)) return false;
+            input = input with { Action = combo };
+            action = strike;
+            row = comboRow;
         }
         // Adloquium's cast can have ended before its shield arrives. Recheck on the next
         // input window so Deployment consumes its cooldown only with a real donor shield.
@@ -2038,13 +2104,20 @@ internal sealed partial class FruPartyCombat : CombatParty100
         catch (InvalidOperationException error) { Cancel(actor); Report(actor, input.Action, error.Message); return false; }
     }
 
+    // Somber Dance can take the recorded target out of range while the other
+    // original stays in melee. Check both before downgrading to a ranged GCD.
+    // AimJointAttack still owns the final target and the HP balance check.
+    private bool InWeaponskillRange(SimCharacter actor, SimEnemy original, float range) =>
+        CombatAttackTarget.InRange(actor, original, range) ||
+        phase == EdenPhase.Both && CombatAttackTarget.FirstReachable(actor, encounter.DamageTargets, range) != null;
+
     private CombatJobModelAction? ReplacementWeaponskill(SimCharacter npc, SimEnemy enemy, CombatJobModelBridge model,
         uint planned, CombatJobModelAction? available, float now)
     {
         if (!CombatAttackTarget.Available(enemy) || planned == 24380 && phase is not (EdenPhase.Both or EdenPhase.Pandora) &&
             !(phase == EdenPhase.Ice && FreshUsurperPractice)) return null;
         return CombatJobActionPolicy.RecoverAttackGcd(model, planned, available,
-            id => Metadata(npc, id) is { CanTargetHostile: true } row && CombatAttackTarget.InRange(npc, enemy, row.EffectiveRange),
+            id => Metadata(npc, id) is { CanTargetHostile: true } row && InWeaponskillRange(npc, enemy, row.EffectiveRange),
             cast => cast <= 0 || npc.MoveDestination == null || CanPauseForCast(npc, now, cast));
     }
 

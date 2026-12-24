@@ -12,12 +12,15 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatEnemyAreaMitigation
 {
+    public const string Profile80 = "cn-2026.10.06-owned-enemy-area-mitigation80-v1";
     public const string Profile90 = "cn-2026.10.06-owned-enemy-area-mitigation90-v1";
     public const uint Action = 7535;
     public const ushort Status = 1193;
     public const float Radius = 5;
     public const double Duration = 10;
-    public static bool Supports(string job, int level) => level == 90 && job is "PLD" or "WAR" or "DRK" or "GNB";
+    public static bool Supports(string job, int level) => level is 80 or 90 && job is "PLD" or "WAR" or "DRK" or "GNB";
+    internal static string? ProfileFor(string job, int level) =>
+        !Supports(job, level) ? null : level == 80 ? Profile80 : Profile90;
 }
 
 public sealed record CombatEnemyAreaMitigationRelease(string Sequence, uint GlobalSequence,
@@ -36,7 +39,7 @@ public sealed partial class CombatJobModelBridge
     private readonly HashSet<string> enemyAreaInputs = [];
     private readonly HashSet<string> completedEnemyAreaInputs = [];
     private readonly List<CombatEnemyAreaMitigationRelease> enemyAreaReleases = [];
-    public bool EnemyAreaMitigationEnabled => enemyAreaMitigationProfile == CombatEnemyAreaMitigation.Profile90;
+    public bool EnemyAreaMitigationEnabled => enemyAreaMitigationProfile != null;
     public IReadOnlyList<CombatEnemyAreaMitigationRelease> EnemyAreaMitigationReleases => enemyAreaReleases;
     private bool IsEnemyAreaMitigation(CombatJobModelAction action)
         => EnemyAreaMitigationEnabled && action.ActionId == CombatEnemyAreaMitigation.Action;
@@ -97,7 +100,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatEnemyAreaMitigati
             !double.IsFinite(remaining) || remaining <= 0 || remaining > CombatEnemyAreaMitigation.Duration ||
             !TryRead(provider, out var caster, out _) || caster is not { Alive: true, Hostile: false } ||
             Get(provider).Proxy.ClassJob != CombatJobCatalog.Jobs.Single(j => j.Key == job).JobId)
-            throw new InvalidOperationException("Enemy-area release requires its exact level90 tank and source lifetime.");
+            throw new InvalidOperationException("Enemy-area release requires its matching tank and source lifetime.");
         var targets = new List<CombatActorToken>();
         foreach (var enemy in world.Children.OfType<SimEnemy>())
         {

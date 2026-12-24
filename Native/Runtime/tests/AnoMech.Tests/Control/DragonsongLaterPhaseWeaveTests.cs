@@ -519,6 +519,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         DragonsongP7MoguAi.Towers(cycle, game.World, moves);
         Assert.That(moves.NextImmediateMoveIn(player), Is.EqualTo(cycle.AkhMornCastAt + .2f).Within(.01f));
         Assert.That(moves.NextImmediateMoveIn(source), Is.EqualTo(float.MaxValue));
+        Assert.That(moves.NextScheduledMoveIn(source), Is.EqualTo(cycle.AkhMornCastAt + .2f).Within(.01f));
+        P6Fight.SourceOwnsActions = false;
+        Assert.That(moves.NextImmediateMoveIn(source), Is.EqualTo(cycle.InOut2At + .1f).Within(.01f),
+            "Only the selected caster plan can reserve time for the second move.");
     }
 
     [TestCase("PLD", PartyRole.OffTank, 17u, (ushort)74)]
@@ -1442,17 +1446,25 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         else Assert.That(action, Is.EqualTo(expected));
     }
 
-    [Test]
-    public void OpeningMightPrecastsCureOnHealthyTankBetweenHits()
+    [TestCase(100, false)]
+    [TestCase(96, false)]
+    [TestCase(85, true)]
+    public void OpeningMightTimesCureBetweenHitsOnlyForAnOutstandingDeficit(int percent, bool expected)
     {
         StartLaterPhaseSource("WHM", "P2", PartyRole.RegenHealer);
         P6Fight.SourceOwnsP1Support = true;
         SetP6Clock(14);
         var tank = game.World.Party.Get(PartyRole.MainTank)!;
-        fake.BattleCharas.ActorAt(tank.Proxy!.Slot)!.Health = tank.MaxHealth;
+        fake.BattleCharas.ActorAt(tank.Proxy!.Slot)!.Health = tank.MaxHealth * (uint)percent / 100;
         var heal = PrepareP6Support();
-        Assert.That(heal?.Target, Is.SameAs(tank));
-        Assert.That(heal!.Cast.ActionId, Is.EqualTo(135));
+        if (expected)
+        {
+            Assert.That(heal?.Target, Is.SameAs(tank));
+            Assert.That(heal!.Cast.ActionId, Is.EqualTo(135));
+            Assert.That(14f + heal.Cast.CastSeconds + .98f, Is.InRange(16.05f, 17.4f));
+        }
+        else Assert.That(heal, Is.Null, "A reference time alone must not spend a healing GCD.");
+        if (heal != null) runtime.CancelPrepared(source, heal.Cast);
     }
 
     [Test]

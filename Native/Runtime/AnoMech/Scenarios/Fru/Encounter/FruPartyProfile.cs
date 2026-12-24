@@ -111,7 +111,7 @@ internal sealed class FruPartyProfile
                 // The CN Apocalypse route sends MT out for Darkest Dance. Use TBN and Dark Mind
                 // on the shared Halo and save Shadowed Vigil for the solo hit.
                 (EdenPhase.Oracle, { Seat: PartyRole.MainTank, Action: 36927, TimeMs: 78239 }) => input with { TimeMs = 126200 },
-                // The surviving MT keeps the next three autos. ST already has Excogitation and Tetragrammaton.
+                // MT keeps the next three autos. Excogitation covers ST and WHM rechecks both tanks at the next weave.
                 (EdenPhase.Oracle, { Seat: PartyRole.OffTank, Action: 3541, TimeMs: 83353, Target: -2 }) => input with { Target = -1 },
                 // Weave Expedient after Ruin II. Desperate Measures must still be up at +131.865,
                 // even without a parry or a critical shield on the tank baiting Darkest Dance.

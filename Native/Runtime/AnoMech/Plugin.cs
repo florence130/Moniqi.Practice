@@ -90,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     private ControlPipeServer? legacyControlPipe;
     private ClientCombatRuntime? combatRuntime;
     internal GameRuntimeControlAdapter? Controls { get; private set; }
+    internal Starlit.Stage.CardRoomController? Cards { get; private set; }
     private CombatCalibrationControl? calibrationControl;
     private DateTimeOffset nextControlPoll;
 
@@ -103,6 +104,7 @@ public sealed class Plugin : IDalamudPlugin
             legacyControlPipe = new ControlPipeServer(runtimeControl, optionalLegacyEndpoint: true);
             BridgeWindow = new ClientBridgeWindow(() => practiceUnavailable, this);
             windowSystem.AddWindow(BridgeWindow);
+            windowSystem.AddWindow(BridgeWindow.CreateAdventureWindow());
             if (!RegisterCommand(CommandName, "打开塔塔露帮手的练习控制台。"))
                 throw new InvalidOperationException("/tataruhelper 已被占用。");
             RegisterCommand("/moniqi", "兼容命令，等同于 /tataruhelper。");
@@ -110,6 +112,7 @@ public sealed class Plugin : IDalamudPlugin
             RegisterCommand(LegacyCommandName, "兼容命令，等同于 /tataruhelper。");
             PluginInterface.UiBuilder.Draw += windowSystem.Draw;
             PluginInterface.UiBuilder.Draw += MechanicTeachingOverlay.Draw;
+            PluginInterface.UiBuilder.Draw += BridgeWindow.DrawActionLab;
             PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
             Framework.Update += InitializePractice;
@@ -144,6 +147,16 @@ public sealed class Plugin : IDalamudPlugin
                 {
                     ReportFault(PracticeFault.Compatibility);
                     practiceUnavailable = PracticeFault.Compatibility.WithDetail(practiceUnavailable);
+                }
+                else if (CnBuildBinding.VerifiedFramework == "soil")
+                {
+                    try
+                    {
+                        Cards = new(this);
+                        if (!RegisterCommand("/ddz", "在旅馆进入斗地主牌室。/ddz help 查看操作，/ddz leave 离场。"))
+                            DiagnosticLog.Warn("[GameHall] /ddz is taken. Use /tataruhelper ddz.");
+                    }
+                    catch (Exception error) { Log.Error(error, "Unable to initialize the card room."); }
                 }
             }
             catch (Exception error)
@@ -219,7 +232,10 @@ public sealed class Plugin : IDalamudPlugin
         calibrationControl = new CombatCalibrationControl(PluginInterface.GetPluginConfigDirectory());
         DiagnosticLog.Info("[Plugin] constructed OK -- all hooks and pointers initialized.");
         Framework.Update += OnFrameworkUpdate;
-        Controls = new GameRuntimeControlAdapter(Game, controlledDuties, calibrationControl, combatRuntime, MainWindow.StartDesktopScenario, Runs.Reset);
+        Controls = new GameRuntimeControlAdapter(Game, controlledDuties, calibrationControl, combatRuntime, MainWindow.StartDesktopScenario, Runs.Reset)
+        {
+            CardRoomActive = () => Cards?.Busy == true
+        };
         runtimeControl!.Attach(Controls);
     }
 
@@ -232,6 +248,7 @@ public sealed class Plugin : IDalamudPlugin
             Framework.Update -= InitializePractice;
             Core.Game.PullCountdown.Stop();
             PluginInterface.UiBuilder.Draw -= MechanicTeachingOverlay.Draw;
+            if (BridgeWindow != null) PluginInterface.UiBuilder.Draw -= BridgeWindow.DrawActionLab;
             PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
             PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
             PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
@@ -263,6 +280,9 @@ public sealed class Plugin : IDalamudPlugin
 #if DEBUG
             if (DamageDebugWindow != null) windowSystem.RemoveWindow(DamageDebugWindow);
 #endif
+            try { Cards?.Dispose(); }
+            catch (Exception error) { Log.Error(error, "Card room cleanup failed."); }
+            Cards = null;
             Presentation?.Dispose();
             Presentation = null;
             calibrationControl?.Dispose();
@@ -325,9 +345,13 @@ public sealed class Plugin : IDalamudPlugin
         }
         try { Presentation?.Tick(); }
         catch (Exception e) { ReportFault(PracticeFault.Presentation, e); }
+        try { BridgeWindow.DispatchLabInput(); }
+        catch (Exception e) { ReportFault(PracticeFault.Panel, e); }
         try { Game.Tick(simDelta); }
         catch (Exception e) { ReportFault(PracticeFault.Simulation, e); }
-        try { SpectatorCamera.Tick(); }
+        try { Cards?.Tick(fw->FrameDeltaTime); }
+        catch (Exception e) { Log.Error(e, "Card room update failed."); }
+        try { if (Cards?.Busy != true) SpectatorCamera.Tick(); }
         catch (Exception e) { ReportFault(PracticeFault.Camera, e); }
 #if DEBUG
         try { DamageDebugWindow.Instance?.Tick(fw->FrameDeltaTime); }
@@ -426,7 +450,7 @@ public sealed class Plugin : IDalamudPlugin
         var now = DateTimeOffset.UtcNow;
         if (localControl == null || now < nextControlPoll) return;
         nextControlPoll = now.AddMilliseconds(100);
-        var accepted = localControl.Poll(now, busy: false);
+        var accepted = localControl.Poll(now, busy: Cards?.Busy == true);
         if (accepted == null) return;
         try
         {
@@ -570,6 +594,8 @@ public sealed class Plugin : IDalamudPlugin
     private void OnLogout(int type, int code)
     {
         ZoneControl.NoteLogout(type, code);
+        BridgeWindow.ClearOnLogout();
+        Cards?.Logout();
         if (Multiplayer?.InSession == true) Multiplayer.LeaveSession();
     }
 
@@ -587,13 +613,26 @@ public sealed class Plugin : IDalamudPlugin
     private void ExecuteCommand(string command, string args)
     {
         if (disposed) return;
+        args = args.Trim();
+        if (command == "/ddz" || args == "ddz" || args.StartsWith("ddz ", StringComparison.Ordinal))
+        {
+            if (Cards == null) ChatGui.Print("[塔塔露帮手] 请使用带有游戏大厅的橙月版本。");
+            else Cards.Enqueue(command == "/ddz" ? args : args[3..]);
+            return;
+        }
         switch (args.Trim())
         {
+            case "light" or "heavy" or "step" or "comet" or "blade":
+                BridgeWindow.LabCommand(args.Trim());
+                break;
             case "rooms":
-                ChatGui.Print("[塔塔露帮手] 请在桌面控制台的「联机房间」页管理房间。");
+                if (Game?.Zone != null || Cards?.Busy == true)
+                    ChatGui.Print("[塔塔露帮手] 请先返回旅馆，再打开联机房间。");
+                else BridgeWindow.OpenRooms();
                 break;
             case "leave":
                 if (practiceUnavailable is { } reason) ChatGui.Print($"[塔塔露帮手] {reason}");
+                else if (Cards?.Busy == true) Cards.Enqueue("leave");
                 else Runs.Leave();
                 break;
             // Dragonsong's FFLogs numbers and the bots' fight (Sources/DSR-SIM-PLAN.md); read at the
@@ -609,7 +648,7 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    private void ShowPracticeControls() => BridgeWindow.IsOpen = true;
+    private void ShowPracticeControls() => BridgeWindow.IsOpen = Cards?.Busy != true;
 
     public void ToggleConfigUi() => BridgeWindow?.Toggle();
     public void ToggleMainUi() => BridgeWindow?.Toggle();

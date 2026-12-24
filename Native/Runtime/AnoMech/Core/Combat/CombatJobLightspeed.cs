@@ -29,9 +29,9 @@ public sealed partial class CombatJobModelBridge
             var seconds = spell.Availability.GetProperty("castTime").GetDouble();
             if (seconds is >= 0 and < 60) times[button.ActionId] = (int)Math.Round(seconds * 1000);
         }
-        // The native hotbar can query Malefic (3596) before it issues Fall Malefic.
+        // The native hotbar can query Malefic (3596) before issuing the synced spell.
         // The source catalog starts at Malefic III.
-        if (times.TryGetValue(25871, out var malefic)) times[3596] = malefic;
+        if (times.TryGetValue(UsesLevel80JobRules ? 16555u : 25871u, out var malefic)) times[3596] = malefic;
         lightspeedCasts = times;
     }
 

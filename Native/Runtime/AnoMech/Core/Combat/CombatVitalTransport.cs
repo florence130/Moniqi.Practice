@@ -16,7 +16,17 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
 {
     internal Func<CombatRoomVitalRequest, bool>? ForwardRoomVital { get; set; }
     private sealed record VitalEffect(CombatActorToken Source,CombatMaxHealthRule Rule,string Instance,uint Global,Func<object,JsonElement> Calculator,Action Retired,SimStatus Status,int SourceLevel);
-    private sealed class VitalTarget(CombatActorToken token,uint baseline){public CombatActorToken Token=token;public uint Baseline=baseline;public Guid Lease=Guid.NewGuid();public uint ExpectedMaximum=baseline;public Dictionary<ushort,VitalEffect> Effects=[];}
+    private sealed record VitalPenalty(CombatVitalCap Cap, SimStatus Status, byte Job, byte Level);
+    private sealed class VitalTarget(CombatActorToken token,uint baseline)
+    {
+        public CombatActorToken Token=token;
+        public uint Baseline=baseline;
+        public Guid Lease=Guid.NewGuid();
+        public uint ExpectedMaximum=baseline;
+        public uint UncappedMaximum=baseline;
+        public Dictionary<ushort,VitalEffect> Effects=[];
+        public VitalPenalty? Penalty;
+    }
     private readonly Dictionary<CombatActorToken,VitalTarget> vitalTargets=[];
     internal CombatVitalTransition ApplyRoomVital(CombatRoomVitalRequest request, uint global, Func<object, JsonElement> calculator)
     {
@@ -56,18 +66,38 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
     }
     private static CombatVitalTransition PlanVital(VitalTarget state,IBattleCharaProxy proxy,IEnumerable<ushort> after,VitalEffect computer,ushort? application)
     {
-        var p=computer.Calculator(new{op="vitalPlan",baseMaximum=state.Baseline,health=proxy.Health,maximum=proxy.MaxHealth,before=state.Effects.Keys.ToArray(),after=after.ToArray(),applicationStatus=application});
-        if(p.GetProperty("profile").GetString()!=CombatMaxHealthRules.Profile||p.GetProperty("healthBefore").GetUInt32()!=proxy.Health||p.GetProperty("maximumBefore").GetUInt32()!=proxy.MaxHealth||proxy.MaxHealth!=state.ExpectedMaximum)
+        var p=computer.Calculator(new{op="vitalPlan",baseMaximum=state.Baseline,health=proxy.Health,maximum=state.UncappedMaximum,before=state.Effects.Keys.ToArray(),after=after.ToArray(),applicationStatus=application});
+        if(p.GetProperty("profile").GetString()!=CombatMaxHealthRules.Profile||p.GetProperty("healthBefore").GetUInt32()!=proxy.Health||p.GetProperty("maximumBefore").GetUInt32()!=state.UncappedMaximum||proxy.MaxHealth!=state.ExpectedMaximum)
             throw new InvalidOperationException("Source vital plan differs from the exact registered receiver state.");
         return new(proxy.Health,proxy.MaxHealth,p.GetProperty("healthAfter").GetUInt32(),p.GetProperty("maximumAfter").GetUInt32(),p.GetProperty("nominalRecovery").GetUInt32(),p.GetProperty("actualRecovery").GetUInt32(),p.GetProperty("clampedHealth").GetUInt32());
     }
-    private void WriteVital(VitalTarget state,Binding target,VitalEffect proof,CombatVitalTransition plan,bool release,bool retiring)
+    private CombatVitalTransition WriteVital(VitalTarget state,Binding target,VitalEffect proof,CombatVitalTransition plan,bool release,bool retiring)
     {
-        string reason="";var mana=target.Proxy.Mana;var job=CombatJobCatalog.Jobs.Single(j=>j.Key==proof.Rule.Job).JobId;
-        var write=new CombatVitalWrite(Guid.NewGuid(),new(worldId,generation(),state.Token.InstanceId,state.Lease,state.Token.EntityId,state.Token.GameObjectId),state.Baseline,plan.BeforeMaximum,plan.BeforeHealth,plan.Maximum,plan.Health,proof.Source.EntityId,proof.Source.GameObjectId,checked((byte)job),proof.SourceLevel,proof.Global,release,retiring);
-        target.Actor.ApplyVitalWrite(write with { StatusId = proof.Rule.StatusId });
+        var job=CombatJobCatalog.Jobs.Single(j=>j.Key==proof.Rule.Job).JobId;
+        var uncapped=plan.Maximum;
+        if(state.Penalty is { } penalty)
+        {
+            var maximum=penalty.Cap.Limit(uncapped);
+            var health=Math.Min(maximum,plan.Health);
+            plan=plan with {Maximum=maximum,Health=health,ActualRecovery=health>plan.BeforeHealth?health-plan.BeforeHealth:0,
+                ClampedHealth=health<plan.BeforeHealth?plan.BeforeHealth-health:0};
+        }
+        CommitVitals(state,target,plan,uncapped,proof.Source.EntityId,proof.Source.GameObjectId,
+            checked((byte)job),proof.SourceLevel,proof.Global,proof.Rule.StatusId,release,retiring,state.Penalty?.Cap);
+        return plan;
+    }
+    private void CommitVitals(VitalTarget state, Binding target, CombatVitalTransition plan, uint uncapped,
+        uint source, ulong gameObject, byte job, int level, uint sequence, ushort status,
+        bool release, bool retiring, CombatVitalCap? cap)
+    {
+        var mana=target.Proxy.Mana;
+        string reason="";
+        var write=new CombatVitalWrite(Guid.NewGuid(),new(worldId,generation(),state.Token.InstanceId,state.Lease,state.Token.EntityId,state.Token.GameObjectId),state.Baseline,plan.BeforeMaximum,plan.BeforeHealth,plan.Maximum,plan.Health,source,gameObject,job,level,sequence,release,retiring)
+            {StatusId=status,Cap=cap,UncappedMaximum=uncapped};
+        target.Actor.ApplyVitalWrite(write);
         if(target.Proxy.Health!=plan.Health||target.Proxy.MaxHealth!=plan.Maximum||target.Proxy.Mana!=mana||!VitalCensus(target,out reason))throw new InvalidOperationException("Final vital native HP/MP/status readback failed: "+reason);
         state.ExpectedMaximum=plan.Maximum;
+        state.UncappedMaximum=uncapped;
     }
     public CombatVitalTransition ApplyVital(CombatActorToken source,CombatActorToken target,CombatMaxHealthRule rule,string instance,double remaining,int sourceLevel,uint globalSequence,Func<object,JsonElement> calculator,Action retired)
     {
@@ -82,7 +112,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
         if(prior!=null)prior.Status.Despawn();
         var status=b.Actor.AddStatus(rule.StatusId,(float)remaining,1,true,Get(source).Actor.GameObjectId,broadcastAddEvent:false)??throw new InvalidOperationException("Vital source status could not attach.");
         var effect=provisional with{Status=status};
-        WriteVital(state,b,effect,plan,false,false);vitalTargets[target]=state;state.Effects[rule.StatusId]=effect;b.Actor.SetVitalOwner(this,()=>RetireVitalTarget(target));prior?.Retired();return plan;
+        plan=WriteVital(state,b,effect,plan,false,false);vitalTargets[target]=state;state.Effects[rule.StatusId]=effect;b.Actor.SetVitalOwner(this,()=>RetireVitalTarget(target));prior?.Retired();return plan;
     }
     public bool VitalCurrent(CombatActorToken source,CombatActorToken target,string instance,out string reason)
     {
@@ -101,8 +131,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
         {
             var effect=state.Effects.Values.SingleOrDefault(e=>e.Source==source&&e.Instance==instance);if(effect==null)continue;
             var b=VitalBinding(state.Token,true);if(b.Proxy.MaxHealth!=state.ExpectedMaximum)throw new InvalidOperationException("Vital retirement found an unknown native maximum; no correction attempted.");
-            var plan=PlanVital(state,b.Proxy,state.Effects.Keys.Where(k=>k!=effect.Rule.StatusId),effect,null);if(effect.Status.IsActive)effect.Status.Despawn();WriteVital(state,b,effect,plan,state.Effects.Count==1,true);state.Effects.Remove(effect.Rule.StatusId);effect.Retired();
-            if(state.Effects.Count==0){b.Actor.ClearVitalOwner(this);vitalTargets.Remove(state.Token);}
+            var plan=PlanVital(state,b.Proxy,state.Effects.Keys.Where(k=>k!=effect.Rule.StatusId),effect,null);if(effect.Status.IsActive)effect.Status.Despawn();WriteVital(state,b,effect,plan,state.Effects.Count==1&&state.Penalty==null,true);state.Effects.Remove(effect.Rule.StatusId);effect.Retired();
+            if(state.Effects.Count==0&&state.Penalty==null){b.Actor.ClearVitalOwner(this);vitalTargets.Remove(state.Token);}
         }
     }
     private bool OwnedVitalStatus(CombatActorToken source,CombatActorToken target,SimStatus status)
@@ -112,6 +142,13 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
     private void RetireVitalTarget(CombatActorToken target)
     {
         if(!vitalTargets.TryGetValue(target,out var state))return;var b=VitalBinding(target,true);if(b.Proxy.MaxHealth!=state.ExpectedMaximum)throw new InvalidOperationException("Vital actor retirement found an unknown native maximum.");
+        if (state.Penalty is { } penalty)
+        {
+            foreach (var effect in state.Effects.Values) if (effect.Status.IsActive) effect.Status.Despawn();
+            EndHealthCap(state, penalty, true);
+            foreach (var effect in state.Effects.Values) effect.Retired();
+            return;
+        }
         var proof=state.Effects.Values.First();var plan=PlanVital(state,b.Proxy,[],proof,null);foreach(var effect in state.Effects.Values)if(effect.Status.IsActive)effect.Status.Despawn();WriteVital(state,b,proof,plan,true,true);
         vitalTargets.Remove(target);b.Actor.ClearVitalOwner(this);foreach(var effect in state.Effects.Values)effect.Retired();
     }

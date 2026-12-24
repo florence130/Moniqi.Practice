@@ -141,13 +141,18 @@ public sealed partial class MultiplayerManager
     {
         if (recorder is not { } r) return;
         var log = Plugin.Game.World.Raidboss;
-        if (!r.HasPending && !log.HasRoomEvents) return;
+        var journal = Plugin.Game.World.SimEvents.Meter.Act;
+        bool publishMeter = hostScenarioStarted && Session.PullId != Guid.Empty && journal.HasRoomHits;
+        if (!r.HasPending && !log.HasRoomEvents && !publishMeter) return;
         if (!force && sincePacketSend < Math.Max(PacketSendInterval, roomBatchMs / 1000f)) return;
         sincePacketSend = 0f;
         var packets = r.Drain();
         var events = log.DrainRoom(Session.PullId, r.ActorOf);
-        foreach (var batch in PacketBatches(packets, events, Session.PullId, Plugin.Game.World.Events.Elapsed))
-            _ = Send(batch);
+        var time = Plugin.Game.World.Events.Elapsed;
+        foreach (var batch in PacketBatches(packets, events, Session.PullId, time))
+            _ = Send(publishMeter ? batch with { Practice = journal.DrainRoom() } : batch);
+        while (publishMeter && journal.DrainRoom() is { } tail)
+            _ = Send(new GamePacketsMessage([]) { Pull = Session.PullId, HostTime = time, Practice = tail });
     }
 
     // A slow frame can contain several waves of effects. Send all actors before

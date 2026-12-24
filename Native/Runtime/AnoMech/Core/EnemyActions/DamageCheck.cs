@@ -14,10 +14,15 @@ internal static class DamageCheck
     // mitigation fraction.
     public static string? LethalCause(SimCharacter target, VulnSpec spec, Severity severity, DamageKind kind, SimParty party, bool checkMitigation = true)
     {
-        if (target.ResurrectionActionLocked) return null;
         if (spec.Protections.Any(id => target.FindStatus(id) != null)) return null;
         if (severity.Kind == SeverityKind.Lethal) return MissingProtection(spec) ?? "";
+        // Ordinary vulnerability and role checks run before the numerical damage path.
+        if (target.ResurrectionActionLocked) return null;
         var vuln = CarriedVulnerability(target, spec);
+        // With no incoming HP quote the mechanic still checks a confirmed
+        // self-applied invulnerability. Numeric hits use their own floor quote.
+        if (checkMitigation && vuln != null && spec.TankInvulnerabilityCoversVulnerability &&
+            IsTank(target) && (IncomingDamage.HasSelfImmunity(target) || IncomingDamage.HasSelfFloor(target))) return null;
         if (vuln is { RequiredMitigation: null }) return "had vuln up debuff";
         if (severity.Kind == SeverityKind.TankBuster && !IsTank(target)) return "tank buster";
         if (!checkMitigation) return null;

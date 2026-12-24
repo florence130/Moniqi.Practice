@@ -511,6 +511,20 @@ spear. The sim's scenario clock is about P4.5 − 14.05 (its Planar Prison at 3.
 **Fail.** Pierce resolves (about 69.0). The LB3 is part of the mechanic: Spear of the Fury hits
 Haurchefant at 27.6, and every kill had the tank's LB status on him from 26.6 to 34.6.
 
+### Rescue healing decisions
+
+2026-12-24 JST · In a local failed pull, Physick raised Haurchefant from 49,632 to 58,929 HP. Lustrate then filled a party member to 62,077 HP. Benediction landed on that same member 73 ms later for zero effective healing. In the following successful rescue, Benediction restored 56,089 HP to Haurchefant. Both pulls had status 2977. A party heal cannot reach this non-party ally.
+
+The [rescue scenario](../Native/Runtime/AnoMech/Scenarios/Dragonsong/P45Rescue/DragonsongP45RescueScenario.Recovery.cs) checks the original living, targetable ally and Charibert's current Pure of Heart cast. Status 2978 still prevents healing. With 2977 active, the last five seconds reserve Benediction. In the last four seconds, the projected risk includes the nominal 64,000 damage and three 6,500 Shockwaves with the existing variance margin. The 30% emergency threshold still applies outside that window. If Benediction cannot return in time the healers can use direct recovery earlier. These margins guide practice AI. Each hit and heal still requires its own application.
+
+[REMOVED] Checking party emergencies first could spend Benediction on a party member already receiving Lustrate while Haurchefant needed it. The [shared recovery selector](../Native/Runtime/AnoMech/Control/ClientCombatPartyRecovery.cs) now considers the rescue first and checks target permissions, range, timing and pending actions. The original tank LB, damage receipts, healing restrictions and spear defeat check remain in force.
+
+While the original spear is targetable and casting Pierce, the remaining cast time determines which attacks can still land. The reference clear killed the spear at 65.7 s on its own clock. That timestamp could suppress a Glare III with time to land on a slower pull. Cancelling Pierce or changing the target restores the ordinary encounter forecast.
+
+The [offline rescue check](../Native/Runtime/tests/AnoMech.Tests/Scenarios/Dragonsong/DragonsongRescueHealerTests.cs) uses seven NPC job models and one moving Dragoon seat with no native player damage. It observes the original ally through 27 Shockwaves and Pure of Heart, checks Benediction's recipient and applied HP, and requires both healers to resume attacking during Pierce. It does not establish live client timing.
+
+Six additional 30 FPS checkpoint runs used seeds 37, 137 and 20261115 with the default AI settings. Three started with Benediction available and three spent it at the start to exercise the cooldown. All six reached P5 with 162 positive post-Shockwave HP receipts and six positive post-Pure HP receipts. Both healers attacked during the spear burn in each run. The cooldown setup does not reproduce an entire preceding P4.
+
 ## P4.5 → P5 join
 
 Clock: P5 0 = spear HP 0 + 15.36 (±0.03, three kills). Video times are from video 2 (P5 0 at 477.75).

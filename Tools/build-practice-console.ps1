@@ -1,5 +1,6 @@
 param([string]$PluginDirectory, [string]$PluginUrl='', [string]$BuildRoot, [string]$UpdateBaseUrl='', [string]$FrameworkDirectory, [string]$GitHubRepository='florence130/Moniqi.Practice', [switch]$DiagnosticBuild, [string]$ExistingPluginArchive,
-    [string]$SoilPluginDirectory, [string]$SoilFrameworkDirectory, [string]$SoilPluginUrl='', [string]$ExistingSoilPluginArchive)
+    [string]$SoilPluginDirectory, [string]$SoilFrameworkDirectory, [string]$SoilPluginUrl='', [string]$ExistingSoilPluginArchive, [switch]$DevelopmentBuild,
+    [string]$ActDirectory=$env:MONIQI_ACT_DIRECTORY, [string]$CafeActDirectory=$env:MONIQI_CAFE_ACT_DIRECTORY)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Use-ProjectCache.ps1')
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
@@ -36,11 +37,19 @@ $meta=$metaText | ConvertFrom-Json
 $frameworkGameVersion = if ($clientBuild.FrameworkGameVersion) { $clientBuild.FrameworkGameVersion } else { $clientBuild.GameVersion }
 if ($meta.SupportedGameVer -ne $frameworkGameVersion -or $meta.downloadUrl -notmatch '^https://aonyx\.ffxiv\.wang/File/Get/latest\.([a-f0-9]{64})\.7z$') { throw 'Framework metadata does not match this game release.' }
 $archiveHash=$Matches[1].ToUpperInvariant()
+# The launcher serializes DownloadUrl while the publication uses downloadUrl.
+# Keep the descriptor readable by older, case-sensitive desktops and omit
+# unrelated fields when building from a local development profile.
+if ($DevelopmentBuild -or $meta.PSObject.Properties.Name -ccontains 'DownloadUrl') {
+    $metaText = [ordered]@{
+        AssemblyVersion = $meta.AssemblyVersion
+        SupportedGameVer = $meta.SupportedGameVer
+        RuntimeVersion = $meta.RuntimeVersion
+        downloadUrl = $meta.downloadUrl
+    } | ConvertTo-Json -Compress
+}
 foreach ($dll in @{'Dalamud.dll'=$clientBuild.DalamudSha256; 'FFXIVClientStructs.dll'=$clientBuild.FfcsSha256}.GetEnumerator()) {
     if ((Get-FileHash -LiteralPath (Join-Path $FrameworkDirectory $dll.Key)).Hash -ne $dll.Value) { throw "$($dll.Key) differs from the CN client contract." }
-}
-if (!$SoilFrameworkDirectory) {
-    $SoilFrameworkDirectory = Join-Path $env:LOCALAPPDATA "Moniqi/Console/PracticeClient-Soil/addon/Hooks/$($clientBuild.Soil.Release)"
 }
 if (!$clientBuild.Soil.Release -or !(Test-Path -LiteralPath $SoilFrameworkDirectory -PathType Container)) {
     throw "Provide -SoilFrameworkDirectory for the verified Soil $($clientBuild.Soil.Release) release."
@@ -117,11 +126,22 @@ function Write-PracticePlugin($channel, $source, $framework, $payload, $existing
     }
     # The repository and the ZIP must advertise the same minimum for this loader.
     $channelManifest = $manifest.PSObject.Copy()
-    $minimum = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $framework 'Dalamud.dll')).Version.ToString()
+    $minimum = $clientBuild.MinimumDalamudVersion
+    $compiled = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $framework 'Dalamud.dll')).Version
+    if (!$minimum -or ([version]$minimum).Revision -lt 0 -or ([version]$minimum).Major -ne $manifest.DalamudApiLevel -or
+        $compiled.Major -ne $manifest.DalamudApiLevel -or $compiled -lt [version]$minimum) {
+        throw "Invalid $channel Dalamud compatibility range."
+    }
     $channelManifest | Add-Member -Force -NotePropertyName MinimumDalamudVersion -NotePropertyValue $minimum
     if ($repository) { $channelManifests[$repository] = $channelManifest }
     $channelManifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $folder 'tataruhelper.json')
     $pluginAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $folder 'tataruhelper.dll')))
+    if ($DevelopmentBuild) {
+        $symbols = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $folder 'tataruhelper.dll')))
+        foreach ($symbol in 'TopControlDuty','TopP5SigmaMlmAi','CombatAiBonus','ActionLabScenario','CardRoomController') {
+            if (!$symbols.Contains($symbol)) { throw "The $channel development plugin lacks $symbol." }
+        }
+    }
     if ($pluginAssembly.GetName().Name -cne 'tataruhelper' -or $pluginAssembly.GetName().Version.ToString() -ne $manifest.AssemblyVersion) {
         throw "Unexpected $channel assembly identity."
     }
@@ -133,13 +153,9 @@ function Write-PracticePlugin($channel, $source, $framework, $payload, $existing
     }
     $resource = $pluginAssembly.GetManifestResourceStream('Moniqi.CnClientBuild.json')
     if (!$resource) { throw 'The plugin is missing its embedded client contract.' }
-    $reader = [IO.StreamReader]::new($resource)
-    try { $pluginBuild = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-    foreach ($field in 'GameVersion','ExecutableSha256','DalamudSha256','FfcsVersion','FfcsSha256') {
-        if (!$clientBuild.$field -or $pluginBuild.$field -cne $clientBuild.$field) { throw "$channel and console CN contracts disagree on $field." }
-    }
-    foreach ($field in 'Release','DalamudVersion','DalamudSha256','FfcsVersion','FfcsSha256','ArchiveSha256','HashListSha256') {
-        if (!$clientBuild.Soil.$field -or $pluginBuild.Soil.$field -cne $clientBuild.Soil.$field) { throw "$channel and console Soil contracts disagree on $field." }
+    try { $embeddedContract = (Get-FileHash -InputStream $resource).Hash } finally { $resource.Dispose() }
+    if ($embeddedContract -ne (Get-FileHash -LiteralPath (Join-Path $root 'Native/Runtime/AnoMech/Cn/cn-client-build.json')).Hash) {
+        throw "$channel and console must embed the same compatibility sets."
     }
     $hashes = [ordered]@{}
     foreach ($name in $files) { $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $folder $name)).Hash }
@@ -189,14 +205,50 @@ if (Test-Path -LiteralPath $notesFile) {
 }
 $details | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $descriptor
 $desktop=Join-Path $stage.FullName 'desktop'
-& dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" -o $desktop
+$actArgs=@()
+if ($ActDirectory) {
+    # Compile against the host's public reference. Only our own reader is embedded in the EXE.
+    $actOut=Join-Path $stage.FullName 'act'
+    $actRoot=(Resolve-Path -LiteralPath $ActDirectory).Path
+    & dotnet build (Join-Path $PSScriptRoot 'PracticeAct/PracticeAct.csproj') -c Release --nologo "-p:ActDirectory=$actRoot" -o $actOut
+    if ($LASTEXITCODE) { throw 'Practice ACT reader build failed.' }
+    $reader=Join-Path $actOut 'Moniqi.Practice.ACT.dll'
+    $readerName=[Reflection.AssemblyName]::GetAssemblyName($reader)
+    if ($readerName.Name -cne 'Moniqi.Practice.ACT' -or $readerName.Version.ToString() -ne $manifest.AssemblyVersion) { throw 'The ACT reader identity or version differs from the console.' }
+    $actArgs+=@("-p:PracticeActPlugin=$reader")
+} else { Write-Warning 'ACT reader omitted. Set -ActDirectory to build DieMoe one-click integration.' }
+if ($CafeActDirectory) {
+    $cafeOut=Join-Path $stage.FullName 'cafe-act'
+    $cafeApi=(Resolve-Path -LiteralPath (Join-Path $CafeActDirectory 'Advanced Combat Tracker.dll')).Path
+    & dotnet build (Join-Path $PSScriptRoot 'PracticeAct/PracticeAct.csproj') -c Release --nologo "-p:ActApi=$cafeApi" -o $cafeOut
+    if ($LASTEXITCODE) { throw 'Cafe ACT reader build failed.' }
+    $cafeReader=Join-Path $cafeOut 'Moniqi.Practice.ACT.dll'
+    $cafeName=[Reflection.AssemblyName]::GetAssemblyName($cafeReader)
+    if ($cafeName.Name -cne 'Moniqi.Practice.ACT' -or $cafeName.Version.ToString() -ne $manifest.AssemblyVersion) { throw 'The Cafe reader differs from the console.' }
+    $actArgs+=@("-p:CafeActPlugin=$cafeReader")
+}
+& dotnet build (Join-Path $PSScriptRoot 'PracticeConsole/PracticeConsole.csproj') -c Release --nologo "-p:ReleaseDescriptor=$descriptor" "-p:DevelopmentBuild=$($DevelopmentBuild.IsPresent)" @actArgs -o $desktop
 if($LASTEXITCODE){throw 'Console build failed.'}
 if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $desktop 'MoniqiConsole.exe')).Version.ToString() -ne $manifest.AssemblyVersion) { throw 'Console and plugin versions differ.' }
+if ($DevelopmentBuild) {
+    # Run the .NET Framework reader used by both login buttons before emitting a ZIP.
+    $previousDesktop = $env:MONIQI_PACKAGED_DESKTOP
+    try {
+        $env:MONIQI_PACKAGED_DESKTOP = Join-Path $desktop 'MoniqiConsole.exe'
+        & powershell.exe -NoProfile -Command '$ErrorActionPreference="Stop"; $a=[Reflection.Assembly]::LoadFrom($env:MONIQI_PACKAGED_DESKTOP); $r=$a.GetType("Moniqi.Desktop.ReleaseInfo",$true).GetMethod("Read",[Reflection.BindingFlags]"Static,NonPublic").Invoke($null,$null); if (!$r.roomBuilds -or !$r.soilPlugin -or $r.version -ne $a.GetName().Version.ToString()) { throw "Invalid dual-channel desktop." }'
+        if ($LASTEXITCODE) { throw 'The desktop rejected the embedded development descriptor.' }
+    } finally { $env:MONIQI_PACKAGED_DESKTOP = $previousDesktop }
+}
 $firstUseName = [string]::new([char[]]@(0x9996,0x6B21,0x4F7F,0x7528)) + '.txt'
 $desktopFiles=@(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in '.dll','.exe','.config' })
 foreach($file in $desktopFiles){Copy-Item -LiteralPath $file.FullName -Destination $release -Force}
 $guide = [IO.File]::ReadAllText((Join-Path $PSScriptRoot ('PracticeConsole/' + $firstUseName)))
-$guide = [regex]::Replace($guide, '\A(\S+\s+)\d+(?:\.\d+){3}(?=\s+\|)', '${1}' + $manifest.AssemblyVersion)
+$displayVersion = $targetVersion.ToString($(if ($targetVersion.Revision -eq 0) { 3 } else { 4 }))
+$guide = [regex]::Replace($guide, '\A(\S+\s+)\d+(?:\.\d+){2,3}(?=\s+\|)', '${1}' + $displayVersion)
+if ($DevelopmentBuild) {
+    $guide = $guide.Replace('|  国服副本练习', '|  双渠道开发版') + "`r`n`r`n" +
+        [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PracticeConsole/GameHall/开发版说明.txt'))
+}
 [IO.File]::WriteAllText((Join-Path $release $firstUseName), $guide, [Text.UTF8Encoding]::new($false))
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PracticeConsole/THIRD-PARTY-NOTICES.txt') -Destination $release -Force
 $distribution=@($desktopFiles | ForEach-Object {Join-Path $release $_.Name})+@($payload,$soilPayload,(Join-Path $release $firstUseName),(Join-Path $release 'THIRD-PARTY-NOTICES.txt'))

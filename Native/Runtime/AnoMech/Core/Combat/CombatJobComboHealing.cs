@@ -75,14 +75,19 @@ public sealed partial class CombatJobModelBridge
         var numericProfile=NumericProfileAt(potency,out var primaryPercent);
         var configuredTank = job is "WAR" or "PLD" && NumericProfileId == CombatHitSettlement.Level90 &&
             profile.Source.StartsWith(CombatConfiguredPartyAttributes.NpcContract90 + ";", StringComparison.Ordinal);
+        // Equipped i635 seats supply the same numerical snapshot for a composite
+        // hit as for an ordinary attack. The attached heal still resolves once.
+        var equippedTank = UsesLevel80JobRules || NumericProfileId == CombatHitSettlement.Level90 &&
+            transport is OwnedWorldCombatTransport { JobSync: CombatJobSync.Level90Item635V1 };
         var level100Tank = UsesLevel100JobRules && NumericProfileId == CombatHitSettlement.Level100 && job is ("PLD" or "DRK");
-        var settleDirectHit = configuredTank || level100Tank;
+        var settleDirectHit = configuredTank || equippedTank || level100Tank;
         var directInputs = settleDirectHit ? DirectHitInputs(potency, false, false, false, false, false) : null;
         var damage=DirectCombatCalculator.Calculate(new(damageFormula,damageBase,numericProfile));
         var healingBase=attached.GetProperty("base").GetInt32();var healing=CombatSourceHealingCalculator.Calculate(healingBase,numericProfile);
         if(!damage.Supported||!healing.Supported)throw new InvalidOperationException(damage.Supported?healing.Reason:damage.Reason);
         static uint Amount(uint baseline,decimal normalized,int raw)
         {var value=decimal.Floor(baseline*normalized/raw);return value is >0 and <=0xFFFFFF?(uint)value:throw new InvalidOperationException("Composite amount exceeds the reviewed native encoding.");}
+        var aiBonus = BonusForInput(origin);
         var selected=new List<(CombatActorToken Target,CombatActorState Actor,CombatDamageAdmissionQuote Admission,uint Amount,CombatHitResult? Hit)>();
         foreach(var entry in damageEntries)
         {
@@ -101,8 +106,8 @@ public sealed partial class CombatJobModelBridge
                     throw new InvalidOperationException("Missing the configured tank's direct damage snapshot.");
                 hit = CombatHitSettlement.Direct(numericProfile, damageFormula, input, hitSettlement!.Roll(), MedicineAt(input), primaryPercent);
             }
-            if (hit != null) hit = admission.Decision.Adjust(hit);
-            var amount = hit?.Amount ?? admission.Decision.Adjust(Amount(damage.Amount, entry.GetProperty("potency").GetDecimal(), damageBase));
+            if (hit != null) hit = aiBonus.Apply(admission.Decision.Adjust(hit));
+            var amount = hit?.Amount ?? aiBonus.Damage(admission.Decision.Adjust(Amount(damage.Amount, entry.GetProperty("potency").GetDecimal(), damageBase)));
             selected.Add((target, enemy, admission, amount, hit));
         }
         if(selected.Count==0)return false;
@@ -110,8 +115,10 @@ public sealed partial class CombatJobModelBridge
         var heal=!rule.RequireAllowedApplication||selected.Any(s=>s.Admission.Decision.State==CombatDamageAdmissionState.Allowed);
         CompositeHealingReason=heal?"One source-derived recovery follows its original native application.":
             "Self recovery on entirely denied or unresolved applications is not established by this version profile.";
-        var healingAmount=Amount(healing.Baseline,attached.GetProperty("healingPotency").GetDecimal(),healingBase);
         var critical=attached.GetProperty("critical").GetBoolean();var execution=Guid.NewGuid();
+        var (healingAmount, healingSteps) = aiBonus.Apply(
+            Amount(healing.Baseline, attached.GetProperty("healingPotency").GetDecimal(), healingBase), healing: true,
+            original: new Dictionary<string, decimal> { ["sourceCritical"] = critical ? 1 : 0 });
         CombatNativeHealerBarrierPlan? plan=null;
         if(heal&&attached.GetProperty("shield").GetBoolean())
         {
@@ -160,7 +167,7 @@ public sealed partial class CombatJobModelBridge
             if(!transport.TryRead(source,out var after,out _)||after?.Health!=healthAfter)throw new InvalidOperationException("Composite healing confirmation failed readback.");
             var result=new CombatResolutionResult(execution,"applied","Derived self healing confirmed with the source-frozen critical result.",
                 healingAmount,healingDelta,actor.Health,healthAfter,sequence,true,Revision,"source-composite-reference-unvalidated",false,action,source.EntityId,source.EntityId,
-                CalculationSteps:new Dictionary<string,decimal>{{"sourceCritical",critical?1:0}});
+                CalculationSteps:healingSteps);
             if(plan!=null)
             {
                 var committed=((ICombatHealerBarrierTransport)transport).CommitHealerBarrier(plan,result);BarrierReason=committed.Reason;

@@ -20,6 +20,7 @@ public sealed class FruP2LightRampantScenario : IScenario
     internal const float ShowOriginalAt = 40.08f;
     public string Name => "Light Rampant";
     public IPhase Phase => FruZone.P2;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.LightRampant];
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP2LightRampantAi()];
 
@@ -65,7 +66,7 @@ public sealed class FruP2LightRampantScenario : IScenario
     internal void Start(SimWorld worldParam, int? selectedAi, SimEnemy? existingBoss)
     {
         world = worldParam;
-        state = new FruP2LightRampantState(world.Rng, world.Party.PlayerRole, settingsWindow.Overrides);
+        state = new FruP2LightRampantState(world.Rng, world.Party.PlayerRole, settingsWindow.Overrides, FruTargets.For(world));
         foreach (var wave in orbs) wave.Clear();
         links.Clear();
         puddles.Clear();
@@ -142,15 +143,7 @@ public sealed class FruP2LightRampantScenario : IScenario
 
     private void SpawnActors(SimEnemy? existingBoss)
     {
-        usurper = existingBoss ?? world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.UsurperP2,
-            NameId: BNpcNameId.Usurper,
-            Level: Level,
-            Targetable: true,
-            Placement: new Placement(new Vector3(8.66f, 0, 10.06f), -2.43f),
-            ModelCharaId: ModelCharaId.UsurperLight,
-            InitialModeAttributeFlags: 0xFC,
-            LayoutId: LayoutId.UsurperP2));
+        usurper = existingBoss ?? world.SpawnEnemy(FruMechanicBosses.LightRampant);
         for (var i = 0; i < helpers.Length; i++)
             helpers[i] = world.SpawnEnemy(new EnemySpawnConfig(
                 BNpcBaseId: BNpcBaseId.Helper,

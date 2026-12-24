@@ -176,9 +176,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void AutomaticEosAllowsTheActualFairyCommandAndPartyHealing()
     {
         Start("SCH");
+        var dawn = bridge.Actions(16537).Single(action => action.ActionId == 16537);
+        Assert.That(bridge.HasReadyCommandPet(dawn), Is.False);
+        Assert.That(runtime.BuildModelPlan(source, source, bridge, dawn, true, out _), Is.False,
+            "A missing fairy must not consume the support decision.");
         resolver.SupportEnabled = true;
         Step(4);
         Assert.That(bridge.Summons.Single().State, Is.EqualTo("ready"));
+        Assert.That(bridge.HasReadyCommandPet(dawn), Is.True);
         foreach(var member in game.World.Party.AllMembers())
         {
             var native = fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
@@ -209,8 +214,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void SelectedNpcSupportDoesNotQueryActionsDuringItsSourceLock()
     {
         Start("SCH");
+        // Match EnsureOwner when installing a bridge by hand. The fixture frames
+        // before this input must not count toward recovery of its animation lock.
+        typeof(AnoMech.Control.ClientCombatRuntime).GetField("previousModelTime", Private)!
+            .SetValue(runtime, (double)game.World.Events.Elapsed);
         Assert.That(bridge.Press("LUCID_DREAMING", "lock", [actor], true, true), Is.True);
         Assert.That(bridge.CompleteInput("lock"), Is.True);
+        Assert.That(bridge.SourceCanAct, Is.False);
         var revision = engine.DispatchRevision;
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         resolver.SupportEnabled = true;

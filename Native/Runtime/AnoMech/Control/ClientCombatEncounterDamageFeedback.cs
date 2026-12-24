@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using AnoMech.Core;
 using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.SimObjects;
@@ -20,7 +21,7 @@ public sealed partial class ClientCombatRuntime
 
     private void ObserveEncounterDamage(IReadOnlyList<EnemyDamageConfirmation> confirmations)
     {
-        if (!DragonsongFight || incomingFeedbackFailure != null || incomingFeedbackTransport is not { Ready: true } current ||
+        if (!DragonsongFight && LocalEncounter90 == null || incomingFeedbackFailure != null || incomingFeedbackTransport is not { Ready: true } current ||
             !ReferenceEquals(current, transport)) return;
         if (processingEncounterDamage)
         {
@@ -31,7 +32,17 @@ public sealed partial class ClientCombatRuntime
         try
         {
             // Confirm every recipient before a triggered party heal can change another recipient's HP.
-            foreach (var confirmation in confirmations) current.ConfirmEncounterDamage(confirmation);
+            foreach (var confirmation in confirmations)
+            {
+                if (!current.ConfirmEncounterDamage(confirmation)) continue;
+                if (confirmation.Target.Actor == game.Player && !confirmation.Protected &&
+                    confirmation.BeforeMitigation is { } raw && confirmation.ShieldAbsorbed is { } shield)
+                    DiagnosticLog.Debug($"[EncounterHit] action={confirmation.ActionId} raw={raw} " +
+                        $"afterMitigation={(ulong)confirmation.NominalHealthDamage + shield} shield={shield} " +
+                        $"hp={confirmation.HealthBefore}->{confirmation.HealthAfter}");
+                if (LocalEncounter90?.HealthCapOnHit(confirmation.ActionId) is { } cap)
+                    current.ApplyEncounterHealthCap(confirmation, cap);
+            }
             TickSelectedIncomingFeedback();
             TickIncomingFeedback();
         }
@@ -41,7 +52,7 @@ public sealed partial class ClientCombatRuntime
 
     private void AdvanceEncounterIncomingOwner(CombatJobModelBridge model, double worldTime)
     {
-        if ((!DragonsongFight && !RoomCombatPeer) || !double.IsFinite(worldTime) || worldTime > game.World.Events.Elapsed)
+        if ((!PlayerDragonsong && LocalEncounter90 == null) || !double.IsFinite(worldTime) || worldTime > game.World.Events.Elapsed)
             throw new InvalidOperationException("Encounter feedback requires its original current world event time.");
         if (ReferenceEquals(model, playerModel) && playerModelClock != null)
         {

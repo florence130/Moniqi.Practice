@@ -112,7 +112,8 @@ public static class CombatNinja90Rotation
                 123 or 213 => Ready("SUITON"),
                 _ => First("HYOSHO_RANRYU", "RAITON", "SUITON", "FUMA_SHURIKEN", "HYOTON", "KATON", "HUTON", "DOTON", "RABBIT_MEDIUM")
             };
-            if (continuation != null || model.BossModWindow?.Phase != "P3" || Remaining("MUDRA") > 4)
+            if (continuation != null || model.BossModWindow is not ({ Phase: "P3" } or { HasMovementPlan: true }) ||
+                Remaining("MUDRA") > 4)
                 return continuation;
             // A single sign already prepares Fuma. Release that original ninjutsu if
             // the intended second sign remains unavailable well past its 0.5 s recast.

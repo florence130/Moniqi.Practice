@@ -1,4 +1,5 @@
 import legacy from "../../../Sources/Combat/Rules/cn-2026.10.06/ground-effects.json";
+import { Debug } from "../../../Sources/Combat/External/xivintheshell/src/Game/Common";
 
 import fields from "../../../Sources/Combat/Rules/cn-2026.10.06/ground-fields.json";
 const rules:any={Rules:[...legacy.Rules,...fields.Rules]};
@@ -42,7 +43,9 @@ export function groundTargetCount(session:any,resource:string,node:any){
 export function tagGroundHealing(session:any,p:any,resource:string,node:any,origin?:string){
     if(!session.ownedGround)return true;
     const current=session.groundEffects?.get(resource);
-    if(!current?.confirmed||current.instance!==node?.nativeGroundInstance||current.expires<session.game.getDisplayTime()||(node.nativeGroundCount??current.count)===0)
+    // The source decrements the timer and advances the display clock separately.
+    // Treat their shared expiry tick as one instant, just as GameState.tick does.
+    if(!current?.confirmed||current.instance!==node?.nativeGroundInstance||current.expires+Debug.epsilon<session.game.getDisplayTime()||(node.nativeGroundCount??current.count)===0)
     {p.nativeGroundSuppressed=true;return false;}
     p.nativeGround={resource,instance:current.instance};p.nativeOrigin=origin??("ground:"+current.instance);return true;
 }

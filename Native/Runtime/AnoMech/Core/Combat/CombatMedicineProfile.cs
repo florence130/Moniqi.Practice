@@ -19,6 +19,7 @@ public sealed class CombatMedicineProfile
     private readonly CombatConsumableSelection selection;
     private readonly int? npcBasePrimary;
     private readonly int npcPartyBonus;
+    private readonly CombatPetOwnerStats? recordedOwner;
     private CombatMedicineProfile(CombatAttributeSnapshot baseline,CombatAttributeSnapshot boosted)
     {AttributeBaseline=baseline;Boosted=boosted;BaselineNumeric=baseline.Numeric;BoostedNumeric=boosted.Numeric;
         hitAttributes=baseline.HitAttributes;selection=boosted.Medicine!;}
@@ -41,7 +42,8 @@ public sealed class CombatMedicineProfile
         }
     }
 
-    internal CombatMedicineProfile(CombatNumericProfile profile, CombatHitAttributes attributes, uint job, uint medicineItem100)
+    internal CombatMedicineProfile(CombatNumericProfile profile, CombatHitAttributes attributes, uint job, uint medicineItem100,
+        CombatPetOwnerStats? owner = null)
     {
         var primary = CombatAttributeRules.Embedded.Jobs.Single(j => j.JobId == job).PrimaryStat;
         var rule = CombatAttributeRules.Embedded.Consumables.Single(c => c.ItemId == medicineItem100);
@@ -49,6 +51,7 @@ public sealed class CombatMedicineProfile
             medicineItem100 is not (49234 or 49235 or 49237 or 49238 or 45999) || !rule.HighQualityAllowed ||
             rule.Kind != "medicine" || rule.Parameters.Length != 1 || rule.Parameters[0].Stat != primary)
             throw new InvalidOperationException("The level 100 medicine must match its level-100 owner and primary stat.");
+        recordedOwner = owner;
         MedicineItem100 = medicineItem100;
         BaselineNumeric = profile;
         hitAttributes = attributes;
@@ -74,8 +77,9 @@ public sealed class CombatMedicineProfile
 
     public static CombatMedicineProfile FromSnapshot(CombatAttributeSnapshot baseline)
     {
-        if(baseline.Level!=90||baseline.Profile!=CombatAttributeProfile.Dsr90||baseline.Medicine!=null||baseline.MedicineBonuses.Count!=0)
-            throw new InvalidOperationException("DSR medicine requires an unmedicated selected90 baseline.");
+        CombatJobContracts.ForEquipment(baseline);
+        if(baseline.Medicine!=null||baseline.MedicineBonuses.Count!=0)
+            throw new InvalidOperationException("Medicine requires an unmedicated synchronized baseline.");
         var medicine=DsrSelection(baseline.JobId);
         var primary=CombatAttributeRules.Embedded.Jobs.Single(j=>j.JobId==baseline.JobId).PrimaryStat;
         var bonus=Bonus(baseline.Numeric.MainStat,medicine);
@@ -100,6 +104,9 @@ public sealed class CombatMedicineProfile
     {
         if(AttributeBaseline!=null)return CombatAttributeProfile.WithPrimaryPenalty(AttributeBaseline,percent);
         if(percent is not(100 or 75 or 50))throw new InvalidOperationException("Unknown primary penalty.");
+        if (recordedOwner != null)
+            return BaselineNumeric with { MainStat = recordedOwner.PrimaryAt(percent)
+                ?? throw new InvalidOperationException("Recorded owner has no matching party bonus.") };
         return BaselineNumeric with{MainStat=checked(npcBasePrimary!.Value*percent/100*(100+npcPartyBonus)/100)};
     }
 

@@ -16,7 +16,6 @@ namespace AnoMech.Core.Native.Implementations;
 internal sealed class GameData : IGameData, IMovementData
 {
     private readonly System.Collections.Generic.Dictionary<uint, MovementTrack?> movement = new();
-
     MovementTrack? IMovementData.Movement(uint actionId)
     {
         if (movement.TryGetValue(actionId, out var cached)) return cached;
@@ -26,7 +25,7 @@ internal sealed class GameData : IGameData, IMovementData
             if (manager.GetExcelSheet<LuminaAction>().TryGetRow(actionId, out var row) &&
                 row.AnimationEnd.ValueNullable is { } timeline &&
                 manager.GameData.GetFile($"chara/action/{timeline.Key}.tmb")?.Data is { } bytes)
-                cached = MovementTimeline.Read(bytes, actionId is 94 or 112 or 7493 or 7515 or 24402);
+                cached = MovementTimeline.Read(bytes, actionId is 94 or 112 or 7493 or 7515 or 24402 or 29399 or 29494 or 29700);
         }
         catch (System.Exception error)
         {
@@ -54,7 +53,12 @@ internal sealed class GameData : IGameData, IMovementData
             (sbyte)row.AttackType.RowId,
             row.TargetArea,
             row.IsPlayerAction,
-            row.ClassJobLevel);
+            row.ClassJobLevel)
+        {
+            Icon = row.Icon, IsPvP = row.IsPvP, CanTargetHostile = row.CanTargetHostile,
+            Range = row.Range, RecastSeconds = row.Recast100ms / 10f, MaxCharges = row.MaxCharges,
+            CooldownGroup = row.CooldownGroup, AdditionalCooldownGroup = row.AdditionalCooldownGroup
+        };
     }
 
     public KnockbackRow? Knockback(uint knockbackId)

@@ -48,15 +48,16 @@ public sealed class DragonsongP5CeaseFireTests
         public void Dispose() => Game.Dispose();
     }
 
-    private sealed class Resolver(SimPartyNpc caster, bool healing = false) : IDsrNpcCombatResolver
+    private sealed class Resolver(SimPartyNpc caster, bool healing = false, bool refuseSupport = false) : IDsrNpcCombatResolver
     {
         internal int Begins, Cancels, Releases;
+        internal readonly List<uint> Attempts = [];
         public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
         { plan = new(2, 2.5f, 0, 30, 25859); return source == caster; }
         public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
-        { plan = healing ? new(caster, new(2, 2.5f, 0, 30, 120)) : null; return plan != null; }
+        { plan = healing ? new(caster, new(2, 2.5f, 0, 30, 120, SourceOwnedCadence: refuseSupport)) : null; return plan != null; }
         public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
-        { Begins++; return true; }
+        { Attempts.Add(plan.ActionId); Begins++; return !refuseSupport || plan.ActionId != 120; }
         public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => Cancels++;
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
         { Releases++; target.ApplyDamage(100, 25859, source: source); return true; }
@@ -64,11 +65,30 @@ public sealed class DragonsongP5CeaseFireTests
         { Releases++; return true; }
     }
 
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void HealerDecisionOnlyFallsBackAfterARefusedSupportInput(bool refuse, bool surrendered)
+    {
+        using var f = new Fixture();
+        f.Fake.BattleCharas.Find(f.Caster.EntityId)!.Health = f.Caster.MaxHealth / 2;
+        var resolver = new Resolver(f.Caster, healing: true, refuseSupport: refuse);
+        var combat = new DragonsongPartyCombat(resolver) { OrdinaryTarget = _ => DragonsongPartyCombat.Target(f.Game.World) };
+        if (surrendered) f.Yield();
+        combat.Update(f.Game.World);
+        Assert.That(resolver.Attempts, Is.EqualTo(refuse && !surrendered ? new uint[] { 120, 25859 } : [120u]));
+        Assert.That(resolver.Cancels, Is.EqualTo(refuse ? 1 : 0));
+        for (var i = 0; i < 50; i++) f.Frame();
+        Assert.That(resolver.Releases, Is.EqualTo(surrendered ? 0 : 1));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void SurrenderCancelsPendingOffenseButLetsHealingFinish(bool healing)
     {
         using var f = new Fixture();
+        // Keep the Cure necessary throughout the surrender. A full target is a separate cancellation reason.
+        if (healing) f.Fake.BattleCharas.Find(f.Caster.EntityId)!.Health = f.Caster.MaxHealth / 2;
         var resolver = new Resolver(f.Caster, healing);
         var combat = new DragonsongPartyCombat(resolver);
         combat.Update(f.Game.World);
@@ -85,6 +105,26 @@ public sealed class DragonsongP5CeaseFireTests
         Assert.That(DragonsongPartyCombat.Target(f.Game.World, f.Game.Player!), Is.Null);
         combat.Update(f.Game.World);
         Assert.That(resolver.Begins, Is.EqualTo(healing ? 2 : 1));
+    }
+
+    [Test]
+    public void HealerDecisionStopsAnUnneededCureBeforeTheSlidecastWindow()
+    {
+        using var f = new Fixture();
+        var target = f.Fake.BattleCharas.Find(f.Caster.EntityId)!;
+        target.Health = target.MaxHealth / 2;
+        var resolver = new Resolver(f.Caster, healing: true);
+        var combat = new DragonsongPartyCombat(resolver);
+        combat.Update(f.Game.World);
+        Assert.That(resolver.Attempts, Is.EqualTo(new uint[] { 120 }));
+        f.Frame();
+        combat.CancelUnavailable(f.Game.World);
+        Assert.That(resolver.Cancels, Is.Zero);
+        target.Health = target.MaxHealth;
+        combat.CancelUnavailable(f.Game.World);
+        Assert.That(resolver.Cancels, Is.EqualTo(1));
+        for (var i = 0; i < 50; i++) f.Frame();
+        Assert.That(resolver.Releases, Is.Zero);
     }
 
     [Test]

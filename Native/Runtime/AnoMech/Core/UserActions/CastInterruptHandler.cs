@@ -34,6 +34,9 @@ internal sealed unsafe class CastInterruptHandler : IUserActionHandler
 
     public void OnTick(float deltaSeconds)
     {
+        // A locally admitted practice cast consumes its own cancel request and
+        // applies its own movement rules, including Bard's walking cast.
+        if (Plugin.Game?.ActiveScenario is ILocalActionSet { OwnsLocalCast: true }) return;
         var hooks = Natives.PlayerInput;
         var cancelRequested = hooks.PollCancelCast(); // drain every frame so a stale latch can't carry over
 

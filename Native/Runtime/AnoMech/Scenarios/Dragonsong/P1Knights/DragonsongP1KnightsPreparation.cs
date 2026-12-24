@@ -47,6 +47,8 @@ public sealed partial class DragonsongP1KnightsScenario
         var fixedCountdown = earliestPull.HasValue && (liveFormation || PullCountdown.PlayerInitiated(world));
         void Pull(bool actorsReady)
         {
+            if (StartedAt.HasValue) return;
+            PullCountdown.Pulled(world);
             PreparationPending = false;
             StartedAt = world.Events.Elapsed;
             if (earliestPull.HasValue) world.Announce("开战！");
@@ -80,13 +82,23 @@ public sealed partial class DragonsongP1KnightsScenario
         if (ready == null)
         {
             TimedPull(SpawnActors);
+            if (earliestPull.HasValue) PullCountdown.OnAttack(world, () =>
+            {
+                var owner = DragonsongFight.Of(world);
+                if (owner == null) mechanics!.Run(SpawnActors);
+                owner?.FinishOpeningPreparation();
+                Pull(true);
+            });
             return;
         }
         mechanics!.Run(() => SpawnKnights(false));
         var first = adelphel;
         var second = grinnaux;
+        var activated = false;
         void ActivateKnights()
         {
+            if (activated) return;
+            activated = true;
             ActivateOpeningBoss(first);
             ActivateOpeningBoss(second);
             FinishSpawn();
@@ -94,6 +106,13 @@ public sealed partial class DragonsongP1KnightsScenario
         var originalWorld = world;
         var context = world.DamageContext;
         var fight = DragonsongFight.Of(world);
+        if (earliestPull.HasValue) PullCountdown.OnAttack(world, () =>
+        {
+            CancelPreparation();
+            fight?.FinishOpeningPreparation();
+            mechanics!.Run(ActivateKnights);
+            Pull(true);
+        });
         var phaseGeneration = fight?.PhaseGeneration;
         preparationFight = fight;
         preparation = world.Events.CreateScope();

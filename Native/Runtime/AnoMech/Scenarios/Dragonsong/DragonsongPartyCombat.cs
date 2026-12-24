@@ -20,6 +20,9 @@ namespace AnoMech.Scenarios.Dragonsong;
 // Adapted from Codex's DsrNpcCombat, which reads its own rules engine instead of the world.
 public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver, int ordinaryDecisionBudget = int.MaxValue)
 {
+    // Other level-90 encounters can use the ordinary cast scheduler without
+    // installing a Dragonsong fight, an opening plan or a target selector.
+    internal Func<SimCharacter, SimEnemy?>? OrdinaryTarget { get; init; }
     private readonly int ordinaryBudget = ordinaryDecisionBudget > 0 ? ordinaryDecisionBudget : throw new ArgumentOutOfRangeException(nameof(ordinaryDecisionBudget));
     private int ordinaryCursor;
     // The budget is per frame at the 60fps the runtime was tuned at (one decision every other frame). Below that
@@ -142,7 +145,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
     }
 
     private bool CanDecideAfterConfirmedCast(DragonsongFight? fight, SimPartyNpc source)
-        => fight is { SourceOwnsActions: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase) &&
+        => (OrdinaryTarget != null || fight is { SourceOwnsActions: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase)) &&
             source.ClassJob is 24 or 28 && resolver.GcdRemaining(source) is >= .75 and <= 1 &&
             completedSourceCasts.TryGetValue(source, out var completed) &&
             source.Casting.Revision == completed.Revision && source.Casting.ActionId == completed.Action &&
@@ -173,14 +176,21 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         bool Available(SimPartyNpc source) => !pressed.Contains(source) && world.Party.IsBotDriven(source) && source.AiEnabled &&
             !source.Dead && !source.ActionsLocked && (!source.Casting.IsBusy || CanDecideAfterConfirmedCast(fight, source)) && !world.Party.IsUsingLimitBreak(source) &&
             !pending.ContainsKey(source) && readyAt.GetValueOrDefault(source) <= now;
+        if (OrdinaryTarget != null && world.Party.LimitBreakEncounter is { } encounter)
+            foreach (var member in members)
+            {
+                if (!Available(member) || encounter.AssignedLimitBreak(member) is not { } aim) continue;
+                pressed.Add(member);
+                if (resolver.CanQueryOrdinaryActions(member)) world.Party.TryAssignedLimitBreak(member, aim);
+            }
         if (ordinaryBudget != int.MaxValue)
             foreach (var source in members)
                 if (Available(source) && NpcCombatPresets.TryGet(source.ClassJob, out var preset) && preset != null && TryInterrupt(world, source, preset))
                     pressed.Add(source);
-        var sourceCadence = fight is { SourceOwnsActions: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase);
+        var sourceCadence = OrdinaryTarget != null || fight is { SourceOwnsActions: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase);
         bool DueForOrdinary(SimPartyNpc m) => decisionAt.GetValueOrDefault(m) <= now &&
             (!sourceCadence || resolver.CanQueryOrdinaryActions(m));
-        var prioritizeWeaves = fight is { SourceOwnsActions: true, HasFinalRaidPlan90: true } or
+        var prioritizeWeaves = OrdinaryTarget != null || fight is { SourceOwnsActions: true, HasFinalRaidPlan90: true } or
             { Phase: "P2", SourceOwnsActions: true, SourceOwnsP1Support: true, P2Preparing: false, OpeningPrecast: false } or
             { Phase: "P3", SourceOwnsActions: true, SourceOwnsP1Support: true } or
             { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true, MeteorStrategy: null };
@@ -199,6 +209,8 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
             creditAt = now;
             allowed = Math.Max(ordinaryBudget, (int)decisionCredit);
             if (!ordinaryDecisions && decisionCredit >= 2 * ordinaryBudget) ordinaryDecisions = true;
+            if (sourceCadence && !ordinaryDecisions)
+                ordinaryDecisions = members.Any(m => Available(m) && DueForOrdinary(m) && resolver.GcdRemaining(m) is <= .0001);
         }
         stats.Frames++;
         if (!ordinaryDecisions) stats.Skipped++;
@@ -245,51 +257,58 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
                 continue;
             }
             if (swiftRaise?.Spell.Caster == source) continue;
-            var support = resolver.TryPrepareSupport(world, source, preset, out var supportPlan) && supportPlan != null;
-            if (support) (target, plan) = (supportPlan!.Target, supportPlan.Cast);
-            else
+            if (resolver.TryPrepareSupport(world, source, preset, out var supportPlan) && supportPlan != null)
             {
-                var boss = Target(world, source, resolver.RequiresMeleeTarget(source));
-                if (boss == null) { lastWhy[source] = "no boss this source may damage"; continue; }
-                if (!resolver.TryPrepare(world, source, boss, preset, out plan))
+                if (Begin(world, source, supportPlan.Target, preset, supportPlan.Cast, true))
                 {
-                    stats.Declined++;
-                    // Nothing to weave now with the GCD far off: look again later, still inside the weave window.
-                    // Close to it, look again the moment it comes back.
-                    if (gcd != null && gcd.TryGetValue(source, out var left) && left > 0)
-                        decisionAt[source] = now + (float)(left > 1.0 ? Math.Min(.3, left - .9) : Math.Max(.01, Math.Min(.1, left)));
-                    // Declines were ~210 of ~250 decisions per 10 s, so the one-per-frame budget went to re-asking
-                    // bots with nothing to press and ~20% of combat frames had a bot due and unserved (game run
-                    // 2026-11-14 19:24). A non-healer whose abilities are all on a real cooldown can only start something
-                    // new when its GCD returns, an ability comes off cooldown or its party-plan slot opens: ask it then.
-                    // Healers keep polling for heals.
-                    if (gcd != null && gcd.TryGetValue(source, out var gcdLeft) && gcdLeft > 1.0 &&
-                        CombatJobCatalog.Find(source.ClassJob)?.Role is not "healer")
-                    {
-                        var ability = resolver.NextAbilityReady(source);
-                        // Only a model with every ability on a real cooldown may sleep. "None ready" is not that: right
-                        // after a GCD the abilities are transiently not ready (animation lock, pending application), and
-                        // sleeping on it to the next GCD skipped the weave windows (Onslaught 0/9, Bloodletter 0/14, game
-                        // runs 2026-11-14 20:23 and 20:56: BRD at GCD remaining 2.0 s reported none ready). A ready or
-                        // unknown ability keeps the poll above, which reaches the windows.
-                        if (ability is > 0)
-                        {
-                            var slotOpen = DragonsongFight.Of(world)?.PartyPlanNextOpen(world, source) ?? double.MaxValue;
-                            decisionAt[source] = now + (float)Math.Max(.01, Math.Min(gcdLeft, Math.Min(ability.Value, slotOpen)));
-                        }
-                    }
-                    if (prioritizeWeaves && gcd != null && gcd.TryGetValue(source, out var nearGcd) && nearGcd is > 0 and < .75 &&
-                        CombatJobCatalog.Find(source.ClassJob)?.Role is not "healer")
-                        decisionAt[source] = now + (float)nearGcd;
-                    if (CanDecideAfterConfirmedCast(fight, source))
-                        decisionAt[source] = now + .02f;
-                    lastWhy[source] = $"source model declined {boss.DisplayName} at {Vector3.Distance(source.Position, boss.Position):F1}y (hitboxes {source.HitboxRadius:F1}+{boss.HitboxRadius:F1})";
+                    stats.Begun++;
                     continue;
                 }
-                target = plan?.PreparedTarget ?? boss;
-                support = target is not SimEnemy;
+                // Begin cancelled the refused plan. A ready healer can still use its
+                // ordinary rotation; never submit a second input after admission.
+                if (!sourceCadence || preparing || !supportPlan.Cast.SourceOwnedCadence ||
+                    CombatHealerJobs.Find(source.ClassJob) == null || !Available(source) ||
+                    !resolver.CanQueryOrdinaryActions(source)) continue;
             }
-            if (plan != null) { if (Begin(world, source, target, preset, plan, support)) stats.Begun++; }
+            var boss = OrdinaryTarget != null ? OrdinaryTarget(source) : Target(world, source, resolver.RequiresMeleeTarget(source));
+            if (boss == null) { lastWhy[source] = "no boss this source may damage"; continue; }
+            if (!resolver.TryPrepare(world, source, boss, preset, out plan))
+            {
+                stats.Declined++;
+                // Nothing to weave now with the GCD far off: look again later, still inside the weave window.
+                // Close to it, look again the moment it comes back.
+                if (gcd != null && gcd.TryGetValue(source, out var left) && left > 0)
+                    decisionAt[source] = now + (float)(left > 1.0 ? Math.Min(.3, left - .9) : Math.Max(.01, Math.Min(.1, left)));
+                // Declines were ~210 of ~250 decisions per 10 s, so the one-per-frame budget went to re-asking
+                // bots with nothing to press and ~20% of combat frames had a bot due and unserved (game run
+                // 2026-11-14 19:24). A non-healer whose abilities are all on a real cooldown can only start something
+                // new when its GCD returns, an ability comes off cooldown or its party-plan slot opens: ask it then.
+                // Healers keep polling for heals.
+                if (gcd != null && gcd.TryGetValue(source, out var gcdLeft) && gcdLeft > 1.0 &&
+                    CombatJobCatalog.Find(source.ClassJob)?.Role is not "healer")
+                {
+                    var ability = resolver.NextAbilityReady(source);
+                    // Only a model with every ability on a real cooldown may sleep. "None ready" is not that: right
+                    // after a GCD the abilities are transiently not ready (animation lock, pending application), and
+                    // sleeping on it to the next GCD skipped the weave windows (Onslaught 0/9, Bloodletter 0/14, game
+                    // runs 2026-11-14 20:23 and 20:56: BRD at GCD remaining 2.0 s reported none ready). A ready or
+                    // unknown ability keeps the poll above, which reaches the windows.
+                    if (ability is > 0)
+                    {
+                        var slotOpen = DragonsongFight.Of(world)?.PartyPlanNextOpen(world, source) ?? double.MaxValue;
+                        decisionAt[source] = now + (float)Math.Max(.01, Math.Min(gcdLeft, Math.Min(ability.Value, slotOpen)));
+                    }
+                }
+                if (prioritizeWeaves && gcd != null && gcd.TryGetValue(source, out var nearGcd) && nearGcd is > 0 and < .75 &&
+                    CombatJobCatalog.Find(source.ClassJob)?.Role is not "healer")
+                    decisionAt[source] = now + (float)nearGcd;
+                if (CanDecideAfterConfirmedCast(fight, source))
+                    decisionAt[source] = now + .02f;
+                lastWhy[source] = $"source model declined {boss.DisplayName} at {Vector3.Distance(source.Position, boss.Position):F1}y (hitboxes {source.HitboxRadius:F1}+{boss.HitboxRadius:F1})";
+                continue;
+            }
+            target = plan?.PreparedTarget ?? boss;
+            if (plan != null) { if (Begin(world, source, target, preset, plan, target is not SimEnemy)) stats.Begun++; }
             else lastWhy[source] = "prepared no plan";
         }
         // A decision frame spends its whole allowance, used or not, so idle bots never bank a burst.
@@ -333,9 +352,10 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         foreach (var bot in pressed) { lastBegin[bot] = now; idleLogged.Remove(bot); }
         if (now < idleCheckAt && idleCheckAt - now < 2f) return;
         idleCheckAt = now + .5f;
-        var up = Target(world) != null;
+        var up = OrdinaryTarget == null && Target(world) != null;
         foreach (var bot in members)
         {
+            if (OrdinaryTarget != null) up = OrdinaryTarget(bot) != null;
             if (!up || !world.Party.IsBotDriven(bot) || bot.Dead || !bot.AiEnabled || !lastBegin.TryGetValue(bot, out var since) || since > now)
             {
                 lastBegin[bot] = now;
@@ -445,10 +465,9 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         {
             world.Party.Act(source, new EnemyAction(plan.ActionId != 0 ? plan.ActionId : preset.Action.ActionId)
             {
-                // An explicitly selected original instant ability releases inline. An explicit zero
-                // override adds the cast-bar release offset, which would clip a legal source weave.
-                // The source model still owns the original animation lock, cooldown and confirmation.
-                Cast = new() { CastSecondsOverride = UsesOriginalInstantAbility(world, preset, plan) ? null : plan.CastSeconds },
+                // A zero override still adds the cast-bar offset. Confirm native instants
+                // inline and leave the input lock, GCD and impact with the job model.
+                Cast = new() { CastSecondsOverride = UsesOriginalInstantAction(world, preset, plan) ? null : plan.CastSeconds },
                 AllowCasterWalk = true,
                 CompleteSourceCastAtBarEnd = UsesOriginalSourceCast(world, preset, plan),
                 OnCastMoved = () =>
@@ -467,33 +486,39 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         return true;
     }
 
-    private static bool UsesSelectedDsrTiming(SimWorld world, NpcCombatPreset preset, DsrNpcCastPlan plan)
-        => plan.SourceOwnedDsrTiming90 && preset.Profile.Level == 90 &&
+    private static bool UsesSelectedTiming90(SimWorld world, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        => preset.Profile.Level == 90 && (plan.EncounterSync.IsLevel80() || plan.EncounterSync.IsLevel90() || plan.SourceOwnedDsrTiming90 &&
             DragonsongFight.Of(world) is { SourceOwnsActions: true } fight &&
-            CombatJobModelBridge.SelectedDsrPhase(fight.Phase);
+            CombatJobModelBridge.SelectedDsrPhase(fight.Phase));
 
-    private static bool UsesOriginalInstantAbility(SimWorld world, NpcCombatPreset preset, DsrNpcCastPlan plan)
-        => preset.Profile.Level == 90 && plan.SourceOwnedMana && plan.SourceOwnedCadence && plan.SourceOwnedAbility &&
-            plan.CastSeconds == 0 && plan.ActionId != 0 &&
-            (UsesSelectedDsrTiming(world, preset, plan) ||
+    private static bool UsesOriginalInstantAction(SimWorld world, NpcCombatPreset preset, DsrNpcCastPlan plan)
+    {
+        if (preset.Profile.Level != 90 || !plan.SourceOwnedMana || !plan.SourceOwnedCadence ||
+            plan.CastSeconds != 0 || plan.ActionId == 0) return false;
+        if (plan.SourceOwnedInstantWeaponskill)
+            return !plan.SourceOwnedAbility && UsesSelectedTiming90(world, preset, plan) &&
+                Natives.Data.Action(plan.ActionId) is { CastSeconds: 0, ActionCategory: 3, IsPlayerAction: true };
+        return plan.SourceOwnedAbility &&
+            (UsesSelectedTiming90(world, preset, plan) ||
              DragonsongFight.Of(world) is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true } ||
              DragonsongFight.Of(world) is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } ||
              DragonsongFight.Of(world) is { Phase: "P1", SourceOwnsActions: true, SourceOwnsP1Support: true } ||
              plan.SourceOwnedP1DragoonPlan && preset.JobId == 22 &&
              DragonsongFight.Of(world) is { Phase: "P1.5", SourceOwnsActions: true, SourceOwnsP1Support: true }) &&
             Natives.Data.Action(plan.ActionId) is { CastSeconds: 0, ActionCategory: 4, IsPlayerAction: true };
+    }
 
     private static bool UsesOriginalSourceCast(SimWorld world, NpcCombatPreset preset, DsrNpcCastPlan plan)
         => preset.Profile.Level == 90 && plan.SourceOwnedMana && plan.SourceOwnedCadence &&
             !plan.SourceOwnedAbility && plan.CastSeconds > 0 && plan.ActionId != 0 &&
-            (UsesSelectedDsrTiming(world, preset, plan) ||
+            (UsesSelectedTiming90(world, preset, plan) ||
              DragonsongFight.Of(world) is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true } ||
              preset.JobId is 24 or 28 &&
              DragonsongFight.Of(world) is { SourceOwnsActions: true } selected && CombatJobModelBridge.SelectedDsrPhase(selected.Phase)) &&
             Natives.Data.Action(plan.ActionId) is { CastSeconds: > 0 } row &&
             (row.IsPlayerAction || plan.ActionId is 7487 or 7489) &&
             (row.ActionCategory == 2 || row.ActionCategory == 3 && preset.JobId == 34 &&
-                (UsesSelectedDsrTiming(world, preset, plan) ||
+                (UsesSelectedTiming90(world, preset, plan) ||
                  DragonsongFight.Of(world) is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true }));
 
     private static bool CanContinue(SimWorld world, SimPartyNpc source, Pending cast)

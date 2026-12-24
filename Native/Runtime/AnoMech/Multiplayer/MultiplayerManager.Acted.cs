@@ -488,6 +488,11 @@ public sealed partial class MultiplayerManager
             {
                 var before = target.Health;
                 if (entry.AppliedDelta > 0) target.ApplyHealing(entry.AppliedDelta);
+                // This path applies the peer's result without calling the host's local heal
+                // transport. Count only the shared actor's gain after clamping and deduplication.
+                if (target is ISimPartyMember patient && target.Health > before)
+                    Plugin.Game.World.SimEvents.Meter.Act.Heal((int)seat, actor.Proxy?.ClassJob ?? 0,
+                        (int)patient.Role, message.ActionId, target.Health - before, Plugin.Game.World.Events.Elapsed);
                 RecordRoomRecovery(target, seat, entry.ExecutionId, message.ActionId, before, target.Health,
                     entry.Amount, entry.FullRestoreMaximum);
             }

@@ -2,6 +2,7 @@ using Dalamud.Configuration;
 using System;
 using AnoMech.Multiplayer;
 using AnoMech.Network;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech;
 
@@ -19,6 +20,7 @@ public class Configuration : IPluginConfiguration
     public bool EnableEventLogging { get; set; } = false;
     public bool SuppressBgm { get; set; } = false;
     public int PracticeCountdownSeconds { get; set; } = Core.Game.PullCountdown.Seconds;
+    public bool TopP5Mlm { get; set; }
     public bool EnableMechanicResultMarks { get; set; } = false;
     public bool AutoCollapseWhileRunning { get; set; } = false;
     // Debug: the strat's AI walks the local character too, from load (the "Bot controls player" box).
@@ -104,6 +106,40 @@ public class Configuration : IPluginConfiguration
     public bool EnableTankMitigation { get; set; } = true;
 
     public bool CasterAiMobileCast { get; set; } = true;
+
+    private int aiDamageBonusPercent = AiBonusSettings.DefaultDamage;
+    private int aiHealingBonusPercent = AiBonusSettings.DefaultHealing;
+    public int AiDamageBonusPercent
+    {
+        get => aiDamageBonusPercent;
+        set => aiDamageBonusPercent = AiBonusSettings.InRange(value) ? value : AiBonusSettings.DefaultDamage;
+    }
+    public int AiHealingBonusPercent
+    {
+        get => aiHealingBonusPercent;
+        set => aiHealingBonusPercent = AiBonusSettings.InRange(value) ? value : AiBonusSettings.DefaultHealing;
+    }
+
+    internal AiBonusSettings ReadAiBonuses() => new()
+    {
+        damagePercent = AiDamageBonusPercent, healingPercent = AiHealingBonusPercent
+    };
+
+    internal void SaveAiBonuses(AiBonusSettings settings)
+    {
+        if (settings?.IsValid() != true)
+            throw new InvalidOperationException($"伤害和治疗量增益均须为 0% 到 {AiBonusSettings.Maximum}% 的整数。");
+        var previous = ReadAiBonuses();
+        AiDamageBonusPercent = settings.damagePercent;
+        AiHealingBonusPercent = settings.healingPercent;
+        try { Save(); }
+        catch
+        {
+            AiDamageBonusPercent = previous.damagePercent;
+            AiHealingBonusPercent = previous.healingPercent;
+            throw;
+        }
+    }
 
     // Dragonsong boss hits take their FFLogs amounts from HP (Scenarios/Dragonsong/DragonsongNumbers).
     // Off until the bots heal: a raidwide without mitigation and healing kills.

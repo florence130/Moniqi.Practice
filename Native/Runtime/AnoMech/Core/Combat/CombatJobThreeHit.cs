@@ -91,8 +91,9 @@ public sealed partial class CombatJobModelBridge
                 {
                     plan.Hits=dream?CombatDreamSettlement.Calculate(numeric,input,hitSettlement!.DreamRoll!,MedicineAt(input),primaryPercent):
                         CombatBarrageSettlement.Calculate(numeric,input,hitSettlement!.BarrageRoll!,MedicineAt(input),primaryPercent);
+                    var bonus = BonusForInput(origin);
                     for (int i = 0; i < plan.Hits.Length; i++)
-                        plan.Hits[i] = admission.Decision.Adjust(plan.Hits[i]);
+                        plan.Hits[i] = bonus.Apply(admission.Decision.Adjust(plan.Hits[i]));
                     effects=plan.Hits.Select(hit=>WithHitFlags(ActionEffectEntry.Damage(target.PracticeProtected?0:hit.Amount,action.AttackType),hit))
                         .Append(ActionEffectEntry.ActionMarker(actionId)).ToArray();
                 }

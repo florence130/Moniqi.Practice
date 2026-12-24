@@ -116,8 +116,19 @@ internal sealed class PeerNatives
                 proxy.Seat = remoteSeats.Contains(role) ? PeerSeat.Remote : PeerSeat.Bot;
     }
 
+    // Only the local entry recipe may place this temporary actor. The host's
+    // original packet replaces it when the room starts. No peer simulation runs.
+    internal static void StageOpening(SimWorld world, EnemySpawnConfig config)
+    {
+        if (Natives.BattleCharas is not PeerBattleCharas peer) { world.StageEnemy(config); return; }
+        peer.Preview = config with { Engaged = false, Visibility = SpawnVisibility.Visible };
+        try { world.StageEnemy(config); }
+        finally { peer.Preview = null; }
+    }
+
     private sealed class PeerBattleCharas(PeerNatives natives) : IBattleCharas, ICombatPetRegistry, ICombatPetCommandContext
     {
+        internal EnemySpawnConfig? Preview;
         public ICombatPetRetirement? PetRetirement => natives.RealCharas.PetRetirement;
         public IReadOnlyList<CombatPetIdentity>? ReadOwnedPets(uint ownerEntityId) => (natives.RealCharas as ICombatPetRegistry)?.ReadOwnedPets(ownerEntityId);
         public CombatPetCommandContext ReadPetCommandContext(uint ownerEntityId) => (natives.RealCharas as ICombatPetCommandContext)?.ReadPetCommandContext(ownerEntityId)
@@ -129,6 +140,11 @@ internal sealed class PeerNatives
         // own reviewed ground prop or summon through the normal lifecycle.
         public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
         {
+            if (Preview == config)
+            {
+                Preview = null;
+                return natives.RealCharas.SpawnBattleNpcFromPacket(config, placement, out entityId);
+            }
             if (natives.adoptingCharacter is { } adopted)
             {
                 entityId = adopted.EntityId;

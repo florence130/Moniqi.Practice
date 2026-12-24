@@ -16,9 +16,12 @@ namespace AnoMech.Scenarios.Fru.P4CrystallizeTime;
 
 public sealed class FruP4CrystallizeTimeScenario : IScenario
 {
+    internal const float UsurperHideAt = 14.1f, OracleHideAt = 15.1f;
     internal const float OriginalsReturnAt = 64f;
     public string Name => "Crystallize Time";
     public IPhase Phase => FruZone.P4;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) =>
+        [FruMechanicBosses.CrystallizeUsurper, FruMechanicBosses.CrystallizeOracle];
 
     public IReadOnlyList<IScenarioAi> AiStrats => strats;
     private readonly IReadOnlyList<IScenarioAi> strats = [new FruP4CrystallizeTimeAi()];
@@ -83,7 +86,7 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         fragment = existingFragment;
         blockActors.Clear();
         world = worldParam;
-        state = new FruP4CrystallizeTimeState(world.Rng, world.Party.PlayerRole, settingsWindow.Overrides);
+        state = new FruP4CrystallizeTimeState(world.Rng, world.Party.PlayerRole, settingsWindow.Overrides, FruTargets.For(world));
         fragmentBroken = false;
         Array.Clear(dragons);
         Array.Clear(dragonCatches);
@@ -111,10 +114,10 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
         world.Events.Add(11.8f, () => SetHourglassScenery(MapEffect.RelativityHourglassShow, 0, 1, 2, 3, 4, 5));
         world.Events.Add(12f, SpawnHourglasses);
         world.Events.Add(12f, EdgeOfOblivion);
-        world.Events.Add(14.1f, () => usurper?.SetTargetable(false));
-        world.Events.Add(14.1f, () => usurper?.PlayActionTimeline(TimelineId.UsurperHide));
+        world.Events.Add(UsurperHideAt, () => usurper?.SetTargetable(false));
+        world.Events.Add(UsurperHideAt, () => usurper?.PlayActionTimeline(TimelineId.UsurperHide));
         world.Events.Add(15.1f, TetherHourglasses);
-        world.Events.Add(15.1f, () => oracle?.SetTargetable(false));
+        world.Events.Add(OracleHideAt, () => oracle?.SetTargetable(false));
         world.Events.Add(15.2f, () => oracle?.Cast(ActionId.Speed, animationLock: 3.1f));
         world.Events.Add(DragonsSpawnAt, SpawnDragons);
         world.Events.Add(16.9f, () => SetHourglassScenery(MapEffect.RelativityHourglassFlowing, 0, 1, 2, 3, 4, 5));
@@ -187,26 +190,8 @@ public sealed class FruP4CrystallizeTimeScenario : IScenario
 
     private void SpawnActors()
     {
-        usurper ??= world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.UsurperP4,
-            NameId: BNpcNameId.Usurper,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.Always,
-            Placement: new Placement(new Vector3(0, 0, 5), 0f),
-            InitialModeAttributeFlags: 0xFC,
-            LayoutId: LayoutId.UsurperP4,
-            Statuses: [new(TransfigurationStatus, UsurperDragonTransformation)],
-            ModelState: 0x4));
-        oracle ??= world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.OracleP4,
-            NameId: BNpcNameId.Oracle,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.OnlyWhenVisible,
-            Placement: new Placement(Vector3.Zero, MathF.PI),
-            LayoutId: LayoutId.OracleP4,
-            Appearance: Appearance.Oracle));
+        usurper ??= world.SpawnEnemy(FruMechanicBosses.CrystallizeUsurper);
+        oracle ??= world.SpawnEnemy(FruMechanicBosses.CrystallizeOracle);
         fragment ??= world.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.FragmentOfFate,
             NameId: BNpcNameId.FragmentOfFate,

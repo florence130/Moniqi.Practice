@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
@@ -22,6 +23,9 @@ public interface IDutyNumbers
     bool ResolvesProtectionAtImpact(uint actionId) => false;
     // Null when the action has no number.
     IncomingHit? Hit(EnemyAction action, SimCharacter caster);
+    // An assignment can include simultaneous collateral hits. This is only
+    // a forecast. Each actual effect still settles its own hit once.
+    IncomingHit? AssignedDamage(EnemyAction action, SimCharacter caster) => Hit(action, caster);
 
     // Null for an enemy without one: it keeps its spawn config's HP.
     uint? MaxHealth(uint bnpcBaseId) => null;
@@ -60,11 +64,28 @@ public readonly record struct IncomingHit(uint Tank, uint Other, uint TankLost, 
 {
     // Optional number of recipients represented by the per-target log sample.
     public int ReferenceRecipients { get; init; }
+    // An encounter with pre-mitigation measurements can quote all three defense
+    // groups directly. Legacy log samples keep their original loss/through path.
+    public uint? CasterAndHealer { get; init; }
+    public bool PiercesTankProtection { get; init; }
+    public (ushort Status, float Multiplier)? AmplifiedBy { get; init; }
     internal float ShareScale(int actualRecipients) => ReferenceRecipients > 0 && actualRecipients > 0
         ? (float)ReferenceRecipients / actualRecipients : 1f;
 
-    public uint For(SimCharacter target) => DamageCheck.IsTank(target) ? Tank : Other;
+    public uint For(SimCharacter target) => DamageCheck.IsTank(target) ? Tank :
+        CasterAndHealer is { } magic && target.Proxy is { } proxy &&
+        CombatJobCatalog.Find(proxy.ClassJob)?.Role is "caster" or "healer" ? magic : Other;
     public uint LostFor(SimCharacter target) => DamageCheck.IsTank(target) ? TankLost : OtherLost;
+
+    internal float BeforeMitigation(SimCharacter target, float scale, float seconds = 0)
+    {
+        if (AmplifiedBy is { } vulnerability &&
+            target.ActiveStatusSnapshot.Any(s => s.StatusId == vulnerability.Status && s.RemainingTime > seconds))
+            scale *= vulnerability.Multiplier;
+        return CasterAndHealer.HasValue || TankDirect && DamageCheck.IsTank(target)
+            ? For(target) * scale
+            : LostFor(target) * scale / MathF.Max(.05f, RetailThrough);
+    }
 }
 
 public static class IncomingDamage
@@ -79,6 +100,9 @@ public static class IncomingDamage
 
     internal static bool HasSelfImmunity(SimCharacter target) => Invulnerable.Any(id => target.FindStatus(id, target.GameObjectId) != null);
     internal static bool HasSelfFloor(SimCharacter target) => Undying.Any(id => target.FindStatus(id, target.GameObjectId) != null);
+    internal static bool SelfProtectionLasts(SimCharacter target, float seconds) =>
+        Invulnerable.Any(id => target.FindStatus(id, target.GameObjectId)?.RemainingTime > seconds) ||
+        Undying.Any(id => target.FindStatus(id, target.GameObjectId)?.RemainingTime > seconds);
     internal static bool GivesHpFloor(ushort statusId) => Undying.Contains(statusId);
 
     // A planning estimate. Never roll combat RNG, spend a shield or assume a later cooldown.
@@ -86,10 +110,10 @@ public static class IncomingDamage
         float seconds, IDutyNumbers numbers)
     {
         var active = target.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId).ToArray();
-        if (active.Any(id => Invulnerable.Contains(id) || GivesHpFloor(id)) ||
+        if (!hit.PiercesTankProtection && active.Any(id => Invulnerable.Contains(id) || GivesHpFloor(id)) ||
             target.ResurrectionProtection is { IsActive: true } protection && protection.RemainingTime > seconds) return 0;
         var debuffs = caster.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId);
-        var amount = hit.TankDirect && DamageCheck.IsTank(target) ? hit.Tank : hit.LostFor(target) / MathF.Max(.05f, hit.RetailThrough);
+        var amount = hit.BeforeMitigation(target, 1, seconds);
         return MathF.Round(Through(target, active.Concat(debuffs), amount * numbers.HpScale(target) * (1 + Variance), kind, false, numbers));
     }
 
@@ -117,26 +141,32 @@ public static class IncomingDamage
         out uint beforePartyDefense, IEnumerable<ushort>? enemyDebuffs = null, float scale = 1f,
         bool includeShields = true, IDutyNumbers? numbers = null, IReadOnlyCollection<ushort>? snapshot = null,
         bool deferHpFloor = false)
+        => Taken(target, hit, kind, rng, out beforePartyDefense, out _, enemyDebuffs, scale, includeShields,
+            numbers, snapshot, deferHpFloor);
+
+    internal static uint Taken(SimCharacter target, IncomingHit hit, DamageKind kind, Rng rng,
+        out uint beforePartyDefense, out uint? beforeMitigation, IEnumerable<ushort>? enemyDebuffs = null, float scale = 1f,
+        bool includeShields = true, IDutyNumbers? numbers = null, IReadOnlyCollection<ushort>? snapshot = null,
+        bool deferHpFloor = false)
     {
         beforePartyDefense = 0;
+        beforeMitigation = null;
         var variance = (1f + (rng.NextSingle() * 2f - 1f) * Variance) * scale;
         var statuses = target.ActiveStatusSnapshot.Select(s => s.StatusId).ToList();
-        if (target.ResurrectionActionLocked || statuses.Any(id => Invulnerable.Contains(id))) return 0;
+        if (target.ResurrectionActionLocked || !hit.PiercesTankProtection && statuses.Any(id => Invulnerable.Contains(id))) return 0;
+        var baseDamage = hit.BeforeMitigation(target, variance);
+        // Use this roll, including shared damage and vulnerability. A legacy loss
+        // sample cannot establish a pre-mitigation amount.
+        if (hit.CasterAndHealer.HasValue) beforeMitigation = (uint)MathF.Round(MathF.Max(0, baseDamage));
         if (numbers?.TracksLethalDamageForLimitBreak == true && !statuses.Any(GivesHpFloor))
         {
-            var baseDamage = hit.TankDirect && DamageCheck.IsTank(target) ? hit.Tank * variance :
-                hit.LostFor(target) * variance / MathF.Max(.05f, hit.RetailThrough);
             beforePartyDefense = (uint)MathF.Round(MathF.Max(0, Through(target, enemyDebuffs ?? [], baseDamage, kind, false, numbers)));
         }
         var all = snapshot ?? statuses.Concat(enemyDebuffs ?? []).ToArray();
-        float taken;
-        if (hit.TankDirect && DamageCheck.IsTank(target))
-            taken = Through(target, all, hit.Tank * variance, kind, includeShields, numbers);
-        else
-            taken = Through(target, all, hit.LostFor(target) * variance / MathF.Max(0.05f, hit.RetailThrough), kind, includeShields, numbers);
+        var taken = Through(target, all, baseDamage, kind, includeShields, numbers);
         var amount = (uint)MathF.Round(MathF.Max(0f, taken));
         // Confirmed hits spend exact shields before testing lethality against impact HP.
-        if (!deferHpFloor && (includeShields || numbers?.ConfirmsIncomingDamage != true) && statuses.Any(GivesHpFloor)) amount = Math.Min(amount, target.Health > 1 ? target.Health - 1 : 0);
+        if (!hit.PiercesTankProtection && !deferHpFloor && (includeShields || numbers?.ConfirmsIncomingDamage != true) && statuses.Any(GivesHpFloor)) amount = Math.Min(amount, target.Health > 1 ? target.Health - 1 : 0);
         return amount;
     }
 

@@ -36,21 +36,31 @@ public sealed partial class ClientCombatRuntime
             transport!.TryBind(candidate, out var current) && current == target);
         if (enemy == null) return null;
         var mobileCast = CombatCastMovement.CanWalkDuringCast(source);
-        var moving = !mobileCast && source.MoveDestination is { } destination && Vector3.DistanceSquared(source.Position, destination) > .01f;
+        var encounter = LocalEncounter90;
+        var moving = !mobileCast && source.MoveDestination is { } destination && Vector3.DistanceSquared(source.Position, destination) > .01f &&
+            !(encounter != null && source.CastMoveDeadline.HasValue && source.CastMoveBudget(game.World.Events.Elapsed) >= 1.1f);
         bool Geometry(CombatJobModelAction action)=>model.IsSelectedLeyLines(action,NpcModelActionMetadata(source,action.ActionId)) ||
+            !(encounter != null && CombatNavigationActions.BlocksTargetedGapCloser(action.ActionId,
+                Scenarios.Dragonsong.DragonsongPartyCombat.MeleeOrTank(source), source.Position, source.HitboxRadius,
+                enemy.Position, enemy.HitboxRadius, source.MoveDestination, source.IsForcedMoving || source.MovementLocked ||
+                moving || encounter.HoldsPosition(source, enemy), AiDepartureAt(source, action.ActionId), game.World.Events.Elapsed)) &&
             CombatDragonsongP1Offense.CanSubmit(action,
             NpcModelActionMetadata(source,action.ActionId),source.Position,source.HitboxRadius,
             enemy.Position,enemy.HitboxRadius,moving);
         bool FutureGcd(CombatJobModelAction action)=>enemy.IsAlive()&&enemy.Targetable&&
             enemy.Health>(game.World.Numbers?.HealthFloor(enemy.BNpcBaseId)??0)&&
-            Fight.QuoteOutgoingDamage(game.World,source,enemy,CombatDamageCategory.Direct).State==CombatDamageAdmissionState.Allowed&&Geometry(action);
+            (encounter?.QuoteDamage(source, enemy) ?? Fight.QuoteOutgoingDamage(game.World,source,enemy,CombatDamageCategory.Direct))
+                .State==CombatDamageAdmissionState.Allowed&&Geometry(action);
+        if (encounter?.Sync.IsLevel80() == true)
+            return CombatJobActionPolicy.Select80(model, target, id => NpcModelActionMetadata(source, id),
+                action => held?.Invoke(action) == true || !Geometry(action), moving);
         if(p1&&UsesP1ReferenceHealer(source,model))return P1ReferenceFiller(source,model,Geometry,moving);
         var prioritizeDragon = !p1 && Fight.Of(game.World) is { Phase: "P2" or "P3" or "P6", SourceOwnsActions: true, SourceOwnsP1Support: true };
         var chosen = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
             id => NpcModelActionMetadata(source, id), Geometry,
             action=>held?.Invoke(action)==true||p1&&Fight.Of(game.World)?.HoldsP1Axis(game.World,source,model,action)==true,
             moving,!mobileCast&&source.MoveDestination!=null,futureGcdAdmission:FutureGcd,lateStardiver:!p1,
-            prioritizeThordanDragonActions:prioritizeDragon);
+            prioritizeThordanDragonActions:prioritizeDragon, ordinaryEncounter:encounter != null);
         return p1 && chosen != null ? SelectP1Cleave(source, enemy, model, chosen, held, Geometry) : chosen;
     }
 

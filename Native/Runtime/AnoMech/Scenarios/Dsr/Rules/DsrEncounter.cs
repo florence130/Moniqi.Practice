@@ -29,7 +29,7 @@ namespace AnoMech.Scenarios.Dsr.Rules
         public static float ContactRadius(bool gilded, float age) => Radius(gilded, age) + 1;
         public static float Radius(bool gilded, float age)
         {
-            var times = gilded ? new[] { 2.7f, 4.7f, 5.8f, 7.2f } : new[] { 5.8f, 7.9f, 11.8f, 13.2f };
+            ReadOnlySpan<float> times = gilded ? [2.7f, 4.7f, 5.8f, 7.2f] : [5.8f, 7.9f, 11.8f, 13.2f];
             return age >= times[3] ? 2 : age >= times[2] ? 1.525f : age >= times[1] ? 1.5f : age >= times[0] ? 1.025f : .5f;
         }
     }

@@ -281,6 +281,14 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
     public uint Health => Actor?.Health ?? 0;
 
     public uint MaxHealth => Actor?.MaxHealth ?? 0;
+    public bool ConfigurePracticeMaxHealth(uint maximum)
+    {
+        if (slot == -1 || Actor is not { } actor || maximum == 0 ||
+            actor.Health != actor.MaxHealth && !(actor.ClassJob == 0 && actor.Health == 1 && (TargetableStatus & TargetableBits) == 0))
+            return false;
+        actor.MaxHealth = actor.Health = maximum;
+        return true;
+    }
     public bool TrySetEdenPlayerMaxHealth(uint entity, uint expected, uint maximum)
     {
         if (slot != -1 || Actor is not { } actor || actor.EntityId != entity || actor.MaxHealth != expected || maximum == 0) return false;

@@ -14,6 +14,8 @@ public interface ICombatEncounterPartyDefenseTransport
 
 public static class CombatEncounterPartyDefense
 {
+    public const string SageProfile80 = "cn-2026.10.06-sge-party-defense80-v1";
+    public const string DarkMissionary80 = "cn-2026.10.06-drk-party-defense80-v1";
     public const string Profile90 = "cn-2026.10.06-dsr90-sch-party-defense-v1";
     public const string SageProfile90 = "cn-2026.10.06-dsr90-sge-party-defense-v1";
     public const string RedMageProfile90 = "cn-2026.10.06-dsr90-rdm-party-defense-v1";
@@ -27,6 +29,8 @@ public static class CombatEncounterPartyDefense
     ];
     public static string? ProfileFor(uint job, int level) => (job, level) switch
     {
+        (32, 80) => DarkMissionary80,
+        (40, 80) => SageProfile80,
         (28, 90) => Profile90,
         (35, 90) => RedMageProfile90,
         (40, 90) => SageProfile90,

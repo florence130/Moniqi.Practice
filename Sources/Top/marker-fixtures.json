@@ -1,0 +1,118 @@
+{
+  "date": "2026-12-23",
+  "scope": "Synthetic review examples. No runtime configuration, captured players or verified CN automatic default.",
+  "sourceNotes": ["STRATEGY-CN.md", "AUTOMARKERS-CN.md"],
+  "slotOrder": ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"],
+  "mglPrioritySlots": [2, 0, 1, 4, 5, 6, 7, 3],
+  "mglSpreadClockwiseFromNorth": ["MT", "D4", "ST", "D2", "H2", "D1", "H1", "D3"],
+  "practiceChoices": {
+    "source": "Project owner, 2026-12-19 and 2026-12-23 JST. These are acceptance examples for the simulator.",
+    "pantokratorRoutes": ["分摊追火", "火追分摊"],
+    "pantokratorDefault": null,
+    "automatedMonitorFormation": "fixed",
+    "deltaConfirmedSignsOnly": [
+      { "near": "D4", "distant": "MT", "signs": { "Ignore1": "D4", "Ignore2": "MT" } },
+      { "near": "MT", "distant": "D4", "signs": { "Ignore1": "MT", "Ignore2": "D4" } }
+    ],
+    "p5Default": "Standard",
+    "p5Presets": {
+      "Standard": {
+        "delta": { "near": "Ignore1", "distant": "Ignore2", "nearJumps": ["Attack1", "Attack2"], "farJumps": ["Attack3", "Attack4"], "others": ["Bind1", "Bind2"] },
+        "later": { "near": "Triangle", "distant": "Cross", "nearJumps": ["Attack2", "Attack3"], "farJumps": ["Attack1", "Attack4"], "others": ["Bind1", "Bind2"] }
+      },
+      "Mlm": {
+        "delta": { "near": "Bind2", "distant": "Bind1", "nearJumps": ["Attack3", "Attack4"], "farJumps": ["Attack1", "Attack2"], "others": [] },
+        "sigmaSpreadClockwiseFromNne": ["Attack4", "Attack3", "Attack2", "Attack1", "Bind1", "Bind2", "Bind3", "Circle"],
+        "sigmaTowersBySpreadSlot": { "mid": [3, 0, 4, 0, 1, 5, 1, 2], "far": [0, 3, 1, 1, 2, 2, 4, 0] },
+        "later": { "near": "Bind2", "distant": "Bind1", "nearJumps": ["Attack3", "Attack4"], "farJumps": ["Attack1", "Attack2"], "others": ["Ignore1", "Ignore2"] }
+      }
+    }
+  },
+  "programLoop": {
+    "pairOrder": "Input is deliberately unsorted. Each output is high then low.",
+    "ordinals": [["D4", "MT"], ["H2", "D1"], ["D3", "H1"], ["D2", "ST"]],
+    "waves": [
+      { "tower": ["MT", "D4"], "tether": ["H1", "D3"] },
+      { "tower": ["D1", "H2"], "tether": ["ST", "D2"] },
+      { "tower": ["H1", "D3"], "tether": ["MT", "D4"] },
+      { "tower": ["ST", "D2"], "tether": ["D1", "H2"] }
+    ],
+    "cardinalTowerExamples": [
+      { "wave": 1, "candidates": ["D", "A"], "byWaymark": { "A": "MT", "D": "D4" } },
+      { "wave": 2, "candidates": ["C", "B"], "byWaymark": { "B": "D1", "C": "H2" } }
+    ]
+  },
+  "partySynergy": {
+    "pairOrder": ["Cross", "Square", "Circle", "Triangle"],
+    "pairs": [["D3", "H1"], ["H2", "MT"], ["ST", "D1"], ["D4", "D2"]],
+    "rowsFromEye": {
+      "left": ["ST", "H1", "D2", "MT"],
+      "midRight": ["D1", "D3", "D4", "H2"],
+      "remoteRight": ["H2", "D4", "D3", "D1"]
+    },
+    "stackCases": [
+      { "glitch": "mid", "stacks": ["H1", "D2"], "exchange": ["D2", "D4"] },
+      { "glitch": "mid", "stacks": ["D3", "D4"], "exchange": ["D4", "D2"] },
+      { "glitch": "mid", "stacks": ["ST", "H2"], "exchange": [] },
+      { "glitch": "remote", "stacks": ["ST", "H1"], "exchange": ["H1", "D3"] },
+      { "glitch": "remote", "stacks": ["D3", "D4"], "exchange": ["D3", "H1"] },
+      { "glitch": "remote", "stacks": ["D2", "D1"], "exchange": [] }
+    ]
+  },
+  "transition": {
+    "scope": "MGL signs with a supplied ordering inside each group.",
+    "spread": ["D1", "H1", "D3", "D2"],
+    "stack": ["ST", "D4"],
+    "free": ["H2", "MT"],
+    "signs": { "Attack1": "D1", "Attack2": "H1", "Attack3": "D3", "Attack4": "D2", "Bind1": "ST", "Bind2": "D4", "Ignore1": "H2", "Ignore2": "MT" }
+  },
+  "monitors": {
+    "scope": "MGL ranks. Optional example uses Lemegeton monitor icons assuming the same independently sorted groups.",
+    "holders": ["D4", "MT", "D2"],
+    "holderRanks": ["MT", "D2", "D4"],
+    "otherRanks": ["H1", "ST", "D1", "D3", "H2"],
+    "mglRequiredSigns": {},
+    "exampleHelperSigns": { "Bind1": "MT", "Bind2": "D2", "Bind3": "D4", "Attack1": "H1", "Attack2": "ST", "Attack3": "D1", "Attack4": "D3", "Attack5": "H2" }
+  },
+  "dynamis": {
+    "scope": "Clean-transfer arithmetic only. All vectors use slotOrder. MGL self-mark numbers are sample choices. Standard maps use the ordered fields in each example.",
+    "afterDelta": [1, 1, 1, 1, 1, 1, 0, 0],
+    "sigma": {
+      "near": "H1",
+      "distant": "H2",
+      "hands": ["MT", "ST"],
+      "jumps": ["D1", "D3", "D4", "D2"],
+      "standardSigns": { "Bind1": "MT", "Bind2": "ST", "Attack1": "D1", "Attack2": "D3", "Attack3": "D4", "Attack4": "D2", "Triangle": "H1", "Cross": "H2" },
+      "mglSampleSigns": { "Attack1": "D1", "Attack2": "MT", "Attack3": "ST", "Attack4": "D2", "Ignore1": "D3", "Ignore2": "D4" },
+      "after": [1, 1, 2, 2, 2, 2, 1, 1]
+    },
+    "omegaFirst": {
+      "near": "H1",
+      "distant": "D3",
+      "monitors": ["D1", "H2"],
+      "jumps": ["MT", "ST", "D2", "D4"],
+      "standardSigns": { "Triangle": "H1", "Cross": "D3", "Bind1": "D1", "Bind2": "H2", "Attack1": "MT", "Attack2": "ST", "Attack3": "D2", "Attack4": "D4" },
+      "mglSampleSigns": { "Ignore1": "D1", "Bind1": "H2", "Bind2": "D2", "Attack1": "MT", "Attack2": "ST", "Attack3": "D4" },
+      "after": [2, 2, 3, 2, 2, 3, 2, 2]
+    },
+    "omegaSecond": {
+      "near": "D1",
+      "distant": "ST",
+      "tetherRecipients": ["H1", "D2"],
+      "jumps": ["MT", "H2", "D3", "D4"],
+      "standardSigns": { "Triangle": "D1", "Cross": "ST", "Bind1": "H1", "Bind2": "D2", "Attack1": "MT", "Attack2": "H2", "Attack3": "D3", "Attack4": "D4" },
+      "mglSampleSigns": { "Ignore1": "H1", "Ignore2": "D2", "Attack1": "MT", "Attack2": "H2", "Attack3": "D3", "Attack4": "D4" },
+      "after": [3, 3, 3, 3, 3, 3, 3, 3]
+    }
+  },
+  "proposedChecks": [
+    { "case": "fourBindCandidates", "afterSigma": [1, 1, 2, 2, 2, 2, 1, 1], "firstWorlds": ["MT", "ST"], "secondWorlds": ["D3", "D4"], "bindCandidates": ["H1", "H2", "D1", "D2"], "expect": "Keep all four eligible. No Bind4 exists. The intended automatic presentation needs a confirmed preset." },
+    { "case": "lateOmega", "input": null, "expect": "Clear prior signs. No substitute list or new draw. Only the active occurrence can accept the late assignment." },
+    { "case": "duplicateSeat", "input": ["D1", "ST", "H1", "D2", "MT", "H2", "D3", "D3"], "expect": "Detect the duplicate and missing D4 before projection. No replacement draw." },
+    { "case": "unknownSeat", "input": ["D1", "ST", "H1", "D2", "MT", "H2", "D3", null], "expect": "Do not substitute slot zero or reuse an old actor." },
+    { "case": "koBeforeProjection", "source": "omegaSecond.standardSigns", "dead": "H2", "absentSign": "Attack2", "expect": "Other living seats keep their exact signs and assignments." },
+    { "case": "duplicateDelivery", "source": "omegaFirst.standardSigns", "expect": "One effective map. No additional mechanic, application or draw." },
+    { "case": "retry", "source": "omegaSecond.standardSigns", "expect": "Clear every old sign. Reject a delayed update from the previous pull." },
+    { "case": "hiddenSigns", "source": "sigma.standardSigns", "expect": "No visible signs. Keep the same assigned seats, hit results and stack counts for the same movement." }
+  ]
+}

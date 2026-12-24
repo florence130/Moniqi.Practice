@@ -17,6 +17,7 @@ namespace Moniqi.Control.Protocol
         public const string LastRunFeature = "desktopLastRun.v1";
         public const string TeachingFeature = "desktopTeaching.v1";
         public const string FormationFeature = "desktopPartySetup.v1";
+        public const string AiBonusesFeature = "desktopAiBonuses.v1";
         public const string CasterMobileCastFeature = "desktopCasterMobileCast.v1";
         public const string PracticeOptionsFeature = "desktopPracticeOptions.v1";
         public const string RoomAliasFeature = "desktopRoomAlias.v1";
@@ -28,6 +29,7 @@ namespace Moniqi.Control.Protocol
         public const string DiagnosticsFeature = "desktopDiagnostics.v1";
         public const string LimitBreakControlFeature = "desktopLimitBreak.v1";
         public const string DragonsongTargetsFeature = "desktopDragonsongTargets.v1";
+        public const string FruTargetsFeature = "desktopFruTargets.v1";
         public const int MaxFrameBytes = 262144;
 
         // An optional status token acknowledges an immutable report, including across pipe reconnects.
@@ -56,6 +58,10 @@ namespace Moniqi.Control.Protocol
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 #endif
         public int? dancePartnerSeat;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public AiBonusSettings aiBonuses;
         public string runtimeId = "";
         public long expectedGeneration;
         public string action = "";
@@ -74,6 +80,10 @@ namespace Moniqi.Control.Protocol
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 #endif
         public DragonsongTarget[] dragonsongTargets;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public DragonsongTarget[] fruTargets;
         public int playerJob;
 #if NET5_0_OR_GREATER
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -194,11 +204,19 @@ namespace Moniqi.Control.Protocol
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 #endif
         public int? dancePartnerSeat;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public AiBonusSettings aiBonuses;
         public bool invincible;
         public string playerAlias = "";
         public bool jobOutfit;
         public string outfitStatus = "";
         public DamageMeterSnapshot damageMeter;
+#if NET5_0_OR_GREATER
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+#endif
+        public PracticeActPage actHits;
 #if NET5_0_OR_GREATER
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
 #endif
@@ -243,6 +261,19 @@ namespace Moniqi.Control.Protocol
         public CombatSnapshot combat = new CombatSnapshot();
         public LimitBreakSnapshot limitBreak;
         public NpcPresetInfo[] npcPresets = new NpcPresetInfo[0];
+    }
+
+    [Serializable] public sealed class AiBonusSettings
+    {
+        public const int DefaultDamage = 2;
+        public const int DefaultHealing = 15;
+        public const int Maximum = 100;
+        // An incomplete command must not silently reset the other slider.
+        public int damagePercent = -1;
+        public int healingPercent = -1;
+        public static bool InRange(int value) => value >= 0 && value <= Maximum;
+        public bool IsValid() => InRange(damagePercent) && InRange(healingPercent);
+        public AiBonusSettings Copy() => (AiBonusSettings)MemberwiseClone();
     }
 
     [Serializable] public sealed class PracticeOptionsSnapshot
@@ -475,8 +506,10 @@ namespace Moniqi.Control.Protocol
         public string run;
         public uint zone;
         public int last;
+        // Optional protocol extension. Zero denotes a legacy, combat-only feed.
+        public int scene;
         public string[] lines = new string[0];
-        public RaidbossEvents Copy() => new RaidbossEvents { run = run, zone = zone, last = last, lines = (string[])lines.Clone() };
+        public RaidbossEvents Copy() => new RaidbossEvents { run = run, zone = zone, last = last, scene = scene, lines = (string[])lines.Clone() };
     }
 
     [Serializable] public sealed class PracticeCueSheet

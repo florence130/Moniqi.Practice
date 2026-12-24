@@ -11,6 +11,7 @@ internal sealed class PracticeDamageMeter
     private readonly Dictionary<int, DamageMeterRow> rows = new();
     private readonly long[] phaseDamage = new long[8];
     internal PullStatistics? Pull { get; set; }
+    internal PracticeActJournal Act { get; } = new();
     internal bool Finished => finished;
     private float? first;
     private float last;
@@ -19,6 +20,7 @@ internal sealed class PracticeDamageMeter
 
     public void Reset()
     {
+        Act.Reset();
         Array.Clear(phaseDamage); rows.Clear(); first = null; last = 0; finished = false; phase = "";
     }
 
@@ -42,13 +44,18 @@ internal sealed class PracticeDamageMeter
         first ??= time;
         last = time;
         row.damage += damage;
+        Act.Damage(key, job, target, action, damage, time);
         if (target != 0)
             DiagnosticLog.Debug($"[PartyHit] seat={key} job={job} action={action} target={target:X8} damage={damage}");
     }
 
     public long DamageForSeat(int role) => role is >= 0 and < 8 ? phaseDamage[role] : 0;
 
-    public void Finish() => finished = true;
+    public void Finish()
+    {
+        finished = true;
+        Act.Finish();
+    }
     public DamageMeterSnapshot Capture(float now) => new() { phase = phase, finished = finished,
         seconds = first.HasValue ? Math.Max(0, (finished ? last : now) - first.Value) : 0,
         rows = rows.Values.OrderByDescending(r => r.damage).ThenBy(r => r.role).Select(r => r.Copy()).ToArray() };

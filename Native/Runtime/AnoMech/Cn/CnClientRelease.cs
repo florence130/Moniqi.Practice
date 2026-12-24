@@ -16,6 +16,20 @@ internal sealed class CnClientRelease
     [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
+    [DataMember(IsRequired = true)] public string DalamudVersion { get; private set; } = string.Empty;
+    [DataMember(IsRequired = true)] public string MinimumDalamudVersion { get; private set; } = string.Empty;
+    [DataMember(IsRequired = true)] public string LuminaVersion { get; private set; } = string.Empty;
+
+    [DataContract]
+    internal sealed class BluePair
+    {
+        [DataMember(IsRequired = true)] public string DalamudVersion { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string ArchiveSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string HashListSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
+        [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
+    }
+    [DataMember] public BluePair[]? PreviousBlue { get; private set; }
 
     [DataContract]
     internal sealed class SoilBuild
@@ -23,6 +37,8 @@ internal sealed class CnClientRelease
         [DataMember(IsRequired = true)] public string Release { get; private set; } = string.Empty;
         [DataMember] public long ArchiveAssetId { get; private set; }
         [DataMember(IsRequired = true)] public string DalamudVersion { get; private set; } = string.Empty;
+        [DataMember] public string? LuminaVersion { get; private set; }
+        [DataMember] public string? LuminaSha256 { get; private set; }
         [DataMember(IsRequired = true)] public string DalamudSha256 { get; private set; } = string.Empty;
         [DataMember(IsRequired = true)] public string FfcsVersion { get; private set; } = string.Empty;
         [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
@@ -32,9 +48,20 @@ internal sealed class CnClientRelease
 
     [DataMember] public SoilBuild? Soil { get; private set; }
     [DataMember] public SoilBuild[]? CompatibleSoil { get; private set; }
+    [DataMember] public SoilBuild[]? PreviousSoil { get; private set; }
 
-    // A plugin may run against multiple verified builds of the same host ABI.
-    // Keep the complete file pairs together even when their version strings match.
+    // Recognize existing installations across ABI changes without accepting those pairs at runtime.
+    internal System.Collections.Generic.IEnumerable<SoilBuild> SoilDistributions
+    {
+        get
+        {
+            foreach (var build in SoilBuilds) yield return build;
+            if (PreviousSoil != null)
+                foreach (var build in PreviousSoil) yield return build;
+        }
+    }
+
+    // CompatibleSoil contains reviewed file sets. PreviousSoil is discovery-only.
     internal System.Collections.Generic.IEnumerable<SoilBuild> SoilBuilds
     {
         get
@@ -43,7 +70,9 @@ internal sealed class CnClientRelease
             yield return Soil;
             if (CompatibleSoil == null) yield break;
             foreach (var build in CompatibleSoil)
-                if (build.DalamudVersion == Soil.DalamudVersion && build.FfcsVersion == Soil.FfcsVersion)
+                if (CnFrameworkPatch.AcceptsDalamud(Version.Parse(build.DalamudVersion)) &&
+                    CnFrameworkPatch.SameNativeFamily(Version.Parse(Soil.FfcsVersion), Version.Parse(build.FfcsVersion)) &&
+                    (build.LuminaVersion == null || build.LuminaVersion == Soil.LuminaVersion || build.LuminaSha256?.Length == 64))
                     yield return build;
         }
     }

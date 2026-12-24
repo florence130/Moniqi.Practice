@@ -105,7 +105,7 @@ public sealed class FruIntermissionRouteTests
         f.Step(30.5f);
         foreach (var (role, member) in f.World.Party.FilledSlots())
         {
-            var crystal = FruIceSequence.LightForSeat(role, f.Ice.Receipts.DamageTargets)!;
+            var crystal = FruIceSequence.AttackTarget(role, member, f.Ice.Receipts.DamageTargets)!;
             var expected = FruPositioning.Clock(LightOctants[(int)role], 15);
             Assert.That(Vector3.Distance(crystal.Position, expected), Is.LessThan(.05f), role.ToString());
             Assert.That(FruIceSequence.OwnLight(role, crystal), Is.True);
@@ -130,6 +130,78 @@ public sealed class FruIntermissionRouteTests
             Assert.That(member.Position.Length(), Is.LessThan(.5f), "Regroup before the Junction heals");
         f.Ice.Dispose();
         Assert.That(f.Pools, Is.Empty);
+    }
+
+    [Test]
+    public void KillingTheLightDuringRaysDoesNotCutBackThroughItsPools(
+        [Values(PartyRole.MainTank, PartyRole.OffTank, PartyRole.MeleeDpsA, PartyRole.MeleeDpsB)] PartyRole seat,
+        [Values(1, 2, 3)] int shots)
+    {
+        using var f = new Fixture(protect: true, bots: true);
+        f.Step(42.3f);
+        var member = f.World.Party.Get(seat)!;
+        var light = f.Ice.Receipts.DamageTargets.Single(t => t.BNpcBaseId == (uint)EdenActor.Light && FruIceSequence.OwnLight(seat, t));
+        var firstBait = light.Position - FruPositioning.Clock(Octants[(int)seat] + 2, 3.8f);
+        member.SetPosition(firstBait);
+        f.Step(shots switch { 1 => 1.5f, 2 => 3.55f, _ => 4.75f });
+        Assert.That(f.Pools.Count(p => Vector3.Distance(p.Position, light.Position) < 5), Is.EqualTo(shots));
+        light.ApplyDamage(light.Health, 4243, source: f.World.Party.Player);
+        f.Game.GodMode = false;
+        for (int i = 0; i < 140; i++)
+        {
+            f.Step(.04f);
+            Assert.That(member.HasStatus(2951), Is.False, $"Bleed at {f.World.Events.Elapsed:F2}s");
+        }
+        Assert.That(member.IsAlive(), Is.True);
+        Assert.That(member.Position.Length(), Is.LessThan(3f));
+    }
+
+    [Test]
+    public void SupportSelectsReachableLightsWithoutChangingTheBaitAssignment()
+    {
+        using var f = new Fixture(protect: true, bots: false);
+        f.Step(19.5f);
+        var targets = f.Ice.Receipts.DamageTargets;
+        var lights = targets.Where(t => t.BNpcBaseId == (uint)EdenActor.Light).ToArray();
+        var darks = targets.Where(t => t.BNpcBaseId == (uint)EdenActor.Dark).ToArray();
+        var north = lights.Single(t => FruIceSequence.OwnLight(PartyRole.MainTank, t));
+        var east = lights.Single(t => FruIceSequence.OwnLight(PartyRole.OffTank, t));
+        var south = lights.Single(t => FruIceSequence.OwnLight(PartyRole.MeleeDpsB, t));
+        var caster = f.World.Party.Get(PartyRole.CasterDps)!;
+        var melee = f.World.Party.Get(PartyRole.MeleeDpsA)!;
+        east.ApplyDamage(east.Health / 2, 25859);
+        north.ApplyDamage(north.Health * 2 / 3, 25859);
+        Assert.That(north.Health, Is.LessThan(east.Health));
+        Assert.That(darks, Has.Length.EqualTo(4));
+        caster.SetPosition(Vector3.Zero);
+        Assert.That(FruIceSequence.AttackTarget(PartyRole.CasterDps, caster, targets), Is.SameAs(east));
+        SimEnemy[] remaining = [.. darks, north, south];
+        Assert.That(FruIceSequence.AttackTarget(PartyRole.CasterDps, caster, remaining), Is.SameAs(south));
+        caster.SetPosition(north.Position);
+        Assert.That(FruIceSequence.AttackTarget(PartyRole.CasterDps, caster, remaining, 15), Is.SameAs(north));
+        Assert.That(FruIceSequence.AttackTarget(PartyRole.CasterDps, caster, darks), Is.Null);
+        melee.SetPosition(north.Position);
+        Assert.That(FruIceSequence.AttackTarget(PartyRole.MeleeDpsA, melee, [north, east], 25), Is.SameAs(north));
+        Assert.That(FruIceSequence.AttackTarget(PartyRole.MeleeDpsA, melee, [south], 3), Is.Null);
+    }
+
+    [Test]
+    public void PartySwitchesToVeilOnlyAfterTheFinalLightFalls()
+    {
+        using var f = new Fixture(protect: true, bots: false);
+        f.Step(19.5f);
+        var caster = f.World.Party.Get(PartyRole.CasterDps)!;
+        caster.SetPosition(Vector3.Zero);
+        SimEnemy? Target() => FruIceSequence.AttackTarget(PartyRole.CasterDps, caster, f.Ice.Receipts.DamageTargets);
+        var lights = f.Ice.Receipts.DamageTargets.Where(t => t.BNpcBaseId == (uint)EdenActor.Light).ToArray();
+        Assert.That(lights, Has.Length.EqualTo(4));
+        foreach (var light in lights)
+        {
+            Assert.That(Target()?.BNpcBaseId, Is.EqualTo((uint)EdenActor.Light));
+            light.ApplyDamage(light.Health, 4243, source: f.World.Party.Player);
+            f.Step(.08f);
+        }
+        Assert.That(Target()?.BNpcBaseId, Is.EqualTo((uint)EdenActor.Veil));
     }
 
     [Test]

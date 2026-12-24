@@ -18,6 +18,7 @@ public sealed partial class MultiplayerManager
         if (!CanBeginCountdown || recorder == null) return false;
         FlushPackets(force: true);
         recorder.Recording = true;
+        recorder.RecordOpening(Plugin.Game.World);
         if (!Plugin.Game.BeginCountdown(OnHostStartResolved, seconds)) return false;
         // Only entries without their own pre-cast timeline have a pre-run clock.
         // Scripted openers use StartMessage and RunClockState as before.

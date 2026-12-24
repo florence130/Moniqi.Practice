@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 
 namespace AnoMech.Scenarios.Fru.Encounter;
@@ -13,6 +15,7 @@ internal sealed partial class FruPartyCombat
         private const int Original = (int)EdenActor.JointUsurper;
         internal const int ReturnMs = 148_650;
         private const int FirstBunshinMs = 25_116;
+        internal const int BunshinReserveMs = 10_000;
 
         // Tincture locks the caster and cannot be woven between a mudra and Suiton.
         internal static readonly IReadOnlyList<FruPartyProfile.Input> Opening = MachinistPreparation
@@ -56,10 +59,28 @@ internal sealed partial class FruPartyCombat
         internal static bool ReserveForBunshin(EdenPhase? phase, float elapsedMs) =>
             phase == EdenPhase.Oracle && elapsedMs < FirstBunshinMs || phase == EdenPhase.Both && elapsedMs >= ReturnMs;
 
-        internal static int OracleRetry(uint action, int ordinaryMs) => action switch
+        // Extra melee hits can fund Bhavacakra just before an overdue combo GCD.
+        // Weave after that GCD so the last mudras still fit before Crystallize Time.
+        internal static bool CrowdsJointWeaponskill(FruPartyProfile.Input spender, IReadOnlyList<FruPartyProfile.Input> pending, double gcd) =>
+            !CombatJobActionPolicy.WeaveFits(gcd, .7) && pending.Any(prior => prior.Seat == spender.Seat &&
+                prior.TimeMs < spender.TimeMs && prior.Action is 2240 or 2242 or 2255 or 3563 or 25778);
+
+        private static readonly int LastRaitonMs = Joint.Last(r => r.Seat == Ninja && r.Action == 2267 && r.TimeMs < ReturnMs).TimeMs;
+        private static readonly int LastComboMs = Joint.Last(r => r.Seat == Ninja && r.Action == 2240 && r.TimeMs < LastRaitonMs).TimeMs;
+
+        // A late return from Somber Dance can push the final signs beyond both hides.
+        // Only yield the combo starter before the empowered signs. The pending Raiton
+        // has no availability row yet, so use NIN's 0.71s application delay.
+        internal static bool CrowdsFinalRaiton(int plannedMs, double elapsed) =>
+            plannedMs == LastComboMs && FruJointSequence.JointTargetableFor(EdenActor.JointOracle, elapsed) is { } left &&
+            left <= (LastRaitonMs - LastComboMs) / 1000d + .71 + CombatAutomaticInput.ModelBatchSeconds;
+
+        // The first weave can slip past its planned recast. Its actual release
+        // also moves the next Bunshin and the proc earned from that release.
+        internal static int BunshinRetry(uint action, int ordinaryMs) => action switch
         {
-            16493 => 5500,
-            25774 => 6500,
+            16493 => Math.Max(ordinaryMs, 5500),
+            25774 => Math.Max(ordinaryMs, 6500),
             _ => ordinaryMs
         };
     }

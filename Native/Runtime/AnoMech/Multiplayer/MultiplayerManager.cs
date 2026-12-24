@@ -54,7 +54,7 @@ public sealed partial class MultiplayerManager : IDisposable
     // enter, and how long its stage has stood.
     private RunScenarioParams? hostRunParams;
     private int? hostSeed;
-    private Moniqi.Control.Protocol.DragonsongTarget[]? hostDragonsongTargets;
+    private Moniqi.Control.Protocol.DragonsongTarget[]? hostTargets;
     private HashSet<Guid>? pendingEntered;
     private float enterTimer;
     private float? hostStageSetFor;
@@ -362,7 +362,11 @@ public sealed partial class MultiplayerManager : IDisposable
         RelayUrl = relayUrl;
         relayAccessToken = Embedded.IsRunning || projectRoom ? null : Plugin.Config.TokenForRelay(relayUrl);
         localCombatClients.Clear();
-        Session = new MultiplayerSession { HostId = MyPeerId, ScenarioIndex = Embedded.IsRunning || projectRoom ? ProjectRoomDuty.All[0].WireId : -1 };
+        Session = new MultiplayerSession
+        {
+            HostId = MyPeerId, ScenarioIndex = Embedded.IsRunning || projectRoom ? ProjectRoomDuty.All[0].WireId : -1,
+            AiBonuses = Plugin.Config.ReadAiBonuses(),
+        };
         OpenStream(host: true);
         Session.Names[MyPeerId] = DisplayName;
         Session.Jobs[MyPeerId] = LocalClassJob;
@@ -628,7 +632,7 @@ public sealed partial class MultiplayerManager : IDisposable
         recorder?.Uninstall();
         recorder = null;
         hostRunParams = null;
-        hostDragonsongTargets = null;
+        hostTargets = null;
         pendingEntered = null;
         hostStageSetFor = null;
         peerRunParams = null;
@@ -1084,6 +1088,16 @@ public sealed partial class MultiplayerManager : IDisposable
         DiagnosticLog.Info("[Multiplayer] Host's lobby state now names us -- Hello acknowledged.");
     }
 
+    internal bool CanSetRoomAiBonuses => InSession && IsHost && IsConnected && !IsReconnecting && !PreparingRoomMapping;
+
+    internal void SetRoomAiBonuses(AiBonusSettings settings)
+    {
+        if (!CanSetRoomAiBonuses) throw new InvalidOperationException("联机 AI 增益仅限已连接的房主设置。");
+        Plugin.Config.SaveAiBonuses(settings);
+        Session.AiBonuses = Plugin.Config.ReadAiBonuses();
+        BroadcastLobbyState();
+    }
+
     internal void BroadcastLobbyState()
     {
         TagBotSeats();
@@ -1219,7 +1233,8 @@ public sealed partial class MultiplayerManager : IDisposable
         Session.SelectedAi = strat;
         Session.SelectedWaymark = selection.Waymark;
         hostSeed = selection.Seed;
-        hostDragonsongTargets = selectedScenario is RoomDragonsongRun ? dragonsongTargets?.Select(t => t.Copy()).ToArray() : null;
+        hostTargets = selectedScenario is RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario
+            ? dragonsongTargets?.Select(t => t.Copy()).ToArray() : null;
         // ApplyClaim already rejects these; this closes the race.
         if (Session.ClaimedBy.Values.Any(IsVersionMismatched))
         {
@@ -1235,7 +1250,7 @@ public sealed partial class MultiplayerManager : IDisposable
             if (settling != null)
             {
                 if (StartWaitingOn == null) DiagnosticLog.Info($"[Multiplayer] Start waiting for {settling} to settle.");
-                var targets = hostDragonsongTargets;
+                var targets = hostTargets;
                 startWait.Hold(settling, () => StartScenario(selection, targets));
                 StartCheckFailureReason = null;
                 LobbyChanged?.Invoke();
@@ -1346,7 +1361,7 @@ public sealed partial class MultiplayerManager : IDisposable
             ownerCombatPeers.Count > 0 && ownerCombatPeers.Count == networkRoles.Count);
         if (scenario is RoomDragonsongRun dragonsong)
         {
-            dragonsong.ConfigureTargets(hostDragonsongTargets);
+            dragonsong.ConfigureTargets(hostTargets);
             Session.RoomPhase = dragonsong.Phase.Name;
             dragonsong.PhaseReached += phase =>
             {
@@ -1356,6 +1371,7 @@ public sealed partial class MultiplayerManager : IDisposable
         }
         else if (scenario is Scenarios.Fru.Encounter.FruEncounterScenario fru)
         {
+            fru.ConfigureTargets(hostTargets);
             Session.RoomPhase = fru.StartingPhase.ToString();
             fru.PhaseEntered += phase =>
             {

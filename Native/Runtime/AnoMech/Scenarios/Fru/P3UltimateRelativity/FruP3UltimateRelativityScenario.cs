@@ -17,6 +17,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
 {
     public string Name => "Ultimate Relativity";
     public IPhase Phase => FruZone.P3;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.Oracle];
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP3UltimateRelativityAi()];
 
@@ -40,7 +41,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
     internal void Start(SimWorld worldParam, int? selectedAi, SimEnemy? existingBoss)
     {
         world = worldParam;
-        state = new FruP3UltimateRelativityState(world.Rng, settingsWindow.Overrides);
+        state = new FruP3UltimateRelativityState(world.Rng, settingsWindow.Overrides, FruTargets.For(world));
         speedTethers.Clear();
         carriers = new(world.Party);
         returns.Clear();
@@ -101,15 +102,7 @@ public sealed class FruP3UltimateRelativityScenario : IScenario
 
     private void SpawnOracleAndHelpers(SimEnemy? existingBoss)
     {
-        oracle = existingBoss ?? world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.OracleP3,
-            NameId: BNpcNameId.Oracle,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.Always,
-            Placement: new Placement(Vector3.Zero, MathF.PI),
-            LayoutId: LayoutId.OracleP3,
-            Appearance: Appearance.Oracle));
+        oracle = existingBoss ?? world.SpawnEnemy(FruMechanicBosses.Oracle);
         for (var i = 0; i < debuffHelpers.Length; i++) debuffHelpers[i] = SpawnHelper(BNpcNameId.Oracle);
         for (var i = 0; i < lasers.Length; i++) lasers[i] = SpawnHelper(BNpcNameId.DelightsHourglass);
     }

@@ -27,6 +27,22 @@ public sealed unsafe class SourceDragoonGaugeMirrorTests
     }
 
     [Test]
+    public void Level80LifeUsesTheActiveNativeEnumUntilExpiry()
+    {
+        using var engine = new EmbeddedJobEngine();
+        const string id = "synced-drg-gauge";
+        engine.Dispatch(new { op = "create", id, job = "DRG", level = 80, ownedParty = true, numericProfile = CombatHitSettlement.Level80 });
+        Assert.That(engine.Dispatch(new { op = "press", id, action = "GEIRSKOGUL", sequence = "geir" })
+            .GetProperty("accepted").GetBoolean(), Is.True);
+        var native = new JobGaugeManager();
+        SourceJobGaugeMirror.Project(&native, 22, engine.Dispatch(new { op = "advance", id, seconds = .8 }), synced80: true);
+        Assert.That(native.Dragoon.LotdState, Is.EqualTo(2));
+        Assert.That(native.Dragoon.LotdTimer, Is.Positive);
+        SourceJobGaugeMirror.Project(&native, 22, engine.Dispatch(new { op = "advance", id, seconds = 21 }), synced80: true);
+        Assert.That(native.Dragoon.LotdState, Is.Zero);
+    }
+
+    [Test]
     public void ActualOriginalGeirskogulAndExpiryDriveNativeLifeWithoutChangingSourceRules()
     {
         using var engine = new EmbeddedJobEngine();

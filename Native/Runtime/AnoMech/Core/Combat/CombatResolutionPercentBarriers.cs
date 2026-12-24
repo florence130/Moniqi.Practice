@@ -25,6 +25,7 @@ public sealed class CombatNativePercentBarrierPlan
     internal CombatActorToken Source {get;}
     internal CombatActorToken Target {get;}
     internal CombatPercentBarrierRule Rule {get;}
+    internal bool UsesCasterMaximum => ReferenceEquals(Rule, CombatShieldDefinitions.DivineVeilRule);
     internal uint Maximum {get;}
     internal double Expires {get;}
     internal CombatOwnedShieldPlan Census {get;}
@@ -73,6 +74,14 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
         var plan=PreparePercentBarrierCore(source,target,21,7388,level,remaining,ExactShieldHp(target),out reason,execution,CombatShieldDefinitions.DsrShakeRule);
         plan?.SetPercent(percent);return plan;
     }
+    internal CombatNativePercentBarrierPlan? PrepareDivineVeil90(CombatActorToken source, CombatActorToken target,
+        Guid execution, out string reason)
+    {
+        reason = "Divine Veil requires an owned level 90 party.";
+        if (!UsesLevel90Rules || !ShieldReady(out reason)) return null;
+        return PreparePercentBarrierCore(source, target, 19, 3540, 90, 30, ExactShieldHp(target),
+            out reason, execution, CombatShieldDefinitions.DivineVeilRule);
+    }
     private CombatNativePercentBarrierPlan? PreparePercentBarrierCore(CombatActorToken source,CombatActorToken target,uint job,uint action,
         int level,double remaining,uint expectedShield,out string reason,Guid? executionId,CombatPercentBarrierRule? selectedRule=null)
     {
@@ -86,10 +95,11 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
             target!=source&&!rule.PartyTarget)return null;
         if(expectedShield==0)expectedShield=TankSupplementBalance(target);
         if(!TryPrepareShield(target,expectedShield,0,out var census,out reason))return null;
-        var amount=(uint)((ulong)to.MaxHealth*(uint)rule.Percent/100);
+        var maximum = ReferenceEquals(rule, CombatShieldDefinitions.DivineVeilRule) ? from.MaxHealth : to.MaxHealth;
+        var amount=(uint)((ulong)maximum*(uint)rule.Percent/100);
         if(amount==0){reason="The absolute barrier amount is zero.";return null;}
         if(amount>uint.MaxValue-expectedShield){reason="The combined barrier amount exceeds the exact ledger range.";return null;}
-        var plan=new CombatNativePercentBarrierPlan(source,target,rule,executionId??Guid.NewGuid(),to.MaxHealth,amount,
+        var plan=new CombatNativePercentBarrierPlan(source,target,rule,executionId??Guid.NewGuid(),maximum,amount,
             world.Events.Elapsed+remaining,census!);
         percentBarrierPlans.Add(plan);reason="Prepared without native writes; source owns duration, MP and cooldown.";return plan;
     }
@@ -109,12 +119,14 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
         if(release.State!="applied"||release.GlobalSequence==0||!ShieldPlanCurrent(plan.Census,out var why))
             return Stop("Native release or the original shield census did not confirm.");
         if(!TryRead(plan.Source,out var source,out _)||source is not{Alive:true}||Get(plan.Source).Proxy.ClassJob!=plan.Rule.Job||
-            !TryRead(plan.Target,out var target,out _)||target is not{Alive:true}||target.MaxHealth!=plan.Maximum||
+            !TryRead(plan.Target,out var target,out _)||target is not{Alive:true}||
+            (plan.UsesCasterMaximum ? source.MaxHealth : target.MaxHealth)!=plan.Maximum||
             target.Health!=release.HealthAfter||world.Events.Elapsed>=plan.Expires)return Stop("The source, target, maximum HP, expiry or confirmed HP changed.");
         if(plan.Amount>uint.MaxValue-plan.Census.TotalBefore)return Stop("The adjusted shield exceeds the exact ledger range.");
         var key=new CombatShieldKey(ShieldActor(plan.Target),plan.Source.InstanceId,plan.StatusId);
         if(!exactShields.Register(key,plan.Amount,world.Events.Elapsed,plan.Expires,CombatShieldReplacement.RejectExisting,
-            CombatPercentBarrierRules.CurrentProfile))return Stop("The exact ledger rejected registration.");
+            plan.UsesCasterMaximum ? CombatShieldDefinitions.DivineVeil90 : CombatPercentBarrierRules.CurrentProfile))
+            return Stop("The exact ledger rejected registration.");
         try
         {
             var actor=Get(plan.Target).Actor;

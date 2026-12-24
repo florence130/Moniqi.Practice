@@ -19,6 +19,12 @@ public sealed partial class DragonsongFight
     private uint alternateOpeningSpell;
     private bool healerCanLeadPrecast;
 
+    internal void FinishOpeningPreparation()
+    {
+        OpeningPrecast = P1Preparing = P2Preparing = WaitingForOpeningFormation = false;
+        pullAt = null;
+    }
+
     internal static uint OpeningSpell(uint job) => job switch
     {
         25 => 152, 27 => 3579, 35 => 25855, 42 => 34650,

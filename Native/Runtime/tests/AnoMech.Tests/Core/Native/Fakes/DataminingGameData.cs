@@ -43,7 +43,12 @@ internal sealed class DataminingGameData(FakeRsvFunctions rsv) : IGameData
             row.SByte("AttackType"),
             row.Bool("TargetArea"),
             row.Bool("IsPlayerAction"),
-            row.Byte("ClassJobLevel"));
+            row.Byte("ClassJobLevel"))
+        {
+            Icon = row.UInt("Icon"), IsPvP = row.Bool("IsPvP"), CanTargetHostile = row.Bool("CanTargetHostile"),
+            Range = row.SByte("Range"), RecastSeconds = row.UInt("Recast100ms") / 10f, MaxCharges = row.Byte("MaxCharges"),
+            CooldownGroup = row.Byte("CooldownGroup"), AdditionalCooldownGroup = row.Byte("AdditionalCooldownGroup")
+        };
     }
 
     // Every action a player presses outside PvP.

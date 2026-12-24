@@ -14,9 +14,15 @@ public sealed partial class MultiplayerManager
 
     private static void ApplyCountdown(RunClockState clock, float poseLead)
     {
-        // A delayed pull can start after the first clock. Lock the first valid deadline against jitter.
+        // Lock the first valid deadline against jitter. A host attack can shorten
+        // that deadline to the current clock. Do not restart it on a late packet.
         if (Plugin.Game.LastRun is { Mode: SessionMode.Peer, Ended: false } session)
-            session.OpeningCountdownDue ??= CountdownDeadline(clock, poseLead);
+        {
+            if (session.OpeningCountdownDue is { } previous && clock.CountdownDue is >= 0 and var pulled &&
+                float.IsFinite(clock.EventClock) && pulled <= clock.EventClock && pulled + poseLead < previous)
+                session.OpeningCountdownDue = pulled + poseLead;
+            else session.OpeningCountdownDue ??= CountdownDeadline(clock, poseLead);
+        }
     }
 
     internal float? PeerCountdownRemaining()

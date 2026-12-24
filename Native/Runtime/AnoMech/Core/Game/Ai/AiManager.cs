@@ -54,6 +54,11 @@ public sealed class AiManager
         this.world = world;
     }
 
+    private bool UsesCasterArrival(SimCharacter member, DragonsongFight? fight) =>
+        fight is { SourceOwnsActions: true } && (fight.HasFinalRaidPlan90 || fight.SourceOwnsP1Support) &&
+        member is SimPartyNpc npc &&
+        world.Party.SwapJobSeat(npc.Role) is PartyRole.CasterDps or PartyRole.RegenHealer or PartyRole.ShieldHealer;
+
     /// <summary>Schedule bots movement</summary> 
     /// <param name="arrivalTime">If not empty, this is expected arrival time for bots. They will sprint if there is not enough time to walk, and they will leave as late as possible otherwise</param>
     /// <param name="sprint">Ignored if arrivalTime is set. Sprint towards target instead of walking</param>
@@ -73,6 +78,7 @@ public sealed class AiManager
                 Vector2.Distance(new(member.Position.X,member.Position.Z),spot)+jitter>(precise?.05f:.4f))));
         immediateMoves.Add((world.Events.Elapsed + time, member =>
             (arrivalTime == null || useArrivalTime?.Invoke(member) == false) &&
+            (!casterArrivalTime.HasValue || !UsesCasterArrival(member, DragonsongFight.Of(world))) &&
             Enumerable.Range(0, 8).Any(slot => world.Party.Get(slot) == member && positions()[slot] is { } spot &&
                 Vector2.Distance(new(member.Position.X, member.Position.Z), spot) + jitter > (precise ? .05f : .4f))));
         world.Events.Add(time, () =>
@@ -98,9 +104,8 @@ public sealed class AiManager
                     ? steered ? PlanArrival(dist, requestedAt + arrival - world.Events.Elapsed - .5f, SteeredRunSpeed)
                         : PlanArrival(dist, arrival - time - MoveDeadlineSafetyMargin, RunSpeed)
                     : (sprint, 0f);
-                var caster = member is SimPartyNpc castingNpc && world.Party.SwapJobSeat(castingNpc.Role) is PartyRole.CasterDps or PartyRole.RegenHealer or PartyRole.ShieldHealer;
-                var casterDeadline = caster && fight is { SourceOwnsActions: true } &&
-                    (fight.HasFinalRaidPlan90 || fight.SourceOwnsP1Support) ? casterArrivalTime : null;
+                var caster = UsesCasterArrival(member, fight);
+                var casterDeadline = caster ? casterArrivalTime : null;
                 // Iaijutsu can already be casting when Thordan's opening stack is assigned.
                 // Only an explicitly timed move may wait for the stationary part of the cast.
                 if (casterArrivalTime.HasValue && member is SimPartyNpc { ClassJob: 34, Casting.IsCasting: true } &&
@@ -133,7 +138,10 @@ public sealed class AiManager
                         member.LimitSprintSpeed && member.FindStatus(50)?.RemainingTime < duration ? RunSpeed : speed;
                     var castRemaining = safeUntil.HasValue ? world.Party.CastRemainingForNavigation(member)
                         : member.Casting.IsCasting ? member.Casting.Total * (1 - member.Casting.Progress) : 0f;
-                    if (castRemaining > 0) member.TryPauseNavigationForCast(world.Events.Elapsed, castRemaining);
+                    if (castRemaining <= 0) return;
+                    if (safeUntil.HasValue && Combat.CombatCastMovement.CanWalkDuringCast(member) &&
+                        !world.Party.IsUsingLimitBreak(member) && !UserActions.LimitBreakHandler.IsLimitBreak(member.Casting.ActionId)) return;
+                    member.TryPauseNavigationForCast(world.Events.Elapsed, castRemaining);
                 }
                 if (delay > 0f)
                 {
@@ -165,16 +173,20 @@ public sealed class AiManager
         return slack >= 0f ? (false, slack) : (true, 0f);
     }
 
-    public void Automarker(float time, Func<Dictionary<PartyRole, Sign>> mapping, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    public void Automarker(float time, Func<Dictionary<PartyRole, Sign>> mapping, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0, object? owner = null)
     {
         world.Events.Add(time, () =>
         {
-            world.Party.ClearMarks();
+            if (owner == null) world.Party.ClearMarks();
+            else world.Party.ClearOwnedMarks(owner);
             var marks = mapping();
             AnoMech.Core.DiagnosticLog.Info($"[AiManager] Automarker@{time:F1}: [{string.Join(", ", marks.Select(kv => $"{kv.Key}={kv.Value}"))}].");
             foreach (var (role, sign) in marks)
                 if (world.Party.Get(role) is { } member && member.IsAlive())
-                    world.Party.Mark(sign, member);
+                {
+                    if (owner == null) world.Party.Mark(sign, member);
+                    else world.Party.TryMarkUnassigned(sign, member, owner);
+                }
         }, file, line);
     }
 

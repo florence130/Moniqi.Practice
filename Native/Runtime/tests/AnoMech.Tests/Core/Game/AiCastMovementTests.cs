@@ -56,6 +56,25 @@ public sealed class AiCastMovementTests
     }
 
     [Test]
+    public void ExpedienceAffectsAnExistingRunOnlyWhileTheMovementStatusIsActive()
+    {
+        var scholar = game.World.Party.Get(PartyRole.ShieldHealer)!;
+        caster.MovePreciselyTo(new Vector3(16, 0, 0), AiManager.RunSpeed);
+        caster.AddStatus(2711, 20, sourceObject: scholar.GameObjectId);
+        Step(.4f, .02f);
+        Assert.That(caster.Position.X, Is.EqualTo(.4f * AiManager.RunSpeed).Within(.03f));
+        caster.AddStatus(2712, 10, sourceObject: scholar.GameObjectId);
+        var start = caster.Position.X;
+        Step(.4f, .02f);
+        Assert.That(caster.Position.X - start, Is.EqualTo(.4f * AiManager.SprintSpeed).Within(.03f));
+        caster.RemoveStatus(2712, scholar.GameObjectId);
+        start = caster.Position.X;
+        Step(.4f, .02f);
+        Assert.That(caster.Position.X - start, Is.EqualTo(.4f * AiManager.RunSpeed).Within(.03f));
+        Assert.That(caster.HasStatus(50), Is.False);
+    }
+
+    [Test]
     public void StationaryCastUsesOnlyTheTimeBeforeActualDeparture()
     {
         var now = game.Events.Elapsed;
@@ -204,6 +223,26 @@ public sealed class AiCastMovementTests
         Assert.That(caster.Casting.IsCasting, Is.True, "Movement scheduling does not acknowledge or clear the native cast.");
     }
 
+    [TestCase(PartyRole.RegenHealer, 25859u, true)]
+    [TestCase(PartyRole.ShieldHealer, 25865u, true)]
+    [TestCase(PartyRole.RegenHealer, 25859u, false)]
+    [TestCase(PartyRole.ShieldHealer, 25865u, false)]
+    public void AHealerAlreadyCastingAtTheMoveCueObeysMobileCast(PartyRole role, uint spell, bool mobile)
+    {
+        Plugin.Config.CasterAiMobileCast = mobile;
+        var healer = (SimPartyNpc)game.World.Party.Get(role)!;
+        healer.SetPosition(Vector3.Zero);
+        healer.Casting.NativeCast(spell, ActionType.Action, 0, 1.5f, false);
+        new AiManager(game.World).Move(0, () => AiMove.Single(role, new Vector2(6.5f, 0)),
+            _ => 4, jitter: 0, arrivalTime: 4, precise: true);
+        Step(.45f, .02f);
+        Assert.That(healer.Casting.IsCasting, Is.True);
+        Assert.That(healer.Position.X > 1, Is.EqualTo(mobile));
+        Assert.That(healer.CastMovePauseRemaining > 0, Is.EqualTo(!mobile));
+        Step(2, .02f);
+        Assert.That(healer.Position.X, Is.EqualTo(6.5f).Within(.06f));
+    }
+
     [TestCase(4f, true)]
     [TestCase(1.2f, false)]
     public void SelectedBlackMageUsesSlidecastOnlyWithTimeToReachThePosition(float deadline, bool wait)
@@ -350,7 +389,14 @@ public sealed class AiCastMovementTests
             DebugBotControl.Enabled = true;
             Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(pctNpc), Is.True);
             Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.True);
-            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(healerNpc), Is.False, "Healers remain governed by slidecast.");
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(healerNpc), Is.True);
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(game.World.Party.Get(PartyRole.ShieldHealer)!), Is.True);
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(game.World.Party.Get(PartyRole.MainTank)!), Is.False);
+            foreach (var healer in new byte[] { 24, 28, 33, 40 })
+            {
+                fake.BattleCharas.Player.ClassJob = healer;
+                Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.True);
+            }
 
             fake.BattleCharas.Player.Level = 100;
             Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.True);
@@ -361,6 +407,7 @@ public sealed class AiCastMovementTests
 
             DebugBotControl.Enabled = true;
             Plugin.Config.CasterAiMobileCast = false;
+            Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(healerNpc), Is.False);
             Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(pctNpc), Is.False);
             Assert.That(AnoMech.Core.Combat.CombatCastMovement.CanWalkDuringCast(player), Is.False);
 

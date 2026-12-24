@@ -22,6 +22,7 @@ New-Item -ItemType Directory -Force $package | Out-Null
 $files = @('tataruhelper.dll', 'tataruhelper.deps.json', 'AnoMech.Relay.dll', 'NAudio.Core.dll', 'NAudio.WinMM.dll', 'NVorbis.dll')
 foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package }
 $pluginManifest = Get-Content -Raw -Encoding utf8 (Join-Path $integrationRoot 'tataruhelper.json') | ConvertFrom-Json
+$pluginManifest.MinimumDalamudVersion = (Get-Content -Raw -LiteralPath (Join-Path $sourceRoot 'AnoMech/Cn/cn-client-build.json') | ConvertFrom-Json).MinimumDalamudVersion
 $pluginManifest | Add-Member -NotePropertyMembers @{
     AssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $package 'tataruhelper.dll')).Version.ToString()
     ApplicableVersion = 'any'

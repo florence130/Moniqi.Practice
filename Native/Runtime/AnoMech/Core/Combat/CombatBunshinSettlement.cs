@@ -13,6 +13,7 @@ public sealed record CombatBunshinAction(string Key, uint ParentAction, uint Pet
 
 public static class CombatBunshinSettlement
 {
+    public const string Level80 = "cn-2026.10.06-bunshin80-v1";
     public const string Level90 = "cn-2026.10.06-bunshin90-v1";
     public const string Level100 = "cn-2026.10.06-bunshin100-v1";
     public const string Revision = "cn-bunshin-damage-reference-v1";
@@ -29,7 +30,8 @@ public static class CombatBunshinSettlement
         using var stream = typeof(CombatBunshinSettlement).Assembly.GetManifestResourceStream("Moniqi.Combat.Bunshin.json")!;
         var value = JsonSerializer.Deserialize<Rules>(stream)!;
         var actions = value.Actions;
-        if (value.GameVersion != "2026.10.06.0000.0000" || value.Profiles["90"] != Level90 || value.Profiles["100"] != Level100 ||
+        if (value.GameVersion != "2026.10.06.0000.0000" || value.Profiles["80"] != Level80 ||
+            value.Profiles["90"] != Level90 || value.Profiles["100"] != Level100 ||
             value.CalculationDelaySeconds != .089 || value.NinkiOnConfirmedHit != 5 || actions.Length != 9 ||
             actions.Select(a => a.Key).Distinct().Count() != actions.Length ||
             actions.Select(a => a.PetAction).Distinct().Count() != actions.Length || actions.Count(a => !a.Area) != 7 ||
@@ -49,7 +51,7 @@ public static class CombatBunshinSettlement
 
     public static void ValidateProfile(string id, string numericId, CombatNumericProfile p, uint job)
     {
-        if (id != (p.Level == 90 ? Level90 : p.Level == 100 ? Level100 : "") || job != 30)
+        if (id != (p.Level == 80 ? Level80 : p.Level == 90 ? Level90 : p.Level == 100 ? Level100 : "") || job != 30)
             throw new InvalidOperationException("Bunshin requires a matching independent level/version and NIN owner.");
         CombatHitSettlement.ValidateProfile(numericId, p);
     }

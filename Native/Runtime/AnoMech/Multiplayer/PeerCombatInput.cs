@@ -44,7 +44,7 @@ internal static class PeerCombatInput
         if (ManualCombatInput.ResolveTarget(model, seat, skill, row, target ?? precast, action.Target == PacketActor.None,
                 action.Ground, precast, retry) is not { } resolved ||
             !(Plugin.Multiplayer?.PeerButtonReady(seat, resolved.Actor, action, skill) ?? skill.Ready)) return null;
-        var enemies = arena?.EligibleTargets(world, seat, skill.ActionId) ?? ClientCombatRuntime.ManualEnemies(world, seat);
+        var enemies = arena?.EligibleTargets(world, seat, skill.ActionId) ?? ClientCombatRuntime.ManualEnemies(world, seat, area: true);
         return ManualCombatInput.Prepare(transport, model, seat, resolved, skill, row, action.ActionId,
             world.Party.AllMembers(), enemies, precast != null, retry);
     }

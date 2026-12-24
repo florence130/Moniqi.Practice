@@ -61,8 +61,7 @@ public sealed class SimWaymarks : ISimObject
         // it repeats the previous layout. Preparing a pull can reuse it.
         if (edited || layout == null || !layout.SequenceEqual(sorted))
         {
-            if (!Natives.Waymarks.Place(sorted.Select(w => (w.Slot, coordinates.ToGlobal(w.Offset))).ToArray()))
-                return false;
+            if (!Natives.Waymarks.Place(sorted.Select(w => (w.Slot, coordinates.ToGlobal(w.Offset))).ToArray())) return false;
             layout = sorted;
         }
         Edited = edited;

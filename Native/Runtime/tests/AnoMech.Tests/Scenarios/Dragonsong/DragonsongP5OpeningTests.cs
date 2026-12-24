@@ -83,7 +83,9 @@ public class DragonsongP5OpeningTests
         int Count(uint id) => Fake.ActionEffects.Count(x => x.Effect.ActionId == id);
         Assert.Multiple(() =>
         {
-            Assert.That(Count(DragonsongAutoAttack.Id.KingThordan), Is.EqualTo(1), "Retail's one swing (P5 148.2s).");
+            Assert.That(Rows("ability", DragonsongAutoAttack.Id.KingThordan.ToString()),
+                Is.EqualTo(new[] { 148.23f - 80f, 163.57f - 80f }).Within(.05f),
+                "The timed slow clear includes the swing after the third Might, before surrender.");
             Assert.That(Count(ActionId.AncientQuaga), Is.EqualTo(1));
             Assert.That(Count(ActionId.HeavenlyHeel), Is.EqualTo(1));
             Assert.That(Count(ActionId.AscalonsMight), Is.EqualTo(3), "Video 2 and the slowest kill: three after the Heel.");

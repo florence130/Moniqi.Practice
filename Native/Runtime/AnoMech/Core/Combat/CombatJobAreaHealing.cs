@@ -48,6 +48,19 @@ public sealed partial class CombatJobModelBridge
         {
             var input=AreaHealingIdentity(OriginOf(potency),payload,potency.GetProperty("actionId").GetUInt32());
             input.Confirmed.Add(target);
+            if (DivineVeil90Profile != null && input.Rule.ActionId == 3540 && !input.Shielded.Contains(target))
+            {
+                if (transport is not OwnedWorldCombatTransport party || payload.GetProperty("kind").GetString() != "direct")
+                    throw new InvalidOperationException("Divine Veil requires its original direct recovery.");
+                var plan = party.PrepareDivineVeil90(source, target, receipt.ExecutionId, out var reason);
+                if (plan == null) throw new InvalidOperationException(reason);
+                var result = party.CommitPercentBarrier(plan, receipt);
+                if (result.State != "registered") throw new InvalidOperationException(result.Reason);
+                input.Shielded.Add(target);
+                AppliedBarriers++;
+                RegisterSourceShield(plan.Execution, target, plan.StatusId, result.Amount, 30, OriginOf(potency)!, input.Instance);
+                receipt = receipt with { ShieldRemaining = result.Amount, Reason = result.Reason };
+            }
             if(DsrShakeProfile!=null&&input.Rule.ActionId==7388&&potency.TryGetProperty("dsrShake",out var shake)&&shake.ValueKind==JsonValueKind.Object&&!input.Shielded.Contains(target))
             {
                 var consumed=shake.GetProperty("consumed").EnumerateArray().Select(v=>v.GetString()).ToArray();

@@ -26,7 +26,7 @@ namespace Moniqi.Desktop
 
         private static string NativeSoilProfile =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncherCN");
-        private static string ManagedSoilProfile => Path.Combine(DataPath, "PracticeClient-Soil");
+        private static string ManagedSoilProfile => Path.Combine(ManagedDataPath, "PracticeClient-Soil");
         internal bool UsesNativeSoilProfile => IsSoil && string.Equals(profile, NativeSoilProfile, StringComparison.OrdinalIgnoreCase);
 
         // Both launchers can use XIVLauncherCN. A V3 config or installedPlugins alone
@@ -39,7 +39,7 @@ namespace Moniqi.Desktop
                 if (!File.Exists(config))
                     return !File.Exists(Path.Combine(local, "launcherConfigV3.json")) &&
                         File.Exists(Path.Combine(local, "dalamudConfig.json")) &&
-                        CnClientRelease.Current.SoilBuilds.Any(build =>
+                        CnClientRelease.Current.SoilDistributions.Any(build =>
                             Matches(Path.Combine(local, "addon", "Hooks", build.Release, "Dalamud.dll"), build.DalamudSha256))
                         ? local : fallback;
                 bool soil = false;
@@ -63,33 +63,58 @@ namespace Moniqi.Desktop
         private static string InstalledSoilLauncher => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "XIVLauncherCN", "current", "XIVLauncherCN.exe");
 
-        private static bool FindSoilLauncher(string root, out string path)
-        {
-            var support = SoilSupportRoot(root);
-            path = InstalledSoilLauncher;
-            if (support != root && SoilLauncherReady(path)) return true;
-            path = Path.Combine(support, "moniqi-launcher", "soil", SoilLauncherVersion, "current", "XIVLauncherCN.exe");
-            return SoilLauncherReady(path);
-        }
         // The launcher chooses its Hooks directory from RELEASE. The plugin's build
         // target and the directory that the launcher will use need not be identical.
         private sealed class SoilTarget
         {
             internal readonly string Release;
             internal readonly CnClientRelease.SoilBuild Build;
-            internal SoilTarget(string release, CnClientRelease.SoilBuild build)
+            internal readonly LauncherRelease Launcher;
+            internal readonly string ListDigest;
+            internal string ArchiveDigest;
+            internal bool Compatible => Build != null && CnClientRelease.Current.SoilBuilds.Contains(Build);
+            internal SoilTarget(string release, CnClientRelease.SoilBuild build, string list, LauncherRelease launcher)
             {
                 Release = release;
                 Build = build;
+                Launcher = launcher;
+                ListDigest = list;
+                ArchiveDigest = build?.ArchiveSha256;
             }
             internal string DirectoryFor(string root) => Path.Combine(root, "addon", "Hooks", Release);
-            internal bool Ready(string root) => FrameworkFilesReady(root, Build.HashListSha256, Build.DalamudSha256, Build.FfcsSha256);
+            internal bool Ready(string root) => Build == null ? OfficialFilesReady(root, ListDigest) :
+                FrameworkFilesReady(root, ListDigest, Build.DalamudSha256, Build.FfcsSha256);
+            internal bool VerifiedForPractice(string root) => Compatible || (Build == null && ArchiveDigest != null &&
+                CnFrameworkPatch.Read(root, "soil", ArchiveDigest)?.List == ListDigest);
         }
 
         // Never infer that an older plugin also supports a newer host.
         private static bool SupportsSoil(ReleaseInfo selected) => selected != null && !selected.IsLegacy && selected.IsSoilPackage &&
             selected.soilRelease == Soil.Release &&
             string.Equals(selected.gameHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase);
+
+        private SoilTarget CachedSoilTarget()
+        {
+            var hooks = Path.Combine(profile, "addon", "Hooks");
+            if (Directory.Exists(hooks))
+                foreach (var dir in Directory.EnumerateDirectories(hooks).OrderByDescending(d => d, StringComparer.Ordinal))
+                {
+                    var name = Path.GetFileName(dir);
+                    if (!Regex.IsMatch(name, @"\A[0-9]{2}(-[0-9]{2}){3}\z")) continue;
+                    var known = CnClientRelease.Current.SoilBuilds.FirstOrDefault(build =>
+                        Matches(Path.Combine(dir, "hashes.json"), build.HashListSha256));
+                    if (known != null)
+                    {
+                        var target = new SoilTarget(name, known, known.HashListSha256, Launcher);
+                        if (target.Ready(dir)) return target;
+                        continue;
+                    }
+                    var patch = CnFrameworkPatch.Read(dir, "soil");
+                    if (patch != null && OfficialFilesReady(dir, patch.List))
+                        return new SoilTarget(name, null, patch.List, Launcher) { ArchiveDigest = patch.Archive };
+                }
+            return null;
+        }
 
         private static bool SoilLauncherReady(string path)
         {
@@ -137,34 +162,29 @@ namespace Moniqi.Desktop
 
         private async Task EnsureSoilComponents(IProgress<string> progress, SoilTarget target)
         {
-            if (!SupportsSoil(release))
-                throw new InvalidDataException("此练习包与橙月版本不匹配，请更新塔塔露帮手完整包。");
-            target = target ?? await CheckSoilDistribution(progress).ConfigureAwait(false);
+            target = target ?? await ResolveSoilDistribution(progress).ConfigureAwait(false);
+            officialLauncher = target.Launcher;
+            await EnsureLauncher(progress).ConfigureAwait(false);
             progress.Report("正在检查橙月卫月 " + target.Release + "…");
             var framework = target.DirectoryFor(profile);
             if (!target.Ready(framework))
             {
                 var build = target.Build;
-                var archive = await Fetch("橙月卫月 " + target.Release, SoilDistribution + target.Release + "/latest.7z", build.ArchiveSha256, progress,
-                    "https://github.com/Dalamud-DailyRoutines/Dalamud/releases/download/" + build.Release + "/latest.7z",
-                    build.ArchiveAssetId > 0 ? "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/assets/" + build.ArchiveAssetId : null).ConfigureAwait(false);
+                var archive = await Fetch("橙月卫月 " + target.Release, SoilDistribution + target.Release + "/latest.7z", target.ArchiveDigest, progress,
+                    "https://github.com/Dalamud-DailyRoutines/Dalamud/releases/download/" + (build?.Release ?? target.Release) + "/latest.7z",
+                    build?.ArchiveAssetId > 0 ? "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/assets/" + build.ArchiveAssetId : null).ConfigureAwait(false);
                 progress.Report("正在解压并校验橙月卫月 " + target.Release + "…");
                 Stage(framework, temp => {
                     ExtractVerifiedArchive(archive, temp);
                     if (!target.Ready(temp)) throw new IOException("橙月卫月组件校验失败。");
                 });
             }
+            if (!SupportsSoil(release) || target.Build != null && !target.Compatible)
+                throw new FrameworkPendingException("橙月", target.Release);
+            if (!target.VerifiedForPractice(framework))
+                await VerifyPatch(framework, target.ArchiveDigest, target.ListDigest, target.Release).ConfigureAwait(false);
             var support = RuntimeProfile == profile ? this : new EnvironmentInstaller(RuntimeProfile, cache, bundle, release, channel);
             await support.EnsureDotNetRuntime(progress, requirePortable: false).ConfigureAwait(false);
-            if (FindSoilLauncher(profile, out var launcher)) return;
-            var (package, full) = await ResolveSoilLauncher(progress).ConfigureAwait(false);
-            progress.Report("正在解压并校验橙月启动器…");
-            support.Stage(Path.GetDirectoryName(Path.GetDirectoryName(launcher)), temp => {
-                if (full) ExtractLauncherFullPackage(package, temp);
-                else ExtractZipSafely(package, temp, overwrite: false);
-                if (!SoilLauncherReady(Path.Combine(temp, "current", "XIVLauncherCN.exe")))
-                    throw new IOException("橙月启动器校验失败。");
-            });
         }
 
         private sealed class SoilFeed { public List<SoilAsset> Assets { get; set; } }
@@ -173,6 +193,8 @@ namespace Moniqi.Desktop
             public string Type { get; set; }
             public string Version { get; set; }
             public string SHA256 { get; set; }
+            public string FileName { get; set; }
+            public string PackageId { get; set; }
         }
 
         private static string SoilReleaseName(string text)
@@ -190,32 +212,55 @@ namespace Moniqi.Desktop
             var name = SoilReleaseName(releaseText);
             var feed = new JavaScriptSerializer { MaxJsonLength = 1048576 }.Deserialize<SoilFeed>(launcherFeed);
             var full = feed?.Assets?.Where(x => x?.Type == "Full").ToList();
-            var expected = Version.Parse(SoilLauncherVersion);
-            if (full == null || !full.Any(x => x.Version == SoilLauncherVersion) ||
-                full.Any(x => !Version.TryParse(x.Version, out var v) || v > expected ||
-                    (v == expected && !string.Equals(x.SHA256, SoilFullHash, StringComparison.OrdinalIgnoreCase))))
-                throw new InvalidDataException("橙月启动器与已验证的 " + SoilLauncherVersion + " 不符。请在消息中心检查新版帮手，暂无适配时可用「蓝月登录」。");
+            var newest = full?.OrderByDescending(x => LauncherRelease.Number(x.Version)).FirstOrDefault();
+            if (newest == null || full.Count(x => x.Version == newest.Version) != 1 ||
+                newest.PackageId != null && newest.PackageId != "XIVLauncherCN" ||
+                newest.FileName != null && newest.FileName != "XIVLauncherCN-" + newest.Version + "-full.nupkg")
+                throw new InvalidDataException("橙月启动器官方清单无效。");
+            var launcher = LauncherRelease.Number(newest.Version) < LauncherRelease.Number(SoilLauncherVersion)
+                ? new LauncherRelease(true, SoilLauncherVersion, SoilFullHash)
+                : new LauncherRelease(true, newest.Version, newest.SHA256);
             string digest;
             using (var hash = SHA256.Create())
                 digest = BitConverter.ToString(hash.ComputeHash(fileList)).Replace("-", "");
-            var builds = CnClientRelease.Current.SoilBuilds;
-            var known = builds.FirstOrDefault(b => b.Release == name);
-            if (known != null && !string.Equals(known.HashListSha256, digest, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("橙月卫月 " + name + " 的官方文件清单与已验证的版本不一致。已保留本机文件，请稍后重试。");
-            // A new label can reuse an identical distribution. Downloads, extracted
-            // files and the two loaded DLLs still have to match the same pinned build.
-            var match = known ?? builds.FirstOrDefault(b => string.Equals(b.HashListSha256, digest, StringComparison.OrdinalIgnoreCase));
-            if (match == null)
-                throw new InvalidDataException("官方橙月卫月 " + name + " 的文件尚未通过帮手适配验证。请在消息中心检查新版帮手。若已是最新版，请暂用「蓝月登录」等待适配。无需重装卫月。");
-            return new SoilTarget(name, match);
+            var builds = CnClientRelease.Current.SoilDistributions;
+            // Labels can be reused. A changed list must pass the independent publisher
+            // digest check below, including when a known label is republished.
+            var match = builds.FirstOrDefault(b => string.Equals(b.HashListSha256, digest, StringComparison.OrdinalIgnoreCase));
+            if (match == null) ValidateFileList(System.Text.Encoding.UTF8.GetString(fileList));
+            return new SoilTarget(name, match, digest, launcher);
         }
 
-        private static async Task<SoilTarget> CheckSoilDistribution(IProgress<string> progress, CancellationToken cancellation = default)
+        private sealed class SoilOfflineException : IOException
+        {
+            internal SoilOfflineException(Exception inner)
+                : base("无法连接橙月官方更新源，本机也没有通过校验的橙月卫月。请联网后重试，已保留原插件。", inner) { }
+        }
+
+        // A transport failure can reuse a previously verified installation. An invalid
+        // publisher response or a cancelled inspection must never take this path.
+        private async Task<SoilTarget> ResolveSoilDistribution(IProgress<string> progress, CancellationToken cancellation = default)
+        {
+            try { return await CheckSoilDistribution(progress, cancellation).ConfigureAwait(false); }
+            catch (IOException ex) when (!cancellation.IsCancellationRequested &&
+                (ex.InnerException is HttpRequestException || ex.InnerException is OperationCanceledException))
+            {
+                officialLauncher = OfflineLauncher();
+                var target = CachedSoilTarget();
+                cancellation.ThrowIfCancellationRequested();
+                if (target == null) throw new SoilOfflineException(ex);
+                distributionOffline = true;
+                progress?.Report("暂时无法连接橙月官方更新源，已核对本机卫月 " + target.Release + "。");
+                return target;
+            }
+        }
+
+        private async Task<SoilTarget> CheckSoilDistribution(IProgress<string> progress, CancellationToken cancellation = default)
         {
             progress?.Report("正在核对橙月官方启动器和卫月版本…");
             try
             {
-                using (var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+                using (var http = new HttpClient(CreateMetadataHandler())
                     { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 1048576 })
                 using (cancellation.Register(http.CancelPendingRequests))
                 {
@@ -227,7 +272,22 @@ namespace Moniqi.Desktop
                     var launcherFeed = http.GetStringAsync(SoilLauncherDistribution + "releases.win.json");
                     await Task.WhenAll(fileList, launcherFeed).ConfigureAwait(false);
                     cancellation.ThrowIfCancellationRequested();
-                    return ValidateSoilDistribution(name, await fileList, await launcherFeed);
+                    var target = ValidateSoilDistribution(name, await fileList, await launcherFeed);
+                    if (target.Build == null)
+                    {
+                        var cached = CnFrameworkPatch.Read(target.DirectoryFor(profile), "soil");
+                        if (cached?.List == target.ListDigest)
+                        {
+                            target.ArchiveDigest = cached.Archive;
+                            return target;
+                        }
+                        var published = ParsePublication(await http.GetStringAsync(
+                            "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/tags/" + name).ConfigureAwait(false));
+                        if (published.tag_name != name || published.Digest("hashes.json") != target.ListDigest)
+                            throw new InvalidDataException("橙月官方发行包与文件清单不一致。");
+                        target.ArchiveDigest = published.Digest("latest.7z");
+                    }
+                    return target;
                 }
             }
             catch (Exception ex) when (!cancellation.IsCancellationRequested && (ex is HttpRequestException ||
@@ -289,17 +349,17 @@ namespace Moniqi.Desktop
                 Set(document, "SchemaVersion", "number", "4");
                 var gameSettings = Section("Game");
                 Set(gameSettings, pathKey, "string", gameRoot);
-                if (string.IsNullOrWhiteSpace((string)gameSettings.Element("PatchPath")))
+                if (NeedsManagedPatchPath(root, (string)gameSettings.Element("PatchPath"), "PracticeClient-Soil"))
                     Set(gameSettings, "PatchPath", "string", Path.GetFullPath(Path.Combine(root, "patches")));
                 Set(Section("Dalamud"), "Enabled", "boolean", "true");
                 return changed;
             });
         }
 
-        private static ProcessStartInfo SoilStartInfo(string root, ReleaseInfo selected, string game)
+        private ProcessStartInfo SoilStartInfo(string root, ReleaseInfo selected, string game)
         {
             if (!SupportsSoil(selected)) throw new InvalidDataException("此练习包尚未适配橙月。");
-            if (!FindSoilLauncher(root, out var launcher)) throw new IOException("橙月启动器已变化，请重新检查更新。");
+            var launcher = FindLauncher() ?? throw new IOException("橙月启动器已变化，请重新检查更新。");
             EnsureSoilConfig(root, game);
             DalamudRepository.Configure(root, selected, true);
             var start = new ProcessStartInfo(launcher) {

@@ -10,6 +10,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Map;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
+using AnoMech.Scenarios.Top.P5;
 using static AnoMech.Scenarios.Top.TopConstants;
 using Actions = AnoMech.Scenarios.Top.TopActions;
 
@@ -17,6 +18,8 @@ namespace AnoMech.Scenarios.Top.P5Delta;
 
 public sealed class TopP5DeltaScenario : IMultiplayerReplayable
 {
+    internal const float UntargetableAt = 10f;
+    internal const float TargetableAgainAt = 58.2f;
     public string Name => "Delta";
     public IPhase Phase => TopZone.P5;
     public bool SupportsMultiplayer => true;
@@ -38,6 +41,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
     // see UmadP3BlackHoleScenario.LastState. BeyondDefenseTarget resolves later (t=35.7s);
     // LastState aliasing `state` is what lets BuildMidRunUpdateMessage pick that change up.
     public TopP5DeltaState? LastState { get; private set; }
+    internal AiManager? Movement { get; private set; }
 
     // Edge-triggers BuildMidRunUpdateMessage -- see IMultiplayerReplayable.BuildMidRunUpdateMessage.
     private PartyRole? lastBroadcastBeyondDefenseTarget;
@@ -56,19 +60,29 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
     private SimEnemy? nearHelloHelper;
     private SimEnemy? farHelloHelper;
     private HelloWorldFailures helloWorldFailures = null!;
+    private TopMechanicObjects objects = null!;
 
-    public void Run(SimWorld worldParam, int? selectedAi)
+    public void Run(SimWorld worldParam, int? selectedAi) => Schedule(worldParam, selectedAi, null);
+
+    internal void Continue(SimWorld world, SimEnemy boss, bool moveParty, TopP5Strategy strategy) =>
+        Schedule(world, moveParty ? 0 : null, boss, strategy);
+
+    private void Schedule(SimWorld worldParam, int? selectedAi, SimEnemy? boss, TopP5Strategy strategy = TopP5Strategy.Standard)
     {
         world = worldParam;
         party = worldParam.Party;
         state = new TopP5DeltaState(world.Rng, settingsWindow.Overrides, party.PlayerRole);
         LastState = state;
         lastBroadcastBeyondDefenseTarget = null;
-        helloWorldFailures = new HelloWorldFailures(world);
-        if (selectedAi is { } idx && idx < AiStrats.Count)
+        objects = new TopMechanicObjects(world);
+        helloWorldFailures = new HelloWorldFailures(objects);
+        if (selectedAi == 0 && boss != null)
+            Movement = new TopP5DeltaAi().Schedule(state, world, true, strategy);
+        else if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<TopP5DeltaState>)AiStrats[idx]).Run(state, world);
 
-        world.Events.Add(0.1f, SpawnOmega);
+        omega = boss;
+        if (boss == null) world.Events.Add(0.1f, SpawnOmega);
         world.Events.Add(2f, () => omega?.Cast(Actions.RunMiDeltaVersion));
         world.Events.Add(2.1f, SpawnDeltaAdds);
         world.Events.Add(2.1f, SpawnHelpers);
@@ -82,7 +96,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
         world.Events.Add(10.1f, ApplyDeltaTethers);           // HW debuffs confirmed at t=10.053s
         world.Events.Add(10.1f, SpawnOpticalUnit);
         world.Events.Add(10.2f, RevealDeltaAdds);
-        world.Events.Add(10f, () => omega?.SetTargetable(false));
+        world.Events.Add(UntargetableAt, () => omega?.SetTargetable(false));
         world.Events.Add(17.3f, () => beetle?.Cast(ActionId.PeripheralSynthesis));
         world.Events.Add(18.25f, SpawnRocketPunches);
         world.Events.Add(19.05f, () => rocketPunches?.ForEach(punch => punch?.ActorControl.PopIn()));
@@ -124,12 +138,17 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
         world.Events.Add(56.1f, () => HopHelloPuddle(false));
         world.Events.Add(56.6f, () => beetle?.PlayActionTimeline(ActionTimelineId.WarpStart));
         world.Events.Add(58.6f, () => beetle?.Despawn());
-        world.Events.Add(58.2f, () => omega?.SetTargetable(true));
+        world.Events.Add(TargetableAgainAt, () => omega?.SetTargetable(true));
         // Keeps the run open past the long tethers' expiry (66.2); the session ends once Events runs dry.
         world.Events.Add(67f, () => { });
     }
     
     public void OnTetherEnded(TetherEnded ended) => ResolveHwTether(ended);
+    public void OnRunEnd(SimWorld world)
+    {
+        if (LastState != null) world.Party.ClearOwnedMarks(LastState);
+        objects?.Retire();
+    }
     public void OnActionResolved(ActionResolved resolved) => helloWorldFailures.OnActionResolved(resolved);
     public void OnStatusLost(StatusLost lost) => helloWorldFailures.OnStatusLost(lost);
     public void OnStatusAdded(StatusAdded added) => helloWorldFailures.OnStatusAdded(added);
@@ -155,7 +174,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
 
     private void SpawnOmega()
     {
-        omega = world.SpawnEnemy(new EnemySpawnConfig(
+        omega = objects.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.OmegaMDynamis,
             NameId: BNpcNameId.OmegaMDynamis,
             Level: 90,
@@ -167,7 +186,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
 
     private void SpawnDeltaAdds()
     {
-        beetle = world.SpawnEnemy(new EnemySpawnConfig(
+        beetle = objects.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.BeetleHelper,
             NameId: BNpcNameId.OmegaBeetle,
             Level: 90,
@@ -177,7 +196,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
             LayoutId: BNpcLayoutId.BeetleHelper,
             Placement: new Placement(new Vector3(-20f, 0f, 0f) * state.EyeSpawn.Mul, MathF.PI / 2f * state.EyeSpawn.Mul)));
 
-        finalHelper = world.SpawnEnemy(new EnemySpawnConfig(
+        finalHelper = objects.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.FinalHelper,
             NameId: BNpcNameId.OmegaFinal,
             Level: 90,
@@ -196,7 +215,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
 
     private void SpawnOpticalUnit()
     {
-        opticalUnit = world.SpawnEnemy(new EnemySpawnConfig(
+        opticalUnit = objects.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.OpticalUnit,
             NameId: BNpcNameId.OpticalUnit,
             Level: 90,
@@ -225,7 +244,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
         rocketPunches = Enumerable.Range(0, 8).Select(i =>
         {
             var placement = party.Get(state.TetherOrder[i])!.Placement().MoveForward(-Geometry.PunchBackDistance);
-            var punch = world.SpawnEnemy(new EnemySpawnConfig(
+            var punch = objects.SpawnEnemy(new EnemySpawnConfig(
                                              BNpcBaseId: state.FistColors[i],
                                              NameId: BNpcNameId.RocketPunch,
                                              Level: 90,
@@ -242,7 +261,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
     {
         armUnits = Enumerable.Range(0, 6).Select(i =>
         {
-            var unit = world.SpawnEnemy(new EnemySpawnConfig(
+            var unit = objects.SpawnEnemy(new EnemySpawnConfig(
                 BNpcBaseId: state.ArmHandedness[i].ArmUnitId,
                 NameId: state.ArmHandedness[i].ArmUnitNameId,
                 Level: 90,
@@ -298,7 +317,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
     }
 
     private SimEnemy? SpawnHelper()
-        => world.SpawnEnemy(new EnemySpawnConfig(
+        => objects.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.OmegaHelper, Visibility: SpawnVisibility.InvisibleHelper,
             Targetable: false,
             EnemyList: EnemyListMode.Never,

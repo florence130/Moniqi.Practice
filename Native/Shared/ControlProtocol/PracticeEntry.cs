@@ -47,8 +47,19 @@ namespace Moniqi.Control.Protocol
             new("FruEncounterScenario.P5", "P5 潘多拉", "Pandora")
         };
 
+        private static readonly PracticeEntry[] Tea =
+        {
+            new("Tea.P1.LivingLiquid", "P1 有生命活水 · 阶段入口", "P1"),
+            new("Tea.P2.BjCc", "P2 残暴正义号 / 巡航驱逐者 · 阶段入口", "P2"),
+            // A plain meter stage cannot identify which strategy owns a restart.
+            // Leave P3 ambiguous so the picker uses the full active phase id.
+            new("Tea.P3.AlexanderPrime.NA", "P3 至尊亚历山大 · NAUR", "P3.NA"),
+            new("Tea.P3.AlexanderPrime.CN", "P3 至尊亚历山大 · CN 鱼子酱", "P3.CN"),
+            new("Tea.P4.PerfectAlexander", "P4 完美亚历山大 · 阶段入口", "P4"),
+        };
+
         private static PracticeEntry[]? Catalog(string duty)
-            => duty == "dragonsong" ? Dragonsong : duty == "fru" ? Eden : null;
+            => duty == "dragonsong" ? Dragonsong : duty == "fru" ? Eden : duty == "tea" ? Tea : null;
 
         internal static PracticeEntry? ForStage(string duty, string? stage)
             => Catalog(duty)?.FirstOrDefault(entry => entry.Stage ==

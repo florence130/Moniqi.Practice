@@ -12,11 +12,14 @@ namespace Moniqi.Desktop
 
     internal sealed class UpdateInspection
     {
+        internal const string CurrentMessage = "当前已经更新到了最新版本";
         internal string Status { get; }
         internal ReleaseInfo Offer { get; private set; }
         internal ReleaseInfo ManualDownload { get; private set; }
         internal bool Plugin { get; private set; }
         internal bool Console { get; private set; }
+        internal bool BundledPlugin { get; set; }
+        internal string Notice { get; set; } = "";
         internal bool NeedsSetup { get; private set; } = true;
 
         internal UpdateInspection(string status) { Status = status; }

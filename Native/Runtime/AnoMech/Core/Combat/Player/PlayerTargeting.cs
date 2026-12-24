@@ -34,6 +34,8 @@ public static class PlayerTargeting
         // The i735 practice preset uses its existing 3y melee action reach.
         // Do not substitute the i605 auto-attack reach for an i735 action.
         var range = row.Range >= 0 ? row.Range :
+            contract == CombatJobSync.Level80Item475V1 && row.Range == -1 ? CombatGear475.WeaponRange(job) :
+            contract == CombatJobSync.Level90Item635V1 && row.Range == -1 ? CombatGear635.WeaponRange(job) :
             contract == CombatJobSync.Level100Item735V1 && job is not (23 or 31 or 38)
                 ? 3 : CombatAutoAttackProfiles.Find(job)?.Range ?? 3;
         var attackType = row.AttackType is >= 1 and <= 6 ? row.AttackType : (byte)1;

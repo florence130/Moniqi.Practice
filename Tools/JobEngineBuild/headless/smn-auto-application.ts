@@ -1,10 +1,11 @@
 import { Event } from "../../../Sources/Combat/External/xivintheshell/src/Game/Resources";
 
+export const smnAutoApplication80 = "cn-2026.10.06-smn-auto-application80-v1";
 export const smnAutoApplication90 = "cn-2026.10.06-smn-auto-application90-v1";
 export const smnAutoApplication100 = "cn-2026.10.06-smn-auto-application100-v1";
 export function validateSmnAutoApplication(profile:unknown,level:number,numeric:string|undefined,job:string):string|undefined {
     if(profile===undefined)return undefined;
-    const expected = level === 90 ? smnAutoApplication90 : level === 100 ? smnAutoApplication100 : undefined;
+    const expected = level === 80 ? smnAutoApplication80 : level === 90 ? smnAutoApplication90 : level === 100 ? smnAutoApplication100 : undefined;
     if (profile !== expected || job !== "SMN" || numeric !== `cn-2026.10.06-numeric${level}-v1`)
         throw Error("SMN auto application requires its matching numerical and level contract");
     return profile as string;

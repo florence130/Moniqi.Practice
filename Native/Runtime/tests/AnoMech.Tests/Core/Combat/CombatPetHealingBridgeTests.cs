@@ -32,6 +32,46 @@ public sealed class CombatPetHealingBridgeTests
         Assert.That(fake.BattleCharas.ActionEffects.Single(e=>e.Effect.ActionId==16547).Effect.AnimationTarget!.Value.Id,Is.EqualTo(pet.GameObjectId));
         model.CompleteInput("command");Advance(1);Assert.That(results.Count(r=>r.ActionId==16547),Is.EqualTo(8));
     }
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AiBonusForConsolationIsCapturedOnCommandAndItsBarrierUsesTheSameHeal(bool automated)
+    {
+        model.Dispose();
+        NpcCombatPresets.TryGet(28, out var preset);
+        var stats = new CombatHitAttributes(2000, 1500, preset!.Profile.Determination, preset.SkillSpeed, preset.SpellSpeed);
+        model = new(engine.Dispatch, owned, data.Action, results.Add, "pet-bonus", "SCH", source,
+            preset.Profile, preset.Action.Formula,
+            new { criticalHit = stats.CriticalHit, directHit = stats.DirectHit, determination = stats.Determination,
+                skillSpeed = stats.SkillSpeed, spellSpeed = stats.SpellSpeed, procMode = "Never" }, data,
+            hitSettlement: new(CombatHitSettlement.Level90, stats, () => new(.999m, .999m, 1),
+                HealingProfileId: CombatHealingSettlement.Level90, HealingRoll: () => new(.999m, 1)));
+        model.SetFriendlyParty(party);
+        owned.PlayerDelegated = static () => false;
+        Summon();
+        foreach (var target in party) Native(target).Health = Native(target).MaxHealth / 2;
+        caster.AiEnabled = automated;
+        Plugin.Config.SaveAiBonuses(new() { damagePercent = 0, healingPercent = 30 });
+        Command();
+        caster.AiEnabled = !automated;
+        Plugin.Config.SaveAiBonuses(new() { damagePercent = 0, healingPercent = 91 });
+        Advance(1.2);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        var heals = results.Where(r => r.ActionId == 16547 && r.State == "applied").ToArray();
+        Assert.That(heals, Has.Length.EqualTo(8));
+        foreach (var hit in heals)
+        {
+            var steps = hit.CalculationSteps!;
+            Assert.That(steps.ContainsKey("aiHealingBonusPercent"), Is.EqualTo(automated));
+            if (automated)
+            {
+                Assert.That(steps["aiHealingBonusPercent"], Is.EqualTo(30));
+                Assert.That(hit.NominalAmount, Is.EqualTo(decimal.Floor(steps["beforeAiBonus"] * 1.30m)));
+            }
+            Assert.That(hit.AppliedDelta, Is.EqualTo(hit.NominalAmount));
+            Assert.That(Shield(party.Single(t => t.EntityId == hit.TargetEntityId)), Is.EqualTo(hit.NominalAmount));
+        }
+    }
+
     [Test]public void LateNativeCompletionAcknowledgesOwnerBeforePetHelperWithoutAnImmediateHeal()
     {
         Summon();Assert.That(model.Press("CONSOLATION","late",[source],true,true,party),Is.True);Advance(1.2);Assert.That(results,Is.Empty);

@@ -80,6 +80,11 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         selectedStrategy = selectedAi is 0 ? new DragonsongP2SanctityMeteorsMoguAi() : null;
         selectedStrategy?.Run(state, world);
 
+        // Continuous Sanctity already owns Thordan. A direct meteor entry hands
+        // the selected life to the same phase registry for Ultimate End.
+        if (world.HasStagedEnemy(BNpcBaseId.KingThordan))
+            DragonsongPhaseActors.Spawn(world, new(BNpcBaseId.KingThordan, BNpcNameId.KingThordan, Level,
+                Targetable: true, Placement: new(Vector3.Zero, MathF.PI)));
         world.Events.Add(0f, () => helpers.Spawn(world, 24));
         world.Events.Add(0f, PrepareComets);
         // The knights casting it all, as logged (P2 log time = this block + 120.03s).

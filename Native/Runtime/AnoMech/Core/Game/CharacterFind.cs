@@ -370,19 +370,25 @@ public readonly struct AoeQuery(uint actionId, Placement source,
         var effectRange = RangeOverride ?? action.EffectRange;
         var halfWidth = action.XAxisModifier > 0 ? action.XAxisModifier * 0.5f : effectRange;
         var range = effectRange + (castType.AddsCasterHitbox() ? CasterHitboxRadius : 0f);
-        var rotation = Source.Rotation + OmenRotate;
-        var dx = point.X - Source.Position.X;
-        var dz = point.Z - Source.Position.Z;
+        return DistanceToShape(castType, Source with { Rotation = Source.Rotation + OmenRotate }, range, Size, halfWidth, point);
+    }
+
+    // Original scenario attacks have geometry but no client Action row.
+    internal static float? DistanceToShape(CastType castType, Placement pose, float range, float? size, float halfWidth, Vector3 point)
+    {
+        var rotation = pose.Rotation;
+        var dx = point.X - pose.Position.X;
+        var dz = point.Z - pose.Position.Z;
         var fwd = dx * MathF.Sin(rotation) + dz * MathF.Cos(rotation);
         var side = dx * MathF.Cos(rotation) - dz * MathF.Sin(rotation);
         var dist = MathF.Sqrt(dx * dx + dz * dz);
         return castType switch
         {
             CastType.Circle or CastType.Circle2 or CastType.GroundCircle or CastType.Custom => dist - range,
-            CastType.Cone2 or CastType.Cone => ConeDistance(fwd, side, dist, Size ?? MathF.PI / 6f, range),
-            CastType.Charge => BoxDistance(fwd - (Size ?? 100f) / 2f, side, (Size ?? 100f) / 2f, halfWidth),
+            CastType.Cone2 or CastType.Cone => ConeDistance(fwd, side, dist, size ?? MathF.PI / 6f, range),
+            CastType.Charge => BoxDistance(fwd - (size ?? 100f) / 2f, side, (size ?? 100f) / 2f, halfWidth),
             CastType.Rectangle2 or CastType.Rectangle => BoxDistance(fwd - range / 2f, side, range / 2f, halfWidth),
-            CastType.Donut => MathF.Max(dist - range, (Size ?? 0f) - dist),
+            CastType.Donut => MathF.Max(dist - range, (size ?? 0f) - dist),
             CastType.Cross => MathF.Min(BoxDistance(fwd, side, range, halfWidth), BoxDistance(fwd, side, halfWidth, range)),
             _ => null,
         };

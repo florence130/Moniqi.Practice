@@ -328,6 +328,7 @@ public sealed unsafe class UserActions : IUserActions
     {
         if (!SimActive) return;
         SyncPersonalHaste();
+        if (Enabled && !pendingResolve) AutoAttackHandler.CheckOpening();
         var sourceOwnsState = ModelOwnsJob;
         var kitOwnsJob = UseKitOwner(Enabled, false, kitServer.OwnsCurrentJob, sourceOwnsState);
         foreach (var handler in handlers)
@@ -370,6 +371,18 @@ public sealed unsafe class UserActions : IUserActions
         bool hardCast = bc != null && bc->CastInfo.IsCasting && bc->CastInfo.TotalCastTime > 0.1f
                         && (bc->CastInfo.ActionId == actionId || bc->CastInfo.ActionId == inputAction);
         if (pendingResolve && pendingSourceSequence != seq) ResolvePendingCast(newCast: hardCast);
+        if (Enabled && actionType == ActionType.Action && Plugin.Game is { } game &&
+            (game.Opening != null || game.LastRun?.AttackPull != null) &&
+            Natives.Data.Action(adjusted) is { CanTargetHostile: true } &&
+            !(hardCast && game.ActiveScenario != null && Game.PullCountdown.Remaining(game) is > 0 and var left &&
+                bc->CastInfo.TotalCastTime >= left))
+        {
+            try
+            {
+                if (game.PullOnAttack(targetId)) actionId = adjusted;
+            }
+            catch (Exception error) { DiagnosticLog.Warn($"[UserActions] Attack pull failed: {error.Message}"); }
+        }
         if (UseKitOwner(Enabled, hardCast, kitServer.Owns(actionType, adjusted), ModelOwnsJob))
         {
             DispatchKit(new PlayerAction(PlayerActionStep.Resolved, actionType, adjusted, targetId, SourceSequence: seq, GroundPosition: groundPosition));
@@ -393,8 +406,15 @@ public sealed unsafe class UserActions : IUserActions
             pendingGroundPosition = groundPosition;
             pendingTotal = bc->CastInfo.TotalCastTime;
             pendingMax = bc->CastInfo.CurrentCastTime;
-            Acted?.Invoke(new PlayerAction(PlayerActionStep.CastStarted, actionType, actionId, targetId, pendingTotal, seq, groundPosition));
-            var sourceOwnsAction = PeerOwnsButton(actionType, actionId) || Enabled && DirectResponseResolver?.OwnsAction(new(PlayerActionStep.CastStarted, actionType, actionId, targetId, pendingTotal, seq, groundPosition)) == true;
+            var start = new PlayerAction(PlayerActionStep.CastStarted, actionType, actionId, targetId, pendingTotal, seq, groundPosition);
+            Acted?.Invoke(start);
+            if (Enabled && actionType == ActionType.Action && Plugin.Game?.World.Party.LimitBreakEncounter != null &&
+                LimitBreakHandler.IsLimitBreak(actionId))
+            {
+                handlers.OfType<LimitBreakHandler>().Single().OnEncounterCastStart(start);
+                return;
+            }
+            var sourceOwnsAction = PeerOwnsButton(actionType, actionId) || Enabled && DirectResponseResolver?.OwnsAction(start) == true;
             foreach (var handler in handlers)
                 if (Runs(handler) && (!sourceOwnsAction || !WritesJobState(handler))) handler.OnCastStart(actionType, actionId);
         }
@@ -464,6 +484,13 @@ public sealed unsafe class UserActions : IUserActions
         CaptureInputSettlement("beforeHandlers", action.ActionId, action.SourceSequence);
         Acted?.Invoke(action);
         if (PeerOwnsButton(action.ActionType, action.ActionId)) return;
+        if (Enabled && action.ActionType == ActionType.Action && Plugin.Game?.World.Party.LimitBreakEncounter != null &&
+            LimitBreakHandler.IsLimitBreak(action.ActionId))
+        {
+            handlers.OfType<LimitBreakHandler>().Single().OnAction(action);
+            CaptureInputSettlement("afterHandlers", action.ActionId, action.SourceSequence);
+            return;
+        }
         var sourceOwnsAction = Enabled && DirectResponseResolver?.OwnsAction(action) == true;
         IPreparedPlayerActionResponse? prepared = null;
         if (Enabled && DirectResponseResolver != null)

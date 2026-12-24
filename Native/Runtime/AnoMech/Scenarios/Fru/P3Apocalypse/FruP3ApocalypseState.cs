@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Fru.P3Apocalypse;
 
@@ -28,12 +29,15 @@ public sealed class FruP3ApocalypseState
     public IReadOnlyList<int> WaterDurations { get; }
     public PartyRole SpiritTakerTarget { get; }
 
-    public FruP3ApocalypseState(Rng rng, FruP3ApocalypseStateOverrides overrides)
+    public FruP3ApocalypseState(Rng rng, FruP3ApocalypseStateOverrides overrides,
+        DragonsongTargetPlan? targets = null)
     {
         Rotation = overrides.Rotation ?? rng.Next(4);
         Clockwise = overrides.Clockwise ?? rng.NextBool();
         WaterDurations = rng.Shuffle(0, 0, 1, 1, 2, 2, 3, 3).ToList();
-        SpiritTakerTarget = overrides.SpiritTakerTarget ?? rng.NextRole();
+        if (targets?.Has("fru.water") == true)
+            WaterDurations = Enumerable.Range(0, 8).Select(i => targets.Choice("fru.water", i)[0] - '0').ToArray();
+        SpiritTakerTarget = targets.One("fru.spirit3", overrides.SpiritTakerTarget ?? rng.NextRole());
     }
 
     public int WaterDuration(PartyRole role) => WaterDurations[(int)role];

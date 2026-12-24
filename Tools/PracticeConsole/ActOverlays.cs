@@ -5,21 +5,19 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Moniqi.Control.Protocol;
+using static Moniqi.PracticeAct.CombatData;
 
 namespace Moniqi.Desktop
 {
     internal sealed class ActOverlays
     {
-        private static readonly string[] Jobs = "PLD MNK WAR DRG BRD WHM BLM ACN SMN SCH ROG NIN MCH DRK AST SAM RDM BLU GNB DNC RPR SGE VPR PCT".Split(' ');
-        private static readonly string[] Seats = "MT ST H1 H2 D1 D2 D3 D4".Split(' ');
-        private static readonly int[] DefaultPreviewJobs = { 21, 19, 24, 28, 34, 39, 38, 27 };
-        private static readonly long[] DefaultPreviewDamages = { 935000, 910000, 685000, 660000, 1795000, 1740000, 1485000, 1620000 };
         private bool sending, active, reload;
+        private int providerGeneration;
+        internal Func<string, bool> AcceptEndpoint { get; set; }
         private readonly ActMiniParse mini = new ActMiniParse();
         private Action pending;
         private DateTime retryInstall;
 
-        private static string Job(int id) => id >= 19 && id <= 42 ? Jobs[id - 19] : "";
         private static string Zone(uint id, string duty) => id switch
         {
             733 => "The Unending Coil of Bahamut (Ultimate)", 777 => "The Weapon's Refrain (Ultimate)",
@@ -32,6 +30,41 @@ namespace Moniqi.Desktop
         private string lastScope, installedEndpoint;
         internal bool PreviewActive => DateTime.UtcNow < previewUntil;
         internal event Action<string> Status;
+        internal event Action<PanelFrame> Display;
+        internal string Installation { set => mini.Installation = value; }
+        internal bool DesktopOnly { get; set; }
+        internal bool KeepPreviewVisible { get; set; }
+
+        internal static bool InPull(RuntimeSnapshot snapshot) =>
+            snapshot?.state is "running" or "paused" && !snapshot.dutyComplete && snapshot.damageMeter?.finished != true;
+
+        internal sealed class Clock
+        {
+            public float seconds;
+            public bool paused;
+            public string phase;
+            public PracticeCue[] items;
+        }
+
+        internal sealed class PanelFrame
+        {
+            internal Clock Timeline;
+            internal Dictionary<string, object> Meter;
+            internal bool Preview, ActTimeline, ActMeter, LocalMeter;
+        }
+
+        internal static Clock Timeline(RuntimeSnapshot snapshot, bool preview)
+        {
+            if (preview) return new Clock { phase = "时间轴预览", seconds = 10, items = new[] {
+                new PracticeCue { from = 9, until = 12, title = "分散站位" }, new PracticeCue { from = 15, until = 19, title = "集合分摊" } } };
+            var sheet = snapshot.cues;
+            var stage = snapshot.damageMeter?.phase;
+            var phase = PracticeEntry.ForStage(snapshot.dutyId, stage)?.Label ??
+                snapshot.duties?.FirstOrDefault(d => d?.id == snapshot.dutyId)?.phases?.FirstOrDefault(p => p?.id == snapshot.phaseId)?.name;
+            return new Clock { seconds = sheet?.seconds ?? snapshot.elapsed, paused = snapshot.state == "paused", phase = phase ?? stage ?? "练习",
+                items = sheet?.items ?? (snapshot.teaching == null ? Array.Empty<PracticeCue>() : new[] {
+                    new PracticeCue { from = snapshot.elapsed, until = snapshot.elapsed, title = snapshot.teaching.title, instruction = snapshot.teaching.instruction } }) };
+        }
 
         internal void TriggerPreview(TimeSpan duration)
         {
@@ -42,7 +75,20 @@ namespace Moniqi.Desktop
             probeScope = null;
         }
 
+        internal void CheckPanels() => TriggerPreview(TimeSpan.FromSeconds(25));
         internal void StopPreview() => previewUntil = default;
+
+        internal void SwitchProvider()
+        {
+            providerGeneration++;
+            mini.Publish(null);
+            pending = null;
+            sampling = previous = null;
+            lastScope = installedEndpoint = probeScope = null;
+            active = reload = false;
+            next = retryInstall = default;
+            StopPreview();
+        }
 
         internal static object[] Party(RuntimeSnapshot snapshot) => BuildParty(snapshot, null);
 
@@ -116,7 +162,10 @@ namespace Moniqi.Desktop
             var room = RoomDisplay.InRoom(snapshot);
             var ids = room ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) : null;
             var party = BuildParty(snapshot, ids);
-            var lines = feed.lines;
+            // Private practice scene records have no ACT equivalent. Preserve cursor offsets.
+            var lines = feed.lines ?? Array.Empty<string>();
+            if (Array.Exists(lines, line => line?.StartsWith("M", StringComparison.Ordinal) == true))
+                lines = Array.ConvertAll(lines, line => line?.StartsWith("M", StringComparison.Ordinal) == true ? "" : line);
             if (room)
             {
                 var enemies = new HashSet<string>((snapshot.actors ?? Array.Empty<ActorSnapshot>())
@@ -125,70 +174,6 @@ namespace Moniqi.Desktop
                 lines = Array.ConvertAll(lines, line => RoomLine(line, ids, enemies));
             }
             return new { session = snapshot.runtimeId + "/" + feed.run, feed.zone, zoneName = Zone(feed.zone, snapshot.dutyId), feed.last, lines, room, party, paused = snapshot.state == "paused" };
-        }
-
-        private sealed class MeterEntry
-        {
-            internal int Role, Job;
-            internal bool Player;
-            internal long Damage;
-            internal string Name;
-        }
-
-        private static Dictionary<string, object> BuildCombatData(IList<MeterEntry> sourceRows, double seconds, string title, string zoneName, bool isActive, int minimumHits = 0)
-        {
-            var members = new Dictionary<string, object>();
-            double clampedSeconds = Math.Max(0, seconds);
-            string Dps(long damage) => (clampedSeconds > 0 ? damage / clampedSeconds : 0).ToString("F2", CultureInfo.InvariantCulture);
-            string DpsK(long damage) => ((long)Math.Floor(clampedSeconds > 0 ? damage / clampedSeconds / 1000d : 0)).ToString(CultureInfo.InvariantCulture);
-            var rows = sourceRows.Where(r => r != null && r.Role >= 0 && r.Role <= Seats.Length).OrderByDescending(r => r.Damage).ThenBy(r => r.Role).ToArray();
-            var total = rows.Sum(r => r.Damage);
-            var duration = ((int)clampedSeconds / 60).ToString("D2") + ":" + ((int)clampedSeconds % 60).ToString("D2");
-            var elapsed = ((int)clampedSeconds).ToString(CultureInfo.InvariantCulture);
-            long totalHits = 0;
-            foreach (var row in rows)
-            {
-                var seat = row.Role == Seats.Length ? "LB" : Seats[row.Role];
-                var name = row.Player ? "YOU" : string.IsNullOrWhiteSpace(row.Name) ? seat : row.Name;
-                while (members.ContainsKey(name) || (!row.Player && name == "YOU") || (row.Role != Seats.Length && name == "LB")) name += " · " + seat;
-                var dps = Dps(row.Damage);
-                var dpsInt = ((long)Math.Floor(clampedSeconds > 0 ? row.Damage / clampedSeconds : 0)).ToString(CultureInfo.InvariantCulture);
-                var dpsK = DpsK(row.Damage);
-                long hits = row.Damage > 0 ? Math.Max(1L, Math.Min(9999L, row.Damage / 25000L + 1L)) : (minimumHits > 0 ? 1L : 0L);
-                totalHits += hits;
-                var hitText = hits.ToString(CultureInfo.InvariantCulture);
-                var dmgK = (row.Damage / 1000L).ToString(CultureInfo.InvariantCulture);
-                var dmgM = (row.Damage / 1000000L).ToString(CultureInfo.InvariantCulture);
-                var pct = (total == 0 ? 0 : 100d * row.Damage / total).ToString("F0", CultureInfo.InvariantCulture) + "%";
-                var acc = hits > 0 ? "100.00" : "0.00";
-                var accInt = hits > 0 ? "100" : "0";
-                members.Add(name, new Dictionary<string, string> {
-                    ["name"] = name, ["Job"] = row.Role == Seats.Length ? "LB" : Job(row.Job), ["duration"] = duration, ["DURATION"] = elapsed,
-                    ["damage"] = row.Damage.ToString(CultureInfo.InvariantCulture), ["DAMAGE-k"] = dmgK, ["DAMAGE-m"] = dmgM, ["damage%"] = pct,
-                    ["encdps"] = dps, ["ENCDPS"] = dps, ["ENCDPS-k"] = dpsK, ["dps"] = dps, ["DPS"] = dpsInt, ["DPS-k"] = dpsK,
-                    ["Last10DPS"] = dps, ["Last30DPS"] = dps, ["Last60DPS"] = dps, ["Last180DPS"] = dps,
-                    ["ENCHPS"] = "0", ["enchps"] = "0", ["ENCHPS-k"] = "0", ["hps"] = "0", ["HPS"] = "0",
-                    ["healed"] = "0", ["healed%"] = "0%", ["heals"] = "0", ["cures"] = "0", ["critheals"] = "0", ["critheal%"] = "0%",
-                    ["damageShield"] = "0", ["overHeal"] = "0", ["OverHealPct"] = "0%", ["absorbHeal"] = "0",
-                    ["damagetaken"] = "0", ["healstaken"] = "0",
-                    ["deaths"] = "0", ["swings"] = hitText, ["hits"] = hitText, ["misses"] = "0", ["tohit"] = acc, ["TOHIT"] = accInt,
-                    ["crithits"] = "0", ["crithit%"] = "0%", ["DirectHitCount"] = "0", ["DirectHitPct"] = "0%", ["CritDirectHitCount"] = "0", ["CritDirectHitPct"] = "0%",
-                    ["ParryPct"] = "0%", ["BlockPct"] = "0%", ["maxhit"] = "", ["MAXHIT"] = "0", ["maxheal"] = "", ["MAXHEAL"] = "0"
-                });
-            }
-            if (totalHits < minimumHits) totalHits = minimumHits;
-            var hitSum = totalHits.ToString(CultureInfo.InvariantCulture);
-            var safeZone = string.IsNullOrWhiteSpace(zoneName) ? "Practice" : zoneName;
-            var encounter = new Dictionary<string, string> {
-                ["title"] = title, ["DURATION"] = elapsed, ["duration"] = duration, ["CurrentZoneName"] = safeZone,
-                ["damage"] = total.ToString(CultureInfo.InvariantCulture), ["encdps"] = Dps(total), ["ENCDPS"] = Dps(total), ["ENCDPS-k"] = DpsK(total),
-                ["ENCHPS"] = "0", ["enchps"] = "0", ["ENCHPS-k"] = "0", ["healed"] = "0",
-                ["hits"] = hitSum, ["swings"] = hitSum, ["misses"] = "0", ["crithits"] = "0", ["crithit%"] = "0%",
-                ["deaths"] = "0", ["maxhit"] = "", ["MAXHIT"] = "0"
-            };
-            return new Dictionary<string, object> {
-                ["type"] = "CombatData", ["Encounter"] = encounter, ["Combatant"] = members, ["isActive"] = isActive
-            };
         }
 
         internal static Dictionary<string, object> Meter(RuntimeSnapshot snapshot)
@@ -225,17 +210,7 @@ namespace Moniqi.Desktop
         private static Dictionary<string, object> OverlayMeter(RuntimeSnapshot snapshot, bool preview, LastRunSnapshot fallbackRun, string preset)
         {
             var meter = preview ? PreviewMeter(snapshot, fallbackRun) : Meter(snapshot);
-            if (preset != "MopiMopi2" || meter == null) return meter;
-
-            // MopiMopi2 coerces empty text to a number before splitting the ACT action-amount tags.
-            // Only cumulative damage is measured. Keep the numeric fields and any future measured tags intact.
-            foreach (var member in ((Dictionary<string, object>)meter["Combatant"]).Values)
-            {
-                var row = (Dictionary<string, string>)member;
-                if (string.IsNullOrEmpty(row["maxhit"])) row["maxhit"] = "未统计-0";
-                if (string.IsNullOrEmpty(row["maxheal"])) row["maxheal"] = "未统计-0";
-            }
-            return meter;
+            return ForSkin(meter, preset);
         }
 
         private static Dictionary<string, object> PreviewMeter(RuntimeSnapshot snapshot, LastRunSnapshot fallbackRun)
@@ -248,11 +223,14 @@ namespace Moniqi.Desktop
                     if (row == null || row.role < 0 || row.role >= Seats.Length) continue;
                     entries.Add(new MeterEntry { Role = row.role, Job = row.job, Player = row.player, Damage = Math.Max(150000L, row.damage), Name = Seats[row.role] });
                 }
-                var label = string.Join(" ", new[] { fallbackRun.duty, fallbackRun.phase }.Where(s => !string.IsNullOrWhiteSpace(s)));
-                return BuildCombatData(entries, Math.Max(15, fallbackRun.seconds),
-                    "练习预览 · " + (string.IsNullOrWhiteSpace(label) ? "上局战绩" : label),
-                    string.IsNullOrWhiteSpace(fallbackRun.duty) ? "塔塔露练习场" : fallbackRun.duty,
-                    isActive: true, minimumHits: Math.Max(1, entries.Count));
+                if (entries.Count > 0)
+                {
+                    var label = string.Join(" ", new[] { fallbackRun.duty, fallbackRun.phase }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                    return BuildCombatData(entries, Math.Max(15, fallbackRun.seconds),
+                        "练习预览 · " + (string.IsNullOrWhiteSpace(label) ? "上局战绩" : label),
+                        string.IsNullOrWhiteSpace(fallbackRun.duty) ? "塔塔露练习场" : fallbackRun.duty,
+                        isActive: true, minimumHits: entries.Count);
+                }
             }
             int playerRole = snapshot?.playerRoleOverride >= 0 && snapshot.playerRoleOverride < Seats.Length ? snapshot.playerRoleOverride : 7;
             int playerJob = snapshot?.practiceJob?.effectiveJob >= 19 && snapshot.practiceJob.effectiveJob <= 42 ? snapshot.practiceJob.effectiveJob : 27;
@@ -295,7 +273,21 @@ namespace Moniqi.Desktop
                 await OverlayConnection.Call(endpoint, new { call = "cactbotReloadOverlays", rseq = id }, id, CancellationToken.None);
                 if (endpoint == installedEndpoint) reload = false;
                 probeScope = null;
-                return "ACT 已接受 cactbot 悬浮窗重载请求，请在练习中确认 raidboss 回执。";
+                // A reload acknowledgement comes from ACT, not the raidboss page.
+                // Poll only on explicit reload, without starting a fake encounter.
+                for (int attempt = 0; attempt < 3; ++attempt)
+                {
+                    await Task.Delay(550);
+                    var probe = new OverlayConnection.Probe { WantRaidboss = true };
+                    var sequence = ++serial;
+                    await OverlayConnection.Call(endpoint, new { call = "broadcast", source = "Moniqi.Practice.v1",
+                        rseq = sequence, msg = new { probe = probe.Id } }, sequence, CancellationToken.None, probe);
+                    for (int i = 0; i < 25 && !probe.Finished && !probe.HasRaidboss; ++i) await Task.Delay(50);
+                    if (!probe.HasRaidboss) continue;
+                    if (probe.NoDispatch) return "raidboss 已连接，但当前页面无法分发日志，请更新 cactbot。";
+                    return "raidboss 已回应。选择「cactbot 技能提醒」后开局，下方会显示读条解析结果。语音需在 raidboss 中开启。";
+                }
+                return "OverlayPlugin 已连接，但 raidboss 未回应。请确认 ACT 已打开 raidboss 悬浮窗，再重载。";
             }
             catch (Exception ex) { return "重载请求未确认，请检查 ACT 和 cactbot · " + ex.GetBaseException().Message; }
         }
@@ -323,8 +315,8 @@ namespace Moniqi.Desktop
                 if (!hasMeter) parts.Add("暂无练习伤害数据");
                 else if (style == "MopiMopi2" && !previewing) parts.Add("练习仅统计累计伤害和 DPS，未统计治疗和单次峰值");
                 if (meter == null) parts.Add("等待 DPS 窗口回应");
-                else if (meter.MeterStyle == null) parts.Add("ACT 未加载练习悬浮窗：请点「复制地址」粘贴到 ACT 的 DPS 悬浮窗地址栏并重载");
-                else if (meter.MeterStyle != (style ?? "custom")) parts.Add("DPS 样式不符，请重新加载所选地址");
+                else if (meter.MeterStyle == null) parts.Add("未收到所选 DPS 窗口的回应。接入所选 ACT 后可自动打开。");
+                else if (meter.MeterStyle != (style ?? "custom")) parts.Add("当前 DPS 窗口与所选样式不符。");
                 else if (meter.Streaming) parts.Add("DPS " + meter.MeterStyle + (previewing ? " 样式已实时切换并推送预览" : " 已连接并发送练习数据"));
                 else parts.Add("DPS " + meter.MeterStyle + (meter.Rendered ? (previewing ? $" 样式已切换（预览 {meter.Rows} 行）" : $" 本地表已绘制 {meter.Rows} 行") : " 页面已回应，等待数据流连接"));
             }
@@ -337,38 +329,75 @@ namespace Moniqi.Desktop
                 else
                 {
                     if (timeline) parts.Add(page.Timeline ? "raidboss 时间轴已启用" : "未收到时间轴启用回执，请检查或重载 raidboss 时间轴窗口");
-                    if (voice) parts.Add(!page.Alerts && page.NoDispatch ? "raidboss 无法分发事件，请更新 cactbot 并重载" :
-                        !page.Alerts ? "未收到提醒启用回执，请检查或重载 raidboss 提醒窗口" :
-                        page.Muted ? "raidboss 音频或语音已关闭，请在 ACT 中开启并重载" : !hasEvents ? "raidboss 提醒已启用" :
-                        $"raidboss 本局已分发 {page.Lines} 条，未验证音频");
+                    if (voice) parts.Add(RaidbossStatus(page, hasEvents));
                 }
             }
             return string.Join(" · ", parts);
         }
 
+        internal static string RaidbossStatus(OverlayConnection.Probe page, bool hasEvents)
+        {
+            if (!page.Alerts && page.NoDispatch) return "raidboss 无法分发事件，请更新 cactbot 并重载";
+            if (!page.Alerts) return "未收到提醒启用回执，请检查或重载 raidboss 提醒窗口";
+            var status = page.WaitingParty && page.Lines == 0 ? "raidboss 等待队伍与主控角色信息" :
+                !hasEvents ? "raidboss 提醒已启用" :
+                !page.ParserReceipt ? $"已分发 {page.Lines} 条，当前脚本未提供解析回执" :
+                page.Casts == 0 ? "raidboss 等待首个读条" :
+                page.Parsed == 0 ? $"已分发 {page.Casts} 次读条，raidboss 暂未解析，请检查副本触发器并重载" :
+                $"raidboss 已解析 {page.Parsed}/{page.Casts} 次练习读条";
+            return page.Muted ? status + " · 音频或语音已关闭" : status;
+        }
+
         internal async void Observe(RuntimeSnapshot snapshot, string endpoint, bool timeline, bool dps, bool voice, string style = null, string pageId = null, LastRunSnapshot fallbackRun = null)
         {
-            if (sending) { pending = () => Observe(snapshot, endpoint, timeline, dps, voice, style, pageId, fallbackRun); return; }
-            bool livePull = (snapshot?.state == "running" || snapshot?.state == "paused") && (timeline || dps || voice);
-            bool previewDps = !livePull && dps && DateTime.UtcNow < previewUntil;
-            bool live = livePull || previewDps;
+            bool livePull = InPull(snapshot);
+            if (livePull) StopPreview();
+            bool previewDps = !livePull && PreviewActive && (dps || timeline);
+            bool live = livePull && (timeline || dps || voice) || previewDps;
             var preset = PracticeOverlayFiles.BroadcastStyle(style);
+            bool requestedTimeline = timeline, requestedMeter = dps;
+            var clock = timeline && live ? Timeline(snapshot, previewDps) : null;
+            var meter = dps && live ? OverlayMeter(snapshot, previewDps, fallbackRun, preset) : null;
+            bool local = DesktopOnly;
+            if (local) { dps = timeline = false; live = livePull && voice; }
             string scope = livePull
-                ? string.Join("/", snapshot.runtimeId, snapshot.generation, snapshot.dutyId, snapshot.phaseId, snapshot.cues?.runId, snapshot.raidboss?.run, snapshot.state, timeline, dps, voice, endpoint, preset ?? pageId)
+                ? string.Join("/", snapshot.runtimeId, snapshot.dutyId, snapshot.cues?.runId, snapshot.raidboss?.run, timeline, dps, voice, endpoint, preset ?? pageId)
                 : previewDps
-                    ? string.Join("/", "preview", previewRevision, snapshot?.runtimeId ?? "idle", endpoint, preset ?? pageId)
+                    ? string.Join("/", "preview", previewRevision, snapshot?.runtimeId ?? "idle", timeline, dps, endpoint, preset ?? pageId)
                     : "";
-            bool install = (voice || timeline) && DateTime.UtcNow >= retryInstall &&
+            // A visible drawing can be acknowledged before the other page replies.
+            var drawing = !local && scope == probeScope ? sampling : null;
+            var prior = !local && scope == probeScope && drawing?.Finished != true ? previous : null;
+            bool dedicated = drawing?.DedicatedMeter == true || prior?.DedicatedMeter == true;
+            bool handoff = !previewDps || !KeepPreviewVisible;
+            Display?.Invoke(new PanelFrame { Timeline = clock, Meter = meter, Preview = previewDps,
+                ActTimeline = handoff && (drawing?.TimelineDrawn == true || prior?.TimelineDrawn == true),
+                ActMeter = dedicated, LocalMeter = local });
+            if (sending) { pending = () => Observe(snapshot, endpoint, requestedTimeline, requestedMeter, voice, style, pageId, fallbackRun); return; }
+            if (local) { clock = null; meter = null; }
+            // A DPS or speech test never installs or reloads a raidboss script.
+            bool install = voice && DateTime.UtcNow >= retryInstall &&
                 (endpoint != installedEndpoint || livePull && previous != null && !previous.HasRaidboss);
             if (!live || !dps) mini.Publish(null);
             if ((!active && !live && !install) || (scope == lastScope && DateTime.UtcNow < next)) return;
             sending = true;
+            int generation = providerGeneration;
             try
             {
+                if (AcceptEndpoint?.Invoke(endpoint) == false)
+                {
+                    active = false;
+                    mini.Publish(null);
+                    lastScope = scope;
+                    next = DateTime.UtcNow.AddSeconds(2);
+                    Status?.Invoke(dps && live ? "所选 ACT 的 DPS 页面未连接。" : "");
+                    return;
+                }
                 string warning = null;
                 if (install) try
                 {
                     await EnsureRaidbossAsync(endpoint);
+                    if (generation != providerGeneration) return;
                     if (!live && !active) { Status?.Invoke(reload ? "已安装，请重载 ACT 的 raidboss" : "已检查 raidboss 脚本，等待练习时确认页面"); return; }
                 }
                 catch (Exception ex)
@@ -377,40 +406,36 @@ namespace Moniqi.Desktop
                     warning = "raidboss 安装失败 · " + ex.GetBaseException().Message;
                     if (!active && !live) { Status?.Invoke(warning); return; }
                 }
-                object clock = null;
-                if (livePull && timeline)
-                {
-                    var sheet = snapshot.cues;
-                    clock = new { seconds = sheet?.seconds ?? snapshot.elapsed, paused = snapshot.state == "paused", phase = snapshot.phaseId,
-                        items = sheet?.items ?? (snapshot.teaching == null ? Array.Empty<PracticeCue>() : new[] { new PracticeCue { from = snapshot.elapsed, until = snapshot.elapsed, title = snapshot.teaching.title, instruction = snapshot.teaching.instruction } }) };
-                }
                 object raidboss = null;
                 if (livePull && voice && snapshot.raidboss is RaidbossEvents feed && !string.IsNullOrWhiteSpace(feed.run) && feed.lines != null)
                 {
                     raidboss = RaidbossPayload(snapshot, feed);
                 }
-                var meter = dps && live ? OverlayMeter(snapshot, previewDps, fallbackRun, preset) : null;
                 bool inCombat = previewDps || (snapshot?.state == "running" && snapshot.damageMeter?.finished != true);
                 var miniPort = mini.Publish(meter, preset, inCombat);
-                var probe = Sample(scope, dps, livePull && timeline, livePull && voice);
+                var probe = Sample(live ? scope : "", dps, live && timeline, livePull && voice);
                 var msg = new Dictionary<string, object> {
                     ["active"] = live, ["scope"] = scope, ["voice"] = livePull && voice, ["paused"] = livePull && snapshot?.state == "paused",
-                    ["raidboss"] = raidboss, ["timeline"] = clock, ["meter"] = meter, ["miniPort"] = miniPort, ["miniReady"] = mini.Connected
+                    ["raidboss"] = raidboss, ["timeline"] = clock, ["meter"] = meter, ["miniPort"] = miniPort, ["miniReady"] = mini.Connected,
+                    ["preview"] = previewDps
                 };
                 msg["style"] = preset ?? "custom";
+                msg["matchStyle"] = true;
                 if (preset == null) msg["page"] = pageId;
                 if (probe != null) msg["probe"] = probe.Id;
                 var id = ++serial;
                 await OverlayConnection.Call(endpoint, new { call = "broadcast", source = "Moniqi.Practice.v1", rseq = id, msg }, id, CancellationToken.None, probe);
+                if (generation != providerGeneration) return;
                 active = live; lastScope = scope; next = DateTime.UtcNow.AddMilliseconds(livePull && voice ? 150 : 350);
                 bool events = raidboss != null && snapshot.raidboss.last > 0 && snapshot.raidboss.lines?.Length > 0;
-                var status = live ? PageStatus(dps, livePull && timeline, livePull && voice, events, preset, meter != null, previewDps) : "样式已就绪（待命时回退常规显示）";
+                var status = live ? PageStatus(dps, live && timeline, livePull && voice, events, preset, meter != null, previewDps) : "";
                 if (reload && (timeline || voice) && sampling?.HasRaidboss != true && previous == null)
                     status = "脚本已更新，请重载 raidboss · " + status;
                 Status?.Invoke(warning == null ? status : warning + " · " + status);
             }
             catch (Exception ex)
             {
+                if (generation != providerGeneration) return;
                 if (installedEndpoint == endpoint) installedEndpoint = null;
                 probeScope = null;
                 lastScope = scope;

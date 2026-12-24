@@ -14,6 +14,8 @@ namespace AnoMech.Core.Combat;
 public sealed partial class OwnedWorldCombatTransport
 {
     internal const string FairyHealing100 = "fru-100-il735-6mak-fairy-healing-v1";
+    internal const string FairyHealing80 = "cn-2026.10.06-scholar-fairy-healing80-v1";
+    internal const string FairyHealing90 = "cn-2026.10.06-scholar-fairy-healing90-v1";
     internal const uint EmbraceActionId = 802;
     internal const uint SeraphicVeilActionId = 16548;
 
@@ -21,10 +23,10 @@ public sealed partial class OwnedWorldCombatTransport
     {
         fairy = null;
         action = 0;
-        if (!UsesLevel100Rules || !Ready ||
+        if (!(UsesLevel100Rules || UsesLevel90Rules || UsesLevel80Rules) || !Ready ||
             !TryRead(owner, out var caster, out _) || caster is not { Alive: true, PartyMember: true } ||
             Get(owner).Proxy.ClassJob != 28 || !summonedPawns.TryGetValue(owner, out var slot) ||
-            slot.State != "ready" || slot.Source.Level != 100 || slot.Source.Rule.JobId != 28 ||
+            slot.State != "ready" || slot.Source.Level != (UsesLevel100Rules ? 100 : UsesLevel80Rules ? 80 : 90) || slot.Source.Rule.JobId != 28 ||
             slot.Token == null || slot.Pawn is not { IsActive: true } pawn ||
             !TryRead(slot.Token, out var current, out _) || current is not { Alive: true } ||
             pawn.Proxy is not ICombatPetReadback reader || reader.ReadPetIdentity() is not { SubKind: 2 } id ||
@@ -47,7 +49,8 @@ public sealed partial class OwnedWorldCombatTransport
         ReleaseScholarFairyHeal(owner, fairy, target, action, rolls, out _);
 
     internal Func<CombatResolutionResult?>? ReleaseScholarFairyHeal(CombatActorToken owner, SimEnemy fairy,
-        CombatActorToken target, uint action, CombatHealingRolls rolls, out uint releasedHealing)
+        CombatActorToken target, uint action, CombatHealingRolls rolls, out uint releasedHealing,
+        CombatJobModelBridge? model = null)
     {
         releasedHealing = 0;
         if (!TryGetScholarFairy(owner, out var pawn, out var ability) || ability != action || pawn != fairy ||
@@ -58,10 +61,22 @@ public sealed partial class OwnedWorldCombatTransport
             ActionActorSnapshot.Capture(Get(target).Actor) is not { } targetLife || ActionActorSnapshot.Capture(fairy) is not { } petLife) return null;
         var lease = summonedPawns[owner].Key;
         var context = world.DamageContext;
-        // Fixed-party calibration of the 180-potency unmodified hit. 6MaK/6 noncrit 802 at multiplier 1:
-        // 9,278..9,827 with +/-3% variance. The report's SCH combatantinfo has simulatedCrit=.236.
-        var critical = rolls.Critical < .236m;
-        var nominal = decimal.Floor((critical ? decimal.Floor(9553m * 1.586m) : 9553m) * rolls.Variance);
+        var profile = UsesLevel100Rules ? FairyHealing100 : UsesLevel80Rules ? FairyHealing80 : FairyHealing90;
+        bool critical;
+        decimal nominal;
+        if (UsesLevel100Rules)
+        {
+            // Fixed-party calibration of the 180-potency unmodified hit. 6MaK/6 noncrit 802 at multiplier 1:
+            // 9,278..9,827 with +/-3% variance. The report's SCH combatantinfo has simulatedCrit=.236.
+            critical = rolls.Critical < .236m;
+            nominal = decimal.Floor((critical ? decimal.Floor(9553m * 1.586m) : 9553m) * rolls.Variance);
+        }
+        else
+        {
+            if (model?.SourceActor != owner || model.ScholarFairyHealing90(rolls) is not { } hit) return null;
+            nominal = hit.Amount;
+            critical = hit.Critical;
+        }
         foreach (var buff in ReadReceivedHealingEffects(target))
         {
             if (buff.StatusId == 1912) nominal = decimal.Floor(nominal * 1.1m); // Asylum
@@ -70,7 +85,7 @@ public sealed partial class OwnedWorldCombatTransport
             else if (buff.StatusId == CombatMantraRules.Embedded.Rule.StatusId)
                 nominal = decimal.Floor(nominal * (100 + CombatMantraRules.Embedded.Rule.ReceivedHealingPercent) / 100);
         }
-        var amount = checked((uint)nominal);
+        var (amount, steps) = AiBonusFor(owner).Apply(checked((uint)nominal), healing: true);
         bool grant = false;
         if (action == SeraphicVeilActionId)
         {
@@ -89,7 +104,7 @@ public sealed partial class OwnedWorldCombatTransport
         // Keep the ledger under the SCH owner (as for Consolation). It must survive Seraph's return to Eos.
         // Both the native action and the settlement carry the emitting pet's own identity.
         var shieldConfirmed = !grant || RegisterPartyShield(owner, [target], 1917, amount, world.Events.Elapsed + 30,
-            execution, FairyHealing100, replaceGalvanize: true);
+            execution, profile, replaceGalvanize: true);
         releasedHealing = amount;
         bool spent = false;
         return () =>
@@ -112,8 +127,9 @@ public sealed partial class OwnedWorldCombatTransport
         };
 
         CombatResolutionResult Result(string state, string reason, uint before, uint after, uint delta) =>
-            new(execution, state, reason, amount, delta, before, after, sequence, true, FairyHealing100,
-                "6MaK1w4hXbt3cZvQ/6", ActionId: action, SourceEntityId: owner.EntityId, TargetEntityId: target.EntityId,
-                NativeEmitterEntityId: pet.EntityId);
+            new(execution, state, reason, amount, delta, before, after, sequence, true, profile,
+                profile == FairyHealing100 ? "6MaK1w4hXbt3cZvQ/6" : CombatHealingSettlement.Revision,
+                ActionId: action, SourceEntityId: owner.EntityId, TargetEntityId: target.EntityId,
+                CalculationSteps: steps, NativeEmitterEntityId: pet.EntityId);
     }
 }

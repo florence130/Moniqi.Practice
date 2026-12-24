@@ -7,13 +7,14 @@ import { LIMIT_BREAK_ACTIONS } from "../../../Sources/Combat/External/xivinthesh
 import { encounterFactors } from "./encounter-target-effects";
 
 export const numericProfiles: Record<string,number> = {
+    "cn-2026.10.06-numeric80-v1":80,
     "cn-2026.10.06-numeric90-v1":90,
     "cn-2026.10.06-numeric100-v1":100,
 };
 
 export function ownedNumericSession(session: any): boolean {
     const level = session.game.config.level;
-    return session.game.nativePartyOwned === true && (level === 90 || level === 100) &&
+    return session.game.nativePartyOwned === true && [80, 90, 100].includes(level) &&
         numericProfiles[session.numericProfile] === level;
 }
 
@@ -26,7 +27,7 @@ export function validateNumericProfile(profile: unknown, level: number): string 
 
 export function validateHealingProfile(profile:unknown,level:number,numericProfile:string|undefined):string|undefined {
     if(profile===undefined)return undefined;
-    if(!numericProfile||profile!==`cn-2026.10.06-healing${level}-v1`||![90,100].includes(level))
+    if(!numericProfile||profile!==`cn-2026.10.06-healing${level}-v1`||![80,90,100].includes(level))
         throw Error("Healing settlement requires an explicit matching numerical and healing profile");
     return profile as string;
 }
@@ -84,7 +85,11 @@ export function numericTargets(session:any,p:any,own:any[],targetSpecific:Map<nu
             timing.applicationTime+1e-9<timing.snapshotTime||timing.applicationTime+1e-9<timing.sourceTime)
             throw Error("Invalid numeric inputs or timing order: "+JSON.stringify({skill:p.sourceSkill,effectivePotency,critBonus,directBonus,falloff,factors,timing}));
         if(noCriticalDirect&&(forceCritical||forceDirect))throw Error("Contradictory guaranteed-hit modifiers");
-        return {profile:session.numericProfile,target,component:petInput?"pet":p.sourceSkill in LIMIT_BREAK_ACTIONS?"limit-break":p.sourceSkill==="ATTACK"?"auto":p.nativeOverTime?"periodic":"direct",
+        // SGE.ts stores Kardia on the spell's HoT list but resolves exactly one
+        // direct heal on application. Keep its recipient identity and timing.
+        const kardia=!includeParty&&session.ownedFriendlyLinks&&session.game.job==="SGE"&&
+            p.nativeFriendlyLink?.resource==="KARDIA"&&p.nativeOverTime==="KARDION"&&!p.nativePeriodic;
+        return {profile:session.numericProfile,target,component:petInput?"pet":p.sourceSkill in LIMIT_BREAK_ACTIONS?"limit-break":p.sourceSkill==="ATTACK"?"auto":p.nativeOverTime&&!kardia?"periodic":"direct",
             ...(session.encounterTargetProfile?{encounterTargetSnapshot:{profile:session.encounterTargetProfile,revision:p.nativeEncounterTargetRevision}}:{}),
             ...(petInput?{pet:petInput}:{}),
             ...(p.nativePeriodic?{periodic:{...p.nativePeriodic}}:{}),

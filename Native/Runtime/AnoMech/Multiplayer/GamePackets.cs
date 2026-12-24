@@ -13,8 +13,13 @@ public sealed record GamePacketsMessage(List<GamePacket> Packets, RoomEvents? Ev
 {
     public System.Guid Pull { get; init; }
     public float HostTime { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomPracticeBatch? Practice { get; init; }
 }
 public sealed record RoomEvents(System.Guid Pull, int Last, string[] Lines);
+// The ordered game stream already carries the matching action effects. Numerical results
+// here are solely for guest meters, with no native actor identifier or free-form text.
+public sealed record RoomPracticeBatch(int First, RoomPracticeHit[] Hits);
+public readonly record struct RoomPracticeHit(int Ms, int Seat, int Job, int Target, uint Action, uint Amount);
 
 // An actor as every client can find it: a party seat, the receiving client's own player, or an
 // actor the host spawned, by its entity id on the host. Never a party member's entity id, which
@@ -44,6 +49,7 @@ internal static class PacketActor
 [JsonDerivedType(typeof(SpawnObjPacket), "obj")]
 [JsonDerivedType(typeof(DespawnPacket), "despawn")]
 [JsonDerivedType(typeof(SetPosPacket), "setPos")]
+[JsonDerivedType(typeof(ModelScalePacket), "modelScale")]
 [JsonDerivedType(typeof(MovePacket), "move")]
 [JsonDerivedType(typeof(NpcKnockbackPacket), "npcKnockback")]
 [JsonDerivedType(typeof(CastPacket), "cast")]
@@ -94,6 +100,7 @@ public sealed record SpawnObjPacket(
 public sealed record DespawnPacket(uint Actor) : GamePacket;
 
 public sealed record SetPosPacket(uint Actor, float X, float Y, float Z, float Rotation) : GamePacket;
+public sealed record ModelScalePacket(uint Actor, float Scale) : GamePacket;
 
 public sealed record MovePacket(uint Actor, float X, float Y, float Z, float Rotation, ActorMoveFlags Flags, float Speed) : GamePacket;
 

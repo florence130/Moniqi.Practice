@@ -29,6 +29,8 @@ public sealed class RoomOverlayTests
                     var world = c.Game.World;
                     var target = world.Party.Get(PartyRole.MeleeDpsA)!;
                     world.Raidboss.Marker(target, 0xFFAB);
+                    world.Raidboss.Target(world.Children.OfType<SimEnemy>().First(e => e.IsActive && e.Proxy != null), target);
+                    world.Raidboss.MapEffect(0x01020004, 0xAF);
                     world.Raidboss.Cast(world.Children.OfType<SimEnemy>().First(e => e.IsActive && e.Proxy != null), 0xABCD, "test", target, null, 3, 0);
                     world.SimEvents.Meter.Add(4, 22, false, false, 111, world.Events.Elapsed);
                     world.SimEvents.Meter.BeginPhase("next");
@@ -53,6 +55,8 @@ public sealed class RoomOverlayTests
         Assert.That(feed, Is.Not.Null);
         Assert.That(feed!.Count(s => s.StartsWith("27|") && s.Contains($"|{localId}||||FFAB|")), Is.EqualTo(1), string.Join("\n",feed!));
         Assert.That(feed!.Any(s => s.StartsWith("20|") && s.Contains($"|ABCD|test|{localId}||")), Is.True);
+        Assert.That(feed!.Any(s => s.StartsWith("M4|") && s.EndsWith($"|{localId}|")), Is.True);
+        Assert.That(feed!.Count(s => s.StartsWith("M0|") && s.EndsWith("|01020004|AF|")), Is.EqualTo(1));
     }
 
     [Test]
@@ -78,6 +82,8 @@ public sealed class RoomOverlayTests
         log.ImportRoom(received, pull, _ => 42);
         log.ImportRoom(received, pull, _ => 43);
         Assert.That(log.Read("abc", 1)!.lines.Single(), Does.Contain("|0000002A|"));
+        log.ImportRoom(new(pull, 2, ["M0||not-a-number|03|"]), pull, _ => 44);
+        Assert.That(log.Read("abc", 1)!.lines, Is.Empty);
         log.Clear();
         Assert.That(log.Read("next", 1)!.lines, Is.Empty);
     }

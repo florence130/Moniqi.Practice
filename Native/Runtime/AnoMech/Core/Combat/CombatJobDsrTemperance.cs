@@ -9,10 +9,12 @@ namespace AnoMech.Core.Combat;
 public sealed partial class CombatJobModelBridge
 {
     private readonly HashSet<string> dsrTemperanceApplications = [];
+    private bool Temperance80 => job == "WHM" && UsesLevel80JobRules;
     private bool Temperance100 => job == "WHM" && profile.Level == 100 && transport is OwnedWorldCombatTransport { UsesLevel100Rules: true };
+    private bool HasTemperanceProfile => DsrHealerSupportProfile != null || Temperance80 || Temperance100;
     private void SynchronizeDsrTemperance()
     {
-        if ((DsrHealerSupportProfile == null && !Temperance100) || disposed || Faulted || SourceDeathStateReason != null ||
+        if (!HasTemperanceProfile || disposed || Faulted || SourceDeathStateReason != null ||
             transport is not ICombatDsrTemperanceTransport native) return;
         var resource = snapshot.GetProperty("resources").EnumerateArray().SingleOrDefault(r => r.GetProperty("key").GetString() == "TEMPERANCE");
         if (resource.ValueKind != JsonValueKind.Object || !resource.GetProperty("enabled").GetBoolean() ||
@@ -32,6 +34,7 @@ public sealed partial class CombatJobModelBridge
         var confirmed = new CombatJobConfirmedGrant(origin, CombatDsrTemperanceRules.Action,
             CombatDsrTemperanceRules.ProviderStatus, 1, resource.GetProperty("remaining").GetDouble(),
             grant.GetProperty("revision").GetInt64(), "self", [source], "TEMPERANCE", profile.Level,
+            Temperance80 ? CombatDsrTemperanceRules.Profile80 :
             Temperance100 ? CombatDsrTemperanceRules.Profile100 : CombatDsrTemperanceRules.Profile90);
         native.BeginDsrTemperance(source, confirmed, receipt, party, Current);
     }

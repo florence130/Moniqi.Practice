@@ -7,6 +7,8 @@ public sealed record CombatShieldDefinition(uint ActionId,uint JobId,uint Status
 public static class CombatShieldDefinitions
 {
     public const string DsrShakeProfile="cn-2026.10.06-dsr-war-shake90-v1";
+    internal const string DivineVeil90="cn-2026.10.06-divine-veil90-v1";
+    internal static readonly CombatPercentBarrierRule DivineVeilRule=new(19,3540,"DIVINE_VEIL",1362,90,10,30,true,PartyRadius:30);
     internal static readonly CombatPercentBarrierRule DsrShakeRule=new(21,7388,"SHAKE_IT_OFF",1457,90,15,30,true,PartyRadius:30);
     public const string Evidence="Sources/Combat/REVIEWED-SHAKE-SHIELD.md";
     public static bool TryGet(uint actionId,uint jobId,int level,out CombatShieldDefinition? definition)

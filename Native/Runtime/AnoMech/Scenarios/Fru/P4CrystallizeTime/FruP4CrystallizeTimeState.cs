@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Fru.P4CrystallizeTime;
 
@@ -38,7 +39,8 @@ public sealed class FruP4CrystallizeTimeState
     public IReadOnlyList<PartyRole> Quietus { get; }
     public PartyRole SpiritTakerTarget { get; }
 
-    public FruP4CrystallizeTimeState(Rng rng, PartyRole playerRole, FruP4CrystallizeTimeStateOverrides overrides)
+    public FruP4CrystallizeTimeState(Rng rng, PartyRole playerRole, FruP4CrystallizeTimeStateOverrides overrides,
+        DragonsongTargetPlan? targets = null)
     {
         var deck = rng.Shuffle(CrystallizeDebuff.RedAero, CrystallizeDebuff.RedAero, CrystallizeDebuff.RedIce, CrystallizeDebuff.RedIce,
             CrystallizeDebuff.BlueEruption, CrystallizeDebuff.BlueIce, CrystallizeDebuff.BlueDarkness, CrystallizeDebuff.BlueWater).ToArray();
@@ -48,13 +50,16 @@ public sealed class FruP4CrystallizeTimeState
             var chosen = choices[rng.Next(choices.Length)];
             (deck[(int)playerRole], deck[chosen]) = (deck[chosen], deck[(int)playerRole]);
         }
-        foreach (var role in Enum.GetValues<PartyRole>()) debuffs[role] = deck[(int)role];
+        foreach (var role in Enum.GetValues<PartyRole>())
+            debuffs[role] = targets?.Has("fru.crystal") == true
+                ? Enum.Parse<CrystallizeDebuff>(targets.Choice("fru.crystal", (int)role)) : deck[(int)role];
         SlowNorthwest = rng.NextBool();
         Corner = (CrystallizeCorner)rng.Next(4);
         if (overrides.SlowNorthwest is { } slowNorthwest) SlowNorthwest = slowNorthwest;
         if (overrides.Corner is { } corner) Corner = corner;
         Quietus = rng.Shuffle(Enum.GetValues<PartyRole>()).Take(3).ToList();
-        SpiritTakerTarget = rng.NextRole();
+        if (targets?.Has("fru.quietus") == true) Quietus = targets.Roles("fru.quietus");
+        SpiritTakerTarget = targets.One("fru.spiritCT", rng.NextRole());
     }
 
     public CrystallizeDebuff Debuff(PartyRole role) => debuffs[role];

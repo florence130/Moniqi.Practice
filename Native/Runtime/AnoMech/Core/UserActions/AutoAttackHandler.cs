@@ -40,13 +40,25 @@ internal sealed unsafe class AutoAttackHandler : IUserActionHandler
         swingCount = 0;
     }
 
+    // A numerical job has its own swing clock, but the native toggle can still
+    // start a pull. Never send the legacy swing after handing off the target.
+    internal static void CheckOpening()
+    {
+        if (Plugin.Game is not { } game || game.Opening == null && !game.CountingDown ||
+            !Natives.PlayerInput.IsAutoAttacking || TargetedEnemy(game) is not { } enemy) return;
+        var player = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
+        if (player == null || player->CastInfo.IsCasting || !InReach(player, enemy, ReachOf(PlayerJob.Current))) return;
+        try { game.PullOnAttack((ulong)enemy.GameObjectId); }
+        catch (System.Exception error) { Core.DiagnosticLog.Warn($"[AutoAttack] Attack pull failed: {error.Message}"); }
+    }
+
     public void OnTick(float deltaSeconds)
     {
         if (swingCooldown > 0f) swingCooldown -= deltaSeconds;
         if (swingCooldown > 0f) return;
         // Stun and death only hold the swing; autos stay on.
         if (Plugin.Game is not { } game || game.Player is not { Dead: false, ActionsLocked: false }) return;
-        if (game.PartyCombat != null) return;
+        if (game.PartyCombat != null || game.Opening != null || game.CountingDown) return;
         if (!Natives.PlayerInput.IsAutoAttacking || TargetedEnemy(game) is not { } enemy) return;
 
         var player = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);

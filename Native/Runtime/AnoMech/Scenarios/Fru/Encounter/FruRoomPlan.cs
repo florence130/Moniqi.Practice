@@ -40,7 +40,9 @@ public sealed record FruRoomPlan(EdenPhase Phase, long Generation, float Entered
 internal sealed partial class FruEncounterScenario
 {
     public float? PhaseStartedAt => entered;
-    public bool PreparingJoint => PreparingEntry(EdenPhase.Both);
+    // A successful Memory's End schedules the joint phase before the Oracle disappears.
+    // Tell both controllers in time to fit a stationary Soulsow after the regroup.
+    public bool PreparingJoint => CombatPhase == EdenPhase.Oracle && sequence is FruOracleSequence { JointEntryAt: > 0 };
     public bool RaysPending => ActiveRays != null;
     public uint PendingRayDamage(SimCharacter target) => ActiveRays?.PendingRayDamage(target) ?? 0;
 

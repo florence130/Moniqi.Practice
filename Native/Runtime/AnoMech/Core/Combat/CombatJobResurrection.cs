@@ -115,6 +115,8 @@ public sealed partial class CombatJobModelBridge
   var attributes=hitSettlement?.Timeline?.At(time).Attributes??hitSettlement?.Medicine?.AttributeBaseline;
   if(primaryPercent!=100&&attributes!=null)result=CombatAttributeProfile.WithPrimaryPenalty(attributes,primaryPercent) with{Source=result.Source};
   else if(primaryPercent!=100&&hitSettlement?.Medicine is{} medicine)result=medicine.BaselineWithPrimaryPenalty(primaryPercent) with{Source=result.Source};
+  else if(primaryPercent!=100&&hitSettlement?.RecordedPetOwner is{} owner)
+   result=result with{MainStat=owner.PrimaryAt(primaryPercent)??throw new InvalidOperationException("Recorded owner has no matching party bonus.")};
   return result;
  }
  public int AppliedResurrections{get;private set;}public string? ResurrectionReason{get;private set;}

@@ -23,25 +23,63 @@ public static class CombatDragonsongP1Offense
         Func<CombatJobModelAction, bool>? held = null, bool moving = false, bool movementRequired = false,
         Func<CombatJobModelAction, bool>? futureGcdAdmission = null,
         CombatDragonsong90DragoonPlan? fixedDragoonPlan = null, double pullTime = 0, bool openingRaidBuffReady = false,
-        Action<CombatDragonsong90DragoonPlan.Entry>? plannedChoice = null, bool lateStardiver = false, bool prioritizeThordanDragonActions = false)
+        Action<CombatDragonsong90DragoonPlan.Entry>? plannedChoice = null, bool lateStardiver = false,
+        bool prioritizeThordanDragonActions = false, bool ordinaryEncounter = false)
     {
         if (profile != Profile90 || model.Snapshot.GetProperty("level").GetInt32() != 90)
             throw new InvalidOperationException("P1 offense admission requires its selected level90 contract.");
         if (!CombatDragonsong90ActionPolicy.SourceCanAct(model)) return null;
         var job = model.Snapshot.GetProperty("job").GetString()!;
+        var plannedReturn = model.BossModWindow is { HasMovementPlan: true, RaidBuffsIn: < float.MaxValue };
+        var prepareDragon = ordinaryEncounter && job == "DRG" &&
+            model.BossModWindow is { SecondTargetIn: > 0 and <= 21 and var opens, DowntimeIn: var until } &&
+            until >= opens + 4;
         bool Denied(CombatJobModelAction action) => job == "DRG" && (action.ActionId == 90 || action.Key == "PIERCING_TALON") || held?.Invoke(action) == true ||
+            prepareDragon && action.Key switch
+            {
+                "GEIRSKOGUL" => !plannedReturn || model.BossModWindow!.SecondTargetIn > 14,
+                "NASTROND" or "STARDIVER" => plannedReturn && CombatJobActionPolicy.ResourceRemaining(model, "LIFE_OF_THE_DRAGON") >
+                    model.BossModWindow!.SecondTargetIn + 3,
+                _ => false
+            } ||
+            ordinaryEncounter && job == "WHM" && model.BossModWindow is { } window &&
+            !window.CastFits(action.CastSeconds) ||
             job == "BRD" && action.Key == "APEX_ARROW" && model.Resource("SOUL_VOICE") < 80 || !admitted(action);
         if (UsesOriginalWeavePolicy(job))
         {
             var gcd = job == "DRG"
-                ? DragoonGcd(model, target, metadata, Denied)
+                ? DragoonGcd(model, target, metadata, Denied, ordinaryEncounter: ordinaryEncounter)
                 : job == "WAR" ? CombatWarrior90Rotation.Select(CombatWarrior90Rotation.Profile90,
-                    model, metadata, action => action.Kind == "ability" || Denied(action))
+                    model, metadata, action => action.Kind == "ability" || Denied(action), movementRequired, ordinaryEncounter)
                 : CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
                     model, target, metadata, action => action.Kind == "ability" || Denied(action), movementRequired);
             gcd ??= RangedFallback(job, model, metadata, Denied, moving);
             if (gcd != null) return gcd;
             var remaining = GcdRemaining(model);
+            // A rejected combo at melee range must never loop into Piercing Talon.
+            // Use the ranged weaponskill only while physically outside the hitbox.
+            if (ordinaryEncounter && job == "DRG" && remaining <= 0 &&
+                model.BossModActor(model.SourceActor) is { } dragoon && model.BossModActor(target) is { } foe &&
+                metadata(75) is { } thrust &&
+                Vector3.Distance(dragoon.Position, foe.Position) > thrust.EffectiveRange + dragoon.HitboxRadius + foe.HitboxRadius &&
+                model.Actions(90).FirstOrDefault(a => a.Key == "PIERCING_TALON" && a.Ready &&
+                    held?.Invoke(a) != true && admitted(a)) is { } talon) return talon;
+            // Reapplying an active Dia sacrifices the stronger direct hit.
+            // Finish a short step if the next Glare fits at the stop.
+            if (ordinaryEncounter && job == "WHM" && moving && remaining <= 0 &&
+                model.BossModWindow is { CastWindowAfterArrival: > 0 } stop &&
+                model.Actions(25859).Any(a => a.Key == "GLARE_III" && a.Ready &&
+                    a.CastSeconds <= stop.CastWindowAfterArrival && a.CastSeconds + .55f < stop.DowntimeIn))
+                return null;
+            if (ordinaryEncounter && job == "WHM" && moving && model.Resource("SWIFTCAST") == 0 &&
+                (remaining <= 0 || OriginalAbilityFits(job, "SWIFTCAST", remaining)) &&
+                model.Actions(7561).FirstOrDefault(a => a.Key == "SWIFTCAST" && a.Ready && !Denied(a)) is { } swift)
+                return swift;
+            // A forced run can outlast a whole recast. A lily, a ready Misery
+            // or Swiftcast already had first choice. Dia also deals direct damage.
+            if (ordinaryEncounter && job == "WHM" && moving && remaining <= 0 &&
+                model.Actions(16532).FirstOrDefault(a => a.Key == "DIA" && a.Ready && !Denied(a)) is { } dia)
+                return dia;
             if (job == "DRG" && fixedDragoonPlan != null)
             {
                 var planned = fixedDragoonPlan.Choose(pullTime, target, metadata, admitted, held, futureGcdAdmission,
@@ -52,8 +90,19 @@ public static class CombatDragonsongP1Offense
                     model, target, metadata, a => a.Kind != "ability" || a.Key == "BATTLE_LITANY" || Denied(a) ||
                         !OriginalAbilityFits(job, a.Key, remaining, lateStardiver), movementRequired);
             }
-            if (prioritizeThordanDragonActions && job == "DRG")
+            if ((prioritizeThordanDragonActions || ordinaryEncounter) && job == "DRG")
             {
+                if (ordinaryEncounter && model.BossModWindow is { SecondTargetIn: 0 })
+                {
+                    if (model.Actions(3555).FirstOrDefault(a => a.Key == "GEIRSKOGUL" && a.Ready &&
+                        OriginalAbilityFits(job, a.Key, remaining) && !Denied(a)) is { } line) return line;
+                    if (!movementRequired && model.Actions(16480).FirstOrDefault(a => a.Key == "STARDIVER" && a.Ready &&
+                        OriginalAbilityFits(job, a.Key, remaining, lateStardiver) && !Denied(a)) is { } burst) return burst;
+                    if (plannedReturn && model.Actions(7400).FirstOrDefault(a => a.Key == "NASTROND" && a.Ready &&
+                        OriginalAbilityFits(job, a.Key, remaining) && !Denied(a)) is { } nastrond) return nastrond;
+                    if (plannedReturn && !movementRequired && model.Actions(96).FirstOrDefault(a => a.Key == "DRAGONFIRE_DIVE" && a.Ready &&
+                        OriginalAbilityFits(job, a.Key, remaining) && !Denied(a)) is { } fire) return fire;
+                }
                 // Buff the party and the following jumps while their original slots are open.
                 // Both buffs are instant self actions, so a coming movement does not suppress them.
                 foreach (var buffId in DragoonBurstBuffs)
@@ -72,13 +121,13 @@ public static class CombatDragonsongP1Offense
             if (job == "DRG" && futureGcdAdmission != null &&
                 SelectLifeSurge(model, target, metadata, admitted, held, futureGcdAdmission, remaining) is { } surge) return surge;
             if (job == "WAR") return CombatWarrior90Rotation.Select(CombatWarrior90Rotation.Profile90,
-                model, metadata, action => action.Kind != "ability" || Denied(action), movementRequired);
+                model, metadata, action => action.Kind != "ability" || Denied(action), movementRequired, ordinaryEncounter);
             // A ready but unusable GCD may need an original resource preparation input.
             // Otherwise the complete original lock must fit before the next GCD.
             var weave = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
                 model, target, metadata, action => action.Kind != "ability" || Denied(action) ||
                     remaining > 0 && !OriginalAbilityFits(job, action.Key, remaining, lateStardiver), movementRequired);
-            if (weave != null || job != "PLD" || model.BossModWindow?.Phase is not ("P2" or "P3") ||
+            if (weave != null || job != "PLD" || !ordinaryEncounter && model.BossModWindow?.Phase is not ("P2" or "P3") ||
                 moving || movementRequired || remaining < .85 || model.BossModActor(model.SourceActor) is not { } paladin ||
                 model.BossModActor(target) is not { } boss || metadata(9) is not { } melee ||
                 Vector3.Distance(paladin.Position, boss.Position) > melee.EffectiveRange + paladin.HitboxRadius + boss.HitboxRadius)
@@ -115,7 +164,8 @@ public static class CombatDragonsongP1Offense
     internal static double GcdRemaining(CombatJobModelBridge model) => CombatJobActionPolicy.GcdRemaining(model);
 
     internal static CombatJobModelAction? DragoonGcd(CombatJobModelBridge model, CombatActorToken target,
-        Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> denied, bool requireReady = true)
+        Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> denied, bool requireReady = true,
+        bool ordinaryEncounter = false)
     {
         var actions = model.ActionsForPriority(CombatJobModelBridge.PriorityQuery90, CombatJobActionPolicy.Priority("DRG"));
         CombatJobModelAction? Ready(params string[] keys) => keys.Select(key =>
@@ -134,7 +184,7 @@ public static class CombatDragonsongP1Offense
         {
             var recast = actions.First(a => a.Key == "TRUE_THRUST").RecastSeconds;
             var refresh = RefreshDragoonBranch(model, target, recast, out var powerLeft);
-            if (model.BossModWindow is { Phase: "P2", DowntimeIn: > 0 and var available } &&
+            if (model.BossModWindow is { DowntimeIn: > 0 and var available } window && (ordinaryEncounter || window.Phase == "P2") &&
                 powerLeft >= available && available < recast + .45 + 3 * 3)
                 refresh = false;
             return Ready(refresh ? "DISEMBOWEL" : "VORPAL_THRUST");
@@ -151,7 +201,8 @@ public static class CombatDragonsongP1Offense
             .First(r => r.GetProperty("key").GetString() == "POWER_SURGE");
         powerLeft = power.GetProperty("value").GetDecimal() > 0 && power.GetProperty("remaining").ValueKind == JsonValueKind.Number
             ? power.GetProperty("remaining").GetDouble() : 0;
-        var dotLeft = model.HostileEffectRemaining("CHAOTIC_SPRING_DOT", target);
+        var dotLeft = model.HostileEffectRemaining(model.NumericProfileId == CombatHitSettlement.Level80
+            ? "CHAOS_THRUST_DOT" : "CHAOTIC_SPRING_DOT", target);
         // Decide before entering the branch. Once entered, its real combo wins over a
         // still-active DoT on a newly selected target; restarting would discard the chain.
         return powerLeft <= 5 * recast || dotLeft <= 2 * recast;

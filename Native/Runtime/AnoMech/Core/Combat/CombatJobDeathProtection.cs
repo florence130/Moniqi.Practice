@@ -81,6 +81,6 @@ public sealed partial class CombatJobModelBridge
   var calculated=CombatSourceHealingCalculator.Calculate(result.GetProperty("base").GetInt32(),CurrentNumericProfile());if(!calculated.Supported)throw new InvalidOperationException(calculated.Reason);
   var amount=decimal.Floor(calculated.Baseline*result.GetProperty("normalized").GetDecimal()/result.GetProperty("base").GetDecimal());if(amount is<=0 or>0xFFFFFF)throw new InvalidOperationException("Walking Dead source recovery exceeds the reviewed healing encoding");
   var parent=new CombatResolutionResult(Guid.NewGuid(),"applied","Confirmed source hostile application",GlobalSequence:global,ActionId:potency.GetProperty("actionId").GetUInt32(),SourceEntityId:source.EntityId,TargetEntityId:target.EntityId);
-  pendingDeathRecoveries.Add((parent,(uint)amount));
+  pendingDeathRecoveries.Add((parent,BonusForInput(origin).Healing((uint)amount)));
  }
 }

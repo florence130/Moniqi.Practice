@@ -13,7 +13,8 @@
   const style = document.createElement('style');
   style.textContent = `#timeline-container.moniqi-live #timeline {display:none!important}
     #moniqi-clock{font:600 15px "Microsoft YaHei",sans-serif;color:white;text-shadow:0 1px 2px #000}
-    #moniqi-clock header,#moniqi-clock div{margin:2px 0;padding:3px 7px;background:#152b3dea;border-left:3px solid #53d4d0}
+    #moniqi-clock header,#moniqi-clock div{margin:2px 0;padding:3px 7px;background:#152b3dea;border-left:3px solid #53d4d0;
+      line-height:19px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
     #moniqi-clock .next{border-color:#8290ae}#moniqi-clock span{float:right;font-variant-numeric:tabular-nums}`;
   document.head.append(style);
   function close() {
@@ -29,7 +30,7 @@
     header.textContent = `${clock.phase || '练习'}　${Math.floor(now/60)}:${String(Math.floor(now%60)).padStart(2,'0')}${clock.paused ? '　暂停' : ''}`;
     panel.append(header);
     const seen = new Set();
-    for (const item of clock.items.filter(c => c.until >= now).sort((a,b) => a.from-b.from)) {
+    for (const item of clock.items.filter(c => c && c.until >= now).sort((a,b) => a.from-b.from)) {
       const key = `${item.from}/${item.title}`; if (seen.has(key)) continue; seen.add(key);
       if (seen.size > 6) break;
       const row = document.createElement('div'), time = document.createElement('span');
@@ -103,10 +104,39 @@
   const nameFields = {20:[[2,3],[6,7]],21:[[2,3],[6,7]],22:[[2,3],[6,7]],25:[[2,3],[4,5]],
     26:[[5,6],[7,8]],27:[[2,3]],30:[[5,6],[7,8]],34:[[2,3],[4,5]],35:[[2,3],[4,5]]};
   let currentRun, stopped = false;
+  // Confirm that raidboss itself matched a practice cast. Dispatch alone also
+  // succeeds when the page has no triggers for this zone. Leave real logs alone.
+  const observedZones = [968,1238];
+  const canConfirm = alertsEnabled && Array.isArray(config.Triggers) && Object.isExtensible(config.Triggers);
+  if (canConfirm) for (const zoneId of observedZones) {
+    config.Triggers.push({
+      id:`Moniqi Practice ${zoneId}`,zoneId,
+      triggers:[{
+        id:`Moniqi Practice Cast ${zoneId}`,type:'StartsUsing',netRegex:{capture:false},
+        condition:() => ownEvent && !!session && latest?.zone === zoneId,
+        preRun:() => { const state = cursors.get(session); if (state) ++state.parsed; },
+      }],
+    });
+  }
+  function drawn(node) {
+    if (document.hidden || !(node?.offsetWidth > 0 && node.offsetHeight > 0)) return false;
+    if (node.checkVisibility && !node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})) return false;
+    if (!node.getBoundingClientRect) return true;
+    const r = node.getBoundingClientRect();
+    return Math.min(r.right,window.innerWidth)-Math.max(0,r.left) >= Math.min(140,r.width) &&
+      Math.min(r.bottom,window.innerHeight)-Math.max(0,r.top) >= Math.min(24,r.height);
+  }
   function receipt(id) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return;
     const msg = {id,kind:'raidboss',version:2,timeline:timelineEnabled,alerts:alertsEnabled,
       lines:stopped ? 0 : (cursors.get(currentRun)?.lines ?? 0)};
+    if (drawn(panel)) msg.timelineDrawn = true;
+    const state = cursors.get(session);
+    if (state && canConfirm && observedZones.includes(latest?.zone)) {
+      msg.casts = state.casts;
+      msg.parsed = state.parsed;
+    }
+    if (state && latest && !state.ready) msg.waitingParty = true;
     if (alertsEnabled && muted) msg.muted = true;
     if (typeof (window.dispatchOverlayEvent || window.__OverlayCallback) !== 'function') msg.noDispatch = true;
     Promise.resolve(window.callOverlayHandler({call:'broadcast',source:'Moniqi.Practice.Receipt.v1',msg})).catch(() => {});
@@ -115,7 +145,7 @@
     if (!alertsEnabled || !feed?.session || !Array.isArray(feed.party) || !Array.isArray(feed.lines)) { endAlerts(); return; }
     if (currentRun !== feed.session) {
       currentRun = feed.session;
-      cursors.set(currentRun,{last:0,lines:0});
+      cursors.set(currentRun,{last:0,lines:0,casts:0,parsed:0,ready:false});
       if (cursors.size > 16) cursors.delete(cursors.keys().next().value);
     }
     if (session !== feed.session) {
@@ -124,9 +154,10 @@
       session = feed.session;
     }
     stopped = false; latest = feed;
-    const names = context(feed);
-    if (!names) return;
     const state = cursors.get(session), cursor = state.last;
+    const names = context(feed);
+    state.ready = !!names;
+    if (!names) return;
     if (feed.last <= cursor) return;
     const first = feed.last - feed.lines.length + 1;
     for (let i = Math.max(0,cursor + 1 - first); i < feed.lines.length; ++i) {
@@ -142,6 +173,7 @@
         while (line.length < 55) line.push('');
         line[50] = line[4];
       }
+      if (line[0] === '20') ++state.casts;
       dispatch({type:'LogLine',line,rawLine:line.join('|')});
       ++state.lines;
     }
@@ -155,6 +187,7 @@
     if (!data.msg) return;
     const msg = data.msg;
     if (typeof (window.dispatchOverlayEvent || window.__OverlayCallback) !== 'function') { receipt(msg.probe); return; }
+    // A connection check must not replace the active party or advance a pull.
     if (typeof msg.active !== 'boolean') { receipt(msg.probe); return; }
     const feed = msg.active && msg.raidboss;
     if (feed?.session) {
@@ -183,9 +216,9 @@
       close(); endAlerts();
     }, 4000);
     if (!msg.active) stopped = true;
+    if (timelineEnabled && msg.active && msg.timeline) render(msg.timeline);
+    else close();
     receipt(msg.probe);
-    if (!timelineEnabled || !data.msg.active || !data.msg.timeline) { close(); return; }
-    render(data.msg.timeline);
     if (panel && data.msg.verify && lastVerification !== data.msg.verify) {
       lastVerification = data.msg.verify;
       window.callOverlayHandler({ call: "broadcast", source: "Moniqi.Practice.Receipt.v1",

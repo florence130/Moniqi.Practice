@@ -286,6 +286,9 @@ internal static unsafe class SourceJobGaugeMirror
         var player = Plugin.ObjectTable.LocalPlayer;
         var live = JobGaugeManager.Instance();
         if (localGaugeProfile != null && player?.Level != 100) return false;
+        var synced80 = player?.Level == 80 && PracticeJobOverride.Current?.ConfirmedEquipment80 is { } gear &&
+            gear.Practice.JobId == jobId && gear.Sync.IsLevel80();
+        if (player?.Level == 80 && !synced80) return false;
         if (Plugin.Game.ActiveScenario == null || Plugin.Game.LastRun is not { Ended: false } ||
             player == null || player.EntityId != sourceEntityId || player.ClassJob.RowId != jobId ||
             Plugin.Game.Player?.Proxy?.EntityId != sourceEntityId || live == null ||
@@ -296,7 +299,7 @@ internal static unsafe class SourceJobGaugeMirror
             using (var edit = JobGaugeEdit.Begin())
             {
                 if (edit.Gauge == null) return false;
-                Project(edit.Gauge, jobId, snapshot, localGaugeProfile == null ? PracticeJobOverride.Current?.ConfirmedMnk100 : null,dragoon90Profile,samuraiFollowUps,returnPet,localGaugeProfile);
+                Project(edit.Gauge, jobId, snapshot, localGaugeProfile == null ? PracticeJobOverride.Current?.ConfirmedMnk100 : null,dragoon90Profile,samuraiFollowUps,returnPet,localGaugeProfile,synced80);
                 expected = new ReadOnlySpan<byte>((byte*)edit.Gauge + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength).ToArray();
             }
             if (!expected.AsSpan().SequenceEqual(new ReadOnlySpan<byte>((byte*)live + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength)))
@@ -311,11 +314,11 @@ internal static unsafe class SourceJobGaugeMirror
         { reason = error.Message; return false; }
     }
 
-    internal static void Project(JobGaugeManager* destination, uint jobId, JsonElement snapshot,CombatMnk100Context? mnk100=null,string? dragoon90Profile=null, bool samuraiFollowUps=false, byte? returnPet=null, string? localGaugeProfile=null)
+    internal static void Project(JobGaugeManager* destination, uint jobId, JsonElement snapshot,CombatMnk100Context? mnk100=null,string? dragoon90Profile=null, bool samuraiFollowUps=false, byte? returnPet=null, string? localGaugeProfile=null, bool synced80=false)
     {
         var identity = CombatJobCatalog.Find(jobId) ?? throw new InvalidOperationException("Unsupported source job gauge.");
         int level = snapshot.GetProperty("level").GetInt32();
-        bool levelAllowed = localGaugeProfile != null
+        bool levelAllowed = synced80 ? level == 80 && localGaugeProfile == null && mnk100 == null : localGaugeProfile != null
             ? level == 100 && mnk100 == null && localGaugeProfile == CombatJobActionPolicy.Level100GaugeProfile(identity.Key)
             : mnk100 != null ? CombatMnk100Profile.AllowsOwnedSnapshot(jobId, snapshot, mnk100) : level == 90;
         if (destination == null || snapshot.GetProperty("job").GetString() != identity.Key || !levelAllowed ||
@@ -430,7 +433,7 @@ internal static unsafe class SourceJobGaugeMirror
             case 22:
                 gauge->Dragoon.FirstmindsFocusCount = (byte)Value("FIRSTMINDS_FOCUS",2);
                 gauge->Dragoon.LotdTimer = (short)Math.Min(short.MaxValue,Milliseconds("LIFE_OF_THE_DRAGON"));
-                gauge->Dragoon.LotdState = (byte)(Value("LIFE_OF_THE_DRAGON",1) * (dragoon90Profile == null && localGaugeProfile == null ? 1 : 2));
+                gauge->Dragoon.LotdState = (byte)(Value("LIFE_OF_THE_DRAGON",1) * (synced80 || dragoon90Profile != null || localGaugeProfile != null ? 2 : 1));
                 break;
             case 30:
                 gauge->Ninja.Ninki = (byte)Value("NINKI",100); gauge->Ninja.Kazematoi = (byte)Value("KAZEMATOI",5); break;

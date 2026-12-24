@@ -81,6 +81,7 @@ public sealed class SimWorld : ISimObject, IDisposable
         Teaching = new(this);
         Raidboss = new(this);
         SimEvents.Raidboss = Raidboss;
+        Map.PracticeLog = Raidboss;
         Coordinates = new Coordinates(() => ScenarioOrigin);
         Waymarks = new SimWaymarks(Coordinates);
     }
@@ -116,10 +117,43 @@ public sealed class SimWorld : ISimObject, IDisposable
     }
 
     
+    // The selected entry owns these lives until its ordinary spawn requests adopt them.
+    private readonly Dictionary<uint, SimEnemy> staged = [];
+    internal bool HasStagedEnemy(uint id) => staged.ContainsKey(id);
+    internal void StageEnemy(EnemySpawnConfig config)
+    {
+        var enemy = SpawnEnemy(config with { Engaged = false, Visibility = SpawnVisibility.Visible })
+            ?? throw new InvalidOperationException($"Could not place opening actor {config.BNpcBaseId}.");
+        enemy.PrepareOpening();
+        staged.Add(config.BNpcBaseId, enemy);
+    }
+
+    internal void ClearStagedEnemies()
+    {
+        foreach (var enemy in staged.Values) enemy.Despawn();
+        staged.Clear();
+    }
+
     public SimEnemy? SpawnEnemy(EnemySpawnConfig config)
     {
         if (config.MaxHealth == null && Numbers?.MaxHealth(config.BNpcBaseId) is { } health)
             config = config with { MaxHealth = health, InitialHealth = health };
+        if (staged.TryGetValue(config.BNpcBaseId, out var opening) &&
+            config.PetOwnership == null && opening.SpawnConfig.IsHostile == config.IsHostile &&
+            opening.SpawnConfig.NameId == config.NameId && opening.SpawnConfig.Level == config.Level &&
+            opening.SpawnConfig.ModelCharaId == config.ModelCharaId && opening.SpawnConfig.LayoutId == config.LayoutId)
+        {
+            staged.Remove(config.BNpcBaseId);
+            if (opening.IsActive && !opening.PacketSpawnFailed && !opening.Dead &&
+                opening.SpawnConfig.MaxHealth == config.MaxHealth &&
+                (opening.SpawnConfig.InitialHealth ?? config.MaxHealth) == (config.InitialHealth ?? config.MaxHealth))
+            {
+                opening.HealthFloor = Numbers?.HealthFloor(config.BNpcBaseId) ?? 0;
+                opening.AdoptOpening(config);
+                return opening;
+            }
+            opening.Despawn();
+        }
         var enemy = SimEnemy.Spawn(config, this);
         if (enemy == null) return null;
         enemy.HealthFloor = Numbers?.HealthFloor(config.BNpcBaseId) ?? 0;
@@ -133,6 +167,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     public SimEventObject? SpawnEventObject(EventObjectSpawnConfig config)
     {
         var eo = SimEventObject.Spawn(config, Coordinates, Events);
+        if (eo != null && Raidboss.Enabled) Raidboss.SceneObject(eo);
         if (eo != null) children.Add(eo);
         return eo;
     }
@@ -141,9 +176,11 @@ public sealed class SimWorld : ISimObject, IDisposable
     // many party members stand within `radius` of the EObj (counts past the
     // array length clamp to the last entry). Bound to the current Party so AI
     // and scenario movement drive the visual.
-    public SimTower? SpawnTower(EventObjectSpawnConfig config, ushort[] states, uint stateUnk, float radius)
+    public SimTower? SpawnTower(EventObjectSpawnConfig config, ushort[] states, uint stateUnk, float radius,
+        Func<SimCharacter, bool>? eligible = null)
     {
-        var tower = SimTower.Spawn(config, Coordinates, Events, states, stateUnk, radius, Party);
+        var tower = SimTower.Spawn(config, Coordinates, Events, states, stateUnk, radius, Party, eligible);
+        if (tower != null && Raidboss.Enabled) Raidboss.SceneObject(tower);
         if (tower != null) children.Add(tower);
         return tower;
     }
@@ -199,6 +236,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     // A speech box (InstanceContentTextData row) in the client's BattleTalk window.
     public void Talk(uint textRow, uint nameRow, bool residentName, float duration, byte style)
     {
+        if (!residentName && Raidboss.Enabled) Raidboss.Talk(nameRow, textRow);
         if (!Natives.Director.ShowBattleTalk(textRow, nameRow, residentName, duration, style))
             DiagnosticLog.Warn($"[SimWorld] BattleTalk {textRow} not shown.");
     }
@@ -206,7 +244,11 @@ public sealed class SimWorld : ISimObject, IDisposable
     // An NpcYell row in the speaker's own balloon and the log, opened directly (see
     // IInstanceContentDirector.OpenYellBalloon). False when the speaker has no character to carry it.
     public bool YellBalloon(SimCharacter? speaker, uint npcYellId)
-        => speaker is { IsActive: true } && Natives.Director.OpenYellBalloon(speaker.EntityId, npcYellId);
+    {
+        if (speaker is not { IsActive: true } || !Natives.Director.OpenYellBalloon(speaker.EntityId, npcYellId)) return false;
+        if (speaker is SimEnemy enemy && Raidboss.Enabled) Raidboss.Yell(enemy, npcYellId);
+        return true;
+    }
 
     public void Yell(SimCharacter? speaker, uint npcYellId, uint voiceLineId = 0)
     {
@@ -215,6 +257,7 @@ public sealed class SimWorld : ISimObject, IDisposable
             DiagnosticLog.Info($"[SimWorld.Yell] NpcYell {npcYellId} not queued (speaker {(speaker?.IsActive == true ? "present" : "gone")}).");
             return;
         }
+        if (speaker is SimEnemy enemy && Raidboss.Enabled) Raidboss.Yell(enemy, npcYellId);
         if (voiceLineId != 0) Voice(speaker, voiceLineId);
     }
 
@@ -309,6 +352,7 @@ public sealed class SimWorld : ISimObject, IDisposable
         Raidboss.Clear();
         Teaching.Clear();
         SimEvents.Clear();
+        staged.Clear();
         children.Despawn();
         // Interactive reset leaves the player in a marked arena. Preparing a different
         // phase replaces only the untouched preset, and exiting clears the whole layout.

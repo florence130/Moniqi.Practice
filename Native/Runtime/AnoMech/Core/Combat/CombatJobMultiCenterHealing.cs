@@ -34,7 +34,7 @@ public sealed partial class CombatJobModelBridge
  }
  private void CompleteHealingCenter(MultiCenterDelivery center,uint global,Guid execution)
  {if(center.Center==0){center.Input.ParentGlobal=global;center.Input.ParentExecution=execution;}if(center.Input.Completed.Add(center.Center))AppliedHealingCenters++;MultiCenterHealingReason="Original source-clock dual-center healing; secondary HP/floating uses no guessed helper or ability replay. Numerical scaling and partner timeline remain reference/unverified.";}
- private bool ApplySecondaryHealingCenter(MultiCenterDelivery center,IReadOnlyList<(CombatActorState Actor,uint Amount,Guid Execution,CombatDamageAdmissionQuote? Admission)> targets,uint action)
+ private bool ApplySecondaryHealingCenter(MultiCenterDelivery center,IReadOnlyList<SettlementTarget> targets,uint action)
  {
   if(transport is not ICombatPeriodicTransport ticks)throw new InvalidOperationException("Secondary healing requires the existing HP/floating channel");
   foreach(var item in targets){
@@ -43,7 +43,7 @@ public sealed partial class CombatJobModelBridge
     var delta=transport.ApplyHealing(item.Actor.Token,item.Amount);changed=true;var expected=Math.Min(item.Amount,item.Actor.MaxHealth-item.Actor.Health);var health=item.Actor.Health+expected;
     if(delta!=expected||!transport.TryRead(item.Actor.Token,out var after,out _)||after?.Health!=health)throw new InvalidOperationException("Secondary center native HP confirmation differs from its actual recipient");
     ticks.PresentPeriodicTick(item.Actor.Token,item.Amount,true);
-    var receipt=new CombatResolutionResult(item.Execution,"applied","Source-owned secondary center HP/floating confirmed without a second ability response",item.Amount,delta,item.Actor.Health,health,FormulaRevision:CombatMultiCenterHealingRules.Profile,Calibration:"source-healing-reference-unvalidated",ActionId:action,SourceEntityId:source.EntityId,TargetEntityId:item.Actor.Token.EntityId,ParentExecutionId:center.Input.ParentExecution,ParentGlobalSequence:center.Input.ParentGlobal);
+    var receipt=new CombatResolutionResult(item.Execution,"applied","Source-owned secondary center HP/floating confirmed without a second ability response",item.Amount,delta,item.Actor.Health,health,FormulaRevision:CombatMultiCenterHealingRules.Profile,Calibration:"source-healing-reference-unvalidated",ActionId:action,SourceEntityId:source.EntityId,TargetEntityId:item.Actor.Token.EntityId,CalculationSteps:item.ReferenceSteps,ParentExecutionId:center.Input.ParentExecution,ParentGlobalSequence:center.Input.ParentGlobal);
     ConfirmHealingFeedback(receipt,item.Actor.Token);completed(receipt);
    }catch(Exception error){completed(new(item.Execution,changed?"partial":"failed","Secondary center stopped without replay: "+error.Message,FormulaRevision:CombatMultiCenterHealingRules.Profile,ActionId:action,SourceEntityId:source.EntityId,TargetEntityId:item.Actor.Token.EntityId,ParentExecutionId:center.Input.ParentExecution,ParentGlobalSequence:center.Input.ParentGlobal));throw;}
   }

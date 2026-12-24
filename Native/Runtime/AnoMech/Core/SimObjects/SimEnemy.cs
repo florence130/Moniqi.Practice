@@ -107,6 +107,22 @@ public sealed class SimEnemy : SimNpc
     // HP no damage takes it below (IDutyNumbers.HealthFloor); 0, it dies when emptied.
     public uint HealthFloor { get; set; }
 
+    // A duty may refill the same hostile actor with a different maximum between
+    // targetable windows. Preserve its identity and verify the native write.
+    internal bool BeginNextHealthBar(uint maximum)
+    {
+        if (!IsActive || Dead || Targetable || !SpawnConfig.IsHostile || HealthFloor == 0 ||
+            Health != HealthFloor || maximum <= HealthFloor || Proxy is not { Exists: true } actor)
+            return false;
+        var entity = actor.EntityId;
+        if (!actor.ConfigurePracticeMaxHealth(maximum) || !ReferenceEquals(Proxy, actor) || !actor.Exists ||
+            actor.EntityId != entity || actor.Health != maximum || actor.MaxHealth != maximum)
+            return false;
+        SpawnConfig = SpawnConfig with { MaxHealth = maximum, InitialHealth = maximum };
+        observedUptime = null;
+        return true;
+    }
+
     private CombatTargetUptime? observedUptime;
     internal double? EstimatedTargetableSeconds(DamageEventContext context, double now)
     {
@@ -136,13 +152,19 @@ public sealed class SimEnemy : SimNpc
     private readonly EventScheduler events;
 
     // The server's own ceiling: bosses turn at most ~145° per ~0.3s movement tick.
+    internal float SecondsToFace(Vector3 to) =>
+        MathF.Abs(MathF.IEEERemainder(this.Placement().Face(to).Rotation - Rotation, MathF.Tau)) / BossTurnSpeed;
+
     private const float BossTurnSpeed = MathF.PI * 8f / 3f;
 
     private readonly SimulatedMotion motion;
 
     // SpawnConfig.Targetable is only the spawn-time default.
     private bool desiredTargetable;
+    private bool? pendingTargetable;
+    private bool verifyTargetableOnDraw;
     public bool Targetable => desiredTargetable;
+    internal long TargetabilityRevision { get; private set; }
 
     // Diagnostic: EnableDraw/IsVisible don't say whether each equipment/body model slot
     // finished streaming; logged shortly after spawn and again a few seconds later.
@@ -195,6 +217,30 @@ public sealed class SimEnemy : SimNpc
     public uint BNpcBaseId { get; }
 
     public EnemySpawnConfig SpawnConfig { get; internal set; }
+    internal bool IsOpeningTarget { get; private set; }
+
+    internal void PrepareOpening()
+    {
+        IsOpeningTarget = true;
+        HealthFloor = uint.MaxValue;
+    }
+
+    internal void AdoptOpening(EnemySpawnConfig config)
+    {
+        // Keep the live target selected across the handoff, including an entry that
+        // normally materializes during a continuous phase transition.
+        var previous = SpawnConfig;
+        SpawnConfig = config with { Visibility = previous.Visibility, Targetable = previous.Targetable || config.Targetable };
+        SetEnemyListMode(config.EnemyList);
+        SetTargetable(SpawnConfig.Targetable);
+        if (previous.Placement != config.Placement)
+            WhenSpawned(() => SetPosition(config.Placement));
+        if (config.Engaged && !PacketSpawnPending)
+        {
+            ActorControl.SetWeaponDrawn(true);
+            ActorControl.SetInCombat(true);
+        }
+    }
 
     private EnemyCrowdControl? crowdControl;
     private EnemyCrowdControl Control => crowdControl ??= new(this);
@@ -295,10 +341,21 @@ public sealed class SimEnemy : SimNpc
     protected override void OnPacketSpawned(IBattleCharaProxy chara)
     {
         SyncSmallSummonerPetScale();
-        if (SimEvents?.Raidboss is { Enabled: true } log) log.PositionAndModel(this, SpawnConfig.ModelState);
+        if (SimEvents?.Raidboss is { Enabled: true } log)
+        {
+            log.SceneActor(this, true);
+            log.PositionAndModel(this, SpawnConfig.ModelState);
+        }
         var targetableBefore = chara.TargetableStatus;
-        if (SpawnConfig.Targetable) // enemies spawn untargettable
-            SetTargetable(SpawnConfig.Targetable);
+        // A phase can open or close the target window while the packet is still
+        // in flight. Only the verified actor may receive the last such request.
+        if (pendingTargetable is { } requested)
+        {
+            pendingTargetable = null;
+            base.SetTargetable(requested);
+        }
+        else if (SpawnConfig.Targetable)
+            SetTargetable(true);
         // Retail engages enemies ~0.8s into the pull and adds on arrival; the sim has no pre-pull,
         // so they are engaged from their spawn.
         if (SpawnConfig.Engaged)
@@ -323,19 +380,37 @@ public sealed class SimEnemy : SimNpc
     public override void SetTargetable(bool targetable)
     {
         ObserveTargetable(targetable);
-        base.SetTargetable(targetable);
+        verifyTargetableOnDraw = targetable && SpawnConfig.IsHostile;
+        if (PacketSpawnPending) pendingTargetable = targetable;
+        else if (!PacketSpawnFailed) base.SetTargetable(targetable);
     }
 
     // Replay already sent the control to the native. Keep targeting and uptime
     // on the silent mirror in step without sending a second control.
     internal void ObserveTargetable(bool targetable)
     {
+        verifyTargetableOnDraw = false;
         if (desiredTargetable != targetable)
         {
+            TargetabilityRevision++;
             observedUptime = null;
             if (SimEvents?.Raidboss is { Enabled: true } log) log.Targetable(this, targetable);
         }
         desiredTargetable = targetable;
+    }
+
+    // Packet arrival and model readiness are separate. Read the first visible
+    // model once per local opening. A replay observation or close cancels this
+    // check. Repair only a missing native bit, without a new logical window.
+    private void VerifyTargetableOnDraw()
+    {
+        if (!verifyTargetableOnDraw || PacketSpawnPending || PacketSpawnFailed || Dead || !Targetable ||
+            Proxy is not { Exists: true, IsModelReady: true, IsDrawObjectVisible: true } actor ||
+            actor.EntityId != ExpectedPacketEntityId) return;
+        verifyTargetableOnDraw = false;
+        if ((actor.TargetableStatus & (byte)ObjectTargetableFlags.IsTargetable) != 0) return;
+        base.SetTargetable(true);
+        DiagnosticLog.Info($"[SimEnemy.Targetable] {BNpcBaseId} first visible draw restored targetability, flags=0x{actor.TargetableStatus:X}.");
     }
 
     /// <summary>
@@ -361,6 +436,7 @@ public sealed class SimEnemy : SimNpc
     /// <param name="speed">If <paramref name="target"/> is valid and <paramref name="follow"/> is <see langword="true"/>, this will be the speed that the <see cref="SimEnemy"/> will follow the <paramref name="target"/></param>
     public void SetTarget(SimCharacter? target, bool follow = true, float speed = 6f)
     {
+        if (SimEvents?.Raidboss is { Enabled: true } log) log.Target(this, target);
         if (target == null)
         {
             ActorControl.ClearTarget();
@@ -517,6 +593,7 @@ public sealed class SimEnemy : SimNpc
     public override void Tick(float deltaSeconds)
     {
         base.Tick(deltaSeconds);
+        VerifyTargetableOnDraw();
         SyncSmallSummonerPetScale();
         TickTimelineWatch(deltaSeconds);
         TickPacketSpawnCheckpoints();

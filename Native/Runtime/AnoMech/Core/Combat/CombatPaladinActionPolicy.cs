@@ -8,6 +8,21 @@ internal static class CombatPaladinActionPolicy
 {
     internal const string Level100 = "cn-2026.10.06-pld-rotation100-v1";
 
+    internal static bool WaitForCleave90(string key, double cooldown, CombatBossModWindow? window)
+    {
+        if (window is not { HasMovementPlan: true, SecondTargetIn: > 0 and <= 22 and var opens,
+                DowntimeIn: var uptime } || !double.IsFinite(cooldown) || cooldown <= 0 ||
+            !float.IsFinite(uptime) || uptime == float.MaxValue || uptime <= opens + 2) return false;
+        // Goring Blade and the first spells lead into the two finishing blades.
+        // The instant area abilities can wait until both targets are legal.
+        var combo = key is "FIGHT_OR_FLIGHT" or "REQUIESCAT";
+        if (!combo && key is not ("CIRCLE_OF_SCORN" or "EXPIACION")) return false;
+        var hold = combo ? opens - 10 : opens;
+        var lastStart = uptime - (combo ? 12.5 : key == "CIRCLE_OF_SCORN" ? 15 : 1.3);
+        return hold > 0 && lastStart >= hold &&
+            Math.Floor(lastStart / cooldown) == Math.Floor((lastStart - hold) / cooldown);
+    }
+
     internal static CombatJobModelAction? SelectWeaponskill(CombatJobModelBridge model, uint planned,
         CombatJobModelAction? recorded, Func<uint, bool> inRange)
     {

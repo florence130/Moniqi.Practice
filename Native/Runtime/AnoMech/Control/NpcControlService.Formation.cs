@@ -13,10 +13,54 @@ namespace AnoMech.Control;
 public sealed partial class NpcControlService
 {
     private sealed record Formation(Dictionary<int, byte> Replacements, int Partner);
-    private readonly Dictionary<bool, Formation> formations = [];
+    private readonly Dictionary<string, Formation> formations = new(StringComparer.Ordinal);
     private bool Eden => game.Zone == FruZone.Instance;
-    internal bool SupportsPartySetup => Eden || game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance;
-    internal int ConfiguredDancePartner => SupportsPartySetup && formations.TryGetValue(Eden, out var plan) ? plan.Partner : -1;
+    private bool Omega => game.Zone == Scenarios.Top.TopZone.Instance && game.Mode == Core.Game.SessionMode.Local;
+    private bool Alexander => game.Zone == Scenarios.Tea.TeaZone.Instance && game.Mode == Core.Game.SessionMode.Local;
+    private bool UsesFixedParty => Omega || Alexander;
+    private string FormationDuty => Eden ? "fru" : Omega ? "top" : Alexander ? "tea" :
+        game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance ? "dragonsong" : "";
+    internal bool SupportsPartySetup => FormationDuty.Length != 0;
+    internal int ConfiguredDancePartner => formations.TryGetValue(FormationDuty, out var plan) ? plan.Partner : -1;
+
+    // Equipment preparation asks for the next job before the live player changes.
+    // Use that requested job here, just as the eventual party creation will.
+    private sealed class FixedParty(int requested, uint selectedAs) : IPartyProvider
+    {
+        internal static int SeatFor(uint job, int preference, uint selectedAs)
+        {
+            if (preference < 0) return -1;
+            var seat = (PartyRole)preference;
+            if (LocalPartyProvider.IsPracticeDps(job)) return seat.IsDps() ? preference : -1;
+            // Preserve a deliberate manual choice. Do not carry an incompatible
+            // seat across a job change (e.g. D4 from a caster to a healer).
+            if (job == selectedAs) return preference;
+            var home = PartyPresets.SkipRoleForJob(job);
+            return !seat.IsDps() && seat.IsTank() == home.IsTank() ? preference : -1;
+        }
+
+        public IReadOnlyList<PartySlot?> Roster(uint playerJob)
+        {
+            var seat = SeatFor(playerJob, requested, selectedAs);
+            return new LocalPartyProvider
+            {
+                RoleOverride = seat < 0 ? null : (PartyRole)seat, FixedDpsParty = true
+            }.Roster(playerJob);
+        }
+    }
+
+    private NpcPresetChange ConfigureFixedPreset(int role, byte job)
+    {
+        var seats = PartySetup();
+        var jobs = seats.Select(s => s.job).ToArray();
+        jobs[role] = job;
+        SetPartySetup(new()
+        {
+            dutyId = FormationDuty, playerJob = Natives.BattleCharas.LocalPlayer.ClassJob,
+            role = Array.FindIndex(seats, s => s.player), partyJobs = jobs, dancePartnerSeat = ConfiguredDancePartner
+        });
+        return new($"已更新{(Alexander ? "绝亚" : "绝欧")}队伍配置，下一次准备开场时使用。");
+    }
 
     private FruRecordedParty EdenRoster() => FruRecordedParty.Create(EdenRangedPartner, SelectedSeat);
     internal IPartyProvider CreateEncounterParty() => ConfigureRun(EdenRoster(), eden: true);
@@ -24,9 +68,9 @@ public sealed partial class NpcControlService
     private IPartyProvider ConfigureRun(IPartyProvider source, bool eden, bool previewDsr = false)
     {
         if (!SupportsPartySetup || Eden != eden) return source;
-        if (formations.TryGetValue(eden, out var plan)) return new ChosenParty(source, plan, eden);
-        if (selected.Count != 0 || (!eden && !FixedDpsPractice && !previewDsr)) return source;
-        return new ChosenParty(source, null, eden);
+        if (formations.TryGetValue(FormationDuty, out var plan)) return new ChosenParty(source, plan, FormationDuty);
+        if (!UsesFixedParty && (selected.Count != 0 || (!eden && !FixedDpsPractice && !previewDsr))) return source;
+        return new ChosenParty(source, null, FormationDuty);
     }
 
     // Store replacements in the original job seats so they follow mechanic-seat swaps.
@@ -38,12 +82,13 @@ public sealed partial class NpcControlService
         return position;
     }
 
-    private sealed class ChosenParty(IPartyProvider source, Formation? plan, bool eden) : IPartyProvider
+    private sealed class ChosenParty(IPartyProvider source, Formation? plan, string duty) : IPartyProvider
     {
         public int DancePartnerSeat => plan?.Partner ?? source.DancePartnerSeat;
         public byte? ActionLevelCap => source.ActionLevelCap;
         public IReadOnlyList<PartySlot?> Roster(uint playerJob)
         {
+            var eden = duty == "fru";
             var slots = source.Roster(playerJob);
             var replacements = plan?.Replacements;
             if (replacements == null)
@@ -52,7 +97,7 @@ public sealed partial class NpcControlService
                 {
                     job = bot.Preset.ClassJob, choices = Choices(eden, JobSeat(i, slots), bot.Preset.ClassJob)
                 } : new PracticePartySeat { job = (int)playerJob, player = true, choices = [(int)playerJob] }).ToArray();
-                var recommendation = FormationRecommendation.ForDuty(eden ? "fru" : "dragonsong")!;
+                var recommendation = FormationRecommendation.ForDuty(duty)!;
                 if (!recommendation.TryFill(seats, out var jobs, out _)) return slots;
                 replacements = [];
                 for (int i = 0; i < slots.Count; i++)
@@ -64,7 +109,7 @@ public sealed partial class NpcControlService
         }
     }
 
-    private IPartyProvider BaseParty() => Eden ? EdenRoster() : Wrap(LocalRoster(selectedDsr90: true));
+    private IPartyProvider BaseParty() => Eden ? EdenRoster() : LocalPartySource(selectedDsr90: true);
 
     private static int[] Choices(bool eden, int home, byte baseline)
     {
@@ -97,7 +142,7 @@ public sealed partial class NpcControlService
     {
         var job = Natives.BattleCharas.LocalPlayer.ClassJob;
         var slots = BaseParty().Roster(job);
-        if (!SupportsPartySetup || command.dutyId != (Eden ? "fru" : "dragonsong") || command.playerJob != job ||
+        if (!SupportsPartySetup || command.dutyId != FormationDuty || command.playerJob != job ||
             command.partyJobs is not { Length: 8 } jobs || command.role is < 0 or > 7 || slots[command.role] is not PlayerSlot)
             throw new InvalidOperationException("副本或主控位置已改变，请重新选择配队。");
         var replacements = new Dictionary<int, byte>();
@@ -114,6 +159,6 @@ public sealed partial class NpcControlService
         var partner = command.dancePartnerSeat ?? -1;
         if (partner is < -2 or > 7 || partner >= 0 && slots[partner] is BotSlot && jobs[partner] == 38)
             throw new InvalidOperationException("AI 舞者不能选择自己作为舞伴。");
-        formations[Eden] = new(replacements, partner);
+        formations[FormationDuty] = new(replacements, partner);
     }
 }

@@ -4,6 +4,7 @@ namespace AnoMech.Core.Combat;
 
 internal sealed class CombatPlayerModelClock
 {
+    internal const string Equipped80 = "cn-2026.10.06-native-input-clock80-v1";
     internal const string Actual90 = "cn-2026.10.06-native-input-clock90-v1";
     internal const string ActualMnk100 = "cn-2026.10.06-native-mnk-input-clock100-v1";
     public string Profile { get; }
@@ -16,6 +17,13 @@ internal sealed class CombatPlayerModelClock
     {
         if (!double.IsFinite(now) || now < 0) throw new ArgumentOutOfRangeException(nameof(now));
         Profile = profile; Origin = Current = now;
+    }
+
+    internal static CombatPlayerModelClock ForEquipment(CombatEquipment90 equipment, uint job, int level, double now)
+    {
+        if (equipment.Practice.JobId != job || equipment.Practice.Level != level || equipment.Sync.Equipment().Level != level)
+            throw new InvalidOperationException("Player clock and selected equipment must have the same job and level.");
+        return equipment.Sync.IsLevel80() ? new(Equipped80, now) : Select(job, level, true, false, now)!;
     }
 
     internal static CombatPlayerModelClock? Select(uint job, int level, bool actualDsr, bool actualMnk100, double now)

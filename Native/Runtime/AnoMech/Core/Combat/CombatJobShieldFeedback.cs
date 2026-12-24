@@ -25,11 +25,11 @@ public sealed partial class CombatJobModelBridge
             RegisterSourceShield(plan.Execution,target,shield.Status,shield.Amount,shield.Duration,origin);
         }
     }
-    private void RegisterSourceShield(Guid execution,CombatActorToken target,uint status,uint amount,double duration,string origin)
+    private void RegisterSourceShield(Guid execution,CombatActorToken target,uint status,uint amount,double duration,string origin,string? payloadInstance=null)
     {
             var instance=execution.ToString("N")+":"+target.InstanceId.ToString("N")+":"+status;
             var reply=dispatch(new{op="registerConfirmedShield",id,instance,origin,target=target.InstanceId.ToString("N"),
-                statusId=status,self=target==source,amount,duration});
+                statusId=status,self=target==source,amount,duration,payloadInstance});
             if(!reply.GetProperty("registered").GetBoolean())throw new InvalidOperationException("A confirmed native barrier was not registered with its source model.");
             sourceShields.Add((execution,target,status),new(execution,target,status,instance,amount));
             ReadState(reply.GetProperty("state"));

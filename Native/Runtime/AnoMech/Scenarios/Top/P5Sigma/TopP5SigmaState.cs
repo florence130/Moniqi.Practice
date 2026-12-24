@@ -50,11 +50,14 @@ namespace AnoMech.Scenarios.Top.P5Sigma
         public int SecondMissing;
 
         public TopP5SigmaState(Rng rng, SimParty party, TopP5SigmaStateOverrides overrides)
+            : this(rng, party, overrides, null) { }
+
+        internal TopP5SigmaState(Rng rng, SimParty party, TopP5SigmaStateOverrides overrides, RoleList? earned)
         {
             this.rng = rng;
             var order = RoleList.Random(rng, party);
             Order = overrides.Order is { } pinnedOrder ? new RoleList(party, pinnedOrder) : order;
-            DynamisTargets = new RoleListBuilder
+            DynamisTargets = earned ?? new RoleListBuilder
             {
                 Size = 6,
                 Membership = overrides.ResolveDynamis(party.PlayerRole),

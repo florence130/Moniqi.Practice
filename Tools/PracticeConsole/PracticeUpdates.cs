@@ -94,9 +94,17 @@ namespace Moniqi.Desktop
         internal bool FrameworkMatches(string text)
         {
             var meta = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(text);
-            return meta != null && meta.TryGetValue("AssemblyVersion", out var v) && Equals(v, frameworkVersion) &&
+            if (meta == null) return false;
+            // The official launcher rewrites this single field in PascalCase.
+            bool published = meta.TryGetValue("downloadUrl", out var address);
+            if (meta.TryGetValue("DownloadUrl", out var local))
+            {
+                if (published && !Equals(address, local)) return false;
+                address = local;
+            }
+            return meta.TryGetValue("AssemblyVersion", out var v) && Equals(v, frameworkVersion) &&
                 meta.TryGetValue("SupportedGameVer", out var game) && Equals(game, frameworkGameVersion ?? gameVersion) &&
-                meta.TryGetValue("downloadUrl", out var address) && string.Equals(address as string,
+                string.Equals(address as string,
                     "https://aonyx.ffxiv.wang/File/Get/latest." + frameworkArchive + ".7z", StringComparison.OrdinalIgnoreCase);
         }
         internal void Validate()
@@ -200,7 +208,12 @@ namespace Moniqi.Desktop
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
-        static async Task<ReleaseInfo> RemoteRelease(Uri address, CancellationToken cancellation)
+        // Only metadata queries use this transport. Package downloads always verify the selected digest.
+        internal Func<bool, HttpMessageHandler> MetadataHandler { get; set; }
+        private HttpMessageHandler CreateMetadataHandler(bool redirect = false) =>
+            MetadataHandler?.Invoke(redirect) ?? new HttpClientHandler { AllowAutoRedirect = redirect, UseCookies = false };
+
+        private async Task<ReleaseInfo> RemoteRelease(Uri address, CancellationToken cancellation)
         {
             var candidates = CandidateDownloadUrls(address.AbsoluteUri);
             Exception lastError = null;
@@ -210,12 +223,10 @@ namespace Moniqi.Desktop
                 var candidate = new Uri(candidates[index]);
                 try
                 {
-                    using (var handler = new HttpClientHandler { AllowAutoRedirect = index > 0 })
-                    using (var http = new HttpClient(handler) { MaxResponseContentBufferSize = 131072, Timeout = TimeSpan.FromSeconds(10) })
+                    using (var http = new HttpClient(CreateMetadataHandler(index > 0)) { MaxResponseContentBufferSize = 131072, Timeout = TimeSpan.FromSeconds(10) })
                     using (var response = await http.GetAsync(candidate, cancellation).ConfigureAwait(false))
                     {
                         if (index == 0 && response.StatusCode == HttpStatusCode.NotFound) return null;
-                        if (response.StatusCode == HttpStatusCode.NotFound && index + 1 == candidates.Count) return null;
                         response.EnsureSuccessStatusCode();
                         if (response.RequestMessage?.RequestUri != null && response.RequestMessage.RequestUri.Scheme != Uri.UriSchemeHttps)
                             throw new IOException("更新清单重定向未使用 HTTPS。");
@@ -223,7 +234,7 @@ namespace Moniqi.Desktop
                     }
                 }
                 catch (Exception ex) when (!cancellation.IsCancellationRequested && index + 1 < candidates.Count &&
-                    (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException))
+                    (ex is HttpRequestException || ex is OperationCanceledException))
                 {
                     lastError = ex;
                 }
@@ -231,9 +242,28 @@ namespace Moniqi.Desktop
             if (lastError != null) throw lastError;
             return null;
         }
-        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
-            string updateSource, bool forPracticeLogin = false, CancellationToken cancellation = default)
+        private bool bundleOnly, distributionOffline;
+        internal string UpdateNotice => (bundleOnly ? "帮手更新源暂时不可用。" : "") +
+            (distributionOffline ? "暂时无法核对" + (IsSoil ? "橙月" : "蓝月") + "官方版本。" : "");
+        internal string CurrentStatus => UpdateNotice.Length == 0 ? UpdateInspection.CurrentMessage :
+            (bundleOnly ? "已安装的插件与随包版本一致。" : "帮手插件已是最新版本。") + UpdateNotice;
+
+        private bool CanUseBundle(string version, string imageHash, ReleaseInfo installed)
         {
+            if (!AcceptsPracticeLogin(release, version, imageHash)) return false;
+            if (installed != null && !installed.IsLegacy &&
+                (installed.revision > release.revision || UpdateInspection.Number(installed.version) > UpdateInspection.Number(release.version) ||
+                installed.revision == release.revision && !string.Equals(installed.pluginHash, release.pluginHash, StringComparison.OrdinalIgnoreCase)))
+                return false;
+            return Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash) ||
+                PracticePluginReady(release, installed);
+        }
+
+        private async Task<(ReleaseInfo selected, string packageDir, string packageUrl)> ResolveRelease(string version, string imageHash,
+            string updateSource, bool forPracticeLogin = false, CancellationToken cancellation = default, bool allowBundle = true)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            bundleOnly = false;
             bool MatchesClient(ReleaseInfo candidate) => candidate != null && !candidate.IsLegacy && candidate.IsSoilPackage == IsSoil &&
                 (forPracticeLogin ? AcceptsPracticeLogin(candidate, version, imageHash) : candidate.AcceptsGame(version, imageHash));
 
@@ -258,8 +288,25 @@ namespace Moniqi.Desktop
                 if (feed.Query.Length != 0) throw new InvalidDataException("更新源应填写发布目录地址。");
                 // Pre-1.0.3 readers cannot enforce a predecessor. Keep future official
                 // descriptors out of their unversioned path. Custom sources retain their layout.
-                var relativeFeed = GitHubReleaseNews.IsOfficial(source, release) ? "desktop/" : "";
-                offered = await RemoteRelease(new Uri(feed, relativeFeed + version + ".json"), cancellation).ConfigureAwait(false);
+                var official = GitHubReleaseNews.IsOfficial(source, release);
+                var relativeFeed = official ? "desktop/" : "";
+                var canUseBundle = official && allowBundle && CanUseBundle(version, imageHash, installed);
+                using (var lookup = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
+                {
+                    // Do not spend four sequential network timeouts on a usable full Windows package.
+                    if (canUseBundle) lookup.CancelAfter(TimeSpan.FromSeconds(8));
+                    try
+                    {
+                        offered = await RemoteRelease(new Uri(feed, relativeFeed + version + ".json"), lookup.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (canUseBundle && !cancellation.IsCancellationRequested &&
+                        (ex is HttpRequestException || ex is OperationCanceledException))
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        bundleOnly = true;
+                        return (release, bundle, null);
+                    }
+                }
             }
             if (offered != null)
             {
@@ -335,11 +382,12 @@ namespace Moniqi.Desktop
         {
             if (selected == null || selected.IsLegacy || selected.IsSoilPackage != IsSoil || Directory.Exists(LegacyPluginRoot)) return false;
             var plugin = Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version);
-            var verifier = new EnvironmentInstaller(profile, cache, bundle, selected, channel);
-            return verifier.PracticeFilesReady(plugin, selected) && !verifier.OlderSoilPlugins().Any() &&
-                (IsSoil ? SupportsSoil(selected) && FindSoilLauncher(profile, out _) && soilTarget != null && soilTarget.Ready(soilTarget.DirectoryFor(profile)) :
-                    LauncherReady(LauncherPath) && FrameworkReady(FrameworkFolder(profile, selected), selected)) &&
-                DotNetDesktopRuntimeReady(RuntimeProfile, selected);
+            var verifier = ForSelection(selected);
+            return verifier.PracticeFilesReady(plugin, selected) && !verifier.OlderSoilPlugins().Any() && FindLauncher() != null &&
+                (IsSoil ? SupportsSoil(selected) && soilTarget != null && soilTarget.Ready(soilTarget.DirectoryFor(profile)) &&
+                    soilTarget.VerifiedForPractice(soilTarget.DirectoryFor(profile)) :
+                    BlueReady(selected)) &&
+                SelectedRuntimeReady(selected);
         }
 
         private bool AcceptsPracticeLogin(ReleaseInfo selected, string version, string imageHash) =>
@@ -350,6 +398,7 @@ namespace Moniqi.Desktop
         internal async Task<System.Diagnostics.ProcessStartInfo> PreparePracticeLogin(string configuredGame, string updateSource,
             string zipOverride, IProgress<string> progress)
         {
+            bundleOnly = distributionOffline = false;
             var game = PracticeGamePath(configuredGame);
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
@@ -359,8 +408,11 @@ namespace Moniqi.Desktop
             {
                 if (!AcceptsPracticeLogin(release, version, imageHash))
                     throw new InvalidDataException("此帮手尚未适配当前游戏与橙月组合。请检查更新或下载新版完整包。");
-                soilTarget = await CheckSoilDistribution(progress).ConfigureAwait(false);
+                soilTarget = await ResolveSoilDistribution(progress).ConfigureAwait(false);
+                officialLauncher = soilTarget.Launcher;
             }
+            else await CheckBlueDistribution(release, progress, default).ConfigureAwait(false);
+            RejectLauncherRollback();
             // A compatible installation can still predate the console's bundled plugin.
             bool compareBundle = string.IsNullOrWhiteSpace(updateSource) &&
                 string.IsNullOrWhiteSpace(zipOverride) && release.gameVersion == version &&
@@ -371,14 +423,19 @@ namespace Moniqi.Desktop
 
             // A ready profile takes precedence unless this desktop shipped a newer build.
             // First use and repair can both use the adjacent verified archive without a feed request.
-            if (AcceptsPracticeLogin(installed, version, imageHash) && (!compareBundle || installed.revision >= release.revision ||
-                !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash)) &&
+            if (AcceptsPracticeLogin(installed, version, imageHash) && (!compareBundle || installed.revision >= release.revision) &&
                 PracticeLoginFilesReady(installed, soilTarget))
+            {
+                RememberVerifiedLauncher();
                 return IsSoil ? SoilStartInfo(profile, installed, game) : LoginStartInfo(profile, installed, game);
+            }
 
             (ReleaseInfo selected, string packageDir, string packageUrl) offer;
-            if (compareBundle && (installed == null || installed.IsLegacy || release.revision >= installed.revision) &&
-                Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash))
+            if (AcceptsPracticeLogin(installed, version, imageHash) && string.IsNullOrWhiteSpace(updateSource) &&
+                installed.revision >= release.revision && PracticePluginReady(installed, installed))
+                offer = (installed, bundle, null);
+            else if (compareBundle && (installed == null || installed.IsLegacy || release.revision >= installed.revision) &&
+                (PracticePluginReady(release, installed) || Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash)))
             {
                 progress.Report("正在更新随帮手提供的练习组件…");
                 offer = (release, bundle, null);
@@ -388,13 +445,12 @@ namespace Moniqi.Desktop
                 progress.Report("正在查找游戏 " + version + " 的练习适配包…");
                 try
                 {
-                    offer = await ResolveRelease(version, imageHash, updateSource, forPracticeLogin: true).ConfigureAwait(false);
+                    offer = await ResolveRelease(version, imageHash, updateSource, forPracticeLogin: true,
+                        allowBundle: string.IsNullOrWhiteSpace(zipOverride)).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
                 {
-                    if (!AcceptsPracticeLogin(release, version, imageHash) || !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash))
-                        throw new IOException("暂时无法连接练习更新服务。请稍后重试，或用常用启动器登录正式游戏。", ex);
-                    offer = (release, bundle, null);
+                    throw new IOException("暂时无法连接练习更新服务。请稍后重试，或用常用启动器登录正式游戏。", ex);
                 }
             }
             var (selected, packageDir, packageUrl) = offer;
@@ -404,8 +460,9 @@ namespace Moniqi.Desktop
             UpdateInspection.RequireSupportedUpdate(selected);
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle, selected.ArchiveName), selected.pluginHash))
                 packageDir = bundle;
-            var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
-            await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soilTarget).ConfigureAwait(false);
+            var installer = ForSelection(selected);
+            await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soilTarget, packageDir).ConfigureAwait(false);
+            blueFolder = installer.blueFolder;
 
             game = PracticeGamePath(configuredGame);
             if (!AcceptsPracticeLogin(selected, ReadGameVersion(game), Hash(game)))
@@ -418,17 +475,37 @@ namespace Moniqi.Desktop
         }
 
 
+        private EnvironmentInstaller ForSelection(ReleaseInfo selected) =>
+            new EnvironmentInstaller(profile, cache, bundle, selected, channel)
+                { officialLauncher = this.officialLauncher, blueTarget = this.blueTarget, PreviousLauncher = this.PreviousLauncher };
+
+        private bool PracticePluginReady(ReleaseInfo selected, ReleaseInfo installed)
+        {
+            var verifier = ForSelection(selected);
+            return !Directory.Exists(LegacyPluginRoot) && !verifier.OlderSoilPlugins().Any() &&
+                verifier.PracticeFilesReady(Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version), installed);
+        }
+
+        private bool NeedsDesktop(ReleaseInfo selected) => IsLiveConsoleBundle &&
+            (UpdateInspection.Number(selected.version) > UpdateInspection.Number(release.version) ||
+             selected.version == release.version && selected.revision > release.revision) &&
+            ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
+
+        internal bool AlreadyCurrent { get; private set; }
+
         internal async Task<string> CheckAvailable(string game, string updateSource, bool looks)
             => (await InspectUpdates(game, updateSource, true).ConfigureAwait(false)).Status;
 
         // Alerts and the full environment check must use the same game and release selection.
         // Periodic checks do not need to re-hash the entire framework or inspect the launcher.
         internal async Task<UpdateInspection> InspectUpdates(string game, string updateSource, bool inspectEnvironment,
-            CancellationToken cancellation = default)
+            CancellationToken cancellation = default, string zipOverride = null)
         {
+            distributionOffline = false;
             var version = ReadGameVersion(game);
             var imageHash = Hash(game);
-            var offer = await ResolveRelease(version, imageHash, updateSource, cancellation: cancellation).ConfigureAwait(false);
+            var offer = await ResolveRelease(version, imageHash, updateSource, cancellation: cancellation,
+                allowBundle: string.IsNullOrWhiteSpace(zipOverride)).ConfigureAwait(false);
             cancellation.ThrowIfCancellationRequested();
             var selected = offer.selected;
             if (selected == null) return new UpdateInspection("当前更新源没有适配游戏 " + version + " 的练习包。");
@@ -441,11 +518,17 @@ namespace Moniqi.Desktop
             var installed = InstalledRelease();
             bool needsPlugin = Directory.Exists(LegacyPluginRoot) || !verifier.PracticeFilesReady(plugin, installed) ||
                 verifier.OlderSoilPlugins().Any();
-            bool needsConsole = IsLiveConsoleBundle && ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected);
+            bool needsConsole = NeedsDesktop(selected);
             if (needsPlugin)
-                updates.Add("塔塔露帮手插件 " + selected.version);
-            else if (inspectEnvironment && !DalamudRepository.Configure(profile, selected, false))
-                updates.Add("卫月的塔塔露帮手插件仓库");
+                updates.Add("塔塔露帮手插件 " + UpdateInspection.Display(selected.version));
+            else
+            {
+                // A launcher can leave intact files behind without the selected channel's
+                // receipt. Repair the record without advertising or reinstalling the DLL.
+                if (installed == null) updates.Add((IsSoil ? "橙月" : "蓝月") + "插件安装记录");
+                if (inspectEnvironment && !DalamudRepository.Configure(profile, selected, false))
+                    updates.Add("卫月的塔塔露帮手插件仓库");
+            }
             if (inspectEnvironment)
             {
                 if (IsSoil)
@@ -456,19 +539,23 @@ namespace Moniqi.Desktop
                     else
                     {
                         SoilTarget target;
-                        try { target = await CheckSoilDistribution(null, cancellation).ConfigureAwait(false); }
+                        try { target = await ResolveSoilDistribution(null, cancellation).ConfigureAwait(false); }
                         catch (InvalidDataException ex) { return new UpdateInspection(ex.Message); }
+                        catch (SoilOfflineException ex) { return new UpdateInspection(ex.Message); }
+                        officialLauncher = target.Launcher;
                         if (!target.Ready(target.DirectoryFor(profile))) updates.Add("橙月卫月 " + target.Release);
+                        else if (!target.VerifiedForPractice(target.DirectoryFor(profile))) updates.Add("橙月卫月兼容性核对");
                     }
-                    if (!FindSoilLauncher(profile, out _)) updates.Add("橙月启动器");
+                    if (FindLauncher() == null) updates.Add("橙月启动器");
                     if (!ConfigureSoil(profile, game, false)) updates.Add("橙月登录配置");
                 }
                 else
                 {
-                    if (!FrameworkReady(FrameworkFolder(profile, selected), selected)) updates.Add("卫月 " + selected.frameworkVersion);
-                    if (!LauncherReady(LauncherPath)) updates.Add("练习启动器");
+                    await CheckBlueDistribution(selected, null, cancellation).ConfigureAwait(false);
+                    if (!BlueReady(selected)) updates.Add("蓝月卫月 " + (blueTarget?.AssemblyVersion ?? selected.frameworkVersion));
+                    if (FindLauncher() == null) updates.Add("蓝月启动器");
                 }
-                if (IsLiveConsoleBundle && !DotNetDesktopRuntimeReady(RuntimeProfile, selected)) updates.Add("x64 .NET 10 运行时");
+                if (IsLiveConsoleBundle && !SelectedRuntimeReady(selected)) updates.Add("x64 .NET 10 运行时");
             }
             if (needsConsole) updates.Add("塔塔露帮手控制台");
             // Publishing can also activate a framework that is already present on disk.
@@ -476,9 +563,16 @@ namespace Moniqi.Desktop
                 (IsSoil ? installed.soilRelease != selected.soilRelease :
                     installed.frameworkVersion != selected.frameworkVersion || !string.Equals(installed.frameworkDll, selected.frameworkDll, StringComparison.OrdinalIgnoreCase))))
                 updates.Add("练习启动配置");
-            var status = (updates.Count == 0 ? "游戏 " + version + " 的练习组件与发布清单一致。"
-                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查更新」安装。") + selected.PracticeAvailability;
-            return UpdateInspection.Compare(status, release, installed, selected, needsPlugin, needsConsole, updates.Count != 0);
+            if (selected.PracticeAvailability.Length > 0 && updates.Count == 0)
+                return new UpdateInspection(selected.PracticeAvailability.Trim());
+            cancellation.ThrowIfCancellationRequested();
+            var status = (updates.Count == 0 ? CurrentStatus
+                : "可安装或更新：" + string.Join("、", updates) + "。点击「一键检查更新」安装。" + UpdateNotice) + selected.PracticeAvailability;
+            var result = UpdateInspection.Compare(status, release, installed, selected, needsPlugin, needsConsole, updates.Count != 0);
+            result.Notice = UpdateNotice;
+            result.BundledPlugin = result.Plugin && !result.Console && ReferenceEquals(selected, release) &&
+                Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash);
+            return result;
         }
 
         // A desktop that cannot validate the new host replaces the Windows bundle first.
@@ -497,7 +591,7 @@ namespace Moniqi.Desktop
             if (before == null || before.IsLegacy || !UpdateInspection.SupportsUpdateFrom(before.version, selected) ||
                 before.revision >= release.revision || !Matches(CurrentConsoleExecutablePath(), selected.consoleHash) ||
                 !Matches(Path.Combine(bundle, release.ArchiveName), release.pluginHash) ||
-                !Matches(Path.Combine(cache, selected.consoleZipHash + ".package"), selected.consoleZipHash))
+                !HasConsoleDownload(before, selected))
                 return false;
             cancellation.ThrowIfCancellationRequested();
             await Install(game, null, false, progress).ConfigureAwait(false);
@@ -508,8 +602,13 @@ namespace Moniqi.Desktop
             ReleaseInfo expected = null)
         {
             var version = ReadGameVersion(game);
+            AlreadyCurrent = false;
+            distributionOffline = false;
             progress.Report("正在检查游戏 " + version + " 对应的练习版本…");
-            var (selected, packageDir, packageUrl) = await ResolveRelease(version, Hash(game), updateSource).ConfigureAwait(false);
+            var imageHash = Hash(game);
+            var (selected, packageDir, packageUrl) = await ResolveRelease(version, imageHash, updateSource,
+                allowBundle: string.IsNullOrWhiteSpace(zipOverride)).ConfigureAwait(false);
+            if (bundleOnly) progress.Report(UpdateNotice);
             UpdateInspection.RequireSupportedUpdate(selected);
             if (expected != null && !UpdateInspection.SameOffer(expected, selected))
                 throw new InvalidDataException("可用版本已变化，请在消息中心重新检查后再更新。");
@@ -518,10 +617,33 @@ namespace Moniqi.Desktop
                 return false;
             }
             if (!Directory.Exists(packageDir) && Matches(Path.Combine(bundle,selected.ArchiveName), selected.pluginHash)) packageDir = bundle;
-            if (!IsLiveConsoleBundle || !ConsoleUpdateAvailable(CurrentConsoleExecutablePath(), selected))
+            if (!NeedsDesktop(selected))
             {
-                var installer = new EnvironmentInstaller(profile, cache, packageDir, selected, channel);
-                await installer.Install(game, packageUrl ?? zipOverride, looks, progress).ConfigureAwait(false);
+                var installed = InstalledRelease();
+                var samePlugin = (installed == null || installed.revision == selected.revision && installed.version == selected.version &&
+                    string.Equals(installed.pluginHash, selected.pluginHash, StringComparison.OrdinalIgnoreCase)) &&
+                    PracticePluginReady(selected, installed);
+                SoilTarget soil = null;
+                if (IsSoil)
+                {
+                    soil = await ResolveSoilDistribution(progress).ConfigureAwait(false);
+                    officialLauncher = soil.Launcher;
+                }
+                else await CheckBlueDistribution(selected, progress, default).ConfigureAwait(false);
+                RejectLauncherRollback();
+                if (samePlugin && installed != null && selected.AcceptsGame(version, imageHash) && selected.PracticeAvailability.Length == 0 &&
+                    PracticeLoginFilesReady(selected, soil) && DalamudRepository.Configure(profile, selected, false) &&
+                    (!IsSoil || ConfigureSoil(profile, game, false)))
+                {
+                    if (!IsSoil) EnsureLauncherConfig(profile, game);
+                    RememberVerifiedLauncher();
+                    AlreadyCurrent = true;
+                    progress.Report(CurrentStatus);
+                    return true;
+                }
+                var installer = ForSelection(selected);
+                await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soil, packageDir).ConfigureAwait(false);
+                AlreadyCurrent = samePlugin && installed == null && selected.PracticeAvailability.Length == 0;
                 return true;
             }
 
@@ -543,8 +665,13 @@ namespace Moniqi.Desktop
                         return;
                     }
                 }
-                var installer = new EnvironmentInstaller(profile, cache, bundle, selected, channel);
-                await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, target, staged).ConfigureAwait(false);
+                if (!IsSoil) await CheckBlueDistribution(selected, progress, default).ConfigureAwait(false);
+                var installer = ForSelection(selected);
+                try { await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, target, staged).ConfigureAwait(false); }
+                catch (FrameworkPendingException)
+                {
+                    progress.Report("官方组件已更新，将在控制台重启后继续核对插件。");
+                }
             }
             var feedRoot = string.IsNullOrWhiteSpace(updateSource)
                 ? Path.GetFullPath(Path.Combine(bundle, "..", "practice-updates"))

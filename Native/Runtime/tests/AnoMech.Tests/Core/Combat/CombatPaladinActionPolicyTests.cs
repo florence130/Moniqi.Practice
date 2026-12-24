@@ -4,6 +4,21 @@ namespace AnoMech.Tests;
 
 public sealed partial class CombatJobModelBridgeTests
 {
+    [TestCase("FIGHT_OR_FLIGHT", 60, 20, 85, true)]
+    [TestCase("REQUIESCAT", 60, 20, 75, false)]
+    [TestCase("REQUIESCAT", 60, 9, 80, false)]
+    [TestCase("EXPIACION", 30, 19, 85, true)]
+    [TestCase("CIRCLE_OF_SCORN", 30, 19, 85, false)]
+    [TestCase("CIRCLE_OF_SCORN", 30, 19, 95, true)]
+    [TestCase("CIRCLE_OF_SCORN", 30, 0, 65, false)]
+    [TestCase("INTERVENE", 30, 6, 80, false)]
+    public void PaladinCleavePreservesEachAvailableUse(string key, double cooldown, float opens, float uptime, bool hold)
+    {
+        var window = new CombatBossModWindow(HasMovementPlan: true, SecondTargetIn: opens, DowntimeIn: uptime);
+        Assert.That(CombatPaladinActionPolicy.WaitForCleave90(key, cooldown, window), Is.EqualTo(hold));
+        Assert.That(CombatPaladinActionPolicy.WaitForCleave90(key, cooldown, window with { SecondTargetIn = null }), Is.False);
+    }
+
     [Test]
     public void PaladinCompletesItsEarnedBladesAcrossUnrelatedRecordedSlots()
     {

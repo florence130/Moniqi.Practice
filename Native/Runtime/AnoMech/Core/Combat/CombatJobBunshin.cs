@@ -91,7 +91,7 @@ public sealed partial class CombatJobModelBridge
         return inputs;
     }
 
-    private List<BunshinImpact> BunshinImpacts(BunshinApplication plan, CombatActorState owner, JsonElement potency, CombatHitInput[] inputs)
+    private List<BunshinImpact> BunshinImpacts(BunshinApplication plan, CombatActorState owner, JsonElement potency, CombatHitInput[] inputs, CombatAiBonus bonus)
     {
         var action = metadata(plan.Rule.PetAction);
         var parent = metadata(plan.Rule.ParentAction);
@@ -132,7 +132,7 @@ public sealed partial class CombatJobModelBridge
                         input, rolls, MedicineAt(input), primaryPercent)
                     : CombatBunshinSettlement.RecordedDamage(BunshinProfileId!, numeric, hitSettlement.Weapon100,
                         input, rolls, MedicineAt(input), primaryPercent);
-                hit = admission.Decision.Adjust(hit);
+                hit = bonus.Apply(admission.Decision.Adjust(hit));
             }
             // The owner emits the shadow hit. A second combo marker would replace the player's weaponskill.
             var effects = hit == null ? CombatBlockedDamage.Effects(admission, marker: false).ToArray() : new[] {
@@ -198,7 +198,7 @@ public sealed partial class CombatJobModelBridge
                 actor is not { Alive: true } || actor.LocalPlayer != localPlayer)
                 throw new InvalidOperationException("Bunshin source ownership is unavailable.");
             var inputs = BunshinInputs(potency, tag, plan);
-            var impacts = BunshinImpacts(plan, actor, potency, inputs);
+            var impacts = BunshinImpacts(plan, actor, potency, inputs, BonusForInput(origin));
             if (impacts.Count == 0) return false;
             var entries = impacts.Select(i => i.Entry).ToArray();
             // A single owner emission carries independently rolled, ordered shadow effects.

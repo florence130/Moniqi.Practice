@@ -16,6 +16,8 @@ public sealed record DsrNpcCastPlan(float CastSeconds, float RecastSeconds, uint
     NpcOrdinaryPlan? NumericPlan = null, bool SourceOwnedMana = false, bool SourceOwnedCadence = false, bool SourceOwnedAbility = false, bool SourceOwnedP1DragoonPlan = false, bool SourceOwnedDsrTiming90 = false)
 {
     public SimCharacter? PreparedTarget { get; init; }
+    internal CombatJobSync EncounterSync { get; init; }
+    internal bool SourceOwnedInstantWeaponskill { get; init; }
 }
 public sealed record DsrNpcSupportPlan(SimCharacter Target, DsrNpcCastPlan Cast);
 public enum DsrNpcActionKind { Explicit, UniversalMitigation }

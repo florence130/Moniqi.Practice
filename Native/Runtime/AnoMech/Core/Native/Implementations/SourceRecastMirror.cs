@@ -35,7 +35,9 @@ internal sealed unsafe class SourceRecastMirror
             selectedProfile == CombatJobActionPolicy.Level100GaugeProfile(jobIdentity.Key);
         var party100=mnk100==null&&(selected100 || Plugin.Game?.PartyCombat is{OwnsPlayerJobState:true} || peer100)&&
             Plugin.Game?.Player?.EntityId==sourceEntityId&&player?.Level==100;
-        var level=(mnk100!=null||party100)?100:90;
+        var synced80 = profile is { Level: 80 } && PracticeJobOverride.Current?.ConfirmedEquipment80 is { } gear &&
+            gear.Practice.JobId == jobId && gear.Sync.IsLevel80();
+        var level=(mnk100!=null||party100)?100:synced80?80:90;
         if(Plugin.Game?.ActiveScenario==null||Plugin.Game.LastRun is not{Ended:false}||
             (mnk100!=null?jobId!=20||mnk100.Stats.EntityId!=sourceEntityId:!party100&&(profile==null||profile.JobId!=jobId))||
             player==null||player.EntityId!=sourceEntityId||player.ClassJob.RowId!=jobId||player.Level!=level||
@@ -63,7 +65,7 @@ internal sealed unsafe class SourceRecastMirror
                         row.AdditionalCooldownGroup==0?-1:manager->GetAdditionalRecastGroup(ActionType.Action,action),
                         atLevel,Math.Max(1,(int)ActionManager.GetMaxCharges(action,100)));
                 }
-                (bindings,bindingWarnings)=Bind(actions(),Resolve,mnk100,party100);
+                (bindings,bindingWarnings)=Bind(actions(),Resolve,mnk100,party100,synced80);
             }
             var before=new RecastDetail[80];
             for(var i=0;i<before.Length;i++)
@@ -72,7 +74,7 @@ internal sealed unsafe class SourceRecastMirror
                 if(pointer==null)throw new InvalidOperationException("A native recast group address is unavailable.");
                 before[i]=*pointer;
             }
-            var projection=Project(jobId,snapshot,bindings,before,bindingWarnings,mnk100,party100);
+            var projection=Project(jobId,snapshot,bindings,before,bindingWarnings,mnk100,party100,synced80);
             RecastDetail Read(int group)
             {
                 var pointer=manager->GetRecastGroupDetail(group);
@@ -107,10 +109,11 @@ internal sealed unsafe class SourceRecastMirror
         }
         catch(Exception error){disabled="Native recast mirror disabled for this source model: "+error.Message;reason=disabled;return false;}
     }
-    internal static (SourceRecastBinding[] Bindings,string[] Unsupported) Bind(IReadOnlyList<CombatJobModelAction> actions,Func<uint,NativeRecastGroups?> resolve,CombatMnk100Context? mnk100=null,bool party100=false)
+    internal static (SourceRecastBinding[] Bindings,string[] Unsupported) Bind(IReadOnlyList<CombatJobModelAction> actions,Func<uint,NativeRecastGroups?> resolve,CombatMnk100Context? mnk100=null,bool party100=false,bool synced80=false)
     {
         if(mnk100!=null&&!CombatMnk100Profile.Matches(mnk100,mnk100.Profile))throw new InvalidOperationException("Unreviewed MNK100 recast context.");
-        var level=(mnk100!=null||party100)?100:90;
+        if (synced80 && (party100 || mnk100 != null)) throw new InvalidOperationException("Conflicting recast levels.");
+        var level=(mnk100!=null||party100)?100:synced80?80:90;
         var result=new List<SourceRecastBinding>();var warnings=new HashSet<string>();
         foreach(var action in actions)
         {
@@ -140,12 +143,13 @@ internal sealed unsafe class SourceRecastMirror
         return (result.Distinct().ToArray(),warnings.ToArray());
     }
     internal static SourceRecastProjection Project(uint jobId,JsonElement snapshot,IReadOnlyList<SourceRecastBinding> bindings,
-        IReadOnlyList<RecastDetail> original,IReadOnlyList<string>? bindingWarnings=null,CombatMnk100Context? mnk100=null,bool party100=false)
+        IReadOnlyList<RecastDetail> original,IReadOnlyList<string>? bindingWarnings=null,CombatMnk100Context? mnk100=null,bool party100=false,bool synced80=false)
     {
         var identity=CombatJobCatalog.Find(jobId)??throw new InvalidOperationException("Unsupported source recast job.");
         if(original.Count!=80||snapshot.GetProperty("job").GetString()!=identity.Key||
+            (synced80 && (party100 || mnk100 != null))||
             (mnk100!=null?!CombatMnk100Profile.AllowsOwnedSnapshot(jobId,snapshot,mnk100):
-             snapshot.GetProperty("level").GetInt32()!=(party100?100:90))||
+             snapshot.GetProperty("level").GetInt32()!=(party100?100:synced80?80:90))||
             snapshot.GetProperty("ruleProfile").GetString()!="cn-2026.10.06-shell7.5-additions-v1")
             throw new InvalidOperationException("The native recast owner does not match this versioned source snapshot.");
         var cooldowns=snapshot.GetProperty("cooldowns").EnumerateArray().ToDictionary(c=>c.GetProperty("key").GetString()!,c=>c);

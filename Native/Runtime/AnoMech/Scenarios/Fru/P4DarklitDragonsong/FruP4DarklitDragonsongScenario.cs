@@ -20,6 +20,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
     internal const float OracleTargetableAt = 12.6f;
     public string Name => "Darklit Dragonsong";
     public IPhase Phase => FruZone.P4;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.Darklit];
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP4DarklitDragonsongAi(playerBaitsSomberDance: false), new FruP4DarklitDragonsongAi(playerBaitsSomberDance: true)];
 
@@ -71,7 +72,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
         blockActors.Clear();
         world = worldParam;
         water = new(world.Party);
-        state = new FruP4DarklitDragonsongState(world.Rng, settingsWindow.Overrides);
+        state = new FruP4DarklitDragonsongState(world.Rng, settingsWindow.Overrides, FruTargets.For(world));
         links.Clear();
         fragmentBroken = false;
         towers.Clear();
@@ -151,15 +152,7 @@ public sealed class FruP4DarklitDragonsongScenario : IScenario
 
     private void SpawnActors()
     {
-        usurper ??= world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.UsurperP4,
-            NameId: BNpcNameId.Usurper,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.Always,
-            Placement: new Placement(Vector3.Zero, MathF.PI),
-            InitialModeAttributeFlags: 0xFC,
-            LayoutId: LayoutId.UsurperP4));
+        usurper ??= world.SpawnEnemy(FruMechanicBosses.Darklit);
         oracle ??= world.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.OracleP4,
             NameId: BNpcNameId.Oracle,

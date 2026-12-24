@@ -3,6 +3,8 @@
   <ItemGroup>
     <Compile Include="../../Sources/Combat/Import/NpcProfileExport.cs" Link="NpcProfileExport.cs" />
     <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/EquipmentSyncCalculator.cs" Link="EquipmentSyncCalculator.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/CombatJobCatalog.cs" Link="CombatJobCatalog.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Native/Implementations/CombatEquipmentSheet.cs" Link="CombatEquipmentSheet.cs" />
     <Reference Include="Lumina"><HintPath>../NativeHostCN/Dalamud/Lumina.dll</HintPath></Reference>
     <Reference Include="Lumina.Excel"><HintPath>../NativeHostCN/Dalamud/Lumina.Excel.dll</HintPath></Reference>
     <Reference Include="Microsoft.Extensions.ObjectPool"><HintPath>../NativeHostCN/Dalamud/Microsoft.Extensions.ObjectPool.dll</HintPath></Reference>

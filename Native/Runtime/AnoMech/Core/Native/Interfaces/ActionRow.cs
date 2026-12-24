@@ -18,4 +18,14 @@ public sealed record ActionRow(
     // Aimed at a ground point: the server's ActionEffect then carries no animation target.
     bool TargetArea,
     bool IsPlayerAction,
-    byte ClassJobLevel = 0);
+    byte ClassJobLevel = 0)
+{
+    public uint Icon { get; init; }
+    public bool IsPvP { get; init; }
+    public bool CanTargetHostile { get; init; }
+    public int Range { get; init; }
+    public float RecastSeconds { get; init; }
+    public byte CooldownGroup { get; init; }
+    public byte AdditionalCooldownGroup { get; init; }
+    public byte MaxCharges { get; init; }
+}

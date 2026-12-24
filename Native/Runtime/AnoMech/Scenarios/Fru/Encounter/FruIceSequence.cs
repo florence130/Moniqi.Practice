@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using static AnoMech.Core.EnemyActions.EnemyActionEffects;
@@ -25,6 +27,8 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     private static readonly EnemyAction Storm = new(40256) { Effects = [Damage(), ApplyImpactStatus(2911, 180f)], Timing = new() { DamageDelay = .8f } };
     private const int RayCount = 3;
     private const float RaySpacing = 2.05f;
+    internal const float RayAimAt = 42.39f;
+    internal const float BaitsEndAt = 47.2f;
     private sealed class RayVolley(SimEnemy crystal, SimCharacter target, SimTether? tether = null)
     {
         internal readonly SimEnemy Crystal = crystal;
@@ -42,6 +46,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     private static readonly EnemyAction Ray = new(40257) { Effects = [Damage()], Timing = new() { DamageDelay = .4f } };
     // MMW/Mogu P2 at 34:25. Each diagonal bait helps the next clockwise light.
     private static readonly int[] Clocks = [0, 2, 5, 3, 6, 4, 7, 1];
+    private static readonly Vector3[] AssignedLights = Clocks.Select(clock => FruPositioning.Clock((clock + 1) & 6, 15)).ToArray();
     private readonly FruPositioning? movement;
     private readonly bool freshUsurper;
     private readonly SimWorld world;
@@ -128,8 +133,8 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
             bool lastBait = wave == 2;
             At(32.02f + 3.32f * wave, () => LightStorms(lastBait));
         }
-        At(42.39f, AimRays);
-        At(47.2f, () => { lightBaitsFinished = true; AssistRemainingLights(); });
+        At(RayAimAt, AimRays);
+        At(BaitsEndAt, () => { lightBaitsFinished = true; AssistRemainingLights(); });
         At(61.98f, () =>
         {
             foreach (var dark in darks) dark.SetTargetable(false);
@@ -143,11 +148,12 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         EnemyList: EnemyListMode.Never, Placement: new(new Vector3(0, 0, 10), MathF.PI)));
 
     // A presentation actor only. The Veil owns the center hitbox and every damage receipt.
-    internal static SimEnemy SpawnUsurper(FruMechanicActors owner) => owner.Spawn(new(FruConstants.BNpcBaseId.UsurperP2,
+    internal static SimEnemy SpawnUsurper(FruMechanicActors owner) => owner.Spawn(UsurperConfig);
+    internal static EnemySpawnConfig UsurperConfig => new(FruConstants.BNpcBaseId.UsurperP2,
         NameId: FruConstants.BNpcNameId.Usurper, Level: 100, Engaged: false, EnemyList: EnemyListMode.Never,
         LayoutId: FruConstants.LayoutId.UsurperP2, Placement: new(Vector3.Zero, MathF.PI),
         ModelCharaId: FruConstants.ModelCharaId.UsurperLight, ModelState: 4,
-        Statuses: [new(FruConstants.TransfigurationStatus, FruConstants.UsurperLightTransformation)]));
+        Statuses: [new(FruConstants.TransfigurationStatus, FruConstants.UsurperLightTransformation)]);
 
     private void ClearCenterIce()
     {
@@ -238,7 +244,14 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
     {
         int clock = Clocks[(int)role];
         bool cone = (clock & 1) != 0;
-        if (!cone && lights[clock / 2].Dead) return FruPositioning.Clock(clock, 6.3f);
+        if (!cone && lights[clock / 2].Dead)
+        {
+            var inward = FruPositioning.Clock(clock, 6.3f);
+            // A kill during the volley cancels the next sidestep. From the outer
+            // bait a radial return grazes the first pool, so exit on the clear side.
+            return rayVolleys.Any(v => v.Crystal == lights[clock / 2] && v.Scheduled < RayCount)
+                ? inward + FruPositioning.Clock(clock + 2, 4f) : inward;
+        }
         // The second Storm falls on the left of each light. Sidestep away
         // from it while the dark cone is locked, then resume the radial bait.
         if (cone && divertedBaits.TryGetValue(role, out int lightClock))
@@ -259,13 +272,35 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         return FruPositioning.Clock(clock, 15f) + FruPositioning.Clock(clock + 2, dodge ? -4f : 4f);
     }
 
-    private static Vector3 AssignedLight(PartyRole role) => FruPositioning.Clock((Clocks[(int)role] + 1) & 6, 15);
-    internal static bool OwnLight(PartyRole role, SimEnemy target) => Vector3.DistanceSquared(target.Position, AssignedLight(role)) < 1f;
+    internal static bool OwnLight(PartyRole role, SimEnemy target) => Vector3.DistanceSquared(target.Position, AssignedLights[(int)role]) < 1f;
 
-    internal static SimEnemy? LightForSeat(PartyRole seat, IReadOnlyList<SimEnemy> targets)
+    // The seat owns its bait, even when helping another pair. Use the actual attacker
+    // for reach and keep a melee combo in range before comparing remaining HP.
+    internal static SimEnemy? AttackTarget(PartyRole seat, SimCharacter actor, IReadOnlyList<SimEnemy> targets,
+        float? actionRange = null)
     {
-        var assigned = AssignedLight(seat);
-        return targets.Where(t => t.BNpcBaseId == (uint)EdenActor.Light).MinBy(t => Vector3.DistanceSquared(t.Position, assigned));
+        bool melee = MeleeApproach.CloseRange(actor);
+        float reach = actionRange ?? (melee ? 20f : 25f);
+        SimEnemy? assist = null, veil = null;
+        bool inMelee = false;
+        float bestDistance = float.MaxValue;
+        for (int i = 0; i < targets.Count; i++)
+        {
+            var enemy = targets[i];
+            if (enemy.BNpcBaseId is not ((uint)EdenActor.Light or (uint)EdenActor.Veil) || !CombatAttackTarget.Available(enemy)) continue;
+            // The encounter exposes the Veil only after all four lights have fallen.
+            if (enemy.BNpcBaseId == (uint)EdenActor.Veil) { veil = enemy; continue; }
+            if (!CombatAttackTarget.InRange(actor, enemy, reach)) continue;
+            if (OwnLight(seat, enemy)) return enemy;
+            bool close = melee && CombatAttackTarget.InRange(actor, enemy, 3);
+            float distance = Vector3.DistanceSquared(actor.Position, enemy.Position);
+            if (assist != null && (close != inMelee ? !close :
+                enemy.Health < assist.Health || enemy.Health == assist.Health && distance >= bestDistance)) continue;
+            assist = enemy;
+            inMelee = close;
+            bestDistance = distance;
+        }
+        return assist ?? veil;
     }
 
     private void AssistRemainingLights()

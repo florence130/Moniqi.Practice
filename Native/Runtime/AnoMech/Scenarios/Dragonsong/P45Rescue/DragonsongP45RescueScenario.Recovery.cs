@@ -1,5 +1,6 @@
 using System.Linq;
 using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -10,6 +11,32 @@ public sealed partial class DragonsongP45RescueScenario
 {
     private bool initialSpearObserved;
     private SimStatus? impalement;
+
+    internal readonly record struct RescueForecast(SimEnemy Ally, float PureIn)
+    {
+        internal bool Critical => Ally.Health <= .30m * Ally.MaxHealth;
+        internal bool UnderFire => Ally.HasStatus(2977);
+        // The final three Shockwaves can land around the Pure of Heart snapshot.
+        // This is only a decision margin. All four hits still settle independently.
+        internal bool Exposed => UnderFire && Ally.Health <=
+            (CombatDsrRescueRules.Embedded.PureOfHeartTargetNominal + 3 * CombatDsrRescueRules.Embedded.ShockwaveTargetNominal) *
+            (1m + (decimal)IncomingDamage.Variance);
+        internal bool Emergency => Critical || PureIn <= 4 && Exposed;
+        internal bool ReserveBenediction => UnderFire && PureIn <= 5;
+    }
+
+    internal RescueForecast? ForecastRescue()
+    {
+        if (!healthGated || failed || rescued || DragonsongFight.Of(world)?.RescueRecipient is not
+                { IsCurrent: true, Actor: SimEnemy { Targetable: true, Health: > 0, MaxHealth: > 0 } ally } ||
+            !ally.IsAlive() || ally.HasStatus(2978)) return null;
+        var remaining = float.PositiveInfinity;
+        if (charibert is { Casting.ActionId: DragonsongConstants.ActionId.PureOfHeart,
+                Proxy: { Exists: true, IsCasting: true, TotalCastTime: > 0, CastActionId: DragonsongConstants.ActionId.PureOfHeart } cast } &&
+            charibert.IsAlive() && cast.EntityId == charibert.EntityId &&
+            cast.TotalCastTime - cast.CurrentCastTime is > 0 and var time) remaining = time;
+        return new(ally, remaining);
+    }
 
     private void ObserveInitialSpear(ActionReleased release)
     {

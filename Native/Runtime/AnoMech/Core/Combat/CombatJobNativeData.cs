@@ -189,7 +189,7 @@ public sealed class CombatJobNativeData
 
     internal CombatJobNativeData WithBardStatuses(int level)
     {
-        if (level is not (90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
+        if (level is not (80 or 90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
         var copy=new CombatJobNativeData(this,false,false);
         copy.statuses[("BRD","BARRAGE")]=128;
         copy.statuses[("BRD","HAWKS_EYE")]=3861;
@@ -267,7 +267,7 @@ public sealed class CombatJobNativeData
     // active job. The model decides which grants exist at the synchronized level.
     internal CombatJobNativeData WithPveFollowUps(string job, int level)
     {
-        if (level is not (90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
+        if (level is not (80 or 90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
         if (job is not ("PLD" or "WAR" or "DRK" or "GNB" or "DRG" or "NIN" or "DNC" or "SCH")) return this;
         var copy = new CombatJobNativeData(this, false, false);
         void Map(string key, ushort status) => copy.statuses[(job, key)] = status;
@@ -282,7 +282,7 @@ public sealed class CombatJobNativeData
                 Map("REQUIESCAT", 1368);
                 Map("CONFITEOR_READY", 3019);
                 // The source grants the flag after Valor even below Honor's unlock level.
-                if (level == 90) copy.statuses.Remove((job, "BLADE_OF_HONOR_READY"));
+                if (level < 100) copy.statuses.Remove((job, "BLADE_OF_HONOR_READY"));
                 break;
             case "WAR":
                 Map("DEFIANCE", 91);
@@ -323,6 +323,7 @@ public sealed class CombatJobNativeData
                 Map("TECHNICAL_STEP", 1819);
                 break;
             case "DRG":
+                if (level == 80) Map("CHAOS_THRUST_DOT", 118);
                 Map("POWER_SURGE", 2720);
                 Map("LIFE_SURGE", 116);
                 Map("LANCE_CHARGE", 1864);
@@ -346,7 +347,7 @@ public sealed class CombatJobNativeData
     }
     internal CombatJobNativeData WithRedMageStatuses(int level)
     {
-        if (level is not (90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
+        if (level is not (80 or 90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
         var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[("RDM", "DUALCAST")] = 1249;
         copy.statuses[("RDM", "SWIFTCAST")] = 167;

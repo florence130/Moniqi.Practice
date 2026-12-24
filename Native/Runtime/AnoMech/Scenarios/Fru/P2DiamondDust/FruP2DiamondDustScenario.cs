@@ -18,6 +18,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
     internal const float ShowOriginalAt = 52.17f;
     public string Name => "Diamond Dust";
     public IPhase Phase => FruZone.P2;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.DiamondDust];
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP2DiamondDustAi()];
 
@@ -44,7 +45,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
     internal void Start(SimWorld worldParam, int? selectedAi, SimEnemy? existingBoss)
     {
         world = worldParam;
-        state = new FruP2DiamondDustState(world.Rng, settingsWindow.Overrides);
+        state = new FruP2DiamondDustState(world.Rng, settingsWindow.Overrides, FruTargets.For(world));
         puddles.Clear();
         if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<FruP2DiamondDustState>)AiStrats[idx]).Run(state, world);
@@ -124,14 +125,7 @@ public sealed class FruP2DiamondDustScenario : IScenario
 
     private void SpawnActors(SimEnemy? existingBoss)
     {
-        usurper = existingBoss ?? world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.UsurperP2,
-            NameId: BNpcNameId.Usurper,
-            Level: Level,
-            Targetable: true,
-            Placement: new Placement(Vector3.Zero, 0f),
-            InitialModeAttributeFlags: 0xF0,
-            LayoutId: LayoutId.UsurperP2));
+        usurper = existingBoss ?? world.SpawnEnemy(FruMechanicBosses.DiamondDust);
         mirror = world.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.FrozenMirror,
             NameId: BNpcNameId.FrozenMirror,

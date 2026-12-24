@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Fru.P2DiamondDust;
 
@@ -27,10 +28,12 @@ public sealed class FruP2DiamondDustState
     public bool Stillness { get; }
     public int GazeOctant { get; }
 
-    public FruP2DiamondDustState(Rng rng, FruP2DiamondDustStateOverrides overrides)
+    public FruP2DiamondDustState(Rng rng, FruP2DiamondDustStateOverrides overrides,
+        DragonsongTargetPlan? targets = null)
     {
         FirstIcicle = overrides.FirstIcicle ?? rng.Next(4);
         SupportsMarked = overrides.SupportsMarked ?? rng.NextBool();
+        if (targets?.Has("fru.stone") == true) SupportsMarked = targets.Choice("fru.stone", 0) == "yes";
         Axe = overrides.Axe ?? rng.NextBool();
         MirrorOctant = overrides.MirrorOctant ?? rng.Next(8);
         Stillness = overrides.Stillness ?? rng.NextBool();

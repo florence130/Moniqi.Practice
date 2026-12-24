@@ -1,5 +1,6 @@
 using AnoMech.Control;
 using AnoMech.Core.Game;
+using AnoMech.Scenarios.Top;
 
 namespace AnoMech.Tests;
 
@@ -21,6 +22,8 @@ public sealed class LocalVictoryReturnTests
 
     [TestCase("fru", "FruEncounterScenario")]
     [TestCase("dragonsong", "DragonsongP1KnightsScenario")]
+    [TestCase("top", TopControlDuty.StackChasesFire)]
+    [TestCase("top", TopControlDuty.FireChasesStack)]
     public void ActivePresentationOrPendingCommandRestartsTheIdleWindow(string duty, string phase)
     {
         var policy = new LocalVictoryReturn();
@@ -47,6 +50,14 @@ public sealed class LocalVictoryReturnTests
     [TestCase("start", "dragonsong", "DragonsongP7Scenario", SessionMode.Local)]
     [TestCase("start", "fru", "FruEncounterScenario", SessionMode.Host)]
     [TestCase("start", "dragonsong", "DragonsongP1KnightsScenario", SessionMode.Peer)]
+    [TestCase("start", "top", TopControlDuty.StackChasesFire, SessionMode.Host)]
+    [TestCase("start", "top", TopControlDuty.FireChasesStack, SessionMode.Peer)]
+    [TestCase("restart", "top", TopControlDuty.StackChasesFire, SessionMode.Local)]
+    [TestCase("jump", "top", TopControlDuty.FireChasesStack, SessionMode.Local)]
+    [TestCase("start", "top", TopControlDuty.Opening, SessionMode.Local)]
+    [TestCase("start", "top", TopControlDuty.PantokratorStack, SessionMode.Local)]
+    [TestCase("start", "top", TopControlDuty.PantokratorFire, SessionMode.Local)]
+    [TestCase("start", "top", TopControlDuty.P6, SessionMode.Local)]
     public void OnlyFullSoloStartsOwnTheExit(string action, string duty, string phase, SessionMode mode)
     {
         var policy = new LocalVictoryReturn();

@@ -5,7 +5,8 @@ namespace AnoMech.Core.Game.Motion;
 
 // What the owning character's state allows this tick. The character checks its own gates, so a
 // motion never reaches back into it.
-internal readonly record struct MotionGates(bool Alive, bool MovementLocked, bool AnimationLocked, float MaxWalkSpeed = float.PositiveInfinity);
+internal readonly record struct MotionGates(bool Alive, bool MovementLocked, bool AnimationLocked,
+    float MaxWalkSpeed = float.PositiveInfinity, bool Expedience = false);
 
 // A character's place in the world: the authoritative position mechanics read, the walking a strat
 // or scenario orders (MoveTo, Follow, Intercept, TurnTo), and the forced moves a mechanic makes.

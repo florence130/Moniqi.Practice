@@ -77,22 +77,42 @@ internal static class PullCountdown
     internal static bool PlayerInitiated(SimWorld world) =>
         ReferenceEquals(Plugin.Game?.World, world) && Plugin.Game.LastRun is { Interactive: true, Ended: false };
 
+    internal static void OnAttack(SimWorld world, Action pull)
+    {
+        if (!PlayerInitiated(world) || Plugin.Game.LastRun is not { OpeningCountdownDue: not null } session) return;
+        var scope = world.Events.CurrentScope;
+        session.AttackPull = () =>
+        {
+            session.AttackPull = null;
+            session.OpeningCountdownDue = world.Events.Elapsed;
+            if (scope == null) pull();
+            else scope.Run(pull);
+        };
+    }
+
+    internal static void Pulled(SimWorld world)
+    {
+        if (PlayerInitiated(world)) Plugin.Game.LastRun!.AttackPull = null;
+    }
+
     internal static float Start(SimWorld world, Action<float, Action> schedule)
     {
         var seconds = Duration(world);
         var due = world.Events.Elapsed + seconds;
         var game = Plugin.Game;
         var live = game?.World == world &&
-            game.ActiveScenario is DragonsongRun or Multiplayer.RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario &&
+            game.ActiveScenario is DragonsongRun or Multiplayer.RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario
+                or Scenarios.Top.TopRun { IncludesPullCountdown: true } &&
             game.LastRun != null;
         if (live) game!.LastRun!.OpeningCountdownDue = due;
         void Announce(int remaining)
         {
+            if (live && game!.LastRun?.OpeningCountdownDue != due) return;
             var message = $"距离开战还有 {remaining} 秒。";
             world.Announce(message);
             if (!live) Plugin.ToastGui.ShowNormal(message);
         }
-        Announce(seconds);
+        if (!live || !game!.PullingByAttack) Announce(seconds);
         foreach (int remaining in new[] { 10, 5, 4, 3, 2, 1 })
             if (remaining < seconds) schedule(seconds - remaining, () => Announce(remaining));
         return due;

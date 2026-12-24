@@ -290,6 +290,7 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
         DirectorUpdatePacket { Category: 0x80000027 } p => p.Arg4,
         DespawnPacket p => p.Actor,
         SetPosPacket p => p.Actor,
+        ModelScalePacket p => p.Actor,
         MovePacket p => p.Actor,
         NpcKnockbackPacket p => p.Actor,
         CastPacket p => p.Actor,
@@ -533,6 +534,11 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
                 ObserveLatePose(p.Actor, position, NetGuard.Rotation(p.Rotation), 0);
                 Character(p.Actor)?.SetPos(position, NetGuard.Rotation(p.Rotation));
                 Follow(p.Actor, position, NetGuard.Rotation(p.Rotation));
+                break;
+            case ModelScalePacket { Scale: > 0 and <= 10 } p when PacketActor.IsSpawned(p.Actor) &&
+                spawned.TryGetValue(p.Actor, out var scaled) && scaled.Enemy is { SpawnConfig.IsHostile: true } &&
+                Character(p.Actor) is IActorModelScale model:
+                model.TrySetModelScale(p.Scale);
                 break;
             case MovePacket or NpcKnockbackPacket:
                 PresentMotion(packet, heldMotion);

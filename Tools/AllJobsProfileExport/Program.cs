@@ -2,6 +2,12 @@ using Lumina;
 using Lumina.Data;
 using System.Text.Json;
 
+if (args is ["--level90-item635" or "--level80-item475", var destination])
+{
+    Equipment635Export.Write(destination, tea: args[0] == "--level80-item475");
+    return;
+}
+
 if (AllJobsAttributeExport.TryRun(args)) return;
 
 if(args.Length==1&&args[0]=="--recast-schema")

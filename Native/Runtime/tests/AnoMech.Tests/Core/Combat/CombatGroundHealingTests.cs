@@ -109,6 +109,36 @@ public sealed class CombatGroundHealingTests
         Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.Resource("LITURGY_OF_THE_BELL"),Is.Zero);
         Assert.That(transport.Effects.Single(e=>e.ActionId==25863).Targets!.Single().Id.Id,Is.EqualTo(recipient.GameObjectId));
     }
+    [TestCase(0, 20)]
+    [TestCase(119.5, 20)]
+    [TestCase(119.5, 60)]
+    public void RemainingBellStacksResolveExactlyOnceAcrossFractionalFrames(double start, int fps)
+    {
+        for (var remaining = start; remaining > 0; remaining -= 25)
+            model.Advance(Math.Min(remaining, 25));
+        Place();
+        for (var frame = 0; frame < 20 * fps; ++frame)
+        {
+            if (frame == 3 * fps || frame == 11 * fps)
+            {
+                Assert.That(Hit().State, Is.EqualTo("applied"));
+                var time = model.Snapshot.GetProperty("time").GetDouble();
+                Assert.That(model.ObserveIncomingDamage(incoming.Last(), time), Is.True, model.IncomingDamageFeedbackReason);
+            }
+            if (frame == 20 * fps - 1)
+            {
+                Assert.That(model.Resource("LITURGY_OF_THE_BELL"), Is.EqualTo(3));
+                Assert.That(transport.Effects.Count(e => e.ActionId == 25863), Is.EqualTo(2));
+            }
+            model.Advance(1d / fps);
+        }
+        model.Advance(.2);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        Assert.That(model.Resource("LITURGY_OF_THE_BELL"), Is.Zero);
+        Assert.That(transport.Effects.Count(e => e.ActionId == 25863), Is.EqualTo(3));
+        model.Advance(2);
+        Assert.That(transport.Effects.Count(e => e.ActionId == 25863), Is.EqualTo(3));
+    }
     [Test]public void PendingPlacementAndDeadOwnerCannotAuthorizeDamageReaction()
     {
         Assert.That(model.Press("LITURGY_OF_THE_BELL","bell",[source],true,true,groundPosition:anchor),Is.True);

@@ -19,7 +19,7 @@ namespace Moniqi.Desktop
         private const string WorldHash = "4F35FCFABBBBBBF1CEAFEF6A9F97746F45BF0DA46C77F1844736B7CB1BE7964D";
         private const string CompressionArchive = "https://github.com/WorkingRobot/OodleUE/releases/download/2026-06-04-1357/msvc-x64-release.zip";
         private const string CompressionHash = "08844EC260E40134CE6089FFE2003D6F862CD2ABF1EBFB62A3FA8D2F69F48A2B";
-        private static readonly string Root = Path.Combine(EnvironmentInstaller.DataPath, "LocalWorld");
+        private static string Root => Path.Combine(EnvironmentInstaller.ManagedDataPath, "LocalWorld");
         private const string Login = "http://127.0.0.1:21060";
         private const string Health = "http://127.0.0.1:21064/healthcheck";
 
@@ -35,13 +35,13 @@ namespace Moniqi.Desktop
             var version = File.ReadAllText(Path.Combine(gameDir, "ffxivgame.ver")).Trim();
 
             progress?.Report("正在校验卫月框架与练习插件…");
-            var installer = new EnvironmentInstaller(EnvironmentInstaller.DefaultProfile,
-                EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, ReleaseInfo.Read());
+            var installer = await Task.Run(() => EnvironmentInstaller.PrepareForChannel(PracticeChannel.Blue, ReleaseInfo.Read(), progress));
             var dalamudSpec = await installer.PrepareLocalWorldDalamud(game, updateSource, zipOverride, progress);
             if (!File.Exists(dalamudSpec.InjectorPath))
                 throw new IOException("卫月注入器未就绪，请先点击「一键检查更新」。");
 
-            Directory.CreateDirectory(Root);
+            await Task.Run(() => EnvironmentInstaller.PrepareManagedProfile(EnvironmentInstaller.DataPath,
+                EnvironmentInstaller.ManagedDataPath, "LocalWorld", progress));
             using (var gate = new FileStream(Path.Combine(Root, "launch.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             using (var local = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false, CookieContainer = new CookieContainer() }) { Timeout = TimeSpan.FromSeconds(5) })
             {

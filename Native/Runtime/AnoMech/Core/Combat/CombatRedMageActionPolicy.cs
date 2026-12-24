@@ -141,8 +141,8 @@ internal static class CombatRedMageActionPolicy
             Vector3.Distance(caster.Position, enemy.Position) - caster.HitboxRadius - enemy.HitboxRadius > 5.5f;
         if (sword == 2 && !strandedBeyondMelee) return key == "ENCHANTED_REDOUBLEMENT";
         if (sword == 1 && !strandedBeyondMelee) return key == "ENCHANTED_ZWERCHHAU";
-        if (instantGrant) return key is "VERAERO_III" or "VERTHUNDER_III";
-        if (key is "VERAERO_III" or "VERTHUNDER_III") return false;
+        var longSpell = key is "VERAERO" or "VERTHUNDER" or "VERAERO_III" or "VERTHUNDER_III";
+        if (instantGrant || longSpell) return instantGrant && longSpell;
         if (key == "ENCHANTED_RIPOSTE")
         {
             var white = model.Resource("WHITE_MANA");
@@ -181,8 +181,8 @@ internal static class CombatRedMageActionPolicy
             "ENCHANTED_REDOUBLEMENT" or "ENCHANTED_ZWERCHHAU" => 7,
             "GRAND_IMPACT" when spendGrandFirst => 6,
             "ENCHANTED_RIPOSTE" => 5,
-            "VERAERO_III" => aero ? 5 : 4,
-            "VERTHUNDER_III" => aero ? 4 : 5,
+            "VERAERO" or "VERAERO_III" => aero ? 5 : 4,
+            "VERTHUNDER" or "VERTHUNDER_III" => aero ? 4 : 5,
             "GRAND_IMPACT" => 4,
             "VERSTONE" => white <= black ? 3 : 2,
             "VERFIRE" => white <= black ? 2 : 3,

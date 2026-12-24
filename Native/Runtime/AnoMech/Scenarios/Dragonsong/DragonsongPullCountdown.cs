@@ -14,7 +14,12 @@ internal static class DragonsongPullCountdown
             spawn();
             fight.WaitForOpeningCast(world, pull, due, fixedTime: true);
         }
-        else world.Events.Add(due - world.Events.Elapsed, () => { spawn(); pull(); });
+        else world.Events.Add(due - world.Events.Elapsed, () =>
+        {
+            if (Core.Game.PullCountdown.PlayerInitiated(world) && Plugin.Game.LastRun?.OpeningCountdownDue != due) return;
+            spawn();
+            pull();
+        });
     }
 
     internal static float Start(SimWorld world) => Core.Game.PullCountdown.Start(world, (delay, action) => world.Events.Add(delay, action));

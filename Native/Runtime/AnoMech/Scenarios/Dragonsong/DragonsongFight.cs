@@ -188,6 +188,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         heal.Life == seat.LifeRevision && seat.Health <= heal.Health;
 
     internal bool SourceOwnsActions { get; set; }
+    internal P45Rescue.DragonsongP45RescueScenario? ActiveRescue { get; set; }
     internal AnoMech.Core.Game.ActionActorSnapshot? RescueRecipient { get; set; }
     internal AnoMech.Core.Combat.CombatEncounterRecoveryGrant? RescueRecovery { get; set; }
 
@@ -240,6 +241,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         OpeningPrecast = false;
         pullAt = null;
         PhaseGeneration++;
+        ActiveRescue = null;
         RescueRecipient = null;
         RescueRecovery = null;
         ClearKnockbackObservation();
@@ -304,16 +306,31 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     // `role`, who picks it up.
     public static SimCharacter? Tank(SimWorld world, SimEnemy? boss, PartyRole role)
     {
-        var expected = world.Party.Get(role);
-        if (Of(world) is not { } fight || boss == null) return expected;
-        if (fight.holders.TryGetValue(boss, out var held) && held.IsAlive() && world.Party.AllMembers().Contains(held)) return held;
+        if (Of(world) is not { } fight || boss == null) return world.Party.Get(role);
+        var expected = fight.ResolveHolder(world, boss, world.Party.Get(role));
         if (expected != null) fight.holders[boss] = expected;
         return expected;
     }
 
+    internal SimCharacter? ResolveHolder(SimWorld world, SimEnemy boss, SimCharacter? assigned)
+    {
+        if (Holder(boss) is { } held && held.IsAlive() && world.Party.AllMembers().Contains(held)) return held;
+        if (!IsThordan(boss) || assigned.IsAlive()) return assigned;
+        var other = world.Party.Get(assigned == world.Party.Get(PartyRole.MainTank) ? PartyRole.OffTank : PartyRole.MainTank);
+        return other.IsAlive() ? other : null;
+    }
+
     public SimCharacter? Holder(SimEnemy boss) => holders.GetValueOrDefault(boss);
 
-    internal void SetHolder(SimEnemy boss, SimCharacter tank) => holders[boss] = tank;
+    private bool IsThordan(SimEnemy boss) => Phase == "P2" && boss.BNpcBaseId == DragonsongConstants.BNpcBaseId.KingThordan;
+
+    internal void SetHolder(SimEnemy boss, SimCharacter tank)
+    {
+        // A burst after the scripted swap can exceed the proxy table's one-point
+        // Provoke lead. Thordan's tank assignment survives ordinary party damage.
+        if (IsThordan(boss) && tank is not ISimPartyMember { Role: PartyRole.MainTank or PartyRole.OffTank }) return;
+        holders[boss] = tank;
+    }
 
     public void Provoke(SimEnemy boss, SimCharacter tank)
     {

@@ -158,6 +158,7 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
         var living = world.Party.ActiveMembers().ToArray();
         if (living.Length == 0) return;
         var marked = living[world.Stream("eden.usurper.ray").Next(living.Length)];
+        marked = FruTargets.Eligible(FruTargets.For(world), "fru.ray", living, marked);
         world.Teaching.Explain(0, 6f, "神圣射线", "任一存活队员可能成为直线分摊目标。", role => world.Party.Get(role) == marked
             ? "射线点名，和全队集合。" : "站在首领与点名队友之间分摊。");
         marked.AttachLockonVfx(525, "神圣射线，直线分摊");

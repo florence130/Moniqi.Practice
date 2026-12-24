@@ -23,6 +23,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
 {
     public string Name => "Paradise Regained";
     public IPhase Phase => FruZone.P5;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.Pandora];
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP5ParadiseRegainedAi()];
 
@@ -44,6 +45,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
     // Per round: the light line's helper, then the dark one's.
     private readonly SimEnemy?[,] lineHelpers = new SimEnemy?[4, 2];
     private readonly bool[] linesAimed = new bool[4];
+    private int wingNumber;
 
     public void Run(SimWorld worldParam, int? selectedAi) => Start(worldParam, selectedAi, null, false, null);
 
@@ -51,6 +53,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
     {
         world = worldParam;
         encounterWings = existingBoss != null;
+        wingNumber = second ? 2 : 1;
         firstCleaveTarget = null;
         wingBait = null;
         Array.Clear(linesAimed);
@@ -137,14 +140,7 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
 
     private void SpawnActors(SimEnemy? existingBoss)
     {
-        pandora = existingBoss ?? world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.Pandora,
-            NameId: BNpcNameId.Pandora,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.Always,
-            Placement: new Placement(Vector3.Zero, MathF.PI),
-            LayoutId: LayoutId.PandoraP5));
+        pandora = existingBoss ?? world.SpawnEnemy(FruMechanicBosses.Pandora);
         busterHelper = SpawnHelper(Vector3.Zero, MathF.PI);
         towerHelper = SpawnHelper(Vector3.Zero);
         for (var round = 0; round < 4; round++)
@@ -248,6 +244,13 @@ public sealed class FruP5ParadiseRegainedScenario : IScenario
         var rng = world.Stream("eden.pandora.polarizing");
         var light = players[rng.Next(split)];
         var dark = players[split + rng.Next(players.Length - split)];
+        var targets = FruTargets.For(world);
+        var id = $"fru.aim{wingNumber}.{round + 1}";
+        if (targets?.Has(id) == true)
+        {
+            light = FruTargets.Eligible(targets, id, players.Take(split), light);
+            dark = FruTargets.Eligible(targets, id, players.Skip(split), dark);
+        }
         linesAimed[round] = true;
         TurnTo(lineHelpers[round, 0], light);
         TurnTo(lineHelpers[round, 1], dark);

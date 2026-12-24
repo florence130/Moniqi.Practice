@@ -16,7 +16,8 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
     private readonly Dictionary<CombatActorToken,List<ExactShield>> shieldOwners=new();
     private long shieldGeneration=long.MinValue;
     private static CombatShieldActor ShieldActor(CombatActorToken token)=>new(token.WorldId,token.Generation,token.InstanceId,token.EntityId);
-    private bool IsShieldStatus(ushort id)=>UsesPartyBarrierOrder100 && id == 1362 || UsesLevel100Rules && id is (3830 or 1218 or 3903) || id is 1898 or 297 or 1918 or 2607 or 2608 or 2609 || CombatHealerBarrierRules.LoadEmbedded().ContainsStatus(id)||CombatHealerBarrierRules.LoadPet().ContainsStatus(id)||CombatLayeredBarrierRules.Embedded.IsShield(id)||CombatPercentBarrierRules.Embedded.ContainsStatus(id)||Mitigation.ByStatusId.TryGetValue(id,out var m)&&m.IsShield;
+    private readonly HashSet<ushort> practiceBarriers = [];
+    private bool IsShieldStatus(ushort id)=>practiceBarriers.Contains(id) || UsesPartyBarrierOrder100 && id == 1362 || UsesLevel100Rules && id is (3830 or 1218 or 3903) || id is 1898 or 297 or 1918 or 2607 or 2608 or 2609 || CombatHealerBarrierRules.LoadEmbedded().ContainsStatus(id)||CombatHealerBarrierRules.LoadPet().ContainsStatus(id)||CombatLayeredBarrierRules.Embedded.IsShield(id)||CombatPercentBarrierRules.Embedded.ContainsStatus(id)||Mitigation.ByStatusId.TryGetValue(id,out var m)&&m.IsShield;
     private bool ShieldReady(out string reason)
     {
         reason="Owned Framework world required.";if(!Ready)return false;
@@ -176,6 +177,27 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
             {reason="An explicit complete shield status order and evidence are required.";return false;}
             order=statusOrder.Select(id=>keys.Single(k=>k.StatusId==id)).ToArray();
         }
+        else if (JobSync != CombatJobSync.Standalone &&
+            rows.Any(r => r.Key.StatusId == 1917 && r.Evidence is FairyHealing80 or FairyHealing90) &&
+            keys.All(k => k.StatusId is 1218 or 1362 or 1457 or 1917 or 1918 or 297) &&
+            keys.Select(k => k.StatusId).Distinct().Count() == keys.Length &&
+            (keys.All(k => k.StatusId != 1457) || tracked?.Any(s => s.SelectedDsrShake) == true))
+        {
+            order = rows.OrderBy(row => row.Key.StatusId switch { 1917 => 0, 1918 => 2, 297 => 3, _ => 1 })
+                .ThenBy(row => row.AppliedAt).ThenBy(row => row.ApplicationOrder).Select(row => row.Key).ToArray();
+            orderEvidence = "Seraphic Veil before Shake and Galvanize. Other shield ties use application order (unverified).";
+        }
+        else if (UsesLevel90Rules && rows.Any(r => r.Key.StatusId == 1362 && r.Evidence == CombatShieldDefinitions.DivineVeil90) &&
+            keys.All(k => k.StatusId is 1362 or 1457 or 1918 or 297) &&
+            keys.Select(k => k.StatusId).Distinct().Count() == keys.Length &&
+            (keys.All(k => k.StatusId != 1457) || tracked?.Any(s => s.SelectedDsrShake) == true))
+        {
+            // The two tank shields each precede Galvanize. Their mutual order is unverified.
+            order = rows.OrderBy(row => row.Key.StatusId switch { 1918 => 1, 297 => 2, _ => 0 })
+                .ThenBy(row => row.AppliedAt).ThenBy(row => row.ApplicationOrder).Select(row => row.Key).ToArray();
+            orderEvidence = "Veil before Scholar barriers from party observations, Shake before Galvanize. " +
+                "Tank shield ties use application order (unverified).";
+        }
         else if (UsesPartyBarrierOrder100 &&
             CombatPartyBarrierOrder100.Find(keys.Select(k => k.StatusId).ToArray()) is { } observed)
         {
@@ -216,10 +238,13 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         else if(dsrPetStackTargets.Contains(target)&&keys.Length>1&&keys.Select(k=>k.StatusId).Distinct().Count()==keys.Length&&
             keys.All(k=>CombatHealerBarrierRules.ScholarShieldPriority(k.StatusId)>=0))
         {order=keys.OrderBy(k=>CombatHealerBarrierRules.ScholarShieldPriority(k.StatusId)).ToArray();orderEvidence=CombatHealerBarrierRules.DsrPetStacking90+": Seraphic Veil, Catalyze, Galvanize";}
-        else if (dsrPetStackTargets.Contains(target) && tracked is [{ Key.StatusId: 1917 }, { SelectedDsrShake: true, Key.StatusId: 1457 }])
+        else if (dsrPetStackTargets.Contains(target) && tracked is { Count: 2 } &&
+            tracked.Any(s => s is { SelectedDsrSeraphicVeil: true, Key.StatusId: 1917 }) &&
+            tracked.Any(s => s is { SelectedDsrShake: true, Key.StatusId: 1457 }))
         {
             order = keys.OrderBy(key => key.StatusId == 1917 ? 0 : 1).ToArray();
-            orderEvidence = "cXFZCvJL3j8KYM4n-33, target 2942 at 55210390: pre-existing Seraphic Veil absorbed 5436, Shake It Off absorbed zero";
+            orderEvidence = "Seraphic Veil before Shake in both application orders. cXFZCvJL3j8KYM4n-33 at 55210390: 5436/0. " +
+                "KhP3V2qRFDYfHZN8-4 target 8 at 474634: 8619/0, then 14668 from Shake at 477230.";
         }
         else if (tracked is [var first, var second, var cover] &&
             first.OriginalBarrierExecution == second.OriginalBarrierExecution && first.Source == second.Source &&
@@ -440,6 +465,37 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
         return RegisterPartyShield(source, [target], status, amount, world.Events.Elapsed + 15, Guid.NewGuid(), "Level 100 source potency shield");
     }
 
+    internal bool RegisterPracticeBarrier(CombatActorToken owner, ushort status, uint amount, float seconds)
+    {
+        if (!UsesLevel100Rules || !ShieldReady(out _) || amount == 0 || seconds <= 0 ||
+            !TryRead(owner, out var actor, out _) || actor is not { Alive: true, LocalPlayer: true } ||
+            !Census(owner, shieldOwners.GetValueOrDefault(owner), out _)) return false;
+        practiceBarriers.Add(status);
+        return RegisterPartyShield(owner, [owner], status, amount, world.Events.Elapsed + seconds,
+            Guid.NewGuid(), "Solo practice ability", replaceGalvanize: true);
+    }
+
+    internal void TickPracticeBarriers()
+    {
+        if (practiceBarriers.Count > 0 && shieldOwners.Count > 0) ShieldReady(out _);
+    }
+
+    internal void TickEncounterBarriers()
+    {
+        if (JobSync is not (CombatJobSync.Level80Item475V1 or CombatJobSync.Level90Item635V1) || shieldOwners.Count == 0 || !Ready) return;
+        var now = world.Events.Elapsed;
+        // A status can end between two attacks. Reconcile only changed layers,
+        // without reading the entire native status list on every frame.
+        foreach (var layers in shieldOwners.Values)
+        foreach (var layer in layers)
+        {
+            if (layer.Status.IsActive && layer.Expiry > now && shieldGeneration == generation() &&
+                CurrentProxyBinding(layer.Source) != null && CurrentProxyBinding(layer.Target) != null) continue;
+            ShieldReady(out _);
+            return;
+        }
+    }
+
     private bool RegisterPartyShield(CombatActorToken source, IReadOnlyList<CombatActorToken> recipients, ushort statusId,
         uint amount, double expiry, Guid execution, string evidence, bool replaceGalvanize = false)
     {
@@ -458,7 +514,10 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
                 { status?.Despawn(); throw new InvalidOperationException("Recipient has no visible shield slot."); }
                 if (!shieldOwners.TryGetValue(to, out var tracked)) shieldOwners.Add(to, tracked = []);
                 if (replaceGalvanize) tracked.RemoveAll(s => s.Key == grant.Key);
-                tracked.Add(new(source, to, execution, grant.Key, status, status.Revision, expiry));
+                var fairyVeil = statusId == 1917 && evidence is FairyHealing80 or FairyHealing90;
+                tracked.Add(new(source, to, execution, grant.Key, status, status.Revision, expiry,
+                    SelectedDsrSeraphicVeil: fairyVeil));
+                if (fairyVeil) dsrPetStackTargets.Add(to);
                 actor.SetExactShieldDisplay(this, () => ExactShieldHp(to));
                 actor.RefreshExactShieldDisplay(this);
                 if (!Census(to, tracked, out var reason)) throw new InvalidOperationException(reason);
@@ -494,7 +553,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatShieldTransport
                 foreach(var s in pair.Value){exactShields.Dispel(s.Key);s.Status.Despawn();}
                 var actor=Get(pair.Key).Actor;actor.RefreshExactShieldDisplay(this);actor.ClearExactShieldDisplay(this);
             }
-        shieldOwners.Clear();dsrPetStackTargets.Clear();
+        shieldOwners.Clear();dsrPetStackTargets.Clear();practiceBarriers.Clear();
         pendingShieldBreaks.Clear();confirmedShieldBreaks.Clear();confirmedShieldReceipts.Clear();ClearLayeredBarrierPlans();
         incomingDamageReceipts.Clear();
         nativeBarrierPlans.Clear();nativeBarrierResults.Clear();

@@ -51,6 +51,11 @@ internal static class CombatRaidBurstPlanner
             };
             if (job == 30 && action is 2259 or 2261 or 2263 or >= 18805 and <= 18807) signs.Add(i);
             if (parent != 0 && offsets.TryGetValue(parent, out int parentShift)) times[i] += parentShift;
+            // A Raiju scheduled before its carried Raiton would fall back to a combo
+            // GCD and crowd out the signs. Leave unrelated weaves at their own times.
+            if (job == 30 && action is 25777 or 25778 && lastNinjutsu >= 0 &&
+                inputs[lastNinjutsu].Action == 2267 && times[lastNinjutsu] > inputs[lastNinjutsu].TimeMs)
+                times[i] = Math.Max(time, times[lastNinjutsu] + 1500);
             if (job == 30 && action is >= 2265 and <= 2271 or 16491 or 16492 or 7403 or >= 18873 and <= 18881)
             {
                 int first = signs.Count > 0 ? signs[0] : i;
@@ -79,6 +84,48 @@ internal static class CombatRaidBurstPlanner
         (30, 36957) or (38, 16196) or (27, 25801) or (42, 34675) => true,
         _ => false
     };
+
+    internal static bool ReserveForReturn(CombatJobModelAction action, CombatJobModelBridge model)
+    {
+        var window = model.BossModWindow;
+        if (window is not { HasMovementPlan: true, RaidBuffsIn: > 0 and < 120 } ||
+            window.RaidBuffsIn <= window.DowntimeIn) return false;
+        // Keep the party burst intact. A shortfall on the last target
+        // can justify spending banked Kenki, then an individual attack.
+        var timeLeft = window.RaidBuffsIn - window.UntargetableDuration;
+        if (action.Key == "HISSATSU_SHINTEN")
+            return window.UntargetableDuration > 0 && timeLeft is > 0 and <= 18 &&
+                model.Resource("KENKI") < 80 && !(timeLeft <= 10 && window.ProjectedKillMargin < 1);
+        if (action.Key == "DRAGONFIRE_DIVE" && timeLeft <= 12 && window.ProjectedKillMargin < -1) return false;
+        return action.Key switch
+        {
+            "LANCE_CHARGE" or "AFFLATUS_MISERY" or "APEX_ARROW" =>
+                window.SecondTargetIn == window.RaidBuffsIn,
+            "RADIANT_FINALE" or "BATTLE_VOICE" or "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BROTHERHOOD" or "DIVINATION" or
+            "ARCANE_CIRCLE" or "DOKUMORI" or "TECHNICAL_STEP" or "SEARING_LIGHT" or "EMBOLDEN" or
+            "STARRY_MUSE" or "DEVILMENT" or "PRESENCE_OF_MIND" or "DRAGONFIRE_DIVE" or "IKISHOTEN" or
+            "HISSATSU_SENEI" or "HISSATSU_GUREN" or
+            "RAGING_STRIKES" or "BARRAGE" or "LIVING_SHADOW" or "BLOODFEST" or "BARREL_STABILIZER" or "WILDFIRE" =>
+                ReserveForWindow((0, window.RaidBuffsIn), model.SingleUseCooldown(action.ActionId)?.Recast ?? action.RecastSeconds),
+            _ => false
+        };
+    }
+
+    internal static CombatJobModelAction? PrepareCleave(CombatJobModelBridge model, float remaining)
+    {
+        if (remaining is < .8f or > 2.4f || !model.SourceCanAct || model.AwaitingInputResponse) return null;
+        CombatJobModelAction? Ready(uint id) =>
+            model.Actions(id).FirstOrDefault(a => a.ActionId == id && a.Ready && a.Kind == "ability" && a.CastSeconds == 0);
+        return model.Snapshot.GetProperty("job").GetString() switch
+        {
+            "DRG" => Ready(3557) ?? Ready(85),
+            "BRD" => Ready(118) ?? (model.Resource("WANDERERS_CODA") + model.Resource("MAGES_CODA") +
+                model.Resource("ARMYS_CODA") == 3 ? Ready(25785) : null),
+            "WAR" when model.Resource("SURGING_TEMPEST") > 0 && model.Resource("NASCENT_CHAOS") == 0 => Ready(7389),
+            "WHM" when remaining < 1.5f => Ready(136),
+            _ => null
+        };
+    }
 
     internal static float[] GroupWindows(IEnumerable<float> anchors)
     {

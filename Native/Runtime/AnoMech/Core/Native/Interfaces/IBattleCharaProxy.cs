@@ -49,6 +49,9 @@ public interface IBattleCharaProxy
     bool IsModelReady { get; }
 
     byte ModelState { get; }
+    // A model-specific timeline can have an unrelated meaning on the base
+    // skeleton. Backends without a live skeleton readback return null.
+    uint? ModelSkeletonId => null;
 
     // ── Casting ──────────────────────────────────────────────────────────────
 

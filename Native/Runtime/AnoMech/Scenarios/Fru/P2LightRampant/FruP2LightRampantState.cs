@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Fru.P2LightRampant;
 
@@ -32,7 +33,8 @@ public sealed class FruP2LightRampantState
     public bool Pairs { get; }
     public bool SupportPairs { get; }
 
-    public FruP2LightRampantState(Rng rng, PartyRole playerRole, FruP2LightRampantStateOverrides overrides)
+    public FruP2LightRampantState(Rng rng, PartyRole playerRole, FruP2LightRampantStateOverrides overrides,
+        DragonsongTargetPlan? targets = null)
     {
         var roles = rng.Shuffle(Enum.GetValues<PartyRole>());
         var duties = overrides.Duty.Resolve(playerRole);
@@ -45,15 +47,21 @@ public sealed class FruP2LightRampantState
         NorthOrbsFirst = overrides.NorthOrbsFirst ?? rng.NextBool();
         Pairs = overrides.Pairs ?? rng.NextBool();
         SupportPairs = rng.NextBool();
+        if (targets?.Has("fru.hammer") == true) puddles = targets.Roles("fru.hammer");
+        if (targets?.Has("fru.steeped") == true) InitiallySteeped = targets.Roles("fru.steeped");
+        if (targets?.Has("fru.banish") == true)
+        {
+            Pairs = targets.Choice("fru.banish", 0) != "spread";
+            SupportPairs = targets.Choice("fru.banish", 0) == "yes";
+        }
 
         // CN two-row priority reads the six remaining seats west to east. The rightmost
         // extra seat crosses, then the southern three occupy the loop in reverse order.
-        var north = Enum.GetValues<PartyRole>().Take(4).Except(puddles).ToList();
-        var south = Enum.GetValues<PartyRole>().Skip(4).Except(puddles).ToList();
-        if (north.Count == 4) { south.Add(north[^1]); north.RemoveAt(3); }
-        if (south.Count == 4) { north.Add(south[^1]); south.RemoveAt(3); }
-        south.Reverse();
-        slots = [.. north, .. south, .. puddles];
+        var loop = FruTargeting.LightLoop((int)puddles[0], (int)puddles[1]);
+        slots = [.. loop.Select(s => (PartyRole)s), .. puddles];
+        if (targets?.Has("fru.weight") == true)
+            WeightSlot = Enumerable.Range(0, 6).Single(i => targets.Choice("fru.weight", loop[i]) == "yes" &&
+                targets.Choice("fru.weight", loop[(i + 1) % 6]) == "yes");
     }
 
     public PartyRole Slot(int index) => slots[index];

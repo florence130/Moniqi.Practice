@@ -1,13 +1,13 @@
 export function validateAutoApplication(profile:unknown,level:number):string|undefined {
     if(profile===undefined||profile===null)return undefined;
-    if(![90,100].includes(level)||profile!==`cn-2026.10.06-auto-application${level}-v1`)
+    if(![80,90,100].includes(level)||profile!==`cn-2026.10.06-auto-application${level}-v1`)
         throw Error("Auto application requires an independent matching level contract");
     return profile as string;
 }
 
 export function validateAutoNumeric(profile:unknown,level:number,numeric:string|undefined,application:string|undefined,delay:unknown):string|undefined {
     if(profile===undefined||profile===null)return undefined;
-    if(!numeric||!application||profile!==`cn-2026.10.06-auto${level}-v1`||![90,100].includes(level)||
+    if(!numeric||!application||profile!==`cn-2026.10.06-auto${level}-v1`||![80,90,100].includes(level)||
         typeof delay!=="number"||!Number.isFinite(delay)||delay<1||delay>10||Math.abs(delay*1000-Math.round(delay*1000))>1e-7)
         throw Error("Auto settlement requires matching numerical/application contracts and intrinsic weapon delay");
     return profile as string;

@@ -50,7 +50,7 @@ internal partial class CombatParty100
     internal bool OwnsPlayerJobState => !disposed && current() && world.Party.Player is { } player &&
         Model(player) is { Faulted: false };
 
-    internal bool OwnsPlayerAction(PlayerAction action) => !disposed && current() && action.ActionType == ActionType.Action &&
+    internal bool OwnsPlayerAction(PlayerAction action) => arena is not ILocalActionSet && !disposed && current() && action.ActionType == ActionType.Action &&
         action.SourceSequence != 0 && world.Party.Player is { } player && Model(player) is { Faulted: false } model &&
         (manualQueue.Matches(action) || pendingPlayer.TryGetValue(action.SourceSequence, out var held) &&
             held.Action.ActionId == action.ActionId && held.Action.TargetId == action.TargetId ||
@@ -59,7 +59,7 @@ internal partial class CombatParty100
     internal void AcceptPlayer(PlayerAction action) => AcceptPlayer(action, null);
     internal bool AcceptMedicineItem(PlayerAction action)
     {
-        if (action.ActionType != ActionType.Item || action.Step != PlayerActionStep.Resolved ||
+        if (arena is ILocalActionSet || action.ActionType != ActionType.Item || action.Step != PlayerActionStep.Resolved ||
             world.Party.Player is not { } player || !player.IsAlive() || player.ActionsLocked ||
             Model(player) is not { } model) return false;
         return model.TryUseMedicineItem(action.ActionId);

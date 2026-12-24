@@ -11,7 +11,7 @@ public sealed partial class CombatJobModelBridge
     private readonly List<(CombatSummonView Owner, JsonElement Event)> pendingSummonEvents=[];
     private readonly object summonLifeObserver = new();
     private bool observingSummonLife;
-    private bool LivingShadowEnabled => job == "DRK" && (selectedJob90 || UsesLevel100JobRules ||
+    private bool LivingShadowEnabled => job == "DRK" && (UsesLevel80JobRules || selectedJob90 || UsesLevel100JobRules ||
         profile.Level == 90 && PetProfileId == CombatPetSettlement.Level90 ||
         profile.Level == 100 && PetProfileId == CombatPetSettlement.Level100);
     private readonly Dictionary<string,Dictionary<int,CombatActorToken>> summonInputTargets=[];

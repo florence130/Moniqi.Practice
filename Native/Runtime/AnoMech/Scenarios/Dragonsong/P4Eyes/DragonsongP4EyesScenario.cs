@@ -6,7 +6,9 @@ using AnoMech.Core.Game;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Dsr.Rules;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Scenarios.Dragonsong.P4Eyes.DragonsongP4EyesState;
 using Actions = AnoMech.Scenarios.Dragonsong.DragonsongActions;
@@ -34,11 +36,23 @@ public sealed class DragonsongP4EyesScenario : IScenario
     public const float SwapRange = 1f;
     public const float PopRange = 2f;
 
-    private sealed class Orb(SimEnemy actor, bool yellow)
+    private sealed class Orb(SimEnemy actor, bool yellow, float spawnedAt)
     {
         public SimEnemy Actor { get; } = actor;
         public bool Yellow { get; } = yellow;
         public bool Popped { get; set; }
+        private float applied;
+        private bool ready;
+
+        public void Grow(float now)
+        {
+            if (Actor.Proxy is not { Exists: true } proxy || proxy is not IActorModelScale model) return;
+            var scale = EyeOrbRules.Radius(Yellow, now - spawnedAt);
+            if (applied == scale && ready == proxy.IsModelReady && model.ModelScale == scale) return;
+            if (!model.TrySetModelScale(scale)) return;
+            applied = scale;
+            ready = proxy.IsModelReady;
+        }
     }
 
     private SimWorld world = null!;
@@ -49,7 +63,7 @@ public sealed class DragonsongP4EyesScenario : IScenario
     private readonly List<SimTether> eyeTethers = [];
     private const uint EstinienBase = 0x333F, EstinienName = 11312;
     // 29050's logged spots; the eyes move out 0.6s into it (as in the P6 interlude).
-    private const float EnterOffset = 2f;
+    internal const float EnterOffset = 2f;
     private const float EnterMoveAfter = 0.6f;
     private readonly DragonsongChoreography.Stage stage = new();
     private readonly DragonsongHelpers helpers = new();
@@ -231,7 +245,7 @@ public sealed class DragonsongP4EyesScenario : IScenario
     {
         if (world.SpawnEnemy(new EnemySpawnConfig(baseId, NameId: nameId, Level: Level, EnemyList: EnemyListMode.Never,
                 Placement: new Placement(at, 0f))) is { } actor)
-            orbs.Add(new Orb(actor, yellow));
+            orbs.Add(new Orb(actor, yellow, world.Events.Elapsed));
     }
 
     private void Paint(SimCharacter member)
@@ -278,8 +292,11 @@ public sealed class DragonsongP4EyesScenario : IScenario
                 }
             }
 
-        foreach (var orb in orbs.Where(o => !o.Popped && (o.Yellow ? yellowReady : blueReady)))
+        foreach (var orb in orbs)
         {
+            if (orb.Popped || !orb.Actor.IsActive) continue;
+            orb.Grow(world.Events.Elapsed);
+            if (!(orb.Yellow ? yellowReady : blueReady)) continue;
             var at = DragonsongHelpers.Flat(orb.Actor.Position);
             if (!alive.Any(m => red.Contains(m) && Vector3.Distance(DragonsongHelpers.Flat(m.Position), at) <= PopRange)) continue;
             orb.Popped = true;

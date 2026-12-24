@@ -14,7 +14,7 @@ namespace AnoMech.Tests;
 // Produces the current selected-90 source-model trace across the continuous P2-P7 run. The local
 // player cannot use the native ActionManager in the fake host, so this evidence covers the seven
 // simulated NPC seats and records that limitation in the artifact instead of inventing an eighth log.
-public sealed class DragonsongRotationTraceTests
+public sealed partial class DragonsongRotationTraceTests
 {
     private Lumina.GameData? sheets;
     private object? previousDataManager;

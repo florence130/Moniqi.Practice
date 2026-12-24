@@ -3,6 +3,7 @@ using AnoMech.Core.Combat.Player.Kits;
 using AnoMech.Core.Game;
 using AnoMech.Scenarios.Fru.Encounter;
 using static AnoMech.Scenarios.Fru.Encounter.FruDragoonPlayer;
+using static AnoMech.Scenarios.Fru.Encounter.FruJointSequence;
 
 namespace AnoMech.Tests;
 

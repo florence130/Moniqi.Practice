@@ -13,7 +13,8 @@ const persistent = new Set([
 export function initializeSourceLife(session: any, resources: any[]) {
     const level = session.game.config.level;
     if (!session.game.nativePartyOwned || !session.ownedResurrection ||
-        !((level === 90 && session.numericProfile === "cn-2026.10.06-numeric90-v1") ||
+        !((level === 80 && session.numericProfile === "cn-2026.10.06-numeric80-v1") ||
+          (level === 90 && session.numericProfile === "cn-2026.10.06-numeric90-v1") ||
           (level === 100 && session.numericProfile === "cn-2026.10.06-numeric100-v1"))) return;
     session.lifeDefaults = resources.map(({key, value, enabled, remaining}) =>
         ({key, value, enabled, recurring: remaining != null}));

@@ -67,6 +67,34 @@ public sealed class EncounterPresentationTests
         4, 1, false, 0, 0, 0, 0, Actor, 0) { RequiresModel = true };
 
     [Test]
+    public void LateOrbModelReceivesOnlyItsLatestGrowthAndNeverScalesASeat()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var natives = PeerNatives.Install();
+        var replay = new PacketReplay(natives, game.World, PartyRole.MainTank);
+        try
+        {
+            replay.Apply(HiddenBoss with { BNpcBaseId = DragonsongConstants.BNpcBaseId.AzurePrice });
+            var orb = fake.BattleCharas.Find(replay.Enemies.Values.Single().EntityId)!;
+            var model = (IActorModelScale)replay.Enemies.Values.Single().Proxy!;
+            replay.Apply(new ModelScalePacket(Actor, .5f) { RequiresModel = true });
+            replay.Apply(new ModelScalePacket(Actor, 1.5f) { RequiresModel = true });
+            replay.Apply(new ModelScalePacket(PacketActor.Self, 2));
+            Assert.That(model.ModelScale, Is.EqualTo(1));
+            orb.IsModelReady = true;
+            replay.Tick();
+            Assert.That(model.ModelScale, Is.EqualTo(1.5f));
+            Assert.That(((IActorModelScale)natives.RealCharas.LocalPlayer).ModelScale, Is.EqualTo(1));
+            Assert.That(replay.Waiting, Is.Zero);
+        }
+        finally { replay.Clear(); natives.Uninstall(); }
+    }
+
+    [Test]
     public void AConfirmedMarkerIsDeliveredBeforeItsResultEvenWhenTheModelIsLate()
     {
         var fake = FakeGame.Install();

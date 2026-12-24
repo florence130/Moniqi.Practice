@@ -15,6 +15,7 @@ ControlCommand received = null;
 var operations = new List<string>();
 var serverReady = new TaskCompletionSource();
 RuntimeSnapshot Snapshot(long generation) => new RuntimeSnapshot { practiceFramework = "soil", diagnostic = PracticeFault.Music.Stamp(),
+    actHits = new PracticeActPage { jobs = new[] { 21, 19, 24, 28 }, hits = new[] { new PracticeActHit { action = 802, amount = 123 } } },
     briefingEnabled = true, lastRun = new LastRunSnapshot { rows = new[] { new LastRunRow { damage = 5000000000L } } }, teachingEnabled = true, teaching = new TeachingFrame { x = 6 },
     duties = new[] { new DutyInfo { phases = new[] { new PhaseInfo { strategy = "sample" } } } }, runtimeId = "runtime-A", generation = generation, capabilities = new[] { "command.enter", "command.leave", "command.createRoom", "command.joinRoom" }, state = "ready" };
 async Task Serve()
@@ -73,6 +74,10 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
         client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = "  mq6-example" } }) == null,
         "IPv6 hosting and joining require the advertised IPv6 capability");
     var display = client.View.Snapshot;
+    display.actHits.jobs[3] = 0;
+    display.actHits.hits[0].amount = 0;
+    Check(client.View.Snapshot.actHits.jobs[3] == 28 && client.View.Snapshot.actHits.hits[0].amount == 123,
+        "ACT jobs and individual healing settlements are independent across desktop reads");
     display.lastRun.rows[0].damage = 0;
     Check(client.View.Snapshot.briefingEnabled && client.View.Snapshot.lastRun.rows.Single().damage == 5000000000L, "last-run rows are independent across desktop reads");
     display.teaching.x = -90; display.duties[0].phases[0].strategy = "changed";
@@ -103,8 +108,8 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     using var listener=new NamedPipeServerStream(copyPipe,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous);
     var wire=new List<ControlCommand>();
     var rich=new RuntimeSnapshot { runtimeId="copy-test", generation=1, state="ready",dutyId="fru",playerRoleOverride=6,dutyComplete=true,
-        playerAiEnabled=true,playerAiStatus="automatic input active",
-        capabilities=new[]{"command.setPlayerRole","command.setPracticeJob","command.setNpc","npc.preset","command.setPlayerAi","command.start",ControlContract.DragonsongTargetsFeature,
+        playerAiEnabled=true,playerAiStatus="automatic input active",aiBonuses=new() { damagePercent=2,healingPercent=15 },
+        capabilities=new[]{"command.setPlayerRole","command.setPracticeJob","command.setNpc","npc.preset","command.setPlayerAi","command.setAiBonuses","command.start",ControlContract.DragonsongTargetsFeature,
             "command.createRoom", "command.joinRoom", ControlContract.RoomPortMappingFeature, ControlContract.RoomIPv6Feature, ControlContract.RoomRelayFeature},
         room=new RoomSnapshot{state="idle",mappingDetail="Gateway status"},
         practiceJob=new PracticeJobSnapshot{selectedJob=28,effectiveJob=28,effectiveLevel=90,originalJob=24,originalLevel=100,state="active",reason="reference",restorationPending=true,supportedJobs=new[]{new PracticeJobOption{jobId=28,name="SCH",level=90,available=true},new PracticeJobOption{jobId=20,name="MNK100",level=100,available=true},new PracticeJobOption{jobId=22,name="Unreviewed100",level=100,available=true},new PracticeJobOption{jobId=24,name="WHM Eden",level=100,available=true}}},
@@ -137,6 +142,19 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var view=client.View.Snapshot;
     view.room.mappingDetail = "mutated";
     Check(client.View.Snapshot.room.mappingDetail == "Gateway status", "Gateway status survives framing and independent UI reads");
+    var edited = client.View.Snapshot.aiBonuses;
+    edited.damagePercent = 0;
+    edited.healingPercent = 41;
+    Check(client.View.Snapshot.aiBonuses is { damagePercent: 2, healingPercent: 15 }, "AI bonus drafts do not mutate the active party");
+    var bonusId = client.Submit(new ControlCommand { action = "setAiBonuses", dutyId = "fru", aiBonuses = edited });
+    edited.damagePercent = 90;
+    await Until(() => client.View.Receipts.Any(r => r.commandId == bonusId && r.status == "completed"));
+    lock (wire)
+    {
+        Check(wire.Single() is { action: "setAiBonuses", dutyId: "fru", aiBonuses: { damagePercent: 0, healingPercent: 41 }, partyJobs: null },
+            "AI bonuses are copied independently and explicit zero survives the pipe");
+        wire.Clear();
+    }
     var create = new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "192.168.5.70", port = 38646,
         portMapping = new RoomPortMapping { mode = RoomPortMapping.Upnp, publicPort = 41012 } } };
     Check(client.Submit(new ControlCommand { action = "joinRoom", roomOptions = create.roomOptions }) == null,

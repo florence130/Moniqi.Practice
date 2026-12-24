@@ -210,7 +210,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
 
     private void BoundOfFaith(int safeSide)
     {
-        var marked = rng.Shuffle(world.Party.ActiveMembers()).Take(2).ToArray();
+        var marked = FruTargets.Ordered(world, "fru.bound", rng.Shuffle(world.Party.ActiveMembers()), 2);
         if (marked.Length == 2 && marked[0] is ISimPartyMember first && marked[1] is ISimPartyMember second)
         {
             bool North(PartyRole role) => BoundNorth(role, first.Role, second.Role);
@@ -247,7 +247,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
 
     private void FallOfFaith()
     {
-        var marked = rng.Shuffle(world.Party.ActiveMembers()).Take(4).ToArray();
+        var marked = FruTargets.Ordered(world, "fru.fall", rng.Shuffle(world.Party.ActiveMembers()), 4);
         var fireColors = marked.Select(_ => rng.NextBool()).ToArray();
         int[] imageOctants = [7, 0, 1]; // NW, N, NE after Fatebreaker.
         float[] reveal = [0, 3.11f, 5.61f, 8.15f];

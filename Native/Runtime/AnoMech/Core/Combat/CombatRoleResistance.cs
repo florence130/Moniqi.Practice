@@ -11,9 +11,10 @@ public sealed record CombatRoleResistanceRule(uint ActionId, ushort StatusId, st
 
 public static class CombatRoleResistance
 {
+    public const string Profile80 = "cn-2026.10.06-owned-role-resistance80-v1";
     public const string Profile90 = "cn-2026.10.06-owned-role-resistance90-v1";
     public const string Profile100 = "cn-2026.10.06-owned-role-resistance100-v1";
-    internal static string? ProfileFor(int level) => level switch { 90 => Profile90, 100 => Profile100, _ => null };
+    internal static string? ProfileFor(int level) => level switch { 80 => Profile80, 90 => Profile90, 100 => Profile100, _ => null };
     public const double Duration = 6;
     public static CombatRoleResistanceRule? For(string job, int level)
         => ProfileFor(level) == null ? null : job switch

@@ -4,7 +4,7 @@ import { Event } from "../../../Sources/Combat/External/xivintheshell/src/Game/R
 
 export function validateBunshin(profile:unknown,level:number,numeric:string|undefined,job:string):string|undefined {
     if(profile===undefined)return undefined;
-    if(!numeric||job!=="NIN"||![90,100].includes(level)||profile!==(rules.Profiles as any)[level])
+    if(numeric!==`cn-2026.10.06-numeric${level}-v1`||job!=="NIN"||![80,90,100].includes(level)||profile!==(rules.Profiles as any)[level])
         throw Error("Bunshin requires its independent matching numerical level contract and NIN owner");
     return profile as string;
 }

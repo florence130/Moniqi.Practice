@@ -83,6 +83,7 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
     private readonly DragonsongGroundEffects poolEffects = new();
     private readonly List<(Vector3 At, bool Burning)> pools = [];
     private readonly HashSet<SimCharacter> struck = [];
+    private readonly HashSet<PartyRole> lightning = [];
     private bool twistersUp;
     private bool poolsUp;
     private readonly Dictionary<SimCharacter, Guid> cleanDives = [];
@@ -94,6 +95,8 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         cleanDives.Clear();
         releasedDives.Clear();
         state = new DragonsongP5WrathOfTheHeavensState(world.Rng, overrides, DragonsongTargets.For(world));
+        lightning.Clear();
+        lightning.UnionWith(state.Thunderstruck);
         world.Teaching.Explain(TethersAt, SkywardLeapAt - TethersAt, "风枪 · 跳跃与双线", "跳跃、骑士连线或无点名。", role => role == state.LeapTarget
             ? "你有跳跃点名，远离队伍放圈。" : state.SpiralTargets.Contains(role) ? "你有冲锋连线，向外拉开。" : "无点名，躲跳跃和冲锋。");
         tethers.Clear(); twisters.Clear(); pools.Clear(); struck.Clear();
@@ -323,25 +326,32 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
             helpers.At(Vector3.Zero, FacingTo(Vector3.Zero, member.Position))?.Cast(Actions.AscalonsMercyRevealedAoe, member);
     }
 
+    public void OnStatusAdded(StatusAdded added)
+    {
+        if (added.StatusId == StatusId.Thunderstruck && added.Holder is ISimPartyMember member)
+            lightning.Add(member.Role);
+    }
+
     public void OnStatusLost(StatusLost lost)
     {
         if (lost.StatusId != StatusId.Thunderstruck || lost.Reason != StatusLossReason.Expired || !lost.Holder.IsAlive()) return;
         helpers.At(DragonsongHelpers.Flat(lost.Holder.Position))?.Cast(Actions.ChainLightningAoe, lost.Holder);
     }
 
-    // Both chases keep the first bait until death. Each remaining drop then
-    // picks a random living player. A raise cannot restore the old lock.
+    // A raise cannot restore the old lock or erase a previous lightning assignment.
     private void Chase(PartyRole role, float[] times, string stream, Action<Vector3> drop)
     {
         ActionActorSnapshot? original = null;
         foreach (var time in times)
             world.Events.Add(time, () =>
             {
-                if (time == times[0] && Member(role) is { } first) original = ActionActorSnapshot.Capture(first);
-                if (original is { IsCurrent: true }) drop(DragonsongHelpers.Flat(original.Actor.Position));
+                if (time == times[0] && !lightning.Contains(role) && Member(role) is { } first)
+                    original = ActionActorSnapshot.Capture(first);
+                if (original is { IsCurrent: true } && !lightning.Contains(role)) drop(DragonsongHelpers.Flat(original.Actor.Position));
                 else
                 {
-                    var alive = world.Party.ActiveMembers().Where(m => m.IsAlive()).ToArray();
+                    var alive = world.Party.ActiveMembers().Where(m => m.IsAlive() && m is ISimPartyMember seat &&
+                        !lightning.Contains(seat.Role)).ToArray();
                     if (alive.Length > 0) drop(DragonsongHelpers.Flat(world.Stream(stream).NextObj(alive).Position));
                 }
             });

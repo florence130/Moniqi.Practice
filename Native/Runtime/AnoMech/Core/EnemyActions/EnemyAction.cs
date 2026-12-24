@@ -17,6 +17,9 @@ public sealed record EnemyAction(uint ActionId)
     internal Action<SimWorld, SimCharacter, SimCharacter, SimStatus>? OnImpactStatusConfirmed { get; init; }
     internal ushort PlayerSourceSequence { get; init; }
     internal Func<bool>? CanRelease { get; init; }
+    // A delayed player hit may depend on a particular targetable window.
+    // The area is frozen at release. Only the original recipient is rechecked.
+    internal Func<SimEnemy, bool>? CanReceiveDelayedHit { get; init; }
     internal bool AllowCasterWalk { get; init; }
     internal Action? OnCastMoved { get; init; }
     internal AnoMech.Core.Game.ActionActorSnapshot? AlliedStatusRecipient { get; init; }

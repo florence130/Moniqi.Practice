@@ -58,6 +58,8 @@ public sealed partial class ClientCombatRuntime
     {
         liveJobData??=CombatJobNativeData.LoadEmbedded();var observed=liveJobData.Action(actionId);
         if (observed == null) return null;
+        if (LocalEncounter90 is { } encounter)
+            return Core.Combat.Player.PlayerTargeting.WithWeaponRange(observed, source.ClassJob, encounter.Sync);
         if (Plugin.DataManager is { } data && data.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(actionId, out var row) &&
             NpcActionRange(source, row.Range) is { } installedRange)
             return observed with { Range = installedRange, AttackType = DeliveryAttackType(row.AttackType.RowId, false) };

@@ -6,7 +6,7 @@ export const dreamOffsets = [0, .134, .267];
 
 export function validateDream(profile:unknown,level:number,numeric:string|undefined,job:string):string|undefined {
     if(profile===undefined)return undefined;
-    if(!numeric||job!=="NIN"||![90,100].includes(level)||profile!==`cn-2026.10.06-dream${level}-v1`)
+    if(!numeric||job!=="NIN"||![80,90,100].includes(level)||profile!==`cn-2026.10.06-dream${level}-v1`)
         throw Error("Dream Within a Dream requires its independent matching NIN numerical contract");
     return profile as string;
 }

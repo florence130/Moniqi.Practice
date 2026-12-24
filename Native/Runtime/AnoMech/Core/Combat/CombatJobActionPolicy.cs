@@ -10,6 +10,20 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatJobActionPolicy
 {
+    // The exported ComboReady flag only checks the preceding combo action.
+    // Meikyo also enables the two area finishers in the job model.
+    internal static bool ComboAvailable(CombatJobModelAction skill, bool meikyo) =>
+        skill.ComboReady || meikyo && skill.Key is "GEKKO" or "KASHA" or "YUKIKAZE" or "MANGETSU" or "OKA";
+
+    internal static string? AreaComboFor(CombatJobModelBridge model, CombatJobModelAction chosen) =>
+        chosen.Key switch
+        {
+            "GEKKO" or "JINPU" or "KASHA" or "SHIFU" or "YUKIKAZE" when model.Resource("FUGETSU") == 0 => "MANGETSU",
+            "KASHA" or "SHIFU" => "OKA",
+            "GEKKO" or "JINPU" => "MANGETSU",
+            _ => null
+        };
+
     // ActionCombo includes routes gated by a job tracker instead of a potency bonus.
     // These are the accepted replacements, never the original hotbar button.
     internal static bool IsManualCombo(string job, CombatJobModelAction skill) => job switch
@@ -380,12 +394,17 @@ public static class CombatJobActionPolicy
                 model.Resource("REAWAKENED") > 0) return null;
             return model.Actions(34647).FirstOrDefault(a => a.Key == "SERPENTS_IRE" && a.Ready && !held(a));
         }
-        if (model.JobRotationProfile != Samurai100) return null;
+        var samurai90 = model.Snapshot.GetProperty("level").GetInt32() == 90 &&
+            model.Snapshot.GetProperty("job").ValueEquals("SAM");
+        if (model.JobRotationProfile != Samurai100 && !samurai90) return null;
+        if (samurai90 && (!double.IsFinite(targetReturnsIn) || targetReturnsIn < DefaultAbilityLock)) return null;
         // Restore a missing damage buff with a real combo finisher as soon as the boss returns.
         if (targetReturnsIn <= 5 && model.Resource("FUGETSU") == 0 && model.Resource("MEIKYO_SHISUI") == 0 &&
             model.Actions(7499).FirstOrDefault(a => a.Key == "MEIKYO_SHISUI" && a.Ready && !held(a)) is { } meikyo) return meikyo;
-        // Leave at least half the 30s proc duration for both Ogi and Zanshin after the return.
-        if (model.Resource("KENKI") > 50 || model.Resource("ZANSHIN_READY") > 0 || model.Resource("OGI_READY") > 0) return null;
+        // Leave at least half of Ogi's 30s duration after the return. Only
+        // the level 100 rotation can also have a pending Zanshin.
+        if (model.Resource("KENKI") > 50 || model.Resource("OGI_READY") > 0 ||
+            !samurai90 && model.Resource("ZANSHIN_READY") > 0) return null;
         return model.Actions(16482).FirstOrDefault(a => a.Key == "IKISHOTEN" && a.Ready && !held(a));
     }
 
@@ -423,6 +442,17 @@ public static class CombatJobActionPolicy
     }
 
     // `held`: actions the caller's duty plan keeps for later (Dragonsong's burst windows).
+    internal static CombatJobModelAction? Select80(CombatJobModelBridge model, CombatActorToken target,
+        Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> held, bool moving)
+    {
+        if (model.NumericProfileId != CombatHitSettlement.Level80 || model.BaseNumericProfile.Level != 80)
+            throw new InvalidOperationException("The level 80 selector requires an owned level 80 model.");
+        if (!model.SourceCanAct) return null;
+        var job = model.Snapshot.GetProperty("job").GetString()!;
+        return Select(job, model, target, metadata, held, shortCircuitAdmission: true, gcdAware: true,
+            moving: moving, targetLifetime: model.BossModWindow?.DowntimeIn);
+    }
+
     public static CombatJobModelAction? Select(string job,CombatJobModelBridge model,CombatActorToken target,Func<uint,CombatJobActionMetadata?> metadata,
         Func<CombatJobModelAction,bool>? held=null,bool shortCircuitAdmission=false,string? actionQueryProfile=null,bool gcdAware=false, bool moving=false,
         IReadOnlyList<string>? priorityOverride=null, bool bardRecoveryWeave=false, double? targetLifetime=null, double? secondTargetIn=null,
@@ -450,6 +480,11 @@ public static class CombatJobActionPolicy
                    "ENCHANTED_ZWERCHHAU", "ENCHANTED_RIPOSTE", "VERAERO_III", "VERTHUNDER_III", "GRAND_IMPACT", "VERSTONE", "VERFIRE", "JOLT_III", "JOLT_II"]
                 : [..order, "ACCELERATION", "SWIFTCAST"];
         var blackMage100 = gcdAware && model.JobRotationProfile == BlackMage100;
+        var synced80 = gcdAware && level == 80 && model.NumericProfileId == CombatHitSettlement.Level80;
+        var blackMage80 = synced80 && job == "BLM";
+        if (blackMage80)
+            order = ["MANAFONT", "LEY_LINES", "TRIPLECAST", "SWIFTCAST", "THUNDER_III", "XENOGLOSSY",
+                "DESPAIR", "FIRE_IV", "BLIZZARD_IV", "FIRE_III", "BLIZZARD_III", "BLIZZARD"];
         if (blackMage100) order = ["TRANSPOSE", "LEY_LINES", "MANAFONT", "AMPLIFIER", "TRIPLECAST", "SWIFTCAST", "HIGH_THUNDER", "FLARE_STAR",
             "XENOGLOSSY", "PARADOX", "DESPAIR", "FIRE_IV", "BLIZZARD_IV", "FIRE_III", "BLIZZARD_III"];
         bool cleaveFire = blackMage100 && hitsTwoOriginals?.Invoke(162) == true;
@@ -468,7 +503,7 @@ public static class CombatJobActionPolicy
         bool finalWildfire = machinist && targetLifetime is > 0 and <= 1.5 && model.Resource("WILDFIRE_HITS") > 0;
         if (finalWildfire) order = ["DETONATOR", ..order];
         var pct100 = gcdAware && model.JobRotationProfile == Pictomancer100;
-        var pctCanvas = pct100 || gcdAware && job == "PCT" && level == 90;
+        var pctCanvas = pct100 || gcdAware && job == "PCT" && (level == 90 || synced80);
         if (pctCanvas) order = [..order, "HAMMER_MOTIF", "POM_MOTIF", "WING_MOTIF", "STARRY_SKY_MOTIF"];
         if (pct100) order = ["STAR_PRISM", "RAINBOW_DRIP", "RETRIBUTION_OF_THE_MADEEN", "MOG_OF_THE_AGES", "CLAWED_MUSE", "FANGED_MUSE", ..order, "CLAW_MOTIF", "MAW_MOTIF"];
         var pctTravel = pctCanvas && model.BossModWindow?.Phase == "P6";
@@ -510,12 +545,13 @@ public static class CombatJobActionPolicy
         if (model.JobRotationProfile == Warrior100) order = ["PRIMAL_WRATH", "PRIMAL_RUINATION", ..order];
         if (model.JobRotationProfile == Gunbreaker100) order = ["LION_HEART", "NOBLE_BLOOD", "REIGN_OF_BEASTS", ..order];
         if (model.JobRotationProfile == Sage100) order = ["EUKRASIAN_DOSIS_III", "EUKRASIA", "PSYCHE", ..order];
+        if (synced80 && job == "SGE") order = ["EUKRASIAN_DOSIS_II", "EUKRASIA", ..order];
         if (model.JobRotationProfile == Astrologian100) order = ["THE_BALANCE", "THE_SPEAR", ..order];
         var monkForm = (monk90 || monk100) && model.Resource("PERFECT_BALANCE") > 0
             ? NextMonkBlitzForm(model.Resource("LUNAR_NADI") > 0, model.Resource("SOLAR_NADI") > 0,
                 (int)model.Resource("BEAST_CHAKRA_1"), (int)model.Resource("BEAST_CHAKRA_2")) : 0;
         var reaper100 = gcdAware && model.JobRotationProfile == CombatReaperActionPolicy.Level100;
-        var maintainReaperMark = gcdAware && job == "RPR" && (reaper100 || level == 90);
+        var maintainReaperMark = gcdAware && job == "RPR" && (reaper100 || level == 90 || synced80);
         if (maintainReaperMark)
             order = ["PERFECTIO", "SACRIFICIUM", "EXECUTIONERS_GIBBET", "EXECUTIONERS_GALLOWS", ..order,
                 "UNVEILED_GIBBET", "UNVEILED_GALLOWS", "HARVEST_MOON", "HARPE"];
@@ -536,13 +572,13 @@ public static class CombatJobActionPolicy
         if (viper && level >= 15) order = [..order, "WRITHING_SNAP"];
         if (viper100) order = ["FIRST_LEGACY", "SECOND_LEGACY", "THIRD_LEGACY", "FOURTH_LEGACY", ..order];
         if (monk90) order = [..order, "RIDDLE_OF_WIND"];
-        var scholarMovement = gcdAware && job == "SCH" && CombatDragonsong90ActionPolicy.ScholarMovementPhase(model.BossModWindow?.Phase) &&
-            level == 90;
+        var scholarMovement = gcdAware && job == "SCH" && level is 80 or 90 &&
+            (model.BossModWindow?.HasMovementPlan == true || CombatDragonsong90ActionPolicy.ScholarMovementPhase(model.BossModWindow?.Phase));
         if (scholarMovement)
             order = [..order, "RUIN_II"];
         var samurai90 = gcdAware && job == "SAM" && level == 90;
         var samurai100 = gcdAware && model.JobRotationProfile == Samurai100;
-        var samurai = samurai90 || samurai100;
+        var samurai = samurai90 || samurai100 || synced80 && job == "SAM";
         if (samurai100) order = ["ZANSHIN", "TENDO_KAESHI_SETSUGEKKA", "TENDO_SETSUGEKKA", ..order, "GYOFU"];
         if (samurai100 && enrageReleaseIn > 0)
             order = ["TENDO_KAESHI_GOKEN", "KAESHI_GOKEN", "TENDO_GOKEN", "TENKA_GOKEN", ..order];
@@ -572,6 +608,10 @@ public static class CombatJobActionPolicy
             if (ranks.ContainsKey("VERFLARE") && ranks.ContainsKey("VERHOLY"))
                 (ranks["VERFLARE"], ranks["VERHOLY"]) = (ranks["VERHOLY"], ranks["VERFLARE"]);
         }
+        if (synced80)
+            foreach (var row in all)
+                if (row.LevelResolvedKey is { } tier && tier != row.Key && ranks.TryGetValue(row.Key, out var rank))
+                    ranks[tier] = Math.Min(rank, ranks.GetValueOrDefault(tier, int.MaxValue));
         foreach(var alias in all)
         {
             if(!alias.HotbarEntry||alias.ResolvedKey==null||!ranks.TryGetValue(alias.Key,out var rank)||order.Contains(alias.ResolvedKey))continue;
@@ -588,15 +628,23 @@ public static class CombatJobActionPolicy
             if(admission!=null)admission[action.Key]=allowed;
             return allowed;
         }
-        var candidates=all.Where(a=>a.Ready&&(a.ComboReady||meikyo&&a.Key is "GEKKO" or "KASHA" or "YUKIKAZE")&&a.Kind!="limitbreak"&&ranks.ContainsKey(a.Key));
+        var candidates=all.Where(a=>a.Ready&&ComboAvailable(a,meikyo)&&a.Kind!="limitbreak"&&ranks.ContainsKey(a.Key));
         var actions=(shortCircuitAdmission?candidates:candidates.Where(Admitted)).ToArray();
         var higanbanaWindow = Math.Min(targetLifetime ?? double.PositiveInfinity, model.BossModWindow?.DowntimeIn ?? float.MaxValue);
+        var closingSamuraiWindow = samurai90 && model.BossModWindow is { HasMovementPlan: true } &&
+            higanbanaWindow is > 0 and <= 10;
+        var expiringOgi = samurai90 && model.BossModWindow is { HasMovementPlan: true } &&
+            ResourceRemaining(model, "OGI_READY") is > 0 and < 6;
         // During Meikyo, establish both personal buffs and spend the three distinct Sen
         // on Tendo before diverting the opening Meikyo stacks to a one-Sen DoT.
         var buildTendo = samurai100 && meikyo && model.Resource("TENDO") > 0;
-        var maintainHiganbana = samurai && !buildTendo && model.Resource("FUGETSU") > 0 && higanbanaWindow >= 15;
+        // At 90 a short refresh costs a Sen and can displace the last Midare
+        // and its return. Allow the cast, application and seven full DoT ticks.
+        var minimumBana = samurai90 && model.BossModWindow is { HasMovementPlan: true } ? 23 : 15;
+        var maintainHiganbana = samurai && !buildTendo && model.Resource("FUGETSU") > 0 && higanbanaWindow >= minimumBana;
         var preserveHiganbanaSen = maintainHiganbana &&
-            actions.Any(a => a.Key == "HIGANBANA" && Admitted(a) && !model.EffectActive(a, target));
+            actions.Any(a => a.Key == "HIGANBANA" && Admitted(a) && !model.EffectActive(a, target) &&
+                (!samurai90 || model.BossModWindow is not { HasMovementPlan: true } window || window.CastFits(a.CastSeconds)));
         // Another primal clears Ifrit's Favor and Crimson Strike Ready. Finish the melee pair
         // when the caster is already in range and the mechanic does not require travel.
         var finishIfrit = (summoner90 || summoner100) && !moving &&
@@ -617,7 +665,7 @@ public static class CombatJobActionPolicy
                  model.Resource("EARTH_ATTUNEMENT") == 0 && model.Resource("WIND_ATTUNEMENT") == 0 &&
                  model.Resource("CRIMSON_STRIKE_READY") == 0 && model.Resource("IFRITS_FAVOR") == 0);
         // After the last fire spender, an instant Blizzard III in Umbral Ice avoids the opposing-element penalty.
-        var spentFire = blackMage100 && !cleaveFire && model.Resource("ASTRAL_FIRE") == 3 &&
+        var spentFire = (blackMage100 || blackMage80) && !cleaveFire && model.Resource("ASTRAL_FIRE") == 3 &&
             model.Resource("MANA") < 800 && model.Resource("ASTRAL_SOUL") < 6;
         var manaFontIn = spentFire ? model.SecondsToNextCharge("cd_MANAFONT") : double.PositiveInfinity;
         // A paid instant can bridge the short gap to Manafont without starting an ice phase.
@@ -653,6 +701,27 @@ public static class CombatJobActionPolicy
         }
         bool Viable(CombatJobModelAction action)
         {
+            if (job == "PLD" && level == 90 && action.Kind == "ability" &&
+                CombatPaladinActionPolicy.WaitForCleave90(action.Key, action.RecastSeconds, model.BossModWindow))
+                return false;
+            if (scholarMovement && moving && action.Key == "RUIN_II" &&
+                model.BossModWindow is { HasMovementPlan: true, CastWindowAfterArrival: > 0 } stop &&
+                all.Any(a => a.Key == "BROIL_IV" && a.Ready && a.CastSeconds > 0 &&
+                    a.CastSeconds <= stop.CastWindowAfterArrival &&
+                    a.CastSeconds + .55f < stop.DowntimeIn && metadata(a.ActionId) != null))
+                return false;
+            // A full blood lily can hit both targets once their filters expire.
+            // A short delay must leave time to land the spell before either leaves.
+            if (job == "WHM" && level == 90 && action.Key == "AFFLATUS_MISERY" &&
+                model.BossModWindow is { SecondTargetIn: > 0 and <= 21 and var opens, DowntimeIn: var until } &&
+                until > opens + action.RecastSeconds && model.Resource("LILLIES") < 3) return false;
+            // Chain is bound to its victim. Save it for the next enemy only
+            // when confirmed damage predicts a kill before the time limit.
+            if (job == "SCH" && level == 90 && action.Key == "CHAIN_STRATAGEM" &&
+                model.BossModWindow is { TargetWillChange: true, DowntimeIn: < 10 }) return false;
+            if (job == "WHM" && level == 90 && action.Key == "ASSIZE" &&
+                model.BossModWindow is { HasMovementPlan: true, TargetWillChange: true, DowntimeIn: <= 1.5f })
+                return false;
             if (gcdAware && job == "DRG" && (action.ResolvedKey ?? action.Key) is "SPIRAL_BLOW" or "LANCE_BARRAGE" or "DISEMBOWEL" or "VORPAL_THRUST")
             {
                 bool refresh = CombatDragonsongP1Offense.RefreshDragoonBranch(model, target, action.RecastSeconds);
@@ -666,8 +735,8 @@ public static class CombatJobActionPolicy
             if (finishIfrit && action.ActionId is 25839 or 25840) return false;
             if ((summoner90 || summoner100) && action.Key == "CRIMSON_CYCLONE" &&
                 (moving || !finishIfrit && model.BossModActor(model.SourceActor) != null && model.BossModActor(target) != null)) return false;
-            if (model.JobRotationProfile == Sage100 && action.Key == "EUKRASIA")
-                return model.HostileEffectRemaining("EUKRASIAN_DOSIS_III", target) <= 3 && targetLifetime is not (<= 12);
+            if ((model.JobRotationProfile == Sage100 || synced80 && job == "SGE") && action.Key == "EUKRASIA")
+                return model.HostileEffectRemaining(synced80 ? "EUKRASIAN_DOSIS_II" : "EUKRASIAN_DOSIS_III", target) <= 3 && targetLifetime is not (<= 12);
             if (monk100 && action.Key switch
                 {
                     "DRAGON_KICK" => model.Resource("OPO_OPOS_FURY") > 0,
@@ -675,6 +744,7 @@ public static class CombatJobActionPolicy
                     "DEMOLISH" => model.Resource("COEURLS_FURY") > 0,
                     _ => false
                 }) return false;
+            if (synced80 && action.Key == "CHAOS_THRUST" && action.ComboReady) return true;
             if(model.EffectActive(action,target))return false;
             // Swiftcast is a fallback for movement after legal instant damage and Muse buttons.
             if (pctTravel && action.Key == "SWIFTCAST" &&
@@ -747,7 +817,7 @@ public static class CombatJobActionPolicy
             if (pctCanvas && (!pct100 && moving && action.CastSeconds > 0 || action.Key is "HAMMER_MOTIF" or "POM_MOTIF" or "WING_MOTIF" or "STARRY_SKY_MOTIF" or "CLAW_MOTIF" or "MAW_MOTIF" &&
                 (CanvasPriority(action) < 0 || (model.BossModWindow?.DowntimeIn ?? double.MaxValue) < action.RecastSeconds + 2.5))) return false;
             if (job == "DNC" && action.Key is "EMBOITE" or "ENTRECHAT" or "JETE" or "PIROUETTE" && gcdAware &&
-                CombatJobModelBridge.SelectedDsrPhase(model.BossModWindow?.Phase) && model.Snapshot.GetProperty("level").GetInt32() == 90 &&
+                (synced80 || level == 90 && CombatJobModelBridge.SelectedDsrPhase(model.BossModWindow?.Phase)) &&
                 model.Resource("STANDARD_STEP") == 0 && model.Resource("TECHNICAL_STEP") == 0) return false;
             if (action.Key == "DETONATOR" && job == "MCH" && gcdAware && CombatJobModelBridge.SelectedDsrPhase(model.BossModWindow?.Phase) &&
                 model.Snapshot.GetProperty("level").GetInt32() == 90) return false;
@@ -770,7 +840,7 @@ public static class CombatJobActionPolicy
             if (viper && action.Key == "LAST_LASH" && model.Resource("LAST_LASH_READY") == 0) return false;
             if (gcdAware && model.BossModWindow is { } castWindow && (scholarMovement || castWindow.Phase == "P7") &&
                 model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-                Math.Max(0, action.CastSeconds - .5f) > castWindow.MaxCastTime) return false;
+                !castWindow.CastFits(action.CastSeconds)) return false;
             // Bank one earned chain for raid buffs when there is time to finish it and gauge space to keep attacking.
             if (viper100 && action.Key == "REAWAKEN" && partyBurst is { Left: <= 0, UntilNext: > 0 and <= 22 } burst &&
                 targetLifetime > burst.UntilNext + 15 && model.Resource("READY_TO_REAWAKEN") == 0 && model.Resource("SERPENT_OFFERINGS") <= 70)
@@ -791,6 +861,12 @@ public static class CombatJobActionPolicy
             if (samurai)
             {
                 if (action.Key == "ENPI" && inMelee) return false;
+                if (samurai90 && action.Key == "SHOHA" &&
+                    model.BossModWindow is { HasMovementPlan: true, SecondTargetIn: > 0 and <= 10 and var secondIn } &&
+                    higanbanaWindow > secondIn + 1 && model.Resource("OGI_READY") == 0 &&
+                    (model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") < 3 ||
+                        gcdRemaining > secondIn + DefaultAbilityLock + WeaveSafety))
+                    return false;
                 if (samurai100 && action.Key is ("TENKA_GOKEN" or "TENDO_GOKEN"))
                 {
                     if (enrageReleaseIn is not { } deadline || model.Resource("MEDITATION") != 2 ||
@@ -803,12 +879,18 @@ public static class CombatJobActionPolicy
                     if (deadline >= action.CastSeconds + (nextFinisher ? 1 : 2) * action.RecastSeconds ||
                         deadline <= action.CastSeconds + DefaultAbilityLock + .58) return false;
                 }
-                if (Math.Max(0, action.CastSeconds - .5f) > (model.BossModWindow?.MaxCastTime ?? float.MaxValue)) return false;
+                if (model.BossModWindow?.CastFits(action.CastSeconds) == false) return false;
                 if (meikyo && action.Key is "GYOFU" or "HAKAZE" or "JINPU" or "SHIFU") return false;
                 if (action.Key is ("HAKAZE" or "GYOFU") && model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3) return false;
                 if (action.Key == "MEIKYO_SHISUI")
                 {
                     if (meikyo || samurai100 && model.Resource("TENDO") > 0) return false;
+                    // Do not spend Meikyo with all three Sen in the last
+                    // short window before an extended targetless interval.
+                    if (samurai90 && model.BossModWindow is
+                        { HasMovementPlan: true, UntargetableDuration: > 15, DowntimeIn: > 0 and <= 15 } &&
+                        model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3)
+                        return false;
                     // Finish the earned normal combo before spending a bypass stack on its finisher.
                     if (samurai && model.Resource("FUGETSU") > 0 && model.Resource("FUKA") > 0 && inMelee &&
                         (model.Resource("GEKKO_READY") > 0 && model.Resource("GETSU") == 0 ||
@@ -822,14 +904,16 @@ public static class CombatJobActionPolicy
                 if (action.Key is "KASHA" or "SHIFU") return model.Resource("KA_SEN") == 0;
                 if (action.Key == "YUKIKAZE") return model.Resource("SETSU") == 0;
                 // Both attacks cost 25 Kenki. Keep the last 25 if Senei returns within one normal GCD.
-                if (samurai100 && (action.Key == "HISSATSU_SHINTEN" && model.Resource("KENKI") < 50 ||
+                if ((samurai100 || closingSamuraiWindow) && (action.Key == "HISSATSU_SHINTEN" && model.Resource("KENKI") < 50 ||
                     action.Key == "ZANSHIN" && model.Resource("KENKI") < 75 && ResourceRemaining(model, "ZANSHIN_READY") > 5))
                 {
                     var seneiIn = model.SecondsToNextCharge("cd_SENEI_GUREN");
-                    if (seneiIn <= 2.5 && seneiIn < (targetLifetime ?? double.PositiveInfinity)) return false;
+                    if (seneiIn <= 2.5 && seneiIn < (closingSamuraiWindow ? higanbanaWindow - .67 : targetLifetime ?? double.PositiveInfinity) &&
+                        !(closingSamuraiWindow && model.BossModWindow?.ProjectedKillMargin < 1 &&
+                            model.ActionByKey("HISSATSU_SENEI") is { } senei && held?.Invoke(senei) == true)) return false;
                 }
                 if (action.Key == "HIGANBANA") return maintainHiganbana;
-                if (action.Key == "OGI_NAMIKIRI") return model.Resource("FUGETSU") > 0 &&
+                if (action.Key == "OGI_NAMIKIRI") return (model.Resource("FUGETSU") > 0 || expiringOgi) &&
                     !(samurai100 && model.Resource("TENDO") > 0 && (meikyo || model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3));
             }
             if (job == "WAR")
@@ -843,7 +927,7 @@ public static class CombatJobActionPolicy
                     model.Resource("NASCENT_CHAOS") == 0 && model.Resource("INNER_RELEASE") == 0;
                 if (gcdAware && action.Key == "UPHEAVAL") return tempestLeft > 0;
             }
-            if (blackMage100)
+            if (blackMage100 || blackMage80)
             {
                 var fire = model.Resource("ASTRAL_FIRE");
                 var ice = model.Resource("UMBRAL_ICE");
@@ -862,6 +946,8 @@ public static class CombatJobActionPolicy
                     "AMPLIFIER" => model.Resource("POLYGLOT") < 3,
                     "RETRACE" => !moving && model.AwayFromOwnLeyLines,
                     "MANAFONT" => fire > 0 && mana < 800 && model.Resource("ASTRAL_SOUL") < 6,
+                    "THUNDER_III" => model.HostileEffectRemaining("THUNDER_III", target) < 3,
+                    "BLIZZARD" => ice == 0 && fire == 0 && mana < 800,
                     "HIGH_THUNDER" or "HIGH_THUNDER_II" => (key == "HIGH_THUNDER_II") == cleaveThunder &&
                         Math.Max(model.HostileEffectRemaining("HIGH_THUNDER", target), model.HostileEffectRemaining("HIGH_THUNDER_II", target)) < 3,
                     "FOUL" => cleaveFoul,
@@ -904,16 +990,22 @@ public static class CombatJobActionPolicy
             _ => 0,
         };
         bool ViperHaste(CombatJobModelAction action) => missingViperHaste && action.Key == "SWIFTSKINS_COIL";
-        bool SharedP7Buff(CombatJobModelAction action) => model.BossModWindow?.Phase == "P7" &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            action.Key is "BATTLE_VOICE" or "RADIANT_FINALE" or "CHAIN_STRATAGEM" or "BATTLE_LITANY";
+        bool RaidBuffPriority(CombatJobModelAction action) => level == 90 &&
+            (model.BossModWindow?.Phase == "P7" || model.BossModWindow is { HasMovementPlan: true } &&
+                (job != "BRD" || model.Resource("WANDERERS_MINUET") > 0 ||
+                    model.Resource("MAGES_BALLAD") > 0 || model.Resource("ARMYS_PAEON") > 0)) &&
+            (action.Key is "BATTLE_VOICE" or "RADIANT_FINALE" or "CHAIN_STRATAGEM" or "BATTLE_LITANY" ||
+                job == "BRD" && action.Key == "WANDERERS_MINUET" &&
+                model.BossModWindow is { HasMovementPlan: true, DowntimeIn: > 4 } &&
+                model.Resource("ARMYS_PAEON") > 0 && model.Resource("WANDERERS_CODA") == 0 &&
+                model.Resource("MAGES_CODA") > 0 && model.Resource("ARMYS_CODA") > 0);
         if (!gcdAware)
             return shortCircuitAdmission
                 ? actions.OrderByDescending(a=>a.Kind=="ability")
-                    .ThenByDescending(SharedP7Buff).ThenByDescending(ViperPriority).ThenByDescending(ViperHaste).ThenByDescending(a=>a.Availability.GetProperty("highlight").GetBoolean()).ThenBy(a=>ranks[a.Key])
+                    .ThenByDescending(RaidBuffPriority).ThenByDescending(ViperPriority).ThenByDescending(ViperHaste).ThenByDescending(a=>a.Availability.GetProperty("highlight").GetBoolean()).ThenBy(a=>ranks[a.Key])
                     .FirstOrDefault(a=>Admitted(a)&&Viable(a))
                 : actions.Where(Viable).OrderByDescending(a=>a.Kind=="ability")
-                    .ThenByDescending(SharedP7Buff).ThenByDescending(ViperPriority).ThenByDescending(ViperHaste).ThenByDescending(a=>a.Availability.GetProperty("highlight").GetBoolean()).ThenBy(a=>ranks[a.Key]).FirstOrDefault();
+                    .ThenByDescending(RaidBuffPriority).ThenByDescending(ViperPriority).ThenByDescending(ViperHaste).ThenByDescending(a=>a.Availability.GetProperty("highlight").GetBoolean()).ThenBy(a=>ranks[a.Key]).FirstOrDefault();
 
         bool Accepted(CombatJobModelAction action) => (shortCircuitAdmission ? Admitted(action) : true) &&
             OutputFits(action, model) && Viable(action) && !ReserveForBurst(action, model.BossModWindow, gcdRemaining);
@@ -936,6 +1028,14 @@ public static class CombatJobActionPolicy
         }
         if (samurai100 && enrageReleaseIn is > 0 and <= 2 * DefaultAbilityLock + .58 &&
             actions.FirstOrDefault(a => FinalShoha(a, enrageReleaseIn) && Accepted(a)) is { } lastShoha) return lastShoha;
+        // The return after Ogi is instant. A small clip here still leaves time for
+        // its 0.49 s application, whereas waiting until after it can lose Senei.
+        if (closingSamuraiWindow && gcdRemaining is >= .4 and < DefaultAbilityLock + WeaveSafety &&
+            higanbanaWindow > DefaultAbilityLock + .49 + WeaveSafety &&
+            higanbanaWindow <= gcdRemaining + DefaultAbilityLock + .67 + .5 &&
+            model.Resource("KAESHI_OGI_READY") > 0 && model.Resource("KENKI") >= 25 &&
+            actions.FirstOrDefault(a => a.Key == "HISSATSU_SENEI" && Accepted(a)) is { } lastSenei)
+            return lastSenei;
         var readyGcds = actions.Where(a => a.Kind != "ability" && Accepted(a));
         // A ready offensive GCD is the hard cadence boundary.  The old ability-first order
         // consumed every available oGCD before returning the ready GCD, which is legal in a
@@ -1000,6 +1100,7 @@ public static class CombatJobActionPolicy
                 .ThenByDescending(a => samurai100 && enrageReleaseIn > 0 &&
                     a.Key is ("TENKA_GOKEN" or "TENDO_GOKEN" or "KAESHI_GOKEN" or "TENDO_KAESHI_GOKEN"))
                 .ThenByDescending(a => samurai && a.Key is ("KAESHI_NAMIKIRI" or "TENDO_KAESHI_SETSUGEKKA" or "KAESHI_SETSUGEKKA"))
+                .ThenByDescending(a => (closingSamuraiWindow || expiringOgi) && a.Key == "OGI_NAMIKIRI")
                 .ThenByDescending(a => samurai && a.Key == "HIGANBANA")
                 .ThenByDescending(ViperPriority).ThenByDescending(ViperHaste)
                 .ThenByDescending(a => monk90 || monk100 ? MonkBlitzPriority(a.Key, monkForm) : 0)
@@ -1016,14 +1117,21 @@ public static class CombatJobActionPolicy
             if (gcd != null) return gcd;
             // Only fill a lost GCD when movement blocks an otherwise legal Midare. Keep all normal GCDs first.
             if (samurai90 && inMelee && actionQueryProfile == CombatJobModelBridge.PriorityQuery90 &&
-                model.BossModWindow is { } samWindow && CombatJobModelBridge.SelectedDsrPhase(samWindow.Phase) &&
+                model.BossModWindow is { } samWindow && (samWindow.HasMovementPlan || CombatJobModelBridge.SelectedDsrPhase(samWindow.Phase)) &&
                 model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3 &&
-                actions.Any(a => a.Key == "MIDARE_SETSUGEKKA" && a.CastSeconds - .5f > samWindow.MaxCastTime &&
+                actions.Any(a => a.Key == "MIDARE_SETSUGEKKA" && !samWindow.CastFits(a.CastSeconds) &&
                     Admitted(a) && OutputFits(a, model)))
             {
                 // Enpi preserves Meikyo stacks and an earned finisher. Never overwrite a Sen.
                 var preserveCombo = meikyo || model.Resource("GEKKO_READY") > 0 || model.Resource("KASHA_READY") > 0;
                 var secondStep = model.Resource("SAM_TWO_READY") > 0;
+                // Wait out the last fraction of a step if Midare can actually
+                // finish at the stop. Enpi would delay it by a whole recast.
+                if (preserveCombo && moving && samWindow.HasMovementPlan && samWindow.CastWindowAfterArrival > 0 &&
+                    model.Resource("ENHANCED_ENPI") == 0 &&
+                    actions.Any(a => a.Key == "MIDARE_SETSUGEKKA" && Admitted(a) &&
+                        a.CastSeconds <= samWindow.CastWindowAfterArrival))
+                    return null;
                 var senFiller = actions.Where(a => a.CastSeconds == 0 && (a.Key == "ENPI" ||
                         !preserveCombo && (secondStep ? a.Key is "JINPU" or "SHIFU" : a.Key == "HAKAZE")))
                     .Where(a => Admitted(a) && OutputFits(a, model))
@@ -1061,10 +1169,29 @@ public static class CombatJobActionPolicy
             : 0;
         if (WeaveFits(gcdRemaining, DefaultAbilityLock))
         {
+            // Two confirmed Enpi during a long rotation can leave the next combo finisher
+            // blocked by a full Sen gauge. Keep Sen when an actual cast window is near.
+            if (samurai90 && inMelee && !meikyo && actionQueryProfile == CombatJobModelBridge.PriorityQuery90 &&
+                model.BossModWindow is { HasMovementPlan: true, DowntimeIn: > 8 } travel &&
+                model.Resource("GETSU") + model.Resource("KA_SEN") + model.Resource("SETSU") == 3 &&
+                model.Resource("KENKI") <= 70 && model.Resource("ENHANCED_ENPI") == 0 &&
+                model.RepeatedRecently("ENPI", 4.8) &&
+                all.Any(a => a.Key == "MIDARE_SETSUGEKKA" && !travel.CastFits(a.CastSeconds) &&
+                    travel.CastWindowAfterArrival < a.CastSeconds) &&
+                model.Actions(7495).FirstOrDefault(a => a.Key == "HAGAKURE" && a.Ready && a.ComboReady &&
+                    a.Kind == "ability" && WeaveFits(gcdRemaining, AbilityLock(a)) && Admitted(a)) is { } hagakure)
+                return hagakure;
             var ability = actions.Where(a => a.Kind == "ability" && WeaveFits(gcdRemaining, AbilityLock(a)) && Accepted(a))
-                .OrderByDescending(SharedP7Buff)
+                .OrderByDescending(RaidBuffPriority)
                 .ThenByDescending(a => blackMage100 && blackMageTravel && a.Key is ("TRIPLECAST" or "SWIFTCAST"))
                 .ThenByDescending(a => blackMage100 && a.Key == "TRANSPOSE")
+                .ThenByDescending(a => closingSamuraiWindow ? a.Key switch
+                {
+                    "IKISHOTEN" when model.Resource("KENKI") <= 50 && higanbanaWindow > gcdRemaining + 2 => 3,
+                    "HISSATSU_SENEI" => 2,
+                    "IKISHOTEN" when model.Resource("KENKI") < 25 => 1,
+                    _ => 0
+                } : 0)
                 .ThenByDescending(a => samurai100 ? a.Key == "HISSATSU_SENEI" ? 2 : a.Key == "ZANSHIN" ? 1 : 0 : 0)
                 .ThenByDescending(a => finalWildfire && (a.ResolvedKey ?? a.Key) == "DETONATOR")
                 .ThenByDescending(a => machinist && a.Key == "WILDFIRE" && a.ResolvedKey is null or "WILDFIRE" && (targetLifetime is > 0 and < 15 || model.Resource("HYPERCHARGED") > 0 || model.Resource("HEAT_GAUGE") >= 50))
@@ -1116,6 +1243,12 @@ public static class CombatJobActionPolicy
         var remaining = GcdRemaining(model);
         return remaining > 0 && elapsed + 1e-4 >= remaining;
     }
+
+    // Cast tax and animation lock are engine events, separate from the GCD.
+    // A due event permits a clock advance only. The refreshed model still admits the action.
+    internal static bool InputRecoveryDue(CombatJobModelBridge model, double elapsed) =>
+        elapsed is > 0 and <= 30 && !model.Faulted &&
+        (!model.SourceCanAct && model.EventDue(elapsed) || GcdRecoveredSinceUpdate(model, elapsed));
 
     // Shoha applies after 0.58 s. Waiting through two animation locks can lose the hit entirely.
     internal static bool FinalShoha(CombatJobModelAction action, double? targetClosesIn) =>

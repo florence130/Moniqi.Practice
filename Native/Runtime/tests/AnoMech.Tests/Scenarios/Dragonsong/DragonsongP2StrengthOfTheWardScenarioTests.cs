@@ -33,6 +33,13 @@ public class DragonsongP2StrengthOfTheWardScenarioTests
             CreateScenario = () => duty, StopAt = lead + 56f,
             Probe = p =>
             {
+                if (p.Crossed(lead + 40f))
+                {
+                    var knights = p.World.Children.OfType<SimEnemy>().Where(e => e.IsActive &&
+                        e.BNpcBaseId is BNpcBaseId.SerJanlenoux or BNpcBaseId.SerAdelphel).ToArray();
+                    Assert.That(knights, Has.Length.EqualTo(2));
+                    foreach (var actor in knights) Assert.That(actor.Position.Length(), Is.EqualTo(10f).Within(.01f));
+                }
                 if (p.Crossed(lead + 49.35f))
                 {
                     north = Vector3.Normalize(p.Member(unmarked[1])!.Position);
@@ -67,6 +74,7 @@ public class DragonsongP2StrengthOfTheWardScenarioTests
                         p.Member(original)!.GameObjectId.ObjectId, 15)));
                     if (p.Time > lead + 49)
                         Assert.That(beam.B, Is.SameAs(p.Member(tank)), $"Knight {knight} at {p.Time:F2}");
+                    else Assert.That(beam.B, Is.SameAs(p.Member(original)), $"Premature intercept at {p.Time:F2}");
                 }
                 checkedLines++;
             },

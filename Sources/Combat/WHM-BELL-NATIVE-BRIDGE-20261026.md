@@ -1,5 +1,9 @@
 # WHM Liturgy native bridge
 
+2026-12-23 JST · The ground callback now compares the source clock with its placement deadline using the source scheduler's `Debug.epsilon`. Repeated fractional advances can move the display clock a few floating-point units beyond the deadline while the source is processing that same expiry tick. The previous strict comparison discarded the final pulse after the source had already consumed the stacks. Instance, confirmation, owner and recipient checks still apply.
+
+Three focused cases reproduced the loss before the change. At 20 and 60 frames per second two incoming hits each consumed one stack, then the three remaining stacks produced one final pulse. A further two seconds produced no duplicate. The P4 start at seed 635 crossed Delta with the Scholar at 54,058 HP before a 44,603 Distant World hit and reached the first P6 Cosmo Memory. These are development replays.
+
 This adapter connects the pinned source Bell callbacks to confirmed native incoming HP loss and a fixed, confirmed ground position. It does not create a new healing formula or replace the source's pet normalization.
 
 ## Authority and identities

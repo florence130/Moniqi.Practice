@@ -7,6 +7,8 @@ internal sealed class CombatInputDecisionClock
 {
     private float nextDecision;
 
+    internal void Wake(float now) => nextDecision = Math.Min(nextDecision, now);
+
     internal bool Due(float now)
     {
         if (now + 1e-4f < nextDecision) return false;
@@ -33,6 +35,7 @@ public sealed class CombatAutomaticInput
     internal const double ModelBatchSeconds = .1;
     internal const float PendingInputRetry = 1f / 30;
     private readonly CombatInputDecisionClock clock = new();
+    private bool wasReady;
     public string? Failure { get; private set; }
     public int Accepted { get; private set; }
 
@@ -40,6 +43,8 @@ public sealed class CombatAutomaticInput
 
     public void Tick(float now, bool ready, Func<(bool Accepted, ushort Before, ushort After)?> submit)
     {
+        if (ready && !wasReady) clock.Wake(now);
+        wasReady = ready;
         if (!ready || Failure != null || !clock.Due(now)) return;
         try
         {

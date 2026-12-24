@@ -169,6 +169,32 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     }
 
     [Test]
+    public void EncounterBlackMageFitsFireBeforeTheLastPolyglotWithoutIgnoringMovement()
+    {
+        StartP1Source("BLM");
+        Assert.That(owned.TryBind(boss, out var target), Is.True);
+        Assert.That(bridge.Press("FIRE_III", "closing-fire", [target!]), Is.True);
+        bridge.Advance(4, false);
+        Assert.That(bridge.Press("AMPLIFIER", "closing-poly", [actor], healing: true), Is.True);
+        bridge.Advance(1, false);
+        string? Select(float seconds, float stop = 5, float? second = null, bool denyFire = false)
+        {
+            bridge.BossModWindow = new(HasMovementPlan: true, MaxCastTime: stop, DowntimeIn: seconds,
+                SecondTargetIn: second);
+            return CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, bridge, target!,
+                bridge.NativeMetadata, a => denyFire && a.Key == "FIRE_IV", moving: stop == 0)?.Key;
+        }
+        var before = bridge.Snapshot.GetRawText();
+        Assert.That(Select(4.5f), Is.EqualTo("FIRE_IV"));
+        Assert.That(Select(4.5f, stop: 0), Is.EqualTo("XENOGLOSSY"));
+        Assert.That(Select(4.5f, stop: .3f), Is.EqualTo("XENOGLOSSY"));
+        Assert.That(Select(4.5f, second: 0), Is.EqualTo("XENOGLOSSY"));
+        Assert.That(Select(4.5f, denyFire: true), Is.EqualTo("XENOGLOSSY"));
+        Assert.That(Select(2), Is.EqualTo("XENOGLOSSY"));
+        Assert.That(bridge.Snapshot.GetRawText(), Is.EqualTo(before));
+    }
+
+    [Test]
     public void NidhoggCasterReserveCarriesTheLastPolyglotFromStationaryCastsIntoTheDive()
     {
         StartP1Source("BLM");

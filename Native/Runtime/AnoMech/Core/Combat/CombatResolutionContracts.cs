@@ -11,6 +11,7 @@ public sealed record CombatActorState(CombatActorToken Token, bool LocalPlayer, 
     bool Targetable, bool PracticeProtected, uint Health, uint MaxHealth, Vector3 Position, float Rotation, float HitboxRadius)
 {
     public uint HealthFloor { get; init; }
+    internal bool TimersHeld { get; init; }
 
     // Mirror SimCharacter.ApplyDamage on this exact actor snapshot. A phase
     // label or rotation window has no bearing on the target's HP floor.

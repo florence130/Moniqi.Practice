@@ -80,13 +80,14 @@ internal sealed partial class PacketReplay
                 pending.RemoveAll(c => c.Packet is CastPacket cast && cast.ActionId == release.ActionId);
             if (packet is MovePacket or SetPosPacket or NpcKnockbackPacket)
                 pending.RemoveAll(c => c.Packet is MovePacket or NpcKnockbackPacket);
+            if (packet is ModelScalePacket) pending.RemoveAll(c => c.Packet is ModelScalePacket);
             if (VisibilityCue(packet))
                 pending.RemoveAll(c => VisibilityCue(c.Packet) && (packet is ControlPacket { Category: 0x197 } ||
                     c.Packet is ControlPacket { Category: 0x24 }));
             DrainModelCues(actor);
         }
         if (packet is not (ControlPacket { Category: 0x197 or 0x24 } or CastPacket or
-                EffectPacket or MovePacket or NpcKnockbackPacket) || packet is EffectPacket effect && !VisualOnly(effect))
+                EffectPacket or MovePacket or NpcKnockbackPacket or ModelScalePacket) || packet is EffectPacket effect && !VisualOnly(effect))
         {
             Play(packet);
             return;
@@ -125,7 +126,7 @@ internal sealed partial class PacketReplay
             // Visibility is a state, not a transient animation. An unready P7
             // actor still needs its warp-end when the model finally arrives.
             pending.RemoveAll(c => c.Packet is CastPacket cast ? now - c.At >= cast.CastTime :
-                !VisibilityCue(c.Packet) && c.Packet is not (MovePacket or NpcKnockbackPacket) && now - c.At >= TransientSeconds);
+                !VisibilityCue(c.Packet) && c.Packet is not (MovePacket or NpcKnockbackPacket or ModelScalePacket) && now - c.At >= TransientSeconds);
             if (pending.Count > 0) return;
         }
         modelCues.Remove(actor);
@@ -152,7 +153,7 @@ internal sealed partial class PacketReplay
                 Play(item.Packet, age);
                 break;
             default:
-                if (VisibilityCue(item.Packet) || age < TransientSeconds) Play(item.Packet);
+                if (VisibilityCue(item.Packet) || item.Packet is ModelScalePacket || age < TransientSeconds) Play(item.Packet);
                 break;
         }
     }

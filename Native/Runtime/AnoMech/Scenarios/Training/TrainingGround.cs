@@ -42,6 +42,7 @@ public class TrainingScenario(int count, byte level = 100, bool movement = false
 
     private readonly List<SimEnemy> dummies = [];
     protected IReadOnlyList<SimEnemy> Dummies => dummies;
+    protected SimWorld? World { get; private set; }
     internal bool OwnsDummy(SimEnemy enemy) => dummies.Contains(enemy);
 
     public static int[] Counts { get; } = [1, 3, 5];
@@ -58,6 +59,7 @@ public class TrainingScenario(int count, byte level = 100, bool movement = false
 
     public void Run(SimWorld world, int? selectedAi)
     {
+        World = world;
         dummies.Clear();
         foreach (var layoutPoint in Layout.Take(count))
         {
@@ -92,6 +94,20 @@ public class TrainingScenario(int count, byte level = 100, bool movement = false
     }
 }
 
+// Solo i475 uses the same equipment, input and settlement owners as a synchronized
+// party. Only the trainee and that trainee's live summons can attack these dummies.
+internal sealed class Training80Scenario(int count, bool movement) : TrainingScenario(count, 80, movement), ICombatEncounter90
+{
+    CombatJobSync ICombatEncounter90.Sync => UsesSelectedProfile ? CombatJobSync.Level80Item475V1 : CombatJobSync.Standalone;
+    CombatEquipment90 ICombatEncounter90.Equipment(uint job, IReadOnlyList<uint> party) =>
+        party.Count == 1 && party[0] == job ? CombatGear475.For(job, party) :
+            throw new InvalidOperationException("The level 80 training profile requires a single trainee.");
+    IReadOnlyList<SimEnemy> ICombatEncounter90.TargetsFor(SimCharacter source) =>
+        UsesSelectedProfile && World is { Party.Player: { } player } world &&
+        (ReferenceEquals(source, player) || source is SimEnemy { IsActive: true, SpawnConfig: { IsHostile: false, PetOwnership: { } pet } } &&
+            pet.OwnerEntityId == player.EntityId && world.Children.Contains(source)) ? Dummies : [];
+}
+
 // The unsynced manual player uses the shared 100/i735 action engine without raid inputs or HP sync.
 internal sealed class Training100Scenario(int count, bool movement) : TrainingScenario(count, 100, movement), ICombatEncounter100
 {
@@ -108,6 +124,7 @@ internal sealed class Training100Scenario(int count, bool movement) : TrainingSc
 public sealed class TrainingControlDuty(Game game) : IControlDuty
 {
     private const string Level90Prefix = "lv90.";
+    private const string Level80Prefix = "lv80.";
     private string lastPhaseId = Id(TrainingScenario.Counts[0]);
 
     public bool OwnsCurrentSession => game.Zone == TrainingZone.Instance;
@@ -116,15 +133,15 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
     public DutyInfo Describe() => new()
     {
         id = "training", name = "木人练习场", available = true, validation = Validation,
-        phases = Layouts(false).Concat(Layouts(true)).ToArray()
+        phases = Layouts(0).Concat(Layouts(90)).Concat(Layouts(80)).ToArray()
     };
 
-    private static IEnumerable<PhaseInfo> Layouts(bool level90)
+    private static IEnumerable<PhaseInfo> Layouts(int level)
     {
         PhaseInfo Entry(string id, string name) => new()
         {
-            id = level90 ? Level90Prefix + id : id,
-            name = level90 ? $"90 级 · 装等 605 · {name}" : name,
+            id = (level == 90 ? Level90Prefix : level == 80 ? Level80Prefix : "") + id,
+            name = level switch { 90 => $"90 级 · 装等 605 · {name}", 80 => $"80 级 · 装等 475 · {name}", _ => name },
             available = true, validation = Validation
         };
         foreach (var count in TrainingScenario.Counts) yield return Entry(Id(count), $"{count} 个木人");
@@ -133,6 +150,8 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
     }
 
     internal static bool RequiresLevel90(string? phaseId) => phaseId?.StartsWith(Level90Prefix, StringComparison.Ordinal) == true;
+    internal static int RequestedLevel(string? phaseId) => RequiresLevel90(phaseId) ? 90 :
+        phaseId?.StartsWith(Level80Prefix, StringComparison.Ordinal) == true ? 80 : 0;
 
     public void Enter(Action<ControlOutcome> completed)
     {
@@ -142,19 +161,20 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
     {
-        var level90 = RequiresLevel90(phaseId);
-        var layout = level90 ? phaseId[Level90Prefix.Length..] : phaseId;
+        var requested = RequestedLevel(phaseId);
+        var layout = requested == 0 ? phaseId : phaseId[(phaseId.IndexOf('.') + 1)..];
         var movement = layout == "movement1";
         var close = layout == "close1";
         if (!movement && !close && !TrainingScenario.Counts.Any(c => Id(c) == layout)) { completed(new(false, "Unknown dummy count")); return; }
         if (!OwnsCurrentSession) { completed(new(false, "Enter the training ground before starting")); return; }
         var level = ClientCombatRuntime.NumericalTrainingLevel;
-        if (level90 && level != 90) { completed(new(false, "请先确认 90 级装等 605 练习配装。")); return; }
+        if (requested != 0 && level != requested) { completed(new(false, $"请先确认 {requested} 级练习配装。")); return; }
         var count = movement || close ? 1 : TrainingScenario.Counts.First(c => Id(c) == layout);
         // One owned-model path for training: default Lv.100 reads the same i735 gear contract as
         // an explicitly selected profile; the level-90 preset path stays the same owned runtime.
-        TrainingScenario scenario = new TrainingScenario(count, level, movement)
-            { UsesSelectedProfile = true, CloseRange = close };
+        TrainingScenario scenario = level == 80
+            ? new Training80Scenario(count, movement) { UsesSelectedProfile = true, CloseRange = close }
+            : new TrainingScenario(count, level, movement) { UsesSelectedProfile = true, CloseRange = close };
         game.StartScenario(new RunScenarioParams(scenario, new LocalPartyProvider { Solo = true }, null, 0, seed), error =>
         {
             if (error == null) lastPhaseId = phaseId;
@@ -166,5 +186,5 @@ public sealed class TrainingControlDuty(Game game) : IControlDuty
     public void Jump(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed);
 
     private static string Id(int count) => "dummies" + count;
-    private const string Validation = "默认使用当前职业的 100 级装等 735 配装，或准备时已选的练习配装。选择 90 级入口会自动准备当前职业的装等 605 配装。";
+    private const string Validation = "默认使用当前职业的 100 级装等 735 配装或已选练习配装。80 级和 90 级入口分别使用装等 475 和 605。";
 }

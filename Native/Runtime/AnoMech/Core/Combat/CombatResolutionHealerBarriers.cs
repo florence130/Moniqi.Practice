@@ -59,6 +59,19 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHealerBarrierTransp
         var rules=selectedRules??CombatHealerBarrierRules.ForAction(job,action);
         var service=rules.Profile==CombatHealerBarrierRules.ComboProfile?comboBarrierEffects!:rules.Profile==CombatHealerBarrierRules.PetProfile?petHealerBarrierEffects!:healerBarrierEffects!;
         var amount=rules.Calculate(rules.Profile,job,action,level,nominalHealing,critical,emergencyTactics);
+        if (UsesLevel90Rules && stackingProfile == null && amount != null &&
+            tracked?.Any(s => s.Key.StatusId == 1362) == true &&
+            tracked.All(s => s.Key.StatusId == 1362 || s.SelectedDsrShake) &&
+            CombatHealerBarrierRules.CanStackHealerBarriers(CombatShieldDefinitions.DivineVeil90, amount,
+                ShieldActor(source), exactShields.Snapshot(ShieldActor(target))))
+            stackingProfile = CombatShieldDefinitions.DivineVeil90;
+        // The reviewed Shake/Galvanize pair consumes Shake first in either application order.
+        if (UsesLevel90Rules && stackingProfile == null && tracked is [{ SelectedDsrShake: true, Key.StatusId: 1457 }] &&
+            amount is { Job: 28, Level: 90, Action: 185 or 186, Barriers: [{ Status: 297 }] })
+            stackingProfile = CombatHealerBarrierRules.ShakeGalvanize90;
+        if (UsesLevel90Rules && stackingProfile == CombatHealerBarrierRules.DsrPetStacking90 &&
+            tracked is [{ SelectedDsrShake: true, Key.StatusId: 1457 }] && amount is { Action: 16547 })
+            stackingProfile = CombatHealerBarrierRules.ShakeConsolation90;
         if (stackingProfile == null && amount is { Job: 28, Level: 90, Action: 185 or 186, EmergencyTactics: false } &&
             tracked is [{ SelectedDsrSeraphicVeil: true, Key.StatusId: 1917 } veil] && veil.Source == source)
             stackingProfile = CombatHealerBarrierRules.DsrPetStacking90;
@@ -119,7 +132,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHealerBarrierTransp
             {
                 var actor=Get(plan.Target).Actor;
                 if(!shieldOwners.TryGetValue(plan.Target,out var statuses))shieldOwners.Add(plan.Target,statuses=new());
-                if(plan.Effect.StackingProfile==CombatHealerBarrierRules.DsrPetStacking90)dsrPetStackTargets.Add(plan.Target);
+                var petStack = plan.Effect.StackingProfile is CombatHealerBarrierRules.DsrPetStacking90 or CombatHealerBarrierRules.ShakeConsolation90;
+                if (petStack) dsrPetStackTargets.Add(plan.Target);
                 actor.SetExactShieldDisplay(this,()=>exactShields.Snapshot(ShieldActor(plan.Target)).Aggregate(0u,(sum,s)=>checked(sum+s.RemainingHp)));
                 foreach(var grant in result.Barriers)
                 {
@@ -128,7 +142,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHealerBarrierTransp
                     statuses.Add(new(plan.Source,plan.Target,plan.Execution,new(ShieldActor(plan.Target),plan.Source.InstanceId,grant.Status),
                         status,status.Revision,world.Events.Elapsed+grant.Duration, DsrCriticalAdlo: UsesLevel90Rules &&
                             plan.Amount is { Job: 28, Action: 185, Level: 90, Critical: true },
-                        SelectedDsrSeraphicVeil: grant.Status == 1917 && plan.Effect.StackingProfile == CombatHealerBarrierRules.DsrPetStacking90));
+                        SelectedDsrSeraphicVeil: grant.Status == 1917 && petStack));
                 }
                 actor.RefreshExactShieldDisplay(this);
                 if(!Census(plan.Target,statuses,out reason))throw new InvalidOperationException(reason);

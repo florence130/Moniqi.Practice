@@ -13,9 +13,12 @@ internal interface IPartyEnmitySource
     SimCharacter? EnmityHolder(SimEnemy enemy);
 }
 
+internal enum ThreatChange { Damage, ManualStance, Shirk }
+
 internal interface IPartyEnmityControl : IPartyEnmitySource
 {
     void SetEnmityHolder(SimEnemy enemy, SimCharacter member);
+    bool CanTakeLead(SimEnemy enemy, SimCharacter member, ThreatChange change) => true;
 }
 
 // Damage is a proxy for enmity. The native server's hidden table is unavailable.
@@ -82,7 +85,8 @@ internal sealed class PartyThreat
         var boosted = stance || automated && actor is ISimPartyMember member && member.Role.IsTank();
         if (stance && !automated) table.Activate(holder);
         table.Set(actor, table.Read(actor) + damage * (boosted ? 10m : 1m));
-        if (table.Interactive && table.Read(actor) > table.Read(holder))
+        if (table.Interactive && table.Read(actor) > table.Read(holder) &&
+            encounter.CanTakeLead(enemy, actor, stance && !automated ? ThreatChange.ManualStance : ThreatChange.Damage))
             encounter.SetEnmityHolder(enemy, actor);
     }
 
@@ -100,7 +104,7 @@ internal sealed class PartyThreat
             var share = table.Read(actor) / 4m;
             table.Set(actor, table.Read(actor) - share);
             table.Set(target, table.Read(target) + share);
-            var leader = world.Party.ActiveMembers().Where(a => a.IsAlive())
+            var leader = world.Party.ActiveMembers().Where(a => a.IsAlive() && encounter.CanTakeLead(enemy, a, ThreatChange.Shirk))
                 .OrderByDescending(table.Read).ThenByDescending(a => ReferenceEquals(a, holder)).FirstOrDefault();
             if (leader != null && leader != holder) encounter.SetEnmityHolder(enemy, leader);
         }

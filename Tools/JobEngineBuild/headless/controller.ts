@@ -28,6 +28,7 @@ import { snapshotLinkedHealing,linkedHealingApplication } from "./linked-healing
 import { auraGroups,auraRefresh,auraTick,applyAura,auraPotencyAllowed,confirmAura,auraSuppressesAutos } from "./dynamic-auras";
 import { captureWeaponRecovery } from "./weapon-hit-recovery";
 import { earthGroups } from "./mnk-earth";
+import { samuraiRecoveryGroups } from "./reactions";
 import { brotherhoodApplication } from "./mnk-brotherhood";
 import { meleeControlApplication } from "./melee-control";
 import { captureEncounterEffects } from "./encounter-target-effects";
@@ -105,7 +106,8 @@ export const controller: any = {
     nativeAutoAvailable: () => controller.session.autoAvailable!==false&&!auraSuppressesAutos(controller.session),
     nativeAutoSnapshot:(p:any)=>captureAutoApplication(controller.session,p),
     nativeAutoApplicationOwned:()=>!!controller.session.autoApplicationProfile,
-    nativeHealingPayloadGroups:(game:any)=>[...healingPayloadGroups(controller.session,game),...auraGroups(controller.session,game),...earthGroups(controller.session,game)],
+    nativeHealingPayloadGroups:(game:any)=>[...healingPayloadGroups(controller.session,game),...auraGroups(controller.session,game),
+        ...earthGroups(controller.session,game),...samuraiRecoveryGroups(controller.session,game)],
     nativeAuraRefresh:(game:any,node:any,key:string,callback:()=>void)=>auraRefresh(controller.session,game,node,key,callback),
     nativeHealingPayloadReady:(game:any,skill:any)=>vitalReady(controller.session,skill.name)&&healingPayloadReady(controller.session,game,skill)&&petCommandReady(controller.session,game,skill),
     reportPetCommandApplication:(payload:any)=>report("petApplication",[payload]),

@@ -12,15 +12,16 @@ namespace AnoMech.Scenarios.Top;
 // Forwarded from each scenario's hooks.
 public sealed class HelloWorldFailures : IWorldEventListener
 {
-    private readonly SimWorld world;
+    private readonly TopMechanicObjects objects;
     private readonly Dictionary<SimCharacter, SimEnemy?> helpers = [];
 
-    public HelloWorldFailures(SimWorld world) => this.world = world;
+    public HelloWorldFailures(SimWorld world) : this(new TopMechanicObjects(world)) { }
+    internal HelloWorldFailures(TopMechanicObjects objects) => this.objects = objects;
 
     public void SpawnHelpers()
     {
-        foreach (var member in world.Party.AllMembers())
-            helpers[member] = world.SpawnEnemy(new EnemySpawnConfig(
+        foreach (var member in objects.Party.AllMembers())
+            helpers[member] = objects.SpawnEnemy(new EnemySpawnConfig(
                 BNpcBaseId: BNpcBaseId.OmegaHelper, Visibility: SpawnVisibility.InvisibleHelper,
                 Targetable: false,
                 EnemyList: EnemyListMode.Never,

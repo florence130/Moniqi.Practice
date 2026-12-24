@@ -55,6 +55,8 @@ function transform(file,input){
    'rscType: "SURECAST",\n        duration: (state) => (state as any).nativeRoleResistance?.Duration ?? 6.5,\n\t\tapplicationDelay: 0,','role-owned-surecast90-CN-six-seconds');
  }
  if(file.endsWith('/Game/GameState.ts')){
+  edit('this.cooldowns.tick(timeToTick);',
+   'if (!(this as any).nativeHoldJobTimers) this.cooldowns.tick(timeToTick);', 'owned80-hold-job-recasts-during-stasis');
   // One Iron Jaws node owns both bites. End only the effect that was replaced or expired.
   edit('effectBuff.node.removeUnresolvedOvertimePotencies(kind, i);',
    'effectBuff.node.removeUnresolvedOvertimePotencies(kind, i, effect);','bridge-dot-expiry-by-effect');
@@ -155,6 +157,7 @@ function transform(file,input){
        'owned-tanks-release-active-grit');
  }
  if(file.endsWith('/Data/Jobs/DRK.ts')){
+  edit('FLOOD_OF_SHADOW_PET: { name:','FLOOD_OF_SHADOW_PET: { id:17907, name:','DRK-flood-pet-uses-installed-native-action-id');
   edit('CARVE_AND_SPIT_PET: { name:','CARVE_AND_SPIT_PET: { id:17915, name:','DRK-carve-pet-uses-installed-native-action-id');
  }
  if(file.endsWith('/Data/Shared/LimitBreak.ts')){
@@ -318,6 +321,13 @@ function transform(file,input){
    'const succorConfirm: EffectFn<SCHState> = (state) => {\n    state.tryConsumeResource("RECITATION");','SCH-group-shield-consumes-recitation');
  }
  if(file.endsWith('/SGE.ts')){
+  // tryConsumeResource removes the timer on the final charge. This timer is
+  // the recurring generation event, not an expiration of the last charge.
+  edit('this.tryConsumeResource("ADDERSGALL");',
+   `if ((this as any).nativeAddersgallClock) {
+            const gauge = this.resources.get("ADDERSGALL");
+            if (gauge.available(1)) gauge.consume(1);
+        } else this.tryConsumeResource("ADDERSGALL");`, 'SGE-owned80-preserve-recurring-addersgall');
   edit('\t\tif (!this.hasTraitUnlocked("ENHANCED_PHYSIS_II")) {\n\t\t\tconst autoPhysisInfo = getAllResources(this.job).get("AUTOPHYSIS") as ResourceInfo;\n\t\t\tautoPhysisInfo.maxTimeout = 10;\n\t\t\tgetAllResources(this.job).set("AUTOPHYSIS", autoPhysisInfo);\n\t\t}\n',
    '','SGE-physis-does-not-mutate-shared-definitions');
   edit('state.gainStatus("AUTOPHYSIS");',

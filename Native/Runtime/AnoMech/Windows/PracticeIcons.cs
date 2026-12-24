@@ -11,7 +11,7 @@ namespace AnoMech.Windows;
 internal enum PracticeIcon
 {
     Countdown, Ready, Assist, Invincible, Briefing, Teaching, Medicine,
-    Reset, Leave, LimitBreak, Victory, Duty, Party
+    Reset, Leave, LimitBreak, Victory, Duty, Party, Action, Status
 }
 
 // These are sheet rows, not files shipped with the plugin. Keep the shared texture
@@ -39,6 +39,8 @@ internal sealed class PracticeIcons
             PracticeIcon.Reset => General(8),
             PracticeIcon.Leave => General(7),
             PracticeIcon.Invincible => data.GetExcelSheet<ActionRow>().GetRowOrDefault(30)?.Icon ?? 0u,
+            PracticeIcon.Action => data.GetExcelSheet<ActionRow>().GetRowOrDefault(item)?.Icon ?? 0u,
+            PracticeIcon.Status => data.GetExcelSheet<Status>().GetRowOrDefault(item)?.Icon ?? 0u,
             PracticeIcon.Medicine => data.GetExcelSheet<Item>().GetRowOrDefault(item == 0 ? 39727u : item)?.Icon ?? 0u,
             _ => 0
         };

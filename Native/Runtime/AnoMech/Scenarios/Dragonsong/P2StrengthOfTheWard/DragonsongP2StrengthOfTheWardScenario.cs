@@ -78,6 +78,8 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         var manualCountdown = earliestPull.HasValue && PullCountdown.PlayerInitiated(world);
         void Pull()
         {
+            if (PulledAt.HasValue) return;
+            PullCountdown.Pulled(world);
             PulledAt = world.Events.Elapsed;
             if (earliestPull.HasValue) world.Announce("开战！");
             StartOpening(selectedAi);
@@ -91,9 +93,28 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             fight.P2Preparing = prepare != null;
             if (prepare != null) SpawnThordanActor(false);
             var staged = prepare != null ? thordan : null;
+            var activated = false;
+            void Activate()
+            {
+                if (activated) return;
+                activated = true;
+                fight.P2Preparing = false;
+                if (prepare == null) SpawnThordan();
+                else
+                {
+                    P1Knights.DragonsongP1KnightsScenario.ActivateOpeningBoss(staged);
+                    SpawnOpeningHelpers();
+                }
+            }
+            if (manualCountdown) PullCountdown.OnAttack(world, () =>
+            {
+                fight.FinishOpeningPreparation();
+                Activate();
+                Pull();
+            });
             void StartPrecast()
             {
-                if (DragonsongFight.Of(world) != fight || generation != fight.PhaseGeneration) return;
+                if (PulledAt.HasValue || DragonsongFight.Of(world) != fight || generation != fight.PhaseGeneration) return;
                 bool prepared;
                 try { prepared = prepare == null || prepare(world); }
                 catch (InvalidOperationException error) when (manualCountdown)
@@ -108,20 +129,22 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
                     return;
                 }
                 if (!prepared) Core.DiagnosticLog.Warn("[P2Preparation] Countdown ended without full shield confirmation.");
-                fight.P2Preparing = false;
-                if (prepare == null) SpawnThordan();
-                else
-                {
-                    P1Knights.DragonsongP1KnightsScenario.ActivateOpeningBoss(staged);
-                    SpawnOpeningHelpers();
-                }
+                Activate();
                 fight.WaitForOpeningCast(world, Pull, earliestPull, fixedTime: manualCountdown);
             }
             world.Events.Add(0f, StartPrecast);
             return;
         }
         if (earliestPull is { } due)
+        {
             DragonsongPullCountdown.WaitForPull(world, due, SpawnThordan, Pull);
+            PullCountdown.OnAttack(world, () =>
+            {
+                if (DragonsongFight.Of(world) is { } owner) owner.FinishOpeningPreparation();
+                else SpawnThordan();
+                Pull();
+            });
+        }
         else
         {
             world.Events.Add(0f, SpawnThordan);
@@ -133,7 +156,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
     {
         if (selectedAi != 0 || world.Events.Elapsed >= openingEndsAt || thordan is not { IsActive: true } ||
             DragonsongFight.Of(world) is not { SourceOwnsActions: true, SourceOwnsP1Support: true } fight) return;
-        var current = fight.Holder(thordan);
+        var current = fight.ResolveHolder(world, thordan, world.Party.Get(PartyRole.MainTank));
         var holder = current is ISimPartyMember tank && current.IsAlive()
             ? tank.Role : PartyRole.MainTank;
         foreach (var (seat, member) in world.Party.FilledSlots())
@@ -306,6 +329,11 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             var edge = Bearing(state.ThordanBearing, DragonsongZone.RoundRadius);
             DragonsongThordanMotion.Leap(world, thordan, new Placement(edge, MathF.Atan2(-edge.X, -edge.Z)));
         });
+        world.Events.Add(MercyConesAt, () =>
+        {
+            Land(leftKnight, state.KnightSpot(left: true));
+            Land(rightKnight, state.KnightSpot(left: false));
+        });
         world.Events.Add(40.5f, RepositionForSecondHalf);
         world.Events.Add(DimensionalCollapseAt, VoidZones);
         world.Events.Add(41.8f, () => hermenost?.Cast(Actions.Conviction));
@@ -433,8 +461,6 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         stage.Reveal(hermenost);
         foreach (var knight in spiralKnights) knight.PlayActionTimeline(ActionTimelineId.WarpStart);
         DragonsongChoreography.Stage.Hide(guerrique);
-        Land(leftKnight, state.KnightSpot(left: true));
-        Land(rightKnight, state.KnightSpot(left: false));
     }
 
     private void MarkLeaps()

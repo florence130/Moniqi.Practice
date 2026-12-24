@@ -5,24 +5,25 @@ using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Scenarios.Top.P5;
 
 namespace AnoMech.Scenarios.Top.P5Sigma;
 
-// First-pass AI for TOP P5 Sigma. The auto-generated beats below come from
-// the cast timeline at major resolve points; the user replaces the bare
-// positions with state-aware ones (NewNorthA / SpinnerRotation / etc.) as
-// they harden the choreography. See TopP5DeltaAi for the canonical shape
-// once choreography matures (named methods, Apply-chained transforms).
 public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
 {
     public string Name => "Standard";
 
     private TopP5SigmaState state = null!;
     private RoleList markingsOrder = null!;
+    private bool mlm;
 
-    public void Run(TopP5SigmaState s, SimWorld world)
+    public void Run(TopP5SigmaState s, SimWorld world) => Schedule(s, world, false);
+
+    internal AiManager Schedule(TopP5SigmaState s, SimWorld world, bool continuous,
+        TopP5Strategy strategy = TopP5Strategy.Standard)
     {
         state = s;
+        mlm = continuous && strategy == TopP5Strategy.Mlm;
         var ai = new AiManager(world);
 
         var handBait = state.HandBait;
@@ -31,17 +32,25 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
                         hWJumpsOrder[2], hWJumpsOrder[3], state.HelloWorldTargets[0], state.HelloWorldTargets[1]]);
 
         ai.Move(0.5f, InitialPositions);
-        ai.Move(14.1f, LineupNextToOmegaM);
-        ai.Move(20f, WaveCannonSpread, arrivalTime: 29f);
-        ai.Move(32f, KnockbackPrePosition);
-        ai.Move(36f, KnockbackPosition, jitter: 0.1f, arrivalTime: 39.5f);
-        ai.Move(41.5f, TowerPositions, jitter: 0.1f);
-        ai.Automarker(43.5f, MarkerMapping);
+        if (mlm) new TopP5SigmaMlmAi(state).Schedule(ai);
+        else
+        {
+            ai.Move(14.1f, LineupNextToOmegaM);
+            ai.Move(continuous ? 22.05f : 20f, WaveCannonSpread, _ => continuous ? 29f : null, arrivalTime: 29f);
+            ai.Move(32f, KnockbackPrePosition);
+            ai.Move(36f, KnockbackPosition, _ => continuous ? 39.5f : null, jitter: 0.1f, arrivalTime: 39.5f);
+            ai.Move(41.5f, TowerPositions, jitter: 0.1f);
+        }
+        ai.Automarker(mlm ? 43.9f : 43.5f, MarkerMapping, owner: continuous ? state : null);
         ai.Move(44f, InitialPositions, jitter: 3f);
-        ai.Move(50f, RearLasersPrePosition, arrivalTime: 56.5f);
-        ai.Move(58f, AdjustForLegs, arrivalTime: 60.5f);
-        ai.Move(62f, HelloWorldPositions, arrivalTime: 67f);
-        ai.Move(73f, InitialPositions);
+        ai.Move(50f, RearLasersPrePosition, _ => continuous ? 56.5f : null, arrivalTime: 56.5f);
+        ai.Move(58f, AdjustForLegs, _ => continuous ? 60.5f : null, arrivalTime: 60.5f);
+        ai.Move(62f, HelloWorldPositions, _ => continuous ? 67f : null, jitter: mlm ? .1f : .3f, arrivalTime: 67f, precise: mlm);
+        // The final pair snapshots at 69.8. Regroup for the 72.46 return
+        // after that hit, keeping the standalone exercise's original ending.
+        ai.Move(continuous ? 70.05f : 73f, InitialPositions, _ => TopP5SigmaScenario.TargetableAgainAt,
+            arrivalTime: continuous && world.Numbers is TopEncounterNumbers ? TopP5SigmaScenario.TargetableAgainAt : null);
+        return ai;
     }
 
     private IAiMove InitialPositions()
@@ -179,14 +188,14 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
     {
         return new Dictionary<PartyRole, Sign>()
         {
-            [markingsOrder[0]] = Sign.Bind1,
+            [markingsOrder[0]] = mlm ? Sign.Ignore1 : Sign.Bind1,
             [markingsOrder[1]] = Sign.Attack1,
-            [markingsOrder[2]] = Sign.Bind2,
+            [markingsOrder[2]] = mlm ? Sign.Ignore2 : Sign.Bind2,
             [markingsOrder[3]] = Sign.Attack2,
             [markingsOrder[4]] = Sign.Attack3,
             [markingsOrder[5]] = Sign.Attack4,
-            [markingsOrder[6]] = Sign.Triangle,
-            [markingsOrder[7]] = Sign.Cross,
+            [markingsOrder[6]] = mlm ? Sign.Bind2 : Sign.Triangle,
+            [markingsOrder[7]] = mlm ? Sign.Bind1 : Sign.Cross,
         };
     }
 
@@ -227,6 +236,14 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
 
     private IAiMove HelloWorldPositions()
     {
+        if (mlm)
+        {
+            var clockwise = -state.SpinnerRotation.Mul;
+            return AiMove.Create(
+                new(-11, -15.5f), new(18.6f * clockwise, 0), new(11, -15.5f), new(-18.6f * clockwise, 0),
+                new(3.8f, 10.3f), new(5.4f, 17.3f), new(-5, 15.2f), new(-9.8f * clockwise, 0)
+            ).Assignments(markingsOrder.List).ApplyPositions(state.NewNorthB.Apply);
+        }
         return AiMove.Create(
             new(-13.5f, -14.2f),
             new(0, -19.5f),

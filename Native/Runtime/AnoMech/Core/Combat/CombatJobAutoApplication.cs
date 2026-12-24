@@ -8,6 +8,7 @@ namespace AnoMech.Core.Combat;
 
 public sealed partial class CombatJobModelBridge
 {
+    public const string AutoApplication80="cn-2026.10.06-auto-application80-v1";
     public const string AutoApplication90="cn-2026.10.06-auto-application90-v1";
     public const string AutoApplication100="cn-2026.10.06-auto-application100-v1";
     public string? AutoApplicationProfile { get; }
@@ -39,7 +40,7 @@ public sealed partial class CombatJobModelBridge
                 hitSettlement.AutoRoll!(), MedicineAt(input), primaryPercent);
         }
         var equipment = AutoAttributesAt(input.SnapshotTime);
-        var hitStats = AutoApplicationProfile == AutoApplication90 && hitSettlement!.Timeline != null
+        var hitStats = AutoApplicationProfile is AutoApplication80 or AutoApplication90 && hitSettlement!.Timeline != null
             ? equipment.HitAttributes : hitSettlement!.Attributes;
         return CombatAutoSettlement.Damage(AutoProfileId!, numeric, equipment, hitStats, input,
             hitSettlement.AutoRoll!(), MedicineAt(input), primaryPercent);

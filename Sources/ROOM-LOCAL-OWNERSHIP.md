@@ -4,6 +4,8 @@
 
 ## Current ownership
 
+**Host AI settings, 2026-12-23 JST.** Room creation copies the host's saved damage and healing percentages. A host edit publishes a full `LobbyStateMessage`, including during play. Late joins, retries and reconnects use the same snapshot. Explicit zeroes survive serialization. A missing, incomplete or invalid pair clears the session override and disables the adjustment for that guest. A guest never writes the pair to personal configuration. Leaving discards the session. The host settles unclaimed AI teammates and any seats it actually drives. A guest who owns a delegated model scales the original action locally. The host credits the resulting delta without scaling the replay. [RoomAiBonusTests](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/RoomAiBonusTests.cs) exercises the host and guest consoles, transport, reconnection and a delegated Lv.100 combat seat.
+
 | Seat | Job state and decisions | Shared effects |
 | --- | --- | --- |
 | Dragonsong guest, manual or automatic | One local Lv.90 i605 `ClientCombatRuntime` player model, including the shared player AI, preparation, healing and planned support | Host publishes `DragonsongRoomPlan` and applies each accepted result once |

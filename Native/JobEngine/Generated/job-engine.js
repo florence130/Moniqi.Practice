@@ -828,7 +828,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   var edenAutoTiming = "fru-recorded-auto-timing-100-v1";
   var bardRotation100 = "cn-2026.10.06-brd-rotation100-v1";
   function numericTiming(profile2, skill, sourceTime, snapshotTime, applicationTime, encounterTiming) {
-    const normalizeAuto = profile2 === "cn-2026.10.06-numeric90-v1" || profile2 === "cn-2026.10.06-numeric100-v1" && (encounterTiming === edenAutoTiming || encounterTiming === bardRotation100);
+    const normalizeAuto = profile2 === "cn-2026.10.06-numeric80-v1" || profile2 === "cn-2026.10.06-numeric90-v1" || profile2 === "cn-2026.10.06-numeric100-v1" && (encounterTiming === edenAutoTiming || encounterTiming === bardRotation100);
     const roundoff = encounterTiming === bardRotation100 && sourceTime > 0 ? 2 * 2 ** (Math.floor(Math.log2(sourceTime)) - 52) : 0;
     if (normalizeAuto && skill === "ATTACK" && Number.isFinite(sourceTime) && Number.isFinite(applicationTime) && sourceTime > applicationTime && sourceTime - applicationTime <= Debug.epsilon + roundoff)
       sourceTime = applicationTime;
@@ -3271,7 +3271,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       name: "Edge of Shadow (Esteem)",
       label: { zh: "\u6697\u5F71\u950B\uFF08\u63A0\u5F71\uFF09" }
     },
-    FLOOD_OF_SHADOW_PET: { name: "Flood of Shadow (Esteem)", label: { zh: "\u6697\u5F71\u6CE2\u52A8\uFF08\u63A0\u5F71\uFF09" } },
+    FLOOD_OF_SHADOW_PET: { id: 17907, name: "Flood of Shadow (Esteem)", label: { zh: "\u6697\u5F71\u6CE2\u52A8\uFF08\u63A0\u5F71\uFF09" } },
     BLOODSPILLER_PET: { id: 17909, name: "Bloodspiller (Esteem)", label: { zh: "\u8840\u6E85\uFF08\u63A0\u5F71\uFF09" } },
     CARVE_AND_SPIT_PET: { id: 17915, name: "Carve and Spit (Esteem)", label: { zh: "\u7CBE\u96D5\u6012\u65A9\uFF08\u63A0\u5F71\uFF09" } },
     DISESTEEM_PET: { id: 36933, name: "Disesteem (Esteem)", label: { zh: "\u63A0\u5F71\u7684\u8511\u89C6\uFF08\u63A0\u5F71\uFF09" } }
@@ -8988,7 +8988,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   function initializeAttributeTimeline(s, request) {
     if (request === void 0) return;
     if (!s.numericProfile || request?.contract !== "cn-2026.10.06-attribute-timeline-v1" || !Array.isArray(request.frames) || request.frames.length < 1 || request.frames.length > 129) throw Error("Invalid owned attribute timeline");
-    const level = s.game.config.level, main = level === 90 ? 390 : 440, sub = level === 90 ? 400 : 420;
+    const level = s.game.config.level, main = level === 80 ? 340 : level === 90 ? 390 : 440, sub = level === 80 ? 380 : level === 90 ? 400 : 420;
     const frames = request.frames.map((f, index) => {
       if (f?.revision !== index || !Number.isFinite(f.at) || f.at < 0 || f.at > 86400 || index === 0 && f.at !== 0 || index > 0 && f.at <= request.frames[index - 1].at || !f.stats || Object.keys(f.stats).length !== keys.length || keys.some((k) => !Number.isInteger(f.stats[k]) || f.stats[k] < (k === "determination" || k === "piety" ? main : sub) || f.stats[k] > 1e5))
         throw Error("Invalid attribute frame identity, timing or stats");
@@ -9517,6 +9517,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     MCH: { ARM_PUNCH: 16504, PILE_BUNKER: 16503, CROWNED_COLLIDER: 25787 },
     DRK: {
       ABYSSAL_DRAIN_PET: 17904,
+      FLOOD_OF_SHADOW_PET: 17907,
       SHADOWBRINGER_PET: 25881,
       EDGE_OF_SHADOW_PET: 17908,
       BLOODSPILLER_PET: 17909,
@@ -9538,11 +9539,11 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   function validatePetNumeric(profile2, level, numeric, job) {
     if (profile2 === void 0) return void 0;
     if (job === "SMN") {
-      if (![90, 100].includes(level) || numeric !== `cn-2026.10.06-numeric${level}-v1` || profile2 !== `cn-2026.10.06-smn-pet${level}-v1`)
+      if (![80, 90, 100].includes(level) || numeric !== `cn-2026.10.06-numeric${level}-v1` || profile2 !== `cn-2026.10.06-smn-pet${level}-v1`)
         throw Error("SMN pets require an independent matching level and numerical contract");
       return profile2;
     }
-    if (!numeric || ![90, 100].includes(level) || profile2 !== `cn-2026.10.06-pet${level}-v1` || !(job in actions))
+    if (!numeric || ![80, 90, 100].includes(level) || profile2 !== `cn-2026.10.06-pet${level}-v1` || !(job in actions))
       throw Error("Pet numerical settlement requires its matching level, numerical contract and reviewed job");
     return profile2;
   }
@@ -9612,12 +9613,13 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
 
   // Tools/JobEngineBuild/headless/numeric-inputs.ts
   var numericProfiles = {
+    "cn-2026.10.06-numeric80-v1": 80,
     "cn-2026.10.06-numeric90-v1": 90,
     "cn-2026.10.06-numeric100-v1": 100
   };
   function ownedNumericSession(session) {
     const level = session.game.config.level;
-    return session.game.nativePartyOwned === true && (level === 90 || level === 100) && numericProfiles[session.numericProfile] === level;
+    return session.game.nativePartyOwned === true && [80, 90, 100].includes(level) && numericProfiles[session.numericProfile] === level;
   }
   function validateNumericProfile(profile2, level) {
     if (profile2 === void 0) return void 0;
@@ -9627,7 +9629,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   }
   function validateHealingProfile(profile2, level, numericProfile) {
     if (profile2 === void 0) return void 0;
-    if (!numericProfile || profile2 !== `cn-2026.10.06-healing${level}-v1` || ![90, 100].includes(level))
+    if (!numericProfile || profile2 !== `cn-2026.10.06-healing${level}-v1` || ![80, 90, 100].includes(level))
       throw Error("Healing settlement requires an explicit matching numerical and healing profile");
     return profile2;
   }
@@ -9690,10 +9692,11 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       if (![effectivePotency, critBonus, directBonus, falloff, ...factors.map((f) => f.factor), ...Object.values(timing)].every(Number.isFinite) || effectivePotency < 0 || effectivePotency > 1e5 || falloff < 0 || falloff > 1 || factors.some((f) => f.factor < 0 || f.factor > 100) || timing.applicationTime + 1e-9 < timing.snapshotTime || timing.applicationTime + 1e-9 < timing.sourceTime)
         throw Error("Invalid numeric inputs or timing order: " + JSON.stringify({ skill: p.sourceSkill, effectivePotency, critBonus, directBonus, falloff, factors, timing }));
       if (noCriticalDirect && (forceCritical || forceDirect)) throw Error("Contradictory guaranteed-hit modifiers");
+      const kardia = !includeParty && session.ownedFriendlyLinks && session.game.job === "SGE" && p.nativeFriendlyLink?.resource === "KARDIA" && p.nativeOverTime === "KARDION" && !p.nativePeriodic;
       return {
         profile: session.numericProfile,
         target,
-        component: petInput ? "pet" : p.sourceSkill in LIMIT_BREAK_ACTIONS ? "limit-break" : p.sourceSkill === "ATTACK" ? "auto" : p.nativeOverTime ? "periodic" : "direct",
+        component: petInput ? "pet" : p.sourceSkill in LIMIT_BREAK_ACTIONS ? "limit-break" : p.sourceSkill === "ATTACK" ? "auto" : p.nativeOverTime && !kardia ? "periodic" : "direct",
         ...session.encounterTargetProfile ? { encounterTargetSnapshot: { profile: session.encounterTargetProfile, revision: p.nativeEncounterTargetRevision } } : {},
         ...petInput ? { pet: petInput } : {},
         ...p.nativePeriodic ? { periodic: { ...p.nativePeriodic } } : {},
@@ -11831,7 +11834,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   function tagGroundHealing(session, p, resource2, node, origin) {
     if (!session.ownedGround) return true;
     const current2 = session.groundEffects?.get(resource2);
-    if (!current2?.confirmed || current2.instance !== node?.nativeGroundInstance || current2.expires < session.game.getDisplayTime() || (node.nativeGroundCount ?? current2.count) === 0) {
+    if (!current2?.confirmed || current2.instance !== node?.nativeGroundInstance || current2.expires + Debug.epsilon < session.game.getDisplayTime() || (node.nativeGroundCount ?? current2.count) === 0) {
       p.nativeGroundSuppressed = true;
       return false;
     }
@@ -13077,6 +13080,30 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
 
   // Tools/JobEngineBuild/headless/healing-payloads.ts
   var edenSheltronProfile = "fru-100-holy-sheltron-v1";
+  var divineVeil90Profile = "cn-2026.10.06-divine-veil90-v1";
+  var divineVeil90Rule = {
+    Job: "PLD",
+    ActionKey: "DIVINE_VEIL",
+    ActionId: 3540,
+    MinimumLevel: 90,
+    Target: "party-area",
+    DirectPotency: 400,
+    PartyOnly: true,
+    ExplicitOnly: true,
+    RequiredResources: [],
+    Companions: []
+  };
+  function validateDivineVeil90(request, level, numeric) {
+    if (request.divineVeil90Profile == null) return null;
+    if (request.divineVeil90Profile !== divineVeil90Profile || request.job !== "PLD" || level !== 90 || numeric !== "cn-2026.10.06-numeric90-v1" || request.ownedHealingPayloads !== true || request.ownedParty !== true)
+      throw Error("Divine Veil requires an owned numerical PLD90 party");
+    return divineVeil90Profile;
+  }
+  function divineVeilRegistration(session, request, action) {
+    if (session.divineVeil90Profile !== divineVeil90Profile || request.statusId !== 1362 || action !== 3540) return false;
+    const effect = session.healingPayloads?.get(request.payloadInstance);
+    return effect?.origin === request.origin && effect.rule === divineVeil90Rule && effect.applied && !effect.retired && request.duration <= 30.001 && effect.recipients.some((r) => r.target === request.target);
+  }
   var edenSheltronRule = {
     Job: "PLD",
     ActionKey: "HOLY_SHELTRON",
@@ -13092,12 +13119,14 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   };
   function healingPayloadCatalog(profile2) {
     if (profile2 === edenSheltronProfile) return { ...healing_payloads_v2_default, Rules: [...healing_payloads_v2_default.Rules, edenSheltronRule] };
+    if (profile2 === divineVeil90Profile) return { ...healing_payloads_v2_default, Rules: [...healing_payloads_v2_default.Rules, divineVeil90Rule] };
     if (profile2 == null) return healing_payloads_v2_default;
     if (profile2 !== "cn-2026.10.06-dsr-war-shake90-v1") throw Error("Unknown explicit healing catalog");
     return { ...healing_payloads_v2_default, Rules: [...healing_payloads_v2_default.Rules, dsrShakeHealingRule] };
   }
   function healingPayloadRule(game, key, session) {
     if (session?.edenSheltronProfile === edenSheltronProfile && key === edenSheltronRule.ActionKey) return edenSheltronRule;
+    if (session?.divineVeil90Profile === divineVeil90Profile && key === divineVeil90Rule.ActionKey) return divineVeil90Rule;
     return dsrShakeRule(session, key) ?? healing_payloads_v2_default.Rules.find((r) => r.Job === game.job && r.ActionKey === key && game.config.level >= r.MinimumLevel);
   }
   function hotRule(game, rule2) {
@@ -13938,6 +13967,116 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     return { triggered: apply() };
   }
 
+  // Tools/JobEngineBuild/headless/reactions.ts
+  var foresight = "TENGENTSUS_FORESIGHT";
+  function samuraiRecoveryGroups(session, game) {
+    return session.ownedSamurai90 && game.job === "SAM" ? [{ isHealing: true, groupedEffects: [{ effectName: foresight, appliedBy: ["TENGENTSU"] }] }] : [];
+  }
+  function initializeSamuraiRecovery(session) {
+    if (session.ownedSamurai90) session.game.resources.set(new OverTimeBuff(foresight, 1, 0));
+  }
+  function foresightHealing(session, node) {
+    const game = session.game;
+    const buff = game.resources.get(foresight);
+    if (!buff.available(1)) return;
+    const action = getAllSkills("SAM").get("TENGENTSU");
+    node.setHealTargetCount(1);
+    game.addHoTPotencies({
+      node,
+      skillName: "TENGENTSU",
+      effectName: foresight,
+      speedStat: "sks",
+      tickPotency: 200,
+      modifiers: action.jobHealingPotencyModifiers(game)
+    }, 9);
+    for (const potency of node.getHotPotencies(foresight)) {
+      potency.nativeOrigin = node.nativeSequence;
+      potency.nativeReceivedOwnerOnly = true;
+      captureReceivedHealing(session, potency);
+    }
+    buff.node = node;
+    buff.tickCount = 0;
+  }
+  function confirmedDamage(session, request) {
+    const game = session.game;
+    if (typeof request.sequence !== "string" || !request.sequence || request.sequence.length > 128 || !Number.isInteger(request.healthDamage) || request.healthDamage < 0 || request.healthDamage > 4294967295 || !Number.isFinite(request.time) || typeof request.protected !== "boolean") throw new Error("A current confirmed damage event is required");
+    const fingerprint = JSON.stringify([request.time, request.healthDamage, request.protected, request.groundInstance ?? null, request.healTargetCount ?? null, request.incomingAction ?? null]);
+    const retained = session.reactions.get(request.sequence);
+    if (retained) {
+      if (retained.fingerprint !== fingerprint) throw new Error("Damage sequence has a different frozen payload");
+      return { ...retained.result, duplicate: true };
+    }
+    if (request.time < game.getDisplayTime() || request.time > game.getDisplayTime() + 30) throw new Error("Confirmed damage time is outside this model scheduler window");
+    if (session.ownedGround && (!Number.isInteger(request.healTargetCount) || request.healTargetCount < 0 || request.healTargetCount > 8)) throw Error("Invalid confirmed ground healing recipients");
+    if (session.reactions.size >= 16384) throw new Error("Reaction sequence capacity reached");
+    const result = { triggered: false, healthDamage: request.healthDamage };
+    session.reactions.set(request.sequence, { fingerprint, result });
+    const apply = () => {
+      delete result.queued;
+      if (game.job === "SAM" && !request.protected && request.healthDamage > 0) {
+        const popKey = game.hasResourceAvailable("TENGENTSU") ? "TENGENTSU_POP" : game.hasResourceAvailable("THIRD_EYE") ? "THIRD_EYE_POP" : null;
+        if (!popKey) return result;
+        const sourceKey = popKey === "TENGENTSU_POP" ? "TENGENTSU" : "THIRD_EYE";
+        const trigger2 = getAllSkills("SAM").get(popKey);
+        const originSeq = session.nativeGrants?.get(sourceKey + ":self")?.sequence ?? request.sequence;
+        const node2 = skillNode(sourceKey);
+        node2.nativeSequence = originSeq;
+        captureGrants(session, game, node2, () => trigger2.onConfirm(game, node2));
+        if (session.ownedSamurai90 && sourceKey === "TENGENTSU") foresightHealing(session, node2);
+        result.triggered = true;
+        return result;
+      }
+      if (game.job !== "WHM" || request.protected || request.healthDamage === 0 || !game.hasResourceAvailable("LITURGY_OF_THE_BELL")) return result;
+      const ground = session.groundEffects?.get("LITURGY_OF_THE_BELL");
+      if (session.ownedGround && (!ground?.confirmed || ground.instance !== request.groundInstance || ground.expires < game.getDisplayTime())) return result;
+      const trigger = getAllSkills("WHM").get("LITURGY_TRIGGER");
+      const cooldown = game.cooldowns.get(trigger.cdName);
+      if (cooldown.stacksAvailable() === 0) return result;
+      const now = game.getDisplayTime();
+      const node = skillNode("LITURGY_TRIGGER");
+      node.nativeGroundInstance = request.groundInstance;
+      node.nativeGroundCount = request.healTargetCount;
+      const potency = new Potency({
+        config: game.config,
+        sourceTime: now,
+        sourceSkill: "LITURGY_TRIGGER",
+        aspect: "Other" /* Other */,
+        basePotency: trigger.healingPotencyFn(game),
+        snapshotTime: now,
+        description: "confirmed incoming damage",
+        healTargetCount: session.ownedGround ? request.healTargetCount : session.bellTargets ?? 1,
+        falloff: 0
+      });
+      potency.addModifiers(...trigger.jobHealingPotencyModifiers(game));
+      result.uncertain = true;
+      try {
+        cooldown.useStack();
+        trigger.onConfirm(game, node);
+        if (!session.ownedGround || request.healTargetCount > 0 && tagGroundHealing(session, potency, "LITURGY_OF_THE_BELL", node, request.sequence)) {
+          const slashPulse = session.encounterTargetProfile && game.config.level === 90 && (request.incomingAction === 25303 || request.incomingAction === 25582);
+          if (slashPulse) game.addEvent(new Event(
+            "Dragonsong Slash Bell application",
+            0.71,
+            () => controller.resolveHealingPotency(potency)
+          ));
+          else controller.resolveHealingPotency(potency);
+        }
+        result.triggered = true;
+        delete result.uncertain;
+      } catch (error) {
+        session.faulted = true;
+        throw error;
+      }
+      return result;
+    };
+    if (request.time > game.getDisplayTime()) {
+      result.queued = true;
+      game.addEvent(new Event("confirmed native incoming damage", request.time - game.getDisplayTime(), apply));
+      return result;
+    }
+    return apply();
+  }
+
   // Sources/Combat/Rules/cn-2026.10.06/mnk-brotherhood-lifecycle.json
   var mnk_brotherhood_lifecycle_default = {
     Profile: "cn-2026.10.06-owned-mnk-brotherhood-lifecycle-v1",
@@ -14021,13 +14160,13 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   // Tools/JobEngineBuild/headless/auto-application.ts
   function validateAutoApplication(profile2, level) {
     if (profile2 === void 0 || profile2 === null) return void 0;
-    if (![90, 100].includes(level) || profile2 !== `cn-2026.10.06-auto-application${level}-v1`)
+    if (![80, 90, 100].includes(level) || profile2 !== `cn-2026.10.06-auto-application${level}-v1`)
       throw Error("Auto application requires an independent matching level contract");
     return profile2;
   }
   function validateAutoNumeric(profile2, level, numeric, application, delay) {
     if (profile2 === void 0 || profile2 === null) return void 0;
-    if (!numeric || !application || profile2 !== `cn-2026.10.06-auto${level}-v1` || ![90, 100].includes(level) || typeof delay !== "number" || !Number.isFinite(delay) || delay < 1 || delay > 10 || Math.abs(delay * 1e3 - Math.round(delay * 1e3)) > 1e-7)
+    if (!numeric || !application || profile2 !== `cn-2026.10.06-auto${level}-v1` || ![80, 90, 100].includes(level) || typeof delay !== "number" || !Number.isFinite(delay) || delay < 1 || delay > 10 || Math.abs(delay * 1e3 - Math.round(delay * 1e3)) > 1e-7)
       throw Error("Auto settlement requires matching numerical/application contracts and intrinsic weapon delay");
     return profile2;
   }
@@ -14084,7 +14223,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   var barrageOffsets = [0, 0.134, 0.267];
   function validateBarrage(profile2, level, numeric, job) {
     if (profile2 === void 0) return void 0;
-    if (!numeric || job !== "BRD" || ![90, 100].includes(level) || profile2 !== `cn-2026.10.06-barrage${level}-v1`)
+    if (!numeric || job !== "BRD" || ![80, 90, 100].includes(level) || profile2 !== `cn-2026.10.06-barrage${level}-v1`)
       throw Error("Barrage requires its independent level contract and numerical BRD owner");
     return profile2;
   }
@@ -14115,7 +14254,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   var dreamOffsets = [0, 0.134, 0.267];
   function validateDream(profile2, level, numeric, job) {
     if (profile2 === void 0) return void 0;
-    if (!numeric || job !== "NIN" || ![90, 100].includes(level) || profile2 !== `cn-2026.10.06-dream${level}-v1`)
+    if (!numeric || job !== "NIN" || ![80, 90, 100].includes(level) || profile2 !== `cn-2026.10.06-dream${level}-v1`)
       throw Error("Dream Within a Dream requires its independent matching NIN numerical contract");
     return profile2;
   }
@@ -14159,8 +14298,8 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   // Sources/Combat/Rules/cn-2026.10.06/bunshin-timing.json
   var bunshin_timing_default = {
     GameVersion: "2026.10.06.0000.0000",
-    Profiles: { "90": "cn-2026.10.06-bunshin90-v1", "100": "cn-2026.10.06-bunshin100-v1" },
-    Scope: "Independent source-engine reference. Level90 CN DSR parser timestamps inform the schedule; native snapshot, rendering and level100 timing are not certified. The two area echoes use the corresponding NIN.ts owner delays as provisional post-snapshot intervals. Neither area echo has measured timing.",
+    Profiles: { "80": "cn-2026.10.06-bunshin80-v1", "90": "cn-2026.10.06-bunshin90-v1", "100": "cn-2026.10.06-bunshin100-v1" },
+    Scope: "Independent source-engine reference. Level 90 CN DSR parser timestamps inform the schedule. Native snapshot, rendering and level 80/100 timing are unverified. The two area echoes use the corresponding NIN.ts owner delays as provisional post-snapshot intervals. Neither area echo has measured timing.",
     CalculationDelaySeconds: 0.089,
     NinkiOnConfirmedHit: 5,
     Evidence: "Builds/AllJobCombat20261031v/research/bunshin-clocks/summary.json",
@@ -14180,7 +14319,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   // Tools/JobEngineBuild/headless/bunshin.ts
   function validateBunshin(profile2, level, numeric, job) {
     if (profile2 === void 0) return void 0;
-    if (!numeric || job !== "NIN" || ![90, 100].includes(level) || profile2 !== bunshin_timing_default.Profiles[level])
+    if (numeric !== `cn-2026.10.06-numeric${level}-v1` || job !== "NIN" || ![80, 90, 100].includes(level) || profile2 !== bunshin_timing_default.Profiles[level])
       throw Error("Bunshin requires its independent matching numerical level contract and NIN owner");
     return profile2;
   }
@@ -14292,11 +14431,12 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   }
 
   // Tools/JobEngineBuild/headless/smn-auto-application.ts
+  var smnAutoApplication80 = "cn-2026.10.06-smn-auto-application80-v1";
   var smnAutoApplication90 = "cn-2026.10.06-smn-auto-application90-v1";
   var smnAutoApplication100 = "cn-2026.10.06-smn-auto-application100-v1";
   function validateSmnAutoApplication(profile2, level, numeric, job) {
     if (profile2 === void 0) return void 0;
-    const expected = level === 90 ? smnAutoApplication90 : level === 100 ? smnAutoApplication100 : void 0;
+    const expected = level === 80 ? smnAutoApplication80 : level === 90 ? smnAutoApplication90 : level === 100 ? smnAutoApplication100 : void 0;
     if (profile2 !== expected || job !== "SMN" || numeric !== `cn-2026.10.06-numeric${level}-v1`)
       throw Error("SMN auto application requires its matching numerical and level contract");
     return profile2;
@@ -14425,7 +14565,12 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     nativeAutoAvailable: () => controller.session.autoAvailable !== false && !auraSuppressesAutos(controller.session),
     nativeAutoSnapshot: (p) => captureAutoApplication(controller.session, p),
     nativeAutoApplicationOwned: () => !!controller.session.autoApplicationProfile,
-    nativeHealingPayloadGroups: (game) => [...healingPayloadGroups(controller.session, game), ...auraGroups(controller.session, game), ...earthGroups(controller.session, game)],
+    nativeHealingPayloadGroups: (game) => [
+      ...healingPayloadGroups(controller.session, game),
+      ...auraGroups(controller.session, game),
+      ...earthGroups(controller.session, game),
+      ...samuraiRecoveryGroups(controller.session, game)
+    ],
     nativeAuraRefresh: (game, node, key, callback) => auraRefresh(controller.session, game, node, key, callback),
     nativeHealingPayloadReady: (game, skill) => vitalReady(controller.session, skill.name) && healingPayloadReady(controller.session, game, skill) && petCommandReady(controller.session, game, skill),
     reportPetCommandApplication: (payload) => report("petApplication", [payload]),
@@ -15146,7 +15291,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   ]);
   function initializeSourceLife(session, resources2) {
     const level = session.game.config.level;
-    if (!session.game.nativePartyOwned || !session.ownedResurrection || !(level === 90 && session.numericProfile === "cn-2026.10.06-numeric90-v1" || level === 100 && session.numericProfile === "cn-2026.10.06-numeric100-v1")) return;
+    if (!session.game.nativePartyOwned || !session.ownedResurrection || !(level === 80 && session.numericProfile === "cn-2026.10.06-numeric80-v1" || level === 90 && session.numericProfile === "cn-2026.10.06-numeric90-v1" || level === 100 && session.numericProfile === "cn-2026.10.06-numeric100-v1")) return;
     session.lifeDefaults = resources2.map(({ key, value, enabled: enabled2, remaining }) => ({ key, value, enabled: enabled2, recurring: remaining != null }));
   }
   function clearPersonalState(session) {
@@ -15831,7 +15976,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
         );
         cumulativeDeltaTime = Math.min(cumulativeDeltaTime + timeToTick, deltaTime);
         this.time += timeToTick;
-        this.cooldowns.tick(timeToTick);
+        if (!this.nativeHoldJobTimers) this.cooldowns.tick(timeToTick);
         if (Debug.consoleLogEvents)
           console.log("====== tick " + timeToTick + " now at " + this.time);
         const eventsToExecuteOld = [];
@@ -26565,7 +26710,10 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       if (this.hasResourceAvailable("ADDERSGALL", addersgallInfo.maxValue)) {
         this.resources.get("ADDERSGALL").overrideTimer(this, addersgallInfo.maxTimeout);
       }
-      this.tryConsumeResource("ADDERSGALL");
+      if (this.nativeAddersgallClock) {
+        const gauge = this.resources.get("ADDERSGALL");
+        if (gauge.available(1)) gauge.consume(1);
+      } else this.tryConsumeResource("ADDERSGALL");
       this.resources.get("MANA").gain(700);
     }
     addPepsisPotency(consumedShield, node) {
@@ -35249,86 +35397,6 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
   }
 
-  // Tools/JobEngineBuild/headless/reactions.ts
-  function confirmedDamage(session, request) {
-    const game = session.game;
-    if (typeof request.sequence !== "string" || !request.sequence || request.sequence.length > 128 || !Number.isInteger(request.healthDamage) || request.healthDamage < 0 || request.healthDamage > 4294967295 || !Number.isFinite(request.time) || typeof request.protected !== "boolean") throw new Error("A current confirmed damage event is required");
-    const fingerprint = JSON.stringify([request.time, request.healthDamage, request.protected, request.groundInstance ?? null, request.healTargetCount ?? null, request.incomingAction ?? null]);
-    const retained = session.reactions.get(request.sequence);
-    if (retained) {
-      if (retained.fingerprint !== fingerprint) throw new Error("Damage sequence has a different frozen payload");
-      return { ...retained.result, duplicate: true };
-    }
-    if (request.time < game.getDisplayTime() || request.time > game.getDisplayTime() + 30) throw new Error("Confirmed damage time is outside this model scheduler window");
-    if (session.ownedGround && (!Number.isInteger(request.healTargetCount) || request.healTargetCount < 0 || request.healTargetCount > 8)) throw Error("Invalid confirmed ground healing recipients");
-    if (session.reactions.size >= 16384) throw new Error("Reaction sequence capacity reached");
-    const result = { triggered: false, healthDamage: request.healthDamage };
-    session.reactions.set(request.sequence, { fingerprint, result });
-    const apply = () => {
-      delete result.queued;
-      if (game.job === "SAM" && !request.protected && request.healthDamage > 0) {
-        const popKey = game.hasResourceAvailable("TENGENTSU") ? "TENGENTSU_POP" : game.hasResourceAvailable("THIRD_EYE") ? "THIRD_EYE_POP" : null;
-        if (!popKey) return result;
-        const sourceKey = popKey === "TENGENTSU_POP" ? "TENGENTSU" : "THIRD_EYE";
-        const trigger2 = getAllSkills("SAM").get(popKey);
-        const originSeq = session.nativeGrants?.get(sourceKey + ":self")?.sequence ?? request.sequence;
-        const node2 = skillNode(sourceKey);
-        node2.nativeSequence = originSeq;
-        captureGrants(session, game, node2, () => trigger2.onConfirm(game, node2));
-        result.triggered = true;
-        return result;
-      }
-      if (game.job !== "WHM" || request.protected || request.healthDamage === 0 || !game.hasResourceAvailable("LITURGY_OF_THE_BELL")) return result;
-      const ground = session.groundEffects?.get("LITURGY_OF_THE_BELL");
-      if (session.ownedGround && (!ground?.confirmed || ground.instance !== request.groundInstance || ground.expires < game.getDisplayTime())) return result;
-      const trigger = getAllSkills("WHM").get("LITURGY_TRIGGER");
-      const cooldown = game.cooldowns.get(trigger.cdName);
-      if (cooldown.stacksAvailable() === 0) return result;
-      const now = game.getDisplayTime();
-      const node = skillNode("LITURGY_TRIGGER");
-      node.nativeGroundInstance = request.groundInstance;
-      node.nativeGroundCount = request.healTargetCount;
-      const potency = new Potency({
-        config: game.config,
-        sourceTime: now,
-        sourceSkill: "LITURGY_TRIGGER",
-        aspect: "Other" /* Other */,
-        basePotency: trigger.healingPotencyFn(game),
-        snapshotTime: now,
-        description: "confirmed incoming damage",
-        healTargetCount: session.ownedGround ? request.healTargetCount : session.bellTargets ?? 1,
-        falloff: 0
-      });
-      potency.addModifiers(...trigger.jobHealingPotencyModifiers(game));
-      result.uncertain = true;
-      try {
-        cooldown.useStack();
-        trigger.onConfirm(game, node);
-        if (!session.ownedGround || request.healTargetCount > 0 && tagGroundHealing(session, potency, "LITURGY_OF_THE_BELL", node, request.sequence)) {
-          const slashPulse = session.encounterTargetProfile && game.config.level === 90 && (request.incomingAction === 25303 || request.incomingAction === 25582);
-          if (slashPulse) game.addEvent(new Event(
-            "Dragonsong Slash Bell application",
-            0.71,
-            () => controller.resolveHealingPotency(potency)
-          ));
-          else controller.resolveHealingPotency(potency);
-        }
-        result.triggered = true;
-        delete result.uncertain;
-      } catch (error) {
-        session.faulted = true;
-        throw error;
-      }
-      return result;
-    };
-    if (request.time > game.getDisplayTime()) {
-      result.queued = true;
-      game.addEvent(new Event("confirmed native incoming damage", request.time - game.getDisplayTime(), apply));
-      return result;
-    }
-    return apply();
-  }
-
   // Sources/Combat/Rules/cn-2026.10.06/mnk-status-windows.json
   var mnk_status_windows_default = {
     Profile: "cn-2026.10.06-mnk-owned-status-windows-v1",
@@ -35373,7 +35441,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
   }
 
   // Tools/JobEngineBuild/headless/role-resistance.ts
-  var profiles = /* @__PURE__ */ new Map([[90, "cn-2026.10.06-owned-role-resistance90-v1"], [100, "cn-2026.10.06-owned-role-resistance100-v1"]]);
+  var profiles = /* @__PURE__ */ new Map([[80, "cn-2026.10.06-owned-role-resistance80-v1"], [90, "cn-2026.10.06-owned-role-resistance90-v1"], [100, "cn-2026.10.06-owned-role-resistance100-v1"]]);
   var jobs3 = ["PLD", "WAR", "DRK", "GNB", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "WHM", "SCH", "AST", "SGE", "BLM", "SMN", "RDM", "PCT"];
   function initializeRoleResistance(session, profile2) {
     session.game.nativeRoleResistance = null;
@@ -35540,9 +35608,11 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     return typeof value === "string" && value.length > 0 && value.length <= 128;
   }
   function resource(status, session) {
+    if (status === 1362 && session?.divineVeil90Profile === divineVeil90Profile) return "DIVINE_VEIL";
     return status === 1457 && dsrShakeRule(session, "SHAKE_IT_OFF") ? "SHAKE_IT_OFF" : status === 2607 ? "EUKRASIAN_DIAGNOSIS" : status === 2609 ? "EUKRASIAN_PROGNOSIS" : healer_barriers_v2_default.Rules.find((rule2) => rule2.Status === status)?.Resource ?? percent_barriers_default.Rules.find((rule2) => rule2.Status === status)?.Resource ?? combo_barriers_default.Rules.find((rule2) => rule2.Status === status)?.Resource ?? null;
   }
   function owner(session, status) {
+    if (status === 1362 && session.divineVeil90Profile === divineVeil90Profile) return true;
     if (status === 1457 && dsrShakeRule(session, "SHAKE_IT_OFF")) return true;
     if (combo_barriers_default.Rules.some((rule2) => rule2.JobKey === session.game.job && rule2.Status === status)) return true;
     return healer_barriers_v2_default.Rules.some((rule2) => rule2.Job === 40 && rule2.Status === status) ? session.game.job === "SGE" : percent_barriers_default.Rules.some((rule2) => rule2.Status === status && rule2.JobKey === session.game.job);
@@ -35569,7 +35639,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     const healer = healer_barriers_v2_default.Rules.some((rule2) => rule2.Job === 40 && rule2.Status === request.statusId && rule2.Action === action && (rule2.Resource ? request.duration <= rule2.Duration + 1e-3 : rule2.Duration === request.duration));
     const percent = percent_barriers_default.Rules.some((rule2) => rule2.Status === request.statusId && rule2.Action === action && request.duration <= rule2.MaximumDuration + 1e-3 && session.game.config.level >= rule2.MinimumLevel && (rule2.PartyTarget || request.self));
     const combo = combo_barriers_default.Rules.some((rule2) => rule2.JobKey === session.game.job && rule2.Status === request.statusId && rule2.Action === action && request.self && session.game.config.level >= rule2.MinimumLevel && session.comboHealingInputs?.has(request.origin) && request.duration === rule2.Duration);
-    if (!input?.accepted || !(healer || percent || combo || dsrShakeShieldRegistration(session, request, action)))
+    if (!input?.accepted || !(healer || percent || combo || dsrShakeShieldRegistration(session, request, action) || divineVeilRegistration(session, request, action)))
       throw Error("Native shield registration requires a matching accepted source barrier input");
     const fingerprint = JSON.stringify([request.origin, request.target, request.statusId, request.self, request.amount, request.duration]);
     const previous = session.nativeShields.get(request.instance);
@@ -36617,7 +36687,30 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       if (bucket) bucket.push(entry);
       else byId.set(id, [entry]);
     }
-    return { all, byId, byKey, native };
+    const tiers = /* @__PURE__ */ new Map();
+    const syncedButtons = /* @__PURE__ */ new Set();
+    if (session.game.config.level === 80 && ownedNumericSession(session)) {
+      const previous = /* @__PURE__ */ new Map();
+      for (const [key, skill] of all) {
+        const next = skill.autoUpgrade?.otherSkill;
+        if (next) previous.set(next, previous.has(next) ? null : key);
+      }
+      for (const [key, skill] of all) {
+        let tier = getAutoReplacedSkillName(job, key, 80);
+        if (job === "AST" && tier === "MALEFIC_III") tier = "MALEFIC_IV";
+        const seen = /* @__PURE__ */ new Set();
+        while ((byKey.get(tier)?.[0][1].unlockLevel ?? 0) > 80 && !seen.has(tier)) {
+          seen.add(tier);
+          const lower = previous.get(tier);
+          if (!lower) break;
+          tier = lower;
+        }
+        if ((byKey.get(tier)?.[0][1].unlockLevel ?? Infinity) > 80) continue;
+        if (tier !== key) tiers.set(key, tier);
+        if (skill.startOnHotbar && skill.unlockLevel <= 80) syncedButtons.add(tier);
+      }
+    }
+    return { all, byId, byKey, native, tiers, syncedButtons };
   }
   var sessions = /* @__PURE__ */ new Map();
   var probes = {
@@ -36675,7 +36768,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     const resources2 = [];
     const debuffs = [];
     const cooldowns = [];
-    const slots = session.edenAutoTiming === edenAutoTiming || session.numericProfile === "cn-2026.10.06-numeric90-v1" ? session.snapshotCatalog ??= snapshotCatalog(session.game) : snapshotCatalog(session.game);
+    const slots = session.edenAutoTiming === edenAutoTiming || session.numericProfile === "cn-2026.10.06-numeric80-v1" || session.numericProfile === "cn-2026.10.06-numeric90-v1" ? session.snapshotCatalog ??= snapshotCatalog(session.game) : snapshotCatalog(session.game);
     const encode = encodeAdvance && session.game.nativePartyOwned === true && slots === session.snapshotCatalog;
     for (const slot of slots.cooldownSlots) {
       const key = slot.key;
@@ -36772,13 +36865,13 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     ].join("");
   }
   function reusablePrioritySession(session) {
-    return session.game.nativePartyOwned === true && (session.edenAutoTiming === edenAutoTiming || session.numericProfile === "cn-2026.10.06-numeric90-v1");
+    return session.game.nativePartyOwned === true && (session.edenAutoTiming === edenAutoTiming || session.numericProfile === "cn-2026.10.06-numeric80-v1" || session.numericProfile === "cn-2026.10.06-numeric90-v1");
   }
   function execute(request, previous) {
     if (request.op === "actionDataAudit") return actionDataAudit();
     if (request.op === "buffCatalog") return { sourceCommit: rule_profile_default.sourceCommit, ...partyCatalog() };
     if (request.op === "friendlyLinkCatalog") return friendlyLinkCatalog();
-    if (request.op === "healingPayloadCatalog") return healingPayloadCatalog(request.edenSheltronProfile ?? request.dsrShakeProfile);
+    if (request.op === "healingPayloadCatalog") return healingPayloadCatalog(request.edenSheltronProfile ?? request.dsrShakeProfile ?? request.divineVeil90Profile);
     if (request.op === "multiCenterHealingCatalog") return multiCenterCatalog();
     if (request.op === "linkedHealingCatalog") return linkedHealingCatalog();
     if (request.op === "weaponRecoveryCatalog") return weaponRecoveryCatalog();
@@ -36815,6 +36908,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       if (actionTimingProfile != null && (actionTimingProfile !== "cn-action-timing100-v1" || level !== 100 || request.ownedParty !== true || numericProfile !== "cn-2026.10.06-numeric100-v1"))
         throw Error("Selected action timing requires the owned numerical level 100 job.");
       const dsrShakeProfile2 = validateDsrShake(request.dsrShakeProfile, request.job, level, numericProfile, request.ownedHealingPayloads === true && request.ownedParty === true);
+      const divineVeil90Profile2 = validateDivineVeil90(request, level, numericProfile);
       const dsrHealerSupportProfile = validateDsrWhm(request.dsrHealerSupportProfile, request.job, level, numericProfile);
       const dsrLeyLinesProfile2 = validateDsrLeyLines(request.dsrLeyLinesProfile, request.job, level, numericProfile);
       const tankStatusProfile = request.tankStatusProfile ?? null;
@@ -36856,6 +36950,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
         dsrLeyLinesProfile: dsrLeyLinesProfile2,
         dsrHealerSupportProfile,
         dsrShakeProfile: dsrShakeProfile2,
+        divineVeil90Profile: divineVeil90Profile2,
         tankStatusProfile,
         encounterTargetProfile,
         cnPotencyProfile,
@@ -36882,6 +36977,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
         ownedHealingPayloads: request.ownedHealingPayloads === true
       };
       controller.gameConfig = config;
+      session2.ownedSamurai90 = request.ownedSamurai90 === true && request.job === "SAM" && level === 90 && !!numericProfile;
       controller.session = session2;
       session2.game = getGameState(config);
       if (request.job === "RPR" && level >= 90) initializeReaperEnshroud(session2.game);
@@ -36895,6 +36991,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       initializeAttributeTimeline(session2, request.attributeTimeline);
       session2.selectedMonkEarth100 = request.monkEarthProfile === "cn-2026.10.06-mnk-earth-native100-v1" && request.job === "MNK" && level === 100 && session2.ownedMnkEarth;
       initializeEarth(session2);
+      initializeSamuraiRecovery(session2);
       initializeMnkWindows(session2);
       initializeMeleeUtilities(session2, request.ownedMeleeUtilities === true);
       initializeRoleResistance(session2, request.roleResistanceProfile);
@@ -36913,7 +37010,8 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       session2.ownedHitRecovery = request.ownedHitRecovery === true;
       session2.resolveConditionalHealing = (p) => controller.resolveHealingPotency(p);
       session2.game.nativePartyOwned = request.ownedParty === true;
-      session2.game.ownedTankStance = request.ownedTankStance === true && [90, 100].includes(session2.game.config.level);
+      session2.game.nativeAddersgallClock = level === 80 && request.job === "SGE" && ownedNumericSession(session2);
+      session2.game.ownedTankStance = request.ownedTankStance === true && [80, 90, 100].includes(session2.game.config.level);
       if (request.autoAttackSeconds != null) {
         if (!Number.isFinite(request.autoAttackSeconds) || request.autoAttackSeconds < 1 || request.autoAttackSeconds > 10) throw new Error("Invalid native weapon delay");
         session2.game.nativeWeaponDelay = request.autoAttackSeconds;
@@ -37054,16 +37152,31 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
         }
       }
       const ninja = session.game;
-      const advancingTenChiJin = ninja.job === "NIN" && (session.encounterTargetProfile || ninja.nativePartyOwned && session.numericProfile && [90, 100].includes(ninja.config.level)) && ninja.hasResourceAvailable("TEN_CHI_JIN");
-      const cancelFlame = request.cancelFlamethrower === true && session.game.job === "MCH";
-      if (cancelFlame) session.game.cancelChanneledSkills();
+      const advancingTenChiJin = ninja.job === "NIN" && (session.encounterTargetProfile || ninja.nativePartyOwned && session.numericProfile && [80, 90, 100].includes(ninja.config.level)) && ninja.hasResourceAvailable("TEN_CHI_JIN");
+      const cancelChannel = request.cancelFlamethrower === true && session.game.job === "MCH" || request.cancelMeditate === true && session.ownedSamurai90;
+      if (cancelChannel) session.game.cancelChanneledSkills();
+      const hold = request.holdJobTimers === true && ownedNumericSession(session) && ninja.config.level === 80;
+      if (hold) {
+        const seen = /* @__PURE__ */ new Set();
+        for (const { key } of session.snapshotCatalog.resourceSlots) {
+          if (key === "MANA" || !(key in STATUSES || key in GAUGES)) continue;
+          const timer2 = ninja.resources.get(key).pendingChange;
+          if (timer2 && !timer2.canceled && timer2.timeTillEvent > 0 && !seen.has(timer2)) {
+            timer2.timeTillEvent += request.seconds;
+            seen.add(timer2);
+          }
+        }
+        ninja.nativeHoldJobTimers = true;
+      }
       try {
         session.game.tick(request.seconds);
       } catch (error) {
         session.faulted = true;
         throw error;
+      } finally {
+        if (hold) ninja.nativeHoldJobTimers = false;
       }
-      if (cancelFlame) session.game.cancelChanneledSkills();
+      if (cancelChannel) session.game.cancelChanneledSkills();
       if (advancingTenChiJin && !ninja.hasResourceAvailable("TEN_CHI_JIN") && !ninja.hasResourceAvailable("MUDRA")) {
         ninja.resources.get("MUDRA_TRACKER").overrideCurrentValue(0);
         ninja.resources.get("BUNNY").overrideCurrentValue(0);
@@ -37208,7 +37321,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
       const supportedPriority = request.queryProfile === "cn-2026.10.06-dsr-policy-action-rows90-v1" && session.game.config.level === 90 || request.queryProfile === "cn-2026.10.06-brd-action-rows100-v1" && session.bardProfile === bardRotation100 || request.queryProfile === "fru-ranged-policy-action-rows100-v1" && session.edenAutoTiming === edenAutoTiming && (session.game.job === "BRD" || session.game.job === "MCH") || request.queryProfile === "fru-enrage-priority-action-rows100-v1" && session.edenAutoTiming === edenAutoTiming;
       if (priorityQuery && (!supportedPriority || request.actionId !== void 0 || request.actionKey !== void 0 || !Array.isArray(request.priorityKeys) || request.priorityKeys.length < 1 || request.priorityKeys.length > 64 || request.priorityKeys.some((key) => typeof key !== "string" || key.length < 1 || key.length > 128 || key.trim().length === 0 || /[\u0000-\u001f\u007f-\u009f]/.test(key)) || new Set(request.priorityKeys).size !== request.priorityKeys.length))
         throw new Error("Invalid selected priority action query");
-      const index = session.edenAutoTiming === edenAutoTiming || session.game.config.level === 90 ? session.edenSkills ??= indexEdenSkills(session) : void 0;
+      const index = session.edenAutoTiming === edenAutoTiming || session.game.config.level === 90 || session.numericProfile === "cn-2026.10.06-numeric80-v1" ? session.edenSkills ??= indexEdenSkills(session) : void 0;
       const skills = index?.all ?? sessionSkills(session.game.job, session);
       const owned = ownedNumericSession(session);
       const button = owned && request.actionId !== void 0 ? manualButton(session.game.job, request.actionId) : void 0;
@@ -37257,11 +37370,11 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
             name: data?.name ?? key,
             input: groundInputAlias(session.game.job, key),
             effect: groundEffectAlias(session.game.job, key),
-            levelAction: getAutoReplacedSkillName(session.game.job, key, session.game.config.level),
+            levelAction: index?.tiers.get(key) ?? getAutoReplacedSkillName(session.game.job, key, session.game.config.level),
             pet: pet2,
             aura: !!aura,
             layered: !!layered,
-            aoe: session.game.nativePartyOwned && [90, 100].includes(session.game.config.level) && (session.game.job === "WHM" && key === "ASSIZE" || session.game.job === "AST" && key === "COLLECTIVE_UNCONSCIOUS") || session.game.nativeMnkEarth && key === "EARTHS_REPLY" || !!aura || !!multi || skill.aoeHeal === true || layered?.PartyArea === true || session.ownedHealingPayloads && payload?.Target === "party-area",
+            aoe: session.game.nativePartyOwned && [80, 90, 100].includes(session.game.config.level) && (session.game.job === "WHM" && key === "ASSIZE" || session.game.job === "AST" && key === "COLLECTIVE_UNCONSCIOUS") || session.game.nativeMnkEarth && key === "EARTHS_REPLY" || !!aura || !!multi || skill.aoeHeal === true || layered?.PartyArea === true || session.ownedHealingPayloads && payload?.Target === "party-area",
             fixedHeal: multi?.Potency ?? payload?.DirectPotency,
             death: !!deathRule(session, key),
             vital: !!vitalRule(session, key),
@@ -37282,9 +37395,9 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
           nativeEffectActionId: meta.effect,
           ...button && button.id !== request.actionId ? { manualInputActionId: request.actionId } : {},
           levelResolvedAction: meta.levelAction,
-          resolvedAction: replacements?.get(key) ?? getConditionalReplacement(key, session.game),
+          resolvedAction: replacements?.get(key) ?? getConditionalReplacement(index?.tiers.get(key) ?? key, session.game),
           hasCombo: !!skill.nativeCombo,
-          hotbarEntry: skill.startOnHotbar,
+          hotbarEntry: skill.startOnHotbar || index?.syncedButtons.has(key) === true,
           grantedResource: skill.nativeResource ?? (RESOURCES[key] ? key : null),
           cdName: skill.cdName,
           secondaryCdName: skill.secondaryCd?.cdName ?? null,
@@ -37312,7 +37425,7 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
     }
     if (request.op === "resolveAction") {
       if (!admitsSkill(session, request.action) || !jobHasSkill(session.game.job, request.action)) throw new Error("Unknown action for this job");
-      const levelAction = getAutoReplacedSkillName(session.game.job, request.action, session.game.config.level);
+      const levelAction = session.game.config.level === 80 && ownedNumericSession(session) ? (session.edenSkills ??= indexEdenSkills(session)).tiers.get(request.action) ?? request.action : getAutoReplacedSkillName(session.game.job, request.action, session.game.config.level);
       return { action: getConditionalReplacement(levelAction, session.game) };
     }
     if (request.op === "press") {
@@ -37385,10 +37498,10 @@ var window={location:{hostname:"localhost"},alert:function(x){throw new Error(St
         throw error;
       }
       if (availability.instantCast) node.nativeConfirmed = true;
-      if (session.game.nativePartyOwned && [90, 100].includes(session.game.config.level) && session.game.skillsList.get(action).cdName === "cd_GCD")
+      if (session.game.nativePartyOwned && [80, 90, 100].includes(session.game.config.level) && session.game.skillsList.get(action).cdName === "cd_GCD")
         session.castingGcd = availability.instantCast ? void 0 : node;
       session.sequence.set(request.sequence, { fingerprint, receipt });
-      if (session.game.config.level === 90 || session.game.config.level === 100) {
+      if (session.numericProfile === "cn-2026.10.06-numeric80-v1" || session.game.config.level === 90 || session.game.config.level === 100) {
         if (action === "LIVING_SHADOW") session.summonExpiresAt = session.game.time + 22;
         else if (action === "AUTOMATON_QUEEN") session.summonExpiresAt = session.game.time + 12;
         else if (action === "QUEEN_OVERDRIVE") session.summonExpiresAt = 0;

@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -30,29 +29,13 @@ namespace Moniqi.Desktop
             page = simple ? "miniparse.html" : folder + (key == Xephero ? "xephero-cactbot.html" : "dps.html");
         }
         private bool Exists(string file) => File.Exists(Path.Combine(root, file));
-        internal static LocalMeterFiles Find(string key)
+        internal static LocalMeterFiles Find(string key, string installation)
         {
-            LocalMeterFiles Check(string installation)
-            {
-                var files = new LocalMeterFiles(Path.Combine(installation, "Plugins"), key);
-                if (files.faceroll) return files.Exists("faceroll_parse.js") && files.Exists("faceroll_parse.css") && files.Exists("faceroll_config.ini") ? files : null;
-                return files.Exists(files.page) && (files.simple ? files.Exists("common.min.js") :
-                    files.Exists(files.folder + files.script + ".bundle.js") && files.Exists(files.folder + files.script + ".css")) ? files : null;
-            }
-            foreach (var name in new[] { "CafeACT", "Advanced Combat Tracker" })
-            foreach (var process in Process.GetProcessesByName(name))
-            using (process)
-            {
-                try
-                {
-                    var path = process.MainModule?.FileName;
-                    if (path != null && Check(Path.GetDirectoryName(path)) is LocalMeterFiles found) return found;
-                }
-                catch (Exception) { /* A process may exit or deny access. */ }
-            }
-            foreach (var drive in DriveInfo.GetDrives())
-                if (drive.DriveType == DriveType.Fixed && Check(Path.Combine(drive.Name, "ACTCAFE")) is LocalMeterFiles installed) return installed;
-            return null;
+            if (string.IsNullOrWhiteSpace(installation)) return null;
+            var files = new LocalMeterFiles(Path.Combine(installation, "Plugins"), key);
+            if (files.faceroll) return files.Exists("faceroll_parse.js") && files.Exists("faceroll_parse.css") && files.Exists("faceroll_config.ini") ? files : null;
+            return files.Exists(files.page) && (files.simple ? files.Exists("common.min.js") :
+                files.Exists(files.folder + files.script + ".bundle.js") && files.Exists(files.folder + files.script + ".css")) ? files : null;
         }
         internal async Task Serve(HttpListenerContext context)
         {

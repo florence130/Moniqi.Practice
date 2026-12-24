@@ -163,13 +163,13 @@ public sealed class EnemyActionContext
         => TakeConfirmedHealth(world, who, amount, kind, 0, admitTankProtection: false);
 
     internal void TakeConfirmedHealth(SimWorld world, SimCharacter who, uint amount, DamageKind kind,
-        uint beforePartyDefense, bool admitTankProtection = true)
+        uint beforePartyDefense, bool admitTankProtection = true, uint? beforeMitigation = null)
     {
         var outcome = Outcome(who);
         if (outcome.ConfirmedDamage != null || outcome.HealthDamage != 0 || outcome.Killed)
             throw new InvalidOperationException("One recipient cannot combine confirmed and default health settlement.");
         outcome.ConfirmedDamage = new(world, Caster, who, amount, kind, admitTankProtection && ResolvesProtectionAtImpact,
-            beforePartyDefense, admitTankProtection);
+            beforePartyDefense, admitTankProtection) { BeforeMitigation = beforeMitigation };
         outcome.Damage = (amount, kind);
     }
     internal IReadOnlyList<(SimStatus Status, float RevealAt)> HiddenStatuses => hiddenStatuses;

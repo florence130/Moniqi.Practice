@@ -23,20 +23,96 @@ public sealed partial class ClientCombatRuntime
         fight is { SourceOwnsActions: true, SourceOwnsP1Support: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase) &&
         metadata.IsSelfCenteredCircle;
 
+    internal CombatJobModelAction? EncounterAreaGcd(SimCharacter source, SimEnemy primary, CombatJobModelBridge model,
+        CombatJobModelAction? chosen, Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> held)
+    {
+        if (chosen is not { Kind: "weaponskill" or "spell", DamagePotency: > 0 } ||
+            LocalEncounter90 is not { } encounter) return chosen;
+        var remaining = encounter.PreferAreaFor(source);
+        if (remaining <= 0 || encounter.TargetsFor(source) is not { Count: 2 } pair || !pair.Contains(primary)) return chosen;
+
+        bool HitsBoth(CombatJobModelAction skill)
+        {
+            if (metadata(skill.ActionId) is not { CastType: 2 or 3 or 4 or 8 or 12 or 13, EffectRange: > 0 } row ||
+                !row.CanTargetHostile && !row.IsSelfCenteredCircle) return false;
+            var aim = AimEncounterArea(encounter, source, primary, row);
+            return CombatAttackTarget.CanSubmit(skill, row, source.Position, source.HitboxRadius, aim.Position,
+                       aim.HitboxRadius, source.NeedsCastTravel && !CombatCastMovement.CanWalkDuringCast(source)) &&
+                   PlayerTargeting.Hostile(PlayerTargeting.EffectArea(row), source, aim, pair, manualSeat: true).Count() == 2;
+        }
+
+        // Keep an existing cleave, including the job-specific resource choices.
+        // Only a ready offensive GCD may be replaced during this short window.
+        if (HitsBoth(chosen)) return chosen;
+        // A short two-target window does not justify restarting a melee
+        // combo or switching elements. The equivalent resource spenders
+        // (Foul, Confiteor, etc.) are selected by P6TwoTargetAction.
+        if (source.Proxy?.ClassJob is 19 or 21 or 22 or 25) return chosen;
+        var combo = CombatJobActionPolicy.AreaComboFor(model, chosen);
+        var meikyo = combo != null && model.Resource("MEIKYO_SHISUI") > 0;
+        // Preserve the buff and Sen route selected by the job policy. If the
+        // equivalent area finisher cannot connect, keep the original action.
+        return model.Actions().Where(a => a.Ready && CombatJobActionPolicy.ComboAvailable(a, meikyo) &&
+                (combo == null || a.Key == combo) && a.Kind is "spell" or "weaponskill" &&
+                (a.Key != "APEX_ARROW" || model.Resource("SOUL_VOICE") >= 80) &&
+                (combo != null || a.DamagePotency * 2 > chosen.DamagePotency) &&
+                a.HotbarEntry && a.UnlockLevel <= 90 && (a.ResolvedKey == null || a.ResolvedKey == a.Key) &&
+                a.DamagePotency > 0 && a.PetCommandEffectActionId == 0 &&
+                a.CastSeconds + .55f < remaining && (a.CastSeconds == 0 || model.BossModWindow?.CastFits(a.CastSeconds) != false) &&
+                !CombatNavigationActions.IsTargetedGapCloser(a.ActionId) && a.ActionId != chosen.ActionId)
+            .OrderByDescending(a => a.HasCombo && a.ComboReady)
+            .ThenByDescending(a => a.DamagePotency)
+            .FirstOrDefault(a => HitsBoth(a) && !held(a)) ?? chosen;
+    }
+
     internal CombatJobModelAction? P6TwoTargetAction(SimCharacter source, SimEnemy primary, CombatJobModelBridge model,
         CombatJobModelAction? chosen, Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> held)
     {
+        if (LocalEncounter90 is { } twoTargets && chosen?.ActionId == 3538 &&
+            model.Resource("REQUIESCAT") > 0 && model.Resource("CONFITEOR_READY") > 0 &&
+            metadata(16459) is { CastType: 2, EffectRange: > 0 } confiteorArea &&
+            twoTargets.TargetsFor(source) is { Count: 2 } enemies && enemies.Contains(primary) &&
+            PlayerTargeting.Hostile(PlayerTargeting.EffectArea(confiteorArea), source, primary, enemies).Count() == 2 &&
+            model.Actions(16459).FirstOrDefault(a => a.ActionId == 16459 && a.Ready && a.ComboReady &&
+                a.CastSeconds == 0 && !held(a)) is { } confiteor)
+            return confiteor;
+        if (LocalEncounter90 is { } local && chosen?.ActionId is 7489 or 16481 or 16495 &&
+            local.TargetsFor(source) is { Count: 2 } pair && pair.Contains(primary))
+        {
+            var ogi = chosen.ActionId == 7489;
+            var id = chosen.ActionId switch { 7489 => 25781u, 16495 => 25783u, _ => 7496u };
+            if (metadata(id) is not { CastType: 3 or 4, EffectRange: > 0 } row ||
+                model.Actions(id).FirstOrDefault(a => a.ActionId == id && a.Ready && a.ComboReady) is not { } cleave ||
+                held(cleave) || ogi && (model.Resource("FUGETSU") <= 0 ||
+                    model.BossModWindow?.CastFits(cleave.CastSeconds) != true || source.NeedsCastTravel) ||
+                !ogi && cleave.DamagePotency * 2 < chosen.DamagePotency) return chosen;
+            var aim = AimEncounterArea(local, source, primary, row);
+            return CombatAttackTarget.InRange(source, aim, row.EffectiveRange) &&
+                PlayerTargeting.Hostile(PlayerTargeting.EffectArea(row), source, aim, pair).Count() == 2
+                ? cleave : chosen;
+        }
         var alternate = chosen?.ActionId switch
         {
+            16507 when LocalEncounter90 != null => 7422u, // Foul spends the same Polyglot as Xenoglossy.
             25865 or 17870 => 25866u, // Art of War II
             110 => 117u, // Bloodletter and Rain of Death share charges.
             7409 when model.Resource("BARRAGE") == 0 => 16494u, // Shadowbite spends the same Hawk's Eye.
             _ => 0u,
         };
-        if (alternate == 0 || metadata(alternate) is not { CastType: 2 } area ||
-            SelectEncounterAreaTargets(game.World, source, primary, area, 0).Count != 2) return chosen;
+        if (alternate == 0 || metadata(alternate) is not { CastType: 2 } area) return chosen;
+        if (LocalEncounter90 is { } encounter)
+        {
+            var allowed = encounter.TargetsFor(source);
+            if (allowed.Count != 2 || !allowed.Contains(primary) ||
+                PlayerTargeting.Hostile(PlayerTargeting.EffectArea(area), source, primary, allowed).Count() != 2 ||
+                area.IsSelfCenteredCircle && Vector3.Distance(source.Position, primary.Position) > area.EffectRange + primary.HitboxRadius)
+                return chosen;
+        }
+        else if (SelectEncounterAreaTargets(game.World, source, primary, area, 0).Count != 2) return chosen;
         var instant = model.Actions(alternate).FirstOrDefault(a => a.ActionId == alternate && a.Ready && a.CastSeconds == 0);
-        if (instant == null || instant.DamagePotency * 2 <= chosen!.DamagePotency || held(instant)) return chosen;
+        var combined = alternate == 7422 ? 1.75m : 2m;
+        if (instant == null || alternate == 7422 && !instant.ComboReady ||
+            instant.DamagePotency * combined <= chosen!.DamagePotency || held(instant)) return chosen;
         if (instant.Kind == "ability" && !CombatDragonsongP1Offense.OriginalAbilityFits("BRD", instant.Key,
                 CombatDragonsongP1Offense.GcdRemaining(model))) return chosen;
         return instant;
@@ -107,10 +183,13 @@ public sealed partial class ClientCombatRuntime
     // list substitutes the nearest eligible enemy for a self-centred attack.
     internal static IReadOnlyList<CombatActorToken> ManualAreaTokens(SimWorld world, OwnedWorldCombatTransport transport,
         CombatJobModelBridge model, SimCharacter caster, SimCharacter requested, CombatJobActionMetadata row, PlayerTargeting.Area area)
-        => ManualCombatInput.AreaTargets(transport, model, caster, requested, row, area, ManualEnemies(world, caster), manualSeat: false);
+        => ManualCombatInput.AreaTargets(transport, model, caster, requested, row, area, ManualEnemies(world, caster, area.Active),
+            manualSeat: transport.Encounter90 != null);
 
-    internal static IEnumerable<SimEnemy> ManualEnemies(SimWorld world, SimCharacter caster)
+    internal static IEnumerable<SimEnemy> ManualEnemies(SimWorld world, SimCharacter caster, bool area = false)
     {
+        if (world.SimEvents.Listener is ICombatEncounter90 encounter && encounter.Sync.IsSynchronized())
+            return area ? encounter.AreaTargetsFor(caster) : encounter.TargetsFor(caster);
         var fight = Fight.Of(world);
         bool Eligible(SimEnemy enemy)
         {

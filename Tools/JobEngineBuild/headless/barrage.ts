@@ -5,7 +5,7 @@ export const barrageOffsets = [0, .134, .267];
 
 export function validateBarrage(profile:unknown,level:number,numeric:string|undefined,job:string):string|undefined {
     if(profile===undefined)return undefined;
-    if(!numeric||job!=="BRD"||![90,100].includes(level)||profile!==`cn-2026.10.06-barrage${level}-v1`)
+    if(!numeric||job!=="BRD"||![80,90,100].includes(level)||profile!==`cn-2026.10.06-barrage${level}-v1`)
         throw Error("Barrage requires its independent level contract and numerical BRD owner");
     return profile as string;
 }

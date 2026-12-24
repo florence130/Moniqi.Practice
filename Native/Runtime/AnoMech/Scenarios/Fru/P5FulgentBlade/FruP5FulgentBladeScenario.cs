@@ -21,6 +21,7 @@ public sealed class FruP5FulgentBladeScenario : IScenario
 {
     public string Name => "Fulgent Blade";
     public IPhase Phase => FruZone.P5;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.Pandora];
     public bool SupportsSolo => true;
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP5FulgentBladeAi()];
@@ -44,6 +45,7 @@ public sealed class FruP5FulgentBladeScenario : IScenario
     private readonly SimEventObject?[,] seams = new SimEventObject?[GroupCount, SeamsPerGroup];
     private readonly SimEnemy?[] targetedHelpers = new SimEnemy?[2];
     private ActionActorSnapshot? akhMornLeftTarget;
+    internal int BladeNumber { get; init; } = 1;
     private ActionActorSnapshot? akhMornRightTarget;
     private bool trackEnmity;
 
@@ -125,14 +127,7 @@ public sealed class FruP5FulgentBladeScenario : IScenario
 
     private void SpawnActors(SimEnemy? existingBoss)
     {
-        pandora = existingBoss ?? world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.Pandora,
-            NameId: BNpcNameId.Pandora,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.Always,
-            Placement: new Placement(Vector3.Zero, MathF.PI),
-            LayoutId: LayoutId.PandoraP5));
+        pandora = existingBoss ?? world.SpawnEnemy(FruMechanicBosses.Pandora);
         for (var group = 0; group < GroupCount; group++)
             for (var seam = 0; seam < SeamsPerGroup; seam++)
                 for (var light = 0; light < 2; light++)
@@ -224,8 +219,18 @@ public sealed class FruP5FulgentBladeScenario : IScenario
         var byBearing = world.Party.Find.ByBearing(pandora.Placement());
         if (byBearing.Count == 0) return;
         var half = Math.Min(4, byBearing.Count);
-        akhMornRightTarget = ActionActorSnapshot.Capture(byBearing[Math.Min(state.AkhMornRightPick, half - 1)]);
-        akhMornLeftTarget = ActionActorSnapshot.Capture(byBearing[byBearing.Count - 1 - Math.Min(state.AkhMornLeftPick, half - 1)]);
+        var right = byBearing[Math.Min(state.AkhMornRightPick, half - 1)];
+        var left = byBearing[byBearing.Count - 1 - Math.Min(state.AkhMornLeftPick, half - 1)];
+        var targets = FruTargets.For(world);
+        var id = "fru.akh" + BladeNumber;
+        if (targets?.Has(id) == true && byBearing.Count >= 2)
+        {
+            var split = byBearing.Count / 2;
+            right = FruTargets.Eligible(targets, id, byBearing.Take(split), byBearing[Math.Min(state.AkhMornRightPick, split - 1)]);
+            left = FruTargets.Eligible(targets, id, byBearing.Skip(split), byBearing[Math.Max(split, byBearing.Count - 1 - state.AkhMornLeftPick)]);
+        }
+        akhMornRightTarget = ActionActorSnapshot.Capture(right);
+        akhMornLeftTarget = ActionActorSnapshot.Capture(left);
     }
 
     private void AkhMornOnLightParties(EnemyAction leftAction, EnemyAction rightAction)

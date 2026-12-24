@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Game;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.UserActions;
+
+namespace AnoMech.Core.SimObjects;
+
+// Coordinates here are arena-local. Only the input boundary uses client coordinates.
+internal readonly record struct LimitBreakAim(SimEnemy? Enemy = null, Vector3? Ground = null);
+
+internal interface IEncounterLimitBreak
+{
+    bool OwnsLimitBreak { get; }
+    LimitBreakAim? AssignedLimitBreak(SimCharacter actor);
+    IReadOnlyList<SimEnemy> LimitBreakTargets(SimCharacter actor);
+    uint LimitBreakDamage(uint action, SimEnemy target);
+    void LimitBreakReleased(ActionReleased release, int level);
+}
+
+public sealed partial class SimParty
+{
+    internal IEncounterLimitBreak? LimitBreakEncounter =>
+        world?.SimEvents.Listener is IEncounterLimitBreak { OwnsLimitBreak: true } encounter ? encounter : null;
+
+    internal bool TryAssignedLimitBreak(SimCharacter user, LimitBreakAim aim)
+    {
+        if (LimitBreak.BotUsageDisabled || LimitBreak.FilledBars != 3 || pendingLimitBreak != null ||
+            !IsBotDriven(user) || user is SimPartyNpc { AiEnabled: false } || user.Casting.IsBusy ||
+            user.HasTravelToDestination || user.Proxy is not { } actor ||
+            Player?.Proxy is { IsCasting: true } player && LimitBreakHandler.IsLimitBreak(player.CastActionId)) return false;
+        return TryEncounterLimitBreak(user, LimitBreakHandler.ActionId(actor.ClassJob, 3), aim, 0);
+    }
+
+    internal bool ReleaseEncounterLimitBreak(SimPlayer player, PlayerAction action)
+    {
+        if (world == null || action.SourceSequence == 0 || !ReferenceEquals(Player, player) ||
+            LimitBreakEncounter is not { } encounter) return false;
+        LimitBreakAim aim = default;
+        if (LimitBreakHandler.IsCasterDamage(action.ActionId))
+        {
+            if (action.GroundPosition is not { } point) return false;
+            aim = new(Ground: world.Coordinates.ToLocal(point));
+        }
+        else if (LimitBreakHandler.IsDamageLimitBreak(action.ActionId))
+            aim = new(encounter.LimitBreakTargets(player).FirstOrDefault(e => e.GameObjectId.Id == action.TargetId));
+        return TryEncounterLimitBreak(player, action.ActionId, aim, action.SourceSequence);
+    }
+
+    private bool TryEncounterLimitBreak(SimCharacter user, uint id, LimitBreakAim aim, ushort sequence)
+    {
+        if (world is not { } arena || LimitBreakEncounter is not { } encounter ||
+            user is not ISimPartyMember seat || Get(seat.Role) != user || user.ActionsLocked ||
+            !LimitBreakHandler.CanUse(this, user, id) || !AllowsActionLevel(id) ||
+            Natives.Data.Action(id) is not { ActionCategory: 9 } row ||
+            ActionActorSnapshot.Capture(user) is not { } source) return false;
+        var level = LimitBreak.FilledBars;
+        var manual = sequence != 0;
+        var context = arena.DamageContext;
+        var melee = LimitBreakHandler.IsMeleeDamage(id);
+        var caster = LimitBreakHandler.IsCasterDamage(id);
+        var ranged = LimitBreakHandler.RangedDamage(id);
+        var hostile = melee || ranged.Damage > 0;
+        var target = aim.Enemy == null ? null : ActionActorSnapshot.Capture(aim.Enemy);
+        var targetWindow = aim.Enemy?.TargetabilityRevision;
+        bool ValidAim()
+        {
+            if (arena.DamageContext != context || LimitBreakEncounter != encounter || !source.IsCurrent) return false;
+            if (caster) return aim.Ground is { } point && Vector3.Distance(point, user.Position) <= 25;
+            if (!hostile) return aim == default;
+            return aim.Enemy is { } enemy && target is { IsCurrent: true } && enemy.TargetabilityRevision == targetWindow &&
+                encounter.LimitBreakTargets(user).Contains(enemy) &&
+                Vector3.Distance(user.Position, enemy.Position) <= (melee ? LimitBreakHandler.MeleeThreeRange : row.EffectRange)
+                    + user.HitboxRadius + enemy.HitboxRadius;
+        }
+        if (!ValidAim()) return false;
+        var pending = new PendingLimitBreak(user, level, user.Position, source, LimitBreak.CastRevision, source.Proxy.ClassJob);
+        var releaseOffset = !manual && row.CastSeconds > 0 ? CastSpec.ActionEffectOffset : 0;
+        var healer = LimitBreakHandler.IsHealerLimitBreak(id, out _);
+        var action = new EnemyAction(id)
+        {
+            CaptureActorState = true,
+            PlayerSourceSequence = sequence,
+            CanRelease = () => ValidAim() && (manual || ReferenceEquals(pendingLimitBreak, pending) && ValidLimitBreak(pending)),
+            OnNativeRelease = release =>
+            {
+                if (ReferenceEquals(pendingLimitBreak, pending)) pendingLimitBreak = null;
+                LimitBreakHandler.Resolve(this, user, id);
+                if (healer) LimitBreakHandler.ApplyFallbackLimitBreakEffect(arena, this, user, id, 0);
+                encounter.LimitBreakReleased(release, level);
+            },
+        };
+        if (hostile || caster)
+        {
+            action = action with
+            {
+                Cast = new() { AnimationLock = ranged.Lock > 0 ? ranged.Lock : 3.7f },
+                CanReceiveDelayedHit = enemy => LimitBreakEncounter == encounter && encounter.LimitBreakTargets(user).Contains(enemy),
+                Area = new() { AdjustTargets = (ctx, _) =>
+                {
+                    if (!ValidAim()) return [];
+                    if (melee) return [aim.Enemy!];
+                    var shape = new AoeQuery(id, ctx.Origin, casterHitboxRadius: caster ? 0 : user.HitboxRadius);
+                    return encounter.LimitBreakTargets(user)
+                        .Where(e => shape.SignedDistance(e.Position) <= e.HitboxRadius).Cast<SimCharacter>().ToArray();
+                } },
+                Effects = [new DamageLimitBreakHit(enemy => encounter.LimitBreakDamage(id, enemy))],
+                Timing = new() { DamageDelay = releaseOffset + (ranged.Delay > 0 ? ranged.Delay : caster ? 3.16f : 2.23f) }
+            };
+        }
+        else
+        {
+            ushort status = id switch { 197 => 194, 198 => 195, 199 => 196, 4240 => 863, 4241 => 864, 17105 => 1931, _ => 0 };
+            if (!healer && status == 0) return false;
+            action = action with
+            {
+                Cast = new() { AnimationLock = healer ? 6 : 3.86f, ListSelf = true },
+                Area = new() { AdjustTargets = (_, _) => AllMembers().Where(m => m.IsAlive() &&
+                    Vector3.Distance(m.Position, user.Position) <= row.EffectRange + m.HitboxRadius).ToArray() },
+                Effects = healer ? [] : [EnemyActionEffects.ApplyImpactStatus(status, level switch { 1 => 10, 2 => 15, _ => 8 })],
+                Timing = new() { DamageDelay = releaseOffset + (id == 17105 ? 1.16f : 1.33f) }
+            };
+        }
+        CastTarget at = aim.Ground is { } location ? location : (SimCharacter?)aim.Enemy ?? user;
+        if (manual)
+        {
+            if (!actionHandlers.TryGetValue(user, out var handler))
+                actionHandlers[user] = handler = new EnemyActionHandler(user, user.Casting, arena);
+            return handler.TryResolveAndReleaseNow(action, at, 0);
+        }
+        user.StopMoving();
+        if (aim.Enemy != null) user.Face(aim.Enemy.Position);
+        pendingLimitBreak = pending;
+        LimitBreakHandler.StartCast(this, user, id);
+        Act(user, action, at);
+        return true;
+    }
+}

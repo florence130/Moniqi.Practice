@@ -81,8 +81,8 @@ namespace Moniqi.Control.Transport
                     selectedJob=s.practiceJob.selectedJob,effectiveJob=s.practiceJob.effectiveJob,effectiveLevel=s.practiceJob.effectiveLevel,
                     originalJob=s.practiceJob.originalJob,originalLevel=s.practiceJob.originalLevel,state=s.practiceJob.state,reason=s.practiceJob.reason,
                     restorationPending=s.practiceJob.restorationPending,supportedJobs=(s.practiceJob.supportedJobs??new PracticeJobOption[0]).Where(p=>p!=null).Select(p=>new PracticeJobOption{jobId=p.jobId,name=p.name,level=p.level,available=p.available,reason=p.reason}).ToArray()},
-                limitBreak = s.limitBreak?.Copy(), damageMeter = s.damageMeter?.Copy(),
-                dancePartnerSeat = s.dancePartnerSeat, partySetup = s.partySetup?.Select(seat => new PracticePartySeat {
+                limitBreak = s.limitBreak?.Copy(), damageMeter = s.damageMeter?.Copy(), actHits = s.actHits?.Copy(),
+                aiBonuses = s.aiBonuses?.Copy(), dancePartnerSeat = s.dancePartnerSeat, partySetup = s.partySetup?.Select(seat => new PracticePartySeat {
                     job = seat.job, player = seat.player, choices = seat.choices?.ToArray() }).ToArray(),
                 room = s.room?.Copy(), playerAlias = s.playerAlias, jobOutfit = s.jobOutfit, outfitStatus = s.outfitStatus,
                 combat = s.combat == null ? null : new CombatSnapshot { state = s.combat.state, profileScope = s.combat.profileScope,
@@ -160,7 +160,8 @@ namespace Moniqi.Control.Transport
                     action = command.action, dutyId = command.dutyId, phaseId = command.phaseId, seed = command.seed, strategy = command.strategy,
                     rerollOnRetry = command.rerollOnRetry,
                     dragonsongTargets = command.dragonsongTargets?.Select(target => target?.Copy()).ToArray(),
-                    partyJobs = command.partyJobs?.ToArray(), dancePartnerSeat = command.dancePartnerSeat,
+                    fruTargets = command.fruTargets?.Select(target => target?.Copy()).ToArray(),
+                    partyJobs = command.partyJobs?.ToArray(), dancePartnerSeat = command.dancePartnerSeat, aiBonuses = command.aiBonuses?.Copy(),
                     roomOptions = command.roomOptions?.Copy(), practiceOptions = command.practiceOptions?.Copy(), limitBreakControl = command.limitBreakControl?.Copy(), enabled = command.enabled, speed = command.speed, role = command.role, playerAlias = command.playerAlias, playerJob=command.playerJob, playerLevel=command.playerLevel,
                     npc = npc == null ? null : new NpcSettings { id = npc.id, operation = npc.operation, enabled = npc.enabled, role = npc.role, presetId = npc.presetId,
                         classJob = npc.classJob, modelId = npc.modelId, x = npc.x, y = npc.y, z = npc.z, rotation = npc.rotation,

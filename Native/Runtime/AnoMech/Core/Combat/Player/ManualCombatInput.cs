@@ -83,7 +83,16 @@ internal sealed record ManualCombatInput(CombatJobModelAction Skill, CombatJobAc
         // Doton keeps its type 7 field for application but checks reach as a caster circle.
         var reach = area is { Type: 7, SelfCentred: true } && row.CanTargetSelf ? row with { CastType = 2 } : row;
         var enemies = eligible.ToArray();
-        var primary = reach.IsSelfCenteredCircle ? PlayerTargeting.NearestInCircle(actor, area.Radius, enemies, manualSeat) : requested as SimEnemy;
+        // A self-centered action has no client-selected enemy. Prefer an
+        // admissible hit for full potency, keeping immune contacts in the area.
+        var primary = requested as SimEnemy;
+        if (reach.IsSelfCenteredCircle)
+        {
+            primary = transport.Encounter90 is { } encounter
+                ? PlayerTargeting.NearestInCircle(actor, area.Radius, encounter.TargetsFor(actor).Where(enemies.Contains), manualSeat)
+                : null;
+            primary ??= PlayerTargeting.NearestInCircle(actor, area.Radius, enemies, manualSeat);
+        }
         if (primary == null || !precast && !enemies.Contains(primary) || !transport.TryBind(primary, out var chosen) || chosen == null) return [];
         var hits = new List<CombatActorToken> { chosen };
         foreach (var other in PlayerTargeting.Hostile(area, actor, primary, enemies, manualSeat).Skip(1))

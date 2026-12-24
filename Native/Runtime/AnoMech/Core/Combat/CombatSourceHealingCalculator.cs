@@ -7,6 +7,7 @@ public static class CombatSourceHealingCalculator
     public const string Revision="source-level90-and-level100-healing-reference-v2";
     public static HealingCandidateResult Calculate(int potency,CombatNumericProfile profile)
     {
+        if(profile.Level==80)return CombatHealingSettlement.Source80(potency,profile);
         if(profile.Level==100)return Level100HealingReference.Calculate(potency,profile);
         if(!profile.TenacityApplies)return Level90HealingCandidate.Calculate(potency,profile);
         var baseline=Level90HealingCandidate.Calculate(potency,profile with {TenacityApplies=false});

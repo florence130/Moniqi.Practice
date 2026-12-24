@@ -7,13 +7,14 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatAutoSettlement
 {
+    public const string Level80="cn-2026.10.06-auto80-v1";
     public const string Level90="cn-2026.10.06-auto90-v1";
     public const string Level100="cn-2026.10.06-auto100-v1";
     public const string Revision="cn-auto-damage-reference-v1";
 
     public static void ValidateProfile(string id,string numericId,CombatNumericProfile p)
     {
-        if(id!=(p.Level==90?Level90:p.Level==100?Level100:""))
+        if(id!=(p.Level==80?Level80:p.Level==90?Level90:p.Level==100?Level100:""))
             throw new InvalidOperationException("Auto settlement requires an independent matching level/version contract.");
         CombatHitSettlement.ValidateProfile(numericId,p);
     }
@@ -45,7 +46,10 @@ public static class CombatAutoSettlement
             medicine.Validate(p, input.Attributes, primaryPercent);
             if (job.PrimaryStat is 1 or 2) bonus = medicine.BoostedWithPrimaryPenalty(primaryPercent).MainStat - p.MainStat;
         }
-        var actual = weapon with { MainStat = checked((int)((long)weapon.MainStat * primaryPercent / 100) + bonus) };
+        // Physical swings use the same weakened primary as weaponskills. A caster swings with STR.
+        var main = primaryPercent != 100 && job.PrimaryStat is 1 or 2
+            ? p.MainStat : checked((int)((long)weapon.MainStat * primaryPercent / 100));
+        var actual = weapon with { MainStat = checked(main + bonus) };
         return CombatHitSettlement.Calculate(p, DirectFormula.PhysicalDamage, input with { BasePotency = raw, EffectivePotency = raw },
             rolls, null, primaryPercent, speed, false, actual, bonus);
     }

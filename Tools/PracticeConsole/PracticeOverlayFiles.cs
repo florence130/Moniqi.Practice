@@ -9,13 +9,9 @@ namespace Moniqi.Desktop
     {
         internal static string DirectoryPath => Path.Combine(EnvironmentInstaller.DataPath, "Overlays");
         internal static string MeterUrl => new Uri(Path.Combine(DirectoryPath, "ActMeter.html")).AbsoluteUri;
-        // OverlayPlugin resources/presets.json (ACTCAFE, 2026-12-13). Keep existing saved keys.
-        internal static readonly string[] MeterPresets = {
-            "bars", "compact", "kagerou", "faceroll", "horizoverlay", "CMSkin", "MopiMopi2",
-            "MopiMopi", "Ikegami", "Ember", "Amethyst", "Skyline", "ZeffUI", LocalMeterFiles.Simple, LocalMeterFiles.Xephero, LocalMeterFiles.Rdmty
-        };
-        internal static bool Modern(string key) => key == "Ember" || key == "Skyline" || key == "ZeffUI" || LocalMeterFiles.IsLocal(key);
-        internal static bool StringIsActive(string key) => key == "MopiMopi2" || key == "MopiMopi" || key == "Amethyst" || key == "kagerou";
+        internal static readonly string[] MeterPresets = ActSkins.MeterPresets;
+        internal static bool Modern(string key) => ActSkins.Modern(key);
+        internal static bool StringIsActive(string key) => ActSkins.StringIsActive(key);
         internal static string BroadcastStyle(string styleUrl)
         {
             switch ((styleUrl ?? "").Trim().ToLowerInvariant())

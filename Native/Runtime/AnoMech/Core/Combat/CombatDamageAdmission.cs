@@ -52,6 +52,8 @@ public static class CombatDamageAdmission
 public sealed partial class OwnedWorldCombatTransport : ICombatDamageAdmissionTransport
 {
     internal bool UwuPlumeArea70 { get; init; }
+    internal ICombatEncounter90? Encounter90 => JobSync.IsSynchronized() &&
+        world.SimEvents.Listener is ICombatEncounter90 encounter && encounter.Sync == JobSync ? encounter : null;
     public Func<SimCharacter, SimCharacter, uint, CombatDamageCategory, CombatDamageAdmissionDecision>? DamageAdmissionPolicy { get; set; }
     public CombatDamageAdmissionQuote QuoteDamage(CombatActorToken source, CombatActorToken target, uint action, CombatDamageCategory category)
     {

@@ -24,9 +24,22 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
     private string? failure;
     private string? lastRejection;
     private int selectedJob;
+    private int selectedLevel;
+    private CombatEquipment90? selectedEquipment;
+    internal CombatEquipment90? ConfirmedEquipment =>
+        selectedEquipment is { } equipment && ReferenceEquals(ConfirmedProfile, equipment.Practice) ? equipment : null;
+    internal CombatEquipment90? ConfirmedEquipment90 =>
+        ConfirmedEquipment is { Practice.Level: 90 } equipment ? equipment : null;
+    internal CombatEquipment90? ConfirmedEquipment80 =>
+        ConfirmedEquipment is { Practice.Level: 80 } equipment ? equipment : null;
     private readonly PracticeWeaponCacheSession weaponContext=new(new PracticeWeaponNativeMemory());
     private PracticeWeaponPreparation? weaponPreparation;
-    private int preparationJob,preparationLevel;
+    // The native client must remain on the original class/level while the
+    // weapon data cache is prepared.  Keep that identity separate from the
+    // level requested for the practice profile.  Reusing one field here made
+    // an Lv.80 request validate against the player's current Lv.90/100 level
+    // and then commit with the wrong level.
+    private int preparationJob, preparationOriginalLevel, preparationRequestedLevel;
 
     public bool Active => changed;
     public int SelectedJob => selectedJob;
@@ -34,7 +47,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
     public int OriginalLevel => saved?.CharacterLevel ?? 0;
     public bool RestorationPending => changed || BattleCharaProxy.VitalContextsPending || BattleCharaProxy.EffectContextsPending;
     public string State => failure != null ? "restore-blocked" : changed ? "active" : lastRejection != null ? "rejected-restored" : saved == null ? "unselected" : "restored";
-    public string Reason => failure ?? lastRejection ?? (changed ? actualDsr!=null?
+    public string Reason => failure ?? lastRejection ?? (changed && selectedEquipment != null ?
+        $"{selectedEquipment.Practice.Level} 级练习配装，装等同步 {selectedEquipment.Attributes.ItemLevel}，模拟队伍加成 {selectedEquipment.Attributes.PartyBonusPercent}%，无食物。" : changed ? actualDsr!=null?
         $"当前装备同步90级／装等605；{(actualDsr.ConfiguredPartyJobs==null?"进入前的小队加成":"模拟队伍加成 "+actualDsr.Attributes.PartyBonusPercent+"%")}，无食物药水；退出时恢复原始属性、量谱、冷却和生命魔力。":actualMnk100!=null?"当前装备武僧100练习：使用实际属性，退出时恢复原始量谱、冷却和生命魔力。":"Local job/level/gauge, benchmark attributes and complete native weapon data cache; appearance, hotbar and locked-action support remain unvalidated." : "No active local job override.");
     public int EffectiveJob => Plugin.Framework.IsInFrameworkUpdateThread ? Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId is { } job ? checked((int)job) : 0 : 0;
     public int EffectiveLevel => Plugin.Framework.IsInFrameworkUpdateThread ? Plugin.ObjectTable.LocalPlayer?.Level ?? 0 : 0;
@@ -43,18 +57,20 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         get
         {
             if(actualDsr!=null)return ConfirmedActualDsr?.Practice;
+            var level = selectedLevel;
             if (!changed || saved == null || failure != null || !Plugin.Framework.IsInFrameworkUpdateThread || ZoneControl.Current?.IsContained != true ||
-                !PracticeJobProfile.TryGet(checked((uint)selectedJob), 90, out var profile) || profile == null) return null;
+                !PracticeJobProfile.TryGet(checked((uint)selectedJob), level, out var profile) || profile == null) return null;
+            profile = selectedEquipment?.Practice ?? profile;
             if(ValidateActiveWeaponContext()!=null)return null;
             var player = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
             var ui = UIState.Instance();
             var gauge = JobGaugeManager.Instance();
             if (player == null || ui == null || gauge == null || gauge->CurrentGauge == null ||
                 (nint)player != saved.Player || player->EntityId != saved.Entity || ui->PlayerState.EntityId != saved.Entity ||
-                player->ClassJob != selectedJob || player->Level != 90 || ui->PlayerState.CurrentClassJobId != selectedJob ||
-                ui->PlayerState.CurrentLevel != 90 || ui->PlayerState.SyncedLevel != 0 || ui->PlayerState.IsLevelSynced || gauge->ClassJobId != selectedJob ||
+                player->ClassJob != selectedJob || player->Level != level || ui->PlayerState.CurrentClassJobId != selectedJob ||
+                ui->PlayerState.CurrentLevel != level || ui->PlayerState.SyncedLevel != 0 || ui->PlayerState.IsLevelSynced || gauge->ClassJobId != selectedJob ||
                 player->MaxHealth != (BattleCharaProxy.LocalPlayer.ExpectedVitalMaximum ?? EncounterMaxHealth ?? profile.MaxHealth) || player->MaxMana != profile.MaxMana) return null;
-            foreach (var (attribute, value) in BenchmarkAttributes(profile))
+            foreach (var (attribute, value) in selectedEquipment?.NativeAttributes ?? BenchmarkAttributes(profile))
                 if (ui->PlayerState.Attributes[(int)attribute] != value) return null;
             return profile;
         }
@@ -77,12 +93,12 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         public nint ClassRow;
     }
 
-    internal static bool Supported(uint jobId, int level) => CombatJobCatalog.Find(jobId) != null && level == 90;
+    internal static bool Supported(uint jobId, int level) => CombatJobCatalog.Find(jobId) != null && level is 80 or 90;
 
     public bool CanApply(uint jobId, int level, out string reason)
     {
-        if((actualMnk100!=null||actualDsr!=null)&&changed){reason="Restore the current-equipment profile before selecting a90 benchmark.";return false;}
-        reason = "Only the21 standard level90 local practice profiles are supported.";
+        if((actualMnk100!=null||actualDsr!=null)&&changed){reason="Restore the current-equipment profile before selecting a practice benchmark.";return false;}
+        reason = "Only the 21 standard level-80/i475 or level-90 local practice profiles are supported.";
         if (!Supported(jobId, level) || !PracticeJobProfile.TryGet(jobId, level, out _)) return false;
         reason = "A contained Framework-thread Ready state with no prior restoration failure is required.";
         if (!Plugin.Framework.IsInFrameworkUpdateThread || !readyContained() || ZoneControl.Current?.IsContained != true || failure != null) return false;
@@ -124,7 +140,9 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         if(actualMnk100!=null&&changed)throw new InvalidOperationException("Restore the actual MNK100 session before selecting a benchmark job.");
         if(weaponPreparation?.Status.State is "pending" or "ready")throw new InvalidOperationException("A native weapon preparation is already pending.");
         if(!CanApply(jobId,level,out var reason))throw new InvalidOperationException(reason);
-        preparationJob=EffectiveJob;preparationLevel=EffectiveLevel;
+        preparationJob = EffectiveJob;
+        preparationOriginalLevel = EffectiveLevel;
+        preparationRequestedLevel = level;
         weaponPreparation=new(new PracticeWeaponNativeMemory(),PracticeWeaponProfile.Find(jobId),PreparationClock);
     }
     public PracticeWeaponPreparationStatus PollWeaponPreparation()
@@ -132,18 +150,20 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         if(weaponPreparation==null)return new("failed","No native Item preparation exists.",0,0,0);
         if(weaponPreparation.Status.State is "pending" or "ready")
         {
-            if(EffectiveJob!=preparationJob||EffectiveLevel!=preparationLevel||!CanApply(weaponPreparation.Status.Job,90,out var reason))
+            if (EffectiveJob != preparationJob ||
+                EffectiveLevel != preparationOriginalLevel ||
+                !CanApply(weaponPreparation.Status.Job, preparationRequestedLevel, out var reason))
                 weaponPreparation.Cancel("Practice readiness or original job/level changed before Item preparation commit.");
         }
         return weaponPreparation.Poll(PreparationClock);
     }
     public void CancelWeaponPreparation()=>weaponPreparation?.Cancel();
-    public void CommitWeaponPreparation()
+    public void CommitWeaponPreparation(CombatEquipment90? equipment = null)
     {
         var status=PollWeaponPreparation();
         if(status.State!="ready")throw new InvalidOperationException(status.Reason);
         var prepared=weaponPreparation!.Take(PreparationClock);
-        ApplyPrepared(prepared.Profile.Job,90,prepared);
+        ApplyPrepared(prepared.Profile.Job, preparationRequestedLevel, prepared, equipment);
     }
     public void Apply(uint jobId,int level=90)
     {
@@ -152,9 +172,23 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         if(status.State!="ready"){CancelWeaponPreparation();throw new InvalidOperationException(status.Reason);}
         CommitWeaponPreparation();
     }
-    private void ApplyPrepared(uint jobId, int level,PreparedPracticeWeapon preparedWeapon)
+    internal static bool MatchesLevel80Party(CombatEquipment90? equipment, uint jobId,
+        AnoMech.Core.Game.SessionMode? mode, Scenarios.IZone? zone)
+    {
+        if (mode != AnoMech.Core.Game.SessionMode.Local ||
+            equipment is not CombatGear475 { ConfiguredPartyJobs: { } roster } || equipment.Practice.JobId != jobId) return false;
+        if (zone == Scenarios.Training.TrainingZone.Instance) return roster.Count == 1 && roster[0] == jobId;
+        return zone == Scenarios.Tea.TeaZone.Instance && roster.Count == 8 && roster.Contains(jobId);
+    }
+
+    private void ApplyPrepared(uint jobId, int level,PreparedPracticeWeapon preparedWeapon, CombatEquipment90? equipment)
     {
         if (!CanApply(jobId, level, out var reason)) throw new InvalidOperationException(reason);
+        if (level == 80 && !MatchesLevel80Party(equipment, jobId, Plugin.Game.Mode, Plugin.Game.Zone))
+            throw new InvalidOperationException("Level 80 requires confirmed i475 equipment for the current local party.");
+        if (equipment != null && (equipment is not CombatGear635 && equipment is not CombatGear475 || equipment.Practice.JobId != jobId ||
+            equipment.Practice.Level != level || level != 80 && equipment.ConfiguredPartyJobs?.Count != 8))
+            throw new InvalidOperationException("The selected encounter equipment must match the prepared job and party.");
         if(!PracticeWeaponCacheSession.SameIdentity(preparedWeapon.Owner,new PracticeWeaponNativeMemory().Read()))
             throw new InvalidOperationException("Prepared weapon owner changed before the first practice job mutation.");
         var player = (BattleChara*)Plugin.ObjectTable.LocalPlayer!.Address;
@@ -163,20 +197,24 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         Current = this;
         changed = true;
         selectedJob = checked((int)jobId);
+        selectedLevel = level;
+        selectedEquipment = equipment;
         restoreIssued = false;
         lastRejection = null;
         try
         {
-            var packet = new UpdateClassInfoPacket { ClassJobId = checked((byte)jobId), CurrentLevel = 90, ClassJobLevel = 90 };
+            var packet = new UpdateClassInfoPacket { ClassJobId = checked((byte)jobId), CurrentLevel = checked((ushort)level), ClassJobLevel = checked((ushort)level) };
             PacketDispatcherPointers.HandleUpdateClassInfoPacket(0, &packet);
-            SendCharacter(player, packet.ClassJobId, 90, player->Health, player->MaxHealth, player->Mana, player->MaxMana,
+            SendCharacter(player, packet.ClassJobId, checked((byte)level), player->Health, player->MaxHealth, player->Mana, player->MaxMana,
                 ZoneControl.Current?.EntryConsumables);
             var gauge = new ActorGaugePacket { ClassJobId = packet.ClassJobId };
             PacketDispatcherPointers.HandleActorGaugePacket(JobGaugeManager.Instance(), &gauge);
             if (!PracticeJobProfile.TryGet(jobId, level, out var profile) || profile == null)
                 throw new InvalidOperationException("The explicit practice benchmark is unavailable.");
+            profile = equipment?.Practice ?? profile;
+            var attributes = equipment?.NativeAttributes ?? BenchmarkAttributes(profile);
             var stats = CaptureStats(state);
-            foreach (var (attribute, value) in BenchmarkAttributes(profile))
+            foreach (var (attribute, value) in attributes)
             {
                 var row = Plugin.DataManager.GetExcelSheet<BaseParam>().GetRow(attribute);
                 if (row.PacketIndex is < 0 or >= PlayerStatsPacket.AttributesCapacity)
@@ -184,12 +222,12 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
                 stats.Attributes[row.PacketIndex] = value;
             }
             PacketDispatcherPointers.HandlePlayerStatsPacket(0, &stats);
-            SendCharacter(player, packet.ClassJobId, 90, profile.MaxHealth, profile.MaxHealth, profile.MaxMana, profile.MaxMana);
+            SendCharacter(player, packet.ClassJobId, checked((byte)level), profile.MaxHealth, profile.MaxHealth, profile.MaxMana, profile.MaxMana);
             RecastTimes.ClearAll();
-            if (player->ClassJob != jobId || player->Level != 90 || state->CurrentClassJobId != jobId ||
-                state->CurrentLevel != 90 || state->SyncedLevel != 0 || state->IsLevelSynced || JobGaugeManager.Instance()->ClassJobId != jobId)
+            if (player->ClassJob != jobId || player->Level != level || state->CurrentClassJobId != jobId ||
+                state->CurrentLevel != level || state->SyncedLevel != 0 || state->IsLevelSynced || JobGaugeManager.Instance()->ClassJobId != jobId)
                 throw new InvalidOperationException("The requested native job/level/gauge did not read back consistently.");
-            foreach (var (attribute, value) in BenchmarkAttributes(profile))
+            foreach (var (attribute, value) in attributes)
                 if (state->Attributes[(int)attribute] != value) throw new InvalidOperationException("The explicit benchmark attribute did not read back.");
             if (player->Health != profile.MaxHealth || player->MaxHealth != profile.MaxHealth || player->Mana != profile.MaxMana || player->MaxMana != profile.MaxMana)
                 throw new InvalidOperationException("The explicit benchmark HP/MP did not read back.");
@@ -251,6 +289,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         failure = null;
         changed = false;
         EncounterMaxHealth = null;
+        selectedEquipment = null;
+        selectedLevel = 0;
         lastDsrMedicine = null;
         actualMnk100=null;actualMnk100Weapon=null;actualDsr=null;actualDsrCapture=null;actualDsrWeapon=null;actualDsrParty=null;
     }
@@ -282,8 +322,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
     {
         if(failure!=null||!Plugin.Framework.IsInFrameworkUpdateThread||ZoneControl.Current?.IsContained!=true)return "Native vital context is not a ready contained Framework owner.";
         var player=(BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address??0);if(player==null||player->MaxHealth!=before)return "Local vital maximum changed before the source transition.";
-        var profile=actualDsr?.Practice;
-        if(profile==null)PracticeJobProfile.TryGet((uint)selectedJob,90,out profile);
+        var profile=actualDsr?.Practice ?? selectedEquipment?.Practice;
+        if(profile==null)PracticeJobProfile.TryGet((uint)selectedJob,selectedLevel,out profile);
         var expectedBaseline = EncounterMaxHealth ?? profile?.MaxHealth ?? 0;
         if(changed&&(saved==null||(nint)player!=saved.Player||player->EntityId!=saved.Entity||player->ClassJob!=selectedJob||profile==null||expectedBaseline!=baseline))return "Vital lease baseline differs from the exact practice job and actor.";
         return null;

@@ -106,7 +106,7 @@ public sealed class DragonsongControlDuty : IControlDuty
         game.SelectPractice(Create, error =>
         {
             if (error == null) lastPhaseId = phaseId;
-            completed(new(error == null, error ?? (game.Opening != null ? "已就位，请在游戏内点击倒计时。" : "Started " + scenario.DisplayName())));
+            completed(new(error == null, error ?? (game.Opening != null ? game.OpeningNotice : "Started " + scenario.DisplayName())));
         }, rerollOnRetry);
     }
 

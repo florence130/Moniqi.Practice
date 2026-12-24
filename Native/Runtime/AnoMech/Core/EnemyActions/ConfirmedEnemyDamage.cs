@@ -9,7 +9,7 @@ using AnoMech.Core.UserActions;
 namespace AnoMech.Core.EnemyActions;
 
 internal sealed record EnemyDamageAbsorption(uint HealthDamage, Func<bool> IsCurrent,
-    Func<Guid, bool> Commit, Action<Guid> Confirm, Action<Guid> Uncertain);
+    Func<Guid, bool> Commit, Action<Guid> Confirm, Action<Guid> Uncertain, uint? ShieldAbsorbed = null);
 
 internal sealed class ConfirmedEnemyDamage
 {
@@ -26,7 +26,9 @@ internal sealed class ConfirmedEnemyDamage
     internal bool ImpactDue { get; set; }
     internal bool Applied { get; set; }
     internal uint HealthDamage => absorption?.HealthDamage ?? amount;
+    internal uint? ConfirmedShieldAbsorbed { get; private set; }
     internal uint BeforePartyDefense { get; }
+    internal uint? BeforeMitigation { get; init; }
     internal DamageKind Kind { get; }
     internal SimCharacter Target => target.Actor;
 
@@ -152,7 +154,11 @@ internal sealed class ConfirmedEnemyDamage
 
     internal bool TargetCurrent => target.IsCurrent && world.DamageContext == context && world.Map.IsInInstance
         && (world.Children.Contains(target.Actor) || world.Party.AllMembers().Contains(target.Actor));
-    internal void Confirm(Guid execution) => absorption?.Confirm(execution);
+    internal void Confirm(Guid execution)
+    {
+        absorption?.Confirm(execution);
+        if (Released && !Immune) ConfirmedShieldAbsorbed = absorption?.ShieldAbsorbed;
+    }
     internal void Uncertain(Guid execution)
     {
         if (deathQuote != null) protection!.MarkDeathDamageUncertain(deathQuote, "Incoming HP settlement could not be confirmed.");

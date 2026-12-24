@@ -61,6 +61,7 @@ internal sealed class FruMirrorMirror : IDisposable
         layout = FruMirrorLayout.Roll(world.Rng);
         pairs = world.Rng.NextBool();
         supportPairs = world.Rng.NextBool();
+        FruTargets.ResolveSplit(FruTargets.For(world), "fru.mirror", ref pairs, ref supportPairs);
         actors = new(world);
         Schedule();
     }

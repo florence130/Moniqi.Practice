@@ -478,7 +478,7 @@ public sealed class DragonsongP1IncomingTests
     [TestCase(6000, 0, .4, false)]
     [TestCase(9500, 0, 1, false)]
     public void DragonKingWeavesThinAirOrRecoversEmptyMp(int mp, int active, double gcd, bool use) =>
-        Assert.That(DragonsongFight.FinalThinAir(mp, active, gcd), Is.EqualTo(use));
+        Assert.That(CombatWhiteMageActionPolicy.NeedsThinAir90(mp, active, gcd, finalPlan: true), Is.EqualTo(use));
 
     private sealed class Fixture : IDisposable
     {

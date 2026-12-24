@@ -59,6 +59,8 @@ public static class TopConstants
 
     public static class BNpcBaseId
     {
+        public const uint OmegaBeetle = 15708;
+        public const uint OmegaFinal = 15717;
         public const uint OmegaMDynamis = 15720;             // boss-rank Omega-M (4000A63C)
         public const uint OmegaFDynamis = 15722;             // boss-rank Omega-F
         public const uint OmegaM_3D69 = 15721;
@@ -76,6 +78,10 @@ public static class TopConstants
         public const uint RocketPunchYellow = 15709;  // 0x3D5D — RocketPunch1 (color 0)
         public const uint RocketPunchBlue = 15710;    // 0x3D5E — RocketPunch2 (color 1)
         public const uint AlphaOmega = 15725;         // 0x3D6D — P6 Alpha Omega boss
+        public const uint Alpha = 15989;
+        public const uint OmegaFFusion = 15990;       // The camera actor uses the smaller, unarmed form.
+        public const uint CosmoMeteor = 15726;
+        public const uint CosmoComet = 15727;
     }
 
     public static class BNpcLayoutId
@@ -113,6 +119,9 @@ public static class TopConstants
         public const uint RocketPunch = 7696;
         public const uint RearPowerUnit = 7639;
         public const uint AlphaOmega = 12256;
+        public const uint Alpha = 7142;
+        public const uint CosmoMeteor = 12259;
+        public const uint CosmoComet = 12260;
     }
 
     public static class EObjId
@@ -121,6 +130,7 @@ public static class TopConstants
         public const uint TowerTimer = 2013244;
         public const uint TowerSolo = 2013245;
         public const uint TowerPair = 2013246;
+        public const uint IntermissionPool = 2013217;
 
         // EObjSetState p2 for both towers.
         public const uint TowerStateUnk = 0x800503FE;
@@ -134,6 +144,14 @@ public static class TopConstants
 
     public static class ActionId
     {
+        // -- P1 Beetle --
+        public const uint AtomicRay = 31480;
+        public const uint ProgramLoopCast = 31491;
+        public const uint BlasterCast = 31495;
+        public const uint BlasterRepeat = 31496;
+        public const uint BlasterLast = 31497;
+        public const uint Pantokrator = 31499;
+
         // -- Hello World family --
         public const uint HelloNearWorld = 31625;
         public const uint HelloNearWorldJump = 31626;
@@ -188,7 +206,16 @@ public static class TopConstants
         public const uint RearLasersCharging = 31631;
         public const uint RearLasersShoot = 31632;
 
-        // -- Sniper Cannon --
+        // -- P3 intermission --
+        public const uint SuperfluidReturn = 31561;
+        public const uint SuperfluidRetireM = 31562;
+        public const uint SuperfluidRetireF = 31563;
+        public const uint FinalAppearance = 31564;
+        public const uint ColossalBlow = 31566;
+        public const uint WaveRepeaterFirst = 31567;
+        public const uint WaveRepeaterSecond = 31568;
+        public const uint WaveRepeaterThird = 31569;
+        public const uint WaveRepeaterFourth = 31570;
         public const uint SniperCannon = 31571;
         public const uint HighPoweredSniperCannon = 31572;
 
@@ -201,8 +228,38 @@ public static class TopConstants
         public const uint SolarRay_81AD = 33197;
 
         // -- Critical bugs --
+        public const uint HelloWorld = 31573;
         public const uint CriticalOverflowBug = 31575;
         public const uint CriticalSynchronizationBug = 31574;
+        public const uint CriticalUnderflowBug = 31578;
+        public const uint CriticalPerformanceBug = 31579;
+        public const uint LatentUnderflowExpired = 31581;
+        public const uint LatentPerformanceExpired = 31582;
+        public const uint UnderflowTower = 31583;
+        public const uint PerformanceTower = 31584;
+        public const uint UnderflowTowerEmpty = 31585;
+        public const uint PerformanceTowerEmpty = 31586;
+        public const uint CriticalError = 31588;
+        public const uint OversampledWaveCannonP3Right = 31595;
+        public const uint OversampledWaveCannonP3Left = 31596;
+        public const uint LatentDefect = 31599;
+        public const uint IonEfflux = 31560;
+
+        // -- P4 --
+        public const uint FinalCollapse = 31559;
+        public const uint FinalReboot = 31610;
+        public const uint RebootVisual = 31558;
+        public const uint BlueScreen = 31611;
+        public const uint BlueScreenEffect = 31612;
+        public const uint BlueScreenFail = 31613;
+        public const uint P4Opening = 31617;
+        public const uint WaveCannonP4Marker = 22393;
+        public const uint WaveCannonP4Protean = 31614;
+        public const uint WaveCannonP4Stack = 31615;
+        public const uint WaveCannonP4Repeat = 31616;
+        public const uint WaveCannonP4Second = 31618;
+        public const uint WaveCannonP4Third = 31619;
+        public const uint WaveCannonP4End = 31620;
 
         // -- Misc --
         public const uint BallisticImpact = 31500;
@@ -225,9 +282,15 @@ public static class TopConstants
         public const uint SubjectSimulationFWarpUp = 31518;
         public const uint Unknown7b1f = 31519;
         public const uint Unknown7b20 = 31520;
-        public const uint Unknown7b85 = 31621;
+        public const uint DynamisAppearanceM = 31621;
+        public const uint DynamisAppearanceF = 31622;
+        public const uint BlindFaith = 31623;
+        public const uint BlindFaithEffect = 32626;
+        public const uint BlindFaithFail = 32627;
+        public const uint BeetleAuto = 31741;
         public const uint Unknown7bfe = 31742;
         public const uint Unknown7bff = 31743;
+        public const uint FinalAuto = 31744;
         public const uint Unknown7c01 = 31745;
         public const uint Unknown7c02 = 31746;
         public const uint Unknown7f30 = 32560;
@@ -254,7 +317,28 @@ public static class TopConstants
         public const uint DiffuseWaveCannonKyrios = 31504;
         public const uint GuidedMissileKyrios = 31502;
 
-        // -- P6 Wave Cannon 2 / Cosmo (Alpha Omega) --
+        // -- P2 Limitless Synergy --
+        public const uint RetireM = 31506;
+        public const uint RetireF = 31507;
+        public const uint CosmoMemoryM = 31522;
+        public const uint CosmoMemoryF = 31523;
+        public const uint CosmoMemoryP2 = 31524;
+        public const uint OptimizedMeteor = 31537;
+        public const uint OptimizedMeteorHit = 31538;
+        public const uint SagittariusArrow = 31539;
+        public const uint BladedanceM = 31540;
+        public const uint BladedanceF = 31541;
+        public const uint BladedanceSwingM = 31542;
+        public const uint BladedanceSwingF = 31543;
+        public const uint BladedanceHit = 32629;
+        public const uint LimitlessSynergyM = 31544;
+        public const uint LimitlessSynergyF = 31545;
+        public const uint PassageOfArms = 31556;
+        public const uint LaserShower = 31557;
+        public const uint SyntheticShield = 32369;
+
+        // -- P6 Alpha Omega --
+        public const uint RunDynamis = 31648;
         public const uint CosmoMemory = 31649;                      // 0x7BA1
         public const uint CosmoArrow = 31650;                       // 0x7BA2
         public const uint CosmoArrowOmen = 31651;                   // 0x7BA3
@@ -270,12 +354,24 @@ public static class TopConstants
         public const uint WaveCannon_7BAE = 31662;                  // 0x7BAE
         public const uint WaveCannon_7BAF = 31663;                  // 0x7BAF
         public const uint AlphaOmegaAutoAttack = 31747;            // 0x7C03
+        public const uint FlashGale = 32223;
+        public const uint CosmoMeteor = 31664;
+        public const uint CosmoMeteorEnd = 31665;
+        public const uint MeteorPuddle = 31666;
+        public const uint MeteorStack = 31667;
+        public const uint MeteorFlare = 31668;
+        public const uint MeteorExplosion = 31669;
+        public const uint MeteorSpread = 32699;
+        public const uint MagicNumber = 31670;
         public const uint Unknown7ddf = 32223;                      // 0x7DDF
         public const uint Inhale = 32337;                           // 0x7E51
     }
 
     public static class StatusId
     {
+        public const ushort DownForTheCount = 2408;
+        public const ushort SniperCannon = 3425;
+        public const ushort HighPoweredSniperCannon = 3426;
         public const ushort QuickeningDynamis = 3444;               // TOP-wide stack buff
         public const ushort VulnerabilityUp = 3366;                 // generic damage-taken-up
         public const ushort MagicVulnerabilityUp = 2941;
@@ -288,20 +384,52 @@ public static class TopConstants
         public const ushort HWPrepRemoteTether = 3441;              // 'remote code smell'
         public const ushort HWLocalTether = 3529;                   // 'local regression'
         public const ushort HWRemoteTether = 3530;                  // 'remote regression'
+        public const ushort CriticalPerformance = 3429;
+        public const ushort DebugSynchronization = 3430;
+        public const ushort DebugOverflow = 3431;
+        public const ushort DebugUnderflow = 3432;
+        public const ushort DebugPerformance = 3433;
+        public const ushort LatentSynchronization = 3434;
+        public const ushort LatentPerformance = 3435;
+        public const ushort SmellSynchronization = 3436;
+        public const ushort SmellOverflow = 3437;
+        public const ushort SmellUnderflow = 3438;
+        public const ushort SmellPerformance = 3439;
+        public const ushort CriticalSynchronization = 3524;
+        public const ushort CriticalOverflow = 3525;
+        public const ushort CriticalUnderflow = 3526;
+        public const ushort LatentBug = 3527;
+        public const ushort LatentUnderflow = 3528;
         public const ushort PlayerMonitorRight = 3452;
         public const ushort PlayerMonitorLeft = 3453;
+        public const ushort BeyondLimits = 3450;
         public const ushort Looper = 3456;
         public const ushort MidGlitch = 3427;
         public const ushort FarGlitch = 3428;
+        public const ushort PacketFilterM = 3499;
+        public const ushort PacketFilterF = 3500;
+        public const ushort Invincibility = 671;
         public const ushort OmegaF = 1675;
         public const ushort OmegaM = 1674;
         public const ushort OmegaM_D7E = 3454;                      // P2 Omega-M form status
         public const ushort Superfluid = 1676;
         public const ushort FirstInLine = 3004;
         public const ushort SecondInLine = 3005;
+        public const ushort ThirdInLine = 3006;
+        public const ushort FourthInLine = 3451;
+        public const ushort GuidedMissile = 3424;
+        public const ushort GuidedMissileSecond = 3495;
+        public const ushort GuidedMissileThird = 3496;
+        public const ushort GuidedMissileFourth = 3497;
+        public const ushort CondensedWaveCannonFirst = 3507;
+        public const ushort CondensedWaveCannonSecond = 3508;
+        public const ushort CondensedWaveCannonThird = 3509;
+        public const ushort CondensedWaveCannonFourth = 3510;
         public const ushort HPPenalty = 3401;
         public const ushort CodeMi = 3447;                          // 0xD77 — P6 Alpha Omega 'Code M/i' form
         public const ushort BrilliantDynamis = 3446;
+        public const ushort SparkOfDynamis = 3448;
+        public const ushort MagicNumber = 3532;
     }
 
     public static class TetherId
@@ -313,18 +441,27 @@ public static class TopConstants
         public const ushort AutoTarget = 17;
         public const ushort Glitch = 222;
         public const ushort PassableTether = 89;
+        public const ushort Bladedance = 84;
     }
 
     public static class TimelineId
     {
+        public const ushort IntermissionArmA = 0x1E43;
+        public const ushort IntermissionArmB = 0x1E44;
         public const ushort RocketPunchSpawn = 1340;
+        public const ushort OmegaFFusion = 4574;        // m0514/hide/mon_sp002, including the camera.
+        public const ushort AlphaFusion = 4573;         // m0424/hide/mon_sp001
+        public const ushort AlphaOmegaFusion = 4561;    // m0771/show/mon_sp001
     }
 
     public static class LockonId
     {
+        public const uint WaveCannonKyrios = 23;
         public const uint RotateCw = 156;                           // vfx/lockon/eff/m0515_turning_right01c.avfx
         public const uint RotateCcw = 157;                          // vfx/lockon/eff/m0515_turning_left01c.avfx
         public const uint X_157 = 343;
+        public const uint OptimizedMeteor = 346;
+        public const uint MeteorFlare = 383;
         public const uint Stack = 100;
         public const uint PlaystationX = 419;
         public const uint PlaystationSq = 418;
@@ -338,6 +475,7 @@ public static class TopConstants
     public static class KnockbackId
     {
         public const uint Discharger = 72;
+        public const uint BlindFaith = 79;
     }
 
     public static class Geometry
@@ -383,7 +521,9 @@ public static class TopConstants
 
     public static class BgmId
     {
+        public const ushort TopP1 = 962;
         public const ushort TopP2 = 963;
+        public const ushort TopP3 = 950;
         public const ushort TopP5 = 964; 
         public const ushort TopP6 = 951;
     }

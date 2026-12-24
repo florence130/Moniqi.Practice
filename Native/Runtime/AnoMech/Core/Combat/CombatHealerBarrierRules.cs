@@ -17,6 +17,8 @@ public sealed record CombatHealerBarrierAmount(string Profile,uint Job,uint Acti
 
 public sealed class CombatHealerBarrierRules
 {
+    internal const string ShakeGalvanize90 = "cn-2026.10.06-shake-galvanize90-v1";
+    internal const string ShakeConsolation90 = "cn-2026.10.06-shake-consolation90-v1";
     internal const string DsrShellShake90 = "cn-2026.10.06-dsr-brutal-shell-shake90-v1";
     internal const string DsrShellOrderEvidence = "KhP3V2qRFDYfHZN8-4 target 8 at 686732: Brutal Shell 3509, Shake It Off 0. " +
         "cXFZCvJL3j8KYM4n-33 target 2942 at 55210390: pre-existing Brutal Shell 5114, Shake It Off 0";
@@ -34,6 +36,21 @@ public sealed class CombatHealerBarrierRules
     internal static bool CanStackHealerBarriers(string? profile, CombatHealerBarrierAmount amount,
         CombatShieldActor source, IReadOnlyList<CombatShieldEntry> current)
     {
+        if (profile == CombatShieldDefinitions.DivineVeil90)
+            return amount is { Job: 28, Level: 90, Action: 185 or 186, EmergencyTactics: false } &&
+                amount.Barriers.Any(b => b.Status == 297) &&
+                current.Any(e => e.Key.StatusId == 1362 && e.Evidence == CombatShieldDefinitions.DivineVeil90) &&
+                current.Select(e => e.Key.StatusId).Distinct().Count() == current.Count &&
+                current.All(e => e.Key.SourceInstanceId != source.InstanceId &&
+                    (e.Key.StatusId == 1362 || e.Key.StatusId == 1457 && e.Evidence == CombatPercentBarrierRules.CurrentProfile));
+        if (profile == ShakeGalvanize90)
+            return amount is { Job: 28, Level: 90, Action: 185 or 186, EmergencyTactics: false, Barriers: [{ Status: 297 }] } &&
+                current is [{ Key.StatusId: 1457, Evidence: CombatPercentBarrierRules.CurrentProfile } shakeEntry] &&
+                shakeEntry.Key.SourceInstanceId != source.InstanceId;
+        if (profile == ShakeConsolation90)
+            return amount is { Profile: PetProfile, Job: 28, Level: 90, Action: 16547, Barriers: [{ Status: 1917 }] } &&
+                current is [{ Key.StatusId: 1457, Evidence: CombatPercentBarrierRules.CurrentProfile } existingShake] &&
+                existingShake.Key.SourceInstanceId != source.InstanceId;
         if (profile == DsrShellShake90)
             return amount is { Profile: ComboProfile, Job: 37, Level: 90, Action: 16139, Barriers: [{ Status: 1898 }] } &&
                 current is [{ Key.StatusId: 1457, Evidence: CombatPercentBarrierRules.CurrentProfile } shake] &&

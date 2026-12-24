@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 
@@ -48,6 +50,10 @@ public sealed partial class Game
     internal float ClockRate => CountingDown || Mode is SessionMode.Host or SessionMode.Peer ? 1f : EventTimeScale;
     internal bool CanPull => Opening is { Ready: true, Requested: false } && NativePetRetirementState.Capture().Clear &&
         Mode is SessionMode.Local or SessionMode.Host && ZoneReady && EncounterScenePlaying?.Invoke() != true;
+    internal string OpeningNotice => Mode == SessionMode.Peer ? "队伍已就位，等待房主开战。" :
+        Natives.UserActions.Enabled && World.Children.OfType<SimEnemy>().Any(e =>
+            e.IsOpeningTarget && e.IsActive && e.SpawnConfig is { IsHostile: true, Targetable: true })
+            ? "队伍已就位，可开启倒计时或直接攻击首领开战。" : "队伍已就位，可以开始倒计时。";
 
     // The entrance is already editable, before the player confirms a party or starts a countdown.
     internal void EnterPractice(IPhase preview, Action<string?> resolved)
@@ -114,7 +120,42 @@ public sealed partial class Game
         Opening = new(updated) { Ready = true };
     }
 
-    private void ClearOpening() => Opening = null;
+    private void ClearOpening()
+    {
+        Opening = null;
+        World.ClearStagedEnemies();
+    }
+
+    internal Action? RequestAttackPull { get; set; }
+    internal bool PullingByAttack { get; private set; }
+
+    // Called only for accepted hostile player inputs, before the combat owner binds
+    // the action to a life and a damage context. No synthetic hit or clock advance.
+    internal bool PullOnAttack(ulong targetId)
+    {
+        if (!ManualPulls || Mode is not (SessionMode.Local or SessionMode.Host) ||
+            Opening == null && run?.AttackPull == null || !ZoneReady || Paused ||
+            EncounterScenePlaying?.Invoke() == true || PreparingCombatEngine?.Invoke() == true ||
+            Player is not { Dead: false, ActionsLocked: false } ||
+            !World.Children.OfType<SimEnemy>().Any(e => e.IsOpeningTarget && e.IsActive && !e.PacketSpawnPending &&
+                !e.Dead && e.Targetable && e.SpawnConfig.IsHostile && (ulong)e.GameObjectId == targetId)) return false;
+        PullingByAttack = true;
+        try
+        {
+            if (Opening is { Requested: false })
+            {
+                if (!CanPull) return false;
+                if (RequestAttackPull != null) RequestAttackPull();
+                else if (Mode == SessionMode.Local) BeginCountdown(_ => { });
+            }
+            if (Opening is { Requested: true } opening) LaunchOpening(opening);
+            if (run is not { Interactive: true, Ended: false } active) return false;
+            active.AttackPull?.Invoke();
+            Events.Tick(0);
+            return true;
+        }
+        finally { PullingByAttack = false; }
+    }
 
     private void ForgetOpening()
     {

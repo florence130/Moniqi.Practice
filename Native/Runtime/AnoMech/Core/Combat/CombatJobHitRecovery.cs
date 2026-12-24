@@ -105,7 +105,7 @@ public sealed partial class CombatJobModelBridge
             healthDamage=damage.AppliedDelta,nominalDamage=damage.NominalAmount,attackType});
         HitRecoveryReason=response.GetProperty("reason").GetString();
         if(!response.GetProperty("supported").GetBoolean()||response.TryGetProperty("duplicate",out var duplicate)&&duplicate.GetBoolean())return;
-        if(ApplyDerivedSelfRecovery(damage,response.GetProperty("amount").GetUInt32(),native,"source-hit-ratio-reference-unvalidated",
+        if(ApplyDerivedSelfRecovery(damage,BonusForInput(OriginOf(potency)).Healing(response.GetProperty("amount").GetUInt32()),native,"source-hit-ratio-reference-unvalidated",
             "A confirmed direct physical hit produced source-owned self recovery without replaying the action."))AppliedHitRecoveries++;
     }
 }

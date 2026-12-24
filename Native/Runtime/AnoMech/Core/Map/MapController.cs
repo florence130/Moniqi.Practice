@@ -8,6 +8,7 @@ namespace AnoMech.Core.Map;
 // world.Map; zone and effects state are reset by Unload().
 public sealed class MapController
 {
+    internal Game.RaidbossLog? PracticeLog { get; set; }
     // The engine brings layers up over several seconds, so one reading can't tell a slow load
     // from one that never completes.
     private int layerDumpFrame;
@@ -192,6 +193,7 @@ public sealed class MapController
     public void AddEffect(uint packetFlags, byte index)
     {
         if (!InSim(nameof(AddEffect))) return;
+        if (PracticeLog is { Enabled: true } log) log.MapEffect(packetFlags, index);
         // Behind a pending call for the same slot, or it would land first and be overwritten.
         var behind = pendingSnapshot != null || pendingEffects.Exists(p => p.Index == index);
         if ((behind || !Natives.MapEffects.Apply(packetFlags, index)) && TryReserveRetrySlot(pendingEffects.Count, "MapEffect"))

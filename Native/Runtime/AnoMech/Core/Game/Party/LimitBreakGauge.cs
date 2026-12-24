@@ -117,6 +117,14 @@ public sealed class LimitBreakGauge
             AddReferenceUnits(singleTargetHeal ? 600u : 300u);
     }
 
+    // Active gains use the encounter's existing gauge and cast revision.
+    // An observed stream, a manual lock or an unsupported roster takes precedence.
+    internal void CreditEncounterGain(ushort units)
+    {
+        if (!Locked && PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick is 110 or 220)
+            AddReferenceUnits(units);
+    }
+
     internal void CreditDragonsongP5Mechanic(bool doomCleanse)
     {
         if (!Locked && PassiveGenerationEnabled && restartTickAfterSpend && bars == 3 && unitsPerTick == 220)

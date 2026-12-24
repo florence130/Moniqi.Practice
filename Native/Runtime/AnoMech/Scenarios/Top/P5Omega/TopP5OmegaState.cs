@@ -33,6 +33,9 @@ public sealed class TopP5OmegaState
     public MonitorSide MonitorSide { get; }
 
     public TopP5OmegaState(Rng rng, SimParty party, TopP5OmegaStateOverrides overrides)
+        : this(rng, party, overrides, null) { }
+
+    internal TopP5OmegaState(Rng rng, SimParty party, TopP5OmegaStateOverrides overrides, RoleList? earned)
     {
         this.rng = rng;
         var firstAttackDirection = overrides.FirstAttackDirection ?? rng.NextIntercardinal();
@@ -45,7 +48,7 @@ public sealed class TopP5OmegaState
             Slots = helloSlots,
             Membership = helloMembership,
         }.Build(rng, party);
-        DoubleDynamicTargets = new RoleListBuilder
+        DoubleDynamicTargets = earned ?? new RoleListBuilder
         {
             Size = 4,
             Membership = overrides.ResolveExtraDynamis(party.PlayerRole),

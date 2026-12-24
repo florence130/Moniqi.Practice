@@ -27,86 +27,49 @@ namespace Moniqi.Desktop
 
     internal sealed partial class EnvironmentInstaller
     {
-        internal static string ResolveCachePath(string configured, string systemRoot, string appBaseRoot, IEnumerable<string> fixedDrives, string localDataPath)
+        internal static string ResolveCachePath(string configured, string managedRoot)
         {
             if (!string.IsNullOrWhiteSpace(configured))
             {
-                if (!Path.IsPathRooted(configured))
+                if (!Path.IsPathRooted(configured) || Path.GetPathRoot(configured).Length < 3)
                     throw new IOException("请将 MONIQI_CACHE_ROOT 设置为有效的绝对路径。");
                 return Path.GetFullPath(configured);
             }
-            var drives = (fixedDrives ?? Enumerable.Empty<string>())
-                .Where(d => !string.IsNullOrWhiteSpace(d))
-                .Select(d => Path.GetPathRoot(Path.GetFullPath(d)))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            bool IsDataVolume(string root) =>
-                !string.IsNullOrWhiteSpace(root) &&
-                !string.Equals(root, systemRoot, StringComparison.OrdinalIgnoreCase) &&
-                drives.Any(d => string.Equals(d, root, StringComparison.OrdinalIgnoreCase));
-
-            string volume = null;
-            if (IsDataVolume(@"F:\")) volume = @"F:\";
-            else if (IsDataVolume(appBaseRoot)) volume = appBaseRoot;
-            else volume = drives.FirstOrDefault(d => !string.Equals(d, systemRoot, StringComparison.OrdinalIgnoreCase));
-
-            if (!string.IsNullOrWhiteSpace(volume))
-                return Path.GetFullPath(Path.Combine(volume, "MoniqiCache", Environment.UserName));
-
-            return Path.GetFullPath(Path.Combine(localDataPath, "Cache"));
+            return Path.GetFullPath(Path.Combine(managedRoot, "Cache"));
         }
 
         internal static string ResolveDefaultCachePath()
         {
             var configured = Environment.GetEnvironmentVariable("MONIQI_CACHE_ROOT");
-            var systemRoot = Path.GetPathRoot(Environment.SystemDirectory);
-            var appBaseRoot = Path.GetPathRoot(AppDomain.CurrentDomain.BaseDirectory);
-            var fixedDrives = new List<string>();
-            try
-            {
-                foreach (var drive in DriveInfo.GetDrives())
-                {
-                    try
-                    {
-                        if (drive.DriveType == DriveType.Fixed && drive.IsReady && drive.AvailableFreeSpace >= 512L * 1024 * 1024)
-                            fixedDrives.Add(drive.Name);
-                    }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-            var preferred = ResolveCachePath(configured, systemRoot, appBaseRoot, fixedDrives, DataPath);
-            return SelectWritableCache(preferred, string.IsNullOrWhiteSpace(configured) ? Path.Combine(DataPath, "Cache") : null);
+            var preferred = ResolveCachePath(configured, ManagedDataPath);
+            return SelectWritableCache(preferred);
         }
 
-        internal static string SelectWritableCache(string preferred, string fallback)
+        private static void ProbeWritableDirectory(string path)
         {
-            // Existing directories can be readable while denying creation of the download lock.
-            foreach (var root in new[] { preferred, fallback }.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase))
+            var probe = Path.Combine(path, ".write-" + Guid.NewGuid().ToString("N"));
+            using (var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.ReadWrite,
+                FileShare.None, 1, FileOptions.DeleteOnClose))
+                stream.WriteByte(0);
+        }
+
+        internal static string SelectWritableCache(string root)
+        {
+            try
             {
-                try
+                RequireOrdinaryPath(root);
+                foreach (var child in new[] { "temp", "downloads" })
                 {
-                    foreach (var child in new[] { "temp", "downloads" })
-                    {
-                        var dir = Directory.CreateDirectory(Path.Combine(root, child));
-                        var probe = Path.Combine(dir.FullName, ".write-" + Guid.NewGuid().ToString("N"));
-                        using (var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.ReadWrite,
-                            FileShare.None, 1, FileOptions.DeleteOnClose))
-                            stream.WriteByte(0);
-                    }
-                    return root;
+                    var dir = Path.Combine(root, child);
+                    RequireOrdinaryPath(dir);
+                    ProbeWritableDirectory(Directory.CreateDirectory(dir).FullName);
                 }
-                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is System.Security.SecurityException)
-                {
-                    if (fallback == null)
-                        throw new IOException("无法写入 MONIQI_CACHE_ROOT 指定的缓存目录，请更改路径或清除此设置后重试。", error);
-                    if (string.Equals(root, fallback, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("无法写入练习缓存，请检查用户本地应用数据目录的可用空间和写入权限。", error);
-                }
+                return root;
             }
-            throw new IOException("未找到可用的练习缓存目录。");
+            catch (Exception error) when (StorageError(error))
+            {
+                throw new IOException("无法写入练习缓存，请检查塔塔露所在盘的可用空间、写入权限或 MONIQI_CACHE_ROOT 设置。", error);
+            }
         }
 
         internal static IReadOnlyList<string> CandidateDownloadUrls(params string[] baseUrls)
@@ -206,15 +169,15 @@ namespace Moniqi.Desktop
             return null;
         }
 
-        internal static bool DotNetDesktopRuntimeReady(string profileRoot, ReleaseInfo selected)
+        private bool SelectedRuntimeReady(ReleaseInfo selected)
         {
-            var ver = RequiredRuntimeVersion(selected);
-            return PortableRuntimeReady(profileRoot, ver) || !string.IsNullOrWhiteSpace(SystemDesktopRuntime10Root(ver));
+            var ver = RuntimeFor(selected);
+            return PortableRuntimeReady(RuntimeProfile, ver) || !string.IsNullOrWhiteSpace(SystemDesktopRuntime10Root(ver));
         }
 
         private async Task EnsureDotNetRuntime(IProgress<string> progress, bool requirePortable)
         {
-            var runtimeVer = RequiredRuntimeVersion(release);
+            var runtimeVer = RuntimeFor(release);
             if (PortableRuntimeReady(profile, runtimeVer)) return;
             if (!requirePortable && !string.IsNullOrWhiteSpace(SystemDesktopRuntime10Root(runtimeVer))) return;
 
@@ -338,7 +301,9 @@ namespace Moniqi.Desktop
             SetIfNeeded("InGameAddonEnabled", true, force: true);
             SetIfNeeded("InGameAddonLoadMethod", "EntryPoint");
             SetIfNeeded("LauncherLanguage", "SimplifiedChinese");
-            SetIfNeeded("PatchPath", Path.GetFullPath(Path.Combine(profileRoot, "patches")));
+            config.TryGetValue("PatchPath", out var patches);
+            SetIfNeeded("PatchPath", Path.GetFullPath(Path.Combine(profileRoot, "patches")),
+                force: NeedsManagedPatchPath(profileRoot, patches as string, "PracticeClient"));
 
             if (!changed && File.Exists(configPath)) return;
             var temp = configPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -462,10 +427,10 @@ namespace Moniqi.Desktop
             if (IsSoil) throw new InvalidOperationException("免登录启动需要蓝月组件。");
             await PreparePracticeLogin(game, updateSource, zipOverride, progress).ConfigureAwait(false);
             var prepared = InstalledRelease() ?? release;
-            var installer = new EnvironmentInstaller(profile, cache, bundle, prepared);
+            var installer = ForSelection(prepared);
             await installer.EnsureDotNetRuntime(progress, requirePortable: true).ConfigureAwait(false);
             var assetDir = await installer.EnsureDalamudAssets(progress).ConfigureAwait(false);
-            var frameworkDir = Path.GetFullPath(FrameworkFolder(profile, prepared));
+            var frameworkDir = Path.GetFullPath(BluePracticeFolder(prepared));
             DalamudRepository.Configure(profile, prepared, true);
             return new DalamudLaunchSpec
             {

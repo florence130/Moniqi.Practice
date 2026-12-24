@@ -51,16 +51,18 @@ public sealed class UmadP2ForsakenRinonAiHelper
 
         ai.Move(1f, InitialLineup);
         ai.Move(10.16f, TowerPositions(0), jitter: .0f, arrivalTime: 22.16f);
-        ai.Move(25.17f, TowerPositions(1), jitter: .0f, arrivalTime: 32.16f);
+        // On even towers the nearest bait can change if two player-controlled
+        // seats stop at opposite edges of the usual navigation tolerance.
+        ai.Move(25.17f, TowerPositions(1), jitter: .0f, arrivalTime: 32.16f, precise: true);
         ai.Move(33.3f, AllThingsEndsBait(0, 2), arrivalTime: 37f);
         ai.Move(39.21f, TowerPositions(2), jitter: .0f, arrivalTime: 43.21f);
-        ai.Move(47.22f, TowerPositions(3), jitter: .0f, arrivalTime: 53.22f);
+        ai.Move(47.22f, TowerPositions(3), jitter: .0f, arrivalTime: 53.22f, precise: true);
         ai.Move(54.35f, AllThingsEndsBait(1, 4), arrivalTime: 57f);
         ai.Move(59.26f, TowerPositions(4), jitter: .0f, arrivalTime: 63.86f);
-        ai.Move(66.4f, TowerPositions(5), jitter: .0f, arrivalTime: 73.27f);
+        ai.Move(66.4f, TowerPositions(5), jitter: .0f, arrivalTime: 73.27f, precise: true);
         ai.Move(75.4f, AllThingsEndsBait(2, 6), arrivalTime: 78f);
         ai.Move(81.31f, TowerPositions(6), jitter: .0f, arrivalTime: 85.8f);
-        ai.Move(90.32f, TowerPositions(7), jitter: .0f, arrivalTime: 94.32f);
+        ai.Move(90.32f, TowerPositions(7), jitter: .0f, arrivalTime: 94.32f, precise: true);
         // Occurrence 3 has no upcoming tower to bisect against and nothing moves the party after
         // it, so it gets the real two-step: gather between the last towers, then relocate once the
         // castbar starts. The boss's facing locks at its Face() call, so moving during the cast is

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
@@ -48,6 +50,13 @@ public class DragonsongRun : IScenario, IPartyEnmityControl
     void IPartyEnmityControl.SetEnmityHolder(SimEnemy enemy, SimCharacter member)
         => DragonsongFight.Of(world)?.SetHolder(enemy, member);
 
+    // Both scripted tanks get stance weighting. The off tank cannot undo a
+    // deliberate swap on the next damage tick. Manual stance, Shirk and Provoke
+    // remain independent inputs.
+    bool IPartyEnmityControl.CanTakeLead(SimEnemy enemy, SimCharacter member, ThreatChange change) =>
+        Current.Phase != DragonsongZone.Thordan || enemy.BNpcBaseId != BNpcBaseId.KingThordan ||
+        change != ThreatChange.Damage && member is ISimPartyMember seat && seat.Role.IsTank();
+
     SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
     {
         if (ended || transitioning || DragonsongFight.Of(world) is not
@@ -65,12 +74,48 @@ public class DragonsongRun : IScenario, IPartyEnmityControl
             assigned = world.Party.Get(enemy.BNpcBaseId is DragonsongConstants.BNpcBaseId.LeftEye or DragonsongConstants.BNpcBaseId.HraesvelgrP6
                 ? PartyRole.OffTank : PartyRole.MainTank);
         }
-        return fight.Holder(enemy) is { } held && held.IsAlive() && world.Party.AllMembers().Contains(held)
-            ? held : assigned;
+        return fight.ResolveHolder(world, enemy, assigned);
     }
     internal IScenario Opening => blocks[0];
 
-    // Direct phase entries have a seated party but no actors or combat clock yet.
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld arena)
+    {
+        var numerical = this is Multiplayer.RoomDragonsongCombatRun ||
+            this is not Multiplayer.RoomDragonsongRun && Plugin.Config.DragonsongRealDamage;
+        var fractions = this is DragonsongRunFrom || UseEntryHealth ? EntryHealth(Opening) : null;
+        EnemySpawnConfig Boss(uint id, uint name, Vector3 position, float facing)
+        {
+            var maximum = numerical ? DragonsongNumbers.MaxHealth(id) : null;
+            var initial = id == BNpcBaseId.RightEye ? maximum / 2 :
+                maximum is { } hp && fractions?.TryGetValue(id, out var fraction) == true
+                    ? Math.Max(1u, (uint)(hp * fraction)) : maximum;
+            return new(id, name, Level, Targetable: true, Placement: new(position, facing),
+                MaxHealth: maximum, InitialHealth: initial);
+        }
+        if (Opening.Phase == DragonsongZone.Thordan)
+            return [Boss(BNpcBaseId.KingThordan, BNpcNameId.KingThordan, Vector3.Zero, MathF.PI)];
+        if (Opening.Phase == DragonsongZone.ThordanReturns)
+            return [Boss(BNpcBaseId.KingThordanP5, BNpcNameId.KingThordan, Vector3.Zero, 0)];
+        return Opening switch
+        {
+            P1Knights.DragonsongP1KnightsScenario =>
+                [Boss(BNpcBaseId.SerAdelphel, BNpcNameId.SerAdelphel, new(-5, 0, 0), MathF.PI),
+                 Boss(BNpcBaseId.SerGrinnaux, BNpcNameId.SerGrinnaux, new(5, 0, 0), MathF.PI)],
+            P1PureOfHeart.DragonsongPureOfHeartScenarioBase =>
+                [Boss(BNpcBaseId.SerCharibert, BNpcNameId.SerCharibert, P1PureOfHeart.DragonsongP1PureOfHeartState.Charibert, MathF.PI / 2)],
+            DragonsongP3DiveFromGraceScenario => [Boss(BNpcBaseId.Nidhogg, BNpcNameId.Nidhogg, Vector3.Zero, 0)],
+            DragonsongP4EyesScenario =>
+                [Boss(BNpcBaseId.LeftEye, BNpcNameId.LeftEye, new(DragonsongP4EyesScenario.EnterOffset, 0, 0), -MathF.PI / 2),
+                 Boss(BNpcBaseId.RightEye, BNpcNameId.RightEye, new(-DragonsongP4EyesScenario.EnterOffset, 0, 0), MathF.PI / 2)],
+            DragonsongP6ScenarioBase =>
+                [Boss(BNpcBaseId.NidhoggP6, BNpcNameId.Nidhogg, DragonsongP6State.Nidhogg, MathF.PI / 2),
+                 Boss(BNpcBaseId.HraesvelgrP6, BNpcNameId.Hraesvelgr, DragonsongP6State.Hraesvelgr, -MathF.PI / 2)],
+            P7DragonKing.DragonsongP7Scenario => [Boss(BNpcBaseId.DragonKingThordan, BNpcNameId.DragonKingThordan, Vector3.Zero, 0)],
+            _ => []
+        };
+    }
+
+    // Direct phase entries have a seated party and staged actors but no combat clock yet.
     // Use only known opening geometry. No encounter RNG or damage admission runs here.
     internal void StageCountdown(SimWorld arena)
     {

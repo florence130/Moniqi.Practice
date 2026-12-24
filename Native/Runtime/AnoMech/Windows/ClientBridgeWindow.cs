@@ -4,9 +4,12 @@ using AnoMech.Control;
 using AnoMech.Core.Game;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios;
+using AnoMech.Scenarios.ActionLab;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Fru;
 using AnoMech.Scenarios.Fru.Encounter;
+using AnoMech.Scenarios.Top;
+using AnoMech.Scenarios.Top.P5;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
@@ -14,7 +17,7 @@ using Moniqi.Control.Protocol;
 
 namespace AnoMech.Windows;
 
-public sealed class ClientBridgeWindow : Window, IDisposable
+public sealed partial class ClientBridgeWindow : Window, IDisposable
 {
     private static readonly Vector4 Gold = new(.94f, .81f, .52f, 1);
     private static readonly Vector4 Good = new(.52f, .89f, .72f, 1);
@@ -53,7 +56,12 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new(width, 0), MaximumSize = new(width, float.MaxValue) };
     }
 
-    public void Dispose() => pending = null;
+    public void Dispose()
+    {
+        pending = null;
+        labInput.Clear();
+        labFrame = null;
+    }
 
     internal static Vector2 VisiblePosition(Vector2 position, Vector2 size, Vector2 origin, Vector2 extent)
     {
@@ -103,23 +111,34 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         errorNotice = failure;
     }
 
-    private void Send(string action, bool enabled = false, string phase = "", int seed = 0)
+    private void Send(string action, bool enabled = false, string phase = "", int seed = 0, string? dutyId = null) =>
+        Send(new ControlCommand { action = action, dutyId = dutyId ?? duty?.id ?? "", phaseId = phase,
+            seed = seed, enabled = enabled });
+
+    private void Send(ControlCommand command)
     {
         if (pending != null || plugin.Controls is not { } controls) return;
+        var action = command.action;
         var game = Plugin.Game;
         var room = Plugin.Multiplayer;
         var zone = game.Zone;
         var opening = game.Opening;
         var run = game.LastRun;
-        var pull = room.Session.PullId;
-        var command = new ControlCommand { action = action, dutyId = duty?.id ?? "", phaseId = phase,
-            seed = seed, enabled = enabled };
+        var session = room.Session;
+        var pull = session.PullId;
+        var scenario = session.ScenarioIndex;
+        var checkSeat = action is "roomSeat" or "roomStart";
+        var seat = checkSeat ? room.MyClaimedRole : null;
+        var cancellingConnection = action == "leaveRoom" && RoomConnecting(room);
         if (action == "start" && command.dutyId == "dragonsong")
             command.rerollOnRetry = opening == null || game.RerollOnRetry;
-        if (action == "setLimitBreak") command.limitBreakControl = new() { reserveForPlayer = enabled };
+        if (action == "setLimitBreak") command.limitBreakControl = new() { reserveForPlayer = command.enabled };
         pending = () =>
         {
-            if (game.Zone != zone || game.Opening != opening || game.LastRun != run || room.Session.PullId != pull || controls.Busy)
+            if (game.Zone != zone || game.Opening != opening || game.LastRun != run || room.Session != session ||
+                session.PullId != pull || controls.Busy || checkSeat && seat != room.MyClaimedRole ||
+                action == "roomSelect" && scenario != session.ScenarioIndex ||
+                cancellingConnection && !RoomConnecting(room))
             {
                 Notice("练习状态已变化，请重新选择。", true, PracticeFault.Stale);
                 return;
@@ -141,13 +160,17 @@ public sealed class ClientBridgeWindow : Window, IDisposable
                 if (game.ActiveScenario is DragonsongRun { ShowingVictory: true } victory) victory.FinishVictory();
                 return;
             }
-            controls.BeginFromPanel(command, OnResult);
+            try { controls.BeginFromPanel(command, OnResult); }
+            catch (InvalidOperationException error) when (zone == null) { OnResult(new(false, error.Message)); }
         };
         void OnResult(ControlOutcome result)
         {
             if (!result.Succeeded) Notice(result.Message, true, PracticeFault.ForCommand(action));
+            else if (command.dutyId == ActionLabDuty.Id && action is "start" or "restart" && game.ActiveScenario is ActionLabScenario lab)
+                IsOpen = lab.HoldCombatClock;
+            else if (action == "leaveRoom") ResetLobby();
             else if (action == "returnToOpening") Notice("已返回所选起点。");
-            else if (action == "start" && game.Opening != null) Notice("队伍已就位，可以开始倒计时。");
+            else if (action == "start" && game.Opening != null) Notice(game.OpeningNotice);
         }
     }
 
@@ -161,37 +184,58 @@ public sealed class ClientBridgeWindow : Window, IDisposable
             return;
         }
 
+        if (plugin.Cards is { Busy: true } cards)
+        {
+            ImGui.TextColored(Gold, "斗地主");
+            ImGui.TextWrapped("点击牌桌入座。在桌面游戏大厅可邀请牌友、发牌和查看计分。");
+            if (Button("ddz-view", PracticeIcon.Duty, "回正视角", Width, "将镜头对准牌桌。")) cards.Enqueue("view");
+            if (Button("ddz-leave", PracticeIcon.Leave, "离开牌室", Width, "结束牌局并返回旅馆。")) cards.Enqueue("leave");
+            return;
+        }
         var mp = Plugin.Multiplayer;
         var inRoom = mp.InSession;
         var owner = !inRoom || mp.IsHost;
         var active = game.ActiveScenario;
         var opening = game.Opening;
-        var current = (object?)opening ?? active ?? (object?)game.Zone;
+        var current = (object?)opening ?? active ?? (object?)game.Zone ?? (inRoom ? mp.Session : null);
         if (!ReferenceEquals(current, context))
         {
             confirm = null;
             context = current;
             dutyRevision = -1;
+            if (game.Zone != null && !inRoom) ResetLobby();
         }
         if (controls.Revision != dutyRevision)
         {
             duty = inRoom ? null : controls.SelectedDuty();
+            if (duty != null && duty.id != ActionLabDuty.Id) lobbyDutyId = duty.id;
             entries = PracticeEntry.Available(duty);
             var selectedPhase = inRoom ? "" : controls.SelectedPhase;
             selectedEntry = PracticeEntry.Selected(entries, selectedPhase);
             dutyRevision = controls.Revision;
         }
 
+        var busy = pending != null || controls.Busy;
+        if (game.Zone == null)
+        {
+            DrawLobby(controls, mp, busy);
+            DrawNotice();
+            return;
+        }
         var counting = PullCountdown.Remaining(game);
         var countingDown = counting is > 0 || opening?.Requested == true;
         var waiting = active == null && !countingDown;
         var ready = game.ZoneReady;
-        var busy = pending != null || controls.Busy;
+        if (!inRoom && game.Zone == ActionLabZone.Instance)
+        {
+            DrawLabPanel(game, busy);
+            return;
+        }
         var training = duty?.id == "training";
         var preview = !inRoom && waiting && duty != null
             ? PracticeEntry.Selected(entries, controls.EntryPreview(duty.id)) : null;
         var toConfirm = EntryToConfirm(game, preview);
-        var state = game.Zone == null ? "未入场" : !ready ? "载入中" : busy ? "处理中" : countingDown ? "开场倒计时" :
+        var state = !ready ? "载入中" : busy ? "处理中" : countingDown ? "开场倒计时" :
             active != null ? game.Paused ? "已暂停" : game.Status switch
             {
                 SessionStatus.Succeeded => "已完成",
@@ -202,15 +246,6 @@ public sealed class ClientBridgeWindow : Window, IDisposable
                 inRoom ? "等待队伍" : toConfirm != null ? "待确认起点" : training ? "请选择木人配置" : "请选择起点";
         var statusColor = countingDown ? Gold : active != null || opening != null ? Good : Quiet;
         Header(state, statusColor, inRoom ? owner ? "房主" : "队员" : "单人", active != null && !countingDown ? game.Events.Elapsed : null);
-        if (game.Zone == null)
-        {
-            ImGui.Separator();
-            ImGui.TextWrapped(inRoom ? "等待房主安排入场" : "请在桌面控制台选择副本和职业");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("输入 /tataruhelper 可开关练习面板。");
-            DrawNotice();
-            return;
-        }
-
         var title = game.Zone == DragonsongZone.Instance ? "龙诗绝境战" : game.Zone == FruZone.Instance ? "伊甸绝境战" : duty?.name ?? game.Zone.Name;
         if (!compact || waiting)
         {
@@ -226,7 +261,11 @@ public sealed class ClientBridgeWindow : Window, IDisposable
             if (ImGui.IsItemHovered() && Plugin.ObjectTable.LocalPlayer is { } local)
                 ImGui.SetTooltip($"{local.ClassJob.ValueNullable?.Name.ExtractText()}  Lv.{local.Level}");
             if (!inRoom && waiting && duty != null)
+            {
                 PhasePicker(duty, busy || !ready, preview);
+                if (duty.id == "top" && (selectedEntry ?? preview)?.Id is not (TopControlDuty.Opening or TopControlDuty.P6))
+                    DrawTopP5Strategy(game, controls, busy || !ready || pending != null);
+            }
             else if ((stage?.Label ?? entry) is { Length: > 0 } phase)
             {
                 if (ImGui.CalcTextSize(phase).X + ImGui.GetStyle().ItemSpacing.X <=
@@ -298,17 +337,56 @@ public sealed class ClientBridgeWindow : Window, IDisposable
             ImGui.TextUnformatted($"{(int)t / 60:00}:{(int)t % 60:00}");
         }
         var label = compact ? "展开" : "精简";
+        if (HeaderButton(label)) compact = !compact;
+    }
+
+    private bool HeaderButton(string label)
+    {
         ImGui.SameLine();
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, Width - ImGui.CalcTextSize(label).X - ImGui.GetStyle().FramePadding.X * 2));
-        if (ImGui.SmallButton(label)) compact = !compact;
+        return ImGui.SmallButton(label);
     }
 
     internal static PracticeEntry? EntryToConfirm(Game game, PracticeEntry? preview) =>
         game.Mode == SessionMode.Local && game.ZoneReady && game.Opening == null && game.ActiveScenario == null &&
-        (game.Zone == DragonsongZone.Instance || game.Zone == FruZone.Instance) ? preview : null;
+        (game.Zone == DragonsongZone.Instance || game.Zone == FruZone.Instance ||
+            game.Zone == Scenarios.Top.TopZone.Instance || game.Zone == Scenarios.Tea.TeaZone.Instance) ? preview : null;
 
     private void SelectEntry(PracticeEntry entry) =>
         Send("start", phase: entry.Id, seed: Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next());
+
+    private void DrawTopP5Strategy(Game game, GameRuntimeControlAdapter controls, bool disabled)
+    {
+        var opening = game.Opening;
+        var selected = opening?.Parameters.Scenario is TopRun run
+            ? run.P5Strategy : Plugin.Config.TopP5Mlm ? TopP5Strategy.Mlm : TopP5Strategy.Standard;
+        static string Label(TopP5Strategy strategy) => strategy == TopP5Strategy.Mlm
+            ? "莫灵喵＋莫古力无脑塔" : "原打法 · Standard";
+        ImGui.BeginDisabled(disabled);
+        ImGui.SetNextItemWidth(Width);
+        if (ImGui.BeginCombo("##topP5Strategy", "P5 打法  ·  " + Label(selected)))
+        {
+            foreach (var choice in new[] { TopP5Strategy.Standard, TopP5Strategy.Mlm })
+            {
+                if (ImGui.Selectable(Label(choice), choice == selected) && choice != selected && pending == null)
+                    pending = () =>
+                    {
+                        if (game.Opening != opening || !controls.SelectTopP5Strategy(choice))
+                        {
+                            Notice("练习状态已变化，请在倒计时前选择 P5 打法。", true, PracticeFault.Stale);
+                            return;
+                        }
+                        Plugin.Config.Save();
+                    };
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(choice == TopP5Strategy.Mlm
+                    ? "一运远锁 1、近锁 2，闲人无标。二运斜米字分散、莫古力无脑塔。二至四传禁止 1/2 负责引导。"
+                    : "一运近禁 1、远禁 2。二、三运使用原有站位，三角标近世界，十字标远世界。");
+                if (choice == selected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+        ImGui.EndDisabled();
+    }
 
     private void PhasePicker(DutyInfo info, bool disabled, PracticeEntry? preview)
     {
@@ -339,6 +417,7 @@ public sealed class ClientBridgeWindow : Window, IDisposable
         else if (ImGui.IsItemHovered() && info.id != "training")
         {
             var mode = info.id == "dragonsong" ? "从所选阶段连续练习至 P7。\n" :
+                info.id is "top" or "tea" ? info.validation + "\n" :
                 info.id == "fru" ? "从 P1 可连续练习至 P5。\n" : "";
             ImGui.SetTooltip(mode + "切换阶段保留本轮种子，继续上次进度使用存档种子。团灭后回到所选起点。");
         }
@@ -400,19 +479,24 @@ public sealed class ClientBridgeWindow : Window, IDisposable
 
     private void ConfirmAction(bool inRoom, bool owner)
     {
-        var leaving = confirm == "leave";
-        var question = leaving ? inRoom && owner ? "结束练习，让全队返回旅馆？" : "确定离开练习并返回旅馆？" :
-            inRoom ? "结束本轮，让全队回到所选起点？" : "确定结束这一轮练习？";
+        var leaving = confirm is "leave" or "leaveRoom";
+        var question = confirm switch
+        {
+            "leaveRoom" => owner ? "解散房间并让全员退出？" : "确定离开当前房间？",
+            "leave" => inRoom && owner ? "结束练习，让全队返回旅馆？" : "确定离开练习并返回旅馆？",
+            _ => inRoom ? "结束本轮，让全队回到所选起点？" : "确定结束这一轮练习？"
+        };
+        var label = confirm == "leaveRoom" && owner ? "确认解散" : leaving ? "确认离开" : "确认结束";
         ImGui.TextColored(Amber, question);
         var width = Half;
-        if (Button("yes", leaving ? PracticeIcon.Leave : PracticeIcon.Reset, leaving ? "确认离开" : "确认结束", width,
+        if (Button("yes", leaving ? PracticeIcon.Leave : PracticeIcon.Reset, label, width,
             question, color: Danger))
         {
             Send(confirm!);
             confirm = null;
         }
         ImGui.SameLine();
-        if (Button("no", PracticeIcon.Ready, "取消", width, "保留当前练习。")) confirm = null;
+        if (Button("no", PracticeIcon.Ready, "取消", width, confirm == "leaveRoom" ? "保留当前房间。" : "保留当前练习。")) confirm = null;
     }
 
     private void DrawNotice()

@@ -30,6 +30,7 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
     private TopP6WaveCannon2State state = null!;
     private SimWorld world = null!;
     private SimParty party = null!;
+    private TopMechanicObjects objects = null!;
 
     // Exposed so MultiplayerManager can read the AI-relevant subset (InFirst) after a host
     // Start and broadcast it -- see UmadP3BlackHoleScenario.LastState for the pattern.
@@ -37,40 +38,59 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
 
     public void Run(SimWorld worldParam, int? selectedAi)
     {
-        world = worldParam;
-        party = worldParam.Party;
-        state = new TopP6WaveCannon2State(world.Rng, party, settingsWindow.Overrides);
-        LastState = state;
-        var solo = selectedAi is null;
+        Initialize(worldParam);
         if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<TopP6WaveCannon2State>)AiStrats[idx]).Run(state, world);
-        world.Events.Add(1f, () => state.ProteanOrder.ForEach(c => c.AddStatus(StatusId.BrilliantDynamis)));
-        Run_Alpha_Omega_4000A771(solo);
-        Run_Alpha_Omega_4000A40B();
-        if (!solo) Run_Alpha_Omega_4000A40C();
-        
+        world.Events.Add(1, () => state.ProteanOrder.ForEach(c => c.AddStatus(StatusId.BrilliantDynamis)));
+        world.Events.Add(0, () =>
+        {
+            if (objects.SpawnEnemy(new(BNpcBaseId.AlphaOmega, BNpcNameId.AlphaOmega, Level, Targetable: true,
+                    EnemyList: EnemyListMode.Always, LayoutId: BNpcLayoutId.AlphaOmega,
+                    Placement: new(Vector3.Zero, -MathF.PI))) is not { } boss) return;
+            world.Events.Add(.5f, () => boss.AddStatus(StatusId.CodeMi));
+            ScheduleBoss(boss, true, selectedAi == null ? null : 16.03f);
+        });
+        ScheduleArrows();
+        if (selectedAi != null) ScheduleProteans(16.03f);
     }
 
-    public void Tick(float delta, float elapsed) { }
-
-    private void Run_Alpha_Omega_4000A771(bool solo)
+    private void Initialize(SimWorld arena)
     {
-        SimEnemy? alpha_Omega_4000A771 = null;
-        world.Events.Add(0f, () => alpha_Omega_4000A771 = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: BNpcBaseId.AlphaOmega, NameId: BNpcNameId.AlphaOmega, Level: 90, Targetable: true, EnemyList: EnemyListMode.Always, Visibility: SpawnVisibility.Visible, LayoutId: BNpcLayoutId.AlphaOmega, Placement: new Placement(new Vector3(0.000f, -0.000f, 0.000f), -MathF.PI))));
-        world.Events.Add(0.5f, () => alpha_Omega_4000A771?.AddStatus(StatusId.CodeMi));
-        world.Events.Add(1.90f, () => alpha_Omega_4000A771?.Cast(Actions.CosmoArrow, new Vector3(-0.008f, -0.015f, -0.008f)));
-        if (solo) return;
-        world.Events.Add(16.03f, () => alpha_Omega_4000A771?.Cast(Actions.AlphaOmegaWaveCannon, new Vector3(-0.008f, -0.015f, -0.008f)));
-        world.Events.Add(27.40f, () =>
+        world = arena;
+        party = arena.Party;
+        objects = new(world);
+        state = new(world.Rng, party, settingsWindow.Overrides);
+        LastState = state;
+    }
+
+    // The first pair is separated by Dive and Unlimited. Only the standalone
+    // opening creates Alpha Omega and supplies its own Dynamis statuses.
+    internal TopP6WaveCannon2State Continue(SimWorld arena, SimEnemy boss, bool arrows, float? cannonAt)
+    {
+        Initialize(arena);
+        ScheduleBoss(boss, arrows, cannonAt);
+        if (arrows) ScheduleArrows();
+        if (cannonAt is { } at) ScheduleProteans(at);
+        return state;
+    }
+
+    public void OnRunEnd(SimWorld arena) => objects?.Retire();
+    internal bool OwnsHelper(SimEnemy actor) => objects.Owns(actor);
+
+    private void ScheduleBoss(SimEnemy boss, bool arrows, float? cannonAt)
+    {
+        if (arrows) world.Events.Add(1.90f, () => boss.Cast(Actions.CosmoArrow, Vector3.Zero));
+        if (cannonAt is not { } at) return;
+        world.Events.Add(at, () => boss.Cast(Actions.AlphaOmegaWaveCannon, Vector3.Zero));
+        world.Events.Add(at + 11.37f, () =>
         {
             if (party.Get(state.WildChargeTarget) is { } target)
-                alpha_Omega_4000A771?.Cast(Actions.WaveCannonWildCharge, target);
+                boss.Cast(Actions.WaveCannonWildCharge, target);
         });
     }
-    
-    
+
     record Wave(float Line, float Dir);
-    
+
     private static List<Wave> Init(bool[] early, float[] initial, List<Wave> current)
     {
         var isEarly = current.Count == 0;
@@ -84,7 +104,7 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
         l.RemoveAll(v => v.Line is > 20f or < -20f);
         return l;
     }
-    
+
     private static List<Wave> Progress(List<Wave> current)
     {
        return current
@@ -92,17 +112,17 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
            .Where(wave => wave.Line is <= 20f and >= -20f)
            .ToList();
     }
-    
-    private void Run_Alpha_Omega_4000A40B()
+
+    private void ScheduleArrows()
     {
         bool[] early =  [false, !state.InFirst, true];
         float[] initial = [state.InFirst ? -15 : 0, 15, state.InFirst ? 0 : -15];
-        
+
         for (int i = 0; i < 12; i++)
         {
-            SimEnemy? alpha_Omega_4000A40B = null;
-            world.Events.Add(0f, () => alpha_Omega_4000A40B = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: BNpcBaseId.OmegaHelper, NameId: BNpcNameId.AlphaOmega, Level: 1, Targetable: false, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper, Placement: new Placement(new Vector3(0.200f, -0.000f, 19.320f), 3.140f))));
-            
+            SimEnemy? line = null;
+            world.Events.Add(0f, () => line = objects.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: BNpcBaseId.OmegaHelper, NameId: BNpcNameId.AlphaOmega, Level: 1, Targetable: false, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper, Placement: new Placement(new Vector3(0.200f, -0.000f, 19.320f), 3.140f))));
+
             var offset = initial[i/4];
             var e = early[i/4];
             var pos = i % 2 == 0 ? new Placement(new(-20f, 0, offset), MathF.PI/2) : new Placement(new(offset, 0, -20), 0);
@@ -110,15 +130,15 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
 
             if (e)
             {
-                world.Events.Add(1.82f, () => alpha_Omega_4000A40B?.SetPosition(pos));
-                world.Events.Add(1.90f, () => CastCosmoArrow(alpha_Omega_4000A40B, inhale));
+                world.Events.Add(1.82f, () => line?.SetPosition(pos));
+                world.Events.Add(1.90f, () => CastCosmoArrow(line, inhale));
             }
             else
             {
-                world.Events.Add(3.82f, () => alpha_Omega_4000A40B?.SetPosition(pos));
-                world.Events.Add(3.91f, () => CastCosmoArrow(alpha_Omega_4000A40B, inhale));
+                world.Events.Add(3.82f, () => line?.SetPosition(pos));
+                world.Events.Add(3.91f, () => CastCosmoArrow(line, inhale));
             }
-            
+
             var list = Init(early, initial, []);
             for (int k = 0; k < 7; k++)
             {
@@ -128,9 +148,9 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
                     offset = list[newI/2].Line;
                     var pos2 = newI % 2 == 0 ? new Placement(new(-20f, 0, offset), MathF.PI/2) : new Placement(new(offset, 0, -20), 0);
                     var delta = k * 2f;
-                    
-                    world.Events.Add(11.82f + delta, () => alpha_Omega_4000A40B?.SetPosition(pos2));
-                    world.Events.Add(11.91f + delta, () => alpha_Omega_4000A40B?.Cast(Actions.CosmoArrowLine));
+
+                    world.Events.Add(11.82f + delta, () => line?.SetPosition(pos2));
+                    world.Events.Add(11.91f + delta, () => line?.Cast(Actions.CosmoArrowLine));
                 }
                 list = k == 0 ? Init(early, initial, list) : Progress(list);
             }
@@ -143,15 +163,15 @@ public sealed class TopP6WaveCannon2Scenario : IMultiplayerReplayable
         else helper?.Cast(Actions.CosmoArrowOmen);
     }
 
-    private void Run_Alpha_Omega_4000A40C()
+    private void ScheduleProteans(float at)
     {
         for (int index = 0; index < 4; index++)
         {
-            SimEnemy? alpha_Omega_4000A40C = null;
+            SimEnemy? beam = null;
             var i = index;
-            world.Events.Add(0f, () => alpha_Omega_4000A40C = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: BNpcBaseId.OmegaHelper, NameId: BNpcNameId.AlphaOmega, Level: 1, Targetable: false, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper, Placement: new Placement(new Vector3(0f, -0.000f, 0.000f), 1.570f))));
-            world.Events.Add(19.07f, () => CastProtean(alpha_Omega_4000A40C, state.ProteanOrder.Get(i)));
-            world.Events.Add(21.07f, () => CastProtean(alpha_Omega_4000A40C, state.ProteanOrder.Get(i + 4)));
+            world.Events.Add(0f, () => beam = objects.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: BNpcBaseId.OmegaHelper, NameId: BNpcNameId.AlphaOmega, Level: 1, Targetable: false, EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper, Placement: new Placement(new Vector3(0f, -0.000f, 0.000f), 1.570f))));
+            world.Events.Add(at + 3.04f, () => CastProtean(beam, state.ProteanOrder.Get(i)));
+            world.Events.Add(at + 5.04f, () => CastProtean(beam, state.ProteanOrder.Get(i + 4)));
         }
     }
 

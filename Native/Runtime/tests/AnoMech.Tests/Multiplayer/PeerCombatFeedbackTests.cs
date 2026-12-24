@@ -13,6 +13,64 @@ namespace AnoMech.Tests;
 
 public sealed partial class PeerCombatFeedbackTests
 {
+    [Test]
+    public void GuestScholarFairyHealsTheHostPartyAndBothActReadersAgree()
+    {
+        const PartyRole scholar = PartyRole.ShieldHealer;
+        uint confirmed = 0;
+        Guid first = Guid.Empty;
+        CheckRoom(false, [(scholar, 28)],
+        [
+            (22.5, 1, c =>
+            {
+                Assert.That(LocalModel(c).Faulted, Is.False);
+                c.Fake.UserActions.Act(new(PlayerActionStep.CastStarted, ActionType.Action, 17215,
+                    c.Game.Player!.GameObjectId.Id, 1.5f, 123));
+            }),
+            (24.05, 1, c => c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 17215,
+                c.Game.Player!.GameObjectId.Id, 0, 123))),
+            (25.1, 0, c =>
+            {
+                var target = c.Game.World.Party.Get(scholar)!;
+                c.Game.GodMode = false;
+                try { Assert.That(target.ApplyDamage(target.Health / 2, 40000, source: Boss(c)), Is.Positive); }
+                finally { c.Game.GodMode = true; }
+            }),
+            (27.7, 1, c =>
+            {
+                var model = LocalModel(c);
+                Assert.That(model.Faulted, Is.False, model.Failure);
+                Assert.That(model.Summons.Any(s => s.State == "ready"), Is.True, "Guest should own the summoned fairy. " +
+                    string.Join(" / ", model.Summons.Select(s => s.State + " " + s.Reason)) + string.Join(" / ", c.Log.Warnings.TakeLast(4)));
+                var heal = c.Multiplayer.PeerCombatRuntime!.Results.FirstOrDefault(r => r.ActionId == 802 && r.AppliedDelta > 0);
+                Assert.That(heal, Is.Not.Null, "No delayed guest fairy heal was confirmed.");
+                first = heal!.ExecutionId;
+            }),
+            (28, 0, c =>
+            {
+                var receipt = c.StreamTaken.Select(t => t.Message).OfType<PeerCombatResultMessage>()
+                    .Single(m => m.ActionId == 802 && m.Results.Any(r => r.ExecutionId == first));
+                var journal = c.Game.World.SimEvents.Meter.Act;
+                var page = journal.Read(null, 0)!;
+                var hit = page.hits.First(h => h.seat == (int)scholar && h.action == 802);
+                confirmed = hit.amount;
+                Assert.That(confirmed, Is.Positive);
+                Assert.That(confirmed, Is.LessThanOrEqualTo(receipt.Results.Single().AppliedDelta));
+                typeof(MultiplayerManager).GetMethod("ApplyPeerCombatResult", Private)!.Invoke(c.Multiplayer, [receipt]);
+                Assert.That(journal.Read(page.pull, page.count)!.count, Is.EqualTo(page.count));
+            }),
+            (28.6, 1, c =>
+            {
+                var page = c.Game.World.SimEvents.Meter.Act.Read(null, 0)!;
+                Assert.That(page.self, Is.EqualTo((int)scholar));
+                Assert.That(page.lost, Is.Zero);
+                var heal = page.hits.First(h => h.seat == (int)scholar && h.action == 802);
+                Assert.That(heal.amount, Is.EqualTo(confirmed));
+                TestContext.Out.WriteLine($"Guest fairy and both ACT journals agreed on {confirmed} HP.");
+            })
+        ]);
+    }
+
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
     private static CombatJobModelBridge LocalModel(TestClient c) =>

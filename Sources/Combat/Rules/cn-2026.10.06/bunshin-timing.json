@@ -1,7 +1,7 @@
 {
   "GameVersion": "2026.10.06.0000.0000",
-  "Profiles": { "90": "cn-2026.10.06-bunshin90-v1", "100": "cn-2026.10.06-bunshin100-v1" },
-  "Scope": "Independent source-engine reference. Level90 CN DSR parser timestamps inform the schedule; native snapshot, rendering and level100 timing are not certified. The two area echoes use the corresponding NIN.ts owner delays as provisional post-snapshot intervals. Neither area echo has measured timing.",
+  "Profiles": { "80": "cn-2026.10.06-bunshin80-v1", "90": "cn-2026.10.06-bunshin90-v1", "100": "cn-2026.10.06-bunshin100-v1" },
+  "Scope": "Independent source-engine reference. Level 90 CN DSR parser timestamps inform the schedule. Native snapshot, rendering and level 80/100 timing are unverified. The two area echoes use the corresponding NIN.ts owner delays as provisional post-snapshot intervals. Neither area echo has measured timing.",
   "CalculationDelaySeconds": 0.089,
   "NinkiOnConfirmedHit": 5,
   "Evidence": "Builds/AllJobCombat20261031v/research/bunshin-clocks/summary.json",

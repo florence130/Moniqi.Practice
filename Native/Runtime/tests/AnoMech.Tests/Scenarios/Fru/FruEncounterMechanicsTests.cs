@@ -903,6 +903,7 @@ public sealed class FruEncounterMechanicsTests
             var context = f.World.DamageContext;
             bool Admits(SimEnemy boss, DamageEventContext accepted) => encounter.CanApplyPartyDamage(f.World, player, boss, 15, accepted);
             Assert.That(original.CastActionId, Is.EqualTo(40300u));
+            Assert.That(encounter.RoomPlan().PreparingJoint, Is.False);
             Assert.That(Admits(original, context), Is.True);
             var toSnapshotHp = original.Health - 5_957_591u;
             Assert.That(original.ApplyDamage(toSnapshotHp, 3617, source: player), Is.EqualTo(toSnapshotHp));
@@ -914,6 +915,7 @@ public sealed class FruEncounterMechanicsTests
             var decoy = f.Spawn(EdenActor.Oracle);
             void ToOffset(float offset) => f.Step(snapshot.WorldTime + offset - f.World.Events.Elapsed);
             ToOffset(3.402f);
+            Assert.That(encounter.RoomPlan().PreparingJoint, Is.True, "Reserve Soulsow as soon as the P3 damage check passes.");
             Assert.That(encounter.DamageTargets, Is.EqualTo(new[] { original }));
             Assert.That(Admits(decoy, context), Is.False);
             Assert.That(Admits(original, context), Is.True);
@@ -935,9 +937,11 @@ public sealed class FruEncounterMechanicsTests
             encounter.OnActionReleased(snapshot);
             encounter.OnActionReleased(helper);
             ToOffset(8.94f);
+            Assert.That(encounter.RoomPlan().PreparingJoint, Is.True);
             Assert.That(encounter.CombatPhase, Is.EqualTo(EdenPhase.Oracle));
             Assert.That(Admits(original, context), Is.False);
             ToOffset(9.03f);
+            Assert.That(encounter.RoomPlan().PreparingJoint, Is.False);
             var usurper = encounter.DamageTargets.Single();
             Assert.That(usurper.BNpcBaseId, Is.EqualTo((uint)EdenActor.JointUsurper));
             Assert.That(jointAt - snapshot.WorldTime, Is.EqualTo(8.969f).Within(.045f));

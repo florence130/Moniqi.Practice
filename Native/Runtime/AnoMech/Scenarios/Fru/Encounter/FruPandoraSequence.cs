@@ -138,11 +138,12 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
             new FruPositioning(world).Move(role => BoxPositions[(int)role], arriveBy: world.Events.Elapsed + pandora.Casting.Total);
     }
 
+    private int bladeNumber;
     private void FulgentBlade()
     {
         EndBlock();
         block = world.Events.CreateScope();
-        blades = new();
+        blades = new() { BladeNumber = ++bladeNumber };
         block.Run(() => blades.Start(world, ai, pandora));
     }
 

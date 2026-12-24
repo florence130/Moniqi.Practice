@@ -57,6 +57,17 @@ public sealed partial class DragonsongFight
             BeforeRelease(12.5f, PartyRole.ShieldHealer, Move.HealerField, 4f);
     }
 
+    internal bool NeedsBrightwingRecovery(SimWorld world, SimCharacter source, float radius)
+    {
+        if (Phase != "P1.5" || DragonsongNumbers.Unmitigated(Phase, ActionId.Brightwing) is not { } wing) return false;
+        // A bait can be above the ordinary healing threshold and still die to a high roll.
+        var numbers = (IDutyNumbers)this;
+        return world.Party.ActiveMembers().Any(member => member.Health < member.MaxHealth &&
+            Vector3.Distance(member.Position, source.Position) <= radius &&
+            member.Health + (long)member.ConfirmedShieldHp <=
+                MathF.Round(wing.LostFor(member) * ((1f + IncomingDamage.Variance) * numbers.HpScale(member))));
+    }
+
     private float? PrisonHealSlot(SimWorld world, SimCharacter source, uint action, float now, float castSeconds, float radius)
     {
         if (Phase != "P1.5" || !SourceOwnsActions || !SourceOwnsP1Support || radius <= 0 ||
@@ -83,16 +94,7 @@ public sealed partial class DragonsongFight
         var boss = world.Children.OfType<SimEnemy>().FirstOrDefault(enemy => enemy.BNpcBaseId == BNpcBaseId.SerCharibert &&
             enemy.IsCasting && enemy.Casting.ActionId == ActionId.PureOfHeart);
         if (boss == null || !(boss.Casting.Total * (1f - boss.Casting.Progress) > castSeconds + 1f)) return null;
-        if (beforeWings)
-        {
-            if (DragonsongNumbers.Unmitigated(Phase, ActionId.Brightwing) is not { } wing) return null;
-            // Match the damage roll for each seat without assuming a future debuff will land.
-            var numbers = (IDutyNumbers)this;
-            return world.Party.ActiveMembers().Any(member => member.Health < member.MaxHealth &&
-                Vector3.Distance(member.Position, source.Position) <= radius &&
-                member.Health + (long)member.ConfirmedShieldHp <=
-                    MathF.Round(wing.LostFor(member) * ((1f + IncomingDamage.Variance) * numbers.HpScale(member)))) ? at : null;
-        }
+        if (beforeWings) return NeedsBrightwingRecovery(world, source, radius) ? at : null;
         return world.Party.ActiveMembers().Count(member => member.IsAlive() && member.MaxHealth > 0 &&
             member.Health + (long)member.ConfirmedShieldHp < .9m * member.MaxHealth &&
             Vector3.Distance(member.Position, source.Position) <= radius) >= 2 ? at : null;

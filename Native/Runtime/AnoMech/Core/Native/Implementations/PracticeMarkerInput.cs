@@ -26,11 +26,14 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
     private readonly Hook<MarkingController.Delegates.ClearFieldMarkers>? clearAll;
     private readonly Hook<MarkingController.Delegates.PlacePreset>? preset;
     private readonly Hook<RaptureHotbarModule.Delegates.ExecuteSlotById>? hotbar;
+    private readonly PracticeActionHotbar? actionHotbar;
+    internal bool HasHotbar => hotbar != null;
     private bool listening, disposed, executingSign;
     private int fieldDepth;
 
-    internal PracticeMarkerInput(IGameInteropProvider provider)
+    internal PracticeMarkerInput(IGameInteropProvider provider, PracticeActionHotbar? actionHotbar = null)
     {
+        this.actionHotbar = actionHotbar;
         Install(provider, ref place, MarkingController.Addresses.PlaceFieldMarker.Value, Place);
         Install(provider, ref clear, MarkingController.Addresses.ClearFieldMarker.Value, Clear);
         Install(provider, ref clearAll, MarkingController.Addresses.ClearFieldMarkers.Value, ClearAll);
@@ -191,8 +194,11 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
             ? SignFor(slot.CommandId, slot.IconId) : null;
     }
 
-    private byte ExecuteSlotById(RaptureHotbarModule* self, uint hotbarId, uint slotId) =>
-        ForwardSlot(self, hotbarId, slotId, disposed ? null : Practice, ref executingSign, hotbar!.Original);
+    private byte ExecuteSlotById(RaptureHotbarModule* self, uint hotbarId, uint slotId)
+    {
+        if (!disposed && actionHotbar?.Execute(self, hotbarId, slotId) is { } result) return result;
+        return ForwardSlot(self, hotbarId, slotId, disposed ? null : Practice, ref executingSign, hotbar!.Original);
+    }
 
     internal static byte ForwardSlot(RaptureHotbarModule* self, uint hotbarId, uint slotId, Game.Game? game,
         ref bool executingSign, RaptureHotbarModule.Delegates.ExecuteSlotById original)
@@ -214,9 +220,21 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
     {
         if (executingSign || disposed ||
             args is not AddonReceiveEventArgs { AtkEventType: AddonEventType.DragDropClick, PreventOriginalRequested: false } click ||
-            click.AtkEventData == 0 || Practice is not { } game) return;
+            click.AtkEventData == 0) return;
         var data = ((AtkEventData*)click.AtkEventData)->DragDropData;
         if (data.MouseButtonId != 0) return;
+        if (actionHotbar != null && PracticeActionHotbar.IsActionBar(args.AddonName))
+        {
+            var source = (AtkResNode*)data.ComponentNode;
+            if (source == null && data.DragDropInterface != null) source = (AtkResNode*)data.DragDropInterface->ComponentNode;
+            if (source == null && click.AtkEvent != 0) source = ((AtkEvent*)click.AtkEvent)->Node;
+            if (source != null && actionHotbar.Click(args.AddonName, args.Addon.Address, source->GetAsAtkComponentDragDrop()))
+            {
+                args.PreventOriginal();
+                return;
+            }
+        }
+        if (Practice is not { } game) return;
         if (data.DragDropInterface == null || data.DragDropInterface->DragDropType != DragDropType.Marker)
         {
             var agents = AgentModule.Instance();

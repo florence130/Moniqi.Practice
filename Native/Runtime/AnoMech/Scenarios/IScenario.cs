@@ -18,12 +18,16 @@ public interface IScenario : IWorldEventListener
     // The waiting arena can differ from the first timeline phase. Encounters with
     // a scripted countdown keep ownership of their casts, target and pull clock.
     IPhase PreparationPhase => Phase;
+    IReadOnlyList<EnemySpawnConfig> OpeningEnemies(SimWorld world) => [];
     bool IncludesPullCountdown => false;
 
     bool SupportsSolo => false;
 
     bool CanComplete => true;
     bool FreezeOnPartyDeath => true;
+    // A local selection screen may hold the same clock as statuses and scheduled hits.
+    // Instance exit and framework input still run while the choice is open.
+    bool HoldCombatClock => false;
 
     // Core replication works for any scenario; this also needs the debug-bot AI replay plumbing
     // (IMultiplayerReplayable).

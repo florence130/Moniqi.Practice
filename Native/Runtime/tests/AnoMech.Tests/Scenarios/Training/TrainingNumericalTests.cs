@@ -21,7 +21,9 @@ public sealed class TrainingNumericalTests
         var duty = new TrainingControlDuty(game);
         var phases = duty.Describe().phases;
         var originals = new[] { "dummies1", "dummies3", "dummies5", "close1", "movement1" };
-        Assert.That(phases.Where(p => !TrainingControlDuty.RequiresLevel90(p.id)).Select(p => p.id), Is.EqualTo(originals));
+        Assert.That(phases.Where(p => TrainingControlDuty.RequestedLevel(p.id) == 0).Select(p => p.id), Is.EqualTo(originals));
+        Assert.That(phases.Where(p => TrainingControlDuty.RequestedLevel(p.id) == 80 && p.available && p.name.Contains("475"))
+            .Select(p => p.id), Is.EqualTo(originals.Select(id => "lv80." + id)));
         Assert.That(phases.Where(p => TrainingControlDuty.RequiresLevel90(p.id) && p.available && p.name.Contains("605"))
             .Select(p => p.id), Is.EqualTo(originals.Select(id => "lv90." + id)));
         Assert.That(TrainingControlDuty.RequiresLevel90("dummies1"), Is.False);
@@ -30,6 +32,8 @@ public sealed class TrainingNumericalTests
         fake.Frame(1f / 60, game.Tick);
         bool? accepted = null;
         duty.Start("lv90.dummies1", 123, result => accepted = result.Succeeded);
+        Assert.That(accepted, Is.False);
+        duty.Start("lv80.dummies1", 123, result => accepted = result.Succeeded);
         Assert.That(accepted, Is.False);
         Assert.That(game.ActiveScenario, Is.Null);
         game.Leave();
@@ -69,6 +73,7 @@ public sealed class TrainingNumericalTests
     }
 
     [TestCase(1, 90)]
+    [TestCase(3, 80)]
     [TestCase(3, 90)]
     [TestCase(5, 100)]
     public void RequestedDummyLevelAndCountSurviveSpawnAndRestart(int count, int level)

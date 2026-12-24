@@ -43,6 +43,23 @@ public class FormationRecommendationTests
     }
 
     [Test]
+    public void OmegaPreservesTheSelectedPlayerAndOnlyClaimsAReferenceFormation()
+    {
+        var seats = Dragonsong();
+        var omega = FormationRecommendation.ForDuty("top")!;
+        Assert.That(omega.Describe(job => job.ToString()), Does.Contain("参考阵容").And.Not.Contain("实测"));
+        Assert.That(omega.TryFill(seats, out var recommended, out var exact), Is.True);
+        Assert.That(exact, Is.True);
+        Assert.That(recommended, Is.EqualTo(new[] { 21, 19, 24, 28, 22, 34, 23, 25 }));
+        seats[4] = Player(25);
+        seats[7] = Seat(39, 22, 20, 30, 34, 39, 41);
+        Assert.That(omega.TryFill(seats, out var swapped, out exact), Is.True);
+        Assert.That(exact, Is.False);
+        Assert.That(swapped, Is.EqualTo(new[] { 21, 19, 24, 28, 25, 34, 23, 22 }));
+        Assert.That(seats[7].job, Is.EqualTo(39));
+    }
+
+    [Test]
     public void DifferentMainPlayerIsDisclosedEvenWhenAllJobsMatch()
     {
         var seats = Eden();

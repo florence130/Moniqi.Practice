@@ -7,7 +7,7 @@ export function initializeAttributeTimeline(s:any,request:any) {
     if(request===undefined)return;
     if(!s.numericProfile||request?.contract!=="cn-2026.10.06-attribute-timeline-v1"||!Array.isArray(request.frames)||
         request.frames.length<1||request.frames.length>129)throw Error("Invalid owned attribute timeline");
-    const level=s.game.config.level,main=level===90?390:440,sub=level===90?400:420;
+    const level=s.game.config.level,main=level===80?340:level===90?390:440,sub=level===80?380:level===90?400:420;
     const frames=request.frames.map((f:any,index:number)=>{
         if(f?.revision!==index||!Number.isFinite(f.at)||f.at<0||f.at>86400||index===0&&f.at!==0||
             index>0&&f.at<=request.frames[index-1].at||!f.stats||Object.keys(f.stats).length!==keys.length||

@@ -4,6 +4,25 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Core.Native.Interfaces;
 
+// An isolated practice run may consume action buttons before the ordinary job queue.
+internal interface ILocalActionSet
+{
+    bool OfferAction(uint button);
+    bool ProjectHotbar { get; }
+    bool OwnsLocalCast => false;
+    LocalActionSlot Slot(int index);
+}
+
+// A snapshot for one native hotbar cell. The simulator owns replacements and recasts.
+internal readonly record struct LocalActionSlot(uint Action, uint Icon, bool Enabled,
+    float Remaining = 0, float Total = 0, bool Highlight = false, int Charges = 0, int Capacity = 0);
+
+internal interface IPracticeHotbar
+{
+    bool Available { get; }
+    void Release(ILocalActionSet run);
+}
+
 // The real player's input: what they're doing, and the locks a mechanic puts on it.
 public interface ILocalPlayerInput : IDisposable
 {

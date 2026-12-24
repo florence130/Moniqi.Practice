@@ -28,9 +28,14 @@ namespace Moniqi.Desktop
             internal string MeterStyle;
             internal bool Streaming, Rendered, Timeline, Alerts;
             internal int Rows, Lines;
+            internal bool TimelineDrawn;
+            internal int Casts, Parsed;
+            internal bool ParserReceipt, WaitingParty, WantRaidboss;
             internal bool HasRaidboss, Muted, NoDispatch;
+            internal bool DedicatedMeter => Rendered && Rows > 0 || Streaming;
             // Timeline and alerts can be hosted in different raidboss windows.
-            internal bool Complete => (!WantMeter || MeterStyle != null) && (!WantTimeline || Timeline) && (!WantAlerts || Alerts);
+            internal bool Complete => (!WantMeter || MeterStyle != null) && (!WantTimeline || Timeline) && (!WantAlerts || Alerts)
+                && (!WantRaidboss || HasRaidboss);
 
             internal void Accept(Dictionary<string, object> packet)
             {
@@ -53,6 +58,7 @@ namespace Moniqi.Desktop
                     msg.TryGetValue("rows", out var count) && count is int rows && rows >= 0 &&
                     msg.TryGetValue("rendered", out var drawn) && drawn is bool rendered)
                 {
+                    if (msg.TryGetValue("visible", out var visible) && Equals(visible, false)) return;
                     MeterStyle = style; Rows = rows; Rendered = rendered;
                     Streaming = !rendered && msg.TryGetValue("streaming", out var sent) && Equals(sent, true);
                 }
@@ -67,9 +73,18 @@ namespace Moniqi.Desktop
                         return;
                     }
                     Timeline |= timeline;
+                    TimelineDrawn |= timeline && msg.TryGetValue("timelineDrawn", out var drawnClock) && Equals(drawnClock, true);
                     if (alerts) Muted = (!Alerts || Muted) && msg.TryGetValue("muted", out var muted) && Equals(muted, true);
                     Alerts |= alerts;
                     if (alerts) Lines = Math.Max(Lines, lines);
+                    if (alerts && msg.TryGetValue("waitingParty", out var waiting) && Equals(waiting, true)) WaitingParty = true;
+                    if (alerts && msg.TryGetValue("casts", out var sent) && sent is int casts && casts >= 0 &&
+                        msg.TryGetValue("parsed", out var received) && received is int parsed && parsed >= 0 && parsed <= casts)
+                    {
+                        ParserReceipt = true;
+                        Casts = Math.Max(Casts, casts);
+                        Parsed = Math.Max(Parsed, parsed);
+                    }
                 }
             }
         }

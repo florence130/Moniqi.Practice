@@ -59,14 +59,20 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public float HitboxRadius => Proxy?.HitboxRadius ?? 0f;
     public uint EntityId => Proxy?.EntityId ?? 0u;
 
+    internal bool TimersHeld { get; private set; }
+
     public virtual void Tick(float deltaSeconds)
     {
+        TimersHeld = statusList.Exists(static s => s.IsActive && s.HoldsOtherTimers);
         statusList.Update(deltaSeconds);
+        if (TimersHeld) statusListChanged = true;
         FlushStatusList();
         ResurrectionOffer?.Tick();
         Casting.Tick(deltaSeconds);
+        var expedience = this is SimPartyNpc && statusList.Exists(static s => s.IsActive && s.StatusId == 2712);
         Motion.Tick(deltaSeconds, new MotionGates(this.IsAlive(), MovementLocked, AnimationLock || CastMovePauseRemaining > 0,
-            LimitSprintSpeed && !HasStatus(50) ? AnoMech.Core.Game.Ai.AiManager.RunSpeed : float.PositiveInfinity));
+            LimitSprintSpeed && !expedience && !HasStatus(50) ? AnoMech.Core.Game.Ai.AiManager.RunSpeed : float.PositiveInfinity,
+            expedience));
         if (this is SimPartyNpc && ClientPosition is { } displayed)
         {
             if (stationaryOrigin == null || Vector3.DistanceSquared(displayed, stationaryOrigin.Value) > .0025f)
@@ -128,8 +134,16 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public float MaxModelDivergence => Motion.MaxModelDivergence;
 
     // Teleport: an ActorSetPos.
-    public void SetPosition(Vector3 position) => Motion.SetPosition(position);
-    public void SetPosition(Placement placement) => Motion.SetPlacement(placement);
+    public void SetPosition(Vector3 position)
+    {
+        Motion.SetPosition(position);
+        if (this is SimEnemy enemy && SimEvents?.Raidboss is { Enabled: true } log) log.SceneActor(enemy, false);
+    }
+    public void SetPosition(Placement placement)
+    {
+        Motion.SetPlacement(placement);
+        if (this is SimEnemy enemy && SimEvents?.Raidboss is { Enabled: true } log) log.SceneActor(enemy, false);
+    }
     public void SetRotation(float rotation) => Motion.SetPlacement(new Placement(Position, rotation));
 
     public void TurnTo(float rotation)
@@ -541,6 +555,14 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal void RefreshExactShieldDisplay(object owner)
     { if (ReferenceEquals(exactShieldOwner, owner) && Proxy is { Exists: true } proxy) SendStatusList(proxy.Health, proxy.Mana); }
 
+    // Presentation-only actors have no numerical HP owner. A capped enemy must advance by damage.
+    internal void SetHpFraction(float fraction)
+    {
+        if (this is not SimEnemy { SpawnConfig.MaxHealth: null, HealthFloor: 0 } ||
+            Proxy is not { Exists: true, MaxHealth: > 0 } actor || Dead || !float.IsFinite(fraction)) return;
+        SendStatusList(Math.Clamp((uint)(actor.MaxHealth * Math.Clamp(fraction, 0f, 1f)), 1u, actor.MaxHealth), actor.Mana);
+    }
+
     public uint Health => Proxy?.Health ?? 0;
     public uint MaxHealth => Proxy?.MaxHealth ?? 0;
     internal uint BaseMaxHealth => vitalBaselineMaxHealth is > 0 and var baseline ? baseline : MaxHealth;
@@ -555,6 +577,17 @@ public abstract class SimCharacter : ISimObject, IPositioned
         SendStatusList(health, actor.Mana);
         if (!ReferenceEquals(Proxy, actor) || !actor.Exists || actor.Health != health || actor.MaxHealth != maximum)
             throw new InvalidOperationException("Superbolide HP readback failed.");
+    }
+
+    internal void PayPracticeHealth(uint before, uint cost)
+    {
+        if (this is not SimPlayer || Dead || cost >= before || Proxy is not { Exists: true, ClassJob: 32 } actor ||
+            actor.Health != before || !ReferenceEquals(Plugin.Game?.World?.Party.Player, this))
+            throw new InvalidOperationException("Practice HP cost requires its living Dark Knight.");
+        var maximum = actor.MaxHealth;
+        SendStatusList(before - cost, actor.Mana);
+        if (!ReferenceEquals(Proxy, actor) || !actor.Exists || actor.Health != before - cost || actor.MaxHealth != maximum)
+            throw new InvalidOperationException("Practice HP cost readback failed.");
     }
 
     public uint ApplyDamage(uint amount, uint actionId, string? explanation = null, SimCharacter? source = null, Guid? executionId = null)
@@ -655,7 +688,15 @@ public abstract class SimCharacter : ISimObject, IPositioned
         return null;
     }
 
+    public bool ShowsStatus(ushort statusId) => FindStatus(statusId) is { Hidden: false };
     public bool HasStatus(ushort statusId) => FindStatus(statusId) != null;
+
+    internal bool HasStatusFromAnySource(ushort statusId)
+    {
+        foreach (var status in statusList)
+            if (status.IsActive && status.StatusId == statusId) return true;
+        return false;
+    }
 
     public IReadOnlyList<(ushort StatusId, ushort Stacks, float RemainingTime)> ActiveStatusSnapshot =>
         statusList.Where(s => s.IsActive).Select(s => (s.StatusId, s.Stacks, s.RemainingTime)).ToList();
@@ -705,7 +746,11 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // Other Subsystem
     // -------------------------
 
-    public void PlayActionTimeline(ushort timelineId) => ActorControl.PlayActionTimeline(timelineId);
+    public void PlayActionTimeline(ushort timelineId)
+    {
+        ActorControl.PlayActionTimeline(timelineId);
+        if (this is SimEnemy enemy && SimEvents?.Raidboss is { Enabled: true } log) log.Timeline(enemy, timelineId);
+    }
 
     public void VoiceLine(uint voiceLineId) => ActorControl.PlayVoiceLine(voiceLineId);
 

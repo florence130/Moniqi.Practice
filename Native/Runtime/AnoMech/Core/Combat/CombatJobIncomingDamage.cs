@@ -39,6 +39,14 @@ public sealed partial class CombatJobModelBridge
             var samOrigin = "incoming:" + receipt.ReceiptId.ToString("N");
             try
             {
+                if (SamuraiRecovery90)
+                {
+                    var grant = ConfirmedGrants().SingleOrDefault(g => g.SourceKey == "TENGENTSU");
+                    if (grant == null || !confirmedInputs.Contains(grant.Sequence) || receipt.HealthAfter == 0) return false;
+                    ObserveReceivedHealing(sourceEventTime);
+                    friendlyEffects["TENGENTSUS_FORESIGHT"] = [source];
+                    SetFriendlySequence(grant.Sequence, [source]);
+                }
                 var response = dispatch(new { op = "confirmedDamage", id, sequence = samOrigin, time = sourceEventTime,
                     healthDamage = receipt.HealthDamage, incomingAction = receipt.ActionId, @protected = receipt.Protected, healTargetCount = 0 });
                 ReadState(response.GetProperty("state"));

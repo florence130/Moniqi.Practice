@@ -97,6 +97,7 @@ namespace Moniqi.Desktop
             if (newsStopped || !IsLoaded || installing || CheckingNews) return;
             var path = GamePath.Text.Trim();
             var source = UpdateSource.Text.Trim();
+            var zipOverride = PluginUrl.Text.Trim();
             var loginChannel = SelectedChannel;
             using (var request = new CancellationTokenSource())
             {
@@ -122,8 +123,10 @@ namespace Moniqi.Desktop
                         {
                             result = await Task.Run(() =>
                             {
-                                var installer = EnvironmentInstaller.ForChannel(loginChannel, bundled);
-                                return installer.InspectUpdates(path, source, inspectEnvironment, token);
+                                var installer = new EnvironmentInstaller(EnvironmentInstaller.ProfileForInspection(loginChannel),
+                                    EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, bundled, loginChannel);
+                                installer.PreviousLauncher = LastLauncher(loginChannel);
+                                return installer.InspectUpdates(path, source, inspectEnvironment, token, zipOverride);
                             }, token);
                         }
                         catch (Exception ex) when (!token.IsCancellationRequested)
@@ -142,13 +145,14 @@ namespace Moniqi.Desktop
                         RememberError(fault, fault.Stamp(inspectionFailure), loginChannel);
                     }
                     if (resumeSoilUpdate && officialSource && loginChannel == PracticeChannel.Soil &&
-                        result?.Plugin == true && !result.Console && !InPractice)
+                        result?.Plugin == true && !result.Console && !result.BundledPlugin && !InPractice)
                     {
-                        var installer = EnvironmentInstaller.ForChannel(loginChannel, bundled);
                         SetInstalling(true);
                         var progress = new Progress<string>(text => InstallStatus.Text = "继续更新橙月 · " + text);
                         try
                         {
+                            var installer = await Task.Run(() =>
+                                EnvironmentInstaller.PrepareForChannel(loginChannel, bundled, progress), token);
                             if (await Task.Run(() => installer.TryResumeSoilUpdate(path, result.Offer, progress, token), token))
                                 result = UpdateInspection.Ready("卫月和练习插件已更新。请重启练习客户端。");
                         }
@@ -291,23 +295,56 @@ namespace Moniqi.Desktop
             catch (Exception) { NewsDetail.Text = "无法打开浏览器，请手动访问 " + GitHubReleaseNews.LatestWindows; }
         }
 
+        private bool LoadedPluginDiffers(RuntimeSnapshot snapshot)
+        {
+            if (snapshot == null || snapshot.practiceFramework != (SelectedChannel == PracticeChannel.Soil ? "soil" : "blue"))
+                return false;
+            var installed = InstalledFor(SelectedChannel);
+            if (installed == null) return false;
+            if (!string.IsNullOrEmpty(installed.pluginBuildId) && !string.IsNullOrEmpty(snapshot.pluginBuildId))
+                return !string.Equals(installed.pluginBuildId, snapshot.pluginBuildId, StringComparison.OrdinalIgnoreCase);
+            return Version.TryParse(snapshot.pluginVersion, out _) &&
+                UpdateInspection.Number(snapshot.pluginVersion) != UpdateInspection.Number(installed.version);
+        }
+
+        private void RenderLoadedPlugin(RuntimeSnapshot snapshot)
+        {
+            var known = snapshot != null && (snapshot.practiceFramework == "soil" || snapshot.practiceFramework == "blue")
+                && Version.TryParse(snapshot.pluginVersion, out _);
+            var restart = known && LoadedPluginDiffers(snapshot);
+            NewsLoaded.Visibility = known ? Visibility.Visible : Visibility.Collapsed;
+            var text = known ? "游戏内已加载" + (snapshot.practiceFramework == "soil" ? "橙月" : "蓝月") +
+                " v" + UpdateInspection.Display(snapshot.pluginVersion) +
+                (restart ? "，请重启练习客户端使新版生效。" : "") : "";
+            if (NewsLoaded.Text != text)
+            {
+                NewsLoaded.Text = text;
+                NewsLoaded.SetResourceReference(TextBlock.ForegroundProperty, restart ? "Gold" : "InkSecondary");
+            }
+        }
+
         private void RenderNews()
         {
             var desktopVersion = typeof(ConsoleWindow).Assembly.GetName().Version.ToString();
             var offered = inspection?.Offer != null;
-            NewsVersions.Text = "控制台 v" + UpdateInspection.Display(desktopVersion) + "    ·    " + ChannelName(SelectedChannel) + "插件 " +
-                (installedPluginVersion == null ? "未安装" : "v" + UpdateInspection.Display(installedPluginVersion));
-            NewsTitle.Text = news != null ? "塔塔露帮手 v" + UpdateInspection.Display(news.Version)
+            var bundled = inspection?.BundledPlugin == true;
+            var localCheck = !string.IsNullOrEmpty(inspection?.Notice);
+            NewsVersions.Text = "控制台 v" + UpdateInspection.Display(desktopVersion) + "    ·    " + ChannelName(SelectedChannel) +
+                (installedPluginVersion == null ? "插件暂无安装记录" : "插件已安装 v" + UpdateInspection.Display(installedPluginVersion));
+            RenderLoadedPlugin(client.View.State == "connected" ? current : null);
+            NewsTitle.Text = bundled ? "可更新" + ChannelName(SelectedChannel) + "插件"
+                : news != null ? "塔塔露帮手 v" + UpdateInspection.Display(news.Version)
                 : CheckingNews ? "正在检查版本…" : newsError != null ? "暂时无法检查更新"
-                : inspection?.NeedsSetup == true ? "检查练习环境" : "暂无新版本";
+                : inspection?.NeedsSetup == true ? "检查练习环境" : localCheck ? "已检查本机版本" : "暂无新版本";
             NewsDetail.Text = inspection?.ManualDownload != null ? inspection.Status
                 : newsError != null ? (news == null ? newsError : "GitHub 已发布新版本。" + newsError) : offered
-                ? (inspection.Console && inspection.Plugin ? "控制台和插件都可以更新。" :
-                    inspection.Console ? "有新版控制台可用。" : "有新版练习插件可用。")
+                ? (bundled ? "可用随附的插件包更新至 v" + UpdateInspection.Display(inspection.Offer.version) + "。" :
+                    inspection.Console && inspection.Plugin ? "控制台和插件都可以更新。" :
+                    inspection.Console ? "有新版控制台可用。" : "有新版练习插件可用。") + inspection.Notice
                 : inspection?.NeedsSetup == true ? inspection.Status
                 : news != null ? "GitHub 已发布新版本，当前游戏版本的安装包尚未同步。稍后会自动再检查。"
                 : CheckingNews ? "正在核对适配当前游戏版本的安装包。"
-                : "保持控制台打开，有新版本时会在这里提醒你。";
+                : inspection?.Status ?? "保持控制台打开，有新版本时会在这里提醒你。";
             // Installed notes are display-only. They must never create an offer, a badge or a reminder.
             var notesVersion = news?.Version ?? desktopVersion;
             var notes = news == null ? bundledNotes : news.Notes;
@@ -317,9 +354,9 @@ namespace Moniqi.Desktop
             NewsNotesTitle.Visibility = NewsNotes.Visibility = string.IsNullOrWhiteSpace(notes) ? Visibility.Collapsed : Visibility.Visible;
             var tag = news == null && !string.IsNullOrWhiteSpace(notes) ? "v" + desktopVersion : news?.Tag;
             NewsReleaseButton.Tag = tag;
-            NewsReleaseButton.Visibility = officialSource && GitHubReleaseNews.ReleasePage(tag) != null
+            NewsReleaseButton.Visibility = !bundled && officialSource && GitHubReleaseNews.ReleasePage(tag) != null
                 ? Visibility.Visible : Visibility.Collapsed;
-            NewsActivity.Text = (officialSource ? "GitHub 正式版" : "自定义更新源") +
+            NewsActivity.Text = (bundled ? "随包插件" : localCheck ? "本机版本核对" : officialSource ? "GitHub 正式版" : "自定义更新源") +
                 (CheckingNews ? "   ·   正在检查…" : checkedAt == default ? "" : "   ·   " + checkedAt.ToString("MM-dd HH:mm") + " 检查") +
                 "   ·   每 15 分钟自动检查";
             NewsRows.Children.Clear();

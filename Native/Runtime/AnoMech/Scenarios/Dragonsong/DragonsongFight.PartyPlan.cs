@@ -59,6 +59,10 @@ public sealed partial class DragonsongFight
     internal bool UsesGroupHealSlots(uint job, uint action) => SourceOwnsActions && Phase != "P1" &&
         (job == 24 && (action is 124 or 133 || action == 16534 && UsesNidhoggHealerPair) || job == 28 && action == 186);
 
+    // The final Shockwaves target Haurchefant alone. Succor does not shield him.
+    internal bool GroupBarrierPlanned(SimWorld world) =>
+        Phase != "P4.5" || ObservesRaidwide(world, 30f, actionId: DragonsongConstants.ActionId.PureOfHeart);
+
     private bool UltimateEndMedicaWindow(uint action, float now) => action == 124 && UltimateEndSupportPlanned &&
         now is >= 153f and < 158f;
 
@@ -278,9 +282,6 @@ public sealed partial class DragonsongFight
     // multi-hit window, where the first hit can consume the entire barrier.
     internal static decimal FinalRecoveryRatio(uint health, uint shield, uint maximum, bool danger) =>
         (danger || health <= .45m * maximum ? health : health + (decimal)shield) / maximum;
-    internal static bool FinalThinAir(decimal mana, decimal active, double gcd) =>
-        active == 0 && mana < 7500 && (gcd >= .75 || mana < 400 && gcd <= 0);
-
     private float? finalOutputDeadline;
     private float[]? finalRaidWindows;
     private CombatJobModelBridge? finalPaladin;
@@ -588,13 +589,17 @@ public sealed partial class DragonsongFight
     {
         if (MeteorStrategy is { } meteors) return meteors.TimeToDetonation(world);
         if (RoomMeteors is { } lane) return System.Math.Max(0, lane.Detonation - world.Events.Elapsed);
+        var target = DragonsongPartyCombat.Target(world, actor);
+        // The reference party killed its spear at 65.7 s on the log clock.
+        // A live spear remains attackable until its own Pierce resolves.
+        if (SourceOwnsActions && target != null && ActiveRescue?.PierceTimeRemaining(target.EntityId) is { } pierce) return pierce;
         // Both Thordan finales have a real release deadline. A reference kill ends its burn earlier.
         var twins = phase == "P6" && SourceOwnsActions && SourceOwnsP1Support ? Progression?.TwinEnrageRemaining() : null;
         if ((ThordanBurnRemaining(world) ?? NidhoggBurnRemaining(world) ?? twins) is { } finale)
-            return DragonsongPartyCombat.Target(world, actor) != null ? finale : 0f;
+            return target != null ? finale : 0f;
         float? remaining = SourceOwnsActions && HasFinalRaidPlan90 && actor is SimPartyNpc &&
             finalOutputDeadline is { } end && LogTime(world) is { } now && now < end ? end - now : null;
-        return OutputWindowRemaining(PartyPlanDowntimeIn(world), DragonsongPartyCombat.Target(world, actor) != null, remaining);
+        return OutputWindowRemaining(PartyPlanDowntimeIn(world), target != null, remaining);
     }
 
     internal static float OutputWindowRemaining(float reference, bool targetable, float? deadlineRemaining)

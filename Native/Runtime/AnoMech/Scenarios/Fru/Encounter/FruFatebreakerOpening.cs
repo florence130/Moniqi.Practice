@@ -73,9 +73,11 @@ internal sealed class FruFatebreakerOpening : IDisposable
 
     internal void Cyclonic(SimEnemy caster, bool image, bool pairs)
     {
+        var supports = !rng.NextBool();
+        FruTargets.ResolveSplit(FruTargets.For(world), image ? "fru.cyclone2" : "fru.cyclone1", ref pairs, ref supports);
         caster.Cast(image ? (pairs ? 40329u : 40330u) : (pairs ? 40144u : 40148u));
         float first = (image ? 7f : 6.5f) + .62f;
-        bool onDps = rng.NextBool();
+        bool onDps = !supports;
         world.Teaching.Explain(0, first + 6.2f, "气旋破 · 连续扇形", pairs ? "火属性双人分摊。" : "雷属性八人分散。", role =>
             FruPositioning.CyclonicInstruction(role, pairs, image, onDps));
         float firstSnapshot = world.Events.Elapsed + first;
@@ -154,9 +156,10 @@ internal sealed class FruFatebreakerOpening : IDisposable
 
     internal void UtopianSky(bool stacks)
     {
-        boss.Cast(stacks ? 40154u : 40155u);
         int safeAxis = rng.Next(4);
         bool onTanks = rng.NextBool();
+        FruTargets.ResolveSplit(FruTargets.For(world), "fru.sky", ref stacks, ref onTanks);
+        boss.Cast(stacks ? 40154u : 40155u);
         actors.At(4f, () =>
         {
             // Let 40154/40155's AnimationEnd (4577, m0683_hide_sp005_c0v.avfx 90KB cloud shroud) play uninterrupted

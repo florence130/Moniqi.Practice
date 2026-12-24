@@ -13,11 +13,18 @@ public sealed record PracticeJobProfile(uint JobId, int Level, CombatNumericProf
     public static bool TryGet(uint jobId,int level,out PracticeJobProfile? profile)
     {
         profile=null;
-        if(level!=90||CombatJobCatalog.Find(jobId)==null||!NpcCombatPresets.TryGet(jobId,out var preset)||preset==null||
-            preset.Profile.Level!=90||preset.MaxHealth==0)return false;
-        profile=new(jobId,90,preset.Profile,ImmutableDictionary<uint,int>.Empty.Add(68,(int)jobId).Add(72,90),
-            preset.SpellSpeed,preset.SkillSpeed,preset.Piety,preset.Vitality,preset.MaxHealth,10000,
-            "Explicit local practice benchmark from "+preset.EquipmentSource+"; not the original player's equipment, level or server state");
+        if (CombatJobCatalog.Find(jobId) == null) return false;
+        if (level == 90)
+        {
+            if (!NpcCombatPresets.TryGet(jobId, out var preset) || preset == null ||
+                preset.Profile.Level != 90 || preset.MaxHealth == 0) return false;
+            profile = new(jobId, 90, preset.Profile, ImmutableDictionary<uint, int>.Empty.Add(68, (int)jobId).Add(72, 90),
+                preset.SpellSpeed, preset.SkillSpeed, preset.Piety, preset.Vitality, preset.MaxHealth, 10000,
+                "Explicit local practice benchmark from " + preset.EquipmentSource + "; not the original player's equipment, level or server state");
+            return true;
+        }
+        if (level != 80) return false;
+        profile = CombatGear475.For(jobId, [jobId]).Practice;
         return true;
     }
     public static bool IsReviewed(PracticeJobProfile profile)
@@ -26,7 +33,7 @@ public sealed record PracticeJobProfile(uint JobId, int Level, CombatNumericProf
         return profile.Profile==expected.Profile&&profile.SpellSpeed==expected.SpellSpeed&&profile.SkillSpeed==expected.SkillSpeed&&
             profile.Piety==expected.Piety&&profile.Vitality==expected.Vitality&&profile.MaxHealth==expected.MaxHealth&&profile.MaxMana==expected.MaxMana&&
             profile.Source==expected.Source&&profile.Globals.Count==2&&profile.Globals.TryGetValue(68,out var job)&&job==profile.JobId&&
-            profile.Globals.TryGetValue(72,out var level)&&level==90;
+            profile.Globals.TryGetValue(72,out var level)&&level==profile.Level;
     }
     public string? ActivationRejection(bool frameworkThread,bool contained,bool ownedWorld,bool originalStateCaptured,
         uint nativeJob,int nativeLevel,bool nativeGaugeMatches)

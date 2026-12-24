@@ -42,4 +42,33 @@ $msg['kind']='raidboss'; $msg['id']=$id; $msg['version']=2; $msg['alerts']=$fals
 $packet['msg']=$msg
 $accept.Invoke($probe,@($packet))
 if (!$type.GetProperty('Complete',$flags).GetValue($probe)) { throw 'Split timeline and alert receipt handling failed' }
-Write-Output 'Raidboss directory, URI, rejection and split receipt checks passed'
+
+$status = $assembly.GetType('Moniqi.Desktop.ActOverlays',$true).GetMethod('RaidbossStatus',[Reflection.BindingFlags]'Static,NonPublic')
+$check = [Activator]::CreateInstance($type,$true)
+$type.GetField('WantRaidboss',$flags).SetValue($check,$true)
+if ($type.GetProperty('Complete',$flags).GetValue($check)) { throw 'Idle check accepted without a page' }
+$msg['id']=$type.GetField('Id',$flags).GetValue($check)
+$msg['alerts']=$true; $msg['timeline']=$false; $msg['lines']=0; $msg['waitingParty']=$true
+$accept.Invoke($check,@($packet))
+if (!$type.GetProperty('Complete',$flags).GetValue($check) -or !$type.GetField('WaitingParty',$flags).GetValue($check)) {
+    throw 'Idle page or pending party receipt lost'
+}
+$waiting = $status.Invoke($null,@($check,$true))
+$msg['waitingParty']=$false; $msg['lines']=5; $msg['casts']=3; $msg['parsed']=4
+$accept.Invoke($check,@($packet))
+if ($type.GetField('ParserReceipt',$flags).GetValue($check)) { throw 'More matched casts than dispatched accepted' }
+$legacy = $status.Invoke($null,@($check,$true))
+$msg['parsed']=0
+$accept.Invoke($check,@($packet))
+$unmatched = $status.Invoke($null,@($check,$true))
+$msg['parsed']=2
+$accept.Invoke($check,@($packet))
+$matched = $status.Invoke($null,@($check,$true))
+if ($matched -notmatch '2/3' -or $unmatched -match '2/3' -or (@($waiting,$legacy,$unmatched,$matched) | Sort-Object -Unique).Count -ne 4) {
+    throw 'Parser diagnostics do not distinguish pending, old, unmatched and matched pages'
+}
+$msg['muted']=$true; $msg['id']=$id
+$accept.Invoke($probe,@($packet))
+$muted = $status.Invoke($null,@($probe,$true))
+if (!$muted.StartsWith($matched) -or $muted.Length -le $matched.Length) { throw 'Muted page lost its parser or audio diagnostic' }
+Write-Output 'Raidboss directory, URI, split windows, idle probe, parser and audio checks passed'

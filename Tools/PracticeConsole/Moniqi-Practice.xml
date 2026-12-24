@@ -1,0 +1,13 @@
+<TriggernometryExport PluginVersion="2.4.1.2">
+  <ExportedFolder Id="ed4cdc2d-6bc6-47ff-933e-e10c35df5c48" Enabled="true" Name="塔塔露帮手 · 宝宝椅练习桥接">
+    <Triggers>
+      <Trigger Id="5c078345-ee17-49bd-aeb6-5210b32b2b86" Enabled="true" Name="龙诗 U6a / 伊甸 U7a · 语音和字幕" Source="Endpoint" PrevActions="Interrupt" RegularExpression="\AMoniqi\.Practice\.v1\|(?&lt;duty&gt;U6a|U7a|Test)\|(?&lt;speech&gt;[\p{L}\p{Nd} ，。！？、：；·（）°％→←↑↓↖↗↘↙.,!?%+\-/]{1,96})\|(?&lt;caption&gt;[\p{L}\p{Nd} ，。！？、：；·（）°％→←↑↓↖↗↘↙.,!?%+\-/]{1,96})\z">
+        <Actions>
+          <ActionPlaySpeech Async="True" AudioTarget="ACT" Message="${speech}" />
+          <ActionOverlayText Name="Moniqi.Practice.Caption.v1" Text="${caption}" Effect="Bold" Font="微软雅黑" FontSize="22" TextColor="fff" OutlineColor="000" X_0="${_screenwidth} / 6" Y_0="${_screenheight} / 5" W_0="${_screenwidth} * 2 / 3" H_0="${_screenheight} / 7" O_0="100" />
+          <ActionOverlayText ExecDelay="3500" Operation="Deactivate" Name="Moniqi.Practice.Caption.v1" />
+        </Actions>
+      </Trigger>
+    </Triggers>
+  </ExportedFolder>
+</TriggernometryExport>

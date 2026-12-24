@@ -8,6 +8,30 @@ namespace AnoMech.Tests;
 public sealed class FruDragoonAiPlanningTests
 {
     [Test]
+    public void LifeWindowCanCoverTheRegroupWithoutOpeningTheDiveDuringRays()
+    {
+        Assert.That(FruPartyCombat.HoldIceGeirskogul(EdenPhase.Ice, 38, 3555), Is.True);
+        Assert.That(FruPartyCombat.HoldIceGeirskogul(EdenPhase.Ice, 38, 85), Is.False);
+        Assert.That(FruPartyCombat.HoldIceGeirskogul(EdenPhase.Usurper, 38, 3555), Is.False);
+        Assert.That(FruPartyCombat.HoldIceGeirskogul(EdenPhase.Ice, FruIceSequence.RayAimAt, 3555), Is.False);
+        Assert.That(FruPartyCombat.HoldIceDive(EdenPhase.Ice, FruIceSequence.RayAimAt, "STARDIVER"), Is.True);
+        Assert.That(FruPartyCombat.HoldIceDive(EdenPhase.Ice, FruIceSequence.BaitsEndAt, "STARDIVER"), Is.False);
+    }
+
+    [Test]
+    public void OneMinuteBurstWaitsOnlyWhenTheNextHideAbsorbsTheDelay()
+    {
+        // After Diamond Dust the next charge returns during Light Rampant.
+        Assert.That(WaitForPartyBurst((0, 11), (59, 29)), Is.True);
+        Assert.That(WaitForPartyBurst((9, 11), (59, 29)), Is.False);
+        Assert.That(WaitForPartyBurst((0, 11), (59, 12)), Is.False);
+        Assert.That(WaitForPartyBurst((0, 11), (65, 29)), Is.False);
+        Assert.That(WaitForPartyBurst((0, 11), (28, 62)), Is.False);
+        Assert.That(WaitForPartyBurst((0, 11), null), Is.False);
+        Assert.That(WaitForPartyBurst((0, float.MaxValue), (59, 29)), Is.False);
+    }
+
+    [Test]
     public void PandoraRetriesAtRecoveryAndLeavesRoomForNativeLocks()
     {
         Assert.That(RecoveryCheck(true, 0), Is.GreaterThan(0).And.LessThan(.02));
@@ -77,13 +101,28 @@ public sealed class FruDragoonAiPlanningTests
     public void TowerBlastburnReservesLifeSurgeWithoutStoppingPiercingTalon()
     {
         // Pull 4025. Life Surge at 03.966, Blastburn at 05.014, next GCD at 05.831.
-        var approach = Window(EdenPhase.Fatebreaker, false, null, null, blastburnIn: 1.048);
+        var approach = Window(EdenPhase.Fatebreaker, false, null, null, knockbackIn: 1.048);
         Assert.That(approach.CanWeave(83, 1.865), Is.False);
         Assert.That(approach.CanWeave(83, .9), Is.True);
         Assert.That(approach.CanWeave(16478, 1.865), Is.True);
-        Assert.That(Window(EdenPhase.Fatebreaker, false, null, null, blastburnIn: 0).CanWeave(83, .8), Is.False);
+        Assert.That(Window(EdenPhase.Fatebreaker, false, null, null, knockbackIn: 0).CanWeave(83, .8), Is.False);
         Assert.That(ReachableWeaponskill(10, Weaponskill(3556, false, 0)), Is.EqualTo(90));
         Assert.That(Window(EdenPhase.Fatebreaker, false, null, null).CanWeave(83, 1.8), Is.True);
+    }
+
+    [Test]
+    public void DarkestDanceReservesLifeSurgeAcrossThePushWithoutBlockingOtherWeaves()
+    {
+        // The knockback is applied after the 46.8s cast, not when Oracle jumps to the tank.
+        var before = DanceKnockbackIn(134.44);
+        Assert.That(before, Is.EqualTo(1.04).Within(.001));
+        var approach = Window(EdenPhase.Oracle, false, null, null, knockbackIn: before);
+        Assert.That(approach.CanWeave(83, 1.86), Is.False);
+        Assert.That(approach.CanWeave(83, .9), Is.True);
+        Assert.That(approach.CanWeave(16478, 1.86), Is.True);
+        Assert.That(DanceKnockbackIn(135.52), Is.Zero);
+        Assert.That(DanceKnockbackIn(136), Is.Null);
+        Assert.That(Window(EdenPhase.Oracle, false, null, null, DanceKnockbackIn(136)).CanWeave(83, 1.86), Is.True);
     }
 
     [Test]
@@ -121,7 +160,7 @@ public sealed class FruDragoonAiPlanningTests
     {
         foreach (var phase in new[] { EdenPhase.Usurper, EdenPhase.Ice })
         foreach (var hold in new[] { true, false })
-            Assert.That(Window(phase, hold, null, null, blastburnIn: .1, killIn: .4, nastrondReady: true),
+            Assert.That(Window(phase, hold, null, null, knockbackIn: .1, killIn: .4, nastrondReady: true),
                 Is.EqualTo(Window(phase, hold, null, null)));
     }
 

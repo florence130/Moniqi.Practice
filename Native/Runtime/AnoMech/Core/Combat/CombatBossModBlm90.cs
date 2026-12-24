@@ -9,7 +9,13 @@ namespace AnoMech.Core.Combat;
 
 public sealed record CombatBossModWindow(float? Countdown = null, float MaxCastTime = float.MaxValue,
     float DowntimeIn = float.MaxValue, bool Dummy = false, string? Phase = null, float Now = 0f,
-    float RaidBuffsLeft = 0f, float RaidBuffsIn = float.MaxValue, float UntargetableDuration = 0f, float? PhaseElapsed = null);
+    float RaidBuffsLeft = 0f, float RaidBuffsIn = float.MaxValue, float UntargetableDuration = 0f, float? PhaseElapsed = null,
+    bool HasMovementPlan = false, float CastWindowAfterArrival = 0, bool TargetWillChange = false,
+    float SlideSeconds = CombatCastMovement.MaximumSlideSeconds, float? SecondTargetIn = null,
+    float? ProjectedKillMargin = null)
+{
+    internal bool CastFits(double seconds) => Math.Max(0, seconds - SlideSeconds) <= MaxCastTime;
+}
 
 public static class CombatBossModBlm90
 {

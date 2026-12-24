@@ -117,6 +117,15 @@ public class TopP5DeltaScenarioTests
             .FreezeAt(31f)
             .ShouldKill(ActionId.DeltaExplosion, RegenHealer);
 
+    // With this jitter the inner fist used to stop at X=7.96 inside the 8-yalm laser half-width.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void InnerFistClearsTheLaserBeforeFreezingInTheExplosion(bool eyeNorth)
+        => Delta(MeleeDpsB, o => o.EyeSpawn = eyeNorth ? NorthSouth.North : NorthSouth.South)
+            .Seed(1834590771)
+            .FreezeAt(31f)
+            .ShouldKill(ActionId.DeltaExplosion, MeleeDpsB);
+
     [Test]
     public void DiesNextToBeyondDefenseTarget()
         => Delta(RegenHealer)

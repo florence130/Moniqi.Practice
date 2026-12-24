@@ -232,6 +232,7 @@ public sealed partial class DragonsongP45RescueScenario : DragonsongPureOfHeartS
                     && snapshot.EntityId == entityId)
                 {
                     fight.RescueRecipient = snapshot;
+                    fight.ActiveRescue = this;
                     bindRescueRecipient = null;
                     return;
                 }
@@ -249,6 +250,7 @@ public sealed partial class DragonsongP45RescueScenario : DragonsongPureOfHeartS
         bindRescueRecipient = null;
         if (DragonsongFight.Of(worldParam) is { } fight && ReferenceEquals(fight.RescueRecipient?.Actor, haurchefant))
         {
+            if (ReferenceEquals(fight.ActiveRescue, this)) fight.ActiveRescue = null;
             fight.RescueRecipient = null;
             fight.RescueRecovery = null;
         }

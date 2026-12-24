@@ -16,6 +16,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
 {
     public string Name => "Apocalypse";
     public IPhase Phase => FruZone.P3;
+    IReadOnlyList<EnemySpawnConfig> IScenario.OpeningEnemies(SimWorld world) => [FruMechanicBosses.Oracle];
 
     public IReadOnlyList<IScenarioAi> AiStrats => [new FruP3ApocalypseAi()];
 
@@ -25,6 +26,8 @@ public sealed class FruP3ApocalypseScenario : IScenario
 
     // Darkest Dance lands this short of its target.
     private const float DanceLandingShort = 6.3f;
+    private const float DanceKnockbackCastAt = 46.8f;
+    internal static float DanceKnockbackAt => DanceKnockbackCastAt + Actions.DarkestDanceKnockback.Timing.DamageDelay;
 
     private SimWorld world = null!;
     private FruP3ApocalypseState state = null!;
@@ -53,7 +56,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
     {
         world = worldParam;
         water = new(world.Party);
-        state = new FruP3ApocalypseState(world.Rng, settingsWindow.Overrides);
+        state = new FruP3ApocalypseState(world.Rng, settingsWindow.Overrides, FruTargets.For(world));
         if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<FruP3ApocalypseState>)AiStrats[idx]).Run(state, world);
 
@@ -108,7 +111,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
         });
         world.Events.Add(45.5f, RemoveLights);
         world.Events.Add(WaterMarkerAt(3), () => MarkWaterHolders(LockonId.WaterCountdown, 3));
-        world.Events.Add(46.8f, () => oracle?.Cast(Actions.DarkestDanceKnockback));
+        world.Events.Add(DanceKnockbackCastAt, () => oracle?.Cast(Actions.DarkestDanceKnockback));
         world.Events.Add(WaterAt(3), () => DarkWater(3));
         world.Events.Add(51.1f, () => oracle?.VoiceLine(VoiceLineId.ShockwavePulsar));
         world.Events.Add(51.2f, () => oracle?.Cast(Actions.ShockwavePulsar));
@@ -124,15 +127,7 @@ public sealed class FruP3ApocalypseScenario : IScenario
 
     private void SpawnActors(SimEnemy? existingBoss)
     {
-        oracle = existingBoss ?? world.SpawnEnemy(new EnemySpawnConfig(
-            BNpcBaseId: BNpcBaseId.OracleP3,
-            NameId: BNpcNameId.Oracle,
-            Level: Level,
-            Targetable: true,
-            EnemyList: EnemyListMode.Always,
-            Placement: new Placement(Vector3.Zero, MathF.PI),
-            LayoutId: LayoutId.OracleP3,
-            Appearance: Appearance.Oracle));
+        oracle = existingBoss ?? world.SpawnEnemy(FruMechanicBosses.Oracle);
         for (var i = 0; i < waterHelpers.Length; i++) waterHelpers[i] = SpawnHelper();
         for (var i = 0; i < eruptionHelpers.Length; i++) eruptionHelpers[i] = SpawnHelper();
         for (var i = 0; i < apocalypseHelpers.Length; i++) apocalypseHelpers[i] = SpawnHelper();

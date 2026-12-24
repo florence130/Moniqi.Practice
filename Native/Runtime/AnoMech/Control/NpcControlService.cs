@@ -21,12 +21,19 @@ public sealed partial class NpcControlService
     private readonly RuntimeGame game;
     private readonly Func<bool> onFramework;
     private int requestedRole = -1;
+    private uint requestedAsJob;
     private bool IsDragonsong90 => game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance &&
         PracticeJobOverride.Current is { Active: true, EffectiveLevel: 90 };
-    internal bool FixedDpsPractice => IsDragonsong90 && LocalPartyProvider.IsPracticeDps(Natives.BattleCharas.LocalPlayer.ClassJob);
-    public int PlayerRoleOverride => requestedRole is >= 0 and < (int)PartyRole.MeleeDpsA && FixedDpsPractice ? -1 : requestedRole;
+    internal bool FixedDpsPractice => (IsDragonsong90 || UsesFixedParty) && LocalPartyProvider.IsPracticeDps(Natives.BattleCharas.LocalPlayer.ClassJob);
+    public int PlayerRoleOverride => UsesFixedParty
+        ? FixedParty.SeatFor(Natives.BattleCharas.LocalPlayer.ClassJob, requestedRole, requestedAsJob)
+        : requestedRole is >= 0 and < (int)PartyRole.MeleeDpsA && FixedDpsPractice ? -1 : requestedRole;
     private PartyRole? SelectedSeat => PlayerRoleOverride < 0 ? null : (PartyRole)PlayerRoleOverride;
-    public IPartyProvider CreateLocalParty(bool selectedDsr90 = false) => ConfigureRun(Wrap(LocalRoster(selectedDsr90)), eden: false, previewDsr: selectedDsr90);
+    public IPartyProvider CreateLocalParty(bool selectedDsr90 = false) => ConfigureRun(LocalPartySource(selectedDsr90), eden: false, previewDsr: selectedDsr90);
+
+    private IPartyProvider LocalPartySource(bool selectedDsr90) => UsesFixedParty
+        ? new FixedParty(requestedRole, requestedAsJob)
+        : Wrap(LocalRoster(selectedDsr90));
 
     private LocalPartyProvider LocalRoster(bool selectedDsr90 = false) => new()
         { RoleOverride = SelectedSeat,
@@ -43,6 +50,7 @@ public sealed partial class NpcControlService
         if (role >= 0 && !((PartyRole)role).IsDps() && FixedDpsPractice)
             throw new InvalidOperationException("DPS practice seats are D1 through D4.");
         requestedRole = role;
+        requestedAsJob = UsesFixedParty ? Natives.BattleCharas.LocalPlayer.ClassJob : 0u;
     }
 
     private NpcControlService(RuntimeGame game) : this(game, () => Plugin.Framework.IsInFrameworkUpdateThread) { }
@@ -53,7 +61,7 @@ public sealed partial class NpcControlService
 
     public NpcPresetInfo[] Describe()
     {
-        var fixedParty = FixedDpsPractice ? CreateLocalParty().Roster(Natives.BattleCharas.LocalPlayer.ClassJob) : null;
+        var fixedParty = FixedDpsPractice || UsesFixedParty ? CreateLocalParty().Roster(Natives.BattleCharas.LocalPlayer.ClassJob) : null;
         return Presets.Select((preset, index) => new NpcPresetInfo
         {
             id = PresetIds[index], name = preset.Name, classJob = preset.ClassJob, roleFamily = AllJobPartyPresets.All[index].Family,
@@ -95,6 +103,7 @@ public sealed partial class NpcControlService
         var playerSeat = game.World.Party.Player?.Role;
         var nextPlayerSeat = PlayerRoleOverride < 0 ? PartyPresets.SkipRoleForJob(Natives.BattleCharas.LocalPlayer.ClassJob) : (PartyRole)PlayerRoleOverride;
         if (seat == playerSeat || seat == nextPlayerSeat) throw new InvalidOperationException("The current or next local player's seat cannot be replaced by a bot preset.");
+        if (UsesFixedParty) return ConfigureFixedPreset(role, Presets[index].ClassJob);
         if (members.Length == 0)
         {
             selected[seat] = index;

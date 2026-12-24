@@ -80,6 +80,19 @@ public class CombatAutomaticInputTests
     }
 
     [Test]
+    public void FirstFreeFrameAfterAnInputLockWakesTheDecisionOnce()
+    {
+        var input = new CombatAutomaticInput();
+        var attempts = 0;
+        (bool Accepted, ushort Before, ushort After)? Try() { attempts++; return null; }
+        input.Tick(1, true, Try);
+        input.Tick(1.02f, false, Try);
+        input.Tick(1.03f, true, Try);
+        input.Tick(1.04f, true, Try);
+        Assert.That(attempts, Is.EqualTo(2));
+    }
+
+    [Test]
     public void Pending_manual_input_or_pause_prevents_submission_and_decisions_are_bounded()
     {
         var input = new CombatAutomaticInput(); var submissions = 0;

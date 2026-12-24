@@ -71,7 +71,7 @@ public sealed partial class FruPartyCombatTests
         var hits = new List<CombatResolutionResult>();
         driver.ObserveSettlement = hits.Add;
         ManualJobSequence.Check(job, driver.Model(player)!, fake, player, arena.Boss, hits, Advance,
-            driver.AcceptPlayer, driver.ReleasePlayer);
+            action => driver.AcceptPlayer(action), driver.ReleasePlayer);
     }
 }
 

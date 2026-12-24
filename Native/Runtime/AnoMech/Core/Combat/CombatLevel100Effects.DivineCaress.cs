@@ -10,7 +10,7 @@ internal sealed partial class CombatLevel100Effects
     // First observed Divine Aura ticks per recipient in 6MaK1w4hXbt3cZvQ/6, modulo three seconds.
     private static readonly float[] DivineAuraOffsets = [.421f, .348f, .438f, .527f, 1.122f, .482f, .989f, .438f];
 
-    private bool ApplyDivineCaress(SimCharacter source, CombatJobModelBridge model, float radius)
+    private bool ApplyDivineCaress(SimCharacter source, CombatJobModelBridge model, float radius, CombatAiBonus bonus)
     {
         if (source.Proxy?.ClassJob != 24 || !CombatGear100.TryStats(24, out var stats)) return false;
         var profile = CombatGear100.Numeric(stats);
@@ -41,11 +41,13 @@ internal sealed partial class CombatLevel100Effects
                         attributes, Periodic: new(200, "sps"));
                     var heal = CombatPeriodicSettlement.Healing(CombatPeriodicSettlement.Level100, CombatHealingSettlement.Level100,
                         profile, input, CombatHealingRolls.Draw(rng.NextDouble), medicine);
+                    heal = bonus.Apply(heal, healing: true);
                     var before = member.Health;
                     var restored = member.ApplyHealing(heal.Amount);
                     observeSettlement(new(Guid.NewGuid(), "applied", "Divine Aura tick", heal.Amount, restored,
                         before, member.Health, FormulaRevision: CombatPeriodicSettlement.HealingRevision,
-                        ActionId: 37011, SourceEntityId: source.EntityId, TargetEntityId: member.EntityId));
+                        ActionId: 37011, SourceEntityId: source.EntityId, TargetEntityId: member.EntityId,
+                        CalculationSteps: bonus.HealingPercent > 0 ? heal.Steps : null));
                 });
             }
         });

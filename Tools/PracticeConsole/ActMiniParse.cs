@@ -22,6 +22,7 @@ namespace Moniqi.Desktop
             internal volatile byte[] Latest;
             internal volatile bool InCombat;
         }
+        internal string Installation { get; set; }
         private Feed current;
         private DateTime retry;
         private string failedKey;
@@ -30,7 +31,7 @@ namespace Moniqi.Desktop
         internal int Publish(object meter, string preset = null, bool inCombat = true)
         {
             if (meter == null || preset == null || preset == "bars" || preset == "compact" ||
-                Array.IndexOf(PracticeOverlayFiles.MeterPresets, preset) < 0) preset = null;
+                Array.IndexOf(ActSkins.MeterPresets, preset) < 0) preset = null;
             if (current != null && current.Key != preset)
             {
                 current.Latest = null;
@@ -39,19 +40,19 @@ namespace Moniqi.Desktop
             }
             if (preset == null || (preset == failedKey && DateTime.UtcNow < retry)) return 0;
             object payload = meter;
-            if (PracticeOverlayFiles.StringIsActive(preset) && meter is IDictionary<string, object> dict)
+            if (ActSkins.StringIsActive(preset) && meter is IDictionary<string, object> dict)
             {
                 var adapted = new Dictionary<string, object>(dict) { ["isActive"] = inCombat ? "true" : "false" };
                 payload = adapted;
             }
-            object packet = PracticeOverlayFiles.Modern(preset) ? payload : new { type = "broadcast", msgtype = "CombatData", msg = payload };
+            object packet = ActSkins.Modern(preset) ? payload : new { type = "broadcast", msgtype = "CombatData", msg = payload };
             var bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(packet));
             if (current != null) { current.InCombat = inCombat; current.Latest = bytes; return current.Port; }
             var feed = new Feed { Key = preset, Latest = bytes, InCombat = inCombat };
             try
             {
                 if (LocalMeterFiles.IsLocal(preset))
-                    feed.Files = LocalMeterFiles.Find(preset) ?? throw new InvalidOperationException("Overlay files unavailable");
+                    feed.Files = LocalMeterFiles.Find(preset, Installation) ?? throw new InvalidOperationException("Overlay files unavailable");
                 var probe = new TcpListener(IPAddress.Loopback, 0);
                 try { probe.Start(); feed.Port = ((IPEndPoint)probe.LocalEndpoint).Port; }
                 finally { probe.Stop(); }
@@ -69,7 +70,7 @@ namespace Moniqi.Desktop
 
         private static async Task Listen(Feed feed)
         {
-            var modern = PracticeOverlayFiles.Modern(feed.Key);
+            var modern = ActSkins.Modern(feed.Key);
             var origin = feed.Files != null ? $"http://127.0.0.1:{feed.Port}" : feed.Key == "kagerou" ? "https://hibiyasleep.github.io" : "https://overlays.ffcafe.cn";
             try
             {

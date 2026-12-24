@@ -1,4 +1,5 @@
 import { dsrShakeRule,dsrShakeShieldRegistration } from "./dsr-war-shake";
+import { divineVeil90Profile,divineVeilRegistration } from "./healing-payloads";
 import { getAllSkills, getAutoReplacedSkillName } from "../../../Sources/Combat/External/xivintheshell/src/Game/Skills";
 import traits from "../../../Sources/Combat/cn-sge-traits-20261026.json";
 import rules from "../../../Sources/Combat/Rules/cn-2026.10.06/healer-barriers-v2.json";
@@ -13,8 +14,12 @@ if(percentRules.Profile!=="cn-2026.10.06-percent-barriers-v2"||percentRules.Game
     throw Error("Missing versioned native percent barrier contract");
 function storage(session:any){session.nativeShields??=new Map();session.shieldBreaks??=new Map();}
 function validId(value:any){return typeof value==="string"&&value.length>0&&value.length<=128;}
-function resource(status:number,session?:any){return status===1457&&dsrShakeRule(session,"SHAKE_IT_OFF")?"SHAKE_IT_OFF": status===2607?"EUKRASIAN_DIAGNOSIS":status===2609?"EUKRASIAN_PROGNOSIS":(rules.Rules.find(rule=>rule.Status===status) as any)?.Resource??percentRules.Rules.find(rule=>rule.Status===status)?.Resource??comboRules.Rules.find(rule=>rule.Status===status)?.Resource??null;}
-function owner(session:any,status:number){if(status===1457&&dsrShakeRule(session,"SHAKE_IT_OFF"))return true;if(comboRules.Rules.some(rule=>rule.JobKey===session.game.job&&rule.Status===status))return true;return rules.Rules.some(rule=>rule.Job===40&&rule.Status===status)?session.game.job==="SGE":
+function resource(status:number,session?:any){
+    if(status===1362&&session?.divineVeil90Profile===divineVeil90Profile)return "DIVINE_VEIL";
+    return status===1457&&dsrShakeRule(session,"SHAKE_IT_OFF")?"SHAKE_IT_OFF": status===2607?"EUKRASIAN_DIAGNOSIS":status===2609?"EUKRASIAN_PROGNOSIS":(rules.Rules.find(rule=>rule.Status===status) as any)?.Resource??percentRules.Rules.find(rule=>rule.Status===status)?.Resource??comboRules.Rules.find(rule=>rule.Status===status)?.Resource??null;}
+function owner(session:any,status:number){
+    if(status===1362&&session.divineVeil90Profile===divineVeil90Profile)return true;
+    if(status===1457&&dsrShakeRule(session,"SHAKE_IT_OFF"))return true;if(comboRules.Rules.some(rule=>rule.JobKey===session.game.job&&rule.Status===status))return true;return rules.Rules.some(rule=>rule.Job===40&&rule.Status===status)?session.game.job==="SGE":
     percentRules.Rules.some(rule=>rule.Status===status&&rule.JobKey===session.game.job);}
 function projectRemaining(session:any,key:string){
     const game=session.game;
@@ -40,7 +45,7 @@ export function registerConfirmedShield(session:any,request:any){
         session.game.config.level>=rule.MinimumLevel&&(rule.PartyTarget||request.self));
     const combo=comboRules.Rules.some(rule=>rule.JobKey===session.game.job&&rule.Status===request.statusId&&rule.Action===action&&request.self&&
         session.game.config.level>=rule.MinimumLevel&&session.comboHealingInputs?.has(request.origin)&&request.duration===rule.Duration);
-    if(!input?.accepted||!(healer||percent||combo||dsrShakeShieldRegistration(session,request,action)))
+    if(!input?.accepted||!(healer||percent||combo||dsrShakeShieldRegistration(session,request,action)||divineVeilRegistration(session,request,action)))
         throw Error("Native shield registration requires a matching accepted source barrier input");
     const fingerprint=JSON.stringify([request.origin,request.target,request.statusId,request.self,request.amount,request.duration]);
     const previous=session.nativeShields.get(request.instance);

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
@@ -15,6 +16,43 @@ namespace AnoMech.Tests;
 public sealed class FruNinjaBurstTests
 {
     private const PartyRole Ninja = PartyRole.MeleeDpsA;
+
+    [Test]
+    public void OnlyTheLateComboStarterYieldsToTheLastRaiton()
+    {
+        Assert.That(Plans.CrowdsFinalRaiton(87483, 88.02), Is.False);
+        Assert.That(Plans.CrowdsFinalRaiton(87483, 89.41), Is.True);
+        Assert.That(Plans.CrowdsFinalRaiton(85341, 89.41), Is.False);
+        Assert.That(Plans.CrowdsFinalRaiton(87483, 150), Is.False);
+    }
+
+    [Test]
+    public void JointSpenderWaitsForItsLateWeaponskillAndUsesTheFollowingWeave()
+    {
+        var spender = Plans.Joint.Single(r => r.Seat == Ninja && r.TimeMs == 77177 && r.Action == 7402);
+        var combo = Plans.Joint.Single(r => r.Seat == Ninja && r.TimeMs == 76376 && r.Action == 2242);
+        Assert.That(Plans.CrowdsJointWeaponskill(spender, [combo, spender], .04), Is.True);
+        Assert.That(Plans.CrowdsJointWeaponskill(spender, [combo, spender], 1.2), Is.False);
+        Assert.That(Plans.CrowdsJointWeaponskill(spender, [spender], 0), Is.False);
+        Assert.That(Plans.CrowdsJointWeaponskill(spender, [combo with { Seat = PartyRole.MeleeDpsB }], 0), Is.False);
+        Assert.That(Plans.CrowdsJointWeaponskill(spender, [combo with { TimeMs = 78000 }], 0), Is.False);
+    }
+
+    [Test]
+    public void CarriedRaitonKeepsRaijuAfterTheMudrasAndLeavesSupportInPlace()
+    {
+        (uint Action, int TimeMs)[] inputs =
+        [
+            (2264, 21304), (18805, 26699), (18807, 27191), (16492, 27724), (7549, 28437),
+            (2259, 29330), (18806, 29821), (2267, 30310), (25778, 31829), (7546, 32852),
+            (2255, 33965), (25778, 73000)
+        ];
+        var shifted = CombatRaidBurstPlanner.CarryLevel100Recasts(30, inputs, action => action == 2264 ? (24.207, 60) : null);
+        Assert.That(shifted, Is.EqualTo(new[] { 24207, 29602, 30094, 30627, 28437,
+            32127, 32618, 33107, 34607, 32852, 33965, 73000 }));
+        Assert.That(CombatRaidBurstPlanner.CarryLevel100Recasts(30, inputs, _ => null),
+            Is.EqualTo(inputs.Select(input => input.TimeMs)));
+    }
 
     [Test]
     public void MachinistPartyUsesOneDexterityDoseBeforeNinjaSigns()
@@ -56,12 +94,13 @@ public sealed class FruNinjaBurstTests
         Assert.That(Plans.ReserveForBunshin(EdenPhase.Both, 77177), Is.False);
         Assert.That(Plans.ReserveForBunshin(EdenPhase.Both, 155000), Is.True);
         Assert.That(Plans.ReserveForBunshin(EdenPhase.Pandora, 155000), Is.False);
-        int latest = uses[0].TimeMs + Plans.OracleRetry(16493, 2500);
+        int latest = uses[0].TimeMs + Plans.BunshinRetry(16493, 2500);
         Assert.That(latest, Is.GreaterThan(uses[0].TimeMs + 2500));
-        Assert.That(latest + 90000, Is.LessThanOrEqualTo(uses[1].TimeMs + Plans.OracleRetry(16493, 2500)));
+        Assert.That(latest + 90000, Is.LessThanOrEqualTo(uses[1].TimeMs + Plans.BunshinRetry(16493, 2500)));
         var phantom = Plans.Oracle.First(r => r.Seat == Ninja && r.Action == 25774);
-        Assert.That(latest + 2100, Is.LessThan(phantom.TimeMs + Plans.OracleRetry(25774, 2500)));
-        Assert.That(Plans.OracleRetry(7549, 2500), Is.EqualTo(2500));
+        Assert.That(latest + 2100, Is.LessThan(phantom.TimeMs + Plans.BunshinRetry(25774, 2500)));
+        Assert.That(Plans.BunshinRetry(25774, 14000), Is.EqualTo(14000));
+        Assert.That(Plans.BunshinRetry(7549, 2500), Is.EqualTo(2500));
     }
 
     [Test]

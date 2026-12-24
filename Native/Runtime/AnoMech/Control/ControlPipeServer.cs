@@ -79,6 +79,14 @@ public sealed class ControlPipeServer : IDisposable
     private static async Task Write(Stream stream, ControlResponse response, CancellationToken cancellation)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(response, ControlJson.Options);
+        // Prefer smaller acknowledged pages to truncating the user's report. The next poll
+        // resumes at the first event the ACT plugin has not confirmed.
+        while (bytes.Length > ControlContract.MaxFrameBytes && response.snapshot?.actHits is { } page)
+        {
+            if (page.hits.Length <= 1) response.snapshot.actHits = null;
+            else page.hits = page.hits[..(page.hits.Length / 2)];
+            bytes = JsonSerializer.SerializeToUtf8Bytes(response, ControlJson.Options);
+        }
         // Trim only this response copy. Account for UTF-8 escaping and concurrent ACT payloads.
         while (bytes.Length > ControlContract.MaxFrameBytes && response.snapshot?.lastRun is { logs.Length: > 0 } report)
         {

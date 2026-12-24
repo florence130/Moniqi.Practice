@@ -212,6 +212,15 @@ internal sealed unsafe partial class BattleCharaProxy : IBattleCharaProxy, IComb
         }
     }
 
+    public uint? ModelSkeletonId
+    {
+        get
+        {
+            var obj = Ptr;
+            return obj == null ? null : (uint)obj->ModelContainer.ModelSkeletonId;
+        }
+    }
+
     // ── Casting ──────────────────────────────────────────────────────────────
 
     public bool IsCasting

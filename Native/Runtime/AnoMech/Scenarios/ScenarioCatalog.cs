@@ -21,11 +21,14 @@ using AnoMech.Scenarios.Fru.P4CrystallizeTime;
 using AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 using AnoMech.Scenarios.Fru.P5FulgentBlade;
 using AnoMech.Scenarios.Fru.P5ParadiseRegained;
+using AnoMech.Scenarios.Top;
 using AnoMech.Scenarios.Top.P2PartySynergy;
 using AnoMech.Scenarios.Top.P5Delta;
 using AnoMech.Scenarios.Top.P5Omega;
 using AnoMech.Scenarios.Top.P5Sigma;
 using AnoMech.Scenarios.Top.P6WaveCannon2;
+using AnoMech.Scenarios.Tea;
+using AnoMech.Scenarios.Tea.P3AlexanderPrime;
 using AnoMech.Scenarios.Ucob.P5Exaflares;
 using AnoMech.Scenarios.Umad;
 using AnoMech.Scenarios.Umad.P1TeleTrouncing;
@@ -126,5 +129,22 @@ public sealed class ScenarioCatalog
         new DragonsongP6WrothFlamesScenario(),
         new DragonsongP6TouchdownScenario(),
         new DragonsongP7Scenario(),
+        // Append local exercises to keep existing catalog indices stable for peers.
+        new TopRun(),
+        new TopP1StackChasesFire(),
+        new TopP1FireChasesStack(),
+        new TopPantokratorStackChasesFire(),
+        new TopPantokratorFireChasesStack(),
+        new TopTwinsOpening(),
+        new TopIntermissionOpening(),
+        new TopHelloWorldOpening(),
+        new TopMonitorOpening(),
+        new TopP4Opening(),
+        new TopP5Opening(),
+        new TopP6Opening(),
+        new TeaP1OpeningScenario(),
+        new TeaP2OpeningScenario(),
+        new TeaP3AlexanderPrimeScenario(),
+        new TeaP4OpeningScenario(),
     ]);
 }

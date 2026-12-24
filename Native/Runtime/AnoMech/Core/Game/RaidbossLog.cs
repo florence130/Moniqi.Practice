@@ -25,7 +25,7 @@ internal sealed class RaidbossLog(SimWorld world)
     internal bool HasRoomEvents => RoomMode == SessionMode.Host && serial > sent;
     internal void Request() => Volatile.Write(ref requestedUntil, Environment.TickCount64 + 4000);
     internal void Clear() { lines.Clear(); epoch++; serial = chars = sent = 0; RoomMode = SessionMode.Local; }
-    internal RaidbossEvents? Read(string run, uint zone) => Subscribed && (RoomMode != SessionMode.Peer || serial > 0) ? new() { run = run + "/" + epoch, zone = zone, last = serial, lines = lines.ToArray() } : null;
+    internal RaidbossEvents? Read(string run, uint zone) => Subscribed && (RoomMode != SessionMode.Peer || serial > 0) ? new() { run = run + "/" + epoch, zone = zone, last = serial, scene = 1, lines = lines.ToArray() } : null;
 
     private static string Id(SimCharacter? actor) => (actor?.EntityId ?? 0xE0000000u).ToString("X8");
     private string Name(SimCharacter? actor) => actor switch
@@ -54,12 +54,18 @@ internal sealed class RaidbossLog(SimWorld world)
         if (string.IsNullOrEmpty(line) || line.Length > 2048 || line.Contains('\r') || line.Contains('\n')) return null;
         var fields = line.Split('|');
         if (fields.Length < 4 || fields[^1] != "") return null;
+        // Practice-only scene records carry numeric fields, never log text or names.
+        if (fields[0].StartsWith('M') && fields.Skip(2).SkipLast(1).Any(f =>
+            f.Length is 0 or > 20 || f.Any(c => !char.IsAsciiHexDigit(c) && c != '-' && c != '.'))) return null;
         (int first, int second, bool named, int length) = fields[0] switch
         {
             "20" => (2, 6, true, 14), "21" or "22" => (2, 6, true, 48),
             "25" => (2, 4, true, 7), "34" => (2, 4, true, 8), "35" => (2, 4, true, 10),
             "26" or "30" => (5, 7, true, 13), "27" => (2, 0, true, 9),
             "263" => (2, 0, false, 9), "271" => (2, 0, false, 10), "273" => (2, 0, false, 9),
+            "M0" => (0, 0, false, 5), "M1" or "M2" or "M3" => (2, 0, false, 9),
+            "M4" => (2, 3, false, 5), "M5" or "M6" => (2, 0, false, 6),
+            "M7" => (0, 0, false, 5),
             _ => (0, 0, false, 0)
         };
         if (fields.Length != length) return null;
@@ -71,7 +77,7 @@ internal sealed class RaidbossLog(SimWorld world)
             fields[index] = mapped.ToString("X8");
             return true;
         }
-        if (!Remap(first) || (second != 0 && !Remap(second))) return null;
+        if ((first != 0 && !Remap(first)) || (second != 0 && !Remap(second))) return null;
         fields[1] = sending ? "" : DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:ss.fffzzz", CultureInfo.InvariantCulture);
         return string.Join('|', fields);
     }
@@ -130,6 +136,25 @@ internal sealed class RaidbossLog(SimWorld world)
         Add("271", Id(actor), F(actor.Rotation), "", "", F(p.X), F(p.Z), F(p.Y));
         Add("273", Id(actor), "003F", state.ToString("X"), "0", "0", "0");
     }
+
+    // Additional practice data stays in the same ordered, bounded stream as casts.
+    // The desktop strips the M records before broadcasting to raidboss.
+    internal void MapEffect(uint flags, byte index) => Add("M0", flags.ToString("X8"), index.ToString("X2"));
+    internal void SceneActor(SimEnemy actor, bool spawn)
+    {
+        if (actor.BNpcBaseId == 0x233C || actor.EntityId is 0 or 0xE0000000) return;
+        var p = world.Coordinates.ToGlobal(actor.Position);
+        Add(spawn ? "M1" : "M3", Id(actor), actor.BNpcBaseId.ToString("X"), F(p.X), F(p.Z), F(p.Y), F(actor.Rotation));
+    }
+    internal void SceneObject(SimEventObject actor)
+    {
+        var p = world.Coordinates.ToGlobal(actor.Position);
+        Add("M2", actor.EntityId.ToString("X8"), actor.EObjRowId.ToString("X"), F(p.X), F(p.Z), F(p.Y), F(actor.Rotation));
+    }
+    internal void Target(SimEnemy actor, SimCharacter? target) => Add("M4", Id(actor), Id(target));
+    internal void Timeline(SimEnemy actor, ushort id) => Add("M5", Id(actor), actor.BNpcBaseId.ToString("X"), id.ToString("X4"));
+    internal void Yell(SimEnemy actor, uint id) => Add("M6", Id(actor), actor.SpawnConfig.NameId.ToString("X4"), id.ToString("X4"));
+    internal void Talk(uint name, uint text) => Add("M7", name.ToString("X4"), text.ToString("X4"));
     internal void Status(SimCharacter who, SimStatus status, bool gained, SimCharacter? source)
     {
         var sourceId = (status.ShownSource ?? status.SourceObject).ObjectId;

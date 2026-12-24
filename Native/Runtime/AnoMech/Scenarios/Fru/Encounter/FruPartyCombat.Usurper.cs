@@ -12,6 +12,8 @@ internal sealed partial class FruPartyCombat
 {
     private SimEnemy? usurperOriginal;
 
+    private bool ReserveMedicineForIce => phase == EdenPhase.Usurper && FreshUsurperPractice;
+
     internal static SimCharacter? HammerPatient(SimParty party, uint action, int plannedMs)
     {
         if ((action, plannedMs) is not ((137, 134536) or (37015, 138419))) return null;
@@ -93,8 +95,11 @@ internal sealed partial class FruPartyCombat
                 !actor.IsAlive() || actor.ActionsLocked || actor.Casting.IsBusy || world.Party.IsUsingLimitBreak(actor) ||
                 actor is SimPartyNpc npc && casting.ContainsKey(npc) || actor.Proxy is not { Level: 100 } proxy ||
                 due.Any(i => i.Seat == seat) || Model(actor) is not { Faulted: false } model) continue;
+            // The hit that crosses 20% can arrive just after Enshroud starts.
+            // Its earned weaves can still fit while the weaponskill clock is running.
+            bool reaping = proxy.ClassJob == 39 && model.Resource("ENSHROUDED") > 0;
             if (proxy.ClassJob is not (27 or 33 or 40) && (original == null ||
-                CombatJobActionPolicy.GcdRemaining(model) > now - lastModelUpdate.GetValueOrDefault(model, lastUpdate))) continue;
+                !reaping && CombatJobActionPolicy.GcdRemaining(model) > now - lastModelUpdate.GetValueOrDefault(model, lastUpdate))) continue;
             AdvanceModel(actor, model, now);
             if (model.Faulted || !model.SourceCanAct) continue;
             bool CannotCast(CombatJobModelAction action) => action.CastSeconds > 0 && !CanCastWhileSteering(actor) &&
@@ -122,6 +127,16 @@ internal sealed partial class FruPartyCombat
                 if (choice == null && !actor.HasStatus(2702) && ((ulong)actor.Health + actor.ConfirmedShieldHp < (ulong)actor.MaxHealth * 85 / 100 ||
                     now - entered is >= 47f and <= 57f))
                     choice = model.Actions(25799).FirstOrDefault(a => a.ActionId == 25799 && a.Ready);
+            }
+            else if (reaping && enemy != null && CombatReaperActionPolicy.ActiveShroudAction(model) is > 0 and var earned)
+            {
+                // Finish only the cycle already paid for. The normal assignment
+                // check below still reserves the weave for Feint.
+                choice = model.Actions(earned).FirstOrDefault(a => a.ActionId == earned && a.Ready);
+                if (choice == null || Metadata(actor, earned) is not { CanTargetHostile: true } row ||
+                    !CombatAttackTarget.InRange(actor, enemy, row.EffectiveRange) ||
+                    !encounter.CanApplyPartyDamage(world, actor, enemy, earned, world.DamageContext)) continue;
+                target = enemy;
             }
             if (choice == null)
             {

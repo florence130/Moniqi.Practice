@@ -14,8 +14,13 @@ namespace Moniqi.Desktop
 
         private static void RequireOrdinaryPath(string path)
         {
-            if ((Directory.Exists(path) || File.Exists(path)) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("旧插件或设置目录是链接，请检查练习配置后再更新。");
+            try
+            {
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("练习目录或文件是链接，已停止操作。请检查存储位置和目录权限。");
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
         }
 
         private IEnumerable<string> OlderSoilPlugins()

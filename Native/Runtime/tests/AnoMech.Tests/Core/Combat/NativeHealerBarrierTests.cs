@@ -252,20 +252,52 @@ public sealed class NativeHealerBarrierTests
     }
 
     [Test]
-    public void SelectedShakeAfterSeraphicVeilSettlesRepeatedSharedHits()
+    public void SelectedShakeAfterSeraphicVeilSettlesRepeatedSharedHits() =>
+        CheckShakeAndSeraphicVeil(false);
+
+    [TestCase(605, true)]
+    [TestCase(605, false)]
+    [TestCase(635, true)]
+    [TestCase(635, false)]
+    [TestCase(0, true)]
+    public void OwnedLevel90ConsolationAndShakeRespectBothApplicationOrders(int itemLevel, bool shakeFirst)
+    {
+        var sync = itemLevel switch
+        {
+            605 => CombatJobSync.Level90Item605V1,
+            635 => CombatJobSync.Level90Item635V1,
+            _ => CombatJobSync.Standalone,
+        };
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true) { JobSync = sync };
+        Assert.That(transport.TryBind(healer, out var scholar), Is.True);
+        Assert.That(transport.TryBind(target, out var member), Is.True);
+        source = scholar!;
+        recipient = member!;
+        CheckShakeAndSeraphicVeil(shakeFirst, sync == CombatJobSync.Standalone);
+    }
+
+    private void CheckShakeAndSeraphicVeil(bool shakeFirst, bool reject = false)
     {
         const uint veilHp = 7912, firstHit = 3529;
-        var veil = transport.PrepareDsrPetBarrierAtApplication(source, recipient, veilHp, false, 30, out var reason, Guid.NewGuid());
-        Assert.That(veil, Is.Not.Null, reason);
-        Commit(veil!);
+        void Consolation()
+        {
+            var veil = transport.PrepareDsrPetBarrierAtApplication(source, recipient, veilHp, false, 30, out var why, Guid.NewGuid());
+            if (reject) { Assert.That(veil, Is.Null); return; }
+            Assert.That(veil, Is.Not.Null, why);
+            Commit(veil!);
+        }
+        if (!shakeFirst) Consolation();
         var warrior = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 21);
         Assert.That(transport.TryBind(warrior, out var provider), Is.True);
         var shake = transport.PrepareDsrShake(provider!, recipient, CombatShieldDefinitions.DsrShakeProfile,
-            90, 15, 30, Guid.NewGuid(), out reason);
+            90, 15, 30, Guid.NewGuid(), out var reason);
         Assert.That(shake, Is.Not.Null, reason);
         var receipt = new CombatResolutionResult(shake!.Execution, "applied", "Original barrier receipt", 0, 0,
             target.Health, target.Health, 124, true, ActionId: 7388, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
         Assert.That(transport.CommitPercentBarrier(shake, receipt).State, Is.EqualTo("registered"));
+        if (shakeFirst) Consolation();
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(shake.Amount + (reject ? 0 : veilHp)));
+        if (reject) return;
         var before = target.Health;
         foreach (uint damage in new[] { firstHit, veilHp - firstHit + 223 })
         {
@@ -317,9 +349,71 @@ public sealed class NativeHealerBarrierTests
     }
 
     [Test]
-    public void SelectedShakeAbsorbsBeforeGalvanizeOnTheSameNativeRecipient()
+    public void DivineVeilExpiresIndependentlyAndCannotBePreparedForADeadMember()
     {
-        Commit(Prepare());
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = CombatJobSync.Level90Item635V1 };
+        var paladin = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 19);
+        Assert.That(transport.TryBind(paladin, out var provider), Is.True);
+        Assert.That(transport.TryBind(target, out var member), Is.True);
+        var plan = transport.PrepareDivineVeil90(provider!, member!, Guid.NewGuid(), out var reason);
+        Assert.That(plan, Is.Not.Null, reason);
+        var receipt = new CombatResolutionResult(plan!.Execution, "applied", "Confirmed Veil", 0, 0, target.Health,
+            target.Health, 124, true, ActionId: 3540, SourceEntityId: provider!.EntityId, TargetEntityId: member!.EntityId);
+        Assert.That(transport.CommitPercentBarrier(plan, receipt).State, Is.EqualTo("registered"));
+        game.Events.Advance(29);
+        Assert.That(transport.ExactShieldHp(member), Is.EqualTo(paladin.MaxHealth / 10));
+        game.Events.Advance(2);
+        Assert.That(transport.CaptureExactShields(), Is.Empty);
+        Assert.That(Hud(target), Is.Zero);
+        Assert.That(target.FindStatus(1362, paladin.GameObjectId), Is.Null);
+        target.Die(3540, "Expired barrier test");
+        Assert.That(transport.PrepareDivineVeil90(provider, member, Guid.NewGuid(), out _), Is.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void DivineVeilAndGalvanizeKeepTheirOwnBalancesAtLevel90(bool veilFirst)
+    {
+        transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+            { JobSync = CombatJobSync.Level90Item635V1 };
+        var paladin = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 19);
+        Assert.That(transport.TryBind(paladin, out var provider), Is.True);
+        Assert.That(transport.TryBind(healer, out var scholar), Is.True);
+        Assert.That(transport.TryBind(target, out var member), Is.True);
+        source = scholar!;
+        recipient = member!;
+        if (!veilFirst) Commit(Prepare(186));
+        var veil = transport.PrepareDivineVeil90(provider!, recipient, Guid.NewGuid(), out var reason);
+        Assert.That(veil, Is.Not.Null, reason);
+        var receipt = new CombatResolutionResult(veil!.Execution, "applied", "Confirmed Veil", 0, 0, target.Health,
+            target.Health, 124, true, ActionId: 3540, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
+        Assert.That(transport.CommitPercentBarrier(veil, receipt).State, Is.EqualTo("registered"));
+        Assert.That(transport.CommitPercentBarrier(veil, receipt).Amount, Is.EqualTo(paladin.MaxHealth / 10));
+        if (veilFirst) Commit(Prepare(186));
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(veil.Amount + 1600));
+        Assert.That(transport.TryPrepareShield(recipient, veil.Amount + 1600, veil.Amount + 223, out var hit, out reason), Is.True, reason);
+        Assert.That(transport.ConsumeShield(Guid.NewGuid(), hit!, out reason), Is.True, reason);
+        Assert.That(target.FindStatus(1362, paladin.GameObjectId), Is.Null);
+        Assert.That(target.FindStatus(297, healer.GameObjectId), Is.Not.Null);
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(1377));
+    }
+
+    [TestCase(false, 185u, 1800u)]
+    [TestCase(true, 185u, 1800u)]
+    [TestCase(true, 186u, 1600u)]
+    public void SelectedShakeAbsorbsBeforeGalvanizeOnTheSameNativeRecipient(bool shakeFirst, uint spell, uint galvanize)
+    {
+        if (shakeFirst)
+        {
+            transport = new(game.World, Guid.NewGuid(), () => generation, () => true, () => true)
+                { JobSync = CombatJobSync.Level90Item605V1 };
+            Assert.That(transport.TryBind(healer, out var scholar), Is.True);
+            Assert.That(transport.TryBind(target, out var member), Is.True);
+            source = scholar!;
+            recipient = member!;
+        }
+        else Commit(Prepare(spell));
         var warrior = game.World.Party.AllMembers().OfType<SimPartyNpc>().Single(bot => bot.ClassJob == 21);
         Assert.That(transport.TryBind(warrior, out var provider), Is.True);
         var shake = transport.PrepareDsrShake(provider!, recipient, CombatShieldDefinitions.DsrShakeProfile,
@@ -328,7 +422,8 @@ public sealed class NativeHealerBarrierTests
         var release = new CombatResolutionResult(shake!.Execution, "applied", "Original native barrier receipt", 0, 0,
             target.Health, target.Health, 124, true, ActionId: 7388, SourceEntityId: provider!.EntityId, TargetEntityId: recipient.EntityId);
         Assert.That(transport.CommitPercentBarrier(shake, release).State, Is.EqualTo("registered"));
-        const uint galvanize = 1800;
+        if (shakeFirst) Commit(Prepare(spell));
+        Assert.That(target.ConfirmedShieldHp, Is.EqualTo(shake.Amount + galvanize));
         Assert.That(transport.TryPrepareShield(recipient, shake.Amount + galvanize, shake.Amount + 223, out var hit, out reason), Is.True, reason);
         Assert.That(transport.ConsumeShield(Guid.NewGuid(), hit!, out reason), Is.True, reason);
         Assert.That(target.FindStatus(1457, warrior.GameObjectId), Is.Null);

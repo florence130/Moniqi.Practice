@@ -122,6 +122,13 @@ public class ControlBridgeTests
     }
     private sealed class FakeAdapter : IRuntimeControlAdapter
     {
+        public PracticeActPage? ActPage;
+        public readonly List<(string? Pull, int Next)> ActRequests = [];
+        public PracticeActPage? ReadActHits(string? pull, int next)
+        {
+            ActRequests.Add((pull, next));
+            return ActPage?.Copy();
+        }
         public RoomSnapshot? Room;
         public bool FailRevision;
         public long Revision { get => FailRevision ? throw new IOException("lost revision") : field; set; }
@@ -129,6 +136,7 @@ public class ControlBridgeTests
         public string State = "ready";
         public TeachingFrame? Lesson;
         public bool CasterMobileCast = true; public LimitBreakSnapshot LimitBreak = new() { currentUnits = 20000, barUnits = 10000, barCount = 3, filledBars = 2, locked = false, reserveForPlayer = false, canAdjust = true };
+        public AiBonusSettings AiBonuses = new() { damagePercent = 2, healingPercent = 15 };
         public PracticeOptionsSnapshot PracticeOptions = new() { slidecastWindow = 0.5f, tankMitigation = true, safeMode = true, openOnInn = true, lastSeed = 2026 };
         public int Begins;
         public int Captures, Ticks;
@@ -149,7 +157,7 @@ public class ControlBridgeTests
             return new() { state = State, practiceJob=PracticeJob, loggedIn = true, capabilities = Capabilities, room = Room,
                 briefingEnabled = true, lastRun = new LastRunSnapshot { rows = [new LastRunRow { damage = 5000000000L }] },
                 casterMobileCast = CasterMobileCast, limitBreak = LimitBreak.Copy(),
-                practiceOptions = PracticeOptions.Copy(),
+                practiceOptions = PracticeOptions.Copy(), aiBonuses = AiBonuses.Copy(),
                 teachingEnabled = Lesson != null, teaching = Lesson, duties = Lesson == null ? [] :
                     [new DutyInfo { phases = [new PhaseInfo { id = "opening", strategy = "test strategy" }] }] };
         }
@@ -162,6 +170,33 @@ public class ControlBridgeTests
     private ControlRuntime runtime = null!;
     private ControlConnection connection = null!;
     private ControlResponse hello = null!;
+
+    [Test]
+    public void OnlyAnExplicitValidStatusCursorReadsDetachedPracticeHits()
+    {
+        string id = Guid.NewGuid().ToString("N");
+        adapter.ActPage = new() { pull = id, jobs = [21, 19, 24, 28, 34, 22, 23, 25], count = 1, healed = 123,
+            hits = [new PracticeActHit { seat = 3, target = 0, action = 802, amount = 123, ms = 1320 }] };
+        adapter.Capabilities = [PracticeActPage.Feature];
+        runtime.Tick();
+        RuntimeSnapshot Status(string feature) => connection.Process(new() { requestId = Guid.NewGuid().ToString(),
+            operation = "status", session = hello.session, queryCommandId = feature }).snapshot;
+        Assert.That(JsonSerializer.Serialize(hello.snapshot, ControlJson.Options), Does.Not.Contain("\"actHits\""));
+        Assert.That(Status(PracticeActPage.Feature + ".bad.-2").actHits, Is.Null);
+        Assert.That(Status(ControlContract.CueFeature).actHits, Is.Null);
+        Assert.That(adapter.ActRequests, Is.Empty);
+        var view = Status(ControlContract.LastRunFeature + "+" + PracticeActPage.Feature);
+        Assert.That(view.actHits.hits.Single().amount, Is.EqualTo(123));
+        Assert.That(view.lastRun.rows.Single().damage, Is.EqualTo(5000000000L));
+        view.actHits.hits[0].amount = 1;
+        view.actHits.jobs[3] = 0;
+        var replay = Status(PracticeActPage.Request(id, 1) + "+" + PracticeActPage.Feature);
+        Assert.That(replay.actHits.hits[0].amount, Is.EqualTo(123));
+        Assert.That(replay.actHits.jobs[3], Is.EqualTo(28));
+        Assert.That(adapter.ActRequests, Is.EqualTo(new (string?, int)[] { (null, 0), (id, 1) }));
+        Assert.That(Status(ControlContract.CueFeature).actHits, Is.Null, "Subscription is scoped to one status request.");
+    }
+
     [SetUp]
     public void Setup()
     {
@@ -219,9 +254,64 @@ public class ControlBridgeTests
         Assert.That(teaching.teaching.title, Is.EqualTo("分摊"));
         Assert.That(teaching.duties.Single().phases.Single().strategy, Is.EqualTo("test strategy"));
         var legacyJson = JsonSerializer.Serialize(Status(observer, guest.session).snapshot, ControlJson.Options);
-        foreach (var field in new[] { "teaching", "teachingEnabled", "strategy", "casterMobileCast", "practiceOptions" })
+        foreach (var field in new[] { "teaching", "teachingEnabled", "strategy", "casterMobileCast", "practiceOptions", "aiBonuses" })
             Assert.That(legacyJson, Does.Not.Contain("\"" + field + "\""));
         Assert.That(Status(connection, hello.session).snapshot.teaching.z, Is.EqualTo(-3));
+    }
+
+    [Test]
+    public void AiBonusesAreNegotiatedSeparatelyFromFormationAndSupportExplicitZero()
+    {
+        adapter.Capabilities = [ControlContract.AiBonusesFeature, "command.setAiBonuses"];
+        adapter.CompleteImmediately = true;
+        runtime.Tick();
+        var legacy = runtime.OpenConnection();
+        var old = legacy.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "hello" });
+        Assert.That(old.snapshot.aiBonuses, Is.Null);
+        var snapshot = connection.Process(new()
+        {
+            requestId = Guid.NewGuid().ToString(), session = hello.session, operation = "status",
+            queryCommandId = ControlContract.FormationFeature + "+" + ControlContract.AiBonusesFeature
+        }).snapshot;
+        Assert.That(snapshot.aiBonuses.damagePercent, Is.EqualTo(2));
+        Assert.That(snapshot.aiBonuses.healingPercent, Is.EqualTo(15));
+        var request = Command("setAiBonuses");
+        request.command.expectedGeneration = snapshot.generation;
+        request.command.aiBonuses = new() { damagePercent = 0, healingPercent = 37 };
+        Assert.That(connection.Process(request).receipt.status, Is.EqualTo("queued"));
+        request.command.aiBonuses.damagePercent = 100;
+        adapter.AiBonuses = new() { damagePercent = 0, healingPercent = 37 };
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.aiBonuses.damagePercent, Is.Zero);
+        Assert.That(adapter.LastCommand.aiBonuses.healingPercent, Is.EqualTo(37));
+        Assert.That(adapter.LastCommand.partyJobs, Is.Null);
+        var saved = connection.Process(new() { requestId = Guid.NewGuid().ToString(), session = hello.session, operation = "status" });
+        Assert.That(saved.snapshot.aiBonuses.damagePercent, Is.Zero);
+        Assert.That(saved.snapshot.aiBonuses.healingPercent, Is.EqualTo(37));
+        var previous = legacy.Process(new() { requestId = Guid.NewGuid().ToString(), session = old.session, operation = "status",
+            queryCommandId = ControlContract.FormationFeature });
+        Assert.That(previous.snapshot.aiBonuses, Is.Null);
+    }
+
+    [Test]
+    public void AiBonusGuestCanReadRoomValuesWithoutWriteAccess()
+    {
+        adapter.Capabilities = [ControlContract.AiBonusesFeature];
+        adapter.AiBonuses = new() { damagePercent = 0, healingPercent = 23 };
+        runtime.Tick();
+        var view = connection.Process(new()
+        {
+            requestId = Guid.NewGuid().ToString(), session = hello.session, operation = "status",
+            queryCommandId = ControlContract.AiBonusesFeature
+        }).snapshot;
+        Assert.That(view.aiBonuses is { damagePercent: 0, healingPercent: 23 }, Is.True);
+        Assert.That(view.capabilities, Does.Not.Contain("command.setAiBonuses"));
+        var request = Command("setAiBonuses");
+        request.command.expectedGeneration = view.generation;
+        request.command.aiBonuses = new() { damagePercent = 40, healingPercent = 0 };
+        Assert.That(connection.Process(request).receipt.status, Is.EqualTo("rejected"));
+        runtime.Tick();
+        Assert.That(adapter.LastCommand, Is.Null);
     }
 
     [Test]

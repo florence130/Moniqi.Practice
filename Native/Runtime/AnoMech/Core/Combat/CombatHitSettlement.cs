@@ -66,13 +66,20 @@ public sealed record CombatHitSettlementContext(string ProfileId, CombatHitAttri
 
 public static class CombatHitSettlement
 {
+    public const string Level80 = "cn-2026.10.06-numeric80-v1";
     public const string Level90 = "cn-2026.10.06-numeric90-v1";
     public const string Level100 = "cn-2026.10.06-numeric100-v1";
     public const string Revision = "cn-direct-hit-reference-v1";
 
     public static void ValidateProfile(string id, CombatNumericProfile p)
     {
-        var expected = id switch { Level90 => (90, 390, 400, 1900, 156, 195), Level100 => (100, 440, 420, 2780, 190, 237), _ => throw new InvalidOperationException("Unknown numerical profile.") };
+        var expected = id switch
+        {
+            Level80 => (80, 340, 380, 1300, 115, 165),
+            Level90 => (90, 390, 400, 1900, 156, 195),
+            Level100 => (100, 440, 420, 2780, 190, 237),
+            _ => throw new InvalidOperationException("Unknown numerical profile.")
+        };
         if (p.GameVersion != "2026.10.06.0000.0000" || p.Level != expected.Item1 || p.BaseMain != expected.Item2 ||
             p.BaseSub != expected.Item3 || p.LevelDiv != expected.Item4 || p.AttackPowerCoefficient != (p.TenacityApplies ? expected.Item5 : expected.Item6))
             throw new InvalidOperationException("The numerical profile does not match its independent level/version contract.");
@@ -101,7 +108,16 @@ public static class CombatHitSettlement
         medicine?.Validate(p,input.Attributes,primaryPercent);
         var medicineBonus=autoMedicineBonus;
         if (autoAttack!=null)p=p with{MainStat=autoAttack.MainStat,WeaponJobModifier=autoAttack.JobModifier,WeaponDamage=autoAttack.PhysicalDamage,TraitMultiplier=1};
-        if(pet!=null){p=p with{MainStat=pet.MainStat,WeaponJobModifier=100,AttackPowerCoefficient=p.Level==90?195:237};medicineBonus=pet.MedicineBonus;}
+        if(pet!=null)
+        {
+            p=p with
+            {
+                MainStat=pet.MainStat,
+                WeaponJobModifier=100,
+                AttackPowerCoefficient=p.Level switch { 80 => 165, 90 => 195, _ => 237 }
+            };
+            medicineBonus=pet.MedicineBonus;
+        }
         if (input.TinctureRequiresAttributeProfile&&autoAttack==null&&pet==null)
         {
             if(medicine==null)throw new InvalidOperationException("Tincture requires an explicit snapshotted attribute adjustment.");

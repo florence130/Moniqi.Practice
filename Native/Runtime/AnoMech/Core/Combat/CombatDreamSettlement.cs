@@ -7,6 +7,7 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatDreamSettlement
 {
+    public const string Level80="cn-2026.10.06-dream80-v1";
     public const string Level90="cn-2026.10.06-dream90-v1";
     public const string Level100="cn-2026.10.06-dream100-v1";
     public const string Revision="cn-dream-hit-reference-v1";
@@ -17,7 +18,7 @@ public static class CombatDreamSettlement
     public static void ValidateProfile(string contract,string numeric,CombatNumericProfile profile,string job)
     {
         CombatHitSettlement.ValidateProfile(numeric,profile);
-        if(job!="NIN"||contract!=(profile.Level==90?Level90:Level100))
+        if(job!="NIN"||contract!=(profile.Level==80?Level80:profile.Level==90?Level90:Level100))
             throw new InvalidOperationException("Dream Within a Dream requires its matching NIN level contract.");
     }
 

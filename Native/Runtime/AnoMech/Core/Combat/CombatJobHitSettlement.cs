@@ -35,6 +35,7 @@ public sealed partial class CombatJobModelBridge
         if (hitSettlement == null) return dispatch(request);
         var node = JsonSerializer.SerializeToNode(request)!;
         node["numericProfile"] = hitSettlement.ProfileId;
+        if (SamuraiRecovery90) node["ownedSamurai90"] = true;
         if (EncounterTargetProfile != null) node["encounterTargetProfile"] = EncounterTargetProfile;
         if (hitSettlement.CnPotencyProfileId != null) node["cnPotencyProfile"] = hitSettlement.CnPotencyProfileId;
         if (hitSettlement.CnConditionalProfileId != null) node["cnConditionalProfile"] = hitSettlement.CnConditionalProfileId;
@@ -56,13 +57,35 @@ public sealed partial class CombatJobModelBridge
         return dispatch(node);
     }
 
+    // releaseTarget removes a retired number from all in-flight potencies. If
+    // every frozen target has since been replaced, the source may still send
+    // the confirmed action with four empty rosters. Never bind it to the new
+    // occupants, or accept a missing numeric snapshot for a live target.
+    private bool CancelRecycledDirectHit(JsonElement emitted, JsonElement potency, uint action)
+    {
+        if (hitSettlement == null || potency.GetProperty("targetCount").GetInt32() != 0 ||
+            Origin(emitted) is not { } sequence || !directTargetSnapshots.TryGetValue(sequence, out var frozen) ||
+            !frozen.Confirmed || frozen.Action != action || frozen.Targets.Count == 0 ||
+            frozen.Targets.Any(pair => !enemies.TryGetValue(pair.Key, out var current) || current == pair.Value) ||
+            potency.GetProperty("targets").GetArrayLength() != 0 || potency.GetProperty("perTarget").GetArrayLength() != 0 ||
+            potency.GetProperty("numericTargets").GetArrayLength() != 0 || potency.GetProperty("expectedPotency").GetDecimal() != 0)
+            return false;
+        foreach (var retired in frozen.Targets.Values)
+        {
+            CancelledTargets++;
+            completed(new(Guid.NewGuid(), "cancelled", "All confirmed targets retired before the delayed hit.",
+                FormulaRevision: Revision, ActionId: action, SourceEntityId: source.EntityId, TargetEntityId: retired.EntityId));
+        }
+        return true;
+    }
+
     private IReadOnlyDictionary<int, CombatHitInput>? DirectHitInputs(JsonElement potency, bool healing, bool periodic, bool isAuto, bool petHelper, bool specializedHealing)
     {
         if (hitSettlement == null) return null;
         var sourceTime = potency.GetProperty("sourceTime").GetDouble();
         var applicationTime = potency.GetProperty("applicationTime").GetDouble();
         // Compare the normalized numeric time while keeping the original auto receipt for settlement.
-        if (isAuto && (hitSettlement.ProfileId == CombatHitSettlement.Level90 || UsesAutoTiming100 || BardProfile != null) &&
+        if (isAuto && (hitSettlement.ProfileId is CombatHitSettlement.Level80 or CombatHitSettlement.Level90 || UsesAutoTiming100 || BardProfile != null) &&
             potency.GetProperty("skill").GetString() == "ATTACK" &&
             double.IsFinite(sourceTime) && double.IsFinite(applicationTime) &&
             sourceTime > applicationTime && sourceTime - applicationTime <= 1e-6 + (BardProfile == null ? 0 : 2 * (Math.BitIncrement(sourceTime) - sourceTime)))
@@ -75,7 +98,7 @@ public sealed partial class CombatJobModelBridge
             throw new InvalidOperationException("The source numerical snapshot differs from its retained session or event identity.");
         foreach(var input in inputs) ValidateEncounterTargetSnapshot(input,healing);
         // Only owned job contracts classify delayed direct hits. The encounter clock may have no phase yet.
-        if ((selectedJob90 && NumericProfileId == CombatHitSettlement.Level90 ||
+        if ((UsesLevel80JobRules || selectedJob90 && NumericProfileId == CombatHitSettlement.Level90 ||
              JobRotationProfile == CombatJobActionPolicy.Machinist100 && NumericProfileId == CombatHitSettlement.Level100) &&
             !healing && !periodic && !isAuto &&
             potency.TryGetProperty("overTime", out var tag) && tag.ValueKind == JsonValueKind.String)

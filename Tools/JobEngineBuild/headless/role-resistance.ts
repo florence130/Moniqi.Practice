@@ -1,4 +1,4 @@
-const profiles = new Map([[90, "cn-2026.10.06-owned-role-resistance90-v1"], [100, "cn-2026.10.06-owned-role-resistance100-v1"]]);
+const profiles = new Map([[80, "cn-2026.10.06-owned-role-resistance80-v1"], [90, "cn-2026.10.06-owned-role-resistance90-v1"], [100, "cn-2026.10.06-owned-role-resistance100-v1"]]);
 const jobs = ["PLD", "WAR", "DRK", "GNB", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "WHM", "SCH", "AST", "SGE", "BLM", "SMN", "RDM", "PCT"];
 
 export function initializeRoleResistance(session: any, profile: unknown) {

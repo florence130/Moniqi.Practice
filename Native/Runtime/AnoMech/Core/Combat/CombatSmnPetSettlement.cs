@@ -7,19 +7,20 @@ namespace AnoMech.Core.Combat;
 
 public static class CombatSmnPetSettlement
 {
+    public const string Level80="cn-2026.10.06-smn-pet80-v1";
     public const string Level90="cn-2026.10.06-smn-pet90-v1";
     public const string Level100="cn-2026.10.06-smn-pet100-v1";
     public const string Revision="cn-smn-pet-caster-reference-v1";
     private static readonly Dictionary<string,(uint Action,int Level,int Potency)> actions=new()
     {
-        ["WYRMWAVE"]=(7428,90,150),["SCARLET_FLAME"]=(16519,90,150),["LUXWAVE"]=(36993,100,160),
-        ["AKH_MORN"]=(7449,90,1300),["REVELATION"]=(16518,90,1300),["EXODUS"]=(36999,100,1500),
-        ["INFERNO"]=(25852,90,750),["EARTHEN_FURY"]=(25853,90,750),["AERIAL_BLAST"]=(25854,90,750),
+        ["WYRMWAVE"]=(7428,80,150),["SCARLET_FLAME"]=(16519,80,150),["LUXWAVE"]=(36993,100,160),
+        ["AKH_MORN"]=(7449,80,1300),["REVELATION"]=(16518,80,1300),["EXODUS"]=(36999,100,1500),
+        ["INFERNO"]=(25852,80,750),["EARTHEN_FURY"]=(25853,80,750),["AERIAL_BLAST"]=(25854,80,750),
     };
 
     public static void ValidateProfile(string id,string numericId,CombatNumericProfile p,uint job)
     {
-        if(job!=27||id!=(p.Level==90?Level90:p.Level==100?Level100:"")||p.TraitMultiplier!=1.3m||p.TenacityApplies)
+        if(job!=27||id!=(p.Level==80?Level80:p.Level==90?Level90:p.Level==100?Level100:"")||p.TraitMultiplier!=1.3m||p.TenacityApplies)
             throw new InvalidOperationException("SMN pets require an independent matching level contract and caster owner.");
         CombatHitSettlement.ValidateProfile(numericId,p);
     }
@@ -40,7 +41,7 @@ public static class CombatSmnPetSettlement
         var owner = new CombatPetOwnerStats(27, p.BaseMain * job.MainModifiers[4] / 100 + race,
             attributes.BaseAndGear[4], attributes.PartyBonuses.GetValueOrDefault(4u));
         if (input.Attributes!=attributes.HitAttributes||p!=(CombatAttributeProfile.WithPrimaryPenalty(attributes,primaryPercent) with{Source=p.Source})||attributes.Medicine!=null||
-            medicine!=null&&(id!=Level90||attributes.Profile!=CombatAttributeProfile.Dsr90||medicine.AttributeBaseline!=attributes)||
+            medicine!=null&&(id is not (Level80 or Level90)||medicine.AttributeBaseline!=attributes)||
             attributes.FoodBonuses.GetValueOrDefault(4u)!=0)
             throw new InvalidOperationException("SMN pet attribute frame or owner is unavailable.");
         medicine?.Validate(p,input.Attributes,primaryPercent);
@@ -70,7 +71,7 @@ public static class CombatSmnPetSettlement
         var rule=actions.Values.SingleOrDefault(a=>a.Action==input.Pet?.ActionId);
         var primal=rule.Action is 25852 or 25853 or 25854;
         var auto=rule.Action is 7428 or 16519 or 36993;
-        var potency=primal&&p.Level==100?800:rule.Potency;
+        var potency=primal ? p.Level switch { 80 => 600, 100 => 800, _ => rule.Potency } : rule.Potency;
         if(rule.Action==0||rule.Level>p.Level||input.Pet?.Kind!="summoner"||input.Component!="pet"||!input.PetModifier||
             input.AutoAttack!=null||input.Periodic!=null||input.IndependentHitsRequired||input.AdditivePotency!=0||
             input.BasePotency!=potency||input.EffectivePotency!=potency||input.ForceCritical||input.ForceDirect||

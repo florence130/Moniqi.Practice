@@ -154,6 +154,7 @@ public sealed partial class CombatJobModelBridge
   // Normalized potency includes received modifiers and critical healing. Apply Enhanced Rampart once before copying the nominal heal.
   var rampart=job=="WAR"&&profile.Level==100&&native is OwnedWorldCombatTransport owned&&owned.HasWeaponRecoveryRampart(source)?1.15m:1m;
   var amount=decimal.Floor(calc.Baseline*response.GetProperty("normalized").GetDecimal()*rampart/response.GetProperty("base").GetInt32());if(amount<=0||amount>0xFFFFFF)throw new InvalidOperationException("Flat weapon recovery exceeds the native HP encoding");
+  amount=BonusForInput(OriginOf(potency)).Healing((uint)amount);
   WeaponHitRecoveryReason=response.GetProperty("reason").GetString();
   if(ApplyDerivedRecovery(damage,source,(uint)amount,native,"source-flat-weaponskill-healing-reference-unvalidated","One successful weaponskill target produced source Potency healing without replay"))AppliedWeaponHitRecoveries++;
   if(rule.LinkedResource==null||response.GetProperty("link").ValueKind!=JsonValueKind.Object)return;

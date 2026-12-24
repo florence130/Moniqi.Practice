@@ -22,6 +22,8 @@ namespace Moniqi.Desktop
         private string formationKey;
         private ComboBox[] formationJobs;
         private int formationPlayer;
+        private string bonusRuntime;
+        private AiBonusSettings savedBonuses;
 
         private static string RoleIconUri(int seatIndex, int jobId)
         {
@@ -35,7 +37,8 @@ namespace Moniqi.Desktop
         private void RenderFormation(ControlClientView view, bool edenCombat)
         {
             var seats = current?.partySetup;
-            bool visible = seats?.Length == 8 && current.dutyId == Id(Duty) && (edenCombat || current.dutyId == "dragonsong");
+            bool visible = seats?.Length == 8 && current.dutyId == Id(Duty) &&
+                (edenCombat || current.dutyId == "dragonsong" || current.dutyId == "top" || current.dutyId == "tea");
             FormationCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             if (visible)
             {
@@ -134,7 +137,75 @@ namespace Moniqi.Desktop
                 formationKey = null;
             }
 
+            RenderAiBonuses(view, edenCombat);
             RenderLiveParty(view);
+        }
+
+        private void RenderAiBonuses(ControlClientView view, bool edenCombat)
+        {
+            var saved = current?.aiBonuses;
+            bool room = RoomDisplay.InRoom(current);
+            bool visible = saved?.IsValid() == true && (room || current.dutyId == Id(Duty) &&
+                (edenCombat || current.dutyId == "dragonsong" || current.dutyId == "top" || current.dutyId == "tea"));
+            AiBonusCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!visible)
+            {
+                savedBonuses = null;
+                return;
+            }
+            var slot = room ? RoomAiBonusSlot : LocalAiBonusSlot;
+            if (slot.Child != AiBonusCard)
+            {
+                (room ? LocalAiBonusSlot : RoomAiBonusSlot).Child = null;
+                slot.Child = AiBonusCard;
+            }
+            bool guest = room && !current.room.host;
+            var scope = current.runtimeId + (guest ? "/guest" : room ? "/host" : "/local");
+            // Polling keeps a pending draft, but changing ownership must discard it.
+            if (bonusRuntime != scope || savedBonuses?.damagePercent != saved.damagePercent ||
+                savedBonuses.healingPercent != saved.healingPercent)
+            {
+                bonusRuntime = scope;
+                savedBonuses = saved.Copy();
+                AiDamageBonus.Value = saved.damagePercent;
+                AiHealingBonus.Value = saved.healingPercent;
+            }
+            AiBonusHint.Text = guest ? "由房主统一设置，对 AI 队友和托管中的玩家生效。离开房间后恢复个人设置。"
+                : room ? "保存后全队同步，对 AI 队友和托管中的玩家生效。此设置也会保存到本地。"
+                : "本地副本共用，适用于 AI 队友和托管中的主控。设为 0% 可关闭对应增益。";
+            SaveAiBonusButton.Visibility = ResetAiBonusButton.Visibility = guest ? Visibility.Collapsed : Visibility.Visible;
+            AiDamageBonus.IsEnabled = AiHealingBonus.IsEnabled = !guest && view.Can("setAiBonuses");
+            UpdateAiBonusButtons();
+        }
+
+        private void AiBonusChanged(object sender, RoutedPropertyChangedEventArgs<double> args) => UpdateAiBonusButtons();
+
+        private void UpdateAiBonusButtons()
+        {
+            if (savedBonuses == null) return;
+            SaveAiBonusButton.IsEnabled = AiDamageBonus.IsEnabled && (AiDamageBonus.Value != savedBonuses.damagePercent ||
+                AiHealingBonus.Value != savedBonuses.healingPercent);
+            ResetAiBonusButton.IsEnabled = AiDamageBonus.IsEnabled && (AiDamageBonus.Value != AiBonusSettings.DefaultDamage ||
+                AiHealingBonus.Value != AiBonusSettings.DefaultHealing);
+        }
+
+        private void ResetAiBonuses(object sender, RoutedEventArgs e)
+        {
+            AiDamageBonus.Value = AiBonusSettings.DefaultDamage;
+            AiHealingBonus.Value = AiBonusSettings.DefaultHealing;
+        }
+
+        private void SaveAiBonuses(object sender, RoutedEventArgs e)
+        {
+            if (savedBonuses == null || !AiDamageBonus.IsEnabled || !client.View.Can("setAiBonuses")) return;
+            var settings = new AiBonusSettings
+            {
+                damagePercent = (int)Math.Round(AiDamageBonus.Value),
+                healingPercent = (int)Math.Round(AiHealingBonus.Value)
+            };
+            if (client.Submit(new ControlCommand { action = "setAiBonuses", dutyId = current.dutyId, aiBonuses = settings }) == null)
+                Notice.Text = "小队状态已变化，请重新保存增益。";
+            Refresh();
         }
 
         private void ApplyRecommendedFormation(object sender, RoutedEventArgs e)
@@ -148,7 +219,7 @@ namespace Moniqi.Desktop
             }
             for (int i = 0; i < jobs.Length; i++) formationJobs[i].SelectedValue = jobs[i];
             UpdatePartner(-1);
-            RecommendationHint.Text = (exact ? "" : "已保留主控并调整配队，与实测阵容不同。")
+            RecommendationHint.Text = (exact ? "" : current.dutyId == "top" || current.dutyId == "tea" ? "已按主控职业和席位调整配队。" : "已保留主控并调整配队，与实测阵容不同。")
                 + "点击「保存阵容」生效。";
             RecommendationHint.Visibility = Visibility.Visible;
         }

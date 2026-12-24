@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -30,6 +31,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     private FruP4DarklitDragonsongScenario? darklit;
     private FruP4CrystallizeTimeScenario? crystallize;
     private const float DarklitAt = 12.93f;
+    private const float CrystallizeAt = 84.55f;
     private readonly float oracleTargetableAt;
     private readonly float jointStart;
     private float blockStart;
@@ -60,6 +62,21 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
     internal double? TimeUntilOriginalsReturn => crystallize != null && !concluded && !usurper.Targetable && !oracle.Targetable &&
         world.Events.Elapsed < blockStart + FruP4CrystallizeTimeScenario.OriginalsReturnAt
         ? blockStart + FruP4CrystallizeTimeScenario.OriginalsReturnAt - world.Events.Elapsed : null;
+
+    // The originals leave a second apart. A hide callback can run one frame late.
+    // After Crystallize Time there is no further scheduled hide.
+    internal static double? JointTargetableFor(EdenActor actor, double elapsed)
+    {
+        const float usurperHide = CrystallizeAt + FruP4CrystallizeTimeScenario.UsurperHideAt;
+        const float oracleHide = CrystallizeAt + FruP4CrystallizeTimeScenario.OracleHideAt;
+        if (!(elapsed >= 0 && elapsed <= oracleHide + CombatAutomaticInput.DecisionInterval)) return null;
+        return actor switch
+        {
+            EdenActor.JointUsurper => Math.Max(0, usurperHide - elapsed),
+            EdenActor.JointOracle => Math.Max(0, oracleHide - elapsed),
+            _ => null
+        };
+    }
 
     internal static EnemySpawnConfig OpeningConfig(SimWorld world, bool engaged, float? previousOracleZ = null)
     {
@@ -132,7 +149,7 @@ internal sealed class FruJointSequence : IWorldEventListener, IDisposable
             if (usurper.IsAlive()) usurper.Cast(ActionId.Unnamed, animationLock: 1.1f);
             if (oracle.IsAlive()) oracle.Cast(ActionId.OracleReposition, animationLock: 1.1f);
         });
-        actors.At(84.55f, StartCrystallize);
+        actors.At(CrystallizeAt, StartCrystallize);
         // 6MaK/6 +85.037: the same two bodies move before the two Crystallize Time bars.
         actors.At(85.04f, () =>
         {

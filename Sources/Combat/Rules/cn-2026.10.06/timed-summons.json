@@ -17,6 +17,7 @@
       "Helpers": [
         { "Key": "ABYSSAL_DRAIN_PET", "ActionId": 17904 },
         { "Key": "SHADOWSTRIDE_PET", "ActionId": 38512 },
+        { "Key": "FLOOD_OF_SHADOW_PET", "ActionId": 17907 },
         { "Key": "SHADOWBRINGER_PET", "ActionId": 25881 },
         { "Key": "EDGE_OF_SHADOW_PET", "ActionId": 17908 },
         { "Key": "BLOODSPILLER_PET", "ActionId": 17909 },

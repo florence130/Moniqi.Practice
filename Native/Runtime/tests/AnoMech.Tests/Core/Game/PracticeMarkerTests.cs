@@ -343,7 +343,15 @@ public sealed class PracticeMarkerTests
         p.Frames(10);
         var signs = p.Client.Timeline.Rows.Where(r => r["id"] == "0x1F6").ToArray();
         Assert.That(signs.TakeLast(2).All(r => r["target"] == ""), Is.True);
-        Assert.That(game.TryToggleSign(Sign.Square, oldId), Is.False);
+        // P4 now stages its own boss immediately. Packet spawns can reuse the
+        // entrance slot. The previous life and its sign must both be gone.
+        Assert.That(boss.IsActive, Is.False);
+        var replacement = game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.Targetable);
+        Assert.That(replacement.BNpcBaseId, Is.Not.EqualTo(boss.BNpcBaseId));
+        Assert.That(game.World.Party.HasMark(Sign.Square, replacement), Is.False);
+        Assert.That(game.SignTarget(oldId), Is.SameAs(replacement.GameObjectId.Id == oldId ? replacement : null));
+        Assert.That(game.TryToggleSign(Sign.Square, replacement.GameObjectId.Id), Is.True);
+        Assert.That(game.World.Party.HasMark(Sign.Square, replacement), Is.True);
         Assert.That(p.Client.Waymarks.Visible.Keys, Is.EquivalentTo(new[] { point.Slot }));
         Assert.That(game.TryToggleSign(Sign.Circle, local.GameObjectId.Id), Is.True);
         Assert.That(game.ReturnToLocalOpening(), Is.True);
