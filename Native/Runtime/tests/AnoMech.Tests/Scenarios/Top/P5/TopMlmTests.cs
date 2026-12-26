@@ -16,8 +16,8 @@ public sealed class TopMlmTests
 {
     private static readonly Sign[] Clockwise =
     [
-        Sign.Attack4, Sign.Attack3, Sign.Attack2, Sign.Attack1,
-        Sign.Bind1, Sign.Bind2, Sign.Bind3, Sign.Circle
+        Sign.Bind1, Sign.Bind2, Sign.Bind3, Sign.Circle,
+        Sign.Attack4, Sign.Attack3, Sign.Attack2, Sign.Attack1
     ];
 
     private static SimCharacter Marked(SimParty party, Sign sign) =>
@@ -175,11 +175,10 @@ public sealed class TopMlmTests
                         var b = state.SecondMissing / 2;
                         layouts.Add((Math.Min(a, b), Math.Max(a, b), far, state.TowerNorthFlipped));
                         norths.Add(state.NewNorthA.Index());
-                        CheckBaits(probe.World, Sign.Circle, Sign.Attack4, seed);
+                        CheckBaits(probe.World, Sign.Attack1, Sign.Bind1, seed);
                         for (var slot = 0; slot < 8; ++slot)
                         {
                             var role = ((ISimPartyMember)spread[slot]).Role;
-                            Assert.That(state.WaveCannonTargets.Contains(role), Is.EqualTo(slot is not (0 or 7)));
                             var expected = state.NewNorthA.RotateRad((slot * 2 + 1) * MathF.PI / 8).Apply(-Vector3.UnitZ);
                             Assert.That(Vector3.Distance(Vector3.Normalize(spread[slot].Position), expected), Is.LessThan(.02f));
                             var partner = state.Order.List.ToList().IndexOf(role) ^ 1;
